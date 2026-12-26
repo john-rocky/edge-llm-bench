@@ -78,15 +78,15 @@ For a quick trial, add `--questions 5`. Short counts stay in the work folder.
 
 `./bench answers --missing --hours 3 --max-gb 2` asks files up to 2 GB
 whose speeds have no count. The list also holds each faster file that waits for
-its count, and the MLX file it is compared with. First come these files, and of
-each model with an MLX file that one and the LiteRT-LM files. Then come the
+its count, and the MLX file it is compared with. These come first. Of each model
+with an MLX file, that one and the LiteRT-LM files come next. Then come the
 other files of those models, and last the models without an MLX file. Each part
 starts with the smallest model. Files that their repositories have replaced since
 come after all others. A file that looks broken gets no count: the same reply to every
 question, no right answer, or one number (or none) in more than half of the finished ones.
 Add `--dry-run` to see the list. With
-`--runtime mlx-swift` it asks only the files of that program. Without the limits it tries
-every file that fits this computer. A size missing from the lists is
+`--runtime mlx-swift` it asks only the files of that program. Without the
+limits it tries every file that fits this computer. A size missing from the lists is
 estimated at one byte per weight and checked before download.
 After ten questions the command estimates the time left from those replies.
 Run the command again for the rest. `--missing` by itself uses 300 questions.
@@ -109,8 +109,11 @@ free. On Linux, put this line in `crontab -e`, replacing the path to the checkou
 On a Mac, run this once from the checkout.
 
 ```sh
-./bench answers --missing --hours 8 --max-gb 4 --install-schedule
+./bench answers --missing --hours 8 --max-gb 6 --install-schedule
 ```
+
+A waiting file needs the count of its MLX file too, so `--max-gb` has to fit both.
+MLX's file of Gemma 4 E4B has 5.15 GB. MLX files can only be counted on a Mac.
 
 Both start at 01:00 local time. Cron misses a start during sleep. On a
 logged-in Mac the launch agent can start on waking, even in the daytime.

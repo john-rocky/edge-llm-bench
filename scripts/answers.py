@@ -175,8 +175,8 @@ def contents(line):
 
 
 def missing(lines, models, include_counted=False, questions=maths.COUNT):
-    """(the files to count, is a count missing at all). First each file that waits (table_lines), and of a model with an MLX file that one and LiteRT-LM's.
-    Then the other files of those models, last the models without an MLX file. The smaller model first."""
+    """(the files to count, is a count missing at all). First each file that waits and the MLX file it is held against (table_lines). Then, of the models with an
+    MLX file, that one and LiteRT-LM's, after them the other files of those models, last the models without an MLX file. The smaller model first."""
     by_content = {key: f for model in models for f in model["files"] if (key := content_of(f))[1] is not None}
     files, seen, sizes = {}, set(), stored_sizes()
     beside_mlx, waits = {asked._model(model_list.ref_of(f)) for (rt, _), f in by_content.items() if rt == "mlx-swift"}, set()
@@ -210,8 +210,8 @@ def missing(lines, models, include_counted=False, questions=maths.COUNT):
 
     def turn(key):
         f = files[key]
-        first = key in waits or f["model"] in beside_mlx and key[0] in ("mlx-swift", "litert-lm")
-        return f["sha256"] in late, 0 if first else 1 if f["model"] in beside_mlx else 2, names.model_size(f["model"]), f["model"], f["bytes"]
+        part = 0 if key in waits else 3 if f["model"] not in beside_mlx else 1 if key[0] in ("mlx-swift", "litert-lm") else 2
+        return f["sha256"] in late, part, names.model_size(f["model"]), f["model"], f["bytes"]
     return [files[key] for key in sorted(files, key=turn)], bool(seen)
 
 

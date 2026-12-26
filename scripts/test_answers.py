@@ -573,12 +573,16 @@ class Answers(unittest.TestCase):
         self.lines = [self.line(f) for f in (alone, theirs, ours, mlx, held)] + [dict(self.line(held), waits=True)]
         with contextlib.redirect_stdout(io.StringIO()):
             files, _ = answers.missing(self.lines, [{"files": self.files}])
-        self.assertEqual([f["file"] for f in files], ["large-litert-lm", "large-mlx-swift", "held", "large-llama.cpp", "alone"])
+        self.assertEqual([f["file"] for f in files], ["held", "large-litert-lm", "large-mlx-swift", "large-llama.cpp", "alone"])
+        # The MLX file that it is held against comes to the top with it.
+        with contextlib.redirect_stdout(io.StringIO()):
+            files, _ = answers.missing([*self.lines, dict(self.line(mlx), waits=True)], [{"files": self.files}])
+        self.assertEqual([f["file"] for f in files], ["large-mlx-swift", "held", "large-litert-lm", "large-llama.cpp", "alone"])
         # On Linux the MLX file keeps its place and its reason.
         with patch.object(compare, "require_memory"), patch.object(compare, "this_computer", lambda: "linux-cpu"):
             text = self.command("--missing", "--dry-run")
         self.assertIn("1 left out: it is measured on a Mac only", text)
-        self.assertEqual([x.split(",")[0] for x in text.splitlines() if ", about " in x], ["Large-2B", "Huge-9B", "Large-2B", "Alone-0.5B"])
+        self.assertEqual([x.split(",")[0] for x in text.splitlines() if ", about " in x], ["Huge-9B", "Large-2B", "Large-2B", "Alone-0.5B"])
 
     def test_a_count_is_compared_with_the_earlier_ones_of_its_model(self):
         ours, theirs, mlx = (self.file(rt, "Large-2B", "large-" + rt) for rt in ("litert-lm", "llama.cpp", "mlx-swift"))
