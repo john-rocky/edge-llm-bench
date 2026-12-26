@@ -144,6 +144,20 @@ def with_sets(numbers, rows, cells=()):
     return [(c, {**a, "set_rows": {}, "other_sets": board.other_sets(its, runs[tuple(its[0][k] for k in key)], board.on_lab_phone(its[0]))}) for c, a, its in numbers]
 
 
+def answered(numbers, rows):
+    """numbers: [(cell, arm_row result, its runs)] -> the same, where a speed at a long input has what is open about its answer, as on the page
+    (render_leaderboard.long_answer). One whose answer failed is left out: the page does not show it. rows: of the whole summary."""
+    answers = board.long_answers(rows)
+    for c, a, its in numbers:
+        said = board.long_answer(its, answers)
+        if said and not said["shown"]:
+            continue
+        if said:
+            asked = a.get("open", {})
+            a = dict(a, open={**asked, **{metric: {"times": None, "words": [*asked.get(metric, {}).get("words", []), *q["words"]]} for metric, q in said["open"].items()}})
+        yield c, a, its
+
+
 def named(question, cell, metric):
     """Does a cell of a page name this open question beside a number (metric None: beside any of its numbers)?"""
     asked = cell["not_judged"]
@@ -408,7 +422,7 @@ def main(argv=None):
                 a = (board.with_questions(a, c, questions, named) if args.cells
                      else board.with_questions(a, board.question_cell(c["platform"], c["task"], c["arm"], a), questions))
             numbers.append((c, a, runs))
-    numbers = with_sets(numbers, rows, cells if args.cells else ())
+    numbers = with_sets(answered(numbers, rows), rows, cells if args.cells else ())
     if args.counted:
         for line, _, shown in paired_runs(numbers):
             if line["counts"]:

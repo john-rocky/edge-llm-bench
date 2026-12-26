@@ -109,7 +109,8 @@ def page(results):
 def listed(rows):
     """{(device, task, metric, the two numbers): the lines of scripts/pair_orders.py} of these rows of the summary."""
     out, found = collections.defaultdict(list), [(c, runs) for c, runs in pair_orders.of_summary(rows) if runs]
-    numbers = pair_orders.with_sets([(c, a, runs) for c, runs in found if (a := board.cell_row(runs, board.on_lab_phone(runs[0])))], rows, ())
+    numbers = [(c, a, runs) for c, runs in found if (a := board.cell_row(runs, board.on_lab_phone(runs[0])))]
+    numbers = pair_orders.with_sets(pair_orders.answered(numbers, rows), rows, ())
     for line in pair_orders.pairs(numbers):
         out[line["device"], line["task"], line["metric"], frozenset(_in_list(r) for r in line["rows"])].append(line)
     return out
@@ -124,9 +125,9 @@ def _on_page(point):
     return point["arm"], a["model_id"], os.path.basename(a["model_file"] or ""), str(next(iter(a["contexts"]), "") or ""), os.path.basename(os.path.normpath(a["campaign"] or ""))
 
 
-# Two things that the page reads in another way than the list, so that the two may differ: it asks whether a reply at this length of text was checked, and the counted passes of
-# one launch on a computer are one run there, which is too few for an order beside a side that drew its tokens
-READ_OTHERWISE = ("no answer at this length", "the only answer is from ", "its answer", "after allowing for the extra time of the side that drew its tokens")
+# The page reads one thing in another way than the list, so that the two may differ: the counted passes of one launch on a computer are one run there, which is
+# too few for an order beside a side that drew its tokens
+READ_OTHERWISE = "after allowing for the extra time of the side that drew its tokens"
 
 
 def cards(results, lines):

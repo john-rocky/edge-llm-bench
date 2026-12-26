@@ -18,7 +18,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import build_summary  # noqa: E402
 import pair_orders  # noqa: E402
 import render_leaderboard as board  # noqa: E402
-from test_same_state import FOUR, LONG, PURE, SHORT, UNREAD, row  # noqa: E402
+from test_same_state import FOUR, FULL, LONG, PURE, SHORT, UNREAD, row  # noqa: E402
 
 OLD, NEW = "results/raw/2026-12-22-fixture-mac", "results/raw/2026-12-23-fixture-mac"
 LITERT, LLAMA, OTHER_FILE = ("litert-lm", FOUR), ("llama.cpp", PURE), ("llama.cpp", UNREAD)
@@ -407,6 +407,23 @@ class Orders(unittest.TestCase):
         self.assertEqual({tuple(sorted(arm for arm, _ in call.args[2].values())) for call in read.call_args_list}, {("litert-lm", "llama.cpp")})
         self.assertEqual(self.lines(runs(NEW, (LITERT, 20), (trial, 90)), flags=["--one-runtime"])[0], {})
         self.assertTrue(self.lines(runs(NEW, (self.LISTED, 20), (cuda, 90)), flags=["--one-runtime"])[0])      # another build is no setting
+
+    def test_a_speed_at_a_long_input_asks_for_its_answer(self):
+        """The same question as on the page: a checked reply to a text of that length by the same file, version and context."""
+        rows = [dict(r, context_tokens="8192") for r in runs(NEW, (LITERT, 20), (self.LISTED, 40))]
+        speeds = [dict(r, task="native-benchmark-7168x256", pass_state=FULL) for r in rows]
+        def said(litert, llama):
+            """The reply speeds of the benchmark, with these checks of the text for the two ("" = a reply that nobody checked, None = no reply)."""
+            checks, out = {"litert-lm": litert, "llama.cpp": llama}, io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.lines_of(speeds + [dict(r, task="long-context-8192-gen256", text_check=checks[r["runtime"]]) for r in rows if checks[r["runtime"]] is not None])
+            found = [line for line in map(json.loads, out.getvalue().splitlines()) if line["task"].startswith("native-") and line["metric"] == "decode_tps"]
+            return found and (found[0]["leads"], found[0]["counts"], [w for w in found[0]["why"] if "answer" in w])
+        self.assertEqual(said("PASS", "PASS"), (1, True, []))
+        self.assertEqual(said("PASS", None), (None, False, ["no answer at this length"]))
+        self.assertEqual(said(None, None), (None, False, ["no answer at this length"]))
+        self.assertEqual(said("PASS", ""), (None, False, ["its answer was not checked"]))
+        self.assertEqual(said("PASS", "FAIL:empty"), [])       # no table shows a speed whose answer failed
 
     def test_an_open_question(self):
         ask = {"name": "q", "which": {"runtimes": ["LiteRT-LM"]}, "times": {"decode_tps": 3}, "words": "a faster setting was not measured"}
