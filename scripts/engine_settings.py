@@ -201,7 +201,7 @@ def request(kind, prompt, budget=None, thinking=None, stream=True, top_1=False):
 
 # The Mac runners and the leaderboard use the same model names and harness suffixes (fairness-rules.md §15).
 MLX_SDPA_STAMP = "+mlx-sdpa-d512-min-kl-"
-MLX_VARIABLE = {"gemma-4-e2b": MLX_SDPA_STAMP + "1000000"}
+MLX_VARIABLE = {name: MLX_SDPA_STAMP + "1000000" for name in ("gemma-4-e2b", "gemma-4-26b")}
 
 
 def mlx_variable(model_id):

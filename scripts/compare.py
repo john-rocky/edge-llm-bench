@@ -527,7 +527,7 @@ def local_forms(files, model, known, device):
                 if t.verdict != "same":
                     wanted.add(tuple(t.files[t.winner()]))
             elif t.verdict == "faster":
-                if t.form == "mac-gpu-mlx-26b" or (t.form == "mac-gpu-mlx" and t.model == "Gemma 4 E2B"):
+                if t.form == "mac-gpu-mlx-heads-of-512" or (t.form == "mac-gpu-mlx" and render_leaderboard.mlx_variable(model["base"])):
                     file["sdpa"] = True
                     notes.append("MLX Swift uses MLX_SDPA_D512_MIN_KL=1000000")
                 else:
@@ -541,7 +541,7 @@ def local_forms(files, model, known, device):
                 continue
             if not any(fastest_forms.factors(x, dict(model=name, task=task)) for task in TASKS):
                 continue
-            if x["id"].partition("@")[0] == "mac-gpu-mlx" and name == "gemma4e2b":
+            if x["id"].partition("@")[0] == "mac-gpu-mlx" and render_leaderboard.mlx_variable(model["base"]):
                 file["sdpa"] = True
                 notes.append("MLX Swift uses MLX_SDPA_D512_MIN_KL=1000000")
             elif any(c in ("model_file", "model_id") and positive for group in x["shows"] for c, positive, _ in group):

@@ -1406,11 +1406,13 @@ Not yet, our tables ask for less than this:
   names it, and it passes the test above like a public flag. Or it stands in the released source of the maker's own library and
   passes the test above for a model. The row names it in every case. In the last case it holds for every task of that model, and
   it goes when the release that we have pinned does the same by itself. One of this last kind is known:
-  `MLX_SDPA_D512_MIN_KL=1000000` of MLX's own core, for Gemma 4 E2B on the Mac, in the Swift and Python packages (harness
-  stamp `+mlx-sdpa-d512-min-kl-1000000`). The attention heads of 512 then stay on the path that MLX had for them up to 0.32.2.
-  On an M4 Max the reply was about 10 % faster with it (181 and 180 tok/s against 162 and 165; 23 December 2026, two launches
-  each; the logs are in `results/trials/2026-12-23-mlx-forms-m4max-gpu/`, settings F and A). The Mac runner sets it for the models in
-  `engine_settings.MLX_VARIABLE`. The iPhone runner leaves it unset because nobody has measured it there.
+  `MLX_SDPA_D512_MIN_KL=1000000` of MLX's own core, for Gemma 4 E2B and 26B A4B on the Mac, in the Swift and Python packages
+  (harness stamp `+mlx-sdpa-d512-min-kl-1000000`). The attention heads of 512 then stay on the path that MLX had for them up to
+  0.32.2. On an M4 Max the reply was about 10 % faster with it for E2B (181 and 180 tok/s against 162 and 165; 23 December 2026,
+  two launches each; `results/trials/2026-12-23-mlx-forms-m4max-gpu/`, settings F and A) and about 7 % for 26B A4B (117 and 116
+  against 109 and 108; 25 December 2026; `results/trials/2026-12-25-mlx-forms-m4max-gpu/`). Gemma 4 E4B and 12B have such heads too;
+  nobody has measured them with it yet. The Mac runner sets it for the models in `engine_settings.MLX_VARIABLE`. The iPhone runner
+  leaves it unset because nobody has measured it there.
 - LiteRT-LM v0.21.0 has two libraries for the CPU, XNNPACK and YNNPACK, and by default the model file decides. In a build that
   contains YNNPACK, this one is asked first when the file has attention operations (SDPA) and none of them is fused with the
   cache update; what it does not take goes to XNNPACK. For every Gemma model, and on iOS, it stays off. A user can set the
@@ -1757,14 +1759,15 @@ minutes on a phone's CPU and a file or an engine that answers a short prompt can
 it: a phone lowers its CPU clock during such a prompt as a rule, so a run counts at any fall, with the deepest fall
 beside the number (a protocol run from the engine release on that §13 names).
 
-No page shows these lists yet. A page that does has to follow this section.
+A page that shows these lists has to follow this section.
 
 - **The answer.** A `native-benchmark-<P>x<D>` run forces its token counts and prints no text. Its number stands with a
   `long-context-<N K>-gen256` answer: the same real text for every engine. An answer speaks only for a speed of the same
   device, arm, model file, engine version and context. Where it failed, the speed is not shown and has no order
   (`text-check-rule`). Example: on the Galaxy S26 GPU LiteRT-LM v0.16.0 answered Qwen3 1.7B (4-bit) with blank lines after
   a 2K prompt, at a normal-looking rate (§12). Where the answer is missing, comes from another file, context or version, was not checked, or
-  its run ended badly (`run-ended-rule`) or on another device, the speed is shown with these words and is held against nothing.
+  its run ended badly (`run-ended-rule`) or on another device, the speed is shown with these words. A page may colour it like the
+  numbers beside it, and no order is read from it.
   On Android the runner checks the text of every engine these lists run, llama.cpp's on the CPU included.
 - **Who is faster is not decided here.** `render_leaderboard.long_context_answer` says what is open about the answer, as an
   open question on the number; the one function that orders two numbers reads it with everything else it asks for

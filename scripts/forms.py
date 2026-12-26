@@ -497,7 +497,7 @@ def choices(trials):
                 name = t.files[0][1] or t.files[0][0]
             if name == "-":
                 name = table[t.form]["form"]
-            if t.form == "mac-gpu-mlx" and t.model != "Gemma 4 E2B":
+            if t.form == "mac-gpu-mlx" and not board.mlx_variable(t.model.replace(" ", "-")):
                 name = "MLX Swift with a 512-token prompt step"
             score = t.first / t.second if t.verdict == "faster" else 1
         else:
@@ -509,7 +509,7 @@ def choices(trials):
                 name = "MLX Swift"
             elif t.form == "mac-gpu-llama.cpp-ub2048":
                 name = "-ub 512"
-            elif t.form == "mac-gpu-mlx" and t.model != "Gemma 4 E2B":
+            elif t.form == "mac-gpu-mlx" and not board.mlx_variable(t.model.replace(" ", "-")):
                 name = "MLX Swift with a 1,024-token prompt step" if t.verdict == "slower" else "MLX Swift with a 512-token prompt step"
             score = 2
         if key not in picks or score < picks[key][0]:
