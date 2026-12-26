@@ -15,6 +15,8 @@ CLEAR = 5       # % between two numbers of one colour that need no word
 WIDE = "the same file moves this much from launch to launch on this kind of device"
 UNTIMED, NOT_TIMED = "estimated: the first word was not timed in this run", "first output token was not timed"
 ONE_STEP = "estimated with one reply step"       # the same where nobody ever timed the first step of such a run
+PROMPT_WORDS = "LiteRT-LM's repeated token"      # beside another runtime's number that has no colour for it
+PROMPT_COLOUR = "LiteRT-LM read one repeated token here, and with a text this number could have another colour"
 # A few words for a note below a table: the beginning of a reason (not_ranked, undecided) and what the note says of it
 NOTE_WORDS = (
     ("one side read the prompt in a step that our program set", "different MLX prompt step"),
@@ -215,7 +217,7 @@ def row_legend(task="", device=""):
         same = (f"About the same: within {span(others, ('CPU', 'GPU'))} (Android phones: {span(['android'], ['CPU'])} on the CPU, {span(['android'], ['GPU'])} on the GPU, where "
                 "the same run differs that much from launch to launch). ")
     return (same + "Green and bold: nobody on this processor is faster by more than that (numbers that are about the same are all green). Red: nobody is "
-            "clearly slower. No colour: in between. ※: see the note below the table. Grey: left out of the colours; the "
+            "clearly slower. No colour: in between. ※: see the note below the table. Grey: it cannot have a colour; the "
             "note below the table says why.")
 
 
@@ -227,6 +229,8 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
     marks: {key: "best" (green), "worst" (red) or "grey"}. Green: no other number is better by more than the line (width), so numbers that are alike
     are all green, and so is a whole row of them. Red: not green, no other number is worse by more than the line, and every green one is better by
     more than the line: near a green number the red gives way, and the green stays. One number alone has no colour, and memory has none.
+    A number that LiteRT-LM read from its repeated token may have gained from it (_without_the_gain). A colour of the row stands only where it is the same
+    whatever it gained, from nothing up to that. Else the number of LiteRT-LM is grey, and another runtime's number has no colour but a ※.
     why: {key: reason} of each grey number: _wrong_itself, or `outside`: {key: why}, what a caller knows. It takes no colour from the others.
     A colour that order() and about_the_same() do not carry stays, and a ※ says so, with (a few words for below the table, the whole reason for the end
     of the page). notes: {key: [such pairs]}, the ※ beside a number, for what concerns that number alone: other bits, other programs, a file that nobody
@@ -240,7 +244,7 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
     pairs: {(key, key): "order", "same" or "numbers" = by the numbers only}, both ways round. Sentences and counts about runtimes come from these and
     never from the colours."""
     outside, unlike, estimate = outside or {}, unlike or {}, {k: v for k, v in (estimate or {}).items() if v is not None}
-    value = {k: Fraction(str(round(v, digits))) for k, one in line.items() if metric in NUMBERS and (v := painted(plat, task, one, metric, estimate.get(k))) is not None}
+    value = {k: Fraction(str(round(v, digits) or v)) for k, one in line.items() if metric in NUMBERS and (v := painted(plat, task, one, metric, estimate.get(k)))}
     judged = board.settled(plat, task, {k: line[k] for k in value})
     why = {k: reason for k in judged if (reason := outside.get(k) or _wrong_itself(plat, task, judged[k], metric))}
     marks, notes, pairs, of_row, others, wide = dict.fromkeys(why, "grey"), {}, {}, collections.Counter(), collections.Counter(), None
@@ -257,13 +261,17 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
                 pairs.update(dict.fromkeys(itertools.permutations(keys, 2), "numbers"))
                 notes.update({k: said for k, said in own.items() if said})
                 continue
-            if moved := _moved_by_the_prompt(plat, task, judged, keys, value, metric, percent):
-                why.update(dict.fromkeys(moved, board.PROMPT_COST))
-                marks.update(dict.fromkeys(moved, "grey"))
-                keys = [k for k in keys if k not in moved]
-                own = {k: own[k] for k in keys}
-            green, red = _green_and_red(keys, value, metric, percent) if len(keys) > 1 else ([], [])
-            marks.update({**dict.fromkeys(green, "best"), **dict.fromkeys(red, "worst")})
+            without = _without_the_gain(plat, task, judged, keys, value, metric)
+            sure = _sure_colours(keys, value, without, metric, percent)
+            for k in [k for k in keys if k not in sure]:
+                if k in without:
+                    why[k], marks[k] = board.PROMPT_COST, "grey"
+                    keys.remove(k)
+                    del own[k]
+                else:
+                    own[k].append((PROMPT_WORDS, PROMPT_COLOUR))
+            marks.update({k: colour for k, colour in sure.items() if colour})
+            green = [k for k in keys if sure.get(k) == "best"]
             if any(_better(value[k], value[o], metric, CLEAR) for k, o in itertools.permutations(green, 2)):
                 low, high = (f"{float(some(value[k] for k in green)):,g}" for some in (min, max))
                 wide = wide or (WIDE, f"{WIDE}: {low} and {high} are both green, because numbers up to {float(percent):g} % apart count as about the same here")
@@ -322,22 +330,32 @@ def table_note(rows, covered=None):
     return " ".join(sentences), {name: "; ".join(some) for name, some in said.items() if some}
 
 
-def _green_and_red(keys, value, metric, percent):
-    ahead = {(k, o) for k, o in itertools.permutations(keys, 2) if _better(value[k], value[o], metric, percent)}
-    green = [k for k in keys if not any((o, k) in ahead for o in keys)]
-    return green, [k for k in keys if k not in green and not any((k, o) in ahead for o in keys) and all((g, k) in ahead for g in green)]
+def _without_the_gain(plat, task, judged, keys, value, metric):
+    """{key: its number without what LiteRT-LM may have gained from its repeated token (render_leaderboard.repeated_token_gain)}, for each number with such a gain."""
+    gains = {k: 1 + Fraction(str(gain)) / 100 for k in keys if (gain := board.repeated_token_gain(plat, task, judged[k], metric))}
+    return {k: value[k] / times if metric.endswith("_tps") else value[k] * times for k, times in gains.items()}
 
 
-def _moved_by_the_prompt(plat, task, judged, keys, value, metric, percent):
-    """The numbers that LiteRT-LM read from its repeated token and that, without what that gains (render_leaderboard.repeated_token_gain), would be ahead of,
-    level with or behind another number of the row where they are not. The colours of the row need every one of these places."""
-    def moves(k, gain):
-        times = 1 + Fraction(str(gain)) / 100
-        without = value[k] / times if metric.endswith("_tps") else value[k] * times
-        return any((_better(value[k], v, metric, percent), _better(v, value[k], metric, percent)) != (_better(without, v, metric, percent), _better(v, without, metric, percent))
-                   for v in (value[o] for o in keys if o not in gains))
-    gains = {k: gain for k in keys if (gain := board.repeated_token_gain(plat, task, judged[k], metric))}
-    return [k for k, gain in gains.items() if moves(k, gain)]
+def _sure_colours(keys, value, without, metric, percent):
+    """{key: "best", "worst" or None = none} for each number whose colour is the same whatever LiteRT-LM gained from its repeated token: each number of `without`
+    stands anywhere between value and without, and each one for itself. A key that is missing here could have two colours. So no other runtime turns green
+    because a number that is ahead of it or level with it is in doubt."""
+    line, colours = 1 + percent / 100, {}
+    fast, slow = ({k: 1 / v if metric.endswith("_tps") else v for k, v in some.items()} for some in ({k: value[k] for k in keys}, {k: without.get(k, value[k]) for k in keys}))
+    edge = line * min(slow.values())        # no number above it is ever green, every other one is at some gain
+    green = max(min(slow[k], edge) for k in keys if fast[k] <= edge)        # the slowest that a green number can be
+    for k in keys:
+        others = [(fast[o], slow[o]) for o in keys if o != k]
+        near = line * min(least for least, _ in others)
+        if slow[k] <= near:
+            colours[k] = "best"
+        elif fast[k] <= edge:
+            continue
+        elif fast[k] > line * green and all(most <= line * fast[k] for _, most in others):
+            colours[k] = "worst"
+        elif not all(least <= line * slow[k] and (line * least < slow[k] or most > near) for least, most in others):       # never red either
+            colours[k] = None
+    return colours
 
 
 def _better(one, other, metric, percent):
@@ -411,7 +429,8 @@ def _concerns(plat, task, one, other, why, metric):
 def _other_bits(judged, keys):
     """The numbers whose files have other bits than those of more than half of the row; none where no bits are the row's own: then it concerns the row."""
     alike = {k: sum(o == k or board.bits_apart(judged[k][1], judged[o][1]) == [] for o in keys) for k in keys}
-    return {k for k in keys if alike[k] < max(alike.values())} if max(alike.values()) * 2 > len(keys) else set()
+    most = max(alike.values(), default=0)
+    return {k for k in keys if alike[k] < most} if most * 2 > len(keys) else set()
 
 
 def _known_of(plat, task, one, other, metric, digits):

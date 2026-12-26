@@ -14,11 +14,13 @@ import contextlib
 import io
 import os
 import pathlib
+import random
 import re
 import sys
 import tempfile
 import unittest
 import warnings
+from fractions import Fraction
 from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -318,7 +320,7 @@ class SameState(unittest.TestCase):
             self.assertEqual(board.order("mac", NATIVE, fill, rival, "prefill_tps")[0], 0)
 
     def test_a_repeated_token_number_keeps_its_place_only_where_it_has_it_without_the_gain(self):
-        """Two numbers level because of the repeated token are not called level, and a row paints no number that would stand elsewhere."""
+        """Two numbers level because of the repeated token are not called level, and a row keeps the colours that are the same with and without the gain."""
         def side(arm, speed, text=False):
             way = {"mlx-swift": "+mlx-default-step", "litert-lm": "+litert-one-engine"}.get(arm, "")
             return cell("mac", arm, [speed] * 3, NATIVE, pass_state=FULL, prefill_tps=str(speed), ttft_ms=str(1024000 / speed), first_step_ms="",
@@ -342,9 +344,10 @@ class SameState(unittest.TestCase):
                 self.assertFalse(board.about_the_same(*pair))
                 self.assertEqual((board.order(*pair), board.not_ranked(*pair), board.by_numbers(*pair)[0]), (None, [board.PROMPT_COST], "open"))
                 self.assertEqual(painted(metric, *pair[2:4], far), ("-gr", board.PROMPT_COST))
-                self.assertEqual(painted(metric, *pair[2:4]), ("-.", board.PROMPT_COST))     # one number alone has no colour
+                self.assertEqual(painted(metric, *pair[2:4]), ("-g", board.PROMPT_COST))     # level or behind: the other one is in front either way
                 self.assertEqual(painted(metric, side("litert-lm", 98, True), rival, far), ("ggr", ""))
-                self.assertEqual(painted(metric, side("litert-lm", 110), rival, far), ("-gr", board.PROMPT_COST))     # ahead, and level without it
+                self.assertEqual(painted(metric, side("litert-lm", 110), rival, far), ("g.r", ""))      # ahead, and level without it: the other one's green is in doubt
+                self.assertEqual(painted(metric, side("litert-lm", 110), rival), ("g.", ""))
                 self.assertEqual(painted(metric, side("litert-lm", 130), rival, far), ("g.r", ""))
                 self.assertEqual(painted(metric, side("litert-lm", 60), rival, far), ("rg.", ""))      # the slowest with and without it
                 self.assertEqual(painted(metric, side("litert-lm", 78), rival, far), ("-gr", board.PROMPT_COST))      # neither, and red without it
@@ -353,13 +356,58 @@ class SameState(unittest.TestCase):
                 self.assertTrue(board.about_the_same(*pair))
                 self.assertEqual(painted(metric, *pair[2:4], far), ("ggr", ""))
             fast, slow = side("mlx-swift", 150), side("llama.cpp", 100)
-            with gain(9):                                                   # level with the slowest, and behind it without the gain
-                self.assertEqual(painted(metric, side("litert-lm", 98), fast, slow), ("-gr", board.PROMPT_COST))
+            with gain(9):                                                   # level with the slowest, and behind it without the gain: red either way
+                self.assertEqual(painted(metric, side("litert-lm", 98), fast, slow), ("rg.", ""))
             with gain(25):                                                  # in the middle, and level with the slowest without the gain
                 self.assertEqual(painted(metric, side("litert-lm", 120), fast, slow), ("-gr", board.PROMPT_COST))
-            with gain(14):                                                  # two files: neither stays ahead of the others
+            with gain(9):                                                   # no number of the row has a sure colour, and a speed below the digits of the table is a speed
+                self.assertEqual(painted(metric, side("litert-lm", 100), side("litert-lm", 100)), ("--", board.PROMPT_COST))
+                self.assertEqual(painted(metric, side("litert-lm", 0.004), side("mlx-swift", 0.001)), ("gr", ""))
+            with gain(14):                                                  # two files: the first is in front whatever each of them gained
                 two = side("litert-lm", 142), side("litert-lm", 128), side("mlx-swift", 120), side("llama.cpp", 80)
-                self.assertEqual(row_colours.row_marks("mac", NATIVE, dict(zip("abcd", two)), metric).marks, {"a": "grey", "b": "grey", "c": "best", "d": "worst"})
+                self.assertEqual(row_colours.row_marks("mac", NATIVE, dict(zip("abcd", two)), metric).marks, {"a": "best", "b": "grey", "d": "worst"})
+        with gain(9):                                                       # the other runtime's number that has no colour for it says why
+            some = row_colours.row_marks("mac", NATIVE, dict(a=side("litert-lm", 110), b=rival, c=far), "prefill_tps")
+            self.assertEqual((some.why, some.notes["b"]), ({}, [(row_colours.PROMPT_WORDS, row_colours.PROMPT_COLOUR)]))
+
+    def test_a_colour_of_a_row_holds_for_every_gain_between_nothing_and_the_line(self):
+        """Not at the two ends only: 1,000 / 1,048 / 1,101 ms is green, green, red, at a gain of 0.1 % green, green, none, and at 0.4 % green, red, red."""
+        def colours(times, line):
+            green = [t for t in times if t <= line * min(times)]
+            return ["best" if t in green else "worst" if line * t >= max(times) and t > line * max(green) else None for t in times]
+
+        def swept(fast, slow, line):
+            """The colours that stay at every place that makes a difference: where a number in doubt is one line away from another one, and between two such places."""
+            doubt, seen = [i for i, v in enumerate(fast) if v != slow[i]], [set() for _ in fast]
+            known = [v for i, v in enumerate(fast) if i not in doubt]
+
+            def away(some):
+                return [v * f for v in some for f in (line, 1 / line)]
+
+            def walk(left, times):
+                if not left:
+                    return [some.add(colour) for some, colour in zip(seen, colours(times, line))]
+                i, *left = left
+                near = away(known) + away(away(known)) + away([v for j in doubt if j != i for v in (fast[j], slow[j], times[j])])
+                cuts = sorted({fast[i], slow[i], *(v for v in near if fast[i] < v < slow[i])})
+                for v in cuts + [(a + b) / 2 for a, b in zip(cuts, cuts[1:])]:
+                    walk(left, times[:i] + [v] + times[i + 1:])
+            walk(doubt, list(fast))
+            return {i: next(iter(some)) for i, some in enumerate(seen) if len(some) == 1}
+
+        def sure(fast, slow, percent, metric="ttft_ms"):
+            return row_colours._sure_colours(range(len(fast)), dict(enumerate(fast)), dict(enumerate(slow)), metric, percent)
+
+        self.assertEqual(sure([1000, 1048, 1101], [1000, 1048 * Fraction("1.004"), 1101], Fraction(5)), {0: "best"})
+        dice = random.Random(26)
+        for turn in range(1500):
+            fast = [Fraction(dice.randint(80, 130)) for _ in range(dice.randint(2, 5))]
+            doubt = dice.sample(range(len(fast)), 2 if turn % 10 == 0 else dice.randint(0, 1))
+            slow = [v * (1 + Fraction(dice.randint(1, 25), 100)) if i in doubt else v for i, v in enumerate(fast)]
+            percent = Fraction(dice.randint(0, 20))
+            want = swept(fast, slow, 1 + percent / 100)
+            self.assertEqual(sure(fast, slow, percent), want, (fast, slow, percent))
+            self.assertEqual(sure([1 / v for v in fast], [1 / v for v in slow], percent, "prefill_tps"), want)
 
     def test_mlx_prompt_step_with_a_pass_state(self):
         reason = "one side read the prompt in a step that our program set, the usual rows read it in MLX's own steps"
