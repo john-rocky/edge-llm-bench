@@ -1727,6 +1727,18 @@ def first_day_cases(tmp):
     look(w)
     ok(len(w.repeats) == 1 and not w.repeats[0][4], f"first day: else the build goes to the phone before the block ({said(w)[-1:]})")
 
+    # a timing run that ends at 11:45: the look of 11:05 waits for it, and the block has the hours that are left then
+    w, over = bench("day-timed"), noon.replace(minute=45)
+    for path_ in [x for x in w.phone.files if "/engines/" in x or "gemma" in x or "Qwen" in x]:
+        del w.phone.files[path_]
+    with mock.patch.object(dj.adb_throttle, "TimingRun", lambda path: types.SimpleNamespace(on=lambda: dj.datetime.datetime.now() < over)):
+        look(w)
+    ok(len(w.repeats) == 1 and over <= w.repeats[0][0] <= over + datetime.timedelta(minutes=25) and w.repeats[0][1] <= over + datetime.timedelta(hours=3)
+       and [v for v, _ in said(w)] == ["OK"], f"first day: a look waits for the end of a timing run, then measures ({[r[:2] for r in w.repeats]}; {said(w)})")
+    with mock.patch.object(dj, "day_hours", lambda schedule: {"pixel11pro": [hours]}):
+        ends = [rm.before_next_look(dj, w.schedule, "pixel11pro", noon.replace(hour=h), noon.replace(hour=19, minute=45)) for h in (11, 14)]
+    ok([f"{e:%H:%M}" for e in ends] == ["14:03", "19:45"], f"first day: it waits up to the phone's next look by day ({ends})")
+
     w = bench("day-killed")
     with mock.patch.object(dj, "attempt", side_effect=KeyboardInterrupt), contextlib.suppress(KeyboardInterrupt):
         look(w)

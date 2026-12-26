@@ -2834,7 +2834,10 @@ phone's entry of `phone_day_hours` keeps for this:
   theirs, and the block has a later one.
 - So does everybody else. A block does not give the phone back in the middle, so it asks
   before it begins: the phone is free and nobody waits for it, no measurement of this
-  computer runs while files are to be sent, and nobody has booked the phone. The bookings
+  computer runs while files are to be sent, and nobody has booked the phone. It waits for
+  the end of such a measurement, without the phone, and asks again then who has the phone,
+  how much time is left and what is missing. It waits up to the phone's next look by day.
+  The bookings
   are this computer's own: `phone_bookings` in `ops/local-paths.json` names a program that
   is called with the phone and the day (`pixel8a 2099-01-06`) and answers with these two
   words in its first line and then one line a booking (`09:15 12:15`). The block is over

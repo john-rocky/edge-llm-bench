@@ -90,6 +90,8 @@ FIRST_WORDS, DAY_WORDS = "first night", "first day"
 WORDS = {KIND: "repeat", FIRST: FIRST_WORDS, DAY: DAY_WORDS}
 DAY_TRIES = 2               # blocks a phone gives on one day
 DAY_SPARE = datetime.timedelta(minutes=10)      # before the phone's next booking a block is over by this much
+DAY_STALE = datetime.timedelta(minutes=2)       # a look by day that took longer (it fetched a build) is made again: its times are old
+TIMING = "a timing run uses this computer, and files are to be sent"
 LIST_RE = re.compile(r"^(repeat(?:-first|-day)?)-\d{4}-\d\d-\d\d-(.+)\.cells$")
 TIME_RE = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d|24:00")
 SPEEDS = ("decode", "prefill")
@@ -1256,12 +1258,38 @@ def done_with(dj, schedule, key, dev, args, now):
 
 
 def block(dj, schedule, key, dev, args, dues, now, until, minutes, tries):
-    """(exit code, words, campaign) of day(). Everybody else goes first, and a block that has begun is not given back: so it begins only
-    when the phone is free, and takes no more pairs than are over before the hours are and before the next booking of the phone."""
-    date = now.date().isoformat()
+    """(exit code, words, campaign) of day(). While a timing run uses this computer nothing is sent: a block that has something to send waits
+    for the end of it, the phone free for everybody meanwhile, and looks at all of it again. The wait ends before the phone's next look by
+    day, which asks by itself: launchd starts none beside one that still runs."""
+    run, last = dj.adb_throttle.TimingRun(dj.timing_run_file()), before_next_look(dj, schedule, key, now, until)
+    while True:
+        code, words, camp, again = block_now(dj, schedule, key, dev, args, dues, now, until, minutes, tries, run, last)
+        if not again or args.dry_run:
+            return code, words, camp
+        if run.on():
+            dj.log(f"{DAY_WORDS}: {TIMING}; waiting for its end, until {last:%H:%M} at the latest")
+        while run.on() and dj.datetime.datetime.now() < last:
+            dj.time.sleep(5)
+        now = max(now, dj.datetime.datetime.now())
+        if now >= last:
+            return code, words, camp
 
-    def none(why):
-        return dj.EXIT_OK, f"nothing run, {len(dues)} due ({names(dues, 2)}): {why}", ""
+
+def before_next_look(dj, schedule, key, now, until):
+    """Two minutes before the phone's next look by day (day_hours), `until` at the latest."""
+    looks = [now.replace(hour=int(t[:2]), minute=int(t[3:]), second=0, microsecond=0)
+             for w in dj.day_hours(schedule).get(key, []) if dj.DAYS[now.weekday()] in w["days"] for t in w["at"]]
+    return min([until] + [t - DAY_STALE for t in looks if t > now])
+
+
+def block_now(dj, schedule, key, dev, args, dues, now, until, minutes, tries, run, last):
+    """One look of block(): its three answers, and whether to look again when no timing run (`run`) uses this computer, which is until `last`.
+    Everybody else goes first, and a block that has begun is not given back: so it begins only when the phone is free, and takes no more
+    pairs than are over before the hours are and before the next booking of the phone."""
+    date, timing = now.date().isoformat(), run.on()
+
+    def none(why, again=False):
+        return dj.EXIT_OK, f"nothing run, {len(dues)} due ({names(dues, 2)}): {why}", "", again
     taken, back = booked(dj, key, now)
     end = min([now + datetime.timedelta(minutes=minutes), until] + ([back - DAY_SPARE] if back else []))
     why = dj.behind() or taken or (dj.android_state(dev["serial"]) != "device" and "the phone is not ready")
@@ -1273,8 +1301,8 @@ def block(dj, schedule, key, dev, args, dues, now, until, minutes, tries):
     if why:
         return none(why)
     dj.use_adb_server(dev["serial"], key)
-    phone, builds = dj.PhoneNow(dev), dj.NightBuilds(args.dry_run, end, dj.beside_out_before(key))
-    timing, sends = dj.adb_throttle.TimingRun(dj.timing_run_file()).on(), 0.0
+    # a build is fetched when nothing is timed here
+    phone, builds, sends = dj.PhoneNow(dev), dj.NightBuilds(args.dry_run or timing, min(end, last), dj.beside_out_before(key)), 0.0
     left_out = {"beside_out": dj.beside_out_before(key), "beside_used": dj.beside_used(key)}
     args = argparse.Namespace(**dict(vars(args), done_with=done_with(dj, schedule, key, dev, args, now)))
 
@@ -1287,23 +1315,29 @@ def block(dj, schedule, key, dev, args, dues, now, until, minutes, tries):
 
     def fits(path):
         if timing and any(lacks(path)):
-            return "a timing run uses this computer, and files are to be sent"
+            return TIMING
         # a pair that has no room on the phone leaves its place to the next one, and a small block runs where a large one has none
         st = room(path)
         return builds.pairs_lost(path, dev) or (st.why if st.word in (dj.NO_SPACE, dj.UNDER_FLOOR) else "")
     while True:     # the files go in the same minutes
         chosen, _, words = choose(dj, schedule, key, dev, args, dues, (end - now).total_seconds() - hold_eta.GATE_RESERVE_S - sends, minutes, fits)
         if not chosen:
-            return none(next(iter(words.values())))
+            waits = TIMING in words.values()
+            return none(TIMING if waits else next(iter(words.values())), waits)
         path = write_list(dj, schedule, key, dev, date, chosen, DAY)
+        phone.forget(path)      # the same name with other rows
         (copies, gb), had = lacks(path), sends
         sends = gb * 1e9 / dj.send_pace(key)
         if sends <= had or not gb:
             break
     goes = {n: phone.sizes[n] for n in room(path).drops}
+    if dj.datetime.datetime.now() - now > DAY_STALE and any(c.said.startswith("fetched: ") for c in builds.copies.values()):
+        return none("the fetch of a build took too long", True)
+    if not args.dry_run and (copies or gb) and run.on():       # one began meanwhile
+        return none(TIMING, True)
     if args.dry_run:
         return dj.EXIT_OK, (f"would measure {names(chosen, len(chosen))} until {end:%H:%M} at the latest"
-                            + (f", {sum(goes.values()):.1f} GB of copies that the week is done with go first" if goes else "")), ""
+                            + (f", {sum(goes.values()):.1f} GB of copies that the week is done with go first" if goes else "")), "", False
     why = send_builds(dj, schedule, key, dev, copies, end, goes)
     if why:
         return none(why)
@@ -1314,7 +1348,7 @@ def block(dj, schedule, key, dev, args, dues, now, until, minutes, tries):
         with state(dj, key) as mine:
             mine["day"] = {"date": date, "tries": tries}
         return none(reason)
-    return code, f"{'measured' if ok else 'started and not measured whole'}, {len(chosen)} of {len(dues)} due: {names(chosen, len(chosen))}: {reason}", camp
+    return code, f"{'measured' if ok else 'started and not measured whole'}, {len(chosen)} of {len(dues)} due: {names(chosen, len(chosen))}: {reason}", camp, False
 
 
 def send_builds(dj, schedule, key, dev, copies, end, goes=None):
