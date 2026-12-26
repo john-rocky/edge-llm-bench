@@ -322,18 +322,24 @@ def mark_standing(lines):
 
     A release newer than the pinned one (render_leaderboard.newer_than_pin) is measured beside it: line["beside"] names these versions.
     Such a number takes the pinned one's place when the pin moves, and before that only where no other version has one. A folder of
-    one's own may have no pin that moves: there the newer release has the place from the first night on which it ran without the other."""
-    columns, left = collections.defaultdict(list), set()
+    one's own may have no pin that moves: there the newer release has the place from the first night on which it ran and no older release
+    of the runtime did on that device, on any processor and in any of its builds."""
+    runtimes, left = collections.defaultdict(list), set()
     for line in lines:
         if not line["own"]:
-            columns[_column(line)] += line["every"]
-    for column, points in columns.items():
-        last = {}
-        for p, night in zip(points, changed.nights([p["began"] for p in points])):
-            newer = judge.newer_than_pin(p["rows"][0])
-            last[newer] = max(night, last.get(newer, night))
-        if last.get(True, -1) > last.get(False, -1):
-            left.add(column)
+            runtimes[line["platform"], line["device"], line["family"]] += [(_column(line), p) for p in line["every"]]
+    for found in runtimes.values():
+        newer = [judge.newer_than_pin(p["rows"][0]) for _, p in found]
+        if not any(newer):
+            continue
+        # A phone's GPU build has no pin. It is no older release where it is of the one that is tried on the CPU.
+        tried, last, older = {version_key(p["engine"]) for (_, p), new in zip(found, newer) if new}, {}, -1
+        for (column, p), new, night in zip(found, newer, changed.nights([p["began"] for _, p in found])):
+            if new:
+                last[column] = max(night, last.get(column, night))
+            elif version_key(p["engine"]) not in tried:
+                older = max(night, older)
+        left |= {column for column, night in last.items() if night > older}
     for line in lines:
         line["beside"] = set() if line["own"] or _column(line) in left else {p["engine"] for p in line["every"] if judge.newer_than_pin(p["rows"][0])}
         have = pinned_first(line, [p for p in line["every"] if regression_value(p, "decode_tps")])

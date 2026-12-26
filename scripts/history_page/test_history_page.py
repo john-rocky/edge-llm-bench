@@ -6049,6 +6049,26 @@ class HistoryPage(unittest.TestCase):
             self.results.session("2026-12-24", [ours, old], run="0003")      # and gives it back when the other one runs again
             self.assertRegex(self.standing(self.page())[0], r"llama\.cpp b13368 .*50\.0")
 
+    def test_a_newer_release_beside_another_build_of_the_pinned_one_takes_no_place(self):
+        """The newer one ran as the general build, on a night with the pinned one's build for Snapdragon alone, and on one with the pinned one on the GPU alone."""
+        ours, chip = ("litert-lm-cpu", "v0.21.0", 60, 900), ("llama.cpp", "b13368-snapdragon", 45, 800)
+        old, new = ("llama.cpp", "b13368", 30, 500), ("llama.cpp", "b13642", 40, 700)
+
+        def general():
+            """The version and the speed of the general build in the table of the CPU."""
+            tables = news.compute(records.read(self.results.path))["tables"]
+            (row,), = (rows for (_, _, processor, _), rows in tables.items() if processor == "CPU")
+            line = row["cells"]["llama.cpp (general build)"]
+            now = (line["stands"] or line)["current"]
+            return now["engine"], round(now["decode_tps"])
+        with self.pinned("b13642"):
+            self.results.session("2026-12-09", [ours, old, chip], run="0001")
+            for day, run, beside in (("2026-12-12", "0002", chip), ("2026-12-15", "0003", ("llama.cpp-gpu", "b13368-snapdragon", 20, 400))):
+                self.results.session(day, [ours, new, beside], run=run)
+                self.assertEqual(general(), ("b13368", 30), beside)
+            self.results.session("2026-12-18", [ours, new, ("llama.cpp-gpu", "b13642-snapdragon", 25, 400)], run="0004")       # nothing older ran
+            self.assertEqual(general(), ("b13642", 40))
+
     def test_a_version_without_a_number_takes_no_place(self):
         """A new version that gave no number leaves the older one in the table, with its version and day; what it gave stands below."""
         ours, failed = ("litert-lm-gpu", "v0.21.0", 60, 900), ("llama.cpp-gpu", "b13642", 70, 990, {"protocolFlags": ["engine-timeout"]})
