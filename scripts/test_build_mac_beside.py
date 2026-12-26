@@ -551,6 +551,22 @@ class Llama(Repo):
         with self.subTest("no answer is no failed build"), patch.object(pin_bump, "urlopen", side_effect=URLError("no route")):
             self.assertEqual(self.build("b13642")[0], 75)
 
+        def halves(times):
+            self.asked.clear()
+
+            def urlopen(url, timeout):
+                answer = self.urlopen(url, timeout)
+                if self.asked.count(url) <= times:
+                    answer.thing.truncate(len(self.zip) // 2)
+                return answer
+            return patch.object(pin_bump, "urlopen", urlopen)
+        fetched = lambda: sum(str(asked).startswith("https://github.com/") for asked in self.asked)
+        with self.subTest("nor is a download that stops halfway every time"), halves(9):
+            code, _, err = self.build("b13642")
+            self.assertEqual((code, fetched(), "the download stopped after" in err), (75, 3, True), err)
+        with self.subTest("one that stopped halfway is fetched again"), halves(2):
+            self.assertEqual((self.build("b13642")[0], fetched()), (0, 3))
+
     def test_a_pinned_program_with_a_llama_cpp_of_no_release_has_no_pair(self):
         self.pinned(FAKE_ARTIFACT="built from source at 0123abc")
         code, _, err = self.build("b13642")

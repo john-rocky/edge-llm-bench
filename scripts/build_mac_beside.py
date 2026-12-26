@@ -141,15 +141,21 @@ def fetch_llama(version, target, work):
     if not digest:
         raise Stop(f"GitHub gives no digest for {name}")
     archive = work / name
-    if not archive.is_file() or mac_build.sha256(archive) != digest[1]:
+    # a connection can end before the file is whole: what stopped halfway is fetched again
+    for left in (2, 1, 0) if not archive.is_file() or mac_build.sha256(archive) != digest[1] else ():
         archive.unlink(missing_ok=True)
         try:
             pin_bump.download(f"https://github.com/{release_watch.LLAMA}/releases/download/{version}/{name}", name,
                               asset.get("size"), digest[1], archive)
+            break
         except (OSError, HTTPException) as exc:
-            raise release_watch.NotRead(f"{name}: {' '.join(str(exc).split()) or type(exc).__name__}") from exc
+            if not left:
+                raise release_watch.NotRead(f"{name}: {' '.join(str(exc).split()) or type(exc).__name__}") from exc
         except ValueError as exc:
-            raise Stop(str(exc)) from exc
+            if archive.stat().st_size >= (asset.get("size") or 0):      # whole, and not the file that GitHub describes
+                raise Stop(str(exc)) from exc
+            if not left:
+                raise release_watch.NotRead(str(exc)) from exc
     unpacked = work / f"llama-{version}"
     if unpacked.is_dir():
         shutil.rmtree(unpacked)
