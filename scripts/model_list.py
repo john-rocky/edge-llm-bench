@@ -2084,7 +2084,8 @@ def fastest(d: dict, today=None, *, notices=None, waiting=None, known=None) -> l
                 if "ran_until" not in earlier:      # the lists change on this day, though no number does
                     earlier["ran_until"] = today
                     said.append(f"{title} passed its answers, and the week runs it from now on")
-                notes[title] = "it has no number yet, and the one of the earlier content stands for it"
+                why = times.set_aside(m, f, earlier["ran_until"])
+                notes[title] = f"it has no number yet{why and ', for '}{why}, and the one of the earlier content stands for it"
         candidates = mac_candidates(d, m, unchecked=True)
         current = {r: ref_of(f) for (r, _), f in week_files(d, m, "mac")[1].items()}
         starts = m.get("lighter_since", {})

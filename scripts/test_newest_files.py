@@ -91,6 +91,23 @@ class MacFiles(MacSummary, unittest.TestCase):
         """One set of runs of a Mac's own week."""
         self.run_file(f, seconds, day, **{"campaign": f"results/raw/2026-12-{day}-cloud-week-this-mac-mac", **change})
 
+    def with_folders(self):
+        """The summary stands beside results/raw, as in a checkout."""
+        self.top /= "summary"
+        self.top.mkdir()
+        self.enterContext(mock.patch.object(mac_times.table, "SUMMARY", str(self.top)))
+
+    def a_night(self, f, day, run, state, reason="the program stopped", job="complete", mac="Mac16,9", at="T01:00:00+00:00", base=None, name="week-this-mac", tasks=(ml.WEEK_TEXT,), **more):
+        """The folder of one night of a Mac's own week. state: of the row with this file, or one for each task; none where the night ended before it."""
+        folder = self.top.parent / "raw" / f"{day}-cloud-{name}-mac"
+        folder.mkdir(parents=True, exist_ok=True)
+        states = [state] * len(tasks) if isinstance(state, str) else state
+        launches = [dict(row=f"mac {f['runtime']} {ml.catalog_id(f, ml.compiled_ids())} {task} runs=4", state=one, **({} if one == "measured" else {"reason": reason}))
+                    for task, one in zip(tasks, states) if one]
+        (folder / "SESSION.json").write_text(json.dumps({"run": run, "started": day + at, "mac": {"model": mac}, "jobs": [
+            {"base": base or self.m["base"], "state": job, "launches": launches}], **more}))
+        mac_times._runs.cache_clear()
+
     def front(self, runtime, task=ml.WEEK_TEXT, device="Mac16,9"):
         """(row, file, sha256) that the page has in front."""
         lines, last, _ = mac_times.runs()
@@ -435,15 +452,17 @@ class MacFiles(MacSummary, unittest.TestCase):
         return next(f["sha256"] for (r, _), f in ml.week_files(self.d, self.m, "mac")[1].items() if r == runtime)
 
     def test_a_new_content_that_gets_no_number_gives_the_place_back_after_two_weekly_runs(self):
+        self.with_folders()
         _, f = self.chosen()
         new = self.renew(f, "d" * 64, "a" * 40)
         self.assertIn("the week runs it from now on", ml.fastest(self.d, "2026-12-23", known=self.known)[0])
         self.assertFalse(ml.fastest(self.d, "2027-02-23", known=self.known))        # the Mac was off for two months
-        for day in (23, 25, 26):        # a run of the day itself may have had the list before; the two nights are one weekly run
+        for day in ("23", "24", "25"):      # a run of the day itself may have had the list before; the two nights are one weekly run
             self.a_week(new, 5, day, text_check="FAIL:repeat")
+            self.a_night(new, f"2026-12-{day}", "0007", "measured")
             self.assertFalse(ml.fastest(self.d, "2027-02-23", known=self.known))
         self.assertEqual(self.runs_next(), new["sha256"])
-        self.a_week(new, 5, 28, text_check="FAIL:repeat")
+        self.a_night(new, "2026-12-29", "0008", "failed", job="failed")
         said, = ml.fastest(self.d, "2027-02-23", known=self.known)
         self.assertIn("at aaaaaaaaaaaa got no number in 2 weekly runs: the week runs the earlier content again", said)
         notes = []
@@ -457,54 +476,77 @@ class MacFiles(MacSummary, unittest.TestCase):
         self.assertIn("it takes the place of the earlier content", ml.fastest(self.d, "2027-03-02", known=self.known)[0])
         self.assertEqual((self.runs_next(), "earlier" in new, self.m["fastest"]["llama.cpp"]["seconds"]), (new["sha256"], False, 4))
 
-    def test_only_a_weekly_run_that_came_to_the_new_content_counts(self):
+    def test_a_week_counts_once_and_only_by_the_files_own_doing(self):
+        self.with_folders()
         _, f = self.chosen()
         other = next(x for x in self.m["files"] if x["runtime"] == "llama.cpp" and ml.passed(x) and x is not f)
-        self.top /= "summary"       # as in a checkout: results/summary beside results/raw
-        self.top.mkdir()
-        self.enterContext(mock.patch.object(mac_times.table, "SUMMARY", str(self.top)))
-        self.run_file(f, 5, 20)
         new = self.renew(f, "d" * 64, "a" * 40)
-        ref = ml.catalog_id(new, ml.compiled_ids())
+        ml.fastest(self.d, "2026-12-23", known=self.known)
 
-        def night(day, run, state, line, mac="Mac16,9", file=ref, base=self.m["base"], **more):
-            folder = self.top.parent / "raw" / f"2026-12-{day}-cloud-week-this-mac{'-r2' * (mac != 'Mac16,9')}-mac"
-            folder.mkdir(parents=True, exist_ok=True)
-            row = f"mac llama.cpp {file} {ml.WEEK_TEXT} runs=4"
-            (folder / "SESSION.json").write_text(json.dumps({"run": run, "started": f"2026-12-{day}T02:00:00+09:00", "mac": {"model": mac}, "jobs": [
-                {"base": base, "state": state, "launches": [{"row": row, "state": line, "reason": "it crashed"}] if line else []}], **more}))
-            mac_times._runs.cache_clear()
-            return mac_times.runs_without_number(self.m, new, "2026-12-22")
-        for one in (("23", "w0", "complete", "failed"),                 # 2 o'clock in Japan is still the day before, on which the list changed
-                    ("24", "w1", "left", ""),                           # the night ended before this model
-                    ("24", "w1", "left", "failed"),                     # ... or in the middle of it: the next night starts it again
-                    ("24", "w1", "complete", "failed", "Mac16,9", ml.catalog_id(other, ml.compiled_ids())),     # its list had another file
-                    ("24", "w1", "complete", "failed", "Mac16,9", ref, "org/Another"),
-                    ("24", "w1", "complete", "measured"),               # its numbers are not in the summary yet
-                    ("24", "w1", "complete", "failed", "Mac14,2")):     # another Mac than the one that chooses the files
-            self.assertEqual(night(*one), 0, one)
-        self.assertEqual(night("24", "w1", "complete", "failed", look=True), 0)     # no weekly run
-        self.assertEqual(night("24", "w1", "failed", "failed"), 1)
-        self.assertEqual(night("25", "w1", "complete", "left out"), 1)      # the second night of one weekly run
-        self.a_week(new, 5, 26, text_check="FAIL:repeat")
-        self.assertEqual(night("26", "w1", "complete", "measured"), 1)      # the folder, not the calendar, says which run it was
-        self.assertEqual(night("29", "w2", "skipped", "left out"), 2)
-        (self.top.parent / "raw" / "2026-12-29-cloud-week-this-mac-mac" / "SESSION.json").write_text("{")
-        self.assertEqual(mac_times.runs_without_number(self.m, new, "2026-12-22"), 1)
-        # a checkout without the folders: a run with this model, and without another file of the runtime
-        shutil.rmtree(self.top.parent / "raw")
-        self.a_week(other, 5, 29)
-        self.assertEqual(mac_times.runs_without_number(self.m, new, "2026-12-22"), 1)
-        self.a_week(next(x for x in self.m["files"] if x["runtime"] == "mlx-swift" and ml.passed(x)), 5, 30, campaign="results/raw/2027-01-05-cloud-week-this-mac-mac",
-                    timestamp="2027-01-05T01:00:00Z")
-        self.assertEqual(mac_times.runs_without_number(self.m, new, "2026-12-22"), 2)
+        def count(*nights):
+            """How many weeks count against it after these nights (day, run, state, the rest)."""
+            shutil.rmtree(self.top.parent / "raw", ignore_errors=True)
+            for i, (day, run, state, *more) in enumerate(nights):
+                self.a_night(**{**dict(f=new, day=day, run=run, state=state, name=f"week-this-mac-r{i}"), **(more[0] if more else {})})
+            return mac_times.runs_without_number(self.m, new, "2026-12-23")
+        two, busy = ("2026-12-29", "0007", "failed"), "other programs used 3.1 processor cores"
+        both, large = {"tasks": ml.TASKS["mac"]}, "too large for this Mac: 9.0 GB file, 8 GB memory"
+        free = "the file (9.0 GB) is larger than this Mac's free memory (3.0 GB), partly read from disk, and its trial run failed: "
+        for want, *nights in (
+                (1, two),
+                (1, two, ("2026-12-29", "0008", "failed", {"at": "T08:00:00+00:00"}), ("2026-12-29", "0009", "failed", {"at": "T15:00:00+00:00"})),     # started again
+                (1, two, ("2026-12-31", "0008", "failed")),                                                         # another run in the same week
+                (1, ("2027-01-03", "0007", "failed", {"at": "T20:00:00+00:00"}), ("2027-01-04", "0008", "failed")),     # started again after midnight, on a Monday
+                (1, ("2027-01-03", "0007", "left"), ("2027-01-04", "0007", "failed"), ("2027-01-03", "0006", "failed")),
+                (1, ("2027-01-01", "0007", "failed"), ("2027-01-05", "0007", "failed")),        # one run that goes on in the next week
+                (2, two, ("2027-01-05", "0008", "failed")),
+                (2, ("2027-01-03", "0007", "failed"), ("2027-01-10", "0008", "failed")),
+                (0, ("2026-12-23", "0007", "failed"), ("2026-12-23", "0007", "failed")),                    # the day on which the list changed
+                (0, ("2026-12-29", "0007", "disturbed", {"reason": busy}), ("2027-01-05", "0008", "disturbed", {"reason": busy})),
+                (1, ("2026-12-29", "0007", "disturbed", {"reason": busy}), ("2026-12-30", "0007", "failed")),       # its second night
+                (0, ("2026-12-29", "0007", ("failed", "disturbed"), both)),         # the other task might have given its number
+                (1, ("2026-12-29", "0007", ("failed", "failed"), both)),
+                (1, ("2026-12-29", "0007", ("failed", "left out"), dict(both, reason="excluded"))),
+                (0, ("2026-12-29", "0007", "failed", {"tasks": (ml.WEEK_SHORT,)})),     # no task that gives a file its time
+                (0, ("2026-12-29", "0007", "left out", {"reason": "left out: 30 GB of files do not fit into what is left of the 200 GB of a week (disk_gb)"})),
+                (1, ("2026-12-29", "0007", "left out", {"reason": large, "job": "skipped"})),
+                (1, ("2026-12-29", "0007", "left out", {"reason": free + "the runner ended with code 1"})),
+                (0, ("2026-12-29", "0007", "left out", {"reason": free + "macOS moved 300 MB of memory to the disk"})),
+                (0, ("2026-12-29", "0007", "", {"job": "left"})),                   # the night ended before this model
+                (0, ("2026-12-29", "0007", "failed", {"job": "left"})),             # ... or in the middle of it: the next night starts it again
+                (0, ("2026-12-29", "0007", "failed", {"f": other})),                # its list had another file
+                (0, ("2026-12-29", "0007", "failed", {"base": "org/Another"})),
+                (0, ("2026-12-29", "0007", "measured")),                            # its numbers are not in the summary yet
+                (0, ("2026-12-29", "0007", "failed", {"mac": "Mac14,2"})),          # another Mac than the one that chooses the files
+                (0, ("2026-12-29", "0007", "failed", {"look": True}))):             # no weekly run
+            self.assertEqual(count(*nights), want, nights)
+        self.a_week(new, 5, 28, text_check="FAIL:repeat", campaign="results/raw/2026-12-28-cloud-week-this-mac-r0-mac")
+        self.assertEqual(count(("2026-12-28", "0007", "measured")), 1)              # a reply that cannot be used
+        count()
+        self.a_week(new, 5, 30, text_check="FAIL:repeat")
+        self.assertEqual(mac_times.runs_without_number(self.m, new, "2026-12-23"), 0)     # without the folder nobody knows why
+        folder = self.top.parent / "raw/2026-12-29-cloud-week-this-mac-mac"
+        folder.mkdir(parents=True)
+        (folder / "SESSION.json").write_text("{")
+        self.assertEqual(mac_times.runs_without_number(self.m, new, "2026-12-23"), 0)
+
+        for nights, words in (((("2026-12-29", "0007", "disturbed", {"reason": busy}), ("2027-01-05", "0008", "disturbed", {"reason": busy})),
+                               f"it has no number yet, for the Mac was in use when its turn came ({busy}), and the one of the earlier content stands for it"),
+                              ((("2026-12-29", "0007", "disturbed", {"reason": "the Mac slept for 40 s"}),), "it has no number yet, for its launches were set aside (the Mac slept for 40 s), and"),
+                              ((("2026-12-29", "0007", "disturbed", {"reason": busy}), ("2027-01-05", "0008", "failed")), "it has no number yet, and the one of")):
+            count(*nights)
+            notes = []
+            self.assertFalse(ml.fastest(self.d, "2027-01-06", notices=notes, known=self.known))
+            self.assertEqual(self.runs_next(), new["sha256"])
+            self.assertTrue(any(words in n for n in notes), (words, notes))
 
     def test_the_next_best_file_runs_where_the_earlier_content_is_not_the_best(self):
+        self.with_folders()
         base, f = self.chosen()
         new = self.renew(f, "d" * 64, "a" * 40)
         ml.fastest(self.d, "2026-12-23", known=self.known)
-        for day in (25, 28):
-            self.a_week(new, 5, day, text_check="FAIL:repeat")
+        for day, run in (("25", "0007"), ("29", "0008")):
+            self.a_night(new, f"2026-12-{day}", run, "failed")
         self.run_file(base, 4, 24)
         self.assertIn(f"-> {ml.ref_of(base)} (4.000 s vs 5.000 s", ml.fastest(self.d, "2027-01-06", known=self.known)[-1])
         self.assertEqual((self.runs_next(), new["earlier"]["ran_until"]), (base["sha256"], None))

@@ -216,36 +216,63 @@ def columns(m, data=None):
             yield arm, task, front, group
 
 
-def runs_without_number(m, f, since):
-    """How many weekly runs of the Mac had this new content in their list after the day `since`. The caller knows that it has no number. A run can take
-    several nights. One that ended before this model's turn does not count, nor does a night whose numbers are not in the summary yet."""
-    lines, last, _ = runs()
-    ref, found, there, weekly = ml.catalog_id(f, ml.compiled_ids()), collections.defaultdict(set), set(), collections.defaultdict(list)
-    for line in lines:
-        there.add(line["device"])
-        for p in line["every"]:
-            if table.weekly_mac(p["a"]):
-                weekly[line["device"], os.path.basename(p["a"]["campaign"])].append(dict(line, stands=None, current=p))
-    known = {campaign for _, campaign in weekly}
-    for path in sorted((Path(table.SUMMARY).parent / "raw").glob("*-cloud-*-this-mac*-mac/SESSION.json")):
+# A row that was left out because its file does not run on this Mac at all (mac_list.too_large, this_mac.trial). The other reasons are not the file's.
+DOES_NOT_RUN = re.compile(r"^too large for this Mac|its trial run failed: (?!macOS moved)")
+STARTED_AGAIN = 2       # days: a start within them is one more try of the same week, also from Sunday to Monday (AGAIN_S and MORE_TRIES in cloud_week/week.py)
+
+
+def _own_doing(row, in_summary):
+    """Did the file itself give no number in this row of a night? None where the row says nothing about the file."""
+    if row["state"] == "left out":
+        return True if DOES_NOT_RUN.search(row.get("reason") or "") else None
+    # A reply that cannot be used has a speed, and stands in the summary. Without it there, the night is not read yet.
+    return row["state"] == "failed" or row["state"] == "measured" and in_summary
+
+
+def _nights_of(m, f, since):
+    """{Mac: [(the first day of its run, the night, was it the file's own doing in each row?, why rows were set aside)]} of the weekly runs after the day
+    `since` in which this new content had its turn, the oldest night first. The Mac that chooses the files stands alone where it has numbers.
+    Only the folder of a night says why a row has no number, so a checkout without the folders has no night here."""
+    lines, ref, begun, nights = runs()[0], ml.catalog_id(f, ml.compiled_ids()), {}, collections.defaultdict(list)
+    there = {os.path.basename(p["a"]["campaign"]) for line in lines for p in line["every"] if table.weekly_mac(p["a"]) and matches(dict(line, stands=None, current=p), f)}
+    for path in (Path(table.SUMMARY).parent / "raw").glob("*-cloud-*-this-mac*-mac/SESSION.json"):
         try:
             session = json.loads(path.read_text(encoding="utf-8"))
-            mac, day = session["mac"]["model"], datetime.datetime.fromisoformat(session["started"]).astimezone(datetime.timezone.utc).date().isoformat()
-            jobs = [job for job in session["jobs"] if job["base"] == m["base"] and job["state"] in ("complete", "skipped", "failed")]
+            run, night = (session["mac"]["model"], session["run"]), datetime.datetime.fromisoformat(session["started"]).astimezone(datetime.timezone.utc)
+            rows = [row for job in session["jobs"] if job["base"] == m["base"] and job["state"] in ("complete", "skipped", "failed")
+                    for row in job["launches"] if row["row"].split()[1:3] == [f["runtime"], ref] and row["row"].split()[3] in ml.TASKS["mac"]]
         except (OSError, ValueError, KeyError, TypeError):
             continue
-        for key in [key for key in weekly if key[1] == path.parent.name]:
-            del weekly[key]         # the folder says more than its rows in the summary
-        states = {line["state"] for job in jobs for line in job["launches"] if line["row"].split()[1:3] == [f["runtime"], ref]}
-        if day > since and states and "look" not in session and (path.parent.name in known or "measured" not in states):
-            found[mac].add(session["run"])
-    names = {standings.model_name(x["repo"], x["file"]) for x in m["files"]}
-    for (mac, campaign), group in weekly.items():       # a checkout without the folder
-        day = min(one["current"]["time"] for one in group)[:10]
-        here = [one for one in group if one["model"] in names]
-        if day > since and here and (any(matches(one, f) for one in here) or not any(one["arm"] == f["runtime"] for one in here)):
-            found[mac].add(datetime.date.fromisoformat(day).isocalendar()[:2])
-    return len(found[CHOOSES]) if CHOOSES in there else max(map(len, found.values()), default=0)
+        if "look" in session:
+            continue
+        begun[run] = min(night, begun.get(run, night))
+        if rows and night.date().isoformat() > since:
+            own = [x for row in rows if (x := _own_doing(row, path.parent.name in there)) is not None]
+            nights[run[0]].append((night, run, bool(own) and all(own), next((row.get("reason") or "" for row in rows if row["state"] == "disturbed"), "")))
+    found = {mac: [(begun[run].date(), night, own, why) for night, run, own, why in sorted(x)] for mac, x in nights.items()}
+    return {CHOOSES: found.get(CHOOSES, [])} if any(line["device"] == CHOOSES for line in lines) else found
+
+
+def runs_without_number(m, f, since):
+    """In how many weeks a run of the Mac got no number of this new content by the file's own doing: the program stopped, or its reply cannot be used.
+    The caller knows that it has no number. A week counts once, however often it was started again. A night in which other programs used the Mac counts
+    for nothing, and neither does one that ended before this model's turn."""
+    most = 0
+    for nights in _nights_of(m, f, since).values():
+        weeks = []
+        for day in sorted({day for day, _, own, _ in nights if own}):
+            if not weeks or day.isocalendar()[:2] != weeks[-1].isocalendar()[:2] and (day - weeks[-1]).days >= STARTED_AGAIN:
+                weeks.append(day)
+        most = max(most, len(weeks))
+    return most
+
+
+def set_aside(m, f, since):
+    """Words for a new content whose launches did not count in the newest night that had its turn (quiet_mac.disturbed), "" where they did."""
+    nights = [night for found in _nights_of(m, f, since).values() for night in found]
+    why = max(nights, key=lambda x: x[1])[3] if nights else ""
+    in_use = why.startswith(("other programs used", "macOS moved"))
+    return why and (f"the Mac was in use when its turn came ({why})" if in_use else f"its launches were set aside ({why})")
 
 
 def held(columns, files, current):

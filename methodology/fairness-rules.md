@@ -254,8 +254,8 @@ next week runs it, and until then an old number cannot hide that a new release i
 The numbers that decide come from one Mac for all (`CHOOSES` in `scripts/mac_times.py`), and each file has one time on a task there:
 its newest number. The text of 1,024 tokens decides, and the short chat follows. A file without a number on that text can come to the
 front by the engines' own benchmark, where no other file is 5 % shorter than it. A new content under a file's name is run by the week
-once its answers have passed. The page keeps the number of the content before it until a week has timed the new one. After two weekly runs without
-a number of it the new one leaves the week, and the content before it runs again. The rows of a task
+once its answers have passed. The page keeps the number of the content before it until a week has timed the new one. After two weeks in which
+the new file itself gave no number it leaves the week, and the content before it runs again. A launch that other programs disturbed does not count against it. The rows of a task
 that no week runs keep the smallest sum in front, by [the rule for releases](../docs/what-the-numbers-mean.md#one-row-per-model-on-the-results-page)
 that holds on every machine. The rule is the same for every runtime. Its weak side: each runtime's number can be
 up to 5 % behind its fastest file, two files of one runtime may have been timed on different days, and a pair that stands on the line
