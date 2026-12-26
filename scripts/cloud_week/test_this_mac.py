@@ -663,6 +663,23 @@ class WeekTest(unittest.TestCase):
             import words    # the page knows these sentences and names the model at its top
         self.assertEqual([words.limit_of(reason) for reason in reasons], ["over the limit of 6 GB of files a week", "over the limit of 0.05 hours a week"])
 
+    def test_a_later_night_rechecks_the_weekly_limits(self):
+        self.size("LFM3-1.7B-Q8_0.gguf", 5)
+        for run, small, large in (("0001", {"disk_gb": 6}, {"disk_gb": 12}),
+                                  ("0002", {"hours": 0.05}, {"hours": 6})):
+            with self.subTest(limit=small):
+                first, folder = self.go(run=run, **small)
+                self.assertEqual(first["line"], "1 model measured, 1 left out on this Mac")
+                self.log.clear()
+                self.mac.pass_time(86400)
+                self.assertEqual(self.go(run=run, **small), (first, folder))
+                self.assertFalse(any("left out" in line for line in self.log))
+                self.mac.pass_time(86400)
+                result, folder = self.go(run=run, **large)
+                self.assertEqual(result["line"], "2 models measured")
+                self.assertEqual(len(result["folders"]), 2)
+                self.assertEqual([j["name"] for j in self.session(folder)["jobs"]], ["LFM3-1.7B"])
+
     def test_a_slow_mac_measures_less_from_its_second_week_on(self):
         line = {"state": "measured", "seconds": 303, "seconds_estimated": 100}
         jobs = [{"state": "complete", "launches": [line, {"state": "failed"}]},
@@ -1644,6 +1661,25 @@ class CommandTest(WeekTest):
         code, line = self.a_week_later()
         self.assertEqual(code, 1, line)
         self.assertEqual(len([one for one in self.told() if one == f"{said}."]), 2, "a list of one's own: every week")
+
+    def test_an_open_week_measures_a_model_after_the_limit_rises(self):
+        self.size("Qwen3.5-0.8B-Q8_0.gguf", 7)
+
+        def next_night(item, job, *_):
+            job.update(state="left", reason="the hours of the settings are over")
+
+        with patch.object(this_mac.Session, "model", side_effect=next_night):
+            for limit in (6, 7):
+                self.write(**{"this-mac": {"disk_gb": limit}})
+                self.assertEqual(self.command(), (0, "cloud-week: open: 2 rows, the next call goes on"))
+                if limit == 7:
+                    self.assertNotIn("left out", self.printed)
+                self.mac.pass_time(86400)
+        self.write(**{"this-mac": {"disk_gb": 14}})
+        code, line = self.command()
+        self.assertEqual(code, 0, self.printed)
+        self.assertIn("run 0001: complete", line)
+        self.assertIn("this-mac: 2 models measured", self.printed)
 
     def test_a_model_of_the_bench_list_that_a_mac_does_not_hold_is_told_once(self):
         self.size("LFM3-1.7B-Q8_0.gguf", 5)

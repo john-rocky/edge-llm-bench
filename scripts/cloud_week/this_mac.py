@@ -96,7 +96,7 @@ class Item:
         self.needs = {}  # runtime -> GiB of memory its file held in the records
         self.launch_seconds = mac_list.SECONDS.get(self.base)
         self.out = {}  # runtime -> why this Mac does not start its file
-        self.later = False  # its files or its minutes do not fit into this week any more
+        self.later = ""  # why its files or its minutes do not fit the current limits
 
     def fit(self, memory, share):
         """Leave out the files that are too large for this Mac."""
@@ -271,13 +271,24 @@ def accounted(job):
                 for row, line in zip(job["rows"], job["launches"])))
 
 
+def weekly_limit(job):
+    """The reason a skipped model can return if the week's limits change."""
+    if job["state"] == "skipped":
+        return next((line["reason"] for line in job["launches"]
+                     if line.get("reason", "").endswith((" (disk_gb)", " (hours)"))), "")
+    return ""
+
+
 def still_open(items, before):
-    """The models without an end in these sessions: neither measured, nor given a reason another night would not
-    change."""
+    """The models that still need a sitting, including those that now fit the week's limits."""
     jobs = [job for _, session in before for job in session["jobs"]]
-    settled = {job["base"] for job in jobs if job["state"] in ("complete", "skipped", "failed") and accounted(job)}
+    settled, limited = set(), set()
+    for job in jobs:
+        if job["state"] in ("complete", "skipped", "failed") and accounted(job):
+            (limited if weekly_limit(job) else settled).add(job["base"])
     held = [job["base"] for job in jobs if job.get("held")]
-    return [item for item in items if item.base not in settled and held.count(item.base) < HELD_NIGHTS]
+    return [item for item in items if item.base not in settled and held.count(item.base) < HELD_NIGHTS
+            and (item.base not in limited or not item.later)]
 
 
 def open_rows(items):
@@ -1247,7 +1258,7 @@ def cut(items, chosen, speed, tag="", measured=()):
             left = max(0, left - 1)
             continue
         item.out.update({f["runtime"]: reason for f in item.files})
-        item.files, item.later = [], True
+        item.files, item.later = [], reason
         over.append((item.name, reason))
     return over
 
@@ -1287,9 +1298,12 @@ def list_for(ctx, setup=False, look=False):
     # of a list of one's own every model was asked for; of the bench's list a Mac takes what its settings hold, and what is new
     # to that is told once (no_more in week.py)
     if over and not ctx.own_list:
-        missing = [True, f"this-mac: {'; '.join(f'{name} is {reason}' for name, reason in over)}."]
-        if missing not in ctx.less:
-            ctx.less.append(missing)
+        skipped = {job["base"]: reason for _, session in before for job in session["jobs"]
+                   if (reason := weekly_limit(job))}
+        missing = [f"{item.name} is {skipped.get(item.base, item.later)}" for item in items if item.later]
+        notice = [True, f"this-mac: {'; '.join(missing)}."]
+        if notice not in ctx.less:
+            ctx.less.append(notice)
     return chosen, path, anchor, items, catalog
 
 
@@ -1326,7 +1340,7 @@ def plan(ctx, *, mac=None):
     free = " and ".join(f"{peak / 1e9:.1f} GB{where}" for _, peak, where in disk.values())
     return {"parts": parts, "skips": skips, "less": ctx.less, "program": program_line,
             "disk": f"Free disk for all models: {free}" if free else "",
-            "list": {"file": path.name, "sha256": answer_check.sha256(path), **ctx.older, "later": [i.name for i in items if i.later]}}
+            "list": {"file": path.name, "sha256": answer_check.sha256(path), **ctx.older, "later": [i.name for i in remaining if i.later]}}
 
 
 @in_one_line

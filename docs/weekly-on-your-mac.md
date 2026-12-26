@@ -85,7 +85,8 @@ Your Mac starts at the top and leaves out what does not fit:
   measured again from its first row. A shorter one takes its place, and the next night begins with the long one.
 
 A model that is left out does not stop the ones below it. The results name each one with its reason, for example "too
-large for this Mac: 17.7 GB file, 24 GB memory". When a model had numbers the week before and has none now, the setting
+large for this Mac: 17.7 GB file, 24 GB memory". While a run goes on over several nights, a higher `disk_gb` or `hours`
+brings back a model that was left out for it. When a model had numbers the week before and has none now, the setting
 `tell` ([docs/cloud-week.md](cloud-week.md)) sends that too. `./bench cloud-week --dry-run` shows your own list. On
 23 December 2026 it had 38 models, and the first week came to:
 
