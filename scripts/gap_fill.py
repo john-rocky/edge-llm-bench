@@ -1627,7 +1627,10 @@ def room_on_record(dj):
 
 def forecast(book, key, dev, args, classes, now, nights=28, least=0):
     """The coming nights, each with the week as it is then (dashboard_job.schedule_at): forecast_nights. What the records say of the
-    engines' caches on the phone (dashboard_job.forms_there reads the whole summary) is read once for all of them."""
+    engines' caches on the phone (dashboard_job.forms_there reads the whole summary) is read once for all of them. A machine of its
+    own measures on its slots' weekdays: it has no nights."""
+    if dev["platform"] in book.dj.HOST_RUNNERS:
+        return [], []
     standing, forms_there, forms = book.schedule, book.dj.forms_there, {}
 
     def once(k, d):

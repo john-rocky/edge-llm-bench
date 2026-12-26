@@ -931,6 +931,12 @@ def case_plan_form(tmp):
         try:
             ok(offline["jobs"] and live_plan() == offline and not adb.called,
                f"plan form: no serial plans as for an offline phone, without adb ({adb.call_count} calls)")
+            devices, slots, real = w.schedule["devices"], w.schedule["slots"], real_schedule()
+            w.schedule.update(devices=dict(devices, winpc=real["devices"]["winpc"]), slots=slots + [s for s in real["slots"] if s.get("only") == "winpc"])
+            try:
+                ok(live_plan() == offline, "plan form: a PC with hours on some weekdays has no nights in it, and the phone's stay the same")
+            finally:
+                w.schedule.update(devices=devices, slots=slots)
         finally:
             w.dev["serial"] = serial
     coming = w.coming(datetime.datetime(2099, 1, 4, 12))
