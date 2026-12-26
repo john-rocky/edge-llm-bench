@@ -220,6 +220,8 @@ def columns(m, data=None):
 # file larger than the memory, or than what was free of it, ended in its trial run (larger_than_free and trial in this_mac).
 TOO_LARGE, NOT_THERE = "too large for this Mac", "lies on a disk that is not connected"
 TRIAL = re.compile(r"(.* is larger than this Mac's (free )?memory(?: \([^)]*\))?).*, and its trial run failed: (macOS moved)?")
+PROGRAM_START = re.compile(r"Library not loaded|\bdyld\b|No module named|command not found|cannot execute", re.I)
+PROGRAM_PERMISSION = re.compile(r"""((?<![^\s'"])/[^:'"\n]+|[\w./+-]+)['"]?: Permission denied\b(?!:)|Permission denied:\s*(?:'([^']+)'|"([^"]+)"|([\w./+-]+))""", re.I)
 STARTED_AGAIN = 2       # days: a start within them is one more try of the same week, also from Sunday to Monday (AGAIN_S and MORE_TRIES in cloud_week/week.py)
 
 
@@ -229,12 +231,22 @@ def _stopped(row):
     return NOT_THERE not in row["reason"] and (row["state"] == "failed" or row["state"] == "left out" and bool(trial) and not (trial[2] or trial[3]))
 
 
-def _own_doing(row, sha, in_summary, program_runs):
+def _program_stopped(row):
+    """Do the words of this failure say that the program could not start, and not that a file could not be read? A model can be a folder, so its path has no ending either."""
+    denied = PROGRAM_PERMISSION.search(row["reason"])
+    path = Path(denied and next(filter(None, denied.groups())) or "")
+    of_a_model = any(part == "models" or part.startswith("models--") or part.endswith(row["ref"].split("/")[-1]) for part in path.parts)
+    return bool(PROGRAM_START.search(row["reason"]) or path.name and path.suffix in ("", ".sh", ".py", ".exe") and not of_a_model)
+
+
+def _own_doing(row, sha, in_summary, program_runs, others_ran):
     """-> (did the file itself give no number in this row of a night? None where the row says nothing about the file, the reason where it was not the file).
-    sha: of the content that is asked about. program_runs: does the program run at all?"""
+    sha: of the content asked about. program_runs: did the program run with any file? others_ran: did it give a number with another file in that night?"""
     reason, state = row["reason"], row["state"]
     if state == "left out" and reason.startswith(TOO_LARGE):
-        return True, ""
+        planned = row.get("planned_sha256")
+        same = measured_files.is_sha256(planned) and measured_files.model_sha256(planned) == measured_files.model_sha256(sha)
+        return (True if same else None), ""
     if not row["sha256"]:       # nothing was started
         return None, ""
     if measured_files.model_sha256(row["sha256"]) != measured_files.model_sha256(sha):
@@ -247,6 +259,8 @@ def _own_doing(row, sha, in_summary, program_runs):
     if state == "left out" and (trial := TRIAL.match(reason)) and trial[2]:
         return False, f"other programs held the memory when its turn came ({trial[1]})"
     if _stopped(row):
+        if not others_ran and _program_stopped(row):
+            return False, f"the program could not start in that night ({reason})"
         return program_runs, "" if program_runs else f"every file of this runtime stopped in that night ({reason})"
     # A measured row whose reply cannot be used stands in the summary. Without it there, the night is not read yet.
     return None if state == "left out" else in_summary, ""
@@ -254,7 +268,7 @@ def _own_doing(row, sha, in_summary, program_runs):
 
 def _weekly_nights():
     """[(Mac, run, when it began, folder, [row])] of the nights of the weekly runs. A row: its model, runtime, file, task, state and reason, and the sha256 of
-    the file that ran, "" where none did. Without the rows of a release that ran beside the pinned one: they say nothing about the pinned one's program."""
+    the file that ran or was planned, each "" where unknown. Rows of releases beside the pinned one say nothing about the pinned one's program."""
     out = []
     for path in sorted((Path(table.SUMMARY).parent / "raw").glob("*-cloud-*-this-mac*-mac/SESSION.json")):
         try:
@@ -264,7 +278,8 @@ def _weekly_nights():
                 for line in job["launches"] if job["state"] in ("complete", "skipped", "failed") else ():
                     _, runtime, ref, task, *options = line["row"].split()
                     if not any(x.startswith("beside=") for x in options):
-                        rows.append(dict(base=job["base"], runtime=runtime, ref=ref, task=task, state=line["state"], reason=line.get("reason") or "", sha256=ran.get((runtime, ref), "")))
+                        rows.append(dict(base=job["base"], runtime=runtime, ref=ref, task=task, state=line["state"], reason=line.get("reason") or "",
+                                         sha256=ran.get((runtime, ref), ""), planned_sha256=line.get("planned_sha256") or ""))
             night = datetime.datetime.fromisoformat(session["started"]).astimezone(datetime.timezone.utc)
             if "look" not in session:
                 out.append((session["mac"]["model"], session["run"], night, path.parent.name, rows))
@@ -278,19 +293,22 @@ def _nights_of(m, f, since):
     `since` in which this new content had its turn. The Mac that chooses the files stands alone where it has numbers.
     Only the folder of a night says why a row has no number, so a checkout without the folders has no night here."""
     lines, ref, weekly, found = runs()[0], ml.catalog_id(f, ml.compiled_ids()), _weekly_nights(), collections.defaultdict(list)
-    there = {os.path.basename(p["a"]["campaign"]) for line in lines for p in line["every"] if table.weekly_mac(p["a"]) and matches(dict(line, stands=None, current=p), f)}
+    there = {(os.path.basename(p["a"]["campaign"]), p["task"]) for line in lines if line["arm"] == f["runtime"] for p in line["every"]
+             if table.weekly_mac(p["a"]) and matches(dict(line, stands=None, current=p), f)}
     others = collections.defaultdict(list)
     for mac, run, night, _, rows in weekly:
         for row in rows:
-            if row["runtime"] == f["runtime"] and row["ref"] != ref and (row["state"] == "measured" or _stopped(row)):
+            if row["runtime"] != f["runtime"]:
+                continue
+            if row["ref"] != ref and (row["state"] == "measured" or _stopped(row)):
                 others[mac, run, night].append(row["state"])
                 others[mac, run].append(row["state"])
     for mac, run, night, folder, rows in weekly:
         ours = [row for row in rows if (row["base"], row["runtime"], row["ref"]) == (m["base"], f["runtime"], ref)]
-        # With no other file of the runtime in the night, the other nights of the same run say whether the program runs. Alone, a file stops by itself.
+        # With no other file of the runtime in the night, the other nights of the same run say whether the program runs.
         beside = others[mac, run, night] or others[mac, run]
         program_runs = not beside or "measured" in (*beside, *(row["state"] for row in ours))
-        said = [_own_doing(row, f["sha256"], folder in there, program_runs) for row in ours if row["task"] in ml.TASKS["mac"]]
+        said = [_own_doing(row, f["sha256"], (folder, row["task"]) in there, program_runs, "measured" in others[mac, run, night]) for row in ours if row["task"] in ml.TASKS["mac"]]
         if said and night.date().isoformat() > since:
             own = [x for x, _ in said if x is not None]
             begun = min(when for *one, when, _, _ in weekly if one == [mac, run])
@@ -495,7 +513,11 @@ def week_fronts(lines, last, failed):
 
 def _failed(line):
     """Did this content fail its answer check, whatever the list says of its name by now?"""
-    return measured_files.model_sha256(line["current"]["sha256"]) in ml.broken_records()
+    identity = asked.identity(line)
+    broken = {measured_files.model_sha256(sha) for sha in ml.broken_records() if sha}
+    if measured_files.model_sha256(identity) in broken or measured_files.model_sha256(line["current"]["sha256"]) in broken:
+        return True
+    return line["arm"] == "mlx-swift" and any(asked.content_key(line, sha) == identity for sha in broken)
 
 
 def _unchecked(line, f):
@@ -517,8 +539,9 @@ def _behind(front, task, group, files, last, failed):
             both = table.front_seconds({0: shown(line)["current"], 1: shown(front)["current"]})
             f = next((f for f in files if matches(line, f)), None)
             ran = any(table.weekly_mac(p["a"]) and asked.identity(dict(line, stands=None, current=p)) == asked.identity(shown(line)) for p in line["every"])
-            why = ("a file whose answers are not checked yet" if _unchecked(line, f) else
-                   "a file whose answers cannot be used" if f and not ml.passed(f) or _failed(shown(line)) else
+            why = ("a file whose answers cannot be used" if _failed(shown(line)) else
+                   "a file whose answers are not checked yet" if _unchecked(line, f) else
+                   "a file whose answers cannot be used" if f and not ml.passed(f) else
                    "a newer content of this file that no week has run yet" if f and not ran and name(line).lower() == name(front).lower() else "")
             if both[0] < both[1] and why:
                 out.append((shown(line), both[0], both[1], why))

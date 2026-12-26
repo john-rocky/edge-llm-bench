@@ -107,6 +107,9 @@ class MacFiles(MacSummary, unittest.TestCase):
         def a_job(base, state, file, rows, options=""):
             ref = ml.catalog_id(file, ml.compiled_ids())
             launches = [dict(row=f"mac {file['runtime']} {ref} {task} runs=4{options}", state=one, **({} if one == "measured" else {"reason": why})) for task, one, why in rows if one]
+            if state == "skipped":
+                for launch in launches:
+                    launch["planned_sha256"] = file["sha256"]
             # what is too large, or too much for the week, is left out before any file is looked at
             files = [] if state == "skipped" else [{"runtime": file["runtime"], "model_id": ref, "sha256": file["sha256"]}]
             return {"base": base, "state": state, "launches": launches, "model_files": files}
@@ -551,6 +554,55 @@ class MacFiles(MacSummary, unittest.TestCase):
             self.assertEqual(self.runs_next(), new["sha256"])
             self.assertTrue(any(words in n for n in notes), (words, notes))
 
+    def test_a_skip_counts_only_for_its_planned_content(self):
+        self.with_folders()
+        _, old = self.chosen()
+        new = self.renew(old, "d" * 64, "a" * 40)
+        self.assertEqual(ml.catalog_id(old, ml.compiled_ids()), ml.catalog_id(new, ml.compiled_ids()))
+        day = "2026-12-29"
+        self.a_night(old, day, "0007", "left out", reason="too large for this Mac: 9.0 GB file, 8 GB memory", job="skipped")
+        path = self.top.parent / "raw" / f"{day}-cloud-week-this-mac-mac" / "SESSION.json"
+        session = json.loads(path.read_text())
+        launch = session["jobs"][0]["launches"][0]
+        sha = launch.pop("planned_sha256")
+        for planned, expected in ((False, (0, 0)), (True, (1, 0))):
+            with self.subTest(planned=planned):
+                if planned:
+                    launch["planned_sha256"] = sha
+                path.write_text(json.dumps(session))
+                counted = tuple(mac_times.runs_without_number(self.m, f, "2026-12-23") for f in (old, new))
+                self.assertEqual(counted, expected)
+
+    def test_a_program_that_cannot_start_does_not_count_against_its_only_file(self):
+        self.with_folders()
+        _, f = self.chosen()
+        file_errors = ("the file could not be opened", "/models/model.gguf: Permission denied", "/models/mlx-folder: Permission denied", f"{Path(f['file']).stem}: Permission denied",
+                       "hub/models--org--name/snapshots/1a2b/weights: Permission denied", "[Errno 13] Permission denied: '/Volumes/Work Disk/models/weights'",
+                       "/Volumes/Work Disk/models/weights: Permission denied")
+        for reason in ("Library not loaded: libggml.dylib", "dyld[142]: missing symbol", "No module named mlx_lm", "llama-cli: command not found",
+                       "llama-cli: cannot execute", "./llama-cli: Permission denied", "zsh: permission denied: ./llama-cli", "/opt/models-tools/llama-cli: Permission denied",
+                       f"/opt/{ml.catalog_id(f, ml.compiled_ids()).split('/')[-1]}-tools/llama-cli: Permission denied",
+                       "/Volumes/Work Disk/bin/llama-cli: Permission denied", "[Errno 13] Permission denied: '/Volumes/Work Disk/bin/llama-cli'", *file_errors):
+            with self.subTest(reason=reason):
+                self.a_night(f, "2026-12-29", "0007", "failed", reason=reason)
+                count = mac_times.runs_without_number(self.m, f, "2026-12-23")
+                why = mac_times.set_aside(self.m, f, "2026-12-23")
+                if reason in file_errors:
+                    self.assertEqual((count, why), (1, ""))
+                else:
+                    self.assertEqual(count, 0)
+                    self.assertIn("program", why)
+                    self.assertIn(reason, why)
+
+    def test_a_measured_row_needs_its_own_task_in_the_summary(self):
+        self.with_folders()
+        _, f = self.chosen()
+        self.a_night(f, "2026-12-29", "0007", "measured")
+        self.a_week(f, 5, 29, task=ml.WEEK_SHORT)
+        self.assertEqual(mac_times.runs_without_number(self.m, f, "2026-12-23"), 0)
+        self.a_week(f, 5, 29, task=ml.WEEK_TEXT, text_check="FAIL:repeat")
+        self.assertEqual(mac_times.runs_without_number(self.m, f, "2026-12-23"), 1)
+
     def test_a_night_counts_for_nothing_where_something_else_kept_the_number_away(self):
         self.with_folders()
         _, f = self.chosen()
@@ -569,7 +621,7 @@ class MacFiles(MacSummary, unittest.TestCase):
             with mock.patch.object(this_mac.compare, "memory_bytes", return_value=memory * 1e9):
                 live = mock.Mock(mac=mock.Mock(read=lambda: mock.Mock(available=3e9)))
                 return f"{this_mac.Session.larger_than_free(live, mock.Mock(files=[dict(new, bytes=9e9)]), 'llama.cpp')}, and its trial run failed: {why}"
-        stop, both = "Library not loaded", dict(tasks=ml.TASKS["mac"])
+        stop, start, both = "the program ended with code 134", "Library not loaded", dict(tasks=ml.TASKS["mac"])
         all_stopped, one_runs = [(one, "failed", stop), (two, "failed", stop)], [(one, "failed", stop), (two, "measured", "")]
         disk = "the disk with the file was not connected when its turn came"
         held = "other programs held the memory when its turn came (the file (9.0 GB) is larger than this Mac's free memory (3.0 GB))"
@@ -586,7 +638,11 @@ class MacFiles(MacSummary, unittest.TestCase):
                 (0, broken, "failed", dict(both, reason=stop, beside=all_stopped)),
                 (0, f"every file of this runtime stopped in that night ({trial(8, stop)})", "left out", dict(reason=trial(8, stop), beside=all_stopped)),
                 (2, "", "failed", dict(reason=stop, beside=one_runs)),
-                (2, "", "failed", dict(reason=stop, beside=[(mlx, "failed", stop)])),       # another runtime
+                *((0, f"the program could not start in that night ({start})", "failed", dict(reason=start, beside=[beside])) for beside in (
+                    (mlx, "failed", start), (one, "failed", start), (one, "left out", "too large for this Mac: 9.0 GB file, 8 GB memory"), (one, "left out", trial(16)))),
+                (2, "", "failed", dict(reason=start, beside=one_runs)),     # the program did start in that night, with another file
+                (0, f"the program could not start in that night ({start})", "failed", dict(reason=start), one_runs),     # it did in the night before
+                (2, "", "failed", dict(reason="the runner ended with code 1", beside=[(mlx, "failed", stop)])),
                 (2, "", "failed", dict(reason=stop, beside=[(one, "failed", gone), (two, "disturbed", "other programs used 3.1 processor cores")])),     # they say nothing of the program
                 (2, "", "failed", dict(reason=stop, beside=[(one, "left out", trial(16)), (two, "left out", trial(8, "macOS moved 300 MB of memory to the disk"))])),
                 (2, "", ("failed", "failed", "measured"), dict(tasks=(*ml.TASKS["mac"], ml.WEEK_SHORT), reason=stop, beside=all_stopped)),      # the program runs with this file, on a short text
@@ -753,6 +809,27 @@ class MacFiles(MacSummary, unittest.TestCase):
                         waits = [x[3] for found in row["waiting"].values() for x in found]
                         self.assertEqual(waits, ["a file whose answers cannot be used"] * failed)
                 self.m["files"][i:i + len(now)] = [first]
+
+    def test_an_unlisted_weekly_file_is_checked_by_its_dated_content(self):
+        f = next(f for f in self.m["files"] if f["file"] == "LFM3-1.7B-Q4_K_M.gguf")
+        self.m["files"].remove(f)
+        self.a_week(f, 5, 20, model_sha256="")
+        self.enterContext(mock.patch.object(ml, "load", return_value=self.d))
+        line, = mac_times.runs()[0]
+        self.assertEqual((line["current"]["sha256"], mac_times.asked.identity(line)), ("", f["sha256"]))
+        with mock.patch.object(ml, "broken_records", return_value={f["sha256"]}):
+            row, _, _ = self.front("llama.cpp")
+            self.assertIsNone(mac_times.shown(row["cells"]["llama.cpp"])["current"]["decode_tps"])
+
+    def test_an_mlx_answer_failure_applies_to_the_folder_and_its_weights(self):
+        folder, weights, rev = "a" * 64, "b" * 64, "c" * 40
+        repo = "org/model"
+        pins = {(repo, sha): {rev} for sha in (folder, weights)}
+        self.enterContext(mock.patch.object(ml, "mlx_pins", return_value=(pins, {(repo, rev)})))
+        for measured, checked in ((folder, weights), (weights, folder)):
+            with self.subTest(measured=measured), mock.patch.object(ml, "broken_records", return_value={checked}):
+                line = dict(arm="mlx-swift", repo=repo, file="", current=dict(sha256=measured))
+                self.assertTrue(mac_times._failed(line))
 
     def test_a_release_tried_beside_the_pinned_one_is_not_the_newest_release(self):
         first = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]

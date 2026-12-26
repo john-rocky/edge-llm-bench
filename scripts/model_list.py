@@ -130,8 +130,13 @@ def mlx_pins(path, table):
                 folders.add((repo, revision))
                 pins.setdefault((repo, f["sha256"]), set()).add(revision)
     for repo, files in public_files.load(table)[1].items():
-        for f in files:
-            if f["grade"] == "1" and f["file"].endswith(".safetensors") and f["sha256"] != "-" and re.fullmatch("[0-9a-f]{40}", f["revision"]):
+        pinned = [f for f in files if f["grade"] == "1" and f["sha256"] != "-" and re.fullmatch("[0-9a-f]{40}", f["revision"])]
+        weights = {f["revision"] for f in pinned if f["file"].endswith(".safetensors")}
+        for f in pinned:
+            if f["file"].endswith(".safetensors"):
+                pins.setdefault((repo, f["sha256"]), set()).add(f["revision"])
+            elif f["file"] == "-" and f["revision"] in weights:      # the folder that these weights lie in, also when the list has the model no more
+                folders.add((repo, f["revision"]))
                 pins.setdefault((repo, f["sha256"]), set()).add(f["revision"])
     return pins, folders
 

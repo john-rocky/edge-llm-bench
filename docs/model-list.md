@@ -164,10 +164,10 @@ Mac-only files (`mac_front`) stay out of phone lists and read their answers dire
 A new content under the name of such a file, or of a file made for a GPU, takes the entry. The checked content before it stays in the entry
 as `earlier`, with its revision, answers and number, and the week runs it by that revision until the answers of the new one have passed.
 From then on (`ran_until` is that day) the week runs the new one, also without a time, for it is what everybody gets under that name.
-The number of the earlier one stands for it until it has its own, and then `earlier` goes. After two weeks in which it ran and the file itself gave no
-number (the program stopped, or the reply cannot be used), it leaves the week and the earlier one runs again (`ran_until` is null then). A week counts
+The number of the earlier one stands for it until it has its own, and then `earlier` goes. After two weeks in which it had its turn and the file itself gave no
+number (it is too large for the Mac, the program stopped, or the reply cannot be used), it leaves the week and the earlier one runs again (`ran_until` is null then). A week counts
 once, also when it was started again. A week in which the Mac was off, that ended before this model's turn, in which other programs used the Mac
-during its launches or held the memory, in which the disk with the file was not connected, or in which every file of the runtime stopped, does not count.
+during its launches or held the memory, in which the disk with the file was not connected, or in which every file of the runtime stopped or its program could not start, does not count.
 Nor does one that still ran the content before it. The reasons stand in the folders of `results/raw`, so a checkout without them counts nothing. A LiteRT-LM content that is
 too short for both tasks never gets the place. If the name changes once more before that, `earlier` stays the one with the number.
 `was` lists the checksums that a Mac-only entry had, so that an old number brings none of them back.

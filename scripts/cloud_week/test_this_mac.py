@@ -528,6 +528,19 @@ class WeekTest(unittest.TestCase):
         result, folder = self.go(run="0003", memory_share=0.65)
         self.assertEqual((result["line"], self.session(folder)["rows_with_records"]), ("2 models measured", 4))
 
+    def test_a_skipped_row_keeps_its_planned_content(self):
+        row = next(row for row in CELLS.splitlines() if "LFM3-1.7B-Q8_0" in row)
+        self.cells.write_text(row + "\n")
+        self.size("LFM3-1.7B-Q8_0.gguf", 32.9)
+        _, items, _ = this_mac.read_list(self.cells)
+        sha = items[0].files[0]["sha256"]
+        _, folder = self.go()
+        job, = self.session(folder)["jobs"]
+        launch, = job["launches"]
+        self.assertEqual((job["state"], launch["row"], launch["state"]), ("skipped", row, "left out"))
+        self.assertIn("too large for this Mac", launch["reason"])
+        self.assertEqual(launch.get("planned_sha256"), sha)
+
     def test_the_memory_a_file_held_goes_before_its_size(self):
         self.size("Qwen3.5-0.8B-Q8_0.gguf", 32.9)
         self.memory = 36 * this_mac.GIB

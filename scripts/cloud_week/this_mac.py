@@ -92,6 +92,7 @@ class Item:
     def __init__(self, tracked):
         self.name, self.base = tracked["name"], tracked["base"]
         self.rows, self.files = [], []
+        self.planned = {}  # (runtime, model_id) -> sha256 before files are left out
         self.needs = {}  # runtime -> GiB of memory its file held in the records
         self.launch_seconds = mac_list.SECONDS.get(self.base)
         self.out = {}  # runtime -> why this Mac does not start its file
@@ -108,6 +109,10 @@ class Item:
         """Why a row is not measured on this Mac, or ""."""
         reason = options(row).get("exclude")
         return mac_list.in_words(reason) if reason else self.out.get(row.split()[1], "")
+
+    def skipped(self, row, reason):
+        """A launch left out, with the content that was planned where known."""
+        return {"row": row, "state": "left out", "reason": reason, "planned_sha256": self.planned.get(tuple(row.split()[1:3]), "")}
 
     def memory(self, runtime):
         """Bytes of memory that must be free before a launch. Without a record, half of the Mac's memory is enough to try:
@@ -218,6 +223,7 @@ def read_list(path, newest=False):
             continue
         item = items.setdefault(model["base"], Item(model))
         item.rows.append(row)
+        item.planned[runtime, mid] = file["sha256"]
         if "exclude" not in options(row) and all((f["runtime"], f["model_id"]) != (runtime, mid) for f in item.files):
             item.files.append(selected)
             if held := mac_list.HELD.get(model_list.ref_of(file)):
@@ -873,7 +879,7 @@ class Session:
                             reason = away([f for f in item.files if f["runtime"] == runtime], self.say) or reason
                             item.out[runtime] = f"{notes[runtime]}, and its trial run failed: {reason}"
                 if reason := item.why_not(row):
-                    job["launches"].extend({"row": r, "state": "left out", "reason": reason} for r in (row, twin) if r)
+                    job["launches"].extend(item.skipped(r, reason) for r in (row, twin) if r)
                     continue
                 self.measure_row(item, job, i, row, twin, env, notes[runtime])
             if not any(line["state"] == "measured" for line in job["launches"]) and (gone := away(item.files, self.say)):
@@ -1476,8 +1482,7 @@ def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder, chosen, d
     try:
         for item, job in zip(items, session["jobs"]):
             if not item.files:
-                job.update(state="skipped", launches=[{"row": row, "state": "left out", "reason": item.why_not(row)}
-                                                      for row in item.rows])
+                job.update(state="skipped", launches=[item.skipped(row, item.why_not(row)) for row in item.rows])
                 job["reason"] = "; ".join(dict.fromkeys(line["reason"] for line in job["launches"]))
                 ctx.log(f"{item.name} is left out: {job['reason']}.")
                 continue
