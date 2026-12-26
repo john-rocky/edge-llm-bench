@@ -1,0 +1,4 @@
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac mlx-swift mlx-community/gemma-4-12B-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=g12-fixed
+mac litert-lm litert-community/gemma-4-12B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 native-prompt=text turns=g12-fixed
+mac llama.cpp unsloth/gemma-4-12b-it-GGUF/gemma-4-12b-it-Q4_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=g12-fixed

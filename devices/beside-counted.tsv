@@ -1584,6 +1584,13 @@ campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_secon
 2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_sampler-file_ctx2048.jsonl	2	2026-12-25T15:23:37Z	2026-12-25T15:23:40Z	3	4	4	1.50	2.18
 2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_sampler-top1_ctx2048.jsonl	1	2026-12-25T15:21:22Z	2026-12-25T15:21:25Z	3	4	4	0.94	0.97
 2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_sampler-top1_ctx2048.jsonl	2	2026-12-25T15:22:29Z	2026-12-25T15:22:32Z	3	4	4	0.44	0.70
+2026-12-27-dashboard-v1-m4max-gemma-fixed-mac	litert-lm_litert-community_gemma-4-12B-it-litert-lm_native-benchmark-1024x256_prompt-text_ctx2048.jsonl	1	2026-12-26T16:58:12Z	2026-12-26T16:58:33Z	3	22	22	2.02	3.06
+2026-12-27-dashboard-v1-m4max-gemma-fixed-mac	litert-lm_litert-community_gemma-4-12B-it-litert-lm_native-benchmark-1024x256_prompt-text_ctx2048.jsonl	2	2026-12-26T17:02:49Z	2026-12-26T17:03:10Z	3	22	22	2.08	2.70
+2026-12-27-dashboard-v1-m4max-gemma-fixed-mac	llama_cpp_unsloth_gemma-4-12b-it-GGUF_gemma-4-12b-it-Q4_0_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-26T16:59:48Z	2026-12-26T17:00:07Z	3	20	20	2.54	4.39
+2026-12-27-dashboard-v1-m4max-gemma-fixed-mac	llama_cpp_unsloth_gemma-4-12b-it-GGUF_gemma-4-12b-it-Q4_0_native-benchmark-1024x256_ctx2048.jsonl	2	2026-12-26T17:01:19Z	2026-12-26T17:01:38Z	3	20	20	1.98	2.90
+2026-12-27-dashboard-v1-m4max-gemma-fixed-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-26T16:55:11Z	2026-12-26T16:55:12Z	2	2	3	2.34	2.85
+2026-12-27-dashboard-v1-m4max-gemma-fixed-mac	mlx-swift_mlx-community_gemma-4-12B-it-4bit_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-26T16:56:24Z	2026-12-26T16:56:43Z	3	20	20	2.27	3.53
+2026-12-27-dashboard-v1-m4max-gemma-fixed-mac	mlx-swift_mlx-community_gemma-4-12B-it-4bit_native-benchmark-1024x256_ctx2048.jsonl	2	2026-12-26T17:04:21Z	2026-12-26T17:04:41Z	3	21	21	2.03	3.15
 2026-12-27-dashboard-v1-m4max-one-engine-six-mac	litert-lm_litert-community_LFM2-700M_LFM2-700M_int8_v0200_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-26T16:13:49Z	2026-12-26T16:13:51Z	3	3	3	3.11	3.21
 2026-12-27-dashboard-v1-m4max-one-engine-six-mac	litert-lm_litert-community_LFM2-700M_LFM2-700M_int8_v0200_native-benchmark-1024x256_ctx2048.jsonl	2	2026-12-26T16:16:53Z	2026-12-26T16:16:55Z	3	3	3	1.88	2.15
 2026-12-27-dashboard-v1-m4max-one-engine-six-mac	litert-lm_litert-community_LFM2_5-1_2B-Instruct_LFM2_5-1_2B-Instruct_int4_v0200_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-26T16:17:32Z	2026-12-26T16:17:34Z	3	3	3	1.85	2.06
