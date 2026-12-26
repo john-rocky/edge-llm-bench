@@ -277,16 +277,17 @@ def by_the_engine(r):
     return dict(r, ttft_ms=r["ttft_engine_ms"]) if r.get("ttft_engine_ms") else r
 
 
-def estimate_words(rows):
-    """What stands behind the time to the first token of a number's runs: "" where a clock read every one, else "estimate" with the medians
-    of the least and the most it may be. One run without an upper end leaves the number without one."""
-    runs = [r for r in rows if _number(r.get("ttft_ms"))]
+def estimate_words(launches):
+    """What stands behind the time to the first token of a number's runs, launch by launch: "" where a clock read every one, else "estimate" with the least
+    and the most it may be, each taken over the launches as the number itself is (middle). One run without an upper end leaves the number without one."""
+    runs = [r for launch in launches for r in launch]
     if not any(r.get("ttft_how") == ESTIMATE for r in runs):
         return ""
-    ends = [[_number(r.get(key)) or without if r["ttft_how"] == ESTIMATE else _number(r["ttft_ms"]) for r in runs]
-            for key, without in (("ttft_least_ms", 0), ("ttft_most_ms", math.inf))]
-    least, most = statistics.median(ends[0]), math.inf if math.inf in ends[1] else statistics.median(ends[1])
-    return f"estimate, {least:,.0f} to {most:,.0f} ms" if most < math.inf else f"estimate, {least:,.0f} ms or more"
+    least, most = ([[_number(r.get(key)) or without if r["ttft_how"] == ESTIMATE else _number(r["ttft_ms"]) for r in launch] for launch in launches]
+                   for key, without in (("ttft_least_ms", 0), ("ttft_most_ms", math.inf)))
+    if any(math.inf in launch for launch in most):
+        return f"estimate, {middle(least)[0]:,.0f} ms or more"
+    return f"estimate, {middle(least)[0]:,.0f} to {middle(most)[0]:,.0f} ms"
 
 
 def _inside(r):
@@ -479,6 +480,9 @@ def up_to_first_token_of_runs(launches):
     found = [x for launch in launches for x in launch]
     if not found or any(value is None for value, _ in found):
         return None, ""
+    if any(how == ONE_CLOCK for _, how in found):      # two clocks never share a middle value: a run whose first text has no time on record says nothing here
+        launches = [timed for launch in launches if (timed := [x for x in launch if x[1] == ONE_CLOCK])]
+        found = [x for launch in launches for x in launch]
     return middle([[value for value, _ in launch] for launch in launches])[0], max((how for _, how in found), key=HOW.index)
 
 

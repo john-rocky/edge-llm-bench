@@ -5290,7 +5290,7 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         "ttft_ends": first_token["ends"], "ttft_words": first_token["words"],
         "ttft_left_out": f"{'; '.join(sorted(set(late)))}; {len(late)} of {len(p_runs)} runs" if late else "",
         "ttft_about": ttft_about(p_runs),
-        "ttft_estimate": prompt_clock.estimate_words(p_runs),     # that nobody timed it, and between which ends it lies
+        "ttft_estimate": prompt_clock.estimate_words(_by_launch(p_launched, "ttft_ms", lambda r: first_text(r) and r)),     # that nobody timed it, and between which ends it lies
         # the regime prefill and ttft were read in ("cold" / "warm"; "" = all runs, see above)
         "prefill_regime": p_regime,
         # of those runs, the ones whose prompt clock stopped early: their prompt rate is left out, their decode rate is

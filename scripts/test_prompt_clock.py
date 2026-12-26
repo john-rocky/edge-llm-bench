@@ -290,6 +290,18 @@ class PromptClock(unittest.TestCase):
         # a number is as sure as its least sure run
         self.assertEqual(prompt_clock.up_to_first_token_of_runs([[(100, prompt_clock.THIS_PASS)], [(120, usual)], [(90, prompt_clock.ALIKE)]]), (100, usual))
         self.assertEqual(prompt_clock.up_to_first_token_of_runs([[(100, usual)], [(None, "")]]), (None, ""))
+        # one run of three without the time of its first text: its own clock stops elsewhere, and the two never share a middle value
+        self.assertEqual(prompt_clock.up_to_first_token_of_runs([[(20, prompt_clock.ONE_CLOCK), (22, prompt_clock.ONE_CLOCK)], [(34, usual)]]), (21, prompt_clock.ONE_CLOCK))
+
+    def test_the_ends_of_an_estimate_are_taken_over_the_launches_as_the_number_is(self):
+        """Two launches of three passes and one of one: the number is the middle of 101, 111 and 105. Over all seven passes the upper end would be 104."""
+        def run(ms):
+            return {"ttft_ms": str(ms), "ttft_how": prompt_clock.ESTIMATE, "ttft_least_ms": str(ms - 10), "ttft_most_ms": str(ms + 1)}
+        launches = [[run(ms) for ms in passes] for passes in ((100, 101, 102), (103, 111, 112), (105,))]
+        number, _ = prompt_clock.middle([[float(r["ttft_ms"]) for r in launch] for launch in launches])
+        self.assertEqual((number, prompt_clock.estimate_words(launches)), (105, "estimate, 95 to 106 ms"))
+        launches = [[run(ms) for ms in passes] for passes in ((100, 100, 100), (110,), (120,))]
+        self.assertEqual(prompt_clock.estimate_words(launches), "estimate, 100 to 111 ms")      # the number is 110; over all five passes the end would be 101
 
     def test_a_first_text_that_was_timed_alike_is_the_clock_of_every_runtime(self):
         """1,000 tokens. By their own clocks 366 and 250 tokens a second; the first text came after 5 s from the one and after 4 s from the other."""
@@ -421,7 +433,7 @@ class FirstToken(unittest.TestCase):
         self.assertEqual((got["ttft_least_ms"], got["ttft_most_ms"]), ("500.0", ""))
         self.assertEqual(board.arm_row([got])["ttft_estimate"], "estimate, 500 ms or more")
         # one of three runs without an upper end
-        self.assertEqual(prompt_clock.estimate_words([dict(got, ttft_most_ms="780")] * 2 + [got]), "estimate, 500 ms or more")
+        self.assertEqual(prompt_clock.estimate_words([[dict(got, ttft_most_ms="780")]] * 2 + [[got]]), "estimate, 500 ms or more")
         # one engine for all passes, on the Mac: the pass has a bound of its own
         got, = self.summary(self.run_of("mac", "litert-lm", 510, cold=False, most=45, harness_stamp="yardstick" + prompt_clock.ONE_ENGINE))
         self.assertEqual([got[k] for k in ("ttft_ms", "ttft_how", "ttft_least_ms", "ttft_most_ms")], ["545.0", "estimate", "500.0", "545.0"])
