@@ -344,9 +344,6 @@ def measure(file, path, args, pairs, deadline):
                 check_time()
             elif time.monotonic() >= deadline:
                 raise OutOfTime
-            if file["runtime"] == "mlx-swift":
-                import mlx.core as mx
-                mx.set_default_device(getattr(mx, args.backend))
             ask = answer_check.ASK[file["runtime"]]
             ask(path, args, remaining(), LIMIT, context, save)
         if len(rows) < n:

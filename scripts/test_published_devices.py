@@ -3,6 +3,7 @@
 import re
 import subprocess
 import sys
+import unittest
 from pathlib import Path
 
 from published_devices import ROOT, identity, names, pattern, records
@@ -33,7 +34,7 @@ EXCEPTIONS = [
 ]
 
 # What the model itself wrote: a word there ("pixel changes in a picture") names no phone that was measured.
-REPLY = re.compile(r'"(?:outputSample|decodedText)"\s*:\s*"(?:[^"\\]|\\.)*"')
+REPLY = re.compile(r'(?<!\\)"(?:outputSample|decodedText|response)"[ \t]*:[ \t]*"(?:[^"\\\r\n]|\\[^\r\n])*\\?"?')
 
 # A reason code in stored plans. The size in its name is the memory the phone was sold with.
 REASON = "pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
@@ -77,7 +78,30 @@ def check(root):
                 yield path, i, "measurement"
 
 
+class ReplyFields(unittest.TestCase):
+    def test_only_string_replies_are_removed(self):
+        phone = names(ROOT)[0]
+        blocked = pattern(ROOT)
+        for field in ("outputSample", "decodedText", "response"):
+            with self.subTest(field=field):
+                reply = fr'{{"{field}": "the model said \"{phone}\""'
+                self.assertIsNone(blocked.search(REPLY.sub('""', reply + '}')))
+                self.assertIsNotNone(blocked.search(REPLY.sub('""', reply + f', "other": "{phone}"}}')))
+                self.assertIsNotNone(blocked.search(REPLY.sub('""', f'{{"{field}": {{"other": "{phone}"}}}}')))
+
+    def test_a_cut_reply_ends_at_its_line(self):
+        phone = names(ROOT)[0]
+        for field in ("outputSample", "decodedText", "response"):
+            for cut in ("", "\\"):
+                with self.subTest(field=field, cut=cut):
+                    following = f'{phone}: "a line of its own"'
+                    text = f'"{field}": "{phone} and a cut reply{cut}\n{following}'
+                    self.assertEqual(REPLY.sub('""', text).splitlines(), ['""', following])
+
+
 if __name__ == "__main__":
+    if not unittest.main(exit=False).result.wasSuccessful():
+        sys.exit(1)
     issues = list(check(ROOT))
     for file, line, kind in issues:
         print(f"{file}:{line}: unpublished device in {kind}")

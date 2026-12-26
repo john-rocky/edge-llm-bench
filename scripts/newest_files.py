@@ -171,7 +171,7 @@ def answers(argv: list[str], minutes: float | None) -> tuple[int, str]:
     return p.returncode, said
 
 
-def ask(runtime: str, ref: str, revision: str, sha256: str, server: str, backend: str = "cpu", minutes: float | None = None) -> Path:
+def ask(runtime: str, ref: str, revision: str, sha256: str, server: str, backend: str | None = None, minutes: float | None = None) -> Path:
     """Download the file, ask it the four questions, delete it -> the record's path. Failed when there is no record: a computer
     that could not ask says nothing about the file."""
     if why := engine_missing(runtime, server):
@@ -184,7 +184,7 @@ def ask(runtime: str, ref: str, revision: str, sha256: str, server: str, backend
         except (OSError, ValueError, http.client.HTTPException) as e:
             raise Failed(f"{ref}: not downloaded ({type(e).__name__}: {str(e)[:160]})") from None
         code, said = answers([sys.executable, str(ROOT / "scripts" / "answer_check.py"), runtime, str(path), "--ref", ref, "--out", str(out),
-                              "--llama-server", server, "--backend", backend], minutes)
+                              "--llama-server", server, *(["--backend", backend] if backend else [])], minutes)
     made = [p for p in out.glob("*.json") if p not in before and json.loads(p.read_text()).get("sha256") == sha256]
     if not made:
         raise Failed(f"{ref}: the check ended with {code} and left no record: {' | '.join(said.strip().splitlines()[-2:])[-300:]}")
@@ -557,7 +557,7 @@ def main(argv=None) -> int:
     p.add_argument("ref", help="ORG/REPO[/FILE]")
     p.add_argument("--revision", required=True)
     p.add_argument("--sha256", required=True)
-    p.add_argument("--backend", choices=("cpu", "gpu"), default="cpu", help="where the file runs (default: cpu)")
+    p.add_argument("--backend", choices=("cpu", "gpu"), help="default: cpu, but gpu for mlx-swift on a Mac")
     a = ap.parse_args(argv)
     if a.cmd and (a.install_schedule is not None or a.remove_schedule or a.commit):
         ap.error("the schedule and --commit are for the daily search only")

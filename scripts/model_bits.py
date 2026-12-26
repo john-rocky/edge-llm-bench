@@ -48,7 +48,7 @@ HUB = "https://huggingface.co"
 HUB_STATUS = "https://status.huggingface.co"
 TRIES = 4
 WAIT = 45  # seconds without a byte after which one try has failed; a slow line that goes on sending is never cut
-QUICK = 10  # the same where the caller can go on without the answer
+QUICK = 10  # seconds for a whole request where the caller can go on without the answer
 MIN_WEIGHTS = 65536
 BLOCK = 1 << 17
 NEAR = 4  # blocks
@@ -321,11 +321,27 @@ class HubFile:
 
 
 def hub_page(url: str, patient: bool = True) -> tuple:
-    """(the JSON of a Hub address, its Link header). An answer that stops half way is asked for again. `patient=False`: one try, without a wait."""
+    """(the JSON of a Hub address, its Link header). An answer that stops half way is asked for again. `patient=False` gives one try up to QUICK seconds."""
     def once() -> tuple:
         with (open_hub(url, patient=False) if patient else ask(url, patient=False)) as r:
             return json.load(r), r.headers.get("Link") or ""
-    return patiently(once) if patient else once()
+    if patient:
+        return patiently(once)
+
+    # the time limit of a socket holds for each read, not for the whole answer
+    answer = concurrent.futures.Future()
+
+    def read():
+        try:
+            answer.set_result(once())
+        except BaseException as e:
+            answer.set_exception(e)
+
+    threading.Thread(target=read, daemon=True).start()
+    try:
+        return answer.result(timeout=QUICK)
+    except concurrent.futures.TimeoutError:     # before Python 3.11 this is no OSError
+        raise TimeoutError(f"{url}: no whole answer within {QUICK} seconds") from None
 
 
 _EXPERT_COUNT = re.compile(r"(^|_)(num|n)_(local_|routed_|total_)?experts$")

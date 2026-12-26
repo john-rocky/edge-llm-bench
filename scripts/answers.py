@@ -126,7 +126,7 @@ def older_file(line, runtime, sha, sizes):
 
 
 def on_main(repo):
-    """{file: sha256} that a repository of the Hub gives today, or None where it does not show that."""
+    """{file: sha256} that a repository of the Hub gives within QUICK seconds, or None where it does not show that."""
     try:
         return {name: str(f["sha256"]) for name, f in model_bits.hub_files(repo, patient=False)[1].items()}
     except OSError as exc:

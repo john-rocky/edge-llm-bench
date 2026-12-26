@@ -177,6 +177,9 @@ def ask_llama(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, rec
 
 
 def ask_mlx(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, receive=None) -> tuple[str, list[dict]]:
+    if backend := getattr(a, "backend", None):
+        import mlx.core as mx
+        mx.set_default_device(getattr(mx, backend))
     from mlx_lm import load, stream_generate
     plan = settings("mlx", limit, trust=a.trust_remote_code)
     a.conditions = {"engineSettings": plan.record}

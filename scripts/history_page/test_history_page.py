@@ -9119,6 +9119,20 @@ class ShortQuestions(unittest.TestCase):
         self.assertEqual(said["right"], "4 of 4 right")
         self.assertEqual(said["notes"], ["asked with MLX's Python package 0.32.2, not with the program timed here", asked.BY_NAME])
 
+    def test_a_python_mlx_row_finds_its_folder_check(self):
+        repo, revision = "mlx-community/Qwen3-1.7B-4bit", "3b1b1768f8f8cf8351c712464f906e86c2b8269e"
+        sha = "269c957e7fa9059431ef67b6702d3780f470851ef0838c49f2486a34ebc7f7d9"
+        line = {"arm": "mlx-lm", "processor": "GPU", "repo": repo, "model": "Qwen 3 1.7B"}
+        point = {"arm": "mlx-lm", "engine": "0.32.2", "sha256": ""}
+        for file, current in ((revision, point), ("", dict(point, rows=[{"_revision": revision}])),
+                              ("model.safetensors", dict(point, sha256=sha))):
+            with self.subTest(file=file, current=current):
+                said = asked.of(dict(line, file=file, current=current))
+                self.assertEqual(said["right"], "4 of 4 right")
+                self.assertNotIn(asked.BY_NAME, said["notes"])
+        self.assertEqual(asked.of(dict(line, file="b" * 40, current=point))["right"], "not checked")
+        self.assertIn(asked.BY_NAME, asked.of(dict(line, file="", current=point))["notes"])
+
     def test_no_check_is_said_for_every_runtime(self):
         made_up = {"model": "Made-Up-1B"}
         self.assertEqual(self.answers(("litert-lm-gpu", "v0.21.0", 100, 1000, made_up), ("llama.cpp-gpu", "b12986", 80, 900, made_up)), [])

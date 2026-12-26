@@ -322,6 +322,30 @@ class HubTrouble(unittest.TestCase):
         _, lines = self.said(lambda: self.file().read(0, 8), ConnectionError)
         self.told(lines, "answers with HTTP 503", "Look at https://status")
 
+    def test_a_short_request_shares_its_wait_with_the_answer(self):
+        done = threading.Event()
+
+        class Answer(io.BytesIO):
+            headers = {}
+
+            def read(self, *args):
+                time.sleep(0.18)
+                return super().read(*args)
+
+            def close(self):
+                super().close()
+                done.set()
+
+        def open_page(request, timeout):
+            time.sleep(0.18)
+            return Answer(b'{"sha": "commit", "siblings": []}')
+
+        door = types.SimpleNamespace(open=open_page)
+        with mock.patch.object(mb, "opener", return_value=door), mock.patch.object(mb, "QUICK", 0.25):
+            with self.assertRaises(TimeoutError):
+                mb.hub_files("org/repo", patient=False)
+            self.assertTrue(done.wait(2), "the answer was not closed")
+
     def test_a_rate_limit_is_named_and_waited_out(self):
         limits = [{"Retry_After": 7}, {}]
         self.hub(lambda call, path, span: call.send(429, **limits.pop(0)) if limits else call.send(200, b"[1]"))

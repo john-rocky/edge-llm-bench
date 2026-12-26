@@ -578,9 +578,11 @@ class MacFiles(MacSummary, unittest.TestCase):
         _, f = self.chosen()
         file_errors = ("the file could not be opened", "/models/model.gguf: Permission denied", "/models/mlx-folder: Permission denied", f"{Path(f['file']).stem}: Permission denied",
                        "hub/models--org--name/snapshots/1a2b/weights: Permission denied", "[Errno 13] Permission denied: '/Volumes/Work Disk/models/weights'",
-                       "/Volumes/Work Disk/models/weights: Permission denied")
+                       "/Volumes/Work Disk/models/weights: Permission denied", "zsh: permission denied: /Volumes/Work Disk/models/weights",
+                       "/Volumes/Work Disk/Q4_K_M-copy/config.py: Permission denied", "yardstick: permission denied: /Volumes/Work Disk/models/weights",
+                       "llama-server: error: /Volumes/Work Disk/weights: Permission denied")
         for reason in ("Library not loaded: libggml.dylib", "dyld[142]: missing symbol", "No module named mlx_lm", "llama-cli: command not found",
-                       "llama-cli: cannot execute", "./llama-cli: Permission denied", "zsh: permission denied: ./llama-cli", "/opt/models-tools/llama-cli: Permission denied",
+                       "llama-cli: cannot execute", "/tmp/new/yardstick: Permission denied", "./llama-cli: Permission denied", "zsh: permission denied: ./llama-cli", "/opt/models-tools/llama-cli: Permission denied",
                        f"/opt/{ml.catalog_id(f, ml.compiled_ids()).split('/')[-1]}-tools/llama-cli: Permission denied",
                        "/Volumes/Work Disk/bin/llama-cli: Permission denied", "[Errno 13] Permission denied: '/Volumes/Work Disk/bin/llama-cli'", *file_errors):
             with self.subTest(reason=reason):
@@ -1983,17 +1985,44 @@ class Ask(unittest.TestCase):
         out.headers = {"Content-Length": str(len(self.data))}
         return out
 
-    def check(self, writes=True):
+    def check(self, writes=True, runtime="litert-lm", command=False, **options):
         def run(argv, minutes):
+            self.argv = argv
             self.file = Path(argv[3])
-            self.assertEqual(self.file.read_bytes(), self.data)
+            if runtime == "mlx-swift":
+                self.assertEqual({p.name: p.read_bytes() for p in self.file.iterdir()}, dict.fromkeys(self.parts, self.data))
+            else:
+                self.assertEqual(self.file.read_bytes(), self.data)
             if writes:
                 out = Path(argv[argv.index("--out") + 1])
                 out.mkdir(parents=True, exist_ok=True)
-                (out / "r.json").write_text(json.dumps({**record(self.ref, self.sha), "result": "pass"}))
+                (out / f"r-{len(list(out.glob('*.json')))}.json").write_text(
+                    json.dumps({**record(self.ref, self.sha, runtime=runtime), "result": "pass"}))
             return (0 if writes else -9), "Killed"
         with mock.patch.object(nf, "answers", side_effect=run):
-            return nf.ask("litert-lm", self.ref, "c" * 40, self.sha, "llama-server")
+            if command:
+                args = ["ask", runtime, self.ref, "--revision", "c" * 40, "--sha256", self.sha]
+                if "backend" in options:
+                    args += ["--backend", options["backend"]]
+                with redirect_stdout(io.StringIO()):
+                    self.assertEqual(nf.main(args), 0)
+                return
+            return nf.ask(runtime, self.ref, "c" * 40, self.sha, "llama-server", **options)
+
+    def test_ask_leaves_the_backend_to_the_child_unless_named(self):
+        self.parts = ("model.safetensors", "config.json", "tokenizer.json")
+        self.ref = "org/repo"
+        self.sha = model_bits.content_key(dict.fromkeys(self.parts, self.sha))
+        available = {name: {"size": len(self.data)} for name in self.parts}
+        with mock.patch.object(model_bits, "hub_files", return_value=("c" * 40, available)):
+            for command in (False, True):
+                for backend in (None, "cpu", "gpu"):
+                    with self.subTest(command=command, backend=backend):
+                        self.check(runtime="mlx-swift", command=command, **({"backend": backend} if backend else {}))
+                        if backend:
+                            self.assertEqual(self.argv[self.argv.index("--backend") + 1], backend)
+                        else:
+                            self.assertNotIn("--backend", self.argv)
 
     def test_timed_mlx_folder_is_checked_as_one_content(self):
         names = ("model.safetensors", "config.json", "tokenizer.json")

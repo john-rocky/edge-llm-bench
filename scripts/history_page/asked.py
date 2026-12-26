@@ -52,7 +52,7 @@ def _name(ref):
 
 
 def _record(line, content):
-    """The stored record that counts for the processor of this line, else for the CPU."""
+    """The record for this line's processor, falling back to the CPU and then the first stored answer."""
     answers = content["answers"]
     return _load((answers.get(line["processor"].lower()) or answers.get("cpu") or next(iter(answers.values())))["record"])
 
@@ -78,11 +78,22 @@ def _runtime(line):
 
 
 def _match(line, contents):
-    """-> (the contents that are this line's file, the ones that have its name, is it the hash that says so)."""
+    """-> (the contents that are this line's file, the ones that have its name, whether a checksum or revision identifies it)."""
     sha, name = line["current"]["sha256"], (line["repo"].lower(), line["file"].lower())
     named = [c for c in contents if name in map(_name, c["refs"])]
+    runtime = _runtime(line)
+    if runtime == "mlx-swift":
+        revisions, hashes = _revisions(line), contents_of(line)
+        revision = next(iter(revisions)) if len(revisions) == 1 else ""
+        keys = {content_key(line, h) for h in hashes} - {None}
+        matched = [c for c in contents if c["sha256"] in hashes or any(
+            model_list.mlx_content(repo_of(ref), c["sha256"]) in keys or
+            revision and model_list.mlx_content(repo_of(ref), c["sha256"], revision) == (name[0], revision, "")
+            for ref in c["refs"])]
+        if matched or revisions:
+            return matched, named, True
     # a folder and a file in several parts have a hash of their own kind in the checks, and a line may hold several contents
-    sure = bool(sha) and " / " not in sha and _runtime(line) not in FOLDERS and not re.search(r"-of-\d{5}\.gguf$", line["file"])
+    sure = bool(sha) and " / " not in sha and runtime not in FOLDERS and not re.search(r"-of-\d{5}\.gguf$", line["file"])
     return [c for c in contents if c["sha256"] == sha] if sure else named, named, sure
 
 
@@ -127,13 +138,16 @@ def contents_of(line):
     return set.intersection(*opened) if opened else set()
 
 
+def _revisions(line):
+    return {rev for rev in (line.get("file"), *(row.get("_revision") for row in line["current"].get("rows") or ()))
+            if re.fullmatch("[0-9a-f]{40}", rev or "")}
+
+
 def content_key(line, sha):
     """The identity of a checksum from a speed, using its measured commit where it says one."""
     if _runtime(line) != "mlx-swift":
         return sha
-    point = line["current"]
-    revisions = {rev for rev in (line.get("file"), *(row.get("_revision") for row in point.get("rows") or ()))
-                 if re.fullmatch("[0-9a-f]{40}", rev or "")}
+    revisions = _revisions(line)
     if len(revisions) > 1:
         return None
     keys = {model_list.mlx_content(line["repo"], part, next(iter(revisions), "")) for part in sha.split(" / ")}

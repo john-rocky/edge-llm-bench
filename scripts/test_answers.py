@@ -54,7 +54,7 @@ class Answers(unittest.TestCase):
             stack.enter_context(patch.object(obj, name, value))
         check.socket.socket.return_value.__enter__.return_value.getsockname.return_value = ("localhost", 1234)
         check.subprocess.Popen.return_value.poll.return_value = None
-        mlx = SimpleNamespace(core=SimpleNamespace(gpu="gpu", set_default_device=lambda device: None))
+        mlx = SimpleNamespace(core=SimpleNamespace(cpu="cpu", gpu="gpu", set_default_device=lambda device: None))
         tok = SimpleNamespace(apply_chat_template=self.template)
         lm = SimpleNamespace(load=lambda *a, **kw: ("model", tok), stream_generate=self.generate)
         lite = SimpleNamespace(Backend=SimpleNamespace(CPU=lambda: "cpu", GPU=lambda: "gpu"),
@@ -148,6 +148,25 @@ class Answers(unittest.TestCase):
         text = self.command("--missing", "--backend", "gpu", "--dry-run")
         self.assertIn("mlx-swift: 2 left out: no public download with a known size", text)
         self.assertEqual(text.count(folder["sha256"][:12]), 1)
+
+    def test_short_mlx_check_sets_its_device_before_loading(self):
+        core = sys.modules["mlx.core"]
+        mlx_lm = sys.modules["mlx_lm"]
+        for backend in ("cpu", "gpu", None):
+            with self.subTest(backend=backend), patch.object(core, "set_default_device") as set_device:
+                args = SimpleNamespace(trust_remote_code=False)
+                if backend:
+                    args.backend = backend
+
+                def load(*_args, **_kwargs):
+                    if backend:
+                        set_device.assert_called_once_with(getattr(core, backend))
+                    else:
+                        set_device.assert_not_called()
+                    return None, None
+
+                with patch.object(mlx_lm, "load", load):
+                    check.ask_mlx(self.root, args, questions=())
 
     def test_mac_mlx_uses_a_publishable_hash(self):
         folder = self.root / "model"

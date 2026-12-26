@@ -220,8 +220,9 @@ def columns(m, data=None):
 # file larger than the memory, or than what was free of it, ended in its trial run (larger_than_free and trial in this_mac).
 TOO_LARGE, NOT_THERE = "too large for this Mac", "lies on a disk that is not connected"
 TRIAL = re.compile(r"(.* is larger than this Mac's (free )?memory(?: \([^)]*\))?).*, and its trial run failed: (macOS moved)?")
-PROGRAM_START = re.compile(r"Library not loaded|\bdyld\b|No module named|command not found|cannot execute", re.I)
-PROGRAM_PERMISSION = re.compile(r"""((?<![^\s'"])/[^:'"\n]+|[\w./+-]+)['"]?: Permission denied\b(?!:)|Permission denied:\s*(?:'([^']+)'|"([^"]+)"|([\w./+-]+))""", re.I)
+_PROGRAM = r"""(?:^|[/\s'"])(?:yardstick|llama-(?:cli|server|bench)|python[\d.]*)['"]?"""      # the programs that a run on a Mac starts
+PROGRAM_START = re.compile(r"Library not loaded|\bdyld\b|No module named|command not found|cannot execute"
+                           rf"|{_PROGRAM}: permission denied\b(?!:)|permission denied:.*{_PROGRAM}\s*$", re.I)
 STARTED_AGAIN = 2       # days: a start within them is one more try of the same week, also from Sunday to Monday (AGAIN_S and MORE_TRIES in cloud_week/week.py)
 
 
@@ -229,14 +230,6 @@ def _stopped(row):
     """Did the program stop with this file, on a Mac that had the file and room for it?"""
     trial = TRIAL.match(row["reason"])
     return NOT_THERE not in row["reason"] and (row["state"] == "failed" or row["state"] == "left out" and bool(trial) and not (trial[2] or trial[3]))
-
-
-def _program_stopped(row):
-    """Do the words of this failure say that the program could not start, and not that a file could not be read? A model can be a folder, so its path has no ending either."""
-    denied = PROGRAM_PERMISSION.search(row["reason"])
-    path = Path(denied and next(filter(None, denied.groups())) or "")
-    of_a_model = any(part == "models" or part.startswith("models--") or part.endswith(row["ref"].split("/")[-1]) for part in path.parts)
-    return bool(PROGRAM_START.search(row["reason"]) or path.name and path.suffix in ("", ".sh", ".py", ".exe") and not of_a_model)
 
 
 def _own_doing(row, sha, in_summary, program_runs, others_ran):
@@ -259,7 +252,7 @@ def _own_doing(row, sha, in_summary, program_runs, others_ran):
     if state == "left out" and (trial := TRIAL.match(reason)) and trial[2]:
         return False, f"other programs held the memory when its turn came ({trial[1]})"
     if _stopped(row):
-        if not others_ran and _program_stopped(row):
+        if not others_ran and PROGRAM_START.search(reason):
             return False, f"the program could not start in that night ({reason})"
         return program_runs, "" if program_runs else f"every file of this runtime stopped in that night ({reason})"
     # A measured row whose reply cannot be used stands in the summary. Without it there, the night is not read yet.
