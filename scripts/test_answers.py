@@ -427,6 +427,26 @@ class Answers(unittest.TestCase):
             self.assertIn("unreadable", str(row(None)))
         self.assertEqual(beside.read_text(), "another count's")
 
+    def test_a_slow_reply_does_not_give_a_file_up_while_its_replies_grow(self):
+        import linux_answers as linux
+        file, grows = dict(self.files[0], estimate=1), [True]
+        args = answers.arguments(["--missing", "--hours", "8", "--out", str(self.root)])
+        progress = maths.progress_path(file, self.root)
+
+        def slow(*_):
+            with progress.open("a") as out:
+                out.write("{}\n" * grows[0])
+            raise TimeoutError("timed out")
+        with patch.object(answers, "measure", side_effect=slow) as measure, \
+                contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            def mornings():
+                for _ in range(5):
+                    answers.run([dict(file)], args, 9999, self.root, linux.History(self.root))
+                return measure.call_count
+            self.assertEqual(mornings(), 5)
+            grows[0] = False
+            self.assertEqual(mornings(), 7)     # the last of the five and two more without a new reply
+
     def test_three_failures_of_one_cause_skip_only_that_file_until_a_change(self):
         import linux_answers as linux
         file = self.files[0]

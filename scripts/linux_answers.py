@@ -34,7 +34,7 @@ def traces(path):
 
 class History:
     """Remember repeated failures of one model file with one program, and the model files that counts fetched. A time limit is ordinary
-    progress."""
+    progress, and so is a failure after new replies."""
 
     def __init__(self, work):
         self.path = work / "failures.json"
@@ -112,6 +112,12 @@ class History:
 
     def failed(self, file, engine, exc):
         causes = self.attempts(file, engine)
+        # On a busy computer one slow reply can end a count. While its replies grow, the file is not given up.
+        progress, seen = maths.progress_path(file, self.path.parent), self.failures[self.key(file)]
+        replies = progress.read_bytes().count(b"\n") if progress.exists() else 0
+        if seen.get("replies") != replies:
+            causes.clear()
+            seen["replies"] = replies
         # A diagnostic can quote a reply. Only the kind of error and the file name go home.
         kind = type(exc).__name__
         cause = hashlib.sha256(f"{kind} {exc}".encode()).hexdigest()
