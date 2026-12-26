@@ -226,6 +226,8 @@ class OwnPlace(unittest.TestCase):
         """One place of every kind, taken from the lists as they are now."""
         found = gaps.Gaps(str(ROOT), TODAY)
         cells = found.cells(str(ROOT / render_dashboard.DEFAULT_CELLS))
+        for cell in cells:      # a device keeps an old context size (context-was=) for the sake of its numbers, and here nobody has one
+            cell["context_on"] = {}
         out, _ = render_dashboard.build("", str(ROOT / render_dashboard.DEFAULT_SCHEDULE), 10, TODAY, summary_csv=os.devnull, raw_dirs=[], cells=cells)
         missing = [c for c in out if c["status"] == "missing"]
         said = collections.Counter(re.split(r"[.:]", found.cell(c))[0] for c in missing)
