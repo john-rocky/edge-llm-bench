@@ -199,7 +199,7 @@ class LaunchTest(unittest.TestCase):
         self.assertLessEqual(measuring | limits, seen)
         found = found.hexdigest()[:12]
         # The optional text input carries its own +text-prompt stamp. Default launches are unchanged.
-        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "71f4f84636cb"))
+        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "d0e380f15e64"))
 
     @unittest.skipUnless(sys.platform == "linux", "reads /proc")
     def test_other_work_on_this_host_is_seen(self):

@@ -20,7 +20,7 @@
                   # (docs/memory-of-one-run.md)
   ./bench where <model> <device> [runtime]  # of one row: its records, its place on the page, when it is measured next, and
                   # the command that measures it now (docs/profiling-subcommand-design.md)
-  ./bench answers <model> [--set w4] [--dry-run]   # count right answers to 300 school maths questions
+  ./bench answers <model> [--set w4] [--together] [--dry-run]   # count right answers to 300 school maths questions
   ./bench answers --missing [--hours H] [--max-gb G] [--dry-run]
   ./bench compare --list
   ./bench compare <model> [--set w8|w4|...] [--device s26|...] [--dry-run | --fetch] [--now] [--verbose]

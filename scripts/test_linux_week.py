@@ -1607,6 +1607,17 @@ class CountTest(Home):
             return dashboard_post.ranks_runtimes(str(self.root), [of(run("write-tree"), subject)])
         text = (self.root / self.path).read_text()
         self.assertIsNone(holding(text))
+        for together, how in ((1, school_maths.HOW), (school_maths.TOGETHER, school_maths.HOW_TOGETHER)):
+            record = dict(json.loads(text), how=how)
+            published = self.temp / str(together)
+            opts = argparse.Namespace(together=together, backend=record["backend"], results=published)
+            school_maths.publish(record, opts, record)
+            path, = published.glob("*/*.jsonl")
+            rel = f"results/school-maths/{path.relative_to(published).as_posix()}"
+            suffix = f"__{school_maths.TOGETHER}-at-a-time"
+            wrong = rel.replace(suffix, "") if together > 1 else rel.replace(f"__{record['backend']}", suffix + f"__{record['backend']}")
+            self.assertIsNone(holding(path.read_text(), path=rel))
+            self.assertIn("file is not named as its count", holding(path.read_text(), path=wrong))
         self.assertIn("plain files", holding("/Users/someone/secret", mode="120000"))
         self.assertIn("does not accept", holding("LiteRT-LM is faster than llama.cpp\n"))
         self.assertIn("this day", holding(text, self.path.replace(self.path.split("/")[2], "2027-02-03")))

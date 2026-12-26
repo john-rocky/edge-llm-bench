@@ -94,9 +94,10 @@ def few(right):
 
 
 def newest(contents):
-    """The record that counts: by the program's newest version, and of one version the one of all questions; None without one."""
+    """The record that counts: by the program's newest version, of one version the one of all questions, and of these one asked question
+    by question; None without one."""
     return max((c["record"] for c in contents), default=None,
-               key=lambda r: (tuple(map(int, re.findall(r"\d+", version(r)))), is_full(r), r["date"], r["path"]))
+               key=lambda r: (tuple(map(int, re.findall(r"\d+", version(r)))), is_full(r), r.get("how") == _maths().HOW, r["date"], r["path"]))
 
 
 def comparable(one, two):

@@ -16,10 +16,12 @@ with mlx-lm (Python); the bench times them with mlx-swift-lm, whose own text che
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import ctypes
 import datetime
 import hashlib
 import importlib.metadata
+import itertools
 import json
 import platform
 import re
@@ -134,13 +136,43 @@ def llama_version(server):
     return next((x for x in (version.stdout + version.stderr).splitlines() if x.startswith("version")), "unknown")
 
 
+def several(questions, start, finished, together):
+    """Keep several questions running and give the replies out in the order of the questions. start(n, question) begins one;
+    finished() waits for the program and returns [(n, reply or exception)] of those that ended."""
+    questions, begun, running, ready, due, more = iter(questions), 0, 0, {}, 0, True
+    while True:
+        while more and running < together:
+            question = next(questions, None)
+            if question is None:
+                more = False
+            else:
+                start(begun, question[0])
+                begun, running = begun + 1, running + 1
+        if not running:
+            return
+        for n, reply in finished():
+            ready[n] = reply
+            running -= 1
+            if isinstance(reply, BaseException):
+                more = False
+        while due in ready:
+            reply = ready.pop(due)
+            if isinstance(reply, BaseException):
+                raise reply
+            yield reply
+            due += 1
+
+
 def ask_llama(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, receive=None) -> tuple[str, list[dict]]:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     version = llama_version(a.llama_server)
-    plan = settings("server", "check", str(path), "127.0.0.1", str(port), a.threads, context=context, gpu=a.backend == "gpu")
+    together = getattr(a, "together", 1)
+    plan = settings("server", "check", str(path), "127.0.0.1", str(port), a.threads, context=context, gpu=a.backend == "gpu",
+                    together=together)
     a.conditions = {"engineSettings": plan.record}
+    pool = concurrent.futures.ThreadPoolExecutor(together)
     p = subprocess.Popen([a.llama_server, *plan.args],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
@@ -156,24 +188,53 @@ def ask_llama(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, rec
         else:
             raise RuntimeError("llama-server was not ready after 10 minutes")
         out = []
-        for q, _ in questions:
+
+        def ask(q):
             request = settings("request", "check", q, limit)
             plan.record.update(request.record)
             body = request.options
             req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", json.dumps(body).encode(),
                                          {"Content-Type": "application/json"})
             began = time.monotonic()
-            with urllib.request.urlopen(req, timeout=1800) as r:
+            with urllib.request.urlopen(req, timeout=1800 if together == 1 else 3600) as r:
                 said = json.load(r)
             choice = said["choices"][0]
-            out.append({"text": choice["message"].get("content") or "", "full": choice["finish_reason"] == "length",
-                        "tokens": said["usage"]["completion_tokens"], "seconds": round(time.monotonic() - began, 3)})
+            return {"text": choice["message"].get("content") or "", "full": choice["finish_reason"] == "length",
+                    "tokens": said["usage"]["completion_tokens"], "seconds": round(time.monotonic() - began, 3)}
+
+        if together == 1:
+            replies = (ask(q) for q, _ in questions)
+        else:
+            props, models = (json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/{page}", timeout=60)) for page in ("props", "v1/models"))
+            rooms = props["total_slots"], props["default_generation_settings"]["n_ctx"]
+            # alone or not, a question gets no more room than the model was trained with
+            room = min(context, models["data"][0]["meta"]["n_ctx_train"])
+            if rooms != (together, room):
+                raise RuntimeError(f"llama-server has {rooms[0]} rooms of {rooms[1]} tokens, not {together} of {room}")
+            running = {}
+
+            def finished():
+                done, _ = concurrent.futures.wait(running, return_when=concurrent.futures.FIRST_COMPLETED)
+                ended = []
+                for one in done:
+                    error = one.exception()
+                    ended.append((running.pop(one), one.result() if error is None else error))
+                return ended
+
+            replies = several(questions, lambda n, q: running.update({pool.submit(ask, q): n}), finished, together)
+        for reply in replies:
+            out.append(reply)
             if receive:
-                receive(out[-1])
+                receive(reply)
         return f"llama.cpp {version}", out
     finally:
         p.terminate()
-        p.wait(30)
+        try:
+            p.wait(30)
+        except subprocess.TimeoutExpired:  # it may wait for the replies that it still writes
+            p.kill()
+            p.wait(30)
+        pool.shutdown(cancel_futures=True)
 
 
 # What the chat templates of Qwen3 write where the thought is switched off.
@@ -182,31 +243,95 @@ NO_THOUGHT = "<think>\n\n</think>\n\n"
 
 def ask_mlx(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, receive=None) -> tuple[str, list[dict]]:
     """A chat template without a switch for the thought drops enable_thinking=False without a word, and the file thinks
-    (Qwen/Qwen3-1.7B-MLX-4bit). There the question is asked again, and from then on the prompt ends with the closed empty thought."""
+    (Qwen/Qwen3-1.7B-MLX-4bit). There the question is asked again, and from then on the prompt ends with the closed empty thought.
+    Of questions asked together the first one is begun alone, to see its first words."""
     if backend := getattr(a, "backend", None):
         import mlx.core as mx
         mx.set_default_device(getattr(mx, backend))
     from mlx_lm import load, stream_generate
-    plan = settings("mlx", limit, trust=a.trust_remote_code)
+    together = getattr(a, "together", 1)
+    plan = settings("mlx", limit, trust=a.trust_remote_code, together=together)
     a.conditions = {"engineSettings": plan.record}
     model, tok = load(str(path), **plan.load)
     out, closed = [], None
-    for q, _ in questions:
+
+    asked = lambda q: tok.apply_chat_template([{"role": "user", "content": q}], **plan.template)  # noqa: E731
+
+    def written(q):
+        return asked(q) if closed is None else asked(q) + closed
+
+    parts = lambda q: stream_generate(model, tok, written(q), **plan.options)  # noqa: E731
+
+    def thinks(text):
+        """Whether the reply begins with a thought that no switch has stopped; the next prompts then close it."""
+        nonlocal closed
+        if closed is not None or not text.lstrip().startswith("<think>"):
+            return False
+        closed = tok.encode(NO_THOUGHT, add_special_tokens=False)
+        print(f"{path.name}: the chat template has no switch for the thought; the prompt now ends with a closed empty one", file=sys.stderr)
+        return True
+
+    def ask(q):
         while True:
-            prompt = tok.apply_chat_template([{"role": "user", "content": q}], **plan.template)
-            if closed is not None:
-                prompt = prompt + closed
             text, reason = "", None
-            for part in stream_generate(model, tok, prompt, **plan.options):
+            for part in parts(q):
                 text, reason = text + part.text, part.finish_reason
-            if closed is not None or not text.lstrip().startswith("<think>"):
-                break
-            closed = tok.encode(NO_THOUGHT, add_special_tokens=False)
-            print(f"{path.name}: the chat template has no switch for the thought; the prompt now ends with a closed empty one", file=sys.stderr)
-        out.append({"text": text, "full": reason == "length"})
+            if not thinks(text):
+                return {"text": text, "full": reason == "length"}
+
+    if together == 1:
+        replies = (ask(q) for q, _ in questions)
+    else:
+        questions = iter(questions)
+        for first in questions:
+            text = ""
+            for part in parts(first[0]):
+                text += part.text
+                if len(text.lstrip()) >= len("<think>"):
+                    break
+            thinks(text)
+            questions = itertools.chain([first], questions)
+            break
+        from mlx_lm.generate import BatchGenerator
+        batch = BatchGenerator(model, stop_tokens=[[t] for t in tok.eos_token_ids], **plan.batch)
+        replies = mlx_together(batch, tok, written, questions, together)
+    for reply in replies:
+        out.append(reply)
         if receive:
-            receive(out[-1])
+            receive(reply)
     return "mlx-lm " + importlib.metadata.version("mlx-lm"), out
+
+
+def mlx_together(batch, tok, written, questions, together):
+    """The replies out of mlx-lm's own batch."""
+    running = {}
+
+    def start(n, q):
+        one, = batch.insert([written(q)])
+        running[one] = n, tok.detokenizer
+
+    def finished():
+        ended = []
+        for part in batch.next_generated():
+            if part.uid not in running:  # A failed reply can still generate tokens.
+                continue
+            n, text = running[part.uid]
+            try:
+                if part.finish_reason != "stop":
+                    text.add_token(part.token)
+                if part.finish_reason:
+                    text.finalize()
+                    ended.append((n, {"text": text.text, "full": part.finish_reason == "length"}))
+                    del running[part.uid]
+            except Exception as exc:
+                del running[part.uid]
+                ended.append((n, exc))
+        return ended
+
+    try:
+        yield from several(questions, start, finished, together)
+    finally:
+        batch.close()
 
 
 ASK = {"litert-lm": ask_litert, "llama.cpp": ask_llama, "mlx-swift": ask_mlx}

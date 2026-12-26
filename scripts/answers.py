@@ -336,15 +336,52 @@ def questions_for(file, args):
     return file.get("questions", args.questions)
 
 
+# Kinds of model that were asked both ways on one computer, with as many right answers as chance lets differ. A file of
+# another kind is asked one question at a time.
+TOGETHER = {"llama.cpp": ("gemma4", "lfm2", "lfm3", "qwen3", "qwen35"), "mlx-swift": ("gemma4", "lfm2", "llama", "qwen3", "qwen3_5")}
+
+
+def kind(runtime, path):
+    """The kind of a model in its file's own word, with " experts" behind a mixture of experts."""
+    if runtime == "mlx-swift":
+        config = json.loads((path / "config.json").read_text(encoding="utf-8"))
+        text = config.get("text_config") or config
+        name, experts = config["model_type"], [text.get(x) for x in ("num_experts", "num_local_experts", "n_routed_experts")]
+    else:
+        with model_bits.local_files([path]) as (file,):
+            _, facts = model_bits.gguf_facts(model_bits.Cursor(file))
+        name = facts["general.architecture"]
+        experts = [facts.get(name + ".expert_count")]
+    return name + (" experts" if any(experts) else "")
+
+
+def together(file, args):
+    """How many questions this file is asked at a time."""
+    if not getattr(args, "together", False) or file["runtime"] not in TOGETHER:
+        return 1
+    kinds = args.kinds.split(",") if args.kinds else TOGETHER[file["runtime"]]
+    source = file.get("source_directory")
+    try:
+        if source and kind(file["runtime"], Path(source) / file["file"]) not in kinds:
+            return 1
+    except Exception:  # what is wrong with the file is said when its turn comes
+        return 1
+    return maths.TOGETHER
+
+
 def saved_replies(file, args):
-    progress = maths.progress_path(file, args.out)
+    """The replies that earlier calls saved, and how many questions were asked at a time."""
     backend = args.backend or ("gpu" if file["runtime"] == "mlx-swift" else "cpu")
     key = dict(sha256=file["sha256"], prompt=maths.PROMPT, backend=backend, token_limit=maths.LIMIT)
-    return maths.previous(progress, key, report=False)
+    at_a_time = together(file, args)
+    # The kind of a file that is not here yet is not known. Replies asked one by one then say how it goes on.
+    ways = (at_a_time, 1) if at_a_time > 1 and not file.get("source_directory") else (at_a_time,)
+    return max(((maths.previous(maths.progress_path(file, args.out, n), key, report=False), n) for n in ways), key=lambda found: len(found[0]))
 
 
 def time_needed(file, args):
-    return maths.estimate(file, saved_replies(file, args), questions_for(file, args))
+    rows, at_a_time = saved_replies(file, args)
+    return maths.estimate(file, rows, questions_for(file, args), at_a_time)
 
 
 def plan(files, args):
@@ -390,7 +427,11 @@ def measure(f, args, setup, pairs, deadline):
             raise maths.OutOfTime
     if "source_directory" not in f:
         compare.fetch_missing([f], args, compare_screen.Screen(), again=args.again)
-    path = compare.source_of(f) / f["file"]
+    source = compare.source_of(f)
+    path = source / f["file"]
+    setup.together = together(dict(f, source_directory=source), args)
+    if args.together and setup.together == 1:
+        print(f"{f['ref']}: one question at a time (docs/right-answers.md)", flush=True)
     # The page can name the whole MLX folder. The original single-file counts name its weight file.
     if not args.missing and f["runtime"] == "mlx-swift" and (path / "model.safetensors").is_file():
         weight = answer_check.sha256(path / "model.safetensors")
@@ -439,7 +480,7 @@ def run(files, args, deadline, directory, history=None):
                 pairs = maths.questions(questions_for(f, args))
                 if args.missing and not args.file_plan:
                     left_seconds = deadline - time.monotonic()
-                    if left_seconds <= 0 or left_seconds < 1800 and not saved_replies(f, args):
+                    if left_seconds <= 0 or left_seconds < 1800 and not saved_replies(f, args)[0]:
                         raise maths.OutOfTime
                 elif len(pairs) != maths.ALL and time.monotonic() + f["estimate"] > deadline:
                     raise maths.OutOfTime
@@ -492,6 +533,9 @@ def arguments(argv):
     schedule = parser.add_mutually_exclusive_group()
     schedule.add_argument("--install-schedule", action="store_true", help="on a Mac, run --missing each night at 01:00")
     schedule.add_argument("--remove-schedule", action="store_true", help="remove the Mac schedule for counts")
+    parser.add_argument("--together", action="store_true",
+                        help=f"MLX and llama.cpp answer {maths.TOGETHER} questions at a time (docs/right-answers.md)")
+    parser.add_argument("--kinds", help="with --together, the kinds of model asked so, such as gemma4,qwen3")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--inventory", type=Path, help="write the eligible --missing files as JSON")
     parser.add_argument("--include-counted", action="store_true", help="include published files in the inventory")
@@ -512,6 +556,8 @@ def arguments(argv):
         parser.error("use --file-plan without the schedule")
     if args.nightly and (not args.file_plan or args.results.resolve() == maths.RESULTS.resolve()):
         parser.error("--nightly requires --file-plan and a separate --results folder")
+    if args.kinds and not args.together:
+        parser.error("--kinds goes with --together")
     if args.include_counted and not args.inventory:
         parser.error("--include-counted requires --inventory")
     if args.missing and args.questions == maths.ALL and not (args.file_plan or args.inventory):
@@ -541,6 +587,7 @@ def main(argv=None):
         if args.install_schedule or args.remove_schedule:
             from cloud_week.schedule import LaunchAgent
             command = [str(compare.ROOT / "bench"), "answers", "--missing", "--out", str(args.out.absolute())]
+            command += ["--together"] * args.together + (["--kinds", args.kinds] if args.kinds else [])
             for option, value in (("--hours", args.hours), ("--max-gb", args.max_gb), ("--backend", args.backend)):
                 if value not in (None, math.inf):
                     command += [option, str(value)]

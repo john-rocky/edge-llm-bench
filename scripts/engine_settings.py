@@ -15,6 +15,7 @@ import shlex
 class Settings:
     record: dict = field(default_factory=dict)
     options: dict = field(default_factory=dict)
+    batch: dict = field(default_factory=dict)
     args: list = field(default_factory=list)
     env: dict = field(default_factory=dict)
     template: dict = field(default_factory=dict)
@@ -119,7 +120,7 @@ def reported(output, mark):
     return {}
 
 
-def server(platform, model=None, host=None, port=None, threads=None, context=None, gpu=None, prefix=()):
+def server(platform, model=None, host=None, port=None, threads=None, context=None, gpu=None, prefix=(), together=1):
     """Keep the Windows PC, Linux comparison, weekly run and answer check in their own argument order."""
     s = Settings(args=list(prefix))
     if model is not None:
@@ -140,8 +141,9 @@ def server(platform, model=None, host=None, port=None, threads=None, context=Non
     if port is not None:
         s.args.extend(["--port", port])
     if platform == "check":
-        s.flag("-c", str(context or 2048))
-        s.flag("-np", "1")
+        # llama-server divides -c among the questions it answers at a time.
+        s.flag("-c", str((context or 2048) * together))
+        s.flag("-np", str(together))
         s.flag("-t", str(threads))
         s.flag("--jinja")
         s.flag("-ngl", "99" if gpu else "0")
@@ -218,7 +220,7 @@ def mlx_mac(model_id):
     return s
 
 
-def mlx(budget, step=None, trust=None, model_id=None):
+def mlx(budget, step=None, trust=None, model_id=None, together=1):
     s = mlx_mac(model_id) if model_id and trust is None else Settings()
     if trust is not None:
         s.load = s.keywords(trust_remote_code=trust)
@@ -229,6 +231,8 @@ def mlx(budget, step=None, trust=None, model_id=None):
     s.options = s.keywords(max_tokens=budget)
     if step is not None:
         s.options.update(s.keywords(prefill_step_size=step))
+    if together > 1:    # each question is read alone, as without a batch, and the replies are written together
+        s.batch = dict(s.options, **s.keywords(completion_batch_size=together, prefill_batch_size=1))
     return s
 
 

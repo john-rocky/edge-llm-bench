@@ -23,6 +23,8 @@ SOURCE = "https://github.com/openai/grade-school-math/blob/master/grade_school_m
 PROMPT = ("QUESTION\n\nSolve this step by step. After your reasoning, write the final answer on its own "
           "line in the exact form:\n#### <number>")
 HOW = "The most probable token each time, without a thought."
+TOGETHER = 8
+HOW_TOGETHER = f"{HOW} {TOGETHER} questions at a time."
 JUDGED = ('The answer is the number directly behind the last "####", or the result of a calculation there. '
           'Without one it is the number in the last \\boxed{}, and without that the last number of the reply. '
           'A reply that had not ended by itself within the room both programs had counts as wrong (cut_replies, counted from 0). '
@@ -91,8 +93,9 @@ def room(file, path):
 
 def identity(file, args, context):
     system, machine = computer()
+    how = HOW if getattr(args, "together", 1) == 1 else HOW_TOGETHER
     return dict(sha256=file["sha256"], runtime=file["runtime"], engine=args.engine, on=system, machine=machine,
-                backend=args.backend, prompt=PROMPT, how=HOW, token_limit=LIMIT, context=context, data=SHA)
+                backend=args.backend, prompt=PROMPT, how=how, token_limit=LIMIT, context=context, data=SHA)
 
 
 def question_info(n):
@@ -131,8 +134,9 @@ def known_names(root):
 
 def named_for(count, name):
     """Is this the name that publish() gives the file of such a count?"""
-    return re.fullmatch(re.escape(stem(count)) + rf"(__[0-9a-f]{{12}})?__{count['backend']}(__\d{{6}}\.\d{{6}})?" + (f"__gsm8k-{ALL}" if len(count["right"]) == ALL else "")
-                        + r"\.jsonl", name)
+    together = f"__{TOGETHER}-at-a-time" if count["how"] == HOW_TOGETHER else ""
+    full = f"__gsm8k-{ALL}" if len(count["right"]) == ALL else ""
+    return re.fullmatch(re.escape(stem(count)) + rf"(__[0-9a-f]{{12}})?{together}__{count['backend']}(__\d{{6}}\.\d{{6}})?{full}\.jsonl", name)
 
 
 def checked(data, known):
@@ -164,7 +168,8 @@ def checked(data, known):
         raise ValueError("wrong questions")
     if (r["runtime"] not in answer_check.ASK or r["backend"] not in ("cpu", "gpu")
             or not re.fullmatch(digest, r["reader_sha256"])
-            or (r["prompt"], r["how"], r["token_limit"], r["judged"]) != (PROMPT, HOW, LIMIT, JUDGED)):
+            or r["how"] not in ((HOW,) if r["runtime"] == "litert-lm" else (HOW, HOW_TOGETHER))
+            or (r["prompt"], r["token_limit"], r["judged"]) != (PROMPT, LIMIT, JUDGED)):
         raise ValueError("wrong program")
     if ("room" in r and not re.fullmatch(r"[0-9,]+ tokens for the prompt and the reply together", r["room"])
             or r.get("sha256_of", "model.safetensors") != "model.safetensors"):
@@ -232,8 +237,13 @@ def write(path, result):
         out.write(line(result))
 
 
-def progress_path(file, out):
-    return out / (stem(file) + file.get("suffix", "") + ".work")
+def name_of(file, together):
+    """Counts of one file asked in the two ways have different names."""
+    return stem(file) + file.get("suffix", "") + ("" if together == 1 else f"__{TOGETHER}-at-a-time")
+
+
+def progress_path(file, out, together=1):
+    return out / (name_of(file, together) + ".work")
 
 
 def previous(path, key, report=True):
@@ -266,8 +276,9 @@ def save_reply(path, key, row, first):
             out.write(json.dumps(row) + "\n")
 
 
-def estimate(file, rows, n):
-    seconds = sum(r["seconds"] for r in rows[:10]) / 10 if len(rows) >= 10 else 6 * file["bytes"] / 1e9
+def estimate(file, rows, n, together=1):
+    known = rows if together > 1 else rows[:10]  # of questions asked together, the first ones carry the wait for all
+    seconds = sum(r["seconds"] for r in known) / len(known) if len(rows) >= 10 else 6 * file["bytes"] / 1e9
     return max(0, n - len(rows)) * seconds
 
 
@@ -297,7 +308,8 @@ def believable(said, cuts, right):
 def measure(file, path, args, pairs, deadline):
     context = room(file, path)
     key = identity(file, args, context)
-    progress = progress_path(file, args.out)
+    together = getattr(args, "together", 1)
+    progress = progress_path(file, args.out, together)
     print(f"Work file for replies: {progress}", flush=True)
     rows = previous(progress, key)
     written = len(rows)
@@ -312,7 +324,7 @@ def measure(file, path, args, pairs, deadline):
         print(f"{file['ref']}: {len(rows)} replies already saved.")
 
     def check_time():
-        if time.monotonic() + estimate(file, rows, n) > deadline:
+        if time.monotonic() + estimate(file, rows, n, together) > deadline:
             raise OutOfTime
 
     def remaining():
@@ -322,13 +334,14 @@ def measure(file, path, args, pairs, deadline):
                 raise KeyboardInterrupt
             if n == ALL:
                 # A night's budget can leave questions for another night.
-                if time.monotonic() + estimate(file, rows, len(rows) + 1) > deadline:
+                if time.monotonic() + estimate(file, rows, len(rows) + 1, together) > deadline:
                     raise OutOfTime
             elif not fill_missing and len(rows) >= 10:
                 check_time()
             elif time.monotonic() >= deadline:
                 raise OutOfTime
-            started = time.monotonic()
+            if together == 1 or started is None:
+                started = time.monotonic()
             yield pair
 
     def save_pending():
@@ -342,8 +355,11 @@ def measure(file, path, args, pairs, deadline):
         return not row["text"].strip() and not row["full"]
 
     def save(reply):
-        elapsed = time.monotonic() - started
-        rows.append(dict(text=reply["text"], full=reply["full"], day=datetime.date.today().isoformat(), seconds=elapsed))
+        nonlocal started
+        now = time.monotonic()
+        rows.append(dict(text=reply["text"], full=reply["full"], day=datetime.date.today().isoformat(), seconds=now - started))
+        if together > 1:
+            started = now  # what the next reply adds to the time of all
         if not keep_empty and len(rows) == 3 and all(map(empty, rows)):
             rows.clear()
             if written:
@@ -403,7 +419,7 @@ def publish(file, args, result):
     n = len(result["right"])
     stored = n in COUNTS
     folder = getattr(args, "results", RESULTS) / result["date"] if stored else args.out
-    name = f"{stem(file)}{file.get('suffix', '')}__{args.backend}"
+    name = f"{name_of(file, getattr(args, 'together', 1))}__{args.backend}"
     ending = f"__gsm8k-{ALL}.jsonl" if n == ALL else ".jsonl"
     target = folder / (name + ending)
     if stored and target.exists():

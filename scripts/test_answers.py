@@ -1,5 +1,6 @@
 """Ask stand-ins through the three chat paths. No program, network or model file is needed."""
 import contextlib
+import datetime
 import hashlib
 import http.client
 import io
@@ -7,8 +8,10 @@ import json
 import os
 from pathlib import Path
 import signal
+import struct
 import sys
 import tempfile
+import threading
 from types import SimpleNamespace
 import unittest
 import urllib.error
@@ -19,6 +22,59 @@ import answers
 from answers import asked, compare, maths, selected
 
 HUB_FILES = answers.model_bits.hub_files
+KIND = answers.kind
+
+
+class Tokens:
+    """A tokenizer whose one token is the whole reply."""
+    eos_token_ids = {0}
+
+    def __init__(self, template=None):
+        self.apply_chat_template, self.text = template, ""
+
+    detokenizer = property(lambda self: Tokens())
+
+    def add_token(self, token):
+        self.text += token
+
+    def finalize(self):
+        pass
+
+
+class Batch:
+    """mlx-lm's batch: it gives every running reply one token a step, and the replies end after a different number of steps."""
+
+    def __init__(self, test, max_tokens, stop_tokens, completion_batch_size, prefill_batch_size):
+        test.assertEqual((max_tokens, stop_tokens, completion_batch_size, prefill_batch_size), (2048, [[0]], 8, 1))
+        self.test, self.running, self.count = test, {}, 0
+
+    def insert(self, prompts):
+        prompt, = prompts
+        self.count += 1
+        self.running[self.count] = [prompt, 1 + self.count % 3]
+        self.test.most["mlx-swift"] = max(len(self.running), self.test.most.get("mlx-swift", 0))
+        return [self.count]
+
+    def next_generated(self):
+        out = []
+        for uid, state in list(self.running.items()):
+            state[1] -= 1
+            if state[1]:
+                out.append(SimpleNamespace(uid=uid, token="", finish_reason=None))
+            elif len(state) == 2:
+                text, cut = self.test.reply(state[0])
+                out.append(SimpleNamespace(uid=uid, token=text, finish_reason="length" if cut else None))
+                if cut:
+                    del self.running[uid]
+                else:
+                    self.running[uid] = [state[0], 1, "said"]
+            else:
+                del self.running[uid]
+                out.append(SimpleNamespace(uid=uid, token="<end>", finish_reason="stop"))
+        return out
+
+    def close(self):
+        self.running.clear()
 
 
 class Answers(unittest.TestCase):
@@ -35,13 +91,16 @@ class Answers(unittest.TestCase):
         self.stop = None
         self.clock = 0
         self.cost = 0
+        self.kind = "qwen3"
+        self.at_once, self.most, self.lock = 0, {}, threading.Lock()
+        self.fewer, self.trained = 1, 40960
         self.files = [self.file(rt, "Small-1B", rt) for rt in check.ASK]
         self.lines = []
         for obj, name, value in (
             (maths, "RESULTS", self.results), (asked, "ROOT", str(self.root)),
             (maths, "computer", lambda: ("Linux x86_64", "Intel Xeon E5-2620 v3")), (maths, "room", lambda *a: 4096),
             (answers.model_bits, "hub_files", MagicMock(side_effect=ConnectionError("no network here"))),
-            (answers, "installed", lambda rt: "program"), (compare, "this_computer", lambda: compare.DEVICE),
+            (answers, "kind", lambda runtime, path: self.kind), (answers, "installed", lambda rt: "program"), (compare, "this_computer", lambda: compare.DEVICE),
             (answers.model_list, "compiled_ids", lambda: {}), (compare, "memory_bytes", lambda: 10**10),
             (compare, "source_of", lambda f: self.root), (answers, "page_lines", lambda: self.lines),
             (answers.model_list, "load", lambda: {"models": [{"files": self.files}]}),
@@ -55,11 +114,13 @@ class Answers(unittest.TestCase):
         check.socket.socket.return_value.__enter__.return_value.getsockname.return_value = ("localhost", 1234)
         check.subprocess.Popen.return_value.poll.return_value = None
         mlx = SimpleNamespace(core=SimpleNamespace(cpu="cpu", gpu="gpu", set_default_device=lambda device: None))
-        tok = SimpleNamespace(apply_chat_template=self.template)
+        tok = Tokens(self.template)
         lm = SimpleNamespace(load=lambda *a, **kw: ("model", tok), stream_generate=self.generate)
+        batches = SimpleNamespace(BatchGenerator=lambda model, **kw: Batch(self, **kw))
         lite = SimpleNamespace(Backend=SimpleNamespace(CPU=lambda: "cpu", GPU=lambda: "gpu"),
                                Engine=self.engine, SamplerConfig=dict, ThinkingConfig=dict)
-        stack.enter_context(patch.dict(sys.modules, {"litert_lm": lite, "mlx_lm": lm, "mlx": mlx, "mlx.core": mlx.core}))
+        stack.enter_context(patch.dict(sys.modules, {"litert_lm": lite, "mlx_lm": lm, "mlx_lm.generate": batches,
+                                                    "mlx": mlx, "mlx.core": mlx.core}))
         self.clear()
         self.addCleanup(self.clear)
 
@@ -107,12 +168,29 @@ class Answers(unittest.TestCase):
 
     def urlopen(self, req, timeout):
         if isinstance(req, str):
-            return contextlib.nullcontext(SimpleNamespace(status=200))
+            said = {"props": self.props(), "models": dict(data=[dict(meta=dict(n_ctx_train=self.trained))])}.get(req.rpartition("/")[2])
+            return io.StringIO(json.dumps(said)) if said else contextlib.nullcontext(SimpleNamespace(status=200))
+        self.assertEqual(timeout, 1800 if self.rooms()[0] == 1 else 3600)
         body = json.loads(req.data)
         self.assertEqual((body["temperature"], body["max_tokens"], body["chat_template_kwargs"]["enable_thinking"]), (0, 2048, False))
-        text, cut = self.reply(body["messages"][0]["content"])
+        with self.lock:
+            self.at_once += 1
+            self.most["llama.cpp"] = max(self.at_once, self.most.get("llama.cpp", 0))
+        threading.Event().wait(0.002 * (len(self.prompts) % 3))  # the replies end in another order
+        with self.lock:
+            text, cut = self.reply(body["messages"][0]["content"])
+            self.at_once -= 1
         choice = dict(message=dict(content=text), finish_reason="length" if cut else "stop")
         return io.StringIO(json.dumps(dict(choices=[choice], usage=dict(completion_tokens=3))))
+
+    def rooms(self):
+        """What llama-server was started with: how many questions at a time, and the memory for all of them."""
+        argv = list(map(str, check.subprocess.Popen.call_args.args[0]))
+        return tuple(int(argv[argv.index(flag) + 1]) for flag in ("-np", "-c"))
+
+    def props(self):
+        rooms, context = self.rooms()
+        return dict(total_slots=rooms, default_generation_settings=dict(n_ctx=min(context // rooms // self.fewer, self.trained)))
 
     def command(self, *args, code=0):
         with contextlib.redirect_stdout(io.StringIO()) as output, contextlib.redirect_stderr(output):
@@ -148,6 +226,30 @@ class Answers(unittest.TestCase):
             _, out = check.ask_mlx(self.root, SimpleNamespace(trust_remote_code=False), [("one", 7), ("two", 7)])
         self.assertEqual([x["text"] for x in out], ["#### 7", "#### 7"])
         self.assertEqual(prompts, ["one", "one" + check.NO_THOUGHT, "two" + check.NO_THOUGHT])
+        self.assertEqual(words.getvalue().count("no switch for the thought"), 1)
+
+    def test_questions_asked_together_get_the_closed_thought_from_the_first_one(self):
+        begun, asked_so = [], []
+
+        def generate(model, tok, prompt, max_tokens):
+            for text in ("<th", "ink>\nOkay", ", let me see."):
+                begun.append((prompt, text))
+                yield SimpleNamespace(text=text, finish_reason=None)
+
+        def insert(prompts):
+            asked_so.extend(prompts)
+            return batch.insert([p.removesuffix(check.NO_THOUGHT) for p in prompts])
+
+        tok, batch = Tokens(self.template), Batch(self, 2048, [[0]], 8, 1)
+        tok.encode = lambda text, add_special_tokens: text
+        modules = {"mlx_lm": SimpleNamespace(load=lambda *a, **kw: ("model", tok), stream_generate=generate),
+                   "mlx_lm.generate": SimpleNamespace(BatchGenerator=lambda model, **kw: SimpleNamespace(
+                       insert=insert, next_generated=batch.next_generated, close=batch.close))}
+        with patch.dict(sys.modules, modules), contextlib.redirect_stderr(io.StringIO()) as words:
+            _, out = check.ask_mlx(self.root, SimpleNamespace(trust_remote_code=False, together=8), iter(self.pairs[:9]))
+        self.assertEqual(begun, [(self.pairs[0][0], "<th"), (self.pairs[0][0], "ink>\nOkay")])
+        self.assertEqual(asked_so, [q + check.NO_THOUGHT for q, _ in self.pairs[:9]])
+        self.assertEqual([reply["text"] for reply in out], ["#### " + v for _, v in self.pairs[:9]])
         self.assertEqual(words.getvalue().count("no switch for the thought"), 1)
 
     def test_mlx_missing_asks_for_each_pinned_folder_once(self):
@@ -250,6 +352,175 @@ class Answers(unittest.TestCase):
             self.assertIn(str(work), text)
             _, *rows = map(json.loads, work.read_bytes().splitlines())
             self.assertEqual([row["text"] for row in rows], ["#### " + v for _, v in self.pairs])
+
+    def test_eight_questions_at_a_time(self):
+        text = self.command("small", "--together")
+        begun_alone = self.pairs[0][0]
+        self.assertEqual(sorted(self.prompts), sorted([begun_alone, *[p for p, _ in self.pairs] * 3]))
+        self.assertEqual(self.most, {"llama.cpp": 8, "mlx-swift": 8})
+        self.assertEqual(text.count("299 of 300 right, 1 reply cut"), 3)
+        self.assertEqual(text.count("one question at a time"), 1)
+        for runtime, entries in asked.counted().items():
+            record, at_a_time = entries[0]["record"], 1 if runtime == "litert-lm" else 8
+            self.assertEqual(record["how"], maths.HOW if at_a_time == 1 else maths.HOW + " 8 questions at a time.")
+            self.assertEqual((record["right"], record["cut_replies"]), ("0" + "1" * 299, [0]))
+            self.assertEqual(record["said"], [v for _, v in self.pairs])
+            file = next(f for f in self.files if f["runtime"] == runtime)
+            self.assertEqual("8-at-a-time" in record["path"], at_a_time == 8)
+            _, *rows = map(json.loads, maths.progress_path(file, self.out, at_a_time).read_bytes().splitlines())
+            self.assertEqual([row["text"] for row in rows], ["#### " + v for _, v in self.pairs])
+            published = {k: v for k, v in record.items() if k != "path"}
+            maths.checked(maths.line(published).encode(), {file["sha256"]})
+            with self.assertRaises(ValueError):
+                maths.checked(maths.line(dict(published, runtime="litert-lm", how=maths.HOW_TOGETHER)).encode(), {file["sha256"]})
+
+    def test_finished_llama_replies_before_an_error_are_saved_in_order(self):
+        file = next(f for f in self.files if f["runtime"] == "llama.cpp")
+        actual_reply = self.reply
+
+        def reply(prompt):
+            if prompt == self.pairs[2][0]:
+                raise RuntimeError("third reply failed")
+            return actual_reply(prompt)
+
+        wait = check.concurrent.futures.wait
+        with patch.object(self, "reply", side_effect=reply), \
+                patch.object(check.concurrent.futures, "wait", side_effect=lambda running, **_: wait(running)):
+            self.assertIn("third reply failed", self.command("small", "--runtime", "llama.cpp", "--together", code=2))
+        path = maths.progress_path(file, self.out, maths.TOGETHER)
+        self.assertTrue(path.is_file())
+        self.assertEqual([json.loads(line)["text"] for line in path.read_text().splitlines()[1:]],
+                         ["#### " + answer for _, answer in self.pairs[:2]])
+
+    def test_finished_mlx_replies_before_an_error_are_delivered_in_order(self):
+        class Text(Tokens):
+            def add_token(self, token):
+                if token == "broken":
+                    raise RuntimeError("third reply failed")
+                self.text = token
+
+        class Tokenizer:
+            detokenizer = property(lambda self: Text())
+
+        ids = iter(range(3))
+        parts = [SimpleNamespace(uid=n, token=value, finish_reason="length")
+                 for n, value in ((1, "second"), (2, "broken"), (0, "first"))]
+        batch = SimpleNamespace(insert=lambda prompts: [next(ids)], next_generated=lambda: parts, close=lambda: None)
+
+        replies = []
+        with self.assertRaisesRegex(RuntimeError, "third reply failed"):
+            for reply in check.mlx_together(batch, Tokenizer(), str, self.pairs[:3], 8):
+                replies.append(reply["text"])
+        self.assertEqual(replies, ["first", "second"])
+
+    def test_a_kind_not_asked_both_ways_is_asked_one_by_one(self):
+        self.kind = "qwen3 experts"
+        text = self.command("small", "--together")
+        self.assertEqual(text.count("one question at a time"), 3)
+        self.assertEqual(self.most, {"llama.cpp": 1})
+        self.assertEqual({e["record"]["how"] for entries in asked.counted().values() for e in entries}, {maths.HOW})
+        text = self.command("small", "--runtime", "mlx-swift", "--together", "--kinds", "lfm2,qwen3 experts")
+        self.assertNotIn("one question at a time", text)
+        self.assertEqual(self.most, {"llama.cpp": 1, "mlx-swift": 8})
+
+    def test_a_file_whose_kind_cannot_be_read_does_not_end_the_run(self):
+        here, asked_so = dict(self.files[1], source_directory=self.root), SimpleNamespace(together=True, kinds=None)
+        self.assertEqual(answers.together(here, asked_so), 8)
+        for error in (TypeError("no name"), AttributeError("a list"), struct.error("unpack requires a buffer of 8 bytes")):
+            with patch.object(answers, "kind", side_effect=error):
+                self.assertEqual(answers.together(here, asked_so), 1)
+        with patch.object(answers, "kind", side_effect=error):
+            self.assertEqual(self.command("small", "--together").count("one question at a time"), 3)
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()) as said:
+            answers.main(["small", "--kinds", "qwen3"])
+        self.assertIn("--kinds goes with --together", said.getvalue())
+
+    def test_eight_at_a_time_stop_and_continue(self):
+        for runtime in ("llama.cpp", "mlx-swift"):
+            with self.subTest(runtime=runtime):
+                self.prompts, self.stop = [], 100
+                file = next(f for f in self.files if f["runtime"] == runtime)
+                args = ("small", "--runtime", runtime, "--together")
+                self.command(*args, code=130)
+                _, *rows = maths.progress_path(file, self.out, 8).read_bytes().splitlines()
+                self.assertTrue(80 <= len(rows) <= 100, len(rows))
+                self.assertEqual([json.loads(row)["text"] for row in rows], ["#### " + v for _, v in self.pairs[:len(rows)]])
+                self.stop = None
+                self.assertIn(f"{len(rows)} replies already saved", self.command(*args))
+                self.assertEqual(asked.counted()[runtime][0]["record"]["right"], "0" + "1" * 299)
+
+    def test_a_count_is_finished_the_way_it_was_begun(self):
+        file = next(f for f in self.files if f["runtime"] == "llama.cpp")
+        for first, then, at_a_time in ((["--together"], [], 1), ([], ["--together"], 8)):
+            with self.subTest(first=first):
+                self.prompts, self.stop = [], 100
+                self.command("small", "--runtime", "llama.cpp", *first, code=130)
+                begun = maths.progress_path(file, self.out, 9 - at_a_time)
+                before = begun.read_bytes()
+                self.prompts, self.stop = [], None
+                self.command("small", "--runtime", "llama.cpp", *then)
+                self.assertEqual(len(self.prompts), 300)
+                self.assertEqual(begun.read_bytes(), before)
+                self.assertEqual(len(maths.progress_path(file, self.out, at_a_time).read_bytes().splitlines()), 301)
+                for path in self.out.glob("*.work"):
+                    path.unlink()
+
+    def test_a_count_begun_one_by_one_goes_on_before_the_kind_is_known(self):
+        file = next(f for f in self.files if f["runtime"] == "llama.cpp")
+        self.lines, self.kind, self.stop = [self.line(file)], "qwen3 experts", 100
+        self.command("--missing", code=130)
+        saved = len(maths.progress_path(file, self.out).read_bytes().splitlines()) - 1
+        self.assertGreater(saved, 90)
+        self.prompts, self.stop, self.cost, away = [], None, 10, iter([None])      # the file has left the disk since
+        with patch.object(compare, "source_of", lambda f: next(away, self.root)), patch.object(compare, "fetch_missing"):
+            self.assertIn(f"{saved} replies already saved", self.command("--missing", "--together", "--hours", "0.02"))
+        self.assertEqual(self.prompts, [p for p, _ in self.pairs[saved:saved + 8]])
+
+    def test_a_server_that_does_not_end_is_killed(self):
+        server = check.subprocess.Popen.return_value
+        server.wait.side_effect = [check.subprocess.TimeoutExpired("llama-server", 30), 0]
+        self.command("small", "--runtime", "llama.cpp", "--together")
+        server.kill.assert_called_once_with()
+
+    def test_every_question_has_the_same_room(self):
+        self.fewer = 8
+        text = self.command("small", "--runtime", "llama.cpp", "--together", code=2)
+        self.assertIn("8 rooms of 512 tokens, not 8 of 4096", text)
+        self.assertFalse(self.prompts)
+        self.fewer, self.trained = 1, 2048    # alone it has no more room either
+        self.command("small", "--runtime", "llama.cpp", "--together")
+        self.assertEqual(len(self.prompts), 300)
+
+    def test_the_page_prefers_a_count_asked_one_by_one(self):
+        self.command("small", "--runtime", "llama.cpp")
+        later = MagicMock(wraps=datetime)
+        later.date.today.return_value = datetime.date.today() + datetime.timedelta(days=1)
+        with patch.object(maths, "datetime", later):
+            self.command("small", "--runtime", "llama.cpp", "--together")
+        file = next(f for f in self.files if f["runtime"] == "llama.cpp")
+        self.assertEqual(len(asked.counted()["llama.cpp"]), 2)
+        self.assertEqual(asked.count(self.line(file))["record"]["how"], maths.HOW)
+
+    def test_the_time_of_questions_asked_together(self):
+        rows = [dict(seconds=s) for s in (80, *[0] * 7, 8, 0, *[1] * 90)]
+        file = self.files[0]
+        self.assertEqual(maths.estimate(file, rows, 200), 100 * 8.8)
+        self.assertEqual(maths.estimate(file, rows, 200, 8), 100 * 1.78)
+
+    def test_the_kind_stands_in_the_file(self):
+        def words(text):
+            return struct.pack("<Q", len(text)) + text.encode()
+        for experts in (0, 64):
+            head = [words("general.architecture") + struct.pack("<I", 8) + words("qwen3moe" if experts else "qwen3"),
+                    words("qwen3moe.expert_count" if experts else "qwen3.block_count") + struct.pack("<II", 4, experts or 28)]
+            path = self.root / "model.gguf"
+            path.write_bytes(b"GGUF" + struct.pack("<IQQ", 3, 0, len(head)) + b"".join(head))
+            self.assertEqual(KIND("llama.cpp", path), "qwen3moe experts" if experts else "qwen3")
+            path.write_bytes(b"GGUF" + struct.pack("<IQQ", 3, 7, 1) + words("tensors") + struct.pack("<II", 4, 9))
+            with answers.model_bits.local_files([path]) as (named_so,):
+                self.assertEqual(answers.model_bits.gguf_facts(answers.model_bits.Cursor(named_so)), (7, {"tensors": 9}))
+            (self.root / "config.json").write_text(json.dumps(dict(model_type="gemma4", text_config=dict(num_experts=experts or None))))
+            self.assertEqual(KIND("mlx-swift", self.root), "gemma4 experts" if experts else "gemma4")
 
     def test_only_the_number_used_to_judge_each_reply_is_published(self):
         replies = [("#### 6,000 - 3,000 = 3,000", False), ("#### -1.50 kg", False),

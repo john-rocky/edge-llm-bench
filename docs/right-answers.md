@@ -45,6 +45,26 @@ interval for the difference in percentage points.
 When a file was counted more than once, the results page takes the newest version
 of the program, and of that version the count of all 1,319 questions.
 
+## Eight questions at a time
+
+`./bench answers Qwen/Qwen3-0.6B --set w4 --together`
+
+With `--together`, MLX and llama.cpp answer 8 questions at a time. Each
+question keeps its own conversation, the same room and the same limit.
+The count takes a fraction of the time. A program then computes in another
+order, so single replies can differ. The record says how it was asked.
+Of two counts that are otherwise alike, the results page takes the one asked
+question by question.
+
+LiteRT-LM answers one question at a time. So does a kind of model that was
+not yet asked both ways. `TOGETHER` in `scripts/answers.py` names the kinds
+that were. We asked one file of each kind 300 questions, one at a time and
+eight at a time. No file showed a gap by the test above. Over all files of a
+program the difference lay within 3 points with 95% confidence. Other files
+may behave differently. To try another kind, count a file without the option,
+then count it with `--together --kinds gemma3` and compare. On llama.cpp the
+8 rooms need the memory of a context eight times as long.
+
 ## Right answers beside the speeds
 
 The results page shows every count, also one that no other file in the row can be compared with.
@@ -90,7 +110,9 @@ At six seconds per question, budget about 30 minutes on a laptop for a
 much longer. Use `--hours` to give an all-questions run a time budget.
 The command prints the path to a local `.work` file in `.dashboard/answers/`
 or the folder you give with `--out`. It saves each full reply there before
-asking the next question and keeps the file when the run finishes.
+asking the next question and keeps the file when the run finishes. With
+`--together` it saves the replies in the order of the questions, so a stop
+loses the replies that wait behind a longer one.
 Stop with Ctrl-C or a plain `kill` and repeat the command to continue. To ask
 again from the start, use `--out` with a fresh folder. An all-questions run can use
 an earlier 300-question work file and start at question 301. It starts

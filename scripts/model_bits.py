@@ -485,19 +485,25 @@ def gguf_group(name: str) -> str:
     return "head" if name == "output.weight" else "body"
 
 
+def gguf_facts(c: Cursor) -> tuple:
+    """The number of tensors, and what the head of a GGUF file says of the model. The cursor then stands at the first tensor."""
+    if c.take(4) != b"GGUF":
+        raise ValueError("not a GGUF file")
+    c.num("<I")
+    n_tensors, n_kv, facts = c.num("<Q"), c.num("<Q"), {}
+    for _ in range(n_kv):
+        key = c.string()
+        facts[key] = c.value(c.num("<I"))
+    return n_tensors, facts
+
+
 def read_gguf(sources: list) -> dict:
     """`sources`: the shards of one model, in any order."""
     tally, kv, entries = Tally(), {}, []
     for src in sources:
         c = Cursor(src)
-        if c.take(4) != b"GGUF":
-            raise ValueError("not a GGUF file")
-        c.num("<I")
-        n_tensors, n_kv = c.num("<Q"), c.num("<Q")
-        for _ in range(n_kv):
-            key = c.string()
-            value = c.value(c.num("<I"))
-            kv.setdefault(key, value)  # the model's metadata stands in one shard
+        n_tensors, facts = gguf_facts(c)
+        kv = {**facts, **kv}  # the model's metadata stands in one shard
         for _ in range(n_tensors):
             name = c.string()
             shape = [c.num("<Q") for _ in range(c.num("<I"))]
