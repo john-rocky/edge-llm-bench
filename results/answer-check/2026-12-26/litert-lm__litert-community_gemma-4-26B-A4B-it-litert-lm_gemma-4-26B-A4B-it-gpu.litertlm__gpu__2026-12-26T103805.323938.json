@@ -2,7 +2,7 @@
  "ref": "litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu.litertlm",
  "runtime": "litert-lm",
  "sha256": "c0d6500d13c161da70fb6c2e3e98219172ef7d19a90577a7a33fb6d4579f9ba8",
- "on": "Darwin arm64",
+ "on": "Apple M4 Max",
  "backend": "gpu",
  "date": "2026-12-26",
  "time": "103805.323938",

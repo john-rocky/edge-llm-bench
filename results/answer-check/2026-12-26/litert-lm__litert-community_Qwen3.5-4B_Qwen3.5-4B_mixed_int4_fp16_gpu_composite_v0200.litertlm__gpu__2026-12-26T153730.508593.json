@@ -2,7 +2,7 @@
  "ref": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
  "runtime": "litert-lm",
  "sha256": "f691016e145a00610a0b640e2402c0cce7286aa5a46dacc47c260108e80a9845",
- "on": "Darwin arm64",
+ "on": "Apple M4 Max",
  "backend": "gpu",
  "date": "2026-12-26",
  "time": "153730.508593",

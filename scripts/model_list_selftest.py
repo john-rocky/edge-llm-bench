@@ -1464,6 +1464,9 @@ def asked_litert_cases() -> None:
        "a LiteRT-LM record keeps the tokens of each reply and a thought the engine hides")
     eq(asked(paris, ("So 12 and 30, let me see what they make", "", 1024), day, water)[:2], (1, "cut"), "a hidden thought that used every token is cut")
     eq(asked(paris, ("", "41", 2), day, water)[:2], (1, "fail"), "a wrong answer fails")
+    with patch.object(ac.sys, "platform", "darwin"), patch.object(ac.subprocess, "run", lambda *_, **__: types.SimpleNamespace(stdout="Apple M4 Max\n")):
+        eq((ac.this_computer(), ac.usual_processor("mlx-swift"), ac.usual_processor("litert-lm")), ("Apple M4 Max", "gpu", "cpu"),
+           "a record names a Mac by its chip, and MLX runs on its GPU")
 
 
 def token_limit_cases() -> None:

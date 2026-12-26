@@ -327,6 +327,17 @@ def usable(record: dict) -> bool:
     return not any(unreadable(record, x, want) for x, (_, want) in zip(got, QUESTIONS)) and 2 * right(record) >= len(QUESTIONS)
 
 
+def this_computer() -> str:
+    """The words that a record has for the computer. A Mac is named by its chip, for a reader learns nothing from "Darwin arm64"."""
+    chip = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True).stdout.strip() if sys.platform == "darwin" else ""
+    return chip or f"{platform.system()} {platform.machine()}"
+
+
+def usual_processor(runtime: str) -> str:
+    """Where a runtime runs unless it is told otherwise: mlx-lm on the GPU of a Mac."""
+    return "gpu" if runtime == "mlx-swift" and sys.platform == "darwin" else "cpu"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.partition("\n\nIt starts")[0] + "\n\nWhole examples, with what to install: "
                                  "docs/model-list.md, \"Adding a model\". For all files of a model at once: ./bench track",
@@ -335,14 +346,15 @@ def main() -> int:
     ap.add_argument("path", type=Path)
     ap.add_argument("--ref", required=True, help="the file's name in models/tracked-models.json: ORG/REPO[/FILE]")
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--on", default=f"{platform.system()} {platform.machine()}")
-    ap.add_argument("--backend", choices=("cpu", "gpu"), default="cpu")
+    ap.add_argument("--on", default=this_computer())
+    ap.add_argument("--backend", choices=("cpu", "gpu"), help="default: cpu, but gpu for mlx-swift on a Mac")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--llama-server", default="llama-server")
     ap.add_argument("--trust-remote-code", action="store_true",
                     help="mlx-swift only: let mlx-lm import the folder's own model module; the record names each .py file "
                          "at the folder's top level with its sha256")
     a = ap.parse_args()
+    a.backend = a.backend or usual_processor(a.runtime)
     if a.trust_remote_code and a.runtime != "mlx-swift":
         ap.error("--trust-remote-code is for mlx-swift folders only")
     ask = ASK[a.runtime]

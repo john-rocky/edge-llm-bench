@@ -4561,7 +4561,7 @@
        "right": 4,
        "usable": true,
        "thoughts": 2,
-       "on": "Darwin arm64",
+       "on": "Apple M4 Max",
        "date": "2026-12-26",
        "record": "results/answer-check/2026-12-26/litert-lm__litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_int4_gpu_ekv2048.litertlm__gpu__2026-12-26T103821.300913.json"
       }
@@ -10306,7 +10306,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
-       "on": "Darwin arm64",
+       "on": "Apple M4 Max",
        "date": "2026-12-26",
        "record": "results/answer-check/2026-12-26/litert-lm__litert-community_Qwen3.5-4B_Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm__gpu__2026-12-26T153730.508593.json"
       }
@@ -10715,7 +10715,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
-       "on": "Darwin arm64",
+       "on": "Apple M4 Max",
        "date": "2026-12-26",
        "record": "results/answer-check/2026-12-26/litert-lm__litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it-gpu.litertlm__gpu__2026-12-26T103746.664282.json"
       }
@@ -11693,7 +11693,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
-       "on": "Darwin arm64",
+       "on": "Apple M4 Max",
        "date": "2026-12-26",
        "record": "results/answer-check/2026-12-26/litert-lm__litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it-gpu.litertlm__gpu__2026-12-26T103750.298465.json"
       }
@@ -11845,13 +11845,13 @@
      "bytes": 5146800534,
      "set": "w4",
      "answers": {
-      "cpu": {
+      "gpu": {
        "result": "pass",
        "right": 4,
        "usable": true,
-       "on": "Darwin arm64",
+       "on": "Apple M4 Max",
        "date": "2026-12-26",
-       "record": "results/answer-check/2026-12-26/mlx-swift__mlx-community_gemma-4-e4b-it-4bit__cpu__2026-12-26T103824.446780.json"
+       "record": "results/answer-check/2026-12-26/mlx-swift__mlx-community_gemma-4-e4b-it-4bit__gpu__2026-12-26T103824.446780.json"
       }
      },
      "model_type": "gemma4"
@@ -14457,7 +14457,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
-       "on": "Darwin arm64",
+       "on": "Apple M4 Max",
        "date": "2026-12-26",
        "record": "results/answer-check/2026-12-26/litert-lm__litert-community_gemma-4-12B-it-litert-lm_gemma-4-12B-it-gpu.litertlm__gpu__2026-12-26T103755.115344.json"
       }
@@ -14912,7 +14912,7 @@
        "result": "pass",
        "right": 4,
        "usable": true,
-       "on": "Darwin arm64",
+       "on": "Apple M4 Max",
        "date": "2026-12-26",
        "record": "results/answer-check/2026-12-26/litert-lm__litert-community_gemma-4-26B-A4B-it-litert-lm_gemma-4-26B-A4B-it-gpu.litertlm__gpu__2026-12-26T103805.323938.json"
       }
