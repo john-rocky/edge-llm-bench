@@ -28,8 +28,8 @@ CHOOSES = "Mac16,9"     # the Mac whose numbers choose the week's files, on ever
 def _runs(summary, stamp):
     folder = records.Folder(Path(summary).parent)
     with open(Path(summary) / "device-runs.csv", encoding="utf-8", newline="") as stream:
-        records.add_summary_rows(folder, (r for r in csv.DictReader(stream) if r["platform"] == "mac"
-                                          and table.place("mac", r["runtime"]) == "GPU" and not table.drafter_of(r["runtime"])))
+        records.add_summary_rows(folder, bench_common.in_cells(r for r in csv.DictReader(stream) if r["platform"] == "mac"
+                                                               and table.place("mac", r["runtime"]) == "GPU" and not table.drafter_of(r["runtime"])))
     lines = standings.build_lines(folder)
     standings.mark_standing(lines)
     last = standings.last_run(folder, lines)[0]
