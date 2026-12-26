@@ -1408,7 +1408,8 @@ class Orders(unittest.TestCase):
         self.assertIn("is faster, each with its own file of the model (", self.said(*far, file="own.litertlm", shas=("x", "y")))
         self.assertIn("is faster (", self.said(*far, file="own.litertlm", shas=("x", "x")))
         self.assertIn("the model files", self.said(*near, file="own.litertlm", shas=("x", "y")))
-        self.assertTrue(self.said(*near, file="own.litertlm", shas=("x", "x")).endswith(f"No order: {self.NEAR}."))
+        self.assertTrue(self.said(*near, file="own.litertlm", shas=("x", "x")).endswith(
+            f"No order: {self.NEAR}; the starts of the two overlap: 25.0 to 25.4 against 25.1 to 25.8 tok/s."))
 
 
 # ---- the script on the phone, then the page --------------------------------------------------------------------------
