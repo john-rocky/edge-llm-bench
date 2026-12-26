@@ -5854,6 +5854,13 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn("<small>estimate", first)
         self.assertRegex(page.split("</section>", 1)[1], r"<small>estimate, [\d.,]+ or more</small>")
 
+    def test_an_estimate_whose_ends_print_alike_shows_no_range(self):
+        import page
+        with unittest.mock.patch.object(page, "table_number", lambda point, metric, value: "112"):
+            for span, words in (((111.7, 112.4), "estimate"), ((111.7, 113.4), "estimate, 112 to 113"), ((None, 112.4), "estimate, at most 112"), ((112.4, None), "estimate, 112 or more")):
+                self.assertEqual(page.speed({}, "ttft_ms", 112, span), f"112<small>{words}</small>", span)
+            self.assertEqual(page.speed({}, "ttft_ms", 112, None), "112")
+
     def test_older_number_names_its_day_and_cannot_win(self):
         import news
         import records

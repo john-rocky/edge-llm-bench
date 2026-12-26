@@ -1442,12 +1442,14 @@ def table_number(point, metric, value):
 
 
 def speed(point, metric, value, span):
-    """A number as it is printed: large the one that is coloured, and small beside an estimate the range it lies in; an end that nobody knows is None."""
+    """A number as it is printed: large the one that is coloured, and small beside an estimate the range it lies in; an end that nobody knows is None.
+    Where both ends print alike there is no range to show."""
     large = table_number(point, metric, value)
     if not span:
         return large
     low, high = (end and number(metric, end) for end in span)
-    return large + f"<small>estimate, {f'{low} to {high}' if low and high else f'at most {high}' if high else f'{low} or more'}</small>"
+    ends = "" if low == high else f", {low} to {high}" if low and high else f", at most {high}" if high else f", {low} or more"
+    return large + f"<small>estimate{ends}</small>"
 
 
 def own_notes(point, metric, newest):
