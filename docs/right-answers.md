@@ -48,9 +48,10 @@ The line below a wide table counts the reply speeds that still lack a count.
 The same rule applies to the front file and the orders. Files first measured before
 2026-12-25 keep their place. For newer files, compare the bits read per weight for
 one reply token with the lightest tracked MLX file of the same model and size class.
+If MLX has no file of that size, take the lightest one of the model in any size.
 A lighter file waits for a count that is higher or shows no gap by the test above.
 A count of 300 or 1,319 questions serves.
-A file at least as heavy can lead at once. So can a file without an MLX reference.
+A file at least as heavy can lead at once. So can a file of a model without an MLX file.
 
 Run `python3 scripts/front_files.py` to see which faster files are waiting and why.
 This reads stored runs.

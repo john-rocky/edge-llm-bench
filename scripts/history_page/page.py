@@ -1332,7 +1332,7 @@ def too_few_right(row):
     """Do the MLX files that this row's files are held against have fewer than a fifth of their questions right? Where none of them was counted: does no
     counted file of the model reach a fifth?"""
     points = [line["current"]["a"] for line in row["cells"].values()]
-    found = [count["right"] for a in points if (count := judge.mlx_count(judge.mlx_file(a, judge.size_class(a), any_size=True)))]
+    found = [count["right"] for a in points if (count := judge.mlx_count(judge.mlx_file(a, judge.size_class(a))))]
     if not found:
         found = asked.rights(row["model"])
     return bool(found) and all(map(right_answers.few, found))

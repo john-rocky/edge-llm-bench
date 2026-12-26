@@ -798,15 +798,13 @@ def _answer_contents(a):
     return set.intersection(*opened) if opened else set()
 
 
-def mlx_file(a, size, *, any_size=False):
-    """The lightest tracked MLX file of this model and size, with a fallback to any size for the page's counts."""
+def mlx_file(a, size):
+    """(bits a step, sha256, repository, revision) of the MLX file that a file of this model is held against: the lightest one of its size, or of any
+    size where MLX has none of this size. None without an MLX file."""
     names, files = _mlx_files()
     sha, file = a["model_sha256"], _file_name(a)
     name = names.get(sha) or names.get(file) or names.get(file[0]) or _one_model(_form_model(a))
-    mlx = files.get((name, size))
-    if mlx is None and any_size:
-        return min((file for (model, _), file in files.items() if model == name), default=None)
-    return mlx
+    return files.get((name, size)) or min((mlx for (model, _), mlx in files.items() if model == name), default=None)
 
 
 def mlx_count(mlx):

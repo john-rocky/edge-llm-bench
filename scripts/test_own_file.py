@@ -164,6 +164,23 @@ class OwnFile(unittest.TestCase):
             files.return_value = ({}, {})
             self.assertEqual(read({"fast": fast})[0], {})
 
+    def test_where_mlx_has_no_file_of_this_size_its_lightest_one_counts(self):
+        step = board._step_bits(board._bits(LIGHT))
+        heavy, light = ((step * more, letter * 64, "org/mlx", "") for more, letter in ((3, "b"), (2, "a")))
+        for runtime, file in (("llama.cpp", LIGHT), ("litert-lm", OURS)):
+            fast = number(runtime, 250, file, day="2026-12-25")
+            names = {board._file_name(file): "m"}
+            for files, held in (({("m", 8): light}, light), ({("m", 8): light, ("m", 16): heavy}, light), ({("m", 4): heavy, ("m", 8): light}, heavy),
+                                ({("m", 8): (step / 9, "c" * 64, "org/mlx", "")}, None), ({("another", 8): light}, None)):
+                with self.subTest(runtime=runtime, files=files), patch.object(board, "_mlx_files", return_value=(names, files)):
+                    with patch.object(board, "_first_runs", return_value={}):
+                        self.assertEqual(bool(read({"fast": fast})[0]), bool(held))
+                        if held:
+                            self.assertEqual(board.mlx_file(fast[1], 4), held)
+                    # A file with a number from before the rule keeps its place.
+                    with patch.object(board, "_first_runs", return_value={board.file_of(fast[1]): "2026-12-24", (board.file_of(fast[1]), None): "2026-12-24"}):
+                        self.assertEqual(read({"fast": fast})[0], {})
+
     def test_eight_bits_beside_eight_bits(self):
         """8.01 bits in LiteRT-LM's file and 8.50 in MLX's: only the scales beside the weights differ, so the new file waits for no answers."""
         ours = number("litert-lm", 100, INT8, day="2026-12-25")
