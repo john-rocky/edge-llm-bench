@@ -1,0 +1,19 @@
+launch	started_jst	setting	model	task	counted	passes	prompt_tok_s	reply_tok_s	whole_s
+1	17:56:05	A	Gemma 4 E4B	native-benchmark-1024x256	no	3	2635.3	112.4	2.667
+2	17:56:39	A	Gemma 4 E4B	native-benchmark-1024x256	yes	3	2630.6	111.7	2.682
+3	17:57:10	F	Gemma 4 E4B	native-benchmark-1024x256	yes	3	2628.2	112.0	2.675
+4	17:57:42	F	Gemma 4 E4B	native-benchmark-1024x256	yes	3	2633.6	112.4	2.667
+5	17:58:14	A	Gemma 4 E4B	native-benchmark-1024x256	yes	3	2628.1	112.4	2.668
+6	17:58:45	A	Gemma 4 E4B	long-context-1024-gen256	yes	3	2558.6	112.2	2.721
+7	17:59:18	F	Gemma 4 E4B	long-context-1024-gen256	yes	3	2550.7	112.2	2.722
+8	17:59:50	F	Gemma 4 E4B	long-context-1024-gen256	yes	3	2536.4	111.4	2.741
+9	18:00:23	A	Gemma 4 E4B	long-context-1024-gen256	yes	3	2534.9	111.7	2.733
+10	18:00:56	A	Gemma 4 12B	native-benchmark-1024x256	no	3	581.7	54.2	6.487
+11	18:01:44	A	Gemma 4 12B	native-benchmark-1024x256	yes	3	581.7	54.2	6.482
+12	18:02:30	F	Gemma 4 12B	native-benchmark-1024x256	yes	3	581.6	54.4	6.468
+13	18:03:17	F	Gemma 4 12B	native-benchmark-1024x256	yes	3	581.3	54.4	6.465
+14	18:04:05	A	Gemma 4 12B	native-benchmark-1024x256	yes	3	581.5	54.2	6.483
+15	18:04:52	A	Gemma 4 12B	long-context-1024-gen256	yes	3	564.7	54.2	6.722
+16	18:05:40	F	Gemma 4 12B	long-context-1024-gen256	yes	3	565.4	54.1	6.732
+17	18:06:30	F	Gemma 4 12B	long-context-1024-gen256	yes	3	565.0	54.2	6.724
+18	18:07:19	A	Gemma 4 12B	long-context-1024-gen256	yes	3	565.3	54.1	6.728

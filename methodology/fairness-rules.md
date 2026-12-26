@@ -1439,8 +1439,9 @@ Not yet, our tables ask for less than this:
   (harness stamp `+mlx-sdpa-d512-min-kl-1000000`). The attention heads of 512 then stay on the path that MLX had for them up to
   0.32.2. On an M4 Max the reply was about 10 % faster with it for E2B (181 and 180 tok/s against 162 and 165; 23 December 2026,
   two launches each; `results/trials/2026-12-23-mlx-forms-m4max-gpu/`, settings F and A) and about 7 % for 26B A4B (117 and 116
-  against 109 and 108; 25 December 2026; `results/trials/2026-12-25-mlx-forms-m4max-gpu/`). Gemma 4 E4B and 12B have such heads too;
-  nobody has measured them with it yet. The Mac runner sets it for the models in `engine_settings.MLX_VARIABLE`. The iPhone runner
+  against 109 and 108; 25 December 2026; `results/trials/2026-12-25-mlx-forms-m4max-gpu/`). Gemma 4 E4B and 12B have such heads too,
+  but no gain was seen for either (within 0.4 %; 26 December 2026; `results/trials/2026-12-26-mlx-forms-m4max-gpu/`), so they run without it.
+  The Mac runner sets it for the models in `engine_settings.MLX_VARIABLE`. The iPhone runner
   leaves it unset because nobody has measured it there.
 - LiteRT-LM v0.21.0 has two libraries for the CPU, XNNPACK and YNNPACK, and by default the model file decides. In a build that
   contains YNNPACK, this one is asked first when the file has attention operations (SDPA) and none of them is fused with the
