@@ -1,0 +1,60 @@
+{
+ "ref": "litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it-gpu.litertlm",
+ "runtime": "litert-lm",
+ "sha256": "c5906aebced63602be5e2681b7df34a44eee222c9143fd7d296a6aa75967cf7d",
+ "on": "Darwin arm64",
+ "backend": "gpu",
+ "date": "2026-12-26",
+ "time": "103755.115344",
+ "token_limit": 1024,
+ "engine": "litert-lm 0.21.0",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "The capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 8,
+   "seconds": 0.305
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "42",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 3,
+   "seconds": 0.167
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "Tuesday",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 2,
+   "seconds": 0.122
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "H2O",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 4,
+   "seconds": 0.184
+  }
+ ],
+ "conditions": {
+  "engineSettings": {
+   "backend": "gpu",
+   "max_num_tokens": 2048,
+   "top_k": 1,
+   "temperature": 0.0,
+   "enable_thinking": false,
+   "max_output_tokens": 1024
+  }
+ },
+ "result": "pass"
+}
