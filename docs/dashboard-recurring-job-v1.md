@@ -3440,7 +3440,8 @@ It does not wait for a session that runs from this checkout. The records of that
 count from the next morning on.
 With `push_bench` on, it sends the device systems and six tables in a separate
 commit. A failed push takes that commit back. Later posts skip any renewal left
-by an interruption. The next morning counts again.
+by an interruption. The next morning counts again. The daily import of cloud weeks
+(`--take-weeks`) starts the same renewal when it has taken one in.
 
 For records of your own, run `./bench lines --results DIR`. The folder must hold
 `raw/` and `summary/device-runs.csv`. Keep that summary current. The six files go

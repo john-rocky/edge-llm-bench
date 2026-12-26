@@ -219,6 +219,33 @@ class Sending(unittest.TestCase):
 
 
 class Morning(unittest.TestCase):
+    def test_after_a_cloud_week(self):
+        import dashboard_job as job
+        week = "cloud-week import: 2026-12-24-week-android"
+        weeks = ((0, "OK", "cloud-week import: nothing new", 0),
+                 (0, "OK", f"{week}: taken", 1),
+                 (0, "OK", f"{week}: not taken: unpublished device, no other repository set", 0),
+                 (1, "REFUSED", f"{week}: not taken: a cut archive", 0),
+                 (1, "REFUSED", f"{week}: taken\n" + "x" * 500 + f"\n{week}-2: not taken: a cut archive", 1))
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.multiple(job, ROOT=tmp, LOG_DIR=tmp, local_path=lambda name: "settings.json", ledger=mock.DEFAULT, log=mock.DEFAULT):
+            for code, verdict, words, times in weeks:
+                with self.subTest(words=words[:80]), mock.patch.object(job, "cloud_week_result", return_value=(code, verdict, words)), \
+                        mock.patch.object(job, "morning_lines", return_value="counted") as counted:
+                    self.assertEqual(job.take_weeks(), code)
+                    self.assertEqual(counted.call_count, times)
+
+    def test_the_mornings_own_note_stays(self):
+        import dashboard_job as job
+        day = datetime.date(2026, 12, 26)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.multiple(job, LOG_DIR=tmp, window_open=lambda gate: True, host_gate_env=dict), \
+                mock.patch.object(job.switches, "read", return_value=mock.Mock(values={"renew_lines": True})), \
+                mock.patch.object(job, "host_stage", return_value=contextlib.nullcontext()), mock.patch("dashboard_post.running_drivers", return_value=[]):
+            Path(tmp, f"lines-{day}.txt").write_text("Two orders moved.")
+            self.assertEqual(job.morning_lines(day), "Two orders moved.")
+            self.assertIn("Line renewal failed.", job.morning_lines(day, True, "lines-cloud-week"))
+            self.assertEqual(Path(tmp, f"lines-{day}.txt").read_text(), "Two orders moved.")
+            self.assertTrue(Path(tmp, f"lines-cloud-week-{day}.txt").exists())
+
     def test_table_guard(self):
         import dashboard_post as post
         row = "litert-lm" + "\t" * 14 + "dashboard-coreai"

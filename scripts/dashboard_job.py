@@ -11170,13 +11170,14 @@ def day_waits():
             f"all together {sum(every)} min")
 
 
-def morning_lines(now, claimed=False):
+def morning_lines(now, claimed=False, note="lines"):
     """Once at the morning firing, after the night's posts. A second report reads the same note. A session that runs from this checkout
-    is not waited for: the count reads committed records, and the post of that session waits for the lock."""
+    is not waited for: the count reads committed records, and the post of that session waits for the lock. A cloud week that comes in
+    later (take_weeks) starts it again, with a NOTE of its own: the morning's stays as it was."""
     from bench_common import atomic_write
     import dashboard_post as post
 
-    note = Path(LOG_DIR, f"lines-{now:%F}.txt")
+    note = Path(LOG_DIR, f"{note}-{now:%F}.txt")
     try:
         if not switches.read(SWITCH).values["renew_lines"]:
             return ""
@@ -11273,6 +11274,7 @@ def take_weeks():
             code, verdict, words = EXIT_BUSY, "BUSY", f"another cloud week import is running (pid {other})"
         else:
             code, verdict, words = cloud_week_result(settings)
+        taken = re.search(r": taken\b", words)       # one of several weeks, even where another one was refused or held
         words = one_line(words)
         ledger({"started": started, "ended": time.strftime("%F %T"), "device": CLOUD_WEEK, "verdict": verdict,
                 "reason": words, "exit": code, "minutes": round((time.monotonic() - began) / 60, 1),
@@ -11281,6 +11283,8 @@ def take_weeks():
     finally:
         if other is None:
             _unlock(f".job.lock.{CLOUD_WEEK}")
+    if taken:       # the morning's renewal is over: the new week would wait for the next one
+        log(f"{CLOUD_WEEK}: comparison lines: {morning_lines(datetime.date.today(), True, 'lines-cloud-week') or 'their renewal is off'}")
     return code
 
 
