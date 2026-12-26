@@ -1336,8 +1336,6 @@ Where nobody measured the gain, the row keeps its orders and says that a Q4_0 fi
 
 Not yet, our tables ask for less than this:
 
-- No program of ours picks the row with the smallest sum of the whole task and the first token yet. `read_files` takes the file
-  with the shortest whole task, at one place of compute.
 - Two rows of lab phones are not read pair by pair. The order asks for one job on one phone, two alternating launches a side,
   all of them started at ceilings within 2 points. The program that reads the pairs is there (`scripts/lab_pairs.py`), and no
   order asks it yet.
