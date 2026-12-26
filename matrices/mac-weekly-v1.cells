@@ -89,18 +89,18 @@ mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf
 mac mlx-lm mlx-community/Qwen3-4B-4bit short-chat runs=3 cooldown=60 revision=4dcb3d101c2a062e5c1d4bb173588c54ea6c4d25
 
 # --- Gemma 4 E2B ---
-# From a Mac with 8 GB, 8.7 GB of files:
-#   litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm revision c6a1202a829d (body INT2 per channel, INT4 per channel, INT8 per channel; embedding INT2 per channel; ple INT4 per channel)
+# From a Mac with 8 GB, 8.6 GB of files:
+#   litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu.litertlm revision c6a1202a829d (body INT2 per channel, INT4 per channel, INT8 per channel; embedding INT2 per channel; ple INT4 per channel)
 #   mlx-community/gemma-4-e2b-it-4bit revision 238767527555 (body 4-bit group 64; embedding 4-bit group 64; ple 4-bit group 64)
 #   unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf revision 66a399f68ddd (body Q4_0; embedding Q4_0; ple Q4_0)
-mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL short-chat runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu short-chat runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit short-chat runs=4 cooldown=60 context-tokens=2048
 
 # --- Qwen3.5 0.8B ---
@@ -119,18 +119,18 @@ mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 short
 mac llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M short-chat runs=4 context-tokens=2048
 
 # --- LFM3-1.7B ---
-# From a Mac with 8 GB, 3.5 GB of files:
-#   litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_ekv2048.litertlm revision 338c7bc41063 (body INT4 block 32, INT8 per channel; embedding INT8 per channel)
+# From a Mac with 8 GB, 3.0 GB of files:
+#   litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048.litertlm revision 338c7bc41063 (body INT4 block 32; embedding INT4 block 32)
 #   LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-QAD-Q4_0.gguf revision cd0c74c575b5 (body Q4_0; embedding Q6_K)
 #   LiquidAI/LFM3-1.7B-MLX-4bit revision 356383899812 (body 4-bit group 64; embedding 4-bit group 64)
-mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_ekv2048 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-QAD-Q4_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 context-tokens=2048
 mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-QAD-Q4_0 long-context-1024-gen256 runs=4 context-tokens=2048
 mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 runs=4 context-tokens=2048
-mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_ekv2048 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 long-context-1024-gen256 runs=4 context-tokens=2048
 mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit short-chat runs=4 context-tokens=2048
-mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_ekv2048 short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 short-chat runs=4 context-tokens=2048
 mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-QAD-Q4_0 short-chat runs=4 context-tokens=2048
 
 # --- Qwen3-0.6B w4 ---
@@ -167,18 +167,18 @@ mac litert-lm litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200 short-cha
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048
 
 # --- Gemma 4 26B A4B w4 ---
-# From a Mac with 24 GB, 46.5 GB of files:
-#   litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it.litertlm revision 788bd329d7d4
+# From a Mac with 32 GB, 46.2 GB of files:
+#   litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu.litertlm revision 788bd329d7d4
 #   mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf revision ce8c9ba8f94d
 #   mlx-community/gemma-4-26b-a4b-it-4bit revision 0d77464eeb23
-mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 native-prompt=text
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 native-prompt=text
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit short-chat runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu short-chat runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf short-chat runs=4 cooldown=60 context-tokens=2048
 
 # --- Qwen3.8 27B w4 ---
@@ -423,18 +423,18 @@ mac litert-lm litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8 short-
 mac llama.cpp ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
 
 # --- Gemma 4 E4B ---
-# From a Mac with 16 GB, 16.6 GB of files:
-#   litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it.litertlm revision b36a48015f01 (body INT4 per channel, INT8 per channel; embedding INT2 per channel; ple INT2 per channel)
+# From a Mac with 8 GB, 12.7 GB of files:
+#   litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu.litertlm revision b36a48015f01 (body INT4 per channel, INT8 per channel; embedding INT2 per channel; ple INT2 per channel)
 #   unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf revision 8c5a9e4fd548 (body Q4_0; embedding Q4_0; ple Q4_0)
-#   mlx-community/gemma-4-e4b-it-8bit revision 4255b21bd9a9 (body 8-bit group 64; embedding 8-bit group 64; ple 8-bit group 64)
-mac litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+#   mlx-community/gemma-4-e4b-it-4bit revision 475b9088d297 (body 4-bit group 64; embedding 4-bit group 64; ple 4-bit group 64)
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/gemma-4-e4b-it-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/gemma-4-e4b-it-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/gemma-4-e4b-it-8bit short-chat runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu short-chat runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL short-chat runs=4 cooldown=60 context-tokens=2048
 
 # --- Qwen3.5 2B w8 ---

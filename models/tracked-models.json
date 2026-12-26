@@ -4984,16 +4984,16 @@
    ],
    "fastest": {
     "litert-lm": {
-     "ref": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_ekv2048.litertlm",
-     "sha256": "309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3",
-     "previous": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048.litertlm",
+     "ref": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048.litertlm",
+     "sha256": "b78c1171786072fe6a820df196392b7823822ab6206bb8df4113051642ecf7a0",
+     "previous": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_ekv2048.litertlm",
      "task": "long-context-1024-gen256",
-     "seconds": 2.388851,
-     "previous_seconds": 2.59393,
+     "seconds": 1.908455,
+     "previous_seconds": 2.388851,
      "device": "Mac16,9",
      "runs": [
-      "2026-12-20-dashboard-v1-m4max-updates-lfm3r3-mac",
-      "2026-12-25-dashboard-v1-m4max-oc-lfm3-1-7b-w8-mac"
+      "2026-12-24-dashboard-v1-m4max-1k-text-again-a-mac",
+      "2026-12-20-dashboard-v1-m4max-updates-lfm3r3-mac"
      ]
     },
     "llama.cpp": {
@@ -11017,15 +11017,16 @@
    },
    "fastest": {
     "litert-lm": {
-     "ref": "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm",
-     "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
-     "previous": null,
-     "task": "long-context-1024-gen256",
-     "seconds": 1.970778,
-     "previous_seconds": null,
+     "ref": "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu.litertlm",
+     "sha256": "3128b3d7ac7f261fce24d69fb25f1c6138be9abda54f54d6693c759564121396",
+     "previous": "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm",
+     "task": "native-benchmark-1024x256",
+     "seconds": 1.804195,
+     "previous_seconds": 1.910658,
      "device": "Mac16,9",
      "runs": [
-      "2026-12-25-dashboard-v1-m4max-forms-text-mac"
+      "2026-12-24-dashboard-v1-m4max-fair-first-a-mac",
+      "2026-12-26-sampler-mac"
      ]
     },
     "mlx-swift": {
@@ -11956,15 +11957,16 @@
    },
    "fastest": {
     "litert-lm": {
-     "ref": "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it.litertlm",
-     "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d",
-     "previous": null,
-     "task": "long-context-1024-gen256",
-     "seconds": 3.589541,
-     "previous_seconds": null,
+     "ref": "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu.litertlm",
+     "sha256": "06ae3ca30bb4d7f98b4a34444cf67d31ce822d71af91de7ad5b3f808d4508e2a",
+     "previous": "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it.litertlm",
+     "task": "native-benchmark-1024x256",
+     "seconds": 3.2499,
+     "previous_seconds": 3.442294,
      "device": "Mac16,9",
      "runs": [
-      "2026-12-25-dashboard-v1-m4max-forms-text-mac"
+      "2026-12-24-dashboard-v1-m4max-gemma-4-e4b-again-mac",
+      "2026-12-24-dashboard-v1-m4max-fair-first-a-mac"
      ]
     },
     "llama.cpp": {
@@ -11980,14 +11982,15 @@
      ]
     },
     "mlx-swift": {
-     "ref": "mlx-community/gemma-4-e4b-it-8bit",
-     "sha256": "9a5cf7b6e7da83910a4e4deba0aa53a1c7361f3e68321242d625860a00c54f04",
-     "previous": null,
+     "ref": "mlx-community/gemma-4-e4b-it-4bit",
+     "sha256": "a55e574e997468e8544d791d755b0584ad373400372ceb1df997c0089b03596f",
+     "previous": "mlx-community/gemma-4-e4b-it-8bit",
      "task": "long-context-1024-gen256",
-     "seconds": 4.423307,
-     "previous_seconds": null,
+     "seconds": 3.198445,
+     "previous_seconds": 4.423307,
      "device": "Mac16,9",
      "runs": [
+      "2026-12-25-dashboard-v1-m4max-forms-text-mac",
       "2026-12-25-dashboard-v1-m4max-oc-gemma-4-e4b-it-w8-mac"
      ]
     }
@@ -15131,7 +15134,21 @@
       "mac"
      ]
     }
-   ]
+   ],
+   "fastest": {
+    "litert-lm": {
+     "ref": "litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu.litertlm",
+     "sha256": "c0d6500d13c161da70fb6c2e3e98219172ef7d19a90577a7a33fb6d4579f9ba8",
+     "previous": "litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it.litertlm",
+     "task": "long-context-1024-gen256",
+     "seconds": 4.02751,
+     "previous_seconds": 5.866545,
+     "device": "Mac16,9",
+     "runs": [
+      "2026-12-26-dashboard-v1-m4max-oc-gemma-4-26b-a4b-it-w4-mac"
+     ]
+    }
+   }
   },
   {
    "id": "inkling-2-mini",

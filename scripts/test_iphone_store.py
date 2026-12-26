@@ -411,8 +411,15 @@ class Rows(unittest.TestCase):
         self.assertEqual([i.name for i in items if not i.size], [])
 
     def test_a_file_that_nobody_has_measured_has_its_size_from_the_list_of_files(self):
-        """A file of the extra catalog can be in a list before its first measurement."""
-        with tempfile.TemporaryDirectory() as tmp:
+        """A file of the extra catalog can be in a list before its first measurement, and the catalog need not say how large it is."""
+        real = st.prefetch_models.resolve_rows
+
+        def of_no_size(*a):
+            rows = real(*a)
+            for row in rows:
+                row.estimate = None
+            return rows
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(st, "known_sizes", return_value={}), mock.patch.object(st.prefetch_models, "resolve_rows", of_no_size):
             cells = Path(tmp) / "new.cells"
             cells.write_text("ios litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 native-benchmark-1024x256 runs=4\n", encoding="utf-8")
             self.assertEqual([i.size for i in st.items_of(cells)], [989282304])

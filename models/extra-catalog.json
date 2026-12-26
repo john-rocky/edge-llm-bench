@@ -489,6 +489,31 @@
    "parameterCountB": 27.78
   },
   {
+   "id": "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu",
+   "displayName": "Gemma 4 E2B (gemma-4-E2B-it-gpu)",
+   "quantization": "body INT2 per channel, INT4 per channel, INT8 per channel; embedding INT2 per channel; ple INT4 per channel",
+   "hfRepoId": "litert-community/gemma-4-E2B-it-litert-lm",
+   "hfFilePatterns": [
+    "gemma-4-E2B-it-gpu.litertlm"
+   ],
+   "primaryFile": "gemma-4-E2B-it-gpu.litertlm",
+   "onDiskSizeMB": 2387,
+   "parameterCountB": 5.12,
+   "chatTemplateThinking": false
+  },
+  {
+   "id": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048",
+   "displayName": "LFM3-1.7B (w4)",
+   "quantization": "body INT4 block 32; embedding INT4 block 32",
+   "hfRepoId": "litert-community/LFM3-1.7B-LiteRT",
+   "hfFilePatterns": [
+    "LFM3-1.7B_int4_gpu_ekv2048.litertlm"
+   ],
+   "primaryFile": "LFM3-1.7B_int4_gpu_ekv2048.litertlm",
+   "onDiskSizeMB": 989,
+   "parameterCountB": 1.73
+  },
+  {
    "id": "litert-community/Muse-Glimmer-1.5-30B/muse-glimmer-1.5-30b",
    "displayName": "Muse-Glimmer-1.5-30B (w4)",
    "quantization": "body INT4 block 256; embedding INT4 block 256; head INT4 block 256",
@@ -546,6 +571,19 @@
    "primaryFile": "model.litertlm",
    "onDiskSizeMB": 2579,
    "parameterCountB": 4.17
+  },
+  {
+   "id": "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu",
+   "displayName": "Gemma 4 E4B (gemma-4-E4B-it-gpu)",
+   "quantization": "body INT4 per channel, INT8 per channel; embedding INT2 per channel; ple INT2 per channel",
+   "hfRepoId": "litert-community/gemma-4-E4B-it-litert-lm",
+   "hfFilePatterns": [
+    "gemma-4-E4B-it-gpu.litertlm"
+   ],
+   "primaryFile": "gemma-4-E4B-it-gpu.litertlm",
+   "onDiskSizeMB": 3358,
+   "parameterCountB": 8.0,
+   "chatTemplateThinking": false
   },
   {
    "id": "litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4",
@@ -783,17 +821,6 @@
    ],
    "primaryFile": "MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm",
    "parameterCountB": 1.55
-  },
-  {
-   "id": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048",
-   "displayName": "LFM3-1.7B (LFM3-1.7B_int4_gpu_ekv2048.litertlm)",
-   "quantization": "as the file name says (LFM3-1.7B_int4_gpu_ekv2048.litertlm)",
-   "hfRepoId": "litert-community/LFM3-1.7B-LiteRT",
-   "hfFilePatterns": [
-    "LFM3-1.7B_int4_gpu_ekv2048.litertlm"
-   ],
-   "primaryFile": "LFM3-1.7B_int4_gpu_ekv2048.litertlm",
-   "parameterCountB": 1.73
   },
   {
    "id": "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210",
@@ -2120,18 +2147,6 @@
    "primaryFile": "",
    "onDiskSizeMB": 29501,
    "parameterCountB": 27.78
-  },
-  {
-   "id": "mlx-community/gemma-4-e4b-it-8bit",
-   "displayName": "Gemma 4 E4B (w8)",
-   "quantization": "body 8-bit group 64; embedding 8-bit group 64; ple 8-bit group 64",
-   "hfRepoId": "mlx-community/gemma-4-e4b-it-8bit",
-   "hfFilePatterns": [
-    "*"
-   ],
-   "primaryFile": "",
-   "onDiskSizeMB": 8881,
-   "parameterCountB": 8.0
   }
  ]
 }
