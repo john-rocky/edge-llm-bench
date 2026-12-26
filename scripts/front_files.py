@@ -85,7 +85,8 @@ def week_of(day):
 
 
 def rounds(data, key, row, rt, other):
-    """How many rounds of its machine a file has waited: the calendar weeks with a run there after the one in which a newer release began to be slower than this file's number and stayed so. 0 = that was the newest round. A file that ran only with a release
+    """How many rounds of its machine a file has waited: the calendar weeks with a run there that are over by the day of the newest record, after the one in
+    which a newer release began to be slower than this file's number and stayed so. 0 = no such week is over. A file that ran only with a release
     tried beside the one in front waits from its own number on."""
     old, front, releases = other["current"], shown(row["cells"][rt])["current"], collections.defaultdict(list)
     for line in (row["cells"][rt], *(x for x in row["older"] if x["runtime"] == rt)):
@@ -99,8 +100,9 @@ def rounds(data, key, row, rt, other):
         if since and min(sums[k] for k in sums if k is not None) <= sums[None]:
             break
         since = min(p["captured"] for p in points)
+    now = max(week_of(p["captured"]) for line in data["lines"] for p in line["every"])
     weeks = {week_of(p["captured"]) for line in data["lines"] if line["device"] == key[1] for p in line["every"]}
-    return sum(week > week_of(since) for week in weeks) if since else 0
+    return sum(now > week > week_of(since) for week in weeks) if since else 0
 
 
 def by_hand(data):

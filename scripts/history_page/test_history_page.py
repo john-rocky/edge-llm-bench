@@ -8133,9 +8133,11 @@ class HistoryPage(unittest.TestCase):
             f"SM-S942U1 (DDP m1q-36)\tlitert-lm-gpu\tQwen 3 0.6B\taold_int4.litertlm\t{HEAD}\tv0.19.0\tv0.21.0\t2.8914\t4.6263"]))      # the first token was not timed: 1.83 reply steps
         below, = [x for x in self.data["tables"].popitem()[1][0]["older"] if x["runtime"] == "LiteRT-LM"]
         self.assertEqual((below["current"]["engine"], round(below["current"]["decode_tps"])), ("v0.19.0", 160))      # in the fold, with its number
-        run("2026-12-08", "v0.21.0", ("bnew", 101), week="0003")
+        run("2026-12-13", "v0.21.0", ("bnew", 101), week="0003")
+        self.assertEqual(ran()[1:], (0, f"1; {where}0 rounds)"))        # the week that has begun does not count
+        run("2026-12-14", "v0.21.0", ("bnew", 101), week="0004")
         self.assertEqual(ran()[1:], (0, f"1; {where}1 round)"))
-        run("2026-12-15", "v0.21.1", ("bnew", 101), week="0004")        # a release more, and the file waits on
+        run("2026-12-22", "v0.21.1", ("bnew", 101), week="0005")        # a release more, and the file waits on
         self.assertEqual(ran()[1:], (1, f"1; {where}2 rounds)"))
         with unittest.mock.patch.object(judge, "measured_regularly", return_value=False):
             code, lines = self.waits("--week")
@@ -8147,7 +8149,7 @@ class HistoryPage(unittest.TestCase):
             page = page_module.render(self.data)
             self.assertIn("Not measured regularly here: Galaxy S26 (cloud phone m1q-36). A faster number of an older release can stay in front there, with ※.", page)
             self.assertNotIn("ran only with", page)
-        run("2026-12-16", "v0.21.1", ("aold", 90), week="0004")         # it ran, and the new release made it slower too
+        run("2026-12-23", "v0.21.1", ("aold", 90), week="0005")         # it ran, and the new release made it slower too
         self.assertEqual(ran(), ("bnew_int4.litertlm", 0, "0"))
         self.assertEqual(self.waits("--waiting")[1][1:], [])
 
