@@ -1,0 +1,4 @@
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=e2b-prompt native-prompt=text forms=two-prompts
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=e2b-prompt forms=two-prompts
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=e4b-prompt native-prompt=text forms=two-prompts
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=e4b-prompt forms=two-prompts

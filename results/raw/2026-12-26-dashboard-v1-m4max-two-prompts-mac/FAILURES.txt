@@ -1,0 +1,8 @@
+FAIL litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu native-benchmark-1024x256 native-prompt=text ctx=2048 round=1
+FAIL litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu native-benchmark-1024x256 ctx=2048 round=1
+FAIL litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu native-benchmark-1024x256 ctx=2048 round=2
+FAIL litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu native-benchmark-1024x256 native-prompt=text ctx=2048 round=2
+FAIL litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu native-benchmark-1024x256 native-prompt=text ctx=2048 round=1
+FAIL litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu native-benchmark-1024x256 ctx=2048 round=1
+FAIL litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu native-benchmark-1024x256 ctx=2048 round=2
+FAIL litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu native-benchmark-1024x256 native-prompt=text ctx=2048 round=2

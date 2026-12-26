@@ -1,0 +1,2 @@
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu native-benchmark-1024x256 runs=3 cooldown=30 context-tokens=2048 turns=trial forms=two-prompts
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu native-benchmark-1024x256 runs=3 cooldown=30 context-tokens=2048 turns=trial native-prompt=text forms=two-prompts

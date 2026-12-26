@@ -1,0 +1,7 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-26 13:54:06
+cells: list.cells
+turns: e2b-prompt rows=2 launches-per-row=2 gate=off
+turns: e4b-prompt rows=2 launches-per-row=2 gate=off

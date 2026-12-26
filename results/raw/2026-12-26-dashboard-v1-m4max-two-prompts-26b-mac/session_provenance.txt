@@ -1,0 +1,6 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-26 13:16:27
+cells: list.cells
+turns: trial rows=2 launches-per-row=2 gate=off
