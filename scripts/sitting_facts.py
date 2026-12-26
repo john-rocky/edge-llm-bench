@@ -129,13 +129,16 @@ def count_facts(recs, asked):
     return out
 
 
-def context_facts(recs, asked):
+def context_facts(recs, asked, free=()):
     """asked: {(runtime, model id, task): the contexts the cells file asks for}. A record of another context goes to no row of
-    the page, and the row's older number stands again."""
+    the page, and the row's older number stands again. free: the keys that also have a line which asks for none, as a list's anchor does
+    beside the line that asks for 2,048 tokens: there every context that is asked for has to have its records, and the others are that line's."""
     out = []
     for (runtime, model, task), contexts in asked.items():
         got = collections.Counter(_context(r) for r in recs if (r.get("runtime"), (r.get("model") or {}).get("id"), r.get("task"))
                                   == (runtime, model, task) and _context(r) is not None)
+        if (runtime, model, task) in free and contexts <= set(got):
+            continue
         if off := {c: n for c, n in got.items() if c not in contexts}:
             out.append(("context-off", f"{runtime} {model} {task}: asked for {' or '.join(map(str, sorted(contexts)))} tokens of "
                                        f"context, ran with {', '.join(f'{c} x{n}' for c, n in sorted(off.items()))}"))
@@ -218,13 +221,15 @@ def facts(session, recs, cells=()):
     session = session or {}
     if (session.get("platform") or "") not in APPLE or not recs:
         return []
-    contexts, passes = collections.defaultdict(set), {}
+    contexts, free, passes = collections.defaultdict(set), set(), {}
     for c in cells:
         key = c.get("base_arm") or c["arm"], c["model_id"], c["task"]
         # the context of the list, not c["context_tokens"]: the tables can keep a row at its older one for a while (context-was=)
         context = str(c["opts"].get("context-tokens") or c["context_tokens"])
         if context.isdigit():
             contexts[key].add(int(context))
+        else:
+            free.add(key)
         passes[key] = min(int(c["opts"].get("runs") or PASSES), passes.get(key, PASSES))
     return (device_facts(session, recs) + time_facts(session, recs) + pass_facts(recs) + count_facts(recs, passes)
-            + context_facts(recs, contexts))
+            + context_facts(recs, contexts, free))

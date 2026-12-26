@@ -2308,14 +2308,15 @@ class Check:
         return self.ctx["hist_cache"][key]
 
     def bundles_before(self):
-        """[(dir, its bundles)] of the admitted sittings that started before this one, newest first; the other dir of this sitting
-        is not one of them. Nothing is read for a sitting without a Core AI bundle."""
+        """[(dir, its bundles)] of the admitted sittings of this device that started before this one, newest first; the other dir of
+        this sitting is not one of them. An export is compiled for one chip: a phone's folder never holds a Mac's. Nothing is read for a
+        sitting without a Core AI bundle."""
         if not self.bundles_of(self.name):
             return []
         sessions, admitted, sitting = self.ctx["sessions"](self.raw), self.ctx["admission"](self.raw), self.ctx["sitting_of"]
-        begun = (self.session or {}).get("started") or ""
+        begun, device = ((self.session or {}).get(k) or "" for k in ("started", "device_key"))
         before = sorted(((s.get("started") or "", n) for n, s in sessions.items() if admitted[n] and (s.get("started") or "") < begun
-                         and sitting(self.raw, n) != sitting(self.raw, self.name)), reverse=True)
+                         and (s.get("device_key") or "") == device and sitting(self.raw, n) != sitting(self.raw, self.name)), reverse=True)
         return [(n, found) for _, n in before if (found := self.bundles_of(n))]
 
     def check_cell_moved(self, cell, items, when):

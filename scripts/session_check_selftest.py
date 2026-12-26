@@ -1708,18 +1708,19 @@ def another_bundle_cases(tmp, raw, hist):
     print("--- a Core AI folder with another export than the last sitting's: read from session_provenance.txt of the dirs beside it")
     line = "core-ai bundle core-ai/toy-stock-ctx2048: /x/stock_toy main=toy.aimodel main.hash={} asset_bytes=1 compiled=2026-10-08\n"
     old, new = "a" * 64, "b" * 64
-    for day, digest, expected in ((21, old, False), (22, old, False), (23, new, True)):
+    for day, key, digest, expected in ((21, "m4max", old, False), (22, "m4max", old, False), (23, "m4max", new, True),
+                                       (24, "iphone18pro", "c" * 64, False), (25, "iphone18pro", new, True)):     # a phone's is compiled for its own chip
         a = anchor_dir(raw, f"2099-01-{day}-dashboard-v1-m4max-anchor-mac")
         p = payload_dir(raw, f"2099-01-{day}-dashboard-v1-m4max-mac", os.path.basename(a), records=cell("llama.cpp", LLAMA_MODEL, LLAMA))
         with open(os.path.join(p, "SESSION.json")) as fh:
             session = json.load(fh)
         with open(os.path.join(p, "SESSION.json"), "w") as fh:
-            json.dump({**session, "started": f"2099-01-{day} 08:00:00"}, fh)
+            json.dump({**session, "started": f"2099-01-{day} 08:00:00", "device_key": key}, fh)
         with open(os.path.join(p, "session_provenance.txt"), "w") as fh:
             fh.write(line.format(digest))
         rc, res, out = run([a, p], history=hist)
         r = res[os.path.basename(p)]
-        ok(("another-bundle" in rules(r)) == expected, f"the export {digest[:4]} on day {day}: {r['verdict']} ({sorted(rules(r))})")
+        ok(("another-bundle" in rules(r)) == expected, f"{key}: the export {digest[:4]} on day {day}: {r['verdict']} ({sorted(rules(r))})")
 
 
 def moved_cases(tmp, raw):
