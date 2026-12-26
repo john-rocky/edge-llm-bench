@@ -1073,6 +1073,29 @@ class HistoryPage(unittest.TestCase):
         with open(os.path.join(kept, "invocation.txt")) as fh:
             self.assertEqual(fh.read(), f"./bench regress {os.path.dirname(self.results.path)}/any.cells --engine litert-lm --baseline engine:v1.4.0 --campaign kept --report\n")
 
+    def test_the_first_tokens_of_two_versions_are_read_by_one_clock(self):
+        """Only the newer release has its first step on record: its measured 1,200 ms beside the older one's reported 1,024 would show a change that nobody measured."""
+        with unittest.mock.patch.dict(os.environ):
+            os.environ.pop("CI", None)
+            for before, said, numbers in (({}, "1,024 ms with v1.4.0, 1,000 ms with v1.5.0 (both as LiteRT-LM reports it)", (1024.0, 1000.0, True)),
+                                          ({"first_step": 100}, "1,124 ms with v1.4.0, 1,200 ms with v1.5.0", (1124.0, 1200.0, False))):
+                self.fresh()
+                self.results.session("2026-12-02", [("litert-lm-gpu", "v1.4.0", 100, 1000, before), self.theirs])
+                code, text, _ = self.regress([("litert-lm-gpu", "v1.5.0", 100, 1024, {"first_step": 200}), self.theirs], "--engine", "litert-lm", "--baseline", "engine:v1.4.0",
+                                             "--campaign", "clocks", "--report")
+                self.assertEqual(code, 0, text)
+                self.assertIn(f"Time to the first token, no verdict:\n  LiteRT-LM with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: {said}\n", text)
+                with open(os.path.join(self.results.path, "regression-reports", "clocks", "changes.json")) as fh:
+                    self.assertEqual([(t["before"], t["now"], t["as_reported"]) for t in json.load(fh)["first_token_ms"]], [numbers])
+
+    def test_first_tokens_of_two_clocks_are_not_set_side_by_side(self):
+        """MLX's Python package was timed up to its prompt's end by an older script, and up to the first text by a newer one."""
+        def point(clock, ms):
+            return {"ttft_ms": ms, "rows": [{"ttft_ms": str(ms), "ttft_how": "timed", "ttft_engine_ms": "", "ttft_clock": clock, "timestamp": "2026-12-23T01:00:00+00:00"}]}
+        clocks = judge.prompt_clock.PACKAGE_PROMPT, judge.prompt_clock.FIRST_TEXT
+        self.assertIsNone(digest.by_one_clock(point(clocks[0], 90), point(clocks[1], 120)))
+        self.assertEqual(digest.by_one_clock(point(clocks[1], 90), point(clocks[1], 120)), ((90, 120), False))
+
     def test_a_text_about_a_run_stays_as_it_was_after_a_later_one(self):
         with unittest.mock.patch.dict(os.environ):
             os.environ.pop("CI", None)

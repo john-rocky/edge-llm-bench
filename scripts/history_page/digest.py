@@ -1146,7 +1146,8 @@ def against(data, old, asked=""):
         lines.append(f"No number of {version_name(old)} to compare with in {plural(len(alone), 'row')}: {alone[0]}" + (f", and {len(alone) - 1} more." if alone[1:] else "."))
     if times:
         lines += ["Time to the first token, no verdict:", *(f"  {where}: {number('ttft_ms', t['before'])} ms with {t['version_before']}, "
-                                                            f"{number('ttft_ms', t['now'])} ms with {t['version']}" for where, t in times)]
+                                                            f"{number('ttft_ms', t['now'])} ms with {t['version']}"
+                                                            + f" (both as {data['subject']} reports it)" * t["as_reported"] for where, t in times)]
     return "".join(line + "\n" for line in lines), {"failed": [{"row": where, "reason": why} for where, why in wrong], "without_older": alone,
                                                     "first_token_ms": [{"row": where, **t} for where, t in times],
                                                     # a fall that an earlier run told already is no news for a chat, and it is an answer here
@@ -1218,17 +1219,34 @@ def without_older(data, old):
                   and not any(same_version(p["engine"], old) and (p["decode_tps"] or p["prefill_tps"]) for p in line["every"]))
 
 
+def by_one_clock(old, new):
+    """((the time to the first token in ms of the one point, of the other), are both the numbers that the runtime itself reports). The tables show the measured time where the log has the
+    first step (prompt_clock.first_token_columns), and older releases of LiteRT-LM have none on record. Beside such a release both are the reported ones: a measured one next to them is
+    longer by that step, which no release changed. None where the two points share no clock."""
+    kinds = set()
+    for point in (old, new):
+        rows = [r for r in point["rows"] if r["ttft_ms"]]
+        clock = judge.prompt_clock.clock_of(max(rows, key=lambda r: r["timestamp"]))       # as render_leaderboard.arm_row picks it
+        kinds |= {(clock, r["ttft_how"], bool(r["ttft_engine_ms"])) for r in rows if judge.prompt_clock.clock_of(r) == clock}
+    if len(kinds) == 1:
+        return (old["ttft_ms"], new["ttft_ms"]), False
+    if not all(reported for _, _, reported in kinds):
+        return None
+    return tuple(S.make_point(p["sitting"], p["engine"], list(map(judge.prompt_clock.by_the_engine, p["rows"])), p.get("answer") == "later")["ttft_ms"] for p in (old, new)), True
+
+
 def first_tokens(data):
-    """[(row, {before, version_before, now, version})] in ms, of each row that the last run compares with an older version. No rule judges it."""
+    """[(row, {before, version_before, now, version, as_reported})] in ms, of each row that the last run compares with an older version. No rule judges it."""
     out, labels = [], _labels(data)
     for line in _as_measured(data):
         steps = [step for metric in S.SPEEDS for step in line["steps"][metric][:1] if step["verdict"] != "unlike" and step["point"]["sitting"] in data["last"]]
-        if line["family"] == data["subject"] and steps and all(steps[0][side]["ttft_ms"] for side in ("prev", "point")):
-            old, new = steps[0]["prev"], steps[0]["point"]
+        old, new = (steps[0]["prev"], steps[0]["point"]) if steps else (None, None)
+        if line["family"] == data["subject"] and steps and old["ttft_ms"] and new["ttft_ms"] and (read := by_one_clock(old, new)):
+            (before, now), reported = read
             row = {**{k: line[k] for k in ("device", "runtime", "processor", "task")}, "version": "", "model": model_name(new["model_id"], new["file"]), "label": labels.get(id(line), "")}
             out.append((_row_words(data, row) + (f", {ANSWERS[steps[0]['answer']]}" if steps[0]["answer"] else ""),
-                        {"before": round(old["ttft_ms"], 1), "version_before": version_name(old["engine"]), "now": round(new["ttft_ms"], 1),
-                         "version": version_name(new["engine"])}))
+                        {"before": round(before, 1), "version_before": version_name(old["engine"]), "now": round(now, 1),
+                         "version": version_name(new["engine"]), "as_reported": reported}))
     return sorted(out, key=lambda item: item[0])
 
 
