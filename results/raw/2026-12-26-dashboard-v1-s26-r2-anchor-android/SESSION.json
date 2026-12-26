@@ -1,0 +1,138 @@
+{
+ "campaign": "results/raw/2026-12-26-dashboard-v1-s26-r2-anchor-android",
+ "phase": "anchor",
+ "cells": "matrices/anchors.cells",
+ "device_key": "s26",
+ "device_display": "Galaxy S26",
+ "device_identifier": "SM-S942Q",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-26 15:32:11",
+ "ended": "2026-12-26 15:48:53",
+ "admitted": true,
+ "verdict": "ADMITTED",
+ "reason": "anchor nominal, ratio 1.019 vs reference (b13368-snapdragon)",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 109.39495973490241,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b13368-snapdragon",
+    "reference": {
+     "campaign": "results/raw/2026-12-26-dashboard-v1-s26-retake-qwen306b-gpu-1024-android",
+     "median": 107.4063894115906,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-26-dashboard-v1-s26-retake-qwen306b-gpu-1024-android",
+     "median": 107.4063894115906,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-26-dashboard-v1-s26-retake-qwen306b-gpu-1024-android",
+     "median": 107.4063894115906,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "ratio": 1.0185144509019053,
+    "counted": {
+     "median": 108.49174266783758,
+     "n": 3,
+     "reference": {
+      "campaign": "results/raw/2026-12-26-dashboard-v1-s26-retake-qwen306b-gpu-1024-anchor-android",
+      "median": 107.86900116702368,
+      "n": 3
+     },
+     "reference_nominal": {
+      "campaign": "results/raw/2026-12-26-dashboard-v1-s26-retake-qwen306b-gpu-1024-anchor-android",
+      "median": 107.86900116702368,
+      "n": 3
+     },
+     "ratio": 1.0057731275350335
+    }
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": 108.94,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "v0.21.0",
+    "reference": {
+     "campaign": "results/raw/2026-12-26-dashboard-v1-s26-retake-qwen306b-gpu-1024-android",
+     "median": 108.49,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-26-dashboard-v1-s26-retake-qwen306b-gpu-1024-android",
+     "median": 108.49,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-26-dashboard-v1-s26-retake-qwen306b-gpu-1024-android",
+     "median": 108.49,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": 1.004147847727901,
+    "counted": {
+     "median": 130.06,
+     "n": 3,
+     "reference": {
+      "campaign": "results/raw/2026-12-26-dashboard-v1-s26-retake-qwen306b-gpu-1024-android",
+      "median": 129.87,
+      "n": 3
+     },
+     "reference_nominal": {
+      "campaign": "results/raw/2026-12-26-dashboard-v1-s26-retake-qwen306b-gpu-1024-android",
+      "median": 129.87,
+      "n": 3
+     },
+     "ratio": 1.0014630014630015
+    }
+   }
+  ]
+ },
+ "runner_exit": 0,
+ "thermal_gate": [
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-26T06-40-42.498732_run1: policy6 min 4185.6/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-26T06-44-46.903742_run2: policy6 min 4646.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-26T06-48-51.169509_run3: policy6 min 4512/4742.4 MHz (cpus 6-7)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1",
+ "pins": {
+  "commit": "e6dd64c285f45ade18876a395022ff93ee2dadb1",
+  "on_main_at": "2026-12-26T15:32:05+09:00"
+ }
+}
