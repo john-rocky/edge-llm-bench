@@ -353,6 +353,23 @@ class WeekTest(unittest.TestCase):
         self.assertIn(this_mac.GATE_REST, self.mac.waits)
         self.assertEqual(launch["seconds"], 20 + quiet_mac.WINDOW + 20 + this_mac.GATE_REST)
 
+    def test_the_reason_is_the_error_of_the_program(self):
+        """After a launch come LiteRT-LM's log of its own end and the runner's notes on the weight cache."""
+        said = """=== CELL litert-lm / org/model / long-context-1024-gen256 ctx=2048 runs=4 round=1 (18:10:33) ===
+error: Input token ids are too long. Exceeding the maximum number of tokens allowed: 1369 >= 1280
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x79f46eeb80, name=NpuAccelerator
+the program ended with code 1
+this launch wrote the weight cache itself: firstEver
+dropped a weight cache: ~/caches/model_mldrift_weight_cache.bin
+
+=== campaign dir: results/raw/week ===
+FAIL litert-lm org/model long-context-1024-gen256 ctx=2048 round=1
+"""
+        session = SimpleNamespace(printed=lambda start: said, runner_code=1)
+        self.assertIn("1369 >= 1280", this_mac.Session.last_words(session, 0))
+        said = "\n".join(line for line in said.splitlines() if not line.startswith("error:"))
+        self.assertEqual(this_mac.Session.last_words(session, 0), "the program ended with code 1")
+
     def test_a_model_with_an_unexplained_row_is_still_open(self):
         item = SimpleNamespace(base="model")
         job = {"base": item.base, "rows": ["one", "two"], "state": "complete",

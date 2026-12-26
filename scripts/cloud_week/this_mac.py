@@ -661,7 +661,8 @@ class Session:
                 break
             if line.startswith("the program ended with code "):
                 code = line
-            elif line.strip() and not line.startswith(("===", "REFUSED ", "leg mark ", "dropped a weight cache:")):
+            elif line.strip() and not line.startswith(("===", "REFUSED ", "leg mark ", "dropped a weight cache:",
+                                                           "this launch wrote the weight cache itself:", "INFO: [")):
                 return line.strip()[:300]
         return code
 
