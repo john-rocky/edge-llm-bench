@@ -130,13 +130,14 @@ if [ "$DRY" != 1 ]; then git merge -q --ff-only origin/main || fail "cannot fast
 plan=$(run "$PY" scripts/dashboard_job.py m4max --dry-run --no-retake 2>&1); prc=$?
 [ "$prc" = 0 ] || fail "the job's dry run exited $prc: $(printf '%s\n' "$plan" | tail -1 | cut -c1-160)"
 pending=$(printf '%s\n' "$plan" | grep -o 'pending: [a-z0-9, ]*' | head -1 | sed -E 's/pending: //; s/,/ /g; s/ +/ /g; s/(^| )none( |$)/ /g')
-# a list whose session left rows out for want of their model files is measured once more when these are here or can be fetched,
+# a list whose session left rows out for want of their model files is measured once more when these are here or can be fetched, and a
+# rung that left rows out because the program did not know their option when the program here knows it,
 # once no other list of the week waits or runs: what is queued later would stand behind it
 more=$(run "$PY" "$D/once_more.py" "$(date +%F)" 2>> "$L") || { log "cannot tell which lists left rows out that could be measured now"; more=; }
 again=" "
 while IFS=$'\t' read -r tag cells _; do
   [ -n "$tag" ] || continue
-  log "$cells left rows out this week, and their model files are here or can be fetched now: to be measured once more"
+  log "$cells left rows out this week, and what they lacked is here or can be fetched now: to be measured once more"
   case "$again" in *" $tag "*) ;; *) again="$again$tag " ;; esac
 done <<< "$more"
 if [ -z "${pending// /}${again// /}" ]; then log "nothing pending this week"; exit 0; fi
@@ -206,13 +207,6 @@ launches(){ # stdin = a cells file: how many launches its rows cost; rows that r
 stopped(){ # label: true (and one notice) when it failed twice today
   printf '%s\n' "$twice" | grep -qx "$1" || return 1
   log "$1 failed twice today: not queued again until a person reads why"; notify "$1 failed twice today; not queued again until its cause is read"; return 0; }
-program_came(){ # SESSION.json: whether the program here knows by now the option that this set of runs lacked, as the job asks it
-  local said
-  said=$(run "$PY" -B -c 'import sys
-sys.path.insert(0, "scripts")
-import dashboard_job as job
-print("yes" if job.program_came(job.read_session_json(sys.argv[1])) else "no")' "${1%/SESSION.json}" 2>> "$L") || log "cannot tell whether the program here is newer than that of $1"
-  [ "$said" = yes ]; }
 owed=0 once=0   # owed: a list of the week waits, runs or failed twice today; once: from here on the lists to be measured once more
 number_it(){ # what add printed, label: the entry gets $number; without one it waits behind those that have one, and that is a line
   local id out
@@ -255,27 +249,21 @@ for tag in $pending -- $again; do
     git cat-file -e "origin/main:$pcells" 2>/dev/null || { leave "part $tag: $pcells is not on origin/main"; continue; }
     plines=$(git show "origin/main:$pcells" | launches) || { leave "part $tag: cannot read $pcells"; continue; }
     today=$(date +%F); dow=$(date -j -f %F "$today" +%u); mon=$(date -j -v-$(( dow - 1 ))d -f %F "$today" +%F)
-    spent=0 open=0   # rungs measured again whose rows the program still did not know; rungs that are still to be measured
+    lacked=0 open=0   # is a rung measured without the rows that its program did not know; is one still to be measured
     for rf in $rungs; do
       rn=$(basename "$rf" .cells); rn=${rn#m4max-}; rlabel="weekly-mac-rung-$rn"
       if [ "$once" = 1 ] && ! printf '%s\n' "$more" | cut -f2 | grep -qxF "$rf"; then continue; fi
-      if printf '%s\n' "$live" | grep -qx "$rlabel"; then log "$rlabel already queued or running"; open=1; [ "$once" = 1 ] || owed=1; continue; fi
-      stopped "$rlabel" && { open=1; [ "$once" = 1 ] || owed=1; continue; }
-      # A set of runs that left rows out, because the program did not know an option of theirs, counts until a newer program
-      # is here. Then the rung is measured again, whole, and only once in a week.
-      done_this_week=0 lacked=()
+      done_this_week=0
       for s in results/raw/*-dashboard-v1-m4max-"$rn"*-mac/SESSION.json; do
         [ -e "$s" ] || continue; e=$(jq -r '.ended // ""' "$s" 2>/dev/null); e=${e:0:10}; { [[ "$e" < "$mon" ]] || [[ "$e" > "$today" ]]; } && continue
         [ "$(jq -r '"\(.cells) \(.admitted)"' "$s" 2>/dev/null)" = "$rf true" ] || continue
-        if grep -q '"program-too-old"' "$s"; then lacked+=("$s"); else done_this_week=1; fi
+        done_this_week=1
+        if grep -q '"program-too-old"' "$s"; then lacked=1; fi
       done
-      if [ "$done_this_week$once" = 00 ] && [ "${#lacked[@]}" -gt 0 ]; then
-        if [ "${#lacked[@]}" -gt 1 ]; then done_this_week=1 spent=1
-        elif program_came "${lacked[0]}"; then log "$rlabel left rows out this week, and the program here knows their option now: to be measured once more"
-        else done_this_week=1; fi
-      fi
       if [ "$done_this_week$once" = 10 ]; then log "$rlabel admitted this week"; continue; fi
       open=1
+      if printf '%s\n' "$live" | grep -qx "$rlabel"; then log "$rlabel already queued or running"; [ "$once" = 1 ] || owed=1; continue; fi
+      stopped "$rlabel" && { [ "$once" = 1 ] || owed=1; continue; }
       [ "$once" = 1 ] || owed=1
       git cat-file -e "origin/main:$rf" 2>/dev/null || { leave "$rlabel: $rf is not on origin/main"; continue; }
       rtext=$(git show "origin/main:$rf") || { leave "$rlabel: cannot read $rf on origin/main"; continue; }
@@ -298,8 +286,8 @@ for tag in $pending -- $again; do
       log "queued $rlabel hold_max $rhold: $(printf '%s' "$out" | tail -1 | cut -c1-160)"
       number_it "$out" "$rlabel"
     done
-    # a part that waits only for a program that is not here yet holds back no monthly list
-    [ "$once$spent$open" != 010 ] || week_owes=$((week_owes - 1))
+    # the job calls the part open once a newer program is here; what is left of it is a list to be measured once more, which holds back no monthly list
+    [ "$once$lacked$open" != 010 ] || week_owes=$((week_owes - 1))
     continue
   fi
   [ "$once" = 1 ] || [ -n "$hours" ] || owed=1

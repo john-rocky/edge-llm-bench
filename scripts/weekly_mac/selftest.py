@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
 """Exercise the weekly Mac wrappers with a local Git origin and fake host tools."""
+import argparse
+import contextlib
+import datetime
+import io
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parent
 
@@ -239,49 +246,82 @@ else:
     print("PASS both programs on one queue, in both orders: every open part once")
 
 
+def folder_of(worktree, day, cells, suffix):
+    """The folder that the job itself gives the sitting that part.sh starts for a rung on a day: --once --cells <file> --suffix <tag>."""
+    sys.path.insert(0, str(SCRIPTS.parent))
+    import dashboard_job as dj
+
+    class Date(datetime.date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 12, day)
+    said = []
+    dev = {"platform": "mac", "display": "Mac", "identifier": "Mac"}
+    clock = SimpleNamespace(**{**vars(datetime), "date": Date})
+    with mock.patch.object(dj, "ROOT", str(worktree)), mock.patch.object(dj, "datetime", clock), mock.patch.object(dj, "log", said.append), \
+            mock.patch.object(dj, "run_matrix", return_value=0), mock.patch.dict(dj.PREFLIGHT, {"mac": lambda *a: {}}), contextlib.redirect_stdout(io.StringIO()):
+        dj.attempt({"anchors": "matrices/anchors.cells"}, "m4max", dev, 1, argparse.Namespace(suffix=suffix, cells=cells, dry_run=True))
+    base = next(m[1] for m in (re.search(r"campaign base (\S+) \[dry-run\]", str(line)) for line in said) if m)
+    return worktree / dj.campaign_rel(base, "mac")
+
+
 def a_newer_program(root, env, dry_env, worktree, rungs):
-    """A rung whose rows the program did not know is measured again, once, when the program that would run now knows the option."""
+    """A rung whose rows the program did not know is measured again, whole and once, on a later day, when the program then knows the option."""
     queue, log = Path(env["WEEKLY_MAC_QUEUE_FILE"]), Path(env["WEEKLY_MAC_LOG"])
     before = queue.read_text()
     old, new = root / "old program", root / "new program"
     old.write_bytes(b"\0--task\0")
     new.write_bytes(b"\0--task\0--native-prompt\0")
-    lacks = [{"row": "mac litert-lm m/B native-benchmark-1024x256 native-prompt=text", "cell": "c", "why": "program-too-old", "said": "x", "again": "no"}]
+    text = "mac litert-lm m/B native-benchmark-1024x256 native-prompt=text"
+    skip = "SKIPPED litert-lm m/B native-benchmark-1024x256 native-prompt=text reason=program-without-native-prompt (x)\n"
+    r1, m1 = "would queue weekly-mac-rung-a-r1 hold_max 4875", "would queue weekly-mac-part-m1 hold_max 2700"
     folders = []
 
-    def measured(name, cells, not_run=(), admitted=True):
-        folder = worktree / f"results/raw/2026-12-21-dashboard-v1-m4max-{name}-mac"
-        folder.mkdir(parents=True)
-        (folder / "SESSION.json").write_text(json.dumps({"platform": "mac", "ended": "2026-12-21T08:00:00", "cells": cells, "admitted": admitted,
-                                                         "not_run": list(not_run)}, indent=1))
+    def measured(day, rung, program=new, admitted=True, number=True):
+        """A sitting as the runner and the job leave it: in the folder of an earlier one the other rows are not run again, and the skip lines stay."""
+        folder = folder_of(worktree, day, rungs[rung - 1], f"a-r{rung}")
+        whole = not folder.exists()
+        folder.mkdir(parents=True, exist_ok=True)
+        with (folder / "SKIPPED.txt").open("a") as fh:
+            fh.write(skip if program is old else "")
+        left = [{"row": text, "cell": "c", "why": "program-too-old", "said": "x", "again": "no"}] if (folder / "SKIPPED.txt").read_text() else []
+        (folder / "SESSION.json").write_text(json.dumps({"platform": "mac", "ended": f"2026-12-{day}T08:00:00", "cells": rungs[rung - 1],
+                                                         "admitted": admitted, "not_run": left, "cells_expected": 3,
+                                                         "cells_with_records": 3 if number and not left else 2}, indent=1))
         folders.append(folder)
+        return whole
 
-    def queued(program, **more):
+    def queued(day, program, **more):
+        """What a start of stack.sh at night queues; the job calls part a open, and the monthly list m1."""
         log.write_text("")
-        return run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1", YS_BIN=str(program), TEST_PENDING="a, m1", TEST_HOUR="22", **more).splitlines()
-    r1, m1 = "would queue weekly-mac-rung-a-r1 hold_max 4875", "would queue weekly-mac-part-m1 hold_max 2700"
-    holds = "m1 waits: a monthly list goes when no weekly part is pending"
-    queue.write_text("")
-    measured("a-r1", rungs[0], lacks)
-    measured("a-r2", rungs[1])
-    assert queued(old) == [], log.read_text()       # the part is open for another reason: the rung is not, and the month waits
-    assert "weekly-mac-rung-a-r1 admitted this week" in log.read_text() and holds in log.read_text(), log.read_text()
-    assert queued(new) == [r1], log.read_text()
-    assert "weekly-mac-rung-a-r2 admitted this week" in log.read_text() and holds in log.read_text(), log.read_text()
-    queue.write_text(json.dumps({"rec": "add", "id": "1", "label": "weekly-mac-rung-a-r1"}) + "\n")
-    assert queued(new) == [] and holds in log.read_text(), log.read_text()          # it waits already
-    queue.write_text("")
-    measured("a-r1-r2", rungs[0], admitted=False)
-    assert queued(new) == [r1], log.read_text()     # not admitted: again, as every rung
-    measured("a-r1-r3", rungs[0], lacks)            # the program that ran still did not know it
-    assert queued(new) == [m1] and "weekly-mac-rung-a-r1 admitted this week" in log.read_text(), log.read_text()
+        return run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1", YS_BIN=str(program), TEST_SCRIPTS=str(SCRIPTS.parent), TEST_DAY=str(day),
+                   **{"TEST_PENDING": "a, m1", "TEST_HOUR": "22", **more}).splitlines()
+    # the second sitting: whole; the text row gave no number, and no line of the session says so; the row left out again; not admitted
+    for name, second in (("whole", {}), ("without a number", {"number": False}), ("left out again", {"program": old}), ("not admitted", {"admitted": False})):
+        queue.write_text("")
+        measured(21, 1, old)
+        measured(21, 2)
+        for day, program in ((22, old), (21, new)):     # no newer program; one on the day of the first sitting
+            assert queued(day, program) == [m1], (name, day, log.read_text())
+            assert "weekly-mac-rung-a-r1 admitted this week" in log.read_text(), log.read_text()
+        assert queued(22, new) == [m1, r1], (name, log.read_text())
+        assert queued(22, new, TEST_HOUR="09") == [r1], (name, log.read_text())
+        queue.write_text(json.dumps({"rec": "add", "id": "1", "label": "weekly-mac-rung-a-r1"}) + "\n")
+        assert queued(22, new) == [m1], (name, log.read_text())        # it waits already
+        queue.write_text("")
+        assert measured(22, 1, **second), "the second sitting has a folder of its own, so every row runs in it"
+        for day in (22, 23, 27):
+            assert queued(day, new) == [m1], (name, day, log.read_text())
+        for folder in {*folders}:
+            shutil.rmtree(folder)
+        folders.clear()
+    # a rung that is still to be measured goes first, and the monthly list waits for that one
+    measured(21, 1, old)
+    assert queued(22, new) == ["would queue weekly-mac-rung-a-r2 hold_max 2625"], log.read_text()
+    assert "m1 waits: a monthly list goes when no weekly part is pending" in log.read_text(), log.read_text()
     shutil.rmtree(folders.pop())
-    measured("a-r1-r4", rungs[0])                   # measured whole
-    assert queued(new) == [] and "weekly-mac-rung-a-r1 admitted this week" in log.read_text(), log.read_text()
-    for folder in folders:
-        shutil.rmtree(folder)
     queue.write_text(before)
-    print("PASS stack newer program: a rung whose rows the old one did not know is queued once more, and holds back no monthly list after that")
+    print("PASS stack newer program: a rung whose rows the old one did not know is queued once more, on a later day, and holds back no monthly list")
 
 
 def main(root):
@@ -302,7 +342,7 @@ def main(root):
                WEEKLY_MAC_NOTIFY_CMD=str(tools / "notify command"),
                WEEKLY_MAC_QUEUE_LANE="fixture-queue", WEEKLY_MAC_QUEUE_FILE=str(root / "queue.jsonl"),
                LEG_MARK=str(tools / "mark.py"), ET_PYTHON=sys.executable,
-               TEST_ROOT=str(root), TEST_SCRIPTS=str(SCRIPTS.parent), TEST_FREE_GB="50", TMPDIR=str(root / "tmp"))
+               TEST_ROOT=str(root), TEST_FREE_GB="50", TMPDIR=str(root / "tmp"))
     Path(env["TMPDIR"]).mkdir()
 
     write(tools / "wait command.py", '''import os, sys
@@ -335,10 +375,11 @@ echo "disk 100 50 $TEST_FREE_GB 50% /"
     # BSD date flags are required by the production Mac scripts. Use a fixed
     # Monday and verify the exact arguments, independent of host OS and date.
     write(tools / "date", '''#!/bin/bash
+day=${TEST_DAY:-21}       # of the week that begins on Monday 21
 case "$*" in
-  '+%F') echo 2026-12-21 ;;
-  '-j -f %F 2026-12-21 +%u') echo 1 ;;
-  '-j -v-0d -f %F 2026-12-21 +%F') echo 2026-12-21 ;;
+  '+%F') echo 2026-12-$day ;;
+  "-j -f %F 2026-12-$day +%u") echo $((day - 20)) ;;
+  "-j -v-$((day - 21))d -f %F 2026-12-$day +%F") echo 2026-12-21 ;;
   '+%F %T')
     if [ "${TEST_FAIL_START_DATE:-0}" = 1 ]; then
       counter="$TEST_ROOT/date-count"
@@ -399,15 +440,7 @@ esac
           json.dumps({"ended": "2026-12-21T08:00:00", "cells": rung3, "admitted": True}))
     write(origin / "scripts/dashboard_job.py", '''import json, os, subprocess, sys
 from pathlib import Path
-if __name__ != '__main__':      # stack.sh asks the job's own function, here of the results in this checkout
-    import importlib.util
-    sys.path.insert(0, os.environ['TEST_SCRIPTS'])
-    spec = importlib.util.spec_from_file_location('the_job', os.environ['TEST_SCRIPTS'] + '/dashboard_job.py')
-    job = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(job)
-    job.ROOT = os.getcwd()
-    program_came, read_session_json = job.program_came, job.read_session_json
-elif '--dry-run' in sys.argv:
+if '--dry-run' in sys.argv:
     assert sys.argv[1:] == ['m4max', '--dry-run', '--no-retake']
     print('pending: ' + os.environ.get('TEST_PENDING', 'a, b, c'))
     if 'release' in os.environ.get('TEST_PENDING', ''):
@@ -495,8 +528,15 @@ for generated in BenchmarkApp.xcodeproj/project.pbxproj Sources/Info.plist; do e
     for name in ("stack.sh", "part.sh", "inputs_check.sh"):
         write(origin / "scripts/weekly_mac" / name, (SCRIPTS / name).read_text())
     write(origin / "scripts/weekly_mac/once_more.py", '''import os, sys
-assert sys.argv[1:] == ['2026-12-21'], sys.argv
+assert sys.argv[1:] == ['2026-12-' + os.environ.get('TEST_DAY', '21')], sys.argv
 assert os.environ['BENCH_PREFETCH_MAX_FETCH'] == '5000000000', 'asked with the limit of the part'
+if 'TEST_SCRIPTS' in os.environ:        # the real one, of the results in this checkout
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('real', os.environ['TEST_SCRIPTS'] + '/weekly_mac/once_more.py')
+    real = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(real)
+    real.ROOT = os.getcwd()
+    sys.exit(real.main(sys.argv[1:]))
 print(os.environ.get('TEST_ONCE_MORE', ''), end='')
 print('fixture: why there is no answer', file=sys.stderr)
 sys.exit(int(os.environ.get('TEST_ONCE_MORE_STATUS', '0')))

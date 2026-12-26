@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Mac's lists that are to be measured once more this week, because the model files they lacked have come or can come now.
+"""The Mac's lists that are to be measured once more this week, because what they lacked has come: model files, or a newer program.
 
   python3 scripts/weekly_mac/once_more.py YYYY-MM-DD      # today; one line "<part tag><tab><cells file><tab><row>; <row>" for each
 
@@ -9,8 +9,14 @@ out and a sitting would leave none of them out now: their files are here, or it 
 broke off the first time). It is asked as the sitting itself asks (scripts/prefetch_models.py --look, with the limit of
 BENCH_PREFETCH_MAX_FETCH). Not on the day of that session, whose folder has the day's name; not after another admitted session,
 whatever that left out; not after two tries, admitted or not (part.sh writes each into once-more.tsv beside WEEKLY_MAC_LOG: one
-that stops at the download leaves no session); and not a rung whose part was measured whole. Nothing is downloaded and nothing is
-queued here: stack.sh does, behind the week's own lists, and part.sh asks again before it measures.
+that stops at the download leaves no session); and not a rung whose part was measured whole.
+
+A rung whose session left rows out because the program did not know an option of theirs (program-too-old) is named too, once the
+program that a sitting would start now knows it (dashboard_job.program_came). The same rules hold, but one try ends it, whatever
+came of it. A part without rungs needs none of this: the job calls it open again, and gives its second sitting a folder of its own.
+
+Nothing is downloaded and nothing is queued here: stack.sh does, behind the week's own lists, and part.sh asks again before it
+measures.
 """
 import contextlib
 import datetime
@@ -36,8 +42,18 @@ def left_out(folder):
         return []
 
 
+def newer_program(session):
+    """The rows a session left out because its program did not know their option, when the one that is here now does."""
+    import not_run
+    rows = [d["row"] for d in not_run.of(session, not_run.TOO_OLD) if d.get("row")]
+    if rows:
+        import dashboard_job    # only here: it takes seconds
+        return rows if dashboard_job.program_came(session) else []
+    return []
+
+
 def sessions(today):
-    """{cells file: [(ended, admitted, its rows left out)]} of the sessions of the week of `today`, in their order."""
+    """{cells file: [(ended, admitted, its rows left out, SESSION.json)]} of the sessions of the week of `today`, in their order."""
     monday, out = today - datetime.timedelta(days=today.weekday()), {}
     for f in glob.glob(os.path.join(ROOT, "results", "raw", "*-dashboard-v1-m4max-*-mac", "SESSION.json")):
         try:
@@ -47,8 +63,8 @@ def sessions(today):
         except (AttributeError, OSError, ValueError):
             continue
         if monday <= day <= today:
-            out.setdefault(d.get("cells"), []).append((str(d["ended"]), d.get("admitted") is True, left_out(os.path.dirname(f))))
-    return {cells: sorted(got) for cells, got in out.items()}
+            out.setdefault(d.get("cells"), []).append((str(d["ended"]), d.get("admitted") is True, left_out(os.path.dirname(f)), d))
+    return {cells: sorted(got, key=lambda s: s[:2]) for cells, got in out.items()}
 
 
 def tried(today):
@@ -94,8 +110,9 @@ def main(argv):
             if first == len(got) or any(s[1] for s in later) or max(len(later), len(days)) >= TRIES or f"{today}" in (got[-1][0][:10], *days):
                 continue
             rows = got[first][2]
-            if rows and ready(rows, part.get("extra_catalog") or (dev.get("env") or {}).get("BENCH_EXTRA_CATALOG")):
-                print(f"{part['tag']}\t{cells}\t{'; '.join(rows)}")
+            old = newer_program(got[first][3]) if part.get("rungs") and not later and not days else []
+            if (rows or old) and (not rows or ready(rows, part.get("extra_catalog") or (dev.get("env") or {}).get("BENCH_EXTRA_CATALOG"))):
+                print(f"{part['tag']}\t{cells}\t{'; '.join([*rows, *old])}")
     return 0
 
 

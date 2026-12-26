@@ -588,7 +588,36 @@ def once_more_test(root):
         shutil.rmtree(blank)
         session("22", "matrices/u.cells", "own", tag="u")
         assert named("25") == ["u\tmatrices/u.cells"], "asked with the catalog of its part"
-    print("PASS a list that left rows out is named once more, when all their files are here, on a later day of the same week, for two tries")
+        # a rung whose program did not know an option of a row: one try, on a later day, with a program that does
+        for folder in (root / "results/raw").iterdir():
+            shutil.rmtree(folder)
+        program = root / "yardstick"
+
+        def lacked(day, cells, *lacks, **more):
+            folder = session(day, cells, *lacks, **more)
+            said = json.loads((folder / "SESSION.json").read_text())
+            (folder / "SESSION.json").write_text(json.dumps({**said, "platform": "mac", "not_run": [
+                {"row": "mac llama.cpp org/a native-benchmark-1024x256 native-prompt=text", "cell": "c", "why": "program-too-old", "said": "x", "again": "no"}]}))
+        lacked("22", rung, tag="k-r1")
+        lacked("22", whole)
+        with patch.dict(os.environ, {"YS_BIN": str(program), "WEEKLY_MAC_LOG": str(root / "x.log")}):
+            (root / "once-more.tsv").write_text("")
+            program.write_bytes(b"\0--task\0")
+            assert named("23") == [], "the program does not know it"
+            program.write_bytes(b"\0--task\0--native-prompt\0")
+            assert named("22") == [], "not on the day of the session: its folder has the day's name"
+            assert named("23") == named("27") == [f"k\t{rung}"], "a rung; the job calls a part without rungs open by itself"
+            assert named("28") == [], "the next week has a list of its own"
+            (root / "once-more.tsv").write_text(f"2026-12-23 09:00:00\t{rung}\n")
+            assert named("24") == [], "one try, also one that left no session"
+            (root / "once-more.tsv").write_text("")
+            for admitted in (True, False):
+                again = session("23", rung, tag="k-r1", admitted=admitted)
+                assert named("24") == [], "one try, admitted or not"
+                shutil.rmtree(again)
+            (root / "results/raw/2026-12-22-dashboard-v1-m4max-k-r1-mac/SKIPPED.txt").write_text("CELL_NO_FILE mac llama.cpp org/own2 short-chat | x\n")
+            assert named("23") == [], "a file that it lacked too is not here"
+    print("PASS a list that left rows out is named once more, when all their files are here, on a later day of the same week, for two tries; a rung whose program was too old, for one")
 
 
 def main(root):
