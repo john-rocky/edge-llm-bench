@@ -2206,6 +2206,26 @@ class SameState(unittest.TestCase):
                     self.assertIsNone(board.order("mac", task, mine, others[0], metric))
                     self.assertNotIn("grey", (got.marks.get("b"), got.marks.get("c")))
 
+    def test_a_mixture_of_experts_is_known_by_its_config(self):
+        """The model list has the number of experts from the config.json; the name decides only for a model that the list says nothing of."""
+        for ref, experts in (("unsloth/GLM-4.7-Flash-GGUF/GLM-4.7-Flash-Q4_0.gguf", True), ("mlx-community/GLM-4.7-Flash-4bit", True), ("inclusionAI/Ling-3.0-tiny-int4", True),
+                             ("litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm", False), ("nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16", False),
+                             ("org/New-30B-A3B", True), ("org/New-E4B", False)):
+            self.assertEqual(board.mixture_of_experts(ref), experts, ref)
+        glm = cell("mac", "litert-lm", [100] * 3, NATIVE, model_id="unsloth/GLM-4.7-Flash-GGUF", model_file="GLM-4.7-Flash-Q4_0.gguf")
+        self.assertTrue(board.one_token_prompt(NATIVE, *glm, "prefill_tps"))
+        listed = [{"base": "org/Big", "experts": 64, "files": [{"repo": "org/Shared", "file": "big.gguf"}]}, {"base": "org/Small-A3B", "experts": 0, "files": [{"repo": "org/Shared", "file": "small.gguf"}]},
+                  {"base": "org/Unread-A3B", "experts": None, "files": []}, {"base": "org/Older-A3B", "files": []}, {"base": "org/Older", "files": []}]
+        self.addCleanup(board._listed_experts.cache_clear)
+        with patch.object(board, "_tracked_models", lambda: listed):
+            board._listed_experts.cache_clear()
+            for ref, experts in (("org/Shared/big.gguf", True), ("org/Shared/small.gguf", False), ("org/Shared/other-a3b.gguf", True), ("org/Shared/other.gguf", False), ("org/Small-A3B", False),
+                                 ("org/Unread-A3B", True), ("org/Older-A3B", True), ("org/Older", False)):
+                self.assertEqual(board.mixture_of_experts(ref), experts, ref)
+            for experts, known in ((64, True), (0, False), (None, True)):       # a model on no list: its own config, then its name
+                self.assertEqual(board.mixture_of_experts("org/Mine-A3B/x.gguf", experts), known)
+            self.assertFalse(board.mixture_of_experts("org/Small-A3B/x.gguf", 64), "the list goes first")
+
     def test_a_number_that_is_known_to_be_wrong_is_grey(self):
         """ExecuTorch with more threads than cores: two rows were run again with as many threads as cores, so they are known to read too low. The others may."""
         crowd = {"cpu_threads": "9", "cpu_mask": "f0", "device": "Pixel 8a", "engine_version": "v1.5.1"}

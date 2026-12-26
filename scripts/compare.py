@@ -2213,10 +2213,13 @@ def comparison_rows(directory, manifest, hashes, *, first_launches=True):
     if target_set not in model_files.SETS:
         raise ValueError(f"{directory}: comparison manifest has no valid set")
     # A file named with --file or just found on the Hub stands in no list; its bits were read when the comparison began. read_from: as in models/file-bits.json,
-    # the names that tell a mixture of experts: the model's, the file's and its folders', but not the reader's own home folder
+    # the names that tell a mixture of experts: the model's, the file's and its folders', but not the reader's own home folder. experts: by the config
+    # of the model, or of the file's own repository or folder, where this computer has it
     home = f"{Path.home()}{os.sep}"
-    render_leaderboard.READ_HERE.update({f["sha256"]: {**f["bits"], "read_from": f"{manifest.get('base')}/{f['ref'].removeprefix(home)}"}
-                                         for f in manifest["files"] if f.get("sha256") and f.get("bits")})
+    render_leaderboard.READ_HERE.update({f["sha256"]: {
+        **f["bits"], "read_from": f"{manifest.get('base')}/{f['ref'].removeprefix(home)}",
+        "experts": render_leaderboard.experts_in_cache(*filter(None, (manifest.get("base"), f["ref"] if os.path.isabs(f["ref"]) else "/".join(f["ref"].split("/")[:2]))))}
+        for f in manifest["files"] if f.get("sha256") and f.get("bits")})
     rows = []
     for row, record in stored_rows(directory, first_launches=first_launches):
         if manifest.get("platform") in ("windows", "linux-cpu") and record.get("runtime") in ("litert-lm", "litert-lm-cpu"):

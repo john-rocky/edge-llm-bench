@@ -117,6 +117,17 @@ class Artisan(unittest.TestCase):
                 groups(t)
 
 
+class ExpertCount(unittest.TestCase):
+    def test_the_number_of_experts_by_the_names_of_the_families(self):
+        for config, count in (({"model_type": "qwen3"}, 0), ({"num_experts": 128, "num_experts_per_tok": 8}, 128), ({"n_routed_experts": 64, "n_shared_experts": 1}, 64),
+                              ({"model_type": "mixtral", "num_local_experts": 8}, 8), ({"model_type": "granitemoehybrid", "num_local_experts": 0}, 0),
+                              ({"model_type": "gemma4", "text_config": {"enable_moe_block": False, "num_experts": None}}, 0),
+                              ({"model_type": "gemma4", "text_config": {"enable_moe_block": True, "num_experts": 128}}, 128),
+                              ({"moe_num_experts": [64, 32]}, 64), ({"vision_config": {"num_experts": 4}}, 0),
+                              ({"model_type": "new_moe", "hidden_size": 9}, None), ({"moe_intermediate_size": 512}, None)):
+            self.assertEqual(mb.expert_count(config), count, config)
+
+
 class SharedTables(unittest.TestCase):
     """Two graphs of one .litertlm that read the same table (the weights of each section are given, not parsed)."""
     VOCAB, HIDDEN = 1000, 64

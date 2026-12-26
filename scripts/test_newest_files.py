@@ -108,6 +108,14 @@ class NewestFiles(test_newer_files.MadeUpHub):
     def phone_rows(self, task="native-benchmark-1024x256"):
         return [x for x in ml.platform_rows(self.d, "android")[0] if x.startswith("android litert-lm ") and f" {task} " in x]
 
+    def test_a_model_that_is_read_again_gets_its_number_of_experts(self):
+        self.m.pop("experts")
+        self.publish(self.name, "a", "b")
+        self.hub[self.m["base"]] = ["c" * 40, {"config.json": [9, None]}]
+        with mock.patch.object(model_bits, "open_hub", lambda url: io.BytesIO(b'{"n_routed_experts": 64}')):
+            self.start()
+        self.assertEqual(self.m["experts"], 64)
+
     # ------------------------------------------------------------ nothing, and no Hub
     def test_schedule_and_help(self):
         import plistlib

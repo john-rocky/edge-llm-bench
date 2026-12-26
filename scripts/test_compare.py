@@ -122,7 +122,7 @@ class NativePromptRows(unittest.TestCase):
                 platform, runtime, model, task, *opts = line.split()
                 applies = runtime == "litert-lm" and task.startswith("native-benchmark-")
                 name = model + "/" + next((x[5:] for x in opts if x.startswith("file=")), "")
-                self.assertEqual(opts.count("native-prompt=text"), int(applies and bool(render_leaderboard._EXPERTS.search(name))), line)
+                self.assertEqual(opts.count("native-prompt=text"), int(applies and render_leaderboard.mixture_of_experts(name)), line)
                 self.assertEqual(compare.native_prompt_row(line, None), line)
                 forced = compare.native_prompt_row(line, "text")
                 self.assertEqual(forced.count("native-prompt=text"), int(applies))

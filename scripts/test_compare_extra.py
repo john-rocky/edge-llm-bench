@@ -973,6 +973,24 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
                 self.assertEqual(list(compare.comparison_rows(self.work, {"set": "w8", "base": base, "files": files}, {})), [])
                 self.assertEqual(render_leaderboard._step_bits(render_leaderboard.READ_HERE["a" * 64]), step)
 
+    def test_the_config_of_an_own_model_tells_a_mixture_of_experts(self):
+        """Its own config.json in this computer's Hub cache, or in the model's folder, goes before its name."""
+        width = {"weights": 100, "bpw": 8.5, "widths": {"8": 0.9, "4": 0.1}}
+        bits = {"format": "gguf", "bpw": 8.5, "tied_head": True, "groups": {"body": width, "embedding": width}}
+        for name, experts in (("Plain", 64), ("Named-30B-A3B", 0)):
+            snapshot = self.work / f"hub/models--myteam--{name}/snapshots/{'a' * 40}"
+            folder = self.work / f"own/{name}"
+            for place in (snapshot, folder):
+                place.mkdir(parents=True)
+                (place / "config.json").write_text(json.dumps({"text_config": {"num_experts": experts}}))
+            for base, ref in ((f"myteam/{name}", str(self.work / "mine.gguf")), ("myteam/Unknown", str(folder)), ("myteam/Unknown", f"myteam/{name}/mine.gguf")):
+                with self.subTest(base=base, ref=ref), patch.dict(render_leaderboard.READ_HERE, clear=True), patch.dict(os.environ, {"HF_HUB_CACHE": str(self.work / "hub")}):
+                    files = [{"runtime": "llama.cpp", "model_id": "local/x", "sha256": "a" * 64, "ref": ref, "bits": bits}]
+                    list(compare.comparison_rows(self.work, {"set": "w8", "base": base, "files": files}, {}))
+                    self.assertEqual(render_leaderboard._step_bits(render_leaderboard.READ_HERE["a" * 64]), None if experts else 8.5)
+                    row = {"model_id": "local/x", "model_file": "mine.gguf", "model_sha256": "a" * 64}
+                    self.assertEqual(render_leaderboard._has_experts(row), bool(experts))
+
     def test_report_with_core_ai_alone_says_that_it_ran_on_the_gpu(self):
         rc, directory, error = self.capture(runtimes=("core-ai",))
         self.assertEqual(rc, 0, error)

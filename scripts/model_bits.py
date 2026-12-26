@@ -327,6 +327,29 @@ def hub_page(url: str) -> tuple:
     return patiently(once)
 
 
+_EXPERT_COUNT = re.compile(r"(^|_)(num|n)_(local_|routed_|total_)?experts$")
+_NOT_THE_TEXT = re.compile(r"vision|visual|image|audio|speech|talker")
+
+
+def _settings_of_text(config: dict):
+    """(name, value) of every setting of a config.json that is not about pictures or sound, those inside text_config too."""
+    for key, value in config.items():
+        if not isinstance(value, dict):
+            yield key, value
+        elif not _NOT_THE_TEXT.search(key):
+            yield from _settings_of_text(value)
+
+
+def expert_count(config: dict) -> int | None:
+    """How many experts a layer of this model has to choose from, by its config.json: 0 = it is no mixture of experts. The families have
+    different names for the number. None = the config speaks of experts and has no number under a name known here."""
+    settings = list(_settings_of_text(config))
+    counts = [n or 0 for key, value in settings if _EXPERT_COUNT.search(key) for n in (value if isinstance(value, list) else [value])]
+    if not counts and any(value and ("expert" in key or "moe" in f"{key} {value if key == 'model_type' else ''}".lower()) for key, value in settings):
+        return None
+    return max(counts, default=0)
+
+
 def hub_json(path: str):
     return hub_page(f"{HUB}/api/{path}")[0]
 

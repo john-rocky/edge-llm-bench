@@ -292,6 +292,23 @@ def conversion_cases() -> None:
         del m["base_revision"]
         ml.add(d, "x/A", [], None, today, known={})
         eq(m["base_revision"], info["sha"], "add fills an older entry's base revision")
+        eq(m["experts"], None, "add: a repo without a config.json gives no number of experts")
+        info["siblings"] = [{"rfilename": "config.json"}]
+        for answer, want, what in ((b'{"text_config": {"n_routed_experts": 64}}', 64, "add writes the number of experts by the config.json"),
+                                   (401, 64, "add: a config.json behind a login leaves the number that is known"), (b"{}", 0, "add: a model without experts has 0")):
+            def config(url):
+                eq(url, f"{mb.HUB}/x/A/resolve/{info['sha']}/config.json", "add reads the config.json of the commit it lists")
+                if answer == 401:
+                    raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, io.BytesIO())
+                return io.BytesIO(answer)
+            with patch.object(mb, "open_hub", config):
+                ml.add(d, "x/A", [], None, today, known={})
+                eq(m["experts"], want, what)
+                eq(ml.add({"models": []}, "x/A", ["core"], None, today, known={})["experts"], None if answer == 401 else want, what + ", for a new model too")
+        info["siblings"] = []
+        import render_leaderboard
+        with patch.object(render_leaderboard, "experts_in_cache", {"x/A": 64}.get):
+            eq(ml.add({"models": []}, "x/A", ["core"], None, today, known={}, own_run=True)["experts"], 64, "a comparison of a model on no list takes the number from the Hub cache")
 
     def gaps():
         return ml.gaps(d, runtime="litert-lm")
@@ -631,6 +648,21 @@ def text_cases() -> None:
             f"mac litert-lm {experts} short-chat runs=4", row.format(experts, ""), row.format("org/plain", " file=x_moe.litertlm"))) + "\n")
         eq([e.split(": ")[0] for e in ml.without_text(Path(temp) / "matrices")], ["matrices/rungs/a.cells:7", "matrices/rungs/a.cells:8"],
            "a list that asks a mixture of experts for the repeated token is named, with its line")
+        (Path(temp) / "matrices/rungs/a.cells").write_text(row.format("zai-org/GLM-4.7-Flash", "") + "\n" + row.format("google/gemma-4-E2B-it", "") + "\n")
+        eq([e.split(": ")[0] for e in ml.without_text(Path(temp) / "matrices")], ["matrices/rungs/a.cells:1"], "also one whose name does not say it")
+    task = "native-benchmark-1024x256"
+    eq([ml.native_prompt("litert-lm", task, ref, n) for ref, n in (("org/New", 64), ("org/New-A3B", 0), ("org/New-A3B", None), ("org/New", None))],
+       [["native-prompt=text"], [], ["native-prompt=text"], []], "the number in a model's entry decides, and the name where there is none")
+    d = ml.load()
+    m = next(x for x in d["models"] if x.get("follow") and "mac" in x["follow"][0]["on"] and not x["experts"])
+    for n in (0, 64):
+        rows = [x for x in ml.follow_rows({**m, "experts": n}, "mac") if f" {task} " in x]
+        eq((bool(rows), all("native-prompt=text" in x for x in rows)), (True, n > 0), "the rows of a new model get the text by its number of experts, before the list is written")
+    for value, bad in ((None, 0), (0, 0), (64, 0), (-1, 1), ("64", 1), (True, 1)):
+        eq(len([e for e in ml.validate({**d, "models": [{**x, "experts": value} if x is m else x for x in d["models"]]}) if "experts is" in e]), bad, f"experts {value!r}")
+    with patch.object(ml, "load", lambda: {"models": [{"id": "a", "experts": 0}, {"id": "b", "experts": None}, {"id": "c"}]}), patch.object(ml, "check", lambda d: []), \
+            patch.object(sys, "argv", ["model_list.py", "check"]), contextlib.redirect_stdout(io.StringIO()) as out:
+        eq((ml.main(), out.getvalue().splitlines()[-1].split(": ")[1]), (0, "b, c"), "check names the models whose number of experts is not known")
 
 
 def context_cases() -> None:

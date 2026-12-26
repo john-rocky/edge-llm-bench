@@ -71,6 +71,7 @@
    "base": "prism-ml/Ternary-Bonsai-2-2B-gguf",
    "released": "2026-09-23",
    "params_b": null,
+   "experts": null,
    "why": [
     "aa-phone"
    ],
@@ -206,6 +207,7 @@
    "base": "prism-ml/Ternary-Bonsai-2-9B-gguf",
    "released": "2026-09-23",
    "params_b": null,
+   "experts": null,
    "why": [
     "aa-phone"
    ],
@@ -325,6 +327,7 @@
    "base": "LiquidAI/LFM2.5-230M",
    "released": "2026-06-24",
    "params_b": 0.23,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -620,6 +623,7 @@
    "base": "ibm-granite/granite-4.0-350m",
    "released": "2025-10-07",
    "params_b": 0.35,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -832,6 +836,7 @@
    "base": "LiquidAI/LFM2.5-350M",
    "released": "2026-03-31",
    "params_b": 0.35,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -1152,6 +1157,7 @@
    "base": "LiquidAI/LFM2-700M",
    "released": "2025-07-10",
    "params_b": 0.74,
+   "experts": 0,
    "why": [
     "pipeline"
    ],
@@ -1448,6 +1454,7 @@
    "base": "Qwen/Qwen3-0.6B",
    "released": "2025-04-27",
    "params_b": 0.75,
+   "experts": 0,
    "mac_row_minutes": 1,
    "why": [
     "weekly-v1"
@@ -1851,6 +1858,7 @@
    "base": "Qwen/Qwen3.5-0.8B",
    "released": "2026-02-28",
    "params_b": 0.87,
+   "experts": 0,
    "mac_row_minutes": 1,
    "why": [
     "aa-phone",
@@ -2321,6 +2329,7 @@
    "base": "xiaomi-research/Xiaomi-OCR-0",
    "released": "2026-09-29",
    "params_b": 0.87,
+   "experts": 0,
    "mac_row_minutes": 1,
    "why": [
     "pipeline"
@@ -2448,6 +2457,7 @@
    "base": "openbmb/MiniCPM5-1B",
    "released": "2026-05-21",
    "params_b": 1.08,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -2707,6 +2717,7 @@
    "base": "LiquidAI/LFM2.5-1.2B-Instruct",
    "released": "2026-01-06",
    "params_b": 1.17,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -3159,6 +3170,7 @@
    "base": "LiquidAI/LFM2.5-1.2B-JP",
    "released": "2026-01-04",
    "params_b": 1.17,
+   "experts": 0,
    "why": [
     "pipeline"
    ],
@@ -3506,6 +3518,7 @@
    "base": "LiquidAI/LFM2.5-1.2B-JP-202606",
    "released": "2026-05-26",
    "params_b": 1.17,
+   "experts": 0,
    "why": [
     "pipeline"
    ],
@@ -3684,6 +3697,7 @@
    "base": "LiquidAI/LFM2.5-1.2B-Thinking",
    "released": "2026-01-20",
    "params_b": 1.17,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -4132,6 +4146,7 @@
    "base": "openbmb/MiniCPM-OCR-1.0",
    "released": "2026-10-21",
    "params_b": 1.3,
+   "experts": 0,
    "mac_row_minutes": 1,
    "why": [
     "pipeline"
@@ -4277,6 +4292,7 @@
    "base": "openbmb/MiniCPM-V-4.7-1B",
    "released": "2026-10-06",
    "params_b": 1.55,
+   "experts": 0,
    "mac_row_minutes": 1,
    "why": [
     "pipeline"
@@ -4423,6 +4439,7 @@
    "base": "LiquidAI/LFM3-1.7B",
    "released": "2026-10-23",
    "params_b": 1.73,
+   "experts": 0,
    "why": [
     "aa-desktop",
     "aa-phone",
@@ -4874,6 +4891,7 @@
    "base": "tencent/Hy-MT3-1.8B",
    "released": "2026-11-17",
    "params_b": 1.79,
+   "experts": 0,
    "mac_row_minutes": 1,
    "why": [
     "pipeline"
@@ -5043,6 +5061,7 @@
    "base": "LiquidAI/LFM3-VL-2B",
    "released": "2026-10-19",
    "params_b": 1.92,
+   "experts": 0,
    "mac_row_minutes": 1,
    "why": [
     "pipeline"
@@ -5285,6 +5304,7 @@
    "base": "Qwen/Qwen3-1.7B",
    "released": "2025-04-27",
    "params_b": 2.03,
+   "experts": 0,
    "mac_row_minutes": 1,
    "why": [
     "weekly-v1"
@@ -5687,6 +5707,7 @@
    "not_made": "mlx-lm 0.32.2 does not know the model type lfm3_omni, so no MLX folder",
    "released": "2026-10-21",
    "params_b": 2.17,
+   "experts": 0,
    "mac_row_minutes": 1,
    "why": [
     "pipeline"
@@ -5938,6 +5959,7 @@
    "base": "Qwen/Qwen3.5-2B",
    "released": "2026-02-28",
    "params_b": 2.27,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -6271,6 +6293,7 @@
    "base": "Caldalis/MiniTranslator-2B",
    "released": "2026-11-20",
    "params_b": 2.52,
+   "experts": 0,
    "mac_row_minutes": 1,
    "why": [
     "pipeline"
@@ -6441,6 +6464,7 @@
    "base": "openbmb/MiniCPM5-2B",
    "released": "2026-09-06",
    "params_b": 2.52,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -6919,6 +6943,7 @@
    "base": "LiquidAI/LFM2-2.6B",
    "released": "2025-09-22",
    "params_b": 2.57,
+   "experts": 0,
    "why": [
     "pipeline"
    ],
@@ -7180,6 +7205,7 @@
    "base": "LiquidAI/LFM2-2.6B-Exp",
    "released": "2025-12-25",
    "params_b": 2.57,
+   "experts": 0,
    "why": [
     "pipeline"
    ],
@@ -7512,6 +7538,7 @@
    "base": "LiquidAI/LFM2.5-2.6B",
    "released": "2026-07-28",
    "params_b": 2.7,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -7892,6 +7919,7 @@
    "base": "ai9stars/G9v3-3B",
    "released": "2026-07-21",
    "params_b": 2.99,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -8104,6 +8132,7 @@
    "base": "ibm-granite/granite-4.0-micro",
    "released": "2025-09-16",
    "params_b": 3.4,
+   "experts": 0,
    "why": [
     "pipeline"
    ],
@@ -8371,6 +8400,7 @@
    "base": "ibm-granite/granite-4.2-3b",
    "released": "2026-08-07",
    "params_b": 3.66,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -8659,6 +8689,7 @@
    "base": "mistralai/Ministral-3-3B-Instruct-2512",
    "released": "2025-10-31",
    "params_b": 3.85,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -8974,6 +9005,7 @@
    "base": "nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16",
    "released": "2026-03-07",
    "params_b": 3.97,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -9195,6 +9227,7 @@
    "base": "Qwen/Qwen3-4B",
    "released": "2025-04-27",
    "params_b": 4.02,
+   "experts": 0,
    "why": [
     "weekly-v1"
    ],
@@ -9569,6 +9602,7 @@
    "base": "Nanbeige/Nanbeige4.2-3B",
    "released": "2026-07-21",
    "params_b": 4.17,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -9723,6 +9757,7 @@
    "base": "ccore/Qwen3.5-4B-3D-Coder",
    "released": "2026-10-25",
    "params_b": 4.54,
+   "experts": 0,
    "mac_row_minutes": 1,
    "why": [
     "pipeline"
@@ -9946,6 +9981,7 @@
    "base": "Qwen/Qwen3.5-4B",
    "released": "2026-02-27",
    "params_b": 4.66,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -10420,6 +10456,7 @@
    "base": "google/gemma-4-E2B-it",
    "released": "2026-03-02",
    "params_b": 5.12,
+   "experts": 0,
    "why": [
     "aa-phone",
     "weekly-v1"
@@ -10781,6 +10818,7 @@
    "base": "allenai/Olmo-3-7B-Think",
    "released": "2025-11-18",
    "params_b": 7,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -11040,6 +11078,7 @@
    "base": "tiiuae/Falcon-H1R-7B",
    "released": "2025-10-29",
    "params_b": 7,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -11252,6 +11291,7 @@
    "base": "inclusionAI/Ling-3.0-tiny-int4",
    "released": "2026-08-10",
    "params_b": 7.9,
+   "experts": 128,
    "why": [
     "aa-phone"
    ],
@@ -11324,6 +11364,7 @@
    "base": "google/gemma-4-E4B-it",
    "released": "2026-03-02",
    "params_b": 8.0,
+   "experts": 0,
    "why": [
     "aa-phone",
     "weekly-v1"
@@ -11638,6 +11679,7 @@
    "base": "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB",
    "released": "2026-10-05",
    "params_b": 8,
+   "experts": null,
    "why": [
     "aa-phone"
    ],
@@ -11715,6 +11757,7 @@
    "base_revision": "45cdd367821cb229f1484dfa665954f738f710dc",
    "released": "2026-10-05",
    "params_b": 8.0,
+   "experts": 0,
    "why": [
     "aa-desktop",
     "aa-phone"
@@ -11877,6 +11920,7 @@
    "base": "LiquidAI/LFM2.5-8B-A1B",
    "released": "2026-05-28",
    "params_b": 8.3,
+   "experts": 32,
    "why": [
     "aa-phone"
    ],
@@ -12293,6 +12337,7 @@
    },
    "name": "Granite 4.2 8B",
    "params_b": 8.79,
+   "experts": 0,
    "released": "2026-08-07",
    "sets": {
     "w4": {
@@ -12374,6 +12419,7 @@
    "base": "nvidia/NVIDIA-Nemotron-Nano-9B-v2",
    "released": "2025-08-12",
    "params_b": 8.89,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -12571,6 +12617,7 @@
    "base": "mistralai/Ministral-3-8B-Instruct-2512",
    "released": "2025-10-31",
    "params_b": 8.92,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -13030,6 +13077,7 @@
    },
    "name": "K2 Horizon 7B",
    "params_b": 9.0,
+   "experts": 0,
    "released": "2026-09-01",
    "sets": {
     "w4": {
@@ -13123,6 +13171,7 @@
    "base": "XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B",
    "released": "2026-09-21",
    "params_b": 9.41,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -13257,6 +13306,7 @@
    "base": "ornith-ai/Ornith-1.5-9B",
    "released": "2026-08-18",
    "params_b": 9.65,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -13575,6 +13625,7 @@
    "base": "Qwen/Qwen3.5-9B",
    "released": "2026-02-27",
    "params_b": 9.65,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -13993,6 +14044,7 @@
    "base": "google/gemma-4-12B-it",
    "released": "2026-05-23",
    "params_b": 11.96,
+   "experts": 0,
    "why": [
     "aa-phone"
    ],
@@ -14277,6 +14329,7 @@
    "base": "openbmb/MiniCPM5-15B-A2.5B",
    "released": "2026-11-18",
    "params_b": 15.0,
+   "experts": 160,
    "why": [
     "pipeline"
    ],
@@ -14436,6 +14489,7 @@
    "base": "google/gemma-4-26B-A4B-it",
    "released": "2026-03-11",
    "params_b": 25.81,
+   "experts": 128,
    "why": [
     "aa-desktop",
     "core"
@@ -14731,6 +14785,7 @@
    "base": "thinkingmachines/Inkling-2-Mini",
    "released": "2026-11-17",
    "params_b": 26.39,
+   "experts": 128,
    "why": [
     "aa-desktop"
    ],
@@ -14978,6 +15033,7 @@
    "base": "Qwen/Qwen3.6-27B",
    "released": "2026-04-21",
    "params_b": 27.78,
+   "experts": 0,
    "why": [
     "aa-desktop"
    ],
@@ -15223,6 +15279,7 @@
    "base": "Qwen/Qwen3.8-27B",
    "released": "2026-08-05",
    "params_b": 27.78,
+   "experts": 0,
    "mac_row_minutes": 9,
    "why": [
     "aa-desktop",
@@ -15576,6 +15633,7 @@
    "base": "meta-models/Muse-Glimmer-1.5-30B",
    "released": "2026-12-10",
    "params_b": 29.78,
+   "experts": 0,
    "why": [
     "aa-desktop"
    ],
@@ -15815,6 +15873,7 @@
    "base": "zai-org/GLM-4.7-Flash",
    "released": "2026-01-19",
    "params_b": 31.2,
+   "experts": 64,
    "why": [
     "aa-phone"
    ],
@@ -16029,6 +16088,7 @@
    "base": "google/gemma-4-31B-it",
    "released": "2026-03-11",
    "params_b": 31.27,
+   "experts": 0,
    "why": [
     "aa-desktop",
     "aa-phone"
@@ -16284,6 +16344,7 @@
    "base": "Qwen/Qwen3.6-35B-A3B",
    "released": "2026-04-15",
    "params_b": 36,
+   "experts": 256,
    "why": [
     "aa-desktop"
    ],

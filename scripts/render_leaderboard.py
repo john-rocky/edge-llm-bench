@@ -657,8 +657,50 @@ def bits_apart(a, b):
     return None if apart and all(d.endswith(" mixed vs mixed") for d in apart) else apart
 
 
+_EXPERTS_NAME = re.compile(r"[-_]a\d+(\.\d+)?b(?![a-z0-9])|moe|inkling-2-mini", re.I)
+
+
+@functools.cache
+def _listed_experts():
+    """The number of experts that models/tracked-models.json has of its models (0 = none), by (repository, file) and by repository, in small letters.
+    A repository with files of several models has a number only where they agree."""
+    files, repositories = {}, collections.defaultdict(set)
+    for m in _tracked_models():
+        for f in m["files"]:
+            files[f["repo"].lower(), os.path.basename(f["file"]).lower()] = m.get("experts")
+        for repo in (m["base"], *m.get("litert_repos", ()), *m.get("mlx_repos", ()), *m.get("same_weights", ()), *(f["repo"] for f in m["files"])):
+            repositories[repo.lower()].add(m.get("experts"))
+    return files, {repo: counts.pop() for repo, counts in repositories.items() if len(counts) == 1}
+
+
+def mixture_of_experts(ref, experts=None):
+    """Is this model a mixture of experts? `ref`: its repository and its file, "owner/repository/file", or either alone; a comparison puts the model's
+    own repository in front. The model list answers for the models in it, by their config.json. For another one `experts` does, the number that
+    its own config has (experts_in_cache), and where nobody knows that the name does."""
+    files, repositories = _listed_experts()
+    parts = ref.lower().split("/")
+    repos = ["/".join(pair) for pair in zip(parts, parts[1:])]
+    known = [files.get((repo, parts[-1])) for repo in repos] + [repositories.get(repo) for repo in repos] + [experts]
+    count = next((x for x in known if x is not None), None)
+    return bool(_EXPERTS_NAME.search(ref)) if count is None else count > 1
+
+
+def experts_in_cache(*places):
+    """The number of experts by the config.json of one of these: a repository in this computer's Hub cache, or a model's own folder. None = no such file."""
+    for place in places:
+        folder = [place] if os.path.isabs(place) else sorted(glob.glob(os.path.join(glob.escape(measured_files.repo_dir(place)), "snapshots", "*")), key=os.path.getmtime, reverse=True)
+        for path in (os.path.join(x, "config.json") for x in folder):
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    count = model_bits.expert_count(json.load(fh))
+            except (OSError, ValueError, AttributeError):
+                continue
+            if count is not None:
+                return count
+    return None
+
+
 # A step of a mixture of experts reads a few of its experts and all the rest: a small share of wider weights is then a large share of a step
-_EXPERTS = re.compile(r"[-_]a\d+(\.\d+)?b(?![a-z0-9])|moe|inkling-2-mini", re.I)
 EXPERTS_WIDTH = 0.999
 
 
@@ -667,7 +709,7 @@ def _step_bits(entry):
     mixture of experts with weights of more than one width."""
     groups = entry["groups"]
     read = [groups["body"], groups.get("head") or groups["embedding"]]
-    if _EXPERTS.search(entry["read_from"]) and max(groups["body"]["widths"].values()) < EXPERTS_WIDTH:
+    if mixture_of_experts(entry["read_from"], entry.get("experts")) and max(groups["body"]["widths"].values()) < EXPERTS_WIDTH:
         return None
     return sum(g["weights"] * g["bpw"] for g in read) / sum(g["weights"] for g in read)
 
@@ -2178,8 +2220,13 @@ def reads_text(row):
     return text_prompt(row) or any(TEXT_PROMPT in stamp for stamp in row.get("stamps", ()))
 
 
+def _has_experts(row):
+    here = READ_HERE.get(row.get("model_sha256") or "")
+    return mixture_of_experts(here["read_from"], here.get("experts")) if here else mixture_of_experts("/".join(file_of(row)))
+
+
 def expert_text_prompt(row):
-    return reads_text(row) and bool(_EXPERTS.search("/".join(file_of(row))))
+    return reads_text(row) and _has_experts(row)
 
 
 def one_token_prompt(task, arm, a, metric):
@@ -2190,7 +2237,7 @@ def one_token_prompt(task, arm, a, metric):
         return ""
     if reads_text(a):
         return ""
-    return ONE_TOKEN_PROMPT if _EXPERTS.search("/".join(file_of(a))) else ""
+    return ONE_TOKEN_PROMPT if _has_experts(a) else ""
 
 
 # The rows with more threads than cores that were run again with as many threads as cores, in turns with the old way: how the file's name begins, the tasks

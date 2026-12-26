@@ -269,6 +269,21 @@ def read_licence(base: str, today: str, info: dict | None = None) -> dict:
     return {**out, "note": "not a standard Apache-2.0 or MIT text: a person reads it first"}
 
 
+def read_experts(base: str, info: dict) -> int | None:
+    """The number of experts by the config.json of the model's own repo, 0 for a model without. None = not known: the repo has no such file, or asks for a login."""
+    if "config.json" not in [s["rfilename"] for s in info.get("siblings", ())]:
+        return None
+    try:
+        with model_bits.open_hub(f"{model_bits.HUB}/{base}/resolve/{info['sha']}/config.json") as r:
+            return model_bits.expert_count(json.loads(r.read()))
+    except urllib.error.HTTPError as e:
+        if e.code not in (401, 403):
+            raise
+    except (ValueError, AttributeError):    # no JSON object
+        pass
+    return None
+
+
 def not_judged(r: dict) -> dict[str, str]:
     """What stands beside a record's result when a file made for a GPU by its name was asked on a CPU and could not be used by its answers there."""
     if r.get("runtime") != "litert-lm" or r.get("backend") != "cpu" or gpu_form(str(r.get("ref")).rsplit("/", 1)[-1]) is None or answer_check.usable(r):
@@ -343,7 +358,8 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
         exclude=frozenset(), known: dict | None = None, mlx_repos=(), runtimes=model_files.RUNTIMES + model_files.EXTRA_RUNTIMES, own_run=False) -> dict:
     """`litert_repos`: the LiteRT-LM repos that hold this model under another name; None keeps the ones listed before
     (the add command), a list replaces them (intake, which knows what is published now). `runtimes`: whose files are read.
-    `own_run`: discovery for ./bench compare alone, never saved to the list."""
+    `own_run`: discovery for ./bench compare alone, never saved to the list; the number of experts
+    then comes from this computer's Hub cache."""
     save_bits = known is None
     if known is None:
         known = json.loads(model_files.BITS_FILE.read_text()) if model_files.BITS_FILE.exists() else {}
@@ -366,18 +382,22 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     if save_bits:
         write_if_changed(model_files.BITS_FILE, json.dumps(dict(sorted(known.items())), indent=1) + "\n")
     now = read_licence(base, today, hub_info)
+    if own_run:
+        from render_leaderboard import experts_in_cache
+    experts = experts_in_cache(base) if own_run else read_experts(base, hub_info)
     if entry is None:
         taken = {m["id"] for m in d["models"]}
         own = base.split("/")[1].lower()
         entry = {"id": own if own not in taken else base.lower().replace("/", "--"), "name": name or base.split("/")[1], "base": base,
                  "base_revision": hub_info["sha"], "released": hub_info["createdAt"][:10],
-                 "params_b": round(params_now / 1e9, 2) if params_now else None,
+                 "params_b": round(params_now / 1e9, 2) if params_now else None, "experts": experts,
                  "why": [], "added": today, "licence": {**now, "history": d.get("licence_readings", {}).get(base.lower(), [])},
                  "thinking": None, "files": [],
                  "sets": {}, "skip": {}, "weekly_round": False}
         d["models"].append(entry)
     else:
         entry["base_revision"] = hub_info["sha"]
+        entry["experts"] = entry.get("experts") if experts is None else experts
     if any(now[k] != entry["licence"].get(k) for k in ("texts", "file", "tag")) or entry["licence"].get("history") \
             and not (entry["licence"].get("read") or entry["licence"].get("declared")):
         # another text: what was read before does not cover it; a reading of these very texts does
@@ -1110,16 +1130,17 @@ def left_out(f: dict, task: str) -> list[str]:
 TEXT_FOR_ALL = False
 
 
-def native_prompt(runtime, task, ref):
-    """Use exactly the file-name rule that marks a filled prompt on the leaderboard."""
-    from render_leaderboard import _EXPERTS
-    return ["native-prompt=text"] if runtime == "litert-lm" and task.startswith("native-benchmark-") and (TEXT_FOR_ALL or _EXPERTS.search(ref)) else []
+def native_prompt(runtime, task, ref, experts=None):
+    """Use exactly the rule that marks a filled prompt on the leaderboard. `experts`: what the model's entry says, for one that is not written yet."""
+    from render_leaderboard import mixture_of_experts
+    return ["native-prompt=text"] if runtime == "litert-lm" and task.startswith("native-benchmark-") and (
+        TEXT_FOR_ALL or (mixture_of_experts(ref) if experts is None else experts > 1)) else []
 
 
 def without_text(folder: Path) -> list[str]:
     """The rows of all lists in a folder that ask LiteRT-LM's fixed-length benchmark of a mixture of experts for the repeated token. A list that
     times both prompts (forms=two-prompts) is meant to."""
-    from render_leaderboard import _EXPERTS
+    from render_leaderboard import mixture_of_experts
     found = []
     for path in sorted(folder.rglob("*.cells")):
         for number, line in enumerate(path.read_text().splitlines(), 1):
@@ -1127,7 +1148,7 @@ def without_text(folder: Path) -> list[str]:
             if len(words) < 4 or words[1] != "litert-lm" or not words[3].startswith("native-benchmark-"):
                 continue
             file = next((w[5:] for w in words[4:] if w.startswith("file=")), "")
-            if _EXPERTS.search(f"{words[2]}/{file}") and not {"native-prompt=text", "forms=two-prompts"} & set(words):
+            if mixture_of_experts(f"{words[2]}/{file}".rstrip("/")) and not {"native-prompt=text", "forms=two-prompts"} & set(words):
                 found.append(f"{path.relative_to(folder.parent)}:{number}: a mixture of experts reads one repeated token here: add native-prompt=text")
     return found
 
@@ -1261,7 +1282,7 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
                     model = f["repo"] if platform == "android" and r != "executorch" else catalog_id(f, compiled)
                     if short := left_out(f, task):      # pin_bump.py moves no excluded row: it names no build
                         o = [x for x in o if not x.startswith("engine-build=")]
-                    lines.append(" ".join([platform, r, model, task, *o, *short, *native_prompt(r, task, ref_of(f))]))
+                    lines.append(" ".join([platform, r, model, task, *o, *short, *native_prompt(r, task, ref_of(f), m.get("experts"))]))
                     used.append(f)
                     if task in TASKS[platform]:
                         text_refs.add(ref_of(f))
@@ -1281,7 +1302,7 @@ def first_lines(m: dict, refs: list[str]) -> list[str]:
         return []
     rest = ["cooldown=60"] if (m["params_b"] or 0) >= 3 else []
     return ["", f"# --- {m['name']}: a LiteRT-LM file for a Mac's GPU, until it has its first speed ---",
-            *(" ".join(["mac", "litert-lm", follow_id(ref), task, "runs=4", *rest, "context-tokens=2048", *native_prompt("litert-lm", task, ref)]) for task in TASKS["mac"] for ref in refs)]
+            *(" ".join(["mac", "litert-lm", follow_id(ref), task, "runs=4", *rest, "context-tokens=2048", *native_prompt("litert-lm", task, ref, m.get("experts"))]) for task in TASKS["mac"] for ref in refs)]
 
 
 def beside_rows(d: dict, whole: dict, m: dict, older: dict[str, dict], lines: list[str]) -> list[str]:
@@ -1401,10 +1422,10 @@ def follow_rows(m: dict, platform: str, taken: frozenset = frozenset(), devices:
                 off = sorted(k for k, x in (devices or {}).items() if x["platform"] == "android" and size.get(ref, 0) > x["max_file_bytes"]
                              and not validate_cells.let_through(named, k, "litert-lm", "gpu", ref, size.get(ref, 0)))
                 lines.append(" ".join(["android", "litert-lm", repo, task, "backend=gpu", f"engine-build={gpu_build()}",
-                                       *rest, f"file={file}", "context-tokens=2048", *native_prompt("litert-lm", task, ref),
+                                       *rest, f"file={file}", "context-tokens=2048", *native_prompt("litert-lm", task, ref, m.get("experts")),
                                        *([f"exclude-on={','.join(off)}:file-over-this-device-limit-models-tracked-models-json"] if off else [])]))
             else:
-                lines.append(" ".join([platform, "litert-lm", follow_id(ref), task, "runs=4", *rest, "context-tokens=2048", *native_prompt("litert-lm", task, ref)]))
+                lines.append(" ".join([platform, "litert-lm", follow_id(ref), task, "runs=4", *rest, "context-tokens=2048", *native_prompt("litert-lm", task, ref, m.get("experts"))]))
     return lines
 
 
@@ -1897,10 +1918,10 @@ def llama_gpu_build() -> str:
 
 
 def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base: str, full: bool, older: dict | None = None,
-              no_gpu: str = "") -> list[str]:
+              no_gpu: str = "", experts: int | None = None) -> list[str]:
     """The rows of one job, in the order the device starts them. A runtime without a file has an excluded row that says why, and so has
     LiteRT-LM on the GPU (`no_gpu`) when its files run on the CPU alone.
-    `older` {ref of a file: the one it is about to replace}: that one's forced row follows the newer one's."""
+    `older` {ref of a file: the one it is about to replace}: that one's forced row follows the newer one's. `experts`: as in the model's entry."""
     compiled = compiled_ids()
     last = ["context-tokens=2048", *([f"turns={label}"] if where != "mac" else [])]
 
@@ -1919,7 +1940,7 @@ def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base:
                  *(["regime=warm"] if runtime == "litert-lm" and task != WEEK_TEXT else []), f"file={f['file']}", *o]
         elif backend == "cpu":
             o.insert(0, "backend=cpu")
-        return " ".join([where, runtime, f["repo"] if where == "android" else catalog_id(f, compiled), task, *o, *last, *left_out(f, task), *native_prompt(runtime, task, ref_of(f))])
+        return " ".join([where, runtime, f["repo"] if where == "android" else catalog_id(f, compiled), task, *o, *last, *left_out(f, task), *native_prompt(runtime, task, ref_of(f), experts)])
 
     order, out = list(arms), []
     if where == "android":
@@ -2028,7 +2049,7 @@ def second_job(d: dict, m: dict, label: str) -> dict | None:
     two = [files[ref] for ref in week_plan(m).get("pair", ())]
     two = two if ready(two) else []
     second, newer, rows = label[:WEEK_LABEL - len(WEEK_OWN)].rstrip("-.") + WEEK_OWN, f" file={own['litert-lm', 'gpu']['file']} ", []
-    for row in week_rows("android", second, own, {}, m["base"], False):
+    for row in week_rows("android", second, own, {}, m["base"], False, experts=m.get("experts")):
         rows += [f"{row.replace(newer, ' file=' + f['file'] + ' ')} pair={label}-files" for f in two] \
             if two and newer in row and " backend=gpu " in row else [row]
     return {"label": second, "note": week_plan(m)["own"]["note"], "rows": rows, "files": named([*own.values(), *two])}
@@ -2063,7 +2084,7 @@ def week(where: str, d: dict | None = None) -> dict:
             note = ('ExecuTorch, only with "executorch": true in the settings: made for this bench from the model\'s own weights, '
                     f"https://huggingface.co/{made['repo']}")
         rows = functools.partial(week_rows, where, label, arms, missing, m["base"], bool(week_plan(m).get("all_tasks")),
-                                 no_gpu=no_gpu_row(m, s, where) if s else "")
+                                 no_gpu=no_gpu_row(m, s, where) if s else "", experts=m.get("experts"))
         said = [x.removeprefix("#   ") for x in processor_notes(m, s, list(arms.values()))] if s else []
         note = "; ".join(filter(None, [note, *said])) or None
         older = {ref: newer_files.aside(old, ref) for ref, old in older.items() if any(ref_of(f) == ref for f in arms.values())}
@@ -2564,6 +2585,8 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
     if known is None:
         known = json.loads(model_files.BITS_FILE.read_text())
     errors += [f"{i}: listed twice" for i in twice(m["id"] for m in d["models"])]
+    errors += [f"{m['id']}: experts is {m['experts']!r}, not a number from 0 or null" for m in d["models"]
+               if m.get("experts") is not None and not (type(m["experts"]) is int and m["experts"] >= 0)]
     errors += [f"{b}: two models of one base" for b in twice(m["base"].lower() for m in d["models"])]
     errors += [f"make_skip {k}: needs the reason as text" for k, v in d.get("make_skip", {}).items()
                if not isinstance(v, str) or not v.strip()]
@@ -2896,6 +2919,8 @@ def main() -> int:
     if a.cmd == "check":
         errors = check(d)
         print("\n".join(errors) or f"OK: {len(d['models'])} models")
+        if unknown := [m["id"] for m in d["models"] if m.get("experts") is None]:
+            print(f"Number of experts not known, so the name says whether it is a mixture of experts: {', '.join(unknown)}")
         return bool(errors)
     if a.cmd == "backfill-fetched":
         try:
