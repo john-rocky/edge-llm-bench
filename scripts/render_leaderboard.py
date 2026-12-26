@@ -1101,13 +1101,16 @@ def file_colours(plat, task, front, others, metrics, number, colours, since=""):
                         faster[k], best = (index, point), direction * other
             if not faster:
                 continue
+            def by_runtime(marks):      # one build of a runtime carries its colour (colour_forms): which one of them is no change
+                names = {k: runtime_name(front[k]["arm"]) for k in keys}
+                return {name: next((marks[k] for k in keys if names[k] == name and marks.get(k)), None) for name in names.values()}
             original = colours(metric, {}).marks
             before = {k: original[k] for k in keys if k in original}
             changed = []
             for size in range(1, len(faster) + 1):
                 for swap in itertools.combinations(faster, size):
                     after = colours(metric, {k: faster[k] for k in swap}).marks
-                    if any(before.get(k) != after.get(k) for k in keys) and not any(set(smaller).issubset(swap) for smaller in changed):
+                    if by_runtime(before) != by_runtime(after) and not any(set(smaller).issubset(swap) for smaller in changed):
                         changed.append(swap)
             if changed:
                 out.setdefault(metric, {})[processor] = FileColours(faster, changed, before)

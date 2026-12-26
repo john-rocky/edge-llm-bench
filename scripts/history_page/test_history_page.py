@@ -8808,6 +8808,22 @@ class HistoryPage(unittest.TestCase):
         for got in (standings.marks(row, metric, two), standings.marks(without, metric), standings.marks(read, metric, two), standings.marks(standings.now(read), metric, two)):
             self.assertEqual((got.marks, got.files), ({"llama.cpp": "best", "ExecuTorch": "worst"}, None))
 
+    def test_a_file_that_moves_the_colour_to_another_build_of_the_runtime_takes_none_away(self):
+        """MLX's two packages are one runtime in the colours. With another file its other package is the faster one and carries the green: MLX is the fastest
+        either way. A file that takes the green from MLX takes the colours away."""
+        judge = standings.judge
+        front = {rt: {"arm": arm, "a": {}, "decode_tps": 1, "prefill_tps": v} for rt, arm, v in (
+            ("MLX (Python package)", "mlx-lm", 103), ("MLX (Swift package)", "mlx-swift", 100), ("LiteRT-LM", "litert-lm", 80))}
+        point = dict(front["MLX (Swift package)"], prefill_tps=104)
+        others = {"MLX (Swift package)": [(point, [point])]}
+        for after, want in (({"MLX (Swift package)": "best", "LiteRT-LM": "worst"}, {}), ({"LiteRT-LM": "best"}, {"prefill_tps"})):
+            def colours(metric, swaps):
+                return judge.RowMarks(after if swaps else {"MLX (Python package)": "best", "LiteRT-LM": "worst"}, (), {}, None, {}, None)
+            with self.subTest(after=after), unittest.mock.patch.object(judge, "one_set", side_effect=lambda plat, task, line, since: unittest.mock.Mock(
+                    points={k: found[0] for k, found in line.items()})), unittest.mock.patch.object(judge, "_wrong_itself", return_value=False):
+                found = judge.file_colours("mac", "long-context-1024-gen256", front, others, ("prefill_tps",), lambda p, m: p[m], colours)
+                self.assertEqual(set(found), set(want))
+
     def test_a_row_without_colours_for_its_files_gives_no_second_reason(self):
         """The note about the files says why no colour stands. That one of them would also fall for another reason is said only where the files leave them."""
         lost = ("MLX, prompt speed: no green, because LiteRT-LM could be at 96 tok/s (clock estimate). Time the first word.", "the same with its records")
