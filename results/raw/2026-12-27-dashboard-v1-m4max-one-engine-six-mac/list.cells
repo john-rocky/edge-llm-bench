@@ -1,0 +1,19 @@
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int8_v0200 native-benchmark-1024x256 runs=4 cooldown=30 context-tokens=2048 turns=lfm25-230m
+mac llama.cpp LiquidAI/LFM2.5-230M-GGUF/LFM2.5-230M-Q8_0 native-benchmark-1024x256 runs=4 cooldown=30 context-tokens=2048 turns=lfm25-230m
+mac mlx-swift LiquidAI/LFM2.5-230M-MLX-8bit native-benchmark-1024x256 runs=4 cooldown=30 context-tokens=2048 turns=lfm25-230m
+mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200 native-benchmark-1024x256 runs=4 cooldown=30 context-tokens=2048 turns=lfm25-350m
+mac llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 native-benchmark-1024x256 runs=4 cooldown=30 context-tokens=2048 turns=lfm25-350m
+mac mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit native-benchmark-1024x256 runs=4 cooldown=30 context-tokens=2048 turns=lfm25-350m
+mac litert-lm litert-community/LFM2-700M/LFM2-700M_int8_v0200 native-benchmark-1024x256 runs=4 cooldown=30 context-tokens=2048 turns=lfm2-700m
+mac llama.cpp LiquidAI/LFM2-700M-GGUF/LFM2-700M-Q8_0 native-benchmark-1024x256 runs=4 cooldown=30 context-tokens=2048 turns=lfm2-700m
+mac mlx-swift mlx-community/LFM2-700M-8bit native-benchmark-1024x256 runs=4 cooldown=30 context-tokens=2048 turns=lfm2-700m
+mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200 native-benchmark-1024x256 runs=4 cooldown=30 context-tokens=2048 turns=lfm25-1.2b
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=30 context-tokens=2048 turns=lfm25-1.2b
+mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=30 context-tokens=2048 turns=lfm25-1.2b
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=qwen35-9b
+mac llama.cpp unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=qwen35-9b
+mac mlx-swift mlx-community/Qwen3.5-9B-MLX-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=qwen35-9b
+mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=ornith-9b
+mac llama.cpp ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=ornith-9b
+mac mlx-swift ornith-ai/Ornith-1.5-9B-MLX-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=ornith-9b

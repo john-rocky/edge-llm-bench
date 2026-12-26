@@ -1,0 +1,11 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-27 01:05:56
+cells: list.cells
+turns: lfm25-230m rows=3 launches-per-row=2 gate=off
+turns: lfm25-350m rows=3 launches-per-row=2 gate=off
+turns: lfm2-700m rows=3 launches-per-row=2 gate=off
+turns: lfm25-1.2b rows=3 launches-per-row=2 gate=off
+turns: qwen35-9b rows=3 launches-per-row=2 gate=off
+turns: ornith-9b rows=3 launches-per-row=2 gate=off
