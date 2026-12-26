@@ -85,7 +85,7 @@ def size(f):
     return stage_mac.prefetch_models.offline_sizes()[0].get((f["repo"], f["file"]), 700_000_000 if "0.6b" in f["model_id"] else 1_800_000_000)
 
 
-def plan(paths, models, root, run):
+def plan(paths, models, root, run, skipped=None):
     """Resolve the same pins as stage_mac. No Hub access, including on a cache miss."""
     os.environ.update(BENCH_EXTRA_CATALOG=str(CATALOG), HF_HUB_CACHE=str(root / "hub"),
                       BENCH_MODELS_DIR=str(root / "models"), BENCH_COREAI_MODELS_DIR=str(root / "core-ai"))
@@ -130,6 +130,9 @@ def plan(paths, models, root, run):
                 if repairs[env]:
                     print(f"{description} needs a package. {repairs[env]}")
             if run and repairs[env]:
+                if skipped is not None:
+                    reason = repairs[env].replace(str(Path.home()), "~")
+                    skipped.setdefault(label, []).append({"row": row, "reason": reason})
                 continue
             deficit = fetch + sum(pending.values()) + need + 25_200_000_000 - free
             if need and key not in pending and deficit > 0:
@@ -198,7 +201,8 @@ def matrix(cells, raw, campaign, log):
 
 def run(paths, args, device):
     root = Path.home() / ".cache/edge-llm-bench/new-mac"
-    available = plan(paths, args.models, root, not args.plan)
+    skipped = {}
+    available = plan(paths, args.models, root, not args.plan, skipped)
     if args.plan:
         return []
     if not device:
@@ -207,10 +211,10 @@ def run(paths, args, device):
     raw = ROOT / "results/raw" if args.publish else root / "raw"
     if args.publish and device not in compare.render_leaderboard._shown_devices().values():
         raise ValueError("This Mac has no public rows. Run ./bench forms without --publish.")
-    ready, done = {}, {}
-    for label, items in available.items():
+    ready, done, omissions = {}, {}, {}
+    for label in dict.fromkeys([*available, *skipped]):
         rows = []
-        for row, f in items:
+        for row, f in available.get(label, ()):
             key = f["repo"], f["revision"], f["file"]
             if key not in done:
                 try:
@@ -222,10 +226,13 @@ def run(paths, args, device):
                     done[key] = False
             if done[key]:
                 rows.append(row)
-        if len(rows) >= 2:
+        if len(rows) >= 2 or label in skipped:
             # Keep both tasks of an extra comparison in one campaign for the text check.
             campaign_label = label.rsplit("-", 1)[0] if REST_TURNS.search(label) else label
-            ready.setdefault(campaign_label, []).extend(rows)
+            if label in skipped:
+                omissions.setdefault(campaign_label, []).extend(skipped[label])
+            if len(rows) >= 2:
+                ready.setdefault(campaign_label, []).extend(rows)
     folders = []
     for label, rows in ready.items():
         text = "\n".join(rows) + "\n"
@@ -244,6 +251,12 @@ def run(paths, args, device):
         if not folder.is_dir():
             print(f"No records for {label}. See {log}.")
             continue
+        skipped_file = folder / "forms-skipped.json"
+        if label in omissions:
+            with atomic_write(skipped_file, encoding="utf-8") as out:
+                out.write(json.dumps(omissions[label], indent=2) + "\n")
+        else:
+            skipped_file.unlink(missing_ok=True)
         for name in ("FAILURES.txt", "SKIPPED.txt"):
             if (folder / name).is_file():
                 print((folder / name).read_text().strip())

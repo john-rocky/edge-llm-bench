@@ -203,6 +203,7 @@ class Trial(NamedTuple):
     files: list
     ended: str = ""
     usual: int = 1
+    partial: bool = False
 
     def winner(self):
         if self.verdict == "same":
@@ -343,7 +344,15 @@ def read(folders):
             skipped.add(f"{folder} – no such folder")
             continue
         source = str(folder.relative_to(ROOT) if folder.is_relative_to(ROOT) else folder)
+        omissions = folder / "forms-skipped.json"
+        partial = set()
+        if omissions.is_file():
+            for item in json.loads(omissions.read_text(encoding="utf-8")):
+                partial.add(item["row"].split()[3])
+                skipped.add(f"{item['row']} – missing package. {item['reason']}")
         for t in pairs(records(folder), table, source, scores, skipped):
+            if t.task in partial:
+                t = t._replace(partial=True)
             key = t.device, t.model, t.bits, t.task, t.form
             if key not in trials or trials[key].ended <= t.ended:
                 trials[key] = t
@@ -389,9 +398,12 @@ def lines(trials):
             facts = [f"{t.model} ({t.bits} bits, {t.task}) took {t.first:.3f} against {t.second:.3f} s" for t in faster]
         if not facts:
             facts = [f"{t.model} ({t.bits} bits, {t.task}) took {t.second:.3f} s against {t.first:.3f} s with {t.form}" for t in group]
+        found = " and ".join(facts) + "."
+        if any(t.partial for t in group):
+            found += " A form was left out because its package was missing."
         x.update(devices=device, status=status, times=times, against=f"{device}: {versions}" if times != "-" else "-",
                  proof="measured in turns", source="; ".join(sorted({t.source for t in group})),
-                 found=" and ".join(facts) + ".", checked_on=datetime.date.today().isoformat(), most="-", package="-")
+                 found=found, checked_on=datetime.date.today().isoformat(), most="-", package="-")
         if status == "not taken":
             x.update(name="-", joins="-")
         elif x["name"] == "-":
@@ -526,7 +538,8 @@ def show(trials, short=False):
         tied = f" (within {forms.LEAST:g}%)" if t.verdict == "same" else ""
         if short and t.verdict == "same":
             name, tied = "listed form", ""
-        grouped[who].append(f"{model + ' ' if short else ''}{bits} bits {task} – {name}{tied}")
+        partial = " (incomplete comparison)" if t.partial else ""
+        grouped[who].append(f"{model + ' ' if short else ''}{bits} bits {task} – {name}{tied}{partial}")
     for (device, place, runtime, model), names in list(grouped.items())[:8 if short else None]:
         title = {"mlx-swift": "MLX Swift", "mlx-lm": "MLX Python"}.get(runtime, board.runtime_name(runtime))
         if short and len(names) > 1:

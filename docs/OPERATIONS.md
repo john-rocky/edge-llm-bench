@@ -578,6 +578,9 @@ It checks the files, keeps 25 GB free and runs each group forwards and backwards
 That is two starts of each form, a first choice for a new Mac. A form that later
 replaces a line needs the three starts of rule 16.8 in
 [the fairness rules](../methodology/fairness-rules.md).
+The run records forms left out for missing packages when at least two forms
+remain, and otherwise it measures nothing and prints the reason. The table marks
+comparisons that ran with fewer forms.
 Repeat the command after a stop. For an existing set of runs, use
 `./bench forms --read FOLDER --publish`. Review any hand-written lines beside
 the measurements before adding `--replace`. Without `--publish` the choices

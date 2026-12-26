@@ -23,7 +23,7 @@ class Trials(unittest.TestCase):
         self.folder = self.home / "runs"
         self.folder.mkdir()
 
-    def trial(self, order="ABBA", speed=150, device="New Mac", bad=None, python=False, folder=None):
+    def trial(self, order="ABBA", speed=150, device="New Mac", bad=None, python=False, folder=None, task=forms.NATIVE):
         with ((folder or self.folder) / "runs.jsonl").open("w") as out:
             for n, side in enumerate(order):
                 version = "b13368"
@@ -33,7 +33,7 @@ class Trials(unittest.TestCase):
                     mid, file = "mlx-community/Qwen3-0.6B-4bit", ""
                     version = "0.33.0" if side == "B" else "0.32.5"
                 for i in range(4):
-                    row = dict(id=f"{n}-{i}", schemaVersion=1, task=forms.NATIVE, engineVersion=version,
+                    row = dict(id=f"{n}-{i}", schemaVersion=1, task=task, engineVersion=version,
                                runtime="mlx-lm" if python else "llama.cpp", timestamp=f"2026-12-23T10:00:{n:02}Z",
                                device=dict(modelIdentifier=device, systemName="macOS"),
                                model=dict(id=mid, primaryFile=file, quantization="Q4"),
@@ -107,6 +107,81 @@ class Trials(unittest.TestCase):
             disk.return_value.free = 10**12
             self.assertEqual(len(forms_mac.run(paths, args, "New Mac")), 1)
         matrix.assert_called_once()
+
+    def test_a_missing_package_is_kept_with_the_comparison(self):
+        import argparse
+
+        args = argparse.Namespace(models="q06", plan=False, publish=False)
+        group = next(g for g in forms_mac.groups(forms.LISTS, "q06") if g[1] == "q06-text")
+        missing = group[2][-1]
+        reason = "Install the ONNX package"
+
+        def run(cells, raw, campaign, log):
+            self.assertNotIn(missing, cells.read_text())
+            folder = raw / (campaign + "-mac")
+            folder.mkdir(parents=True)
+            self.trial(python=True, folder=folder, task=forms.TEXT)
+            return 0
+
+        with patch.object(forms_mac, "groups", return_value=[group]), \
+                patch.object(forms_mac.compare, "memory_bytes", return_value=64 * 2**30), \
+                patch.object(forms_mac, "package", side_effect=lambda row: reason if row == missing else ""), \
+                patch.object(forms_mac.stage_mac, "stage"), patch("builtins.print"), \
+                patch.object(forms_mac.stage_mac.run_mac_matrix, "screen_campaign"), \
+                patch.object(forms_mac, "matrix", side_effect=run):
+            folder, = forms_mac.run(forms.LISTS, args, "New Mac")
+        record = folder / "forms-skipped.json"
+        self.assertTrue(record.is_file(), "the missing package was not recorded")
+        self.assertEqual(json.loads(record.read_text()), [{"row": missing, "reason": reason}])
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(forms.main(["--read", str(folder)]), 0)
+        self.assertIn(reason, errors.getvalue())
+        self.assertIn("incomplete comparison", out.getvalue())
+        self.assertIn("A form was left out because its package was missing.",
+                      Path(forms.forms.local_table()).read_text())
+
+    def test_a_single_form_is_not_measured(self):
+        import argparse
+
+        args = argparse.Namespace(models="q06", plan=False, publish=False)
+        model, label, rows = next(g for g in forms_mac.groups(forms.LISTS, "q06") if g[1] == "q06-text")
+        group = model, label, rows[:2]
+        reason = "Install the missing package"
+        with patch.object(forms_mac, "groups", return_value=[group]), \
+                patch.object(forms_mac.compare, "memory_bytes", return_value=64 * 2**30), \
+                patch.object(forms_mac, "package", side_effect=lambda row: reason if row == rows[1] else ""), \
+                patch.object(forms_mac.stage_mac, "stage"), patch.object(forms_mac, "matrix") as matrix, \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(forms_mac.run(forms.LISTS, args, "New Mac"), [])
+        matrix.assert_not_called()
+        self.assertIn(reason, out.getvalue())
+        self.assertIn("no other row is ready", out.getvalue())
+
+    def test_a_complete_comparison_clears_earlier_omissions(self):
+        import argparse
+
+        args = argparse.Namespace(models="", plan=False, publish=False)
+        f = dict(repo="a", revision="r", file="m", model_id="a/q")
+        available = {"q06": [("one", f), ("two", f)]}
+
+        def plan(paths, models, root, run, skipped):
+            skipped.update(omissions)
+            return available
+
+        def run(cells, raw, campaign, log):
+            (raw / (campaign + "-mac")).mkdir(parents=True, exist_ok=True)
+            return 0
+
+        omissions = {"q06": [{"row": "three", "reason": "missing package"}]}
+        with patch.object(forms_mac, "plan", side_effect=plan), patch.object(forms_mac.stage_mac, "stage"), \
+                patch.object(forms_mac.stage_mac.run_mac_matrix, "screen_campaign"), \
+                patch.object(forms_mac, "matrix", side_effect=run), patch("builtins.print"):
+            folder, = forms_mac.run(forms.LISTS, args, "New Mac")
+            skipped = folder / "forms-skipped.json"
+            self.assertTrue(skipped.is_file())
+            omissions.clear()
+            self.assertEqual(forms_mac.run(forms.LISTS, args, "New Mac"), [folder])
+        self.assertFalse(skipped.exists())
 
     def test_a_failed_group_does_not_stop_the_next(self):
         import argparse
