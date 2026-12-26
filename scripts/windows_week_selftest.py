@@ -1222,6 +1222,9 @@ $launch = [pscustomobject]@{ group = $null; seconds = $null }
         self.pins_path.write_text(json.dumps(self.pins))
         real = json.loads((ROOT / "ops/dashboard-v1/schedule.json").read_text())["devices"]["winpc"]
         self.schedule["devices"][KEY]["parts"] = real["parts"]
+        for part in real["parts"]:      # without the rows of a release beside the pinned one: its archives are not in this net
+            cells = self.repo / part["cells"]
+            cells.write_text("".join(row for row in cells.read_text(encoding="utf-8").splitlines(True) if " beside=" not in row), encoding="utf-8")
         self.write()
         nested = next(f for f in self.files["files"] if f["file"] == "Qwen3-1.7B-Q4_0-pure.gguf")
         name = nested["file"]
