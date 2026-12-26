@@ -2394,11 +2394,14 @@ def form_sides(row, rt, metric, reason):
 
 
 def reasons_block(row):
-    """Every reason why two numbers of this row have no order, for each speed once."""
+    """Every reason why two numbers of this row have no order, for each speed once, and the orders that need words beside them (S.order_with_words)."""
     out = []
     for rt in S.named(row)[1:]:
-        whys, targets = {}, {}
+        whys, targets, orders = {}, {}, {}
         for metric in S.SPEEDS:
+            if found := S.order_with_words(row, rt, metric):
+                orders.setdefault(found, []).append(METRIC[metric][0].lower())
+                continue
             reasons = S.no_order(row, rt, metric)
             why = why_no_order(reasons, row["against"], rt)
             for reason, _, _ in reasons:
@@ -2406,6 +2409,8 @@ def reasons_block(row):
                     targets[row["forms"][side]["id"]] = side
             if why:
                 whys.setdefault(why, []).append(METRIC[metric][0].lower())
+        for (ahead, behind, own, words), metrics in orders.items():
+            out.append(f"<p>{esc(ahead)} is ahead of {esc(behind)} in {listing(metrics)}{', ' * bool(own)}{own}: {linked(words)}.</p>")
         said = "; for ".join(f"{listing(metrics)}: {why}" for why, metrics in whys.items())
         if said:
             links = "".join(f' <a href="#tried-{esc(key)}" title="{esc(side)}">{TRIAL_LINK}</a>'

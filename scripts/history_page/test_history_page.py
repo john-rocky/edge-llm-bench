@@ -5614,6 +5614,21 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-30", [(*self.ours, wide), ("llama.cpp-gpu", "b13600", 88, 880, wide), ("executorch-vulkan", "v1.5.1", 50, 500)], run="0002")
         self.assertIn("(no clear difference to llama.cpp; ExecuTorch not ranked: the files are not known to have the same bits)", self.digest()[0])
 
+    def test_the_card_names_an_order_that_needs_words(self):
+        """The colours have no place for the words of such an order. The card of the row has, and does not say "no certain order" there."""
+        self.results.session("2026-12-23", [self.ours, (*self.theirs[:2], 50, 500)], run="0001")
+        state = "taken in unlike states (LiteRT-LM in one, llama.cpp in another); the lead is more than 1.5 times the largest effect of that difference"
+        with unittest.mock.patch.object(judge, "unlike_states", lambda *x: ("one", "another")), \
+                unittest.mock.patch.object(judge, "not_ranked", lambda *x, plain=False: ["not timed in the same state (one / another)"] if plain else []):
+            for kind, notes, own in ((judge.SAME_BITS, [state], ""), (judge.AS_PUBLISHED, ["the two model files are not alike", state], ", each with its own file")):
+                with unittest.mock.patch.object(judge, "order", lambda *x: (0, kind)), unittest.mock.patch.object(judge, "order_notes", lambda *x: notes):
+                    row = self.marks()[2]
+                    row["forms"] = {}
+                    self.assertEqual(page_module.reasons_block(row), f"<p>LiteRT-LM is ahead of llama.cpp in {page_module.listing(['decode', 'prompt speed'])}{own}: {'; '.join(notes)}.</p>")
+                    self.assertEqual(standings.stands(row, "llama.cpp", "decode_tps")[0], None)      # what colours and counts ask
+            with unittest.mock.patch.object(judge, "order", lambda *x: None):
+                self.assertRegex(page_module.reasons_block(row), "^<p>LiteRT-LM and llama.cpp have no certain order for decode and prompt speed: ")
+
     def test_the_second_context_size_is_folded(self):
         """The last context measured supplies both numbers. The faster, earlier context stays in the fold."""
         self.results.session("2026-12-23", [(arm, version, speed + (30 if size > 2048 else 0), 1000, {"contextTokens": size}) for size in (8192, 2048)

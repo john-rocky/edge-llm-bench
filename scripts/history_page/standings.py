@@ -554,12 +554,15 @@ def order(one, other, metric):
     """-> ('ahead' / 'behind' / 'level' of `one` against `other`, []), or (None, reasons) where neither runtime may be called
     faster, or (None, []) when one of them has no number. A reason is (why, the words of one, the words of the other). An order
     of the judge's second kind (AS_PUBLISHED) says which number is better, each runtime with its own file, and nothing about the
-    runtimes: it colours and counts nothing, and its reason has HIGHER on the side of that number."""
+    runtimes: it colours and counts nothing, and its reason has HIGHER on the side of that number.
+    The judge has more orders than these (render_leaderboard.order): two numbers timed in unlike states, say, whose lead is beyond the line of that
+    difference. They need words beside them. The colours, the first tables, the digests and the counts of proven orders have no place for
+    words, so none of them has such an order. The card of a row has the place and says it (order_with_words)."""
     if not regression_value(one, metric) or not regression_value(other, metric):
         return None, []
     pair = one["platform"], one["task"], _asked(one), _asked(other), metric
     digits = decimals((one, other), metric)
-    better = judge.own_order(*pair, digits)       # this page has no place for the words that the other orders need beside them
+    better = judge.own_order(*pair, digits)
     if better and better[1] == judge.SAME_BITS:
         return ("ahead", "behind")[better[0]], []
     unalike = judge.unlike(*pair)      # these come with the words of each side, which not_ranked adds in brackets
@@ -603,6 +606,27 @@ def no_order(row, runtime, metric):
     """Why the reference's number and this runtime's have no order: [(why, the reference's words, the other's)]; [] =
     they have one, or there is nothing to compare."""
     return stands(row, runtime, metric)[1] if compared(row, row["cells"][runtime]) else []
+
+
+def _with_other_sets(line, point):
+    """A number in the form the judge reads, with the other sets of runs of its line: from one where both sides ran an order can come (render_leaderboard.read_from)."""
+    every = [r for p in line["every"] for r in p["rows"]]
+    return point["arm"], dict(point["a"], set_rows={}, other_sets=judge.other_sets(point["rows"], every, on_lab_phone(point["rows"][0])))
+
+
+def order_with_words(row, runtime, metric):
+    """The order of the reference's number and this runtime's that `order` leaves out because it needs words beside it: (the runtime ahead, the other, "" or
+    "each with its own file", the words). None = there is none."""
+    if not no_order(row, runtime, metric):
+        return None
+    points, names = settled(row), (row["against"], runtime)
+    one, other = (points[name] for name in names)
+    pair = one["platform"], one["task"], *(_with_other_sets(row["cells"][name], points[name]) for name in names), metric
+    found = judge.order(*pair, decimals((one, other), metric))
+    if not found or judge.own_order(*pair, decimals((one, other), metric)):
+        return None
+    words = judge.order_notes(*pair, names)
+    return (names[found[0]], names[1 - found[0]], "" if found[1] == judge.SAME_BITS else "each with its own file", "; ".join(words)) if words else None
 
 
 # ---------------------------------------------------------------- rows and tables

@@ -4,6 +4,7 @@ and then asks render_leaderboard which one is ahead. Here all four do that on th
 
   python3 scripts/test_same_answer.py"""
 import collections
+import contextlib
 import csv
 import datetime
 import itertools
@@ -20,11 +21,12 @@ sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), "histor
 import build_summary  # noqa: E402
 import compare  # noqa: E402
 import news  # noqa: E402
+import pair_orders  # noqa: E402
 import records  # noqa: E402
 import render_dashboard  # noqa: E402
 import render_leaderboard as board  # noqa: E402
 import standings  # noqa: E402
-from bench_common import left_out_records  # noqa: E402
+from bench_common import in_cells, left_out_records  # noqa: E402
 from validate_cells import stamped_release  # noqa: E402
 
 RAW = Path(board.ROOT, "results", "raw")
@@ -104,6 +106,53 @@ def page(results):
     return out
 
 
+def listed(rows):
+    """{(device, task, metric, the two numbers): the lines of scripts/pair_orders.py} of these rows of the summary."""
+    out, found = collections.defaultdict(list), [(c, runs) for c, runs in pair_orders.of_summary(rows) if runs]
+    numbers = pair_orders.with_sets([(c, a, runs) for c, runs in found if (a := board.cell_row(runs, board.on_lab_phone(runs[0])))], rows, ())
+    for line in pair_orders.pairs(numbers):
+        out[line["device"], line["task"], line["metric"], frozenset(_in_list(r) for r in line["rows"])].append(line)
+    return out
+
+
+def _in_list(r):
+    return r["arm"], r["model_id"], r["artifact_file"], str(r["context_tokens"] or ""), r["campaign"]
+
+
+def _on_page(point):
+    a = point["a"]
+    return point["arm"], a["model_id"], os.path.basename(a["model_file"] or ""), str(next(iter(a["contexts"]), "") or ""), os.path.basename(os.path.normpath(a["campaign"] or ""))
+
+
+# Two things that the page reads in another way than the list, so that the two may differ: it asks whether a reply at this length of text was checked, and the counted passes of
+# one launch on a computer are one run there, which is too few for an order beside a side that drew its tokens
+READ_OTHERWISE = ("no answer at this length", "the only answer is from ", "its answer", "after allowing for the extra time of the side that drew its tokens")
+
+
+def cards(results, lines):
+    """What the card of each row says of two runtimes beside what the list says: (how many pairs have an order in the list, how many of them the card names with words,
+    [the pairs where the two say the opposite])."""
+    orders, worded, apart = 0, 0, []
+    for (_, device, _, task), rows in news.compute(records.read(results))["tables"].items():
+        for row in (r for front in rows for r in (front, *front.get("fold", ()))):
+            points = standings.settled(row)
+            for rt, metric in itertools.product(standings.named(row)[1:], standings.SPEEDS):
+                two = {_on_page(points[name]): name for name in (row["against"], rt)}
+                found = lines.get((points[rt]["a"]["device"], task, metric, frozenset(two)), ())
+                if len(found) != 1 or found[0]["leads"] is None:
+                    continue
+                line, = found
+                reasons, words = standings.no_order(row, rt, metric), standings.order_with_words(row, rt, metric)
+                ahead = two[_in_list(line["rows"][line["leads"]])]
+                word = standings.stands(row, rt, metric)[0]
+                said = {"ahead": row["against"], "behind": rt}.get(word) or words and words[0] or next(
+                    (name for side, name in enumerate((row["against"], rt)) if any(x[1 + side] == standings.HIGHER for x in reasons)), None)
+                orders, worded = orders + 1, worded + bool(words)
+                if said != ahead and (said or reasons) and not any(why.startswith(READ_OTHERWISE) for why, *_ in reasons):
+                    apart.append(f"{device} | {row['model']} {row['label']} | {task} | {metric} | {row['against']} and {rt}: the list has {ahead} ahead, the card {said or [why for why, *_ in reasons]}")
+    return orders, worded, apart
+
+
 def report(directory):
     """bench compare on one set of runs, as compare.report_phone and compare.report_campaign read it."""
     out, rows, cells = {}, [], collections.defaultdict(list)
@@ -123,21 +172,29 @@ def report(directory):
     return out
 
 
+@contextlib.contextmanager
+def newest_sets():
+    """A results folder with the newest SETS sets of runs, and their rows of the summary."""
+    every = board.load("device-runs.csv")
+    board._first_steps()        # kept from here on: the ends of an estimated first token come from every run on record, as in the summary
+    newest = set(sorted({row["campaign"] for row in every if row["campaign"]}, key=os.path.basename)[-SETS:])
+    rows = [row for row in every if row["campaign"] in newest]
+    with tempfile.TemporaryDirectory(prefix="same-answer-") as tmp:
+        Path(tmp, "raw").mkdir()
+        for name in map(os.path.basename, newest):
+            Path(tmp, "raw", name).symlink_to(RAW / name, target_is_directory=True)
+        with open(Path(tmp, "device-runs.csv"), "w", encoding="utf-8", newline="") as fh:
+            out = csv.DictWriter(fh, list(rows[0]))
+            out.writeheader()
+            out.writerows(rows)
+        yield tmp, rows
+
+
 class OneAnswer(unittest.TestCase):
     @unittest.skipIf(left_out_records(board.ROOT), "this clone has no stored records")
     def test_the_newest_stored_runs(self):
-        every = board.load("device-runs.csv")
-        board._first_steps()        # kept from here on: the ends of an estimated first token come from every run on record, as in the summary
-        newest = set(sorted({row["campaign"] for row in every if row["campaign"]}, key=os.path.basename)[-SETS:])
-        rows = [row for row in every if row["campaign"] in newest]
-        with tempfile.TemporaryDirectory(prefix="same-answer-") as tmp:
-            Path(tmp, "raw").mkdir()
-            for name in map(os.path.basename, newest):
-                Path(tmp, "raw", name).symlink_to(RAW / name, target_is_directory=True)
-            with open(Path(tmp, "device-runs.csv"), "w", encoding="utf-8", newline="") as fh:
-                out = csv.DictWriter(fh, list(rows[0]))
-                out.writeheader()
-                out.writerows(rows)
+        with newest_sets() as (tmp, rows):
+            newest = {row["campaign"] for row in rows}
             load, root = board.load, board.ROOT
             with patch.object(board, "load", lambda name: rows if name == "device-runs.csv" else load(name)):
                 said = {"leaderboard": tables(board, board.generate)}
@@ -160,6 +217,15 @@ class OneAnswer(unittest.TestCase):
         self.assertEqual(apart, [], f"{len(apart)} pairs of numbers with two answers:\n" + "\n".join(apart[:8]))
         # each of the four has to take part, or the line above says nothing about it
         self.assertEqual({place for place in said if shared[place] >= 20}, set(said), dict(shared))
+
+    @unittest.skipIf(left_out_records(board.ROOT), "this clone has no stored records")
+    def test_the_card_of_a_row_never_denies_an_order_of_the_list(self):
+        """scripts/pair_orders.py gives an order with words beside it, and the card has the place for them: it does not say "no certain order" there."""
+        with newest_sets() as (tmp, rows):
+            orders, worded, apart = cards(tmp, listed(list(in_cells(rows))))
+        self.assertEqual(apart, [], f"{len(apart)} of {orders} orders of the list are denied by a card:\n" + "\n".join(apart))
+        self.assertGreater(orders, 50)
+        self.assertGreater(worded, 5)
 
     def test_a_number_has_one_name(self):
         """The leaderboard names a row beside the pinned one by its stamp, `bench page` by the file it ran: one number all the same."""
