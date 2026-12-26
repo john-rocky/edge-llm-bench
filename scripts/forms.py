@@ -165,9 +165,6 @@ def templates():
     for x in read_table(TABLE):
         if x["status"] == "kept" or "@" in x["id"]:
             continue
-        # The older negative test excludes both Gemma files. Use the file named in its trial.
-        if x["id"] == "mac-gpu-litert-lm-gemma-gpu" and x["shows"] == "model_id!~gemma-4-e":
-            x["shows"] = "model_id~gemma-4-e; model_file~it-gpu"
         if x["id"] == "mac-gpu-llama.cpp-ub2048" and x["shows"] == "-":
             x["shows"] = "engine_command~-ub 2048"
         table[x["id"]] = x
