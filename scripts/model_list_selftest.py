@@ -428,6 +428,8 @@ def extra_runtime_cases(d: dict, root: Path) -> None:
     m.pop("retired", None)
     d = {**d, "models": [m]}
     lit, gguf_file, mlx_file = [ml.pick(m, "w8", r) for r in mf.RUNTIMES]
+    m.pop("litert_repos", None)     # the small Hub below holds these three files: the list may name others of this model
+    m["files"] = [f for f in m["files"] if f["runtime"] != "litert-lm" or f["repo"] == lit["repo"]]
     known = json.loads(mf.BITS_FILE.read_text())
     shape = known[gguf_file["sha256"]]
     et = "mlboydaisuke/Qwen3-0.6B-ExecuTorch-w8"
