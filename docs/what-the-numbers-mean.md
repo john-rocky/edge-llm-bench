@@ -28,7 +28,8 @@ On a machine that this bench measures regularly, only a number of the newest rel
 older release waits under **Other files of these models** for a run with the newest one, and the model's entry says so.
 On any other machine it leads if its sum is at least 5 % smaller than the best sum of the newest release. Its number then has a ※,
 its version and its day, and no order.
-If none can lead, the previous number and its note stay in the table. On a Mac with a week of its own the place stays empty then, and says why.
+If none can lead, the previous number and its note stay in the table. On a Mac with a week of its own that holds for files with checked answers.
+Without such a number the place is empty, and says why.
 [Files described as tests](../models/public-files.tsv) appear only under **Other files of these models**.
 They have no order or colour.
 

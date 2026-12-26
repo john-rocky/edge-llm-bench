@@ -524,6 +524,35 @@ class MacFiles(MacSummary, unittest.TestCase):
         self.assertEqual([x["file"] for x in row["older"]], [c["file"]])
         self.assertEqual(front_files.beside_the_week({("mac", "Mac16,9", "GPU", ml.WEEK_TEXT): [row]}), (1, []))     # an empty place shows no other file
 
+    def test_the_week_keeps_a_number_that_may_not_lead_with_its_note(self):
+        first = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        c = next(f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != first)
+        rivals = [f for (r, _), f in ml.week_files(self.d, self.m, "mac")[1].items() if r != "llama.cpp"]
+        loops, bad = {"run_flags": "reply-repeats-itself"}, {"cpu": dict(test_newer_files.PASS, usable=False)}
+
+        def cell(*runs, **answers):
+            self.summary_rows.clear()
+            for add, file, seconds, change in ((self.run_file, x, s, {}) for x, s in zip(rivals, (20, 11))):
+                add(file, seconds, 19, **change)
+            for week, file, seconds, change in runs:
+                (self.a_week if week else self.run_file)(file, seconds, 20 if week else 19, **change)
+            with mock.patch.dict(first, answers=answers.get("first", first["answers"])), mock.patch.dict(c, answers=answers.get("c", c["answers"])), \
+                    mock.patch.object(ml, "load", return_value=self.d):
+                row, _, sha = self.front("llama.cpp")
+                kept = mac_times.shown(row["cells"]["llama.cpp"])["current"]
+                marks = {row["cells"][rt]["arm"]: x for rt, x in mac_times.standings.marks(row, "decode_tps").marks.items()}
+            return ({first["sha256"]: "first", c["sha256"]: "c"}[sha], kept["decode_tps"], "llama.cpp" in row["eligible"]), marks, mac_times.standings.why_empty(kept, "decode_tps")
+        before, after = cell((False, first, 8, loops)), cell((True, first, 8, loops))
+        self.assertEqual(after[0], ("first", 256, False))
+        self.assertEqual(after[1], before[1])       # the other runtimes look as they did before the week
+        self.assertEqual(cell((True, first, 8, loops), (False, c, 5, loops))[0], ("first", 256, False))
+        self.assertEqual(cell((True, first, 8, loops), (False, c, 5, {}))[0], ("c", 256, True))
+        self.assertEqual(cell((True, first, 8, {"text_check": "FAIL:repeat"}), (False, c, 5, loops))[0], ("c", 256, False))
+        self.assertEqual(cell((True, first, 8, loops), (False, c, 5, loops), first=bad)[0], ("c", 256, False))
+        # no checked file has a number: the place is empty
+        got = cell((True, first, 8, loops), (False, c, 5, {}), first=bad, c=bad)
+        self.assertEqual((got[0][1:], got[2]), ((None, False), "No file with checked answers has a number here. See Other files of these models."))
+
     def test_a_file_of_the_week_whose_answers_fail_later_leaves_the_front(self):
         first = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
         c = next(f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != first)

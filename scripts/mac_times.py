@@ -320,7 +320,8 @@ def step(numbers, ref, before):
 
 def week_fronts(lines, last, failed):
     """{(Mac, task, model, runtime): (the line in front or None, what waits behind it, its content where the next week takes it, the contents of the
-    newest week)} for the page, on each Mac that has a week of its own. The week's file is in front until week_after names another one with a number here."""
+    newest week, its own file first, the contents with checked answers)} for the page, on each Mac that has a week of its own. The week's file is in front
+    until week_after names another one with a number here."""
     lines = [line for line in lines if line["platform"] == "mac" and line["arm"] in ml.model_files.RUNTIMES and not line["variant"]
              and line["task"] in (*ml.TASKS["mac"], ml.WEEK_SHORT)]
     groups, weeks, fronts = collections.defaultdict(dict), collections.defaultdict(tuple), {}
@@ -380,7 +381,7 @@ def week_fronts(lines, last, failed):
                 line, waits = table.front_file("mac", task, has, failed[mac], asked.identity, last)
                 late = [wait for wait in waits if wait[3].startswith(table.RAN_ONLY)]
             waits = late + _behind(line, task, group, [f for f in files.values() if f["runtime"] == arm], last, failed[mac]) if line else []
-            fronts[mac, task, model, arm] = line, waits, after, set(ran)
+            fronts[mac, task, model, arm] = line, waits, after, order, {asked.identity(shown(x)) for x in group if any(matches(x, f) for f in checked)}
     return fronts
 
 

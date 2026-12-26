@@ -679,6 +679,20 @@ def _no_number(line, why="Only a test file ran here. See Other files of these mo
     return dict(line, current=point, points=[], every=[], stands=None, steps={}, files={}, again={}, unavailable=True)
 
 
+def _beside_a_week(found, former, ran, checked):
+    """The cell of a runtime that a week measured, where no number may lead: the week's own number with its note, else the one of another file with
+    checked answers. Without any the place is empty, with the reason of the week's own file if it has one."""
+    def content(line):
+        return asked.identity(line["stands"] or line)
+
+    def number(line):
+        return (line["stands"] or line)["current"]["decode_tps"]
+    lines = [x for x in (*former, *found) if not public_files.test_file(x["current"]["model_id"])]
+    own = sorted((x for x in lines if content(x) in ran), key=lambda x: ran.index(content(x)))
+    return (next((x for x in (*own, *lines) if number(x) and content(x) in checked), None) or next((x for x in own if not number(x)), None)
+            or _no_number(found[0], "No file with checked answers has a number here. See Other files of these models."))
+
+
 def _rows(lines, last, subject):
     tables = collections.defaultdict(list)
     slots, runs, failed = collections.defaultdict(lambda: collections.defaultdict(list)), collections.defaultdict(str), collections.defaultdict(set)
@@ -714,9 +728,8 @@ def _rows(lines, last, subject):
             else:
                 # Keep the first former number, with its own notes, even when it cannot lead.
                 former = [x for row in previous_rows if (x := row["cells"].get(runtime)) and not public_files.test_file(x["current"]["model_id"])]
-                if runtime in week:     # beside a week an unchecked file never leads: the place is empty, with the reason of the week's own file if it has one
-                    chosen = next((x for x in former if asked.identity(x["stands"] or x) in week[runtime][3] and not (x["stands"] or x)["current"]["decode_tps"]),
-                                  None) or _no_number(found[0], "No file with checked answers has a number here. See Other files of these models.")
+                if runtime in week:
+                    chosen = _beside_a_week(found, former, *week[runtime][3:])
                 else:
                     chosen = next((x for x in former if (x["stands"] or x)["current"]["decode_tps"]), None)
                     if not chosen:
@@ -733,7 +746,7 @@ def _rows(lines, last, subject):
         # The front row can show the week's content of a file whose newest number is that of another content: that one is a file of its own then.
         others = [x for rt, found in columns.items() for x in found if x["every"] is not cells[rt]["every"]
                   or rt in eligible & week.keys() and asked.identity(x["stands"] or x) != asked.identity(cells[rt]["stands"] or cells[rt])]
-        row = dict(base, label="", cells=cells, older=others, waiting=waiting, eligible=eligible, week={rt: found[2:] for rt, found in week.items()})
+        row = dict(base, label="", cells=cells, older=others, waiting=waiting, eligible=eligible, week={rt: found[2:4] for rt, found in week.items()})
         row["fold"] = [old for old in previous_rows if old["cells"].keys() != cells.keys()
                        or any(x["every"] is not cells[rt]["every"] for rt, x in old["cells"].items())]
         for line in tried:
