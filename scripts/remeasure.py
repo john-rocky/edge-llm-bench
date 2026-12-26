@@ -74,7 +74,7 @@ REASONS = (
     (r"reads a long prompt too slowly on", "cannot", "the release of ONNX Runtime that runs here on phones has this fault; a newer one has to come first"),
     (r"more threads than cores", "cannot", "the runner here starts more threads than it gives cores"),
     (r"[Oo]ur own build\b", "maybe", "with the maker's own package"),
-    (r"repeats one token as the prompt", "cannot", "one side's prompt repeats one token, and this model reads that faster than a text"),
+    (r"repeats one token as the prompt", "sitting", "LiteRT-LM with a text as the prompt"),
     (r"LiteRT-LM read a text on one side", "sitting", "both with a text as the prompt"),
     (r"inside one job on one phone of the lab", "sitting", "both in one job on one phone"),
     (r"clock ceiling", "sitting", "a start with a free clock, on record"),
@@ -193,11 +193,12 @@ def why_missing(judge, standings, mine, line):
 
 
 def listed_lines(records, folder):
-    """Every line of every list in matrices/, so that a file of the same bits that no sitting has run yet can be named."""
+    """Every line of every list in matrices/, so that a file of the same bits that no sitting has run yet can be named. Without the trials of two forms
+    (forms=): their runs fill no cell."""
     out = []
     for path in sorted(glob.glob(os.path.join(records.ROOT, "matrices", "*.cells"))):
         out += records._cells(path, os.path.relpath(path, records.ROOT))
-    return out
+    return [c for c in out if "forms" not in c["opts"]]
 
 
 def model_of(line_of_a_list, model_name):
@@ -208,6 +209,15 @@ def model_of(line_of_a_list, model_name):
 
 def reads_text(line):
     return text_prompt(line) or any(text_prompt(r) for r in line["current"].get("rows", ()))
+
+
+def asks_text(text):
+    """Does the weekly list ask for a text in this line of a list (model_list.native_prompt)? The repeated token of LiteRT-LM's own benchmark gives a mixture of
+    experts a number that is in no order."""
+    from model_list import native_prompt
+    _, runtime, model, task, *options = text.split()
+    file = next((w[len("file="):] for w in options if w.startswith("file=")), "")
+    return bool(native_prompt(runtime, task, f"{model}/{file}".rstrip("/")))
 
 
 def same_bits_line(row, kept, replaced, judge, lists, q4_0):
@@ -223,7 +233,7 @@ def same_bits_line(row, kept, replaced, judge, lists, q4_0):
     for c in lists:
         file = os.path.basename(c["opts"].get("file", ""))
         if not (file and c["platform"] == plat and c["arm"] == replaced["arm"] and c["task"] == task
-                and (c["opts"].get("native-prompt") == "text") == reads_text(replaced)
+                and ((c["opts"].get("native-prompt") == "text") == reads_text(replaced) or asks_text(c["line"]))
                 and file != os.path.basename(replaced["file"]) and model_of(c, model_name) == row["model"]):
             continue
         if (q4_0 and "q4_0" not in file.lower()) or \
@@ -317,28 +327,32 @@ def minutes_of(rows, standings):
 
 def cells_line(line, commands, lists=()):
     """The line of a cells file for this runtime, file and task: the standing list's, else the newest list that ran it, else
-    any list's, else written out."""
+    any list's, else written out. It has the prompt of the number that it replaces, a text or the repeated token; a mixture of experts always gets the
+    text (asks_text), from a list's line with it before one without. The lines of a trial of two forms (forms=) are left out: their runs fill no cell."""
     point = line["current"]
 
-    def fits(c):
-        return (c["platform"] == line["platform"] and c["arm"] == line["arm"] and c["model_id"] == point["model_id"]
-                and (c["opts"].get("native-prompt") == "text") == reads_text(line)
+    def fits(c, prompt):
+        return ("forms" not in c["opts"] and c["platform"] == line["platform"] and c["arm"] == line["arm"] and c["model_id"] == point["model_id"]
+                and (c["opts"].get("native-prompt") == "text") == prompt
                 and c["task"] == line["task"] and os.path.basename(c["opts"].get("file", "") or line["file"]) == os.path.basename(line["file"]))
     sittings = [point["sitting"]] + sorted(commands, reverse=True)
-    text = next((c["line"] for c in lists if re.search(r"native-v1-android|protocol1024", c["file"]) and fits(c)), "") or \
-        next((c["line"] for s in sittings for c in commands.get(s, []) if fits(c)), "") or \
-        next((c["line"] for c in lists if fits(c)), "")
-    if not text:
-        arm, _, backend = line["arm"].rpartition("-") if line["arm"].endswith(("-gpu", "-npu", "-cpu")) else (line["arm"], "", "")
-        text = " ".join(filter(None, (line["platform"], arm, point["model_id"], line["task"],
-                                      backend and f"backend={backend}", line["file"] and f"file={line['file']}",
-                                      "native-prompt=text" if reads_text(line) else "")))
-    return written(text, line)
+
+    def listed(prompt):
+        return next((c["line"] for c in lists if re.search(r"native-v1-android|protocol1024", c["file"]) and fits(c, prompt)), "") or \
+            next((c["line"] for s in sittings for c in commands.get(s, []) if fits(c, prompt)), "") or \
+            next((c["line"] for c in lists if fits(c, prompt)), "")
+    arm, _, backend = line["arm"].rpartition("-") if line["arm"].endswith(("-gpu", "-npu", "-cpu")) else (line["arm"], "", "")
+    bare = " ".join(filter(None, (line["platform"], arm, point["model_id"], line["task"], backend and f"backend={backend}", line["file"] and f"file={line['file']}",
+                                  "native-prompt=text" if reads_text(line) else "")))
+    return written((listed(True) or listed(False) if asks_text(bare) else listed(reads_text(line))) or bare, line)
 
 
 def written(text, line):
     """A list's line as a sitting here runs it: three launches, and LiteRT-LM's counted pass after a full one on the forced-length task."""
-    text = re.sub(r" (runs|anchor)=\d+| turns=\S+", "", text) + f" runs={LAUNCHES}"
+    text = re.sub(r" (runs|anchor)=\d+| turns=\S+", "", text)
+    if asks_text(text) and "native-prompt=text" not in text.split():
+        text += " native-prompt=text"
+    text += f" runs={LAUNCHES}"
     if (line["platform"] == "android" and line["task"].startswith("native-benchmark-") and line["arm"] in ("litert-lm", "litert-lm-cpu", "litert-lm-gpu")
             and "regime=" not in text):
         text += " regime=warm"

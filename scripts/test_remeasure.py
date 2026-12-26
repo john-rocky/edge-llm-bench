@@ -51,7 +51,7 @@ class Reasons(unittest.TestCase):
                           ("the launches of one side are not one build", "sitting"),
                           ("a release that reads a long prompt too slowly on this phone (microsoft/onnxruntime#33196)", "cannot"),
                           ("more threads than cores (9 on 4)", "cannot"),
-                          (judge.ONE_TOKEN_PROMPT, "cannot"),
+                          (judge.ONE_TOKEN_PROMPT, "sitting"),
                           (judge.PROMPT_COST, "cannot"),
                           ("not known to be measured inside one job on one phone of the lab (another job / another job)", "sitting"),
                           ("the lab's phone started with its big cores' clock ceiling at 80 % of the maximum", "sitting"),
@@ -135,6 +135,38 @@ class Reasons(unittest.TestCase):
         other = {"platform": "windows", "arm": "llama.cpp-cuda", "model_id": "a/b", "task": "short-chat", "opts": {"file": "f.gguf"},
                  "file": "matrices/x.cells", "line": "windows llama.cpp a/b short-chat backend=cuda file=f.gguf context-tokens=2048"}
         self.assertEqual(remeasure.cells_line(line, {}, [other]), other["line"] + " runs=3")
+
+    def test_a_mixture_of_experts_reads_a_text_whatever_it_read_before(self):
+        """The number that the line replaces read the repeated token, and so did the earlier list. A model without experts keeps the prompt of its number."""
+        task = "native-benchmark-1024x256"
+        def line(model, platform="mac", arm="litert-lm", text=False, file="m.litertlm"):
+            return {"platform": platform, "arm": arm, "task": task, "file": file, "current": {"model_id": model, "sitting": "s", "rows": [{"task": task, "harness_stamp": judge.TEXT_PROMPT * text}]}}
+        def listed(one, *options, file="matrices/x.cells"):
+            runtime, _, backend = one["arm"].partition("-lm-")
+            words = [one["platform"], "litert-lm" if backend else one["arm"], one["current"]["model_id"], task, *([f"backend={backend}"] if backend else []), f"file={one['file']}", *options]
+            return {"platform": one["platform"], "arm": one["arm"], "model_id": one["current"]["model_id"], "task": task, "file": file,
+                    "opts": dict(w.split("=", 1) for w in words[4:]), "line": " ".join(words)}
+        mixture, plain = "org/Some-26B-A4B-it-litert-lm", "org/gemma-E4B"
+        for platform, arm in (("mac", "litert-lm"), ("ios", "litert-lm"), ("android", "litert-lm-gpu"), ("windows", "litert-lm-gpu"), ("linux", "litert-lm-cpu")):
+            for model, experts in ((mixture, True), (plain, False)):
+                one = line(model, platform, arm)
+                filled, text = listed(one, "cooldown=60", "context-tokens=2048", "runs=4"), listed(one, "native-prompt=text", "cooldown=30", "runs=4")
+                for lists in ([], [filled]):
+                    said = remeasure.cells_line(one, {"s": lists}, []).split()
+                    self.assertEqual(("native-prompt=text" in said, said.count("runs=3"), "cooldown=60" in said), (experts, 1, bool(lists)), said)
+                self.assertEqual("cooldown=30" in remeasure.cells_line(one, {"s": [filled]}, [text]).split(), experts)       # a list's own line with the text comes first
+        self.assertNotIn("native-prompt", remeasure.cells_line(line("org/Some-26B-A4B-it-GGUF", arm="llama.cpp"), {}, []))
+        self.assertIn("native-prompt=text", remeasure.cells_line(line(plain, text=True), {}, []).split())
+
+    def test_a_line_is_never_taken_from_a_trial_of_two_forms(self):
+        """Its runs would fill no cell, and its other options belong to the trial."""
+        line = {"platform": "mac", "arm": "litert-lm", "task": "short-chat", "file": "", "current": {"model_id": "a/b", "sitting": "new"}}
+        def listed(*options):
+            return {"platform": "mac", "arm": "litert-lm", "model_id": "a/b", "task": "short-chat", "file": "x.cells",
+                    "opts": dict(w.split("=", 1) for w in options), "line": " ".join(("mac litert-lm a/b short-chat", *options))}
+        trial, plain = listed("sampler=file", "forms=two-samplers"), listed("context-tokens=2048")
+        self.assertEqual(remeasure.cells_line(line, {"new": [trial], "old": [plain]}, [trial]), plain["line"] + " runs=3")
+        self.assertEqual(remeasure.cells_line(line, {"new": [trial]}, [trial]), "mac litert-lm a/b short-chat runs=3")
 
     def test_the_windows_file_says_how_many_passes(self):
         sitting = {"platform": "windows", "model": "m", "processor": "GPU", "freed": 1, "minutes": 3, "settles": ["x"], "cells": ["windows a"]}
