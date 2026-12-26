@@ -232,6 +232,11 @@ class Week:
         cuts them by model and not by phone."""
         ctx = {device: Context(self, device) for device in devices}
         plans = {device: self.ask(device, lambda d=device: self.driver(d).plan(ctx[d])) for device in devices}
+        if disk := plans.get(settings.THIS_MAC, {}).get("disk"):
+            self.log(disk)
+            for part in plans[settings.THIS_MAC]["parts"]:
+                if part["note"]:
+                    self.log(f"{part['name']}: {part['note']}")
         self.older = {device: p["list"]["older"] for device, p in plans.items() if p.get("list", {}).get("older")}
         jobs = in_order({d: p["parts"] for d, p in plans.items() if "parts" in p and settings.in_cloud(d)})
         if jobs:
@@ -1265,6 +1270,10 @@ def show(s, log, first):
                 print(f"  {part['name']:<44} {len(form['rows']):>4} {form['minutes']:>8.1f}" + (
                     "" if free else f" {form['minutes'] * week.cloud.price:>8.2f} {week.cloud.most(form):>8.2f}")
                     + f"  {', '.join(runtimes)} / {model}" + ", without the new version" * (form is not part))
+                if device == settings.THIS_MAC and part["note"]:
+                    print(f"    Not yet: {part['note']}")
+            if planned.get("disk"):
+                print(f"  {planned['disk']}")
             if planned.get("program"):
                 print(f"  {planned['program']}")
             if planned["list"].get("later"):

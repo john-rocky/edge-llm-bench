@@ -391,21 +391,30 @@ def folder_on_disk(path):
     return path
 
 
-def disk_short(item, absent):
-    """Why the disk is too full for the model's files and caches, or ""."""
+def disk_short(item, absent, planned=None):
+    """Why the disk is too full, or "". PLANNED carries what the earlier models of a plan leave on each disk, and the most any of
+    them needs: their files stay, their caches are removed."""
     hub, work = folder_on_disk(compare.hub_cache()), folder_on_disk(WORK)
     files = sum(f["bytes"] for f in absent)
     caches = compare.cache_need(item.files)[1]
-    needs = {hub: files, work: caches}
+    needs = {hub: (files, 0, " on the download disk"), work: (0, caches, " on the cache disk")}
     if hub.stat().st_dev == work.stat().st_dev:
-        needs = {hub: files + caches}
-    for folder, need in needs.items():
+        needs = {hub: (files, caches, "")}
+    reason = ""
+    for folder, (stays, passes, where) in needs.items():
         disk = shutil.disk_usage(folder)
         spare = min(max(SPARE[0], disk.total / 10), SPARE[1]) if absent else compare.SPARE_BYTES
-        if disk.free < need + spare:
-            return (f"the disk has {disk.free / 1e9:.1f} GB free and {(need + spare) / 1e9:.1f} GB are needed: "
-                    f"{files / 1e9:.1f} GB to download, caches, and {spare / 1e9:.0f} GB that stay free")
-    return ""
+        earlier, peak, _ = (planned or {}).get(folder, (0, 0, where))
+        need = earlier + stays + passes
+        if planned is not None:
+            planned[folder] = earlier + stays, max(peak, need + spare), where
+        if not reason and disk.free < need + spare:
+            detail = (f"the files up to this model, its caches, and {spare / 1e9:.0f} GB that stay free" if planned is not None else
+                      f"{files / 1e9:.1f} GB to download, caches, and {spare / 1e9:.0f} GB that stay free")
+            reason = f"the disk has {disk.free / 1e9:.1f} GB free and {(need + spare) / 1e9:.1f} GB are needed: {detail}"
+            if planned is None:
+                break
+    return reason
 
 
 def away(files, say):
@@ -1293,7 +1302,7 @@ def plan(ctx, *, mac=None):
     remaining = still_open(items, sessions(Path(ctx.results) / "raw", ctx.run))
     if not ctx.dry_run and (why := not_now(chosen, mac or quiet_mac.Mac())):
         return {**answer("partial", why), "open_rows": open_rows(remaining)}
-    parts, skips, counted = [], [], set()
+    parts, skips, counted, disk = [], [], set(), {}
     for item in remaining:
         if item.later:  # a name each, not a line for each of its rows
             continue
@@ -1304,16 +1313,19 @@ def plan(ctx, *, mac=None):
                 anchor = None
             absent = [f for f in compare.missing_models(once(item.files + ([anchor] if anchor else [])), None) if f["ref"] not in counted]
             counted.update(f["ref"] for f in absent)
+            full = disk_short(item, absent, disk)
             parts.append({"name": item.name, "rows": [row for row in item.rows if not item.why_not(row)],
                           "minutes": round(item.minutes(), 1), "most_minutes": round(TRIES * item.minutes(), 1),
                           "download_gb": round(sum(f["bytes"] for f in absent) / 1e9, 1),
-                          "note": away(absent, ctx.log) or disk_short(item, absent)})
+                          "note": away(absent, ctx.log) or full})
     choice, program_line = chosen["release"], ""
     if choice["tag"] and not choice.get("fallback"):
         extra = sum(item.seconds(row) for item in remaining if item.files for row in item.rows if "beside" in options(row))
         how = "beside the pinned program" if choice["mode"] == "beside" else "alone"
         program_line = f"LiteRT-LM {choice['tag']} {how}, {extra * chosen['pace'] / 60:.1f} added minutes"
+    free = " and ".join(f"{peak / 1e9:.1f} GB{where}" for _, peak, where in disk.values())
     return {"parts": parts, "skips": skips, "less": ctx.less, "program": program_line,
+            "disk": f"Free disk for all models: {free}" if free else "",
             "list": {"file": path.name, "sha256": answer_check.sha256(path), **ctx.older, "later": [i.name for i in items if i.later]}}
 
 
@@ -1543,6 +1555,8 @@ def show(planned):
     for part in planned["parts"]:
         print(f"{part['name']}: {len(part['rows'])} launches, about {part['minutes']:.0f} minutes on an M4 Max, "
               f"{part['download_gb']} GB to download" + (f". Not yet: {part['note']}" if part["note"] else ""))
+    if planned["disk"]:
+        print(planned["disk"])
     reasons = {}
     for skip in planned["skips"]:
         reasons.setdefault((skip["row"].split()[2], skip["reason"]), []).append(skip["row"])

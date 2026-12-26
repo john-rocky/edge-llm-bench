@@ -123,7 +123,8 @@ The list names the missing runtime. With only one runtime, the page follows it f
 A file that is larger than the free memory gets one trial launch, which is not counted. If it runs, its rows carry the
 note that the file is partly read from disk, because that can make it slower. The disk also needs room for LiteRT-LM's
 caches (up to 1.3 times its largest file, removed again). A download leaves a tenth of the disk free, at least 20 GB and
-at most 100 GB.
+at most 100 GB. The plan adds up the downloads, as the files stay on the disk. It marks
+the models that would not fit and gives the free space needed for the whole plan.
 
 A model with a file of 12 GB or more heats the Mac. This week runs each of its tasks once for each runtime, which shows how
 a runtime changes from release to release, but gives no order between the runtimes. For smaller models the same holds for

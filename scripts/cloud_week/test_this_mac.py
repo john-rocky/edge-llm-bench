@@ -1221,6 +1221,22 @@ case "$*" in *pcpu=,pid=*) echo "150.0 7 1 /Applications/Secret Editor";; *) exe
         self.assertEqual(downloads(), [2.0, 0.0, 0.0])
         self.assertFalse(self.calls())
 
+    def test_the_plan_adds_up_the_downloads(self):
+        ctx = SimpleNamespace(older={}, less=[], own_list=True, settings={"lists": {"this-mac": str(self.cells)}},
+                              run="0001", results=self.top / "results", log=self.log.append, dry_run=True)
+        self.free = 160 * GB
+        with patch.object(compare, "missing_models", side_effect=lambda files, _: [dict(files[0], bytes=45 * GB)]), \
+                patch.object(compare, "cache_need", return_value=(self.top, 15 * GB)):
+            planned = this_mac.plan(ctx, mac=self.mac)
+        first, second = planned["parts"]
+        self.assertEqual(first["note"], "")
+        self.assertIn("205.0 GB are needed", second["note"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            this_mac.show(planned)
+        self.assertIn("Free disk for all models: 205.0 GB", out.getvalue())
+        self.assertFalse(self.calls())
+
     def test_the_plan_starts_nothing(self):
         self.size("LFM3-1.7B-Q8_0.gguf", 12)
         self.size("LFM3-1.7B_int8_ekv2048.litertlm", 12)
