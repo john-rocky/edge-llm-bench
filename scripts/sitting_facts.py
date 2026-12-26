@@ -221,8 +221,10 @@ def facts(session, recs, cells=()):
     contexts, passes = collections.defaultdict(set), {}
     for c in cells:
         key = c.get("base_arm") or c["arm"], c["model_id"], c["task"]
-        if c["context_tokens"]:
-            contexts[key].add(int(c["context_tokens"]))
+        # the context of the list, not c["context_tokens"]: the tables can keep a row at its older one for a while (context-was=)
+        context = str(c["opts"].get("context-tokens") or c["context_tokens"])
+        if context.isdigit():
+            contexts[key].add(int(context))
         passes[key] = min(int(c["opts"].get("runs") or PASSES), passes.get(key, PASSES))
     return (device_facts(session, recs) + time_facts(session, recs) + pass_facts(recs) + count_facts(recs, passes)
             + context_facts(recs, contexts))

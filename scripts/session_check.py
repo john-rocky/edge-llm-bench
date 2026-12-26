@@ -569,8 +569,8 @@ def kind_of(name, d, session, records, job_campaigns):
     if STOPPED_RE.search(name):
         return "job (stopped)"
     if session is not None and session.get("job") == JOB:
-        if session.get("platform") in HOST_PLATFORMS:
-            return JOB_HOST
+        if session.get("platform") in HOST_PLATFORMS or session.get("platform") == "mac" and session.get("cloud_week"):
+            return JOB_HOST      # the second: a week on another Mac (mac_week_import.py)
         return "job anchor" if session.get("phase") == "anchor" else "job payload"
     if session is None and DASHBOARD_CAMPAIGN in name:
         base = re.sub(r"-(mac|ios|android|linux)$", "", name)
@@ -603,6 +603,12 @@ def resolve_raw_log(path, rec, d, top):
         cands.append(os.path.join(top or os.path.dirname(os.path.dirname(os.path.dirname(d))), tail))
         cands.append(os.path.join(os.path.dirname(d), tail[len("results/raw/"):]))
     return log, next((c for c in cands if os.path.isfile(c)), None)
+
+
+def own_mac(campaign):
+    """The chip in the name of a week on another Mac (mac_week_import.py), "" for every other campaign."""
+    m = re.fullmatch(r"\d{4}-\d\d-\d\d-cloud-[a-z0-9-]+-([am]\d+(?:-(?:pro|max|ultra))?)(?:-r\d+)?-mac", campaign or "")
+    return m[1] if m else ""
 
 
 def sitting_day(name, when):
@@ -1812,7 +1818,9 @@ class Check:
         same platform, build, arm, model, task, file and prompt version: the mode of the admitted
         sessions' rows, or a count of the newest admitted dashboard sitting's (this sitting left out);
         with no history on this build, it is within 10 % of every other build's. The newest sitting's
-        counts because the mode stays the old one for weeks after a change the allow-list let in."""
+        counts because the mode stays the old one for weeks after a change the allow-list let in.
+        A Mac that runs a week of its own has the published program, the weekly job's Mac a build of its own: the
+        library that renders a template can differ by a token, so each is held to its own count."""
         counts = collections.Counter(int((r.get("metrics") or {}).get("promptTokenCount"))
                                      for _, r in items
                                      if isinstance((r.get("metrics") or {}).get("promptTokenCount"), (int, float)))
@@ -1838,6 +1846,9 @@ class Check:
                 continue
             for pt, camp, when in rows:
                 if self.ctx["sitting_of"](self.raw, camp) == sitting:
+                    continue
+                if heng == engine and own_mac(camp) != own_mac(self.name):
+                    other[f"{heng} on another Mac"][pt] += 1
                     continue
                 (same if heng == engine else other[heng])[pt] += 1
                 if heng == engine and when and DASHBOARD_CAMPAIGN in camp and not STOPPED_RE.search(camp):

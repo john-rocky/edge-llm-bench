@@ -2084,6 +2084,28 @@ def main():
     ok("prompt-tokens" in rules(r) and clean(r, {"prompt-tokens"}),
        f"a record that names no version is held to the unversioned history (1338) ({sorted(rules(r))})")
 
+    print("--- a week on another Mac: held to its own prompt counts, and the weekly job's Mac to its own")
+    both = os.path.join(tmp, "two-macs.csv")
+    shutil.copy(hist, both)
+    with open(both, "a") as fh:
+        for i in range(1, 10):
+            fh.write(f"results/raw/2099-02-0{i}-cloud-week-m9-ultra-mac,mac,{LLAMA},llama.cpp,{LLAMA_MODEL},short-chat,20,,,\n")
+    for day, table, prompt, rule, why in ((1, hist, 20, None, "its first week, a token longer than on the job's Mac"),
+                                          (2, hist, 9, "prompt-newtag", "its first week, a prompt that lost its question"),
+                                          (3, both, 20, None, "the count of its earlier weeks"),
+                                          (4, both, 19, "prompt-tokens", "another count than in its earlier weeks")):
+        week = campaign(raw, f"2099-03-0{day}-cloud-week-m9-ultra{'-r2' if day == 3 else ''}-mac")
+        write_jsonl(week, "llama.jsonl", cell("llama.cpp", LLAMA_MODEL, LLAMA, prompt=prompt))
+        session(week, "payload", None, device_key="cloud-week-m9-ultra", anchor=None, cells_expected=1, cells_with_records=1,
+                cloud_week={"rows_without_number": []})
+        r = run([week], history=table)[1][os.path.basename(week)]
+        ok(r["kind"] == "job payload (own machine)" and clean(r, {rule} - {None}) and r["verdict"] == ("HOLD" if rule else "PASS"),
+           f"{why}: {r['verdict']} ({r['kind']}, {sorted(rules(r))})")
+    ja = anchor_dir(raw, "2099-03-05-dashboard-v1-m4max-anchor-mac")
+    jp = payload_dir(raw, "2099-03-05-dashboard-v1-m4max-mac", os.path.basename(ja))
+    r = run([ja, jp], history=both)[1][os.path.basename(jp)]
+    ok(r["verdict"] == "PASS" and clean(r, set()), f"the job's own Mac: the other one has more rows and changes nothing ({sorted(rules(r))})")
+
     print("--- PASS: a clean Mac anchor + payload pair, the prompt as the history reads it")
     a = anchor_dir(raw, "2099-01-01-dashboard-v1-m4max-anchor-mac")
     p = payload_dir(raw, "2099-01-01-dashboard-v1-m4max-mac", os.path.basename(a))

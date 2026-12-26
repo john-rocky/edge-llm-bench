@@ -287,6 +287,27 @@ These files name neither your programs nor your home folder, so you can pass the
 name the programs that kept the Mac busy. The load times and the peak memory of LiteRT-LM are those of a first start,
 because its prepared weights are deleted after each launch.
 
+### Into the records of a checkout
+
+To keep a finished folder with the numbers of this repository, copy it to the computer that has the checkout, on `main`:
+
+```bash
+python3 scripts/mac_week_import.py <folder> --check
+python3 scripts/mac_week_import.py <folder>
+```
+
+The first line reads everything and writes nothing. The second puts the folder into `results/raw`, under the name of the
+Mac's chip, and runs the [usual post](dashboard-autopilot-v1.md): it checks the replies, then makes the tables. Give several
+folders in one call and the post runs once. A folder that the post holds back, by name, holds back the others of the call too:
+call again without it. After any other stop the same call goes on from there. Once a folder is committed, the call changes
+nothing.
+
+Keep the checkout on the Mac that measures up to date. The post stops at a night whose releases were not the ones that `main`
+had pinned at that time. A newer release that ran beside the pinned one does not stop it.
+
+A Mac that has no name in `DEVICE_DISPLAY` (`scripts/bench_common.py`) is refused. Add its model identifier there, with a
+name that says its chip, such as `"Mac16,9": "Mac Studio (M4 Max)"`.
+
 ## When the Mac does not start at all
 
 If the Mac stays asleep, only another computer can warn you. Add `"alive": "sh alive.sh"` to `cloud-week.json`.

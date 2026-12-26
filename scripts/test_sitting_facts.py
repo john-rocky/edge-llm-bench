@@ -123,6 +123,9 @@ class SittingFacts(unittest.TestCase):
         # a cell that asks for two contexts has a row for each; one that asks for none takes any
         self.assertEqual(self.rules(records, asked=(("llama.cpp", "2048"), ("llama.cpp", "1536"))), [])
         self.assertEqual(self.rules(records, asked=(("llama.cpp", ""),)), [])
+        # a row whose context was changed asks for the new one, while the tables still show it with the older one
+        changed = [{**one, "opts": {"context-tokens": "1536", "context-was": "2048"}} for one in cells(("llama.cpp", "2048"))]
+        self.assertEqual(sitting_facts.facts(MAC, records, changed), [])
 
     def test_a_cell_that_moved_against_its_last_sitting(self):
         def number(arm, reply, prompt, first, plat="mac", task=LONG, **over):
