@@ -2,6 +2,8 @@
 import collections
 import contextlib
 import datetime
+from decimal import Decimal
+import errno
 import hashlib
 import importlib.metadata
 import json
@@ -15,6 +17,11 @@ import answer_check
 import gsm8k_answer
 import litertlm_context
 from bench_common import atomic_write
+
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "evaldata/gsm8k_test.jsonl"
@@ -194,6 +201,7 @@ def checked(data, known):
     right = "".join("01"[i not in cut_indices and value == answers[i]] for i, value in enumerate(said))
     if right != r["right"]:
         raise ValueError("the numbers do not give this score")
+    believable(said, cut_indices, right)
     return r
 
 
@@ -202,9 +210,11 @@ def record(file, key, rows, numbers):
     info = question_info(n)
     cuts = [i for i, row in enumerate(rows) if row["full"]]
     said = [gsm8k_answer.extract(row["text"]) or "" for row in rows]
-    for i, value in enumerate(said, 1):
-        if value and not NUMBER.fullmatch(value):
-            raise ValueError(f"question {i}: the extracted answer is not a plain number")
+    for i, value in enumerate(said):
+        if re.fullmatch(r"-?\d+(?:\.\d+)?e[+-]\d+", value):
+            said[i] = format(Decimal(value), "f")
+        elif value and not NUMBER.fullmatch(value):
+            raise ValueError(f"question {i + 1}: the extracted answer is not a plain number")
     right = "".join("01"[not row["full"] and value == want] for row, value, want in zip(rows, said, numbers))
     if n in COUNTS:
         believable(said, set(cuts), right)
@@ -247,9 +257,10 @@ def progress_path(file, out, together=1):
 
 
 def previous(path, key, report=True):
-    if not path.exists():
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
         return []
-    data = path.read_bytes()
     complete, _, tail = data.rpartition(b"\n")
     if not complete:
         return []
@@ -305,11 +316,39 @@ def believable(said, cuts, right):
         raise BrokenFile("more than half of the finished replies end with one and the same number, or with none")
 
 
+class AlreadyCounting(ValueError):
+    pass
+
+
+@contextlib.contextmanager
+def count_lock(progress):
+    if fcntl is None:
+        yield
+        return
+    progress.parent.mkdir(parents=True, exist_ok=True)
+    # The empty file stays: a new one for each call would let two calls lock two files.
+    with progress.with_name(f".{progress.name}.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise AlreadyCounting("Another run is counting this file.") from None
+        except OSError as exc:
+            if exc.errno not in (errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS, errno.ENOLCK):
+                raise
+            # A file system without locks: the count goes on without one.
+        yield
+
+
 def measure(file, path, args, pairs, deadline):
-    context = room(file, path)
-    key = identity(file, args, context)
     together = getattr(args, "together", 1)
     progress = progress_path(file, args.out, together)
+    with count_lock(progress):
+        return measure_locked(file, path, args, pairs, deadline, together, progress)
+
+
+def measure_locked(file, path, args, pairs, deadline, together, progress):
+    context = room(file, path)
+    key = identity(file, args, context)
     print(f"Work file for replies: {progress}", flush=True)
     rows = previous(progress, key)
     written = len(rows)

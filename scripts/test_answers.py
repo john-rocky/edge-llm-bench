@@ -1,6 +1,8 @@
 """Ask stand-ins through the three chat paths. No program, network or model file is needed."""
+import concurrent.futures
 import contextlib
 import datetime
+import errno
 import hashlib
 import http.client
 import io
@@ -532,11 +534,72 @@ class Answers(unittest.TestCase):
         self.assertEqual(record["no_number"], 1)
         self.assertEqual(record["cut_replies"], [3])
 
+    def test_a_small_decimal_in_a_cut_reply_is_stored_in_plain_form(self):
+        file = self.files[0]
+        self.gold[self.pairs[0][0]] = "0.00001"
+        self.command("small", "--runtime", file["runtime"])
+        path, = self.results.glob("*/*.jsonl")
+        record = maths.checked(path.read_bytes(), {file["sha256"]})
+        self.assertEqual((record["said"][0], record["cut_replies"], record["right"]), ("0.00001", [0], "0" + "1" * 299))
+
     def test_refuse_an_extracted_answer_with_words(self):
         with patch.object(maths.gsm8k_answer, "extract", return_value="18 eggs"):
             text = self.command("small", "--runtime", "litert-lm", "--questions", "1", code=2)
         self.assertIn("question 1", text)
         self.assertFalse(list(self.out.glob("*.jsonl")))
+
+    @unittest.skipUnless(hasattr(os, "fork"), "needs flock")
+    def test_only_one_count_holds_a_work_file_until_publication(self):
+        file = dict(self.files[0], source_directory=self.root, estimate=100)
+        args = answers.arguments(["small", "--questions", "4", "--out", str(self.out)])
+        setup = SimpleNamespace(engine="litert-lm 1.0", backend="cpu", out=self.out)
+        pairs = self.pairs[:4]
+        reached, release = threading.Event(), threading.Event()
+        publish = maths.publish
+
+        def paused_publish(*args):
+            if not reached.is_set():
+                reached.set()
+                if not release.wait(60):
+                    raise RuntimeError("test timed out waiting to publish")
+            return publish(*args)
+
+        history = MagicMock()
+        history.blocked.return_value = False
+        with contextlib.redirect_stdout(io.StringIO()), patch.object(maths, "publish", side_effect=paused_publish), \
+                concurrent.futures.ThreadPoolExecutor(1) as pool:
+            first = pool.submit(maths.measure, file, self.root, setup, pairs, float("inf"))
+            try:
+                self.assertTrue(reached.wait(60))
+                progress = maths.progress_path(file, self.out)
+                replies = progress.read_bytes()
+                with contextlib.redirect_stderr(io.StringIO()) as errors, patch.object(maths, "previous", wraps=maths.previous) as read:
+                    code = answers.run([file], args, float("inf"), self.root, history)
+                self.assertEqual(code, 2)
+                self.assertIn("Another run is counting this file", errors.getvalue())
+                read.assert_not_called()
+                history.failed.assert_not_called()
+                self.assertEqual(progress.read_bytes(), replies)
+                self.assertFalse(list(self.out.glob("*.jsonl")))
+            finally:
+                release.set()
+            result = first.result(60)
+        self.assertEqual(result["right"], "0111")
+        self.assertEqual(list(self.out.glob("*.work")), [progress])
+        path, = self.out.glob("*.jsonl")
+        self.assertEqual(json.loads(path.read_text()), result)
+        self.command("small", "--runtime", file["runtime"], "--questions", "4")
+        with patch.object(maths, "fcntl", None):
+            self.command("small", "--runtime", file["runtime"], "--questions", "4")
+        self.assertEqual(self.prompts, [prompt for prompt, _ in pairs])
+        for number, may in (errno.ENOLCK, True), (errno.EIO, False):
+            with patch.object(maths.fcntl, "flock", side_effect=OSError(number, "no")):
+                with contextlib.nullcontext() if may else self.assertRaises(OSError), maths.count_lock(progress):
+                    pass
+
+    def test_a_work_file_that_another_run_took_away_holds_no_replies(self):
+        with patch.object(Path, "exists", return_value=True):     # another run took it away between two looks
+            self.assertEqual(maths.previous(self.out / "gone.work", {}), [])
 
     def test_stop_and_changes(self):
         args = "small", "--runtime", "litert-lm", "--questions", "4"
@@ -561,6 +624,20 @@ class Answers(unittest.TestCase):
             self.assertIn("prompt", self.command(*args, "--backend", "gpu"))
         self.assertEqual(len(self.prompts), 24)
         self.assertFalse(self.results.exists())
+
+    def test_term_while_listing_files_stops_like_ctrl_c(self):
+        def old_handler(*_):
+            raise SystemExit("SIGTERM reached the previous handler")
+
+        def during_listing(*_):
+            signal.raise_signal(signal.SIGTERM)
+            self.fail("planning continued after SIGTERM")
+
+        old = signal.signal(signal.SIGTERM, old_handler)
+        self.addCleanup(signal.signal, signal.SIGTERM, old)
+        with patch.object(answers, "page_lines", side_effect=during_listing):
+            self.assertEqual(self.command("--missing", code=130), "answers: stopped. Run the same command to continue.\n")
+        self.assertIs(signal.getsignal(signal.SIGTERM), old_handler)
 
     def test_term_stops_the_server_and_keeps_finished_replies(self):
         def default_term(*_):
@@ -639,7 +716,8 @@ class Answers(unittest.TestCase):
         with patch.object(self, "reply", side_effect=[("", False)] * 3) as ask:
             self.assertIn("the program returned no answer", self.command(*args, code=2))
         self.assertEqual(ask.call_count, 3)
-        self.assertFalse(self.out.exists())
+        self.assertFalse(list(self.out.glob("*.work")))
+        self.assertFalse(list(self.out.glob("*.jsonl")))
         self.assertFalse(self.results.exists())
         with patch.object(self, "reply", side_effect=[("", False), ("", False), KeyboardInterrupt]):
             self.command(*args, code=130)
@@ -836,6 +914,17 @@ class Answers(unittest.TestCase):
         with self.assertRaises(ValueError):
             maths.checked(line + line, known)
 
+    def test_recount_refuses_unbelievable_replies(self):
+        file = self.files[0]
+        self.command("small", "--runtime", file["runtime"])
+        path, = self.results.glob("*/*.jsonl")
+        original = json.loads(path.read_text())
+        for said, score, why in (([""] * 300, "0" * 300, "no right answer"),
+                                 (original["said"][:2] + [""] * 298, "01" + "0" * 298, "more than half")):
+            with self.subTest(why=why), self.assertRaisesRegex(maths.BrokenFile, why):
+                record = dict(original, said=said, right=score, no_number=said.count(""))
+                maths.checked(maths.line(record).encode(), {file["sha256"]})
+
     def test_missing_starts_large_files_and_resumes_with_less_than_half_an_hour(self):
         file = dict(self.files[0], bytes=3 * 10**9)
         self.files, self.lines = [file], [self.line(file)]
@@ -888,6 +977,24 @@ class Answers(unittest.TestCase):
         self.assertTrue(any_missing)
         self.assertEqual([f["sha256"] for f in files], [file["sha256"]])
         self.assertEqual(out.getvalue(), "")
+
+    def test_a_later_exact_size_replaces_an_estimate(self):
+        file = self.file("llama.cpp", "Qwen 0.8B", "old.gguf")
+        first, later = self.line(file), self.line(file)
+        for line in (first, later):
+            line["platform"] = "mac"
+            line["current"].update(rows=[], model_id=file["model"], captured="2026-12-01")
+        later["current"]["rows"] = [{"model_bytes": 500_000_000}]
+        pin = dict(grade="1", repository=file["repo"], file=file["file"], revision="a" * 40)
+        self.files, self.lines = [], [first, later, first]
+        with patch.object(answers, "stored_sizes", return_value={}), \
+                patch.object(answers.public_files, "load", return_value=({file["sha256"]: pin}, None)), \
+                patch.object(answers.bench_common, "size_by_sha256", return_value=None), \
+                patch.object(answers.bench_common, "artifact_entry", return_value=None):
+            files, _ = answers.missing(self.lines, [], include_counted=True)
+            selected, = files
+            self.assertEqual((selected["bytes"], selected["approximate"]), (500_000_000, False))
+            self.assertIn(file["sha256"][:12], self.command("--missing", "--dry-run", "--max-gb", "0.6"))
 
     def test_missing_and_hours(self):
         big = self.file("llama.cpp", "Large-2B", "large")
@@ -965,6 +1072,16 @@ class Answers(unittest.TestCase):
             self.assertEqual(answers.replaced(self.files), set())
         self.assertTrue(door.open.called)
         self.assertLess(door.open.call_args.kwargs["timeout"], answers.model_bits.WAIT)
+
+    def test_split_file_in_a_subdirectory_uses_its_shards_basenames(self):
+        parts = {f"split-0000{i}-of-00002.gguf": str(i) * 64 for i in (1, 2)}
+        folder_parts = {"weights/" + name: sha for name, sha in parts.items()}
+        file = self.file("llama.cpp", "Large-2B", next(iter(folder_parts)))
+        file.update(sha256=answers.model_bits.content_key(parts), shards=2)
+        with patch.object(answers, "on_main", return_value=folder_parts):
+            self.assertEqual(answers.replaced([file]), set())
+            folder_parts[next(iter(folder_parts))] = "3" * 64
+            self.assertEqual(answers.replaced([file]), {file["sha256"]})
 
     def test_a_silent_hub_is_not_asked_for_every_repository(self):
         files = [dict(self.files[0], repo=f"org/{i}") for i in range(40)]

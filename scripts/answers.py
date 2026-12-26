@@ -159,7 +159,7 @@ def replaced(files):
         if there is None or f["sha256"] in there.values():
             continue
         try:
-            parts = {name: there[name] for name in model_bits.shard_names(f["file"], there)}
+            parts = {Path(name).name: there[name] for name in model_bits.shard_names(f["file"], there)}
         except (KeyError, ValueError):
             out.add(f["sha256"])        # the file is gone, or a part of it
             continue
@@ -212,12 +212,16 @@ def missing(lines, models, include_counted=False, questions=maths.COUNT, ask_hub
                 waits[key] = max(waits.get(key, 0), line["waits"])
             else:
                 cells[key] += 1
-            if key in files:
+            earlier = files.get(key)
+            if earlier and not earlier.get("approximate"):
                 continue
             f = by_content.get(key) or older_file(line, rt, sha, sizes)
-            if f:
-                files[key] = dict(f, ref=model_list.ref_of(f), model=line["model"])
+            if earlier:
+                if f and not f.get("approximate"):
+                    earlier.update(bytes=f["bytes"], approximate=False)
+            elif f:
                 unavailable.discard(key)
+                files[key] = dict(f, ref=model_list.ref_of(f), model=line["model"])
             else:
                 unavailable.add(key)
     for key in files.keys() & waits.keys():
@@ -494,7 +498,7 @@ def run(files, args, deadline, directory, history=None):
                 left.append(f["ref"] + " (" + f["sha256"][:12] + ")")
             except Exception as exc:
                 failed = True
-                if history:
+                if history and not isinstance(exc, maths.AlreadyCounting):
                     history.failed(f, programs[rt].engine if rt in programs else f.get("asset", {}).get("tag"), exc)
                 print(f"{f['ref']}: {type(exc).__name__}: {exc}", file=sys.stderr)
                 left.append(f["ref"] + " (" + f["sha256"][:12] + ")")
@@ -583,7 +587,13 @@ def arguments(argv):
 def main(argv=None):
     args = arguments(argv)
     deadline = time.monotonic() + args.hours * 3600 if args.hours is not None else math.inf
+
+    def stop(*_):
+        raise KeyboardInterrupt
+
+    old = signal.getsignal(signal.SIGTERM)
     try:
+        signal.signal(signal.SIGTERM, stop)
         if args.install_schedule or args.remove_schedule:
             from cloud_week.schedule import LaunchAgent
             command = [str(compare.ROOT / "bench"), "answers", "--missing", "--out", str(args.out.absolute())]
@@ -622,16 +632,13 @@ def main(argv=None):
             with tempfile.TemporaryDirectory() as temp:
                 stopped = False
 
-                def stop(*_):
+                def finish_reply(*_):
                     nonlocal stopped
                     stopped = True
 
-                old = signal.signal(signal.SIGTERM, stop)
+                signal.signal(signal.SIGTERM, finish_reply)
                 args.stopping = lambda: stopped
-                try:
-                    return run([f], args, deadline, Path(temp))
-                finally:
-                    signal.signal(signal.SIGTERM, old)
+                return run([f], args, deadline, Path(temp))
         if args.inventory:
             with contextlib.redirect_stdout(sys.stderr):
                 files, _ = missing(wanted_lines(args), model_list.load()["models"], args.include_counted, args.questions)
@@ -656,21 +663,16 @@ def main(argv=None):
             raise ValueError("no selected file can run here")
         if args.dry_run:
             return 0
-        def stop(*_):
-            raise KeyboardInterrupt
-
-        old = signal.signal(signal.SIGTERM, stop)
-        try:
-            with tempfile.TemporaryDirectory() as temp:
-                return run(ready, args, deadline, Path(temp))
-        finally:
-            signal.signal(signal.SIGTERM, old)
+        with tempfile.TemporaryDirectory() as temp:
+            return run(ready, args, deadline, Path(temp))
     except (ValueError, KeyError, OSError) as exc:
         print(f"answers: {exc}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
         print("answers: stopped. Run the same command to continue.", file=sys.stderr)
         return 130
+    finally:
+        signal.signal(signal.SIGTERM, old)
 
 
 if __name__ == "__main__":
