@@ -1214,7 +1214,9 @@ One runtime is called faster only when all of these hold:
    10 % on the CPU and, on the GPU and NPU, 20 % for replies and 30 % for prompts and the first token. A short chat has
    widths of its own on every device. For the first token the width on the GPU is 20 % on a Mac or an iPhone and 15 % on
    Windows. For public Android records it is 15 % on the GPU and 40 % on the CPU. The CPU of a Mac or Windows PC takes 10 %.
-   On the Windows CPU the short chat widths for replies and prompts are 15 % and 10 %.
+   On the Windows CPU the short chat widths for replies and prompts are 5 % and 10 %. Where `methodology/widths.tsv` has a
+   line for the device, the code takes the width from it, so that line decides if a number here differs from it. Without a line
+   it takes 5 %, and on Android phones the widths of a text named above.
    Each group of phones has its own table (see Colors of a row). Each of these distances is read at the far end of
    the span of no. 6.
    - Where a clock timed the whole call, add to the faster side's time what its own prompt and reply leave over, the

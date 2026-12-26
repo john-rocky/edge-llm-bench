@@ -137,8 +137,8 @@ In the README's small clone the report prints the command that gets a record it 
 
 Each record of a Mac, iPhone or Windows run names its conditions: `conditions.run` (which run of its process it is),
 `conditions.threads` for a CPU run (`engine default` where the program sets no number), `model.sha256`, and the context size.
-The runners add what the program does not write, and `scripts/session_check.py` refuses a record that lacks one
-(`conditions-missing`). `provenance.runnerForm` 2 marks the records of runners that do this. The hash of a file in numbered shards, and of an MLX folder, is one hash of all their files
+The runners add what the program does not write. Where records lack one, `scripts/session_check.py` says in a note which cell
+they belong to, how many they are and what they lack; their numbers still count. `provenance.runnerForm` 2 marks the records of runners that do this. The hash of a file in numbered shards, and of an MLX folder, is one hash of all their files
 (`content_key` in `scripts/model_bits.py`). A Core AI bundle is named by the `main.hash` it carries; the
 record of one without it says so (`provenance.modelShaSource` `none`) and is taken.
 
