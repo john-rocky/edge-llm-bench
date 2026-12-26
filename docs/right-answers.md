@@ -26,6 +26,9 @@ chat template has no switch for it, the prompt ends with a closed empty
 thought from then on, as the templates of Qwen3 write it.
 A reply cut at 2,048 tokens counts as wrong. Some files also have to fit
 the question into that space. The record and the results page say when.
+An empty reply counts as wrong. If the first three replies of a normal count
+are all empty, the command ends the count and the next attempt starts at
+question 1.
 
 This checks the final number. It says nothing about whether the steps were
 sound, how well the file writes, or how fast it runs on another device.

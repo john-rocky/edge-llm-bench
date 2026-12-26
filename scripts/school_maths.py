@@ -300,6 +300,9 @@ def measure(file, path, args, pairs, deadline):
     progress = progress_path(file, args.out)
     print(f"Work file for replies: {progress}", flush=True)
     rows = previous(progress, key)
+    written = len(rows)
+    keep_empty = getattr(args, "keep_empty", False)
+    buffering = not written and not keep_empty
     n = len(pairs)
     fill_missing = getattr(args, "fill_missing", False)
     results = getattr(args, "results", RESULTS)
@@ -328,13 +331,26 @@ def measure(file, path, args, pairs, deadline):
             started = time.monotonic()
             yield pair
 
+    def save_pending():
+        nonlocal written, buffering
+        buffering = False
+        for row in rows[written:]:
+            save_reply(progress, key, row, not written)
+            written += 1
+
+    def empty(row):
+        return not row["text"].strip() and not row["full"]
+
     def save(reply):
-        if not reply["text"].strip() and not reply["full"] and not getattr(args, "keep_empty", False):
-            raise ValueError("the program returned no answer")
         elapsed = time.monotonic() - started
-        row = dict(text=reply["text"], full=reply["full"], day=datetime.date.today().isoformat(), seconds=elapsed)
-        save_reply(progress, key, row, not rows)
-        rows.append(row)
+        rows.append(dict(text=reply["text"], full=reply["full"], day=datetime.date.today().isoformat(), seconds=elapsed))
+        if not keep_empty and len(rows) == 3 and all(map(empty, rows)):
+            rows.clear()
+            if written:
+                progress.unlink()
+            raise ValueError("the program returned no answer")
+        if not buffering or not empty(reply):
+            save_pending()
         heard(rows)
 
     numbers = [number for _, number in pairs]
@@ -346,7 +362,11 @@ def measure(file, path, args, pairs, deadline):
             elif time.monotonic() >= deadline:
                 raise OutOfTime
             ask = answer_check.ASK[file["runtime"]]
-            ask(path, args, remaining(), LIMIT, context, save)
+            try:
+                ask(path, args, remaining(), LIMIT, context, save)
+            finally:
+                if buffering and rows:
+                    save_pending()  # keep an interrupted start or a short count
         if len(rows) < n:
             raise ValueError("the program stopped before answering every question")
     except (Exception, KeyboardInterrupt):

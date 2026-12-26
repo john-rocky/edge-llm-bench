@@ -330,11 +330,33 @@ class Answers(unittest.TestCase):
             "; the files had different room for a reply (the first 2,048 tokens for the prompt and the reply together, 2 of 300 replies had not ended; "
             "the second 2,048 tokens for the reply, 1 of 300 replies had not ended), and each count is what the file did under its own condition\n"), output.getvalue())
 
+    def test_empty_replies_count_as_wrong(self):
+        replies = [("", False), ("", False), ("#### " + self.pairs[2][1], False), ("", False)]
+        with patch.object(self, "reply", side_effect=replies):
+            self.command("small", "--runtime", "litert-lm", "--questions", "4")
+        record = json.loads(next(self.out.glob("*.jsonl")).read_bytes())
+        self.assertEqual(record["right"], "0010")
+        self.assertEqual(record["said"], ["", "", self.pairs[2][1], ""])
+        _, *rows = map(json.loads, next(self.out.glob("*.work")).read_bytes().splitlines())
+        self.assertEqual([row["text"] for row in rows], [reply[0] for reply in replies])
+
     def test_cannot_answer(self):
-        with patch.object(self, "reply", return_value=("", False)):
-            self.command("small", code=2)
+        args = "small", "--runtime", "litert-lm", "--questions", "4"
+        with patch.object(self, "reply", side_effect=[("", False)] * 3) as ask:
+            self.assertIn("the program returned no answer", self.command(*args, code=2))
+        self.assertEqual(ask.call_count, 3)
         self.assertFalse(self.out.exists())
         self.assertFalse(self.results.exists())
+        with patch.object(self, "reply", side_effect=[("", False), ("", False), KeyboardInterrupt]):
+            self.command(*args, code=130)
+        with patch.object(self, "reply", return_value=("", False)) as ask:
+            text = self.command(*args, code=2)
+        self.assertIn("2 replies already saved", text)
+        self.assertIn("the program returned no answer", text)
+        self.assertEqual(ask.call_count, 1)
+        self.assertFalse(list(self.out.glob("*.work")))
+        self.command(*args)
+        self.assertEqual(self.prompts, [p for p, _ in self.pairs[:4]])
 
     def line(self, file, speed=1):
         return dict(model=file["model"], arm=file["runtime"], repo=file["repo"], file=file["file"],
