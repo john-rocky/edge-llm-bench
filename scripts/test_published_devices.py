@@ -32,6 +32,9 @@ EXCEPTIONS = [
      r"^GATE_DEFERRED .*exclude-on=", "Galaxy gate and an exclusion setting"),
 ]
 
+# What the model itself wrote: a word there ("pixel changes in a picture") names no phone that was measured.
+REPLY = re.compile(r'"(?:outputSample|decodedText)"\s*:\s*"(?:[^"\\]|\\.)*"')
+
 # A reason code in stored plans. The size in its name is the memory the phone was sold with.
 REASON = "pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
 
@@ -62,6 +65,7 @@ def check(root):
             if any(blocked.search(identity(r)) for r in records(text)):
                 yield path, 1, "record"
                 continue
+            text = REPLY.sub('""', text)
         summary = path.startswith("results/summary/") and not path.endswith(".md")
         for i, line in enumerate(text.splitlines(), 1):
             if not blocked.search(line):

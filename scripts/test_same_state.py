@@ -16,6 +16,7 @@ import os
 import pathlib
 import random
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -2024,6 +2025,23 @@ class SameState(unittest.TestCase):
                     self.assertEqual(list(got), [metric])
                     self.assertEqual(got[metric]["GPU"].before, before)
                     self.assertEqual(got[metric]["GPU"].swaps, [swaps])
+
+    def test_a_word_in_a_models_reply_names_no_phone(self):
+        """A model wrote of the pixels of a picture, and the check of the stored files took its record for a phone's."""
+        import test_published_devices as check
+        name = published_devices.names()[0]
+        said = {"outputSample": f'It finds {name.split()[0].lower()} changes, in "2" s.', "metrics": {"decode_tps": 105.9}}
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            for path, text in {"devices/unpublished.tsv": "Not published.\n" + name + "\n" + name.split()[0] + "\n",
+                               "results/raw/a-mac/reply.jsonl": json.dumps(said) + "\n",
+                               "results/raw/a-mac/note.jsonl": json.dumps({**said, "note": f"beside a {name}"}) + "\n",
+                               "results/raw/a-mac/phone.jsonl": json.dumps({**said, "device": name}) + "\n"}.items():
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text, encoding="utf-8")
+            subprocess.run(["git", "init", "-q", folder], check=True)
+            subprocess.run(["git", "add", "-A"], cwd=folder, check=True)
+            self.assertEqual({(pathlib.Path(path).name, kind) for path, _, kind in check.check(root)}, {("note.jsonl", "measurement"), ("phone.jsonl", "record")})
 
     def test_a_new_phone_uses_plain_widths_until_its_group_has_a_line(self):
         widths = board.widths
