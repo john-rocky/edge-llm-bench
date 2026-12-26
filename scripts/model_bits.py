@@ -48,6 +48,7 @@ HUB = "https://huggingface.co"
 HUB_STATUS = "https://status.huggingface.co"
 TRIES = 4
 WAIT = 45  # seconds without a byte after which one try has failed; a slow line that goes on sending is never cut
+QUICK = 10  # the same where the caller can go on without the answer
 MIN_WEIGHTS = 65536
 BLOCK = 1 << 17
 NEAR = 4  # blocks
@@ -142,14 +143,14 @@ def opener() -> urllib.request.OpenerDirector:
     return urllib.request.build_opener(HttpsHandler)
 
 
-def ask(url: str, headers: dict | None = None):
-    """One request to the Hub. A rate limit (HTTP 429) is waited out, so a limit never reads as a missing file."""
+def ask(url: str, headers: dict | None = None, patient: bool = True):
+    """One request to the Hub. A rate limit (HTTP 429) is waited out, so a limit never reads as a missing file. Who can go on without the answer is not patient."""
     for attempt in range(1, 7):
         try:
             request = urllib.request.Request(url, headers={"User-Agent": AGENT, **(headers or {})})
-            return opener().open(request, timeout=WAIT)
+            return opener().open(request, timeout=WAIT if patient else QUICK)
         except urllib.error.HTTPError as e:
-            if e.code != 429 or attempt == 6:
+            if e.code != 429 or attempt == 6 or not patient:
                 raise
             wait = e.headers.get("Retry-After", "")
             wait = min(int(wait), 320) if wait.isdigit() else 75
@@ -319,12 +320,12 @@ class HubFile:
         return data[pos - first * BLOCK:pos - first * BLOCK + size]
 
 
-def hub_page(url: str) -> tuple:
-    """(the JSON of a Hub address, its Link header). An answer that stops half way is asked for again."""
+def hub_page(url: str, patient: bool = True) -> tuple:
+    """(the JSON of a Hub address, its Link header). An answer that stops half way is asked for again. `patient=False`: one try, without a wait."""
     def once() -> tuple:
-        with open_hub(url, patient=False) as r:
+        with (open_hub(url, patient=False) if patient else ask(url, patient=False)) as r:
             return json.load(r), r.headers.get("Link") or ""
-    return patiently(once)
+    return patiently(once) if patient else once()
 
 
 _EXPERT_COUNT = re.compile(r"(^|_)(num|n)_(local_|routed_|total_)?experts$")
@@ -365,9 +366,10 @@ def hub_pages(path: str) -> list:
     return out
 
 
-def hub_files(repo: str, revision: str = "main") -> tuple[str, dict[str, dict]]:
+def hub_files(repo: str, revision: str = "main", patient: bool = True) -> tuple[str, dict[str, dict]]:
     """(commit, {file name: {size, sha256 or None}}) of a model repo."""
-    info = hub_json(f"models/{repo}/revision/{urllib.parse.quote(revision, safe='')}?blobs=true")
+    path = f"models/{repo}/revision/{urllib.parse.quote(revision, safe='')}?blobs=true"
+    info = hub_json(path) if patient else hub_page(f"{HUB}/api/{path}", patient=False)[0]
     return info["sha"], {s["rfilename"]: {"size": s.get("size"), "sha256": (s.get("lfs") or {}).get("sha256")}
                          for s in info["siblings"]}
 

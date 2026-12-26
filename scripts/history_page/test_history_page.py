@@ -8616,6 +8616,10 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(said(plain, counts="a"), (0, words + "0."), "only MLX's count is missing")
         for files, counts in (((light,), ""), ((plain,), ""), ((light, plain), "ac"), ((("litert-lm", "a_int4.sm8750.litertlm", "a"), plain), "")):
             self.assertEqual(said(*files, counts=counts), (1, words + "1 (LiteRT-LM a_int4.litertlm)."), (files, counts))
+        real, front = answers.missing, ("litert-lm", "e_int4.litertlm", "e")
+        self.assertEqual(said(light, plain, front), (0, words + "0."))
+        with unittest.mock.patch.object(answers, "missing", lambda *a, **more: (real(*a, **more)[0][::-1], True)):
+            self.assertEqual(said(light, plain, front), (1, words + f"0. The list of files to count begins with a file that does not wait: {repo}/e_int4.litertlm."))
 
     def test_the_list_of_files_to_count_follows_the_table_of_models_that_are_not_asked(self):
         import answers
@@ -8669,7 +8673,7 @@ class HistoryPage(unittest.TestCase):
                     unittest.mock.patch.object(asked, "count", side_effect=lambda line: count.get(min(asked.contents_of(line))[0])), \
                     contextlib.redirect_stdout(io.StringIO()):
                 data = news.compute(records.read(self.results.path))
-                files, _ = answers.missing(answers.table_lines(data["tables"], data["pairs"]), models)
+                files, _ = answers.missing(answers.table_lines(data["tables"], data["pairs"]), models, ask_hub=False)
                 self.assertEqual({f["sha256"][0]: f.get("questions", 300) for f in files}, want)
                 self.assertEqual(front_files.counting(data), (words, True))
 

@@ -3,7 +3,7 @@
 
     python3 scripts/front_files.py                  # each file that is faster than the one in front, and what it waits for;
                                                     # exit 1 when one that waits for its right answers is in no list of files to count,
-                                                    # or when that list does not follow models/not-asked.tsv
+                                                    # when that list begins with another file, or when it does not follow models/not-asked.tsv
     python3 scripts/front_files.py --waiting        # only those that ran only with an older release than the file in front
     python3 scripts/front_files.py --cells DEVICE   # the same of one machine, as rows of a .cells file
     python3 scripts/front_files.py --week           # line 1: the front cells that show another file than the machine's newest week ran;
@@ -58,9 +58,10 @@ def counting(data):
     few = sorted(f"{rt} {file}" for (rt, file, _), listed in found.items() if listed is None)
     found = {key: listed for key, listed in found.items() if listed is not None}
     left = sorted(f"{rt} {file}" for (rt, file, _), listed in found.items() if not listed)
+    other = answers.begins(data["tables"], data["pairs"])
     return (f"Files that wait for their right answers: {len(found)}, of them in no list of files to count: {len(left)}"
-            + (f" ({', '.join(left)})" if left else "") + "."
-            + (f" Files with too few right answers of all questions to judge them by: {len(few)} ({', '.join(few)})." if few else "")), not left
+            + (f" ({', '.join(left)})" if left else "") + "." + (f" The list of files to count begins with a file that does not wait: {other}." if other else "")
+            + (f" Files with too few right answers of all questions to judge them by: {len(few)} ({', '.join(few)})." if few else "")), not left and not other
 
 
 def not_asked(data):

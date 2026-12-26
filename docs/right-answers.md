@@ -92,13 +92,13 @@ For a quick trial, add `--questions 5`. Short counts stay in the work folder.
 
 `./bench answers --missing --hours 3 --max-gb 2` asks files up to 2 GB
 whose speeds have no count. The list also holds each faster file that waits for
-its count, and the MLX file it is compared with. These come first. Of each model
-with an MLX file, that one and the LiteRT-LM files come next. Then come the
-other files of those models, and last the models without an MLX file. Each part
-starts with the smallest model. Files that their repositories have replaced since
-come after all others. A file that looks broken gets no count: the same reply to every
-question, no right answer, or one number (or none) in more than half of the finished ones.
-Add `--dry-run` to see the list. With
+its count, and the MLX file it is compared with. These come first. Then come the
+other files, whatever their runtime: the one whose count fills the most places on
+the page first, and of equal ones the smaller file. Files that their repositories
+have replaced since come after all of these, in the same order (a folder of MLX is not
+looked up for this). A file that looks broken
+gets no count: the same reply to every question, no right answer, or the same number
+(or none) in more than half of the finished replies. Add `--dry-run` to see the list. With
 `--runtime mlx-swift` it asks only the files of that program. Without the
 limits it tries every file that fits this computer. A size missing from the lists is
 estimated at one byte per weight and checked before download.

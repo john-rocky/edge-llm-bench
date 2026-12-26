@@ -1,6 +1,7 @@
 """Ask stand-ins through the three chat paths. No program, network or model file is needed."""
 import contextlib
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -16,6 +17,8 @@ from unittest.mock import patch, MagicMock
 import answer_check as check
 import answers
 from answers import asked, compare, maths, selected
+
+HUB_FILES = answers.model_bits.hub_files
 
 
 class Answers(unittest.TestCase):
@@ -487,7 +490,8 @@ class Answers(unittest.TestCase):
         counted = self.file("litert-lm", "Small-1B", "counted")
         no_speed = self.file("llama.cpp", "Large-2B", "slow")
         self.files = [big, self.files[0], counted, self.files[1], no_speed]
-        self.lines = [self.line(f) for f in self.files[:-1]] + [self.line(no_speed, 0), self.line(big)]
+        # each small file fills three cells of the page and the large one two
+        self.lines = [self.line(f) for f in self.files[:-1]] + [self.line(no_speed, 0), self.line(big)] + [self.line(self.files[n]) for n in (1, 3)] * 2
         self.lines[1]["current"].update(sha256="", rows=[dict(_opened=[self.files[1]["sha256"]])])
         maths.write(self.results / "day/a.jsonl", dict(counted, date="day", right="1" * 300,
                                                        engine="litert-lm 1.0", said=[v for _, v in self.pairs]))
@@ -528,7 +532,7 @@ class Answers(unittest.TestCase):
             return [f["file"] for f in sorted(self.files, key=lambda f: text.index(f["sha256"][:12]))], text
 
         self.assertNotIn("come last", order()[1])      # no answer from the Hub: the size alone
-        with patch.object(answers.model_bits, "hub_files", lambda repo: ("c", {name: dict(sha256=sha) for name, sha in hub[repo].items()})):
+        with patch.object(answers.model_bits, "hub_files", lambda repo, **_: ("c", {name: dict(sha256=sha) for name, sha in hub[repo].items()})):
             self.assertEqual(answers.replaced(self.files), {gone["sha256"], new["sha256"]})
             found, text = order()
             self.assertEqual((found[0], set(found[-2:])), ("hidden", {"gone", "new"}))
@@ -536,9 +540,32 @@ class Answers(unittest.TestCase):
             del hub["org/repo"]["split-00002-of-00002.gguf"]
             self.assertIn(split["sha256"], answers.replaced(self.files))
 
+    def test_files_that_wait_keep_their_place_among_those_of_today(self):
+        gone, waits, other = (self.file("litert-lm", "Large-2B", name) for name in ("gone", "waits", "other"))
+        self.files = [gone, waits, other]
+        lines = [dict(self.line(gone), waits=maths.ALL), dict(self.line(waits), waits=True)] + [self.line(other)] * 3
+
+        def order(**how):
+            with contextlib.redirect_stdout(io.StringIO()):
+                return [f["file"] for f in answers.missing(lines, [{"files": self.files}], **how)[0]]
+        today = {f["file"]: dict(sha256=f["sha256"]) for f in (waits, other)}
+        with patch.object(answers.model_bits, "hub_files", lambda repo, **_: ("c", today)):
+            self.assertEqual(order(), ["waits", "other", "gone"], "nobody gets the first one today, so its count comes last although it waits")
+            self.assertEqual(order(ask_hub=False), ["gone", "waits", "other"])
+
+    def test_the_order_does_not_wait_for_the_hub(self):
+        busy = urllib.error.HTTPError("", 429, "", {"Retry-After": "300"}, None)
+        door = MagicMock()
+        door.open.side_effect = busy
+        with patch.object(answers.model_bits, "hub_files", HUB_FILES), patch.object(answers.model_bits, "opener", lambda: door), \
+                patch.object(answers.model_bits.time, "sleep", side_effect=AssertionError("it waited")):
+            self.assertEqual(answers.replaced(self.files), set())
+        self.assertTrue(door.open.called)
+        self.assertLess(door.open.call_args.kwargs["timeout"], answers.model_bits.WAIT)
+
     def test_a_silent_hub_is_not_asked_for_every_repository(self):
         files = [dict(self.files[0], repo=f"org/{i}") for i in range(40)]
-        for error, most in ((ConnectionError(), 4), (urllib.error.HTTPError("", 503, "", {}, None), 4), (urllib.error.HTTPError("", 401, "", {}, None), 40)):
+        for error, most in ((ConnectionError(), 4), (http.client.IncompleteRead(b""), 4), (urllib.error.HTTPError("", 503, "", {}, None), 4), (urllib.error.HTTPError("", 401, "", {}, None), 40)):
             with self.subTest(error=error), patch.object(answers.model_bits, "hub_files", side_effect=error) as asked_hub:
                 self.assertEqual(answers.replaced(files), set())
                 self.assertLessEqual(asked_hub.call_count, most)
@@ -566,23 +593,27 @@ class Answers(unittest.TestCase):
                 self.assertIn("(BrokenFile) three times", notes[-1])
         self.assertFalse(list(self.results.glob("*/*.jsonl")))
 
-    def test_the_files_beside_an_mlx_file_come_first(self):
+    def test_waiting_files_come_first_then_those_that_fill_the_most_cells(self):
         ours, theirs, mlx = (self.file(rt, "Large-2B", "large-" + rt) for rt in ("litert-lm", "llama.cpp", "mlx-swift"))
         alone, held = self.file("litert-lm", "Alone-0.5B", "alone"), self.file("llama.cpp", "Huge-9B", "held")
         self.files = [ours, dict(theirs, bytes=1), dict(mlx, bytes=2 * 10**9), alone, held]
-        self.lines = [self.line(f) for f in (alone, theirs, ours, mlx, held)] + [dict(self.line(held), waits=True)]
-        with contextlib.redirect_stdout(io.StringIO()):
-            files, _ = answers.missing(self.lines, [{"files": self.files}])
-        self.assertEqual([f["file"] for f in files], ["held", "large-litert-lm", "large-mlx-swift", "large-llama.cpp", "alone"])
-        # The MLX file that it is held against comes to the top with it.
-        with contextlib.redirect_stdout(io.StringIO()):
-            files, _ = answers.missing([*self.lines, dict(self.line(mlx), waits=True)], [{"files": self.files}])
-        self.assertEqual([f["file"] for f in files], ["large-mlx-swift", "held", "large-litert-lm", "large-llama.cpp", "alone"])
+        self.lines = [self.line(f) for f in (alone, theirs, ours, mlx, mlx, held)] + [dict(self.line(held), waits=True)]
+
+        def order(*lines):
+            with contextlib.redirect_stdout(io.StringIO()):
+                return [f["file"] for f in answers.missing(lines, [{"files": self.files}])[0]]
+        # MLX's file fills two cells. Of the others with one cell the smallest comes first, whatever its model and runtime.
+        self.assertEqual(order(*self.lines), ["held", "large-mlx-swift", "large-llama.cpp", "alone", "large-litert-lm"])
+        self.assertEqual(order(*self.lines, self.line(ours), self.line(ours), self.line(theirs, 0), self.line(theirs, 0), self.line(theirs, 0)),
+                         ["held", "large-litert-lm", "large-mlx-swift", "large-llama.cpp", "alone"], "a cell without a speed does not count")
+        # The MLX file that it is held against comes to the top with it, and a cell that waits fills none.
+        self.assertEqual(order(*self.lines, dict(self.line(mlx), waits=True)), ["large-mlx-swift", "held", "large-llama.cpp", "alone", "large-litert-lm"])
+        self.assertEqual(order(*[dict(self.line(held), waits=True)] * 9, *self.lines), ["held", "large-mlx-swift", "large-llama.cpp", "alone", "large-litert-lm"])
         # On Linux the MLX file keeps its place and its reason.
         with patch.object(compare, "require_memory"), patch.object(compare, "this_computer", lambda: "linux-cpu"):
             text = self.command("--missing", "--dry-run")
         self.assertIn("1 left out: it is measured on a Mac only", text)
-        self.assertEqual([x.split(",")[0] for x in text.splitlines() if ", about " in x], ["Huge-9B", "Large-2B", "Large-2B", "Alone-0.5B"])
+        self.assertEqual([x.split(",")[0] for x in text.splitlines() if ", about " in x], ["Huge-9B", "Large-2B", "Alone-0.5B", "Large-2B"])
 
     def test_a_model_made_for_another_job_is_not_asked(self):
         other = self.file("litert-lm", "Large-2B", "large")
@@ -606,6 +637,9 @@ class Answers(unittest.TestCase):
             said = self.command("Small-1B", code=2)
         for words in ("Small-1B is not asked: made for translation.", "“A \"small\" translator” (https://example.org/small)", "models/not-asked.tsv"):
             self.assertIn(words, said)
+        plan = self.root / "file-plan.json"     # of the time before the table had the model
+        plan.write_text(json.dumps(dict(self.files[0], source_directory=str(self.root))))
+        self.assertIn("Small-1B: not asked: made for translation (models/not-asked.tsv)", self.command("--missing", "--file-plan", str(plan), code=2))
         self.assertFalse(self.prompts)
 
     def test_a_count_is_compared_with_the_earlier_ones_of_its_model(self):

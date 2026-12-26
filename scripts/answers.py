@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 import concurrent.futures
 import contextlib
+import http.client
 import importlib.util
 import io
 import itertools
@@ -127,7 +128,7 @@ def older_file(line, runtime, sha, sizes):
 def on_main(repo):
     """{file: sha256} that a repository of the Hub gives today, or None where it does not show that."""
     try:
-        return {name: str(f["sha256"]) for name, f in model_bits.hub_files(repo)[1].items()}
+        return {name: str(f["sha256"]) for name, f in model_bits.hub_files(repo, patient=False)[1].items()}
     except OSError as exc:
         if not model_bits.lasting(exc):
             raise       # the Hub or the network, not this repository
@@ -146,7 +147,7 @@ def replaced(files):
             return None
         try:
             return on_main(repo)
-        except OSError:
+        except (OSError, http.client.HTTPException):
             silent.set()        # an order is not worth waiting for every repository in turn
 
     repos = sorted({f["repo"] for f in files})
@@ -188,13 +189,14 @@ def counted(line, questions):
     return bool(count) and (questions == maths.COUNT or asked.is_full(count["record"]))
 
 
-def missing(lines, models, include_counted=False, questions=maths.COUNT):
-    """(the files to count, is a count missing at all). First each file that waits and the MLX file it is held against (table_lines). Then, of the models with an
-    MLX file, that one and LiteRT-LM's, after them the other files of those models, last the models without an MLX file. The smaller model first.
+def missing(lines, models, include_counted=False, questions=maths.COUNT, ask_hub=True):
+    """(the files to count, is a count missing at all). First each file that waits and the MLX file it is held against (table_lines), the smaller model first.
+    Then the others: the one whose count fills the most cells of the page, of equal ones the smaller file. The runtime does not matter. With ask_hub the files that
+    their repositories have replaced since come after all of these.
     A file with "questions" needs that many, whatever the others are asked. No file of a model in models/not-asked.tsv is among them."""
     by_content = {key: f for model in models for f in model["files"] if (key := content_of(f))[1] is not None}
     files, seen, sizes = {}, set(), stored_sizes()
-    beside_mlx, waits = {asked._model(model_list.ref_of(f)) for (rt, _), f in by_content.items() if rt == "mlx-swift"}, {}
+    waits, cells = {}, Counter()
     unavailable, not_asked = Counter(), {}
     for line in lines:
         if not line["current"]["decode_tps"]:
@@ -203,13 +205,13 @@ def missing(lines, models, include_counted=False, questions=maths.COUNT):
         if asked.not_asked(line["model"]):
             not_asked.setdefault(line["model"], set()).update(contents(line) or {(rt, line["repo"], line["file"])})
             continue
-        if rt == "mlx-swift":
-            beside_mlx.add(line["model"])
         if not include_counted and counted(line, max(questions, line.get("waits", 0))):
             continue
         for key, sha in contents(line).items():
             if line.get("waits"):
                 waits[key] = max(waits.get(key, 0), line["waits"])
+            else:
+                cells[key] += 1
             if key in seen:
                 continue
             seen.add(key)
@@ -226,14 +228,14 @@ def missing(lines, models, include_counted=False, questions=maths.COUNT):
         print(f"{rt}: {n} left out: {why}")
     for model, left_out in sorted(not_asked.items()):
         print(f"{model}: {len(left_out)} left out: {asked.not_asked(model)['why']} ({right_answers.NOT_ASKED})")
-    late = replaced(files.values())
+    late = replaced(files.values()) if ask_hub else set()
     if late:
         print(f"{len(late)} files come last: their repositories give another file today")
 
     def turn(key):
         f = files[key]
-        part = 0 if key in waits else 3 if f["model"] not in beside_mlx else 1 if key[0] in ("mlx-swift", "litert-lm") else 2
-        return f["sha256"] in late, part, names.model_size(f["model"]), f["model"], f["bytes"]
+        turns = (0, names.model_size(f["model"]), f["model"], f["bytes"]) if key in waits else (1, -cells[key], f["bytes"], f["ref"])
+        return f["sha256"] in late, *turns
     return [files[key] for key in sorted(files, key=turn)], bool(seen)
 
 
@@ -261,7 +263,7 @@ def waiting(*tables):
     """{(program, file, its content): is every count that it waits for in the list} of the tables' files that wait for their right answers.
     None: MLX's file has too few right answers of all questions, and nothing is left to count."""
     with contextlib.redirect_stdout(io.StringIO()):
-        files, _ = missing(table_lines(*tables), model_list.load()["models"])
+        files, _ = missing(table_lines(*tables), model_list.load()["models"], ask_hub=False)
     listed, found = {content_of(f) for f in files if not nowhere(f)}, {}
     for row in itertools.chain.from_iterable(rows for table in tables for rows in table.values()):
         for *pair, questions in waiting_files(row):
@@ -271,12 +273,21 @@ def waiting(*tables):
     return found
 
 
+def begins(*tables):
+    """The first file of the list of files to count, in the order without the Hub, where it is not one of those that wait or of the MLX files they are held against, else ""."""
+    with contextlib.redirect_stdout(io.StringIO()):
+        files, _ = missing(table_lines(*tables), model_list.load()["models"], ask_hub=False)
+    first = {key for row in itertools.chain.from_iterable(rows for table in tables for rows in table.values()) for *pair, questions in waiting_files(row)
+             if questions for line in pair if not counted(line, questions) for key in contents(line)}
+    return model_list.ref_of(files[0]) if first & set(map(content_of, files)) and content_of(files[0]) not in first else ""
+
+
 def by_the_table(*tables):
     """[files in the list of files to count although their model is not asked], [files in front of the other models that have no count, that anybody
     can get and that the list lacks]."""
     models = model_list.load()["models"]
     with contextlib.redirect_stdout(io.StringIO()):
-        listed = {content_of(f) for f in missing(table_lines(*tables), models)[0]}
+        listed = {content_of(f) for f in missing(table_lines(*tables), models, ask_hub=False)[0]}
     of = {content_of(f): (model["name"], f) for model in models for f in model["files"]}
     front = {key for line in table_lines(*tables) if line["current"]["decode_tps"] and not asked.count(line) for key in contents(line)}
     return tuple(sorted(model_list.ref_of(of[key][1]) for key in keys if key in of and bool(asked.not_asked(of[key][0])) is wrong)
@@ -532,6 +543,9 @@ def main(argv=None):
             f = json.loads(args.file_plan.read_text(encoding="utf-8"))
             if args.nightly and f["runtime"] != "litert-lm":
                 raise ValueError("--nightly is for LiteRT-LM")
+            # the table can have the model since the plan was made, and the model another name
+            if other := asked.not_asked(f["model"]) or asked.not_asked(names.model_name(f["repo"], f["file"] or "")):
+                raise ValueError(f"{f['model']}: {other['why']} ({right_answers.NOT_ASKED})")
             if f["file"] and (Path(f["file"]).is_absolute() or ".." in Path(f["file"]).parts):
                 raise ValueError("model path escapes its folder")
             if why := unavailable(f, args):
