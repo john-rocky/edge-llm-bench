@@ -26,10 +26,12 @@ column `note` says why where the two are far apart. Sessions that devices/condit
 
 Two numbers that were timed in two states (render_leaderboard.pass_state: in the first run of a program, say, and after a full one) lie apart by that as well. The
 file has a second kind of line for them, "timed in two states": one for each device, processor, program, number, task and pair of states in which one model file
-of that program, in one version, was timed both ways. width_percent is STATE_ROOM times the largest move among them, faster over slower and whichever way it went.
+of that program, in one version, was timed both ways. A set of runs whose records do not say the file's sha256 is held against one that does only
+where the file had one content over the days of both (models/public-files.tsv, public_files.one_content). width_percent is STATE_ROOM times the largest move among them, faster over slower and whichever way it went.
 Both are written to one decimal after the line is worked out. largest_launches names the sets of runs of that move. A lead made smaller by it has to be an order
 still (render_leaderboard.state_line). A program that nobody timed both ways there has no line, and nothing stands in for it: no other program, no other task,
-no other device.
+no other device. The prompt speed and the time to the first word of a mixture of experts that read one repeated token (render_leaderboard.one_token_prompt) are in
+no such line: they say how that model reads such a prompt, and not what the state costs.
 
 For LiteRT-LM the line "two samplers" is the largest difference measured with the file's sampler and with top-1 in turn. Only the side
 that drew can have lost time. Without a measurement there, SAMPLER_PERCENT stands in for it (§16.8).
@@ -363,7 +365,9 @@ def _settings(row, both=False):
 def state_moves(rows, without=frozenset()):
     """One dict for each move of one number between two states: one program, version, file, task and context on one device, measured in the same way but for the
     state, in two sets of runs or in one whose launches made both kinds of passes. Each set gives the number the tables show and the other pass where its launches
-    made one. without: left_out()."""
+    made one. A set without the file's sha256 also stands against one with it, where the file had that one content over the days of both. A mixture of
+    experts that read one repeated token gives its reply speed alone. without: left_out()."""
+    import public_files
     rows = prompt_clock.as_reported(rows)
     import render_leaderboard as board
     alike, groups = tuple(k for k in (*SET, *WAY) if k not in ("campaign", "harness_stamp")), collections.defaultdict(lambda: collections.defaultdict(list))
@@ -371,21 +375,35 @@ def state_moves(rows, without=frozenset()):
         name = os.path.basename(r["campaign"])
         if r["timestamp"] and r["engine_version"] and not without & {(name, "*"), (name, r["runtime"]), (name, board.place(r["platform"], r["runtime"]))}:
             groups[tuple(_settings(r) if k == "run_settings" else r.get(k) or "" for k in alike), board.of_package(r), board.text_prompt(r)][name].append(r)
-    for (key, package, _), campaigns in groups.items():
+    by_file, sha_at = collections.defaultdict(dict), alike.index("model_sha256")
+    for (key, package, text), campaigns in groups.items():
         at, timed = dict(zip(alike, key)), []
         plat, arm, task = at["platform"], at["runtime"], at["task"]
         for name, some in campaigns.items():
-            day, a = min(r["timestamp"] for r in some)[:10], board.arm_row(some)
-            timed.append((board.headline_state(plat, task, a), day, name, {m: board.ordered_number(plat, task, (arm, a), m) for m in NUMBER}))
+            day, last, a = min(r["timestamp"] for r in some)[:10], max(r["timestamp"] for r in some)[:10], board.arm_row(some)
+            timed.append((board.headline_state(plat, task, a), day, name, last, {m: board.ordered_number(plat, task, (arm, a), m) for m in NUMBER}))
             warm = board._reads_warm(plat, task, a)
             if warm and any(r["cold_run"] == "True" for r in some):
                 a = board.arm_row(some, first=True)
-                timed.append((a["cold_state"], day, name, {"decode_tps": a["cold_median"], "prefill_tps": a["prefill_ordered"], "ttft_ms": a["ttft"]}))
+                timed.append((a["cold_state"], day, name, last, {"decode_tps": a["cold_median"], "prefill_tps": a["prefill_ordered"], "ttft_ms": a["ttft"]}))
             elif not warm and any(r["cold_run"] == "False" for r in some):
                 a = board.arm_row(some, later=True)
-                timed.append((a["warm_state"], day, name, {"decode_tps": a["warm"], "prefill_tps": a["prefill_ordered"], "ttft_ms": a["ttft"]}))
-        timed = sorted((x for x in timed if x[0] in STATES), key=lambda x: (STATES.index(x[0]), *x[1:3]))
-        for (one, _, name, before), (other, day, its, after) in itertools.combinations(timed, 2):
+                timed.append((a["warm_state"], day, name, last, {"decode_tps": a["warm"], "prefill_tps": a["prefill_ordered"], "ttft_ms": a["ttft"]}))
+        for metric in NUMBER if timed else ():
+            if board.one_token_prompt(task, arm, a, metric):
+                for *_, values in timed:
+                    values[metric] = None
+        by_file[key[:sha_at] + key[sha_at + 1:], package, text][at["model_sha256"]] = [x for x in timed if x[0] in STATES]
+    for (key, package, _), contents in by_file.items():
+        at = dict(zip(alike[:sha_at] + alike[sha_at + 1:], key))
+        plat, arm, task = at["platform"], at["runtime"], at["task"]
+        order = lambda x: (STATES.index(x[0]), *x[1:3])  # noqa: E731
+        pairs = [pair for timed in contents.values() for pair in itertools.combinations(sorted(timed, key=order), 2)]
+        for sha, timed in contents.items() if "" in contents else ():
+            for two in itertools.product(contents[""], timed) if sha else ():
+                if public_files.one_content(at["model_id"], at["model_file"], min(x[1] for x in two), max(x[3] for x in two)) == sha:
+                    pairs.append(tuple(sorted(two, key=order)))
+        for (one, _, name, _, before), (other, day, its, _, after) in pairs:
             for metric, number in NUMBER.items() if one != other else ():
                 if before[metric] and after[metric]:
                     yield {"device_kind": KIND.get(plat, plat), "processor": board.place(plat, arm), "number": number, "task": task, "states": f"{one}, {other}", "device": device_name(at["device"]),

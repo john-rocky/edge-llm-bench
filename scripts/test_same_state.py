@@ -781,6 +781,46 @@ class SameState(unittest.TestCase):
                          [("45.0", "30.0", 2, "FIXTURE-MAC", "LiteRT-LM", f"{board.widths.IN_TWO_STATES}{NEW}, {FULL}")])
         self.assertIn("in 2026-12-25-d", lines[0]["largest_launches"])
 
+    def test_a_set_without_the_sha256_of_its_file_counts_where_the_file_had_one_content(self):
+        old, new, other = (c * 64 for c in "abc")
+        def moves(first_day, second_day, first="", second=new, file="x.litertlm"):
+            rows = [row("mac", "litert-lm", NATIVE, False, v, n, campaign=f"results/raw/{day}-s", timestamp=f"{day}T01:{n:02d}:00Z", pass_state=state,
+                        **{**FOUR, "model_id": "org/m/own-name", "model_file": file, "model_sha256": sha})
+                    for day, state, v, sha in ((first_day, NEW, 100, first), (second_day, FULL, 80, second)) for n in range(3)]
+            return [(x["states"], x["launches"]) for x in board.widths.state_moves(rows) if x["number"] == "reply speed"]
+        def lines(*some):
+            return {}, {"org/m": [{"file": file, "since": since, "sha256": sha} for file, since, sha in some]}, {}
+        table = lines(("x.litertlm", "2026-12-01", old), ("folder/x.litertlm", "2026-12-10", new), ("another.litertlm", "2026-12-01", other))
+        pair = [(f"{NEW}, {FULL}", "100.0 in 2026-12-20-s against 80.0 in 2026-12-24-s")]
+        import public_files
+        with patch.object(public_files, "load", lambda path: table), patch.object(public_files, "followed", lambda root: {}):
+            self.assertEqual(moves("2026-12-20", "2026-12-24"), pair)
+            self.assertEqual(moves("2026-12-20", "2026-12-24", new, ""), pair)
+            self.assertEqual(moves("2026-12-20", "2026-12-24", file="org_m_x.litertlm"), pair)
+            self.assertEqual(len(moves("2026-12-02", "2026-12-05", second=old)), 1)
+            for what in (("2026-12-09", "2026-12-24"), ("2026-12-10", "2026-12-24"), ("2026-11-30", "2026-12-05", "", old), ("2026-12-20", "2026-12-24", "", old), ("2026-12-20", "2026-12-24", old, new),
+                         ("2026-12-20", "2026-12-24", "", new, "y.litertlm")):
+                self.assertEqual(moves(*what), [], what)
+            for followed in ({new: ("org/m", "x.litertlm", "1")}, {other: ("org/m", "x.litertlm", "1")}):       # a content in the list of the followed models alone
+                with patch.object(public_files, "followed", lambda root, followed=followed: followed):
+                    self.assertEqual(moves("2026-12-20", "2026-12-24"), pair if new in followed else [])
+        for since, sha in (("-", new), ("2026-12-05", "-")):
+            with patch.object(public_files, "load", lambda path, x=("x.litertlm", since, sha): lines(("x.litertlm", "2026-12-01", new), x)):
+                self.assertEqual(moves("2026-12-20", "2026-12-24"), [])
+
+    def test_the_repeated_token_of_a_mixture_of_experts_widens_no_line(self):
+        """The prompt of a made-up model moves by 10 % between two states, that of another one by 30 %. As a mixture that read one repeated token the second leaves the line as it is."""
+        def runs(model, speed, day, state, **more):
+            return [row("mac", "litert-lm", NATIVE, False, 100, n, campaign=f"results/raw/{day}-s", timestamp=f"{day}T01:{n:02d}:00Z", pass_state=state,
+                        **{**FOUR, "model_id": model, "model_file": "x.litertlm", "prefill_tps": str(speed), "ttft_ms": str(1024000 / speed), "decode_tps": str(speed / 10), **more}) for n in range(3)]
+        def lines(*models, **more):
+            rows = [r for name, moved in zip(models, (1100, 1300)) for r in runs(name, 1000, "2026-12-20", NEW, **more) + runs(name, moved, "2026-12-24", FULL, **more)]
+            return {x["number"]: float(x["width_percent"]) for x in board.widths.states_counted(board.widths.state_moves(rows))}
+        narrow, wide, prompt = lines("org/First"), lines("org/First", "org/Second"), ("prompt speed", "time to the first word")
+        self.assertTrue(all(14 < narrow[k] < 16 and 43 < wide[k] < 46 for k in ("reply speed", *prompt)), (narrow, wide))
+        self.assertEqual(lines("org/First", "org/Second-30B-A3B"), {**wide, **{k: narrow[k] for k in prompt}})
+        self.assertEqual(lines("org/First", "org/Second-30B-A3B", harness_stamp="cli" + board.TEXT_PROMPT), wide)       # a text is no repeated token
+
     def test_a_warm_number_is_held_against_the_first_passes_of_its_set_of_runs(self):
         rows = [row("mac", "litert-lm", NATIVE, first, 20, minute=2 * n + p, reply_tps=str(reply),
                     prefill_tps="100" if first else "200", ttft_ms=str(ttft), ttft_clock=clock)

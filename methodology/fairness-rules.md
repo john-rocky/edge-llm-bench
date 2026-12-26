@@ -1631,8 +1631,10 @@ which counter sees what.
   what has to be timed.
   On Windows, Google's package of LiteRT-LM and our build have separate lines. Neither can stand in for the other.
   - The lines stand in `methodology/widths.tsv`, each with the sets of runs behind its largest effect. The count takes both
-    kinds of passes where the launches of one set of runs made both. `scripts/widths.py --moves` writes every move behind the
-    lines. With 1,024 tokens in and 256 out, four files of LiteRT-LM on the GPU of the Mac with M4 Max were timed with a new
+    kinds of passes where the launches of one set of runs made both. A set of runs without the file's sha256 on record is held
+    against one that has it only where `models/public-files.tsv` has that one content of the file for the days of both. A mixture
+    of experts that read one repeated token (`one_token_prompt`) gives these lines its reply speed alone.
+    `scripts/widths.py --moves` writes every move behind the lines. With 1,024 tokens in and 256 out, four files of LiteRT-LM on the GPU of the Mac with M4 Max were timed with a new
     engine for each pass and after a full pass. The prompt speed and the first token moved by up to 9.8 %, the reply by up to
     3.8 %, so the lines are 14.7 % and 5.7 %. Between a first pass and a new engine in a used process, the lines there are
     481.3 % for the prompt speed and first token, and 102.3 % for the reply. For that same native benchmark on the Galaxy S26's GPU, one LiteRT-LM file was

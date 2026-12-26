@@ -136,6 +136,21 @@ def find(model_id, model_file, sha256, day):
     return max(mine, key=lambda x: (x["revision"] == commit, x["since"].replace("-", "") or "0"), default=None)
 
 
+def one_content(model_id, model_file, first, last):
+    """The sha256 of a file that had one content in its repository from the day `first` to the day `last`, else None: also where a content of it has no day or no
+    sha256 on record, where the table begins after `first`, and for a model that is a whole repository. On the day of a change it may have been either."""
+    name = named_file(model_file)
+    repo = repository(model_id)
+    name = os.path.basename(name).lower().removeprefix(repo.replace("/", "_").lower() + "_")
+    mine = sorted((x for x in load(TABLE)[1].get(repo.lower(), ()) if name and name == x["file"].lower().split("/")[-1]), key=lambda x: x["since"])
+    if not mine or any("-" in (x["since"], x["sha256"]) for x in mine) or mine[0]["since"] > first:
+        return None
+    there = {x["sha256"] for x, after in zip(mine, [*mine[1:], None]) if x["since"] <= last and (after is None or after["since"] >= first)}
+    # a content that the followed models' list has and this table does not came after the newest line, and nobody wrote down when
+    there |= {sha for sha, (where, file, _) in followed(ROOT).items() if where.lower() == repo.lower() and file.lower().split("/")[-1] == name and sha not in {x["sha256"] for x in mine}}
+    return there.pop() if len(there) == 1 else None
+
+
 def download(repo, name, revision, sha):
     """The checksum of a file with a download address, or None for a local or incomplete entry."""
     if (isinstance(repo, str) and re.fullmatch(r"[\w.-]+/[\w.-]+", repo)
