@@ -1,0 +1,80 @@
+{
+  "conditions" : {
+    "chatTemplate" : "jinja",
+    "contextTokensAllocated" : 2048,
+    "flashAttn" : "auto, set to enabled",
+    "passState" : "after a full pass",
+    "thinking" : false
+  },
+  "device" : {
+    "batteryLevel" : 1,
+    "batteryState" : "full",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone17,1",
+    "physicalMemoryMB" : 7656,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "18.3.2"
+  },
+  "engineArtifact" : "llama-b13368-xcframework.zip",
+  "engineVersion" : "b13368",
+  "id" : "AB55F001-AA16-4A4A-BF94-550ADD340C34",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 29.690991066697382,
+    "decodeTokensPerSecondWallClock" : 29.45928924338924,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 86,
+    "generatedTokenCount" : 128,
+    "harnessStamp" : "2026-07-30-protocol-r4+llama-swa-window",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 33.8590145111084,
+    "interTokenLatencyP95MS" : 34.54101085662842,
+    "interTokenLatencyP99MS" : 35.35807132720947,
+    "memoryAfterGenerationMB" : 236.6264419555664,
+    "memoryAfterLoadMB" : 235.9389419555664,
+    "memoryBaselineMB" : 235.9389419555664,
+    "memoryFinalResidentMB" : 283.078125,
+    "memoryMedianMB" : 236.6264419555664,
+    "memoryMedianResidentMB" : 283.078125,
+    "memoryPeakDuringDecodeMB" : 236.6889419555664,
+    "memoryPeakResidentMB" : 283.078125,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 20,
+    "promptTokensPerSecond" : 239.2629819567487,
+    "promptTokensPerSecondWallClock" : 232.18585700901082,
+    "stopReason" : "length",
+    "streamedChunkCount" : 128,
+    "totalGenerationTimeSeconds" : 4.397210001945496
+  },
+  "model" : {
+    "chatTemplateThinking" : false,
+    "displayName" : "Gemma 4 E2B (gemma-4-E2B-it-Q4_0)",
+    "hfFilePatterns" : [
+      "gemma-4-E2B-it-Q4_0.gguf"
+    ],
+    "hfRepoId" : "ggml-org\/gemma-4-E2B-it-GGUF",
+    "id" : "ggml-org\/gemma-4-E2B-it-GGUF\/gemma-4-E2B-it-Q4_0",
+    "onDiskSizeMB" : 2841,
+    "parameterCountB" : 5.12,
+    "primaryFile" : "gemma-4-E2B-it-Q4_0.gguf",
+    "quantization" : "body Q4_0, BF16; embedding Q8_0; ple Q4_0"
+  },
+  "outputSample" : "Imagine you have a smart device, like your smartphone, a smart speaker, or even a camera.\n\n**On-device AI** simply means that the \"brain\" or the \"intelligence\" of the AI lives **right on that device itself**, instead of needing to constantly send your data to a massive, powerful computer in the cloud (like a giant server somewhere else).\n\nHere’s a breakdown using simple analogies:\n\n---\n\n### 1. The Traditional Way (Cloud AI)\n\nThink of this like asking a very smart friend for help with a complex math problem.\n\n* **You:** \"Hey, can you figure",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-24T12:18:28Z"
+}

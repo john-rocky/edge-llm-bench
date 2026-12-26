@@ -1,0 +1,497 @@
+YARDSTICK_NOTE litert_backend=gpu
+YARDSTICK_METAL_DEVICE name=Apple A18 Pro GPU registry_id=4294968201
+YARDSTICK_NOTE thermal_gate waited_s=0 state=nominal
+YARDSTICK_BEGIN runtime=litert-lm model=litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 task=short-chat runs=4 context_tokens=2048
+2026-12-24 04:43:42.138136-0800 BenchmarkAppDDP[731:24415] [ExperimentalFlags] EXPERIMENTAL: LiteRTLM: Opting into experimental APIs....
+W0000 00:00:1798116222.139893   24415 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798116222.139956   24415 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798116222.139959   24415 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798116222.139962   24415 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798116222.140655   24426 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798116222.140662   24426 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798116222.140666   24426 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x3003fe4c0, name=GPU Metal
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x3003fe520, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x3003fe580, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+2026-12-24 04:43:42.289856-0800 BenchmarkAppDDP[731:24415] Initialized TensorFlow Lite runtime.
+INFO: Initialized TensorFlow Lite runtime.
+I0000 00:00:1798116222.379263   24415 delegate_metal.mm:91] Created a Metal device.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [gpu_environment.cc:516] Failed to create OpenCL context.
+INFO: [gpu_environment.cc:475] Created Metal device from provided device id
+INFO: [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+I0000 00:00:1798116222.380189   24415 gpu_backend_metal.mm:134] Metal Residency Set successfully initialized.
+2026-12-24 04:43:42.915761-0800 BenchmarkAppDDP[731:24415] fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-24 04:43:42.915823-0800 BenchmarkAppDDP[731:24415] Errors found! Invalidating cache...
+2026-12-24 04:43:42.939492-0800 BenchmarkAppDDP[731:24415] fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-24 04:43:42.939512-0800 BenchmarkAppDDP[731:24415] Errors found! Invalidating cache...
+I0000 00:00:1798116234.173276   24415 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798116234.173317   24415 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+2026-12-24 04:43:54.565830-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:37:7: warning: unused variable 'slice_coord_TMP' [-Wunused-variable]
+  int slice_coord_TMP = (src_c) / 4;
+      ^
+2026-12-24 04:43:54.930086-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:29:7: warning: unused variable 'true_z' [-Wunused-variable]
+  int true_z = U.cmp_int4_2.w == 1 ? 0 : Z;
+      ^
+program_source:40:7: warning: unused variable 'false_z' [-Wunused-variable]
+  int false_z = U.cmp_int4_1.z == 1 ? 0 : Z;
+      ^
+2026-12-24 04:43:55.045275-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:28:7: warning: unused variable 'slice_coord_TMP' [-Wunused-variable]
+  int slice_coord_TMP = (X) / 4;
+      ^
+program_source:81:14: warning: variable 'value' is used uninitialized whenever 'if' condition is false [-Wsometimes-uninitialized]
+  } else if (output_sub_ch == 3) {
+             ^~~~~~~~~~~~~~~~~~
+program_source:100:11: note: uninitialized use occurs here
+  value = value * scale + weight_bias;
+          ^~~~~
+program_source:81:10: note: remove the 'if' if its condition is always true
+  } else if (output_sub_ch == 3) {
+         ^~~~~~~~~~~~~~~~~~~~~~~~
+program_source:64:3: note: variable 'value' is declared here
+  float4 value;
+  ^
+2026-12-24 04:43:55.153407-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:27:7: warning: unused variable 's_z' [-Wunused-variable]
+  int s_z = S + U.cmp_int4_1.w;
+      ^
+2026-12-24 04:43:55.531791-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:54:9: warning: unused variable 'variance' [-Wunused-variable]
+  float variance = max(0.0f, mean_sq - mean * mean);
+        ^
+2026-12-24 04:43:55.628358-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:37:7: warning: unused variable 'slice_coord_TMP' [-Wunused-variable]
+  int slice_coord_TMP = (src_c) / 4;
+      ^
+2026-12-24 04:43:55.695048-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:49:7: warning: unused variable 'W' [-Wunused-variable]
+  int W = spatial_linear % U.cmp_int4_2.w;
+      ^
+program_source:50:7: warning: unused variable 'H' [-Wunused-variable]
+  int H = spatial_linear / U.cmp_int4_2.w;
+      ^
+2026-12-24 04:43:55.718443-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:20:7: warning: unused variable 'w_batch_id' [-Wunused-variable]
+  int w_batch_id = DST_Y;
+      ^
+2026-12-24 04:43:56.110381-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:37:7: warning: unused variable 'slice_coord_TMP' [-Wunused-variable]
+  int slice_coord_TMP = (src_c) / 4;
+      ^
+2026-12-24 04:43:56.121717-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:16:7: warning: unused variable 'B' [-Wunused-variable]
+  int B = linear_id % 1;
+      ^
+2026-12-24 04:43:56.139122-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:55:9: warning: unused variable 'variance' [-Wunused-variable]
+  float variance = max(0.0f, mean_sq - mean * mean);
+        ^
+2026-12-24 04:43:56.156979-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:20:7: warning: unused variable 'w_batch_id' [-Wunused-variable]
+  int w_batch_id = DST_Y;
+      ^
+2026-12-24 04:43:56.181272-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:22:7: warning: unused variable 'w_batch_id' [-Wunused-variable]
+  int w_batch_id = DST_Y;
+      ^
+2026-12-24 04:43:56.240667-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:55:9: warning: unused variable 'variance' [-Wunused-variable]
+  float variance = max(0.0f, mean_sq - mean * mean);
+        ^
+2026-12-24 04:43:56.251974-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:56.258504-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:56.264101-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:56.273480-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:54:9: warning: unused variable 'variance' [-Wunused-variable]
+  float variance = max(0.0f, mean_sq - mean * mean);
+        ^
+2026-12-24 04:43:56.391887-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:24:7: warning: unused variable 's_z' [-Wunused-variable]
+  int s_z = S + U.cmp_int4_1.z;
+      ^
+2026-12-24 04:43:56.491631-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:75:7: warning: unused variable 'offset_s' [-Wunused-variable]
+  int offset_s = offset_c / 4;
+      ^
+2026-12-24 04:43:56.500216-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:56.508113-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:48:7: warning: unused variable 'H' [-Wunused-variable]
+  int H = spatial_linear / U.cmp_int4_2.w;
+      ^
+2026-12-24 04:43:56.571953-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:56.579721-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:32:7: warning: unused variable 'W' [-Wunused-variable]
+  int W = spatial_linear % U.cmp_int4_1.w;
+      ^
+program_source:33:7: warning: unused variable 'H' [-Wunused-variable]
+  int H = spatial_linear / U.cmp_int4_1.w;
+      ^
+2026-12-24 04:43:56.590863-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:23:7: warning: unused variable 'w_batch_id' [-Wunused-variable]
+  int w_batch_id = DST_Y;
+      ^
+2026-12-24 04:43:56.702157-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+I0000 00:00:1798116236.878822   24415 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798116236.878834   24415 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+2026-12-24 04:43:56.973978-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:56.978880-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:49:7: warning: unused variable 'W' [-Wunused-variable]
+  int W = spatial_linear % U.cmp_int4_2.w;
+      ^
+program_source:50:7: warning: unused variable 'H' [-Wunused-variable]
+  int H = spatial_linear / U.cmp_int4_2.w;
+      ^
+2026-12-24 04:43:56.996322-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:20:7: warning: unused variable 'w_batch_id' [-Wunused-variable]
+  int w_batch_id = DST_Y;
+      ^
+2026-12-24 04:43:57.007861-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:57.012322-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:57.020382-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:57.029996-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:22:7: warning: unused variable 'w_batch_id' [-Wunused-variable]
+  int w_batch_id = DST_Y;
+      ^
+2026-12-24 04:43:57.039309-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+I0000 00:00:1798116237.121169   24415 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798116237.121182   24415 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+2026-12-24 04:43:57.200474-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:55:9: warning: unused variable 'variance' [-Wunused-variable]
+  float variance = max(0.0f, mean_sq - mean * mean);
+        ^
+2026-12-24 04:43:57.220705-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:22:7: warning: unused variable 'w_batch_id' [-Wunused-variable]
+  int w_batch_id = DST_Y;
+      ^
+2026-12-24 04:43:57.357228-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:22:7: warning: unused variable 'w_batch_id' [-Wunused-variable]
+  int w_batch_id = DST_Y;
+      ^
+2026-12-24 04:43:57.376597-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:56:9: warning: unused variable 'variance' [-Wunused-variable]
+  float variance = max(0.0f, mean_sq - mean * mean);
+        ^
+2026-12-24 04:43:57.399737-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:22:7: warning: unused variable 'w_batch_id' [-Wunused-variable]
+  int w_batch_id = DST_Y;
+      ^
+2026-12-24 04:43:57.431723-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:24:7: warning: unused variable 'w_batch_id' [-Wunused-variable]
+  int w_batch_id = DST_Y;
+      ^
+2026-12-24 04:43:57.502247-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:56:9: warning: unused variable 'variance' [-Wunused-variable]
+  float variance = max(0.0f, mean_sq - mean * mean);
+        ^
+2026-12-24 04:43:57.515352-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:57.526686-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:22:7: warning: unused variable 'w_batch_id' [-Wunused-variable]
+  int w_batch_id = DST_Y;
+      ^
+2026-12-24 04:43:57.541230-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:57.546233-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:57.571376-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:48:7: warning: unused variable 'H' [-Wunused-variable]
+  int H = spatial_linear / U.cmp_int4_2.w;
+      ^
+2026-12-24 04:43:57.602936-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:57.618185-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:22:7: warning: unused variable 'w_batch_id' [-Wunused-variable]
+  int w_batch_id = DST_Y;
+      ^
+2026-12-24 04:43:57.632087-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+I0000 00:00:1798116237.705307   24415 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798116237.705321   24415 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+2026-12-24 04:43:57.801416-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:55:9: warning: unused variable 'variance' [-Wunused-variable]
+  float variance = max(0.0f, mean_sq - mean * mean);
+        ^
+2026-12-24 04:43:57.994283-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:56:9: warning: unused variable 'variance' [-Wunused-variable]
+  float variance = max(0.0f, mean_sq - mean * mean);
+        ^
+2026-12-24 04:43:58.127794-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:56:9: warning: unused variable 'variance' [-Wunused-variable]
+  float variance = max(0.0f, mean_sq - mean * mean);
+        ^
+2026-12-24 04:43:58.141714-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:58.180116-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:58.184737-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:58.215147-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:48:7: warning: unused variable 'H' [-Wunused-variable]
+  int H = spatial_linear / U.cmp_int4_2.w;
+      ^
+2026-12-24 04:43:58.240786-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:58.281096-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+I0000 00:00:1798116238.350045   24415 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798116238.350058   24415 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+2026-12-24 04:43:58.418602-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:55:9: warning: unused variable 'variance' [-Wunused-variable]
+  float variance = max(0.0f, mean_sq - mean * mean);
+        ^
+2026-12-24 04:43:58.553455-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:56:9: warning: unused variable 'variance' [-Wunused-variable]
+  float variance = max(0.0f, mean_sq - mean * mean);
+        ^
+2026-12-24 04:43:58.635791-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:56:9: warning: unused variable 'variance' [-Wunused-variable]
+  float variance = max(0.0f, mean_sq - mean * mean);
+        ^
+2026-12-24 04:43:58.646492-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:58.664131-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:58.745999-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:58.767039-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+I0000 00:00:1798116238.876693   24415 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798116238.876705   24415 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+2026-12-24 04:43:59.059582-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:28:7: warning: unused variable 'slice_coord_TMP' [-Wunused-variable]
+  int slice_coord_TMP = (X) / 4;
+      ^
+program_source:18:7: warning: unused variable 'B' [-Wunused-variable]
+  int B = linear_xb % 1;
+      ^
+program_source:81:14: warning: variable 'value' is used uninitialized whenever 'if' condition is false [-Wsometimes-uninitialized]
+  } else if (output_sub_ch == 3) {
+             ^~~~~~~~~~~~~~~~~~
+program_source:100:11: note: uninitialized use occurs here
+  value = value * scale + weight_bias;
+          ^~~~~
+program_source:81:10: note: remove the 'if' if its condition is always true
+  } else if (output_sub_ch == 3) {
+         ^~~~~~~~~~~~~~~~~~~~~~~~
+program_source:64:3: note: variable 'value' is declared here
+  float4 value;
+  ^
+2026-12-24 04:43:59.231562-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:38:7: warning: unused variable 'slice_coord_TMP' [-Wunused-variable]
+  int slice_coord_TMP = (src_c) / 4;
+      ^
+2026-12-24 04:43:59.272260-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:59.274977-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:59.291420-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:59.296726-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:55:9: warning: unused variable 'variance' [-Wunused-variable]
+  float variance = max(0.0f, mean_sq - mean * mean);
+        ^
+2026-12-24 04:43:59.304483-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:43:59.368392-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:95:7: warning: unused variable 'slice_coord_TMP' [-Wunused-variable]
+  int slice_coord_TMP = (update_ch) / 4;
+      ^
+program_source:75:7: warning: unused variable 'offset_s' [-Wunused-variable]
+  int offset_s = offset_c / 4;
+      ^
+2026-12-24 04:43:59.429897-0800 BenchmarkAppDDP[731:24415] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+I0000 00:00:1798116239.851692   24415 delegate_kernel.cc:455] Total 71 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798116239.851726   24415 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x300380e40, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x300380de0, name=GPU Metal
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x300380ea0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x300380d20, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798116239.992247   24415 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798116239.992258   24415 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798116239.992261   24415 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798116239.992267   24415 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+2026-12-24 04:44:02.081979-0800 BenchmarkAppDDP[731:24543] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:44:02.175759-0800 BenchmarkAppDDP[731:24543] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+I0000 00:00:1798116242.187584   24543 llm_litert_compiled_model_executor.cc:2359] Sampler handles decode input: true (can_handle_input=true, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+I0000 00:00:1798116242.187596   24543 llm_litert_compiled_model_executor.cc:2365] Sampler will handle decode input tensors.
+YARDSTICK_NOTE litert_turns prefill=[21] decode=[128] prompt_turn=0
+YARDSTICK_RUN_OK run=1 cold=1 decode_tok_s=26.08 decode_tok_s_wall=27.27 ttft_ms=2266 prefill_tok_s=10.5 prefill_tok_s_wall=9.3 prompt_tokens=21 peak_mb=517 median_mb=517 median_resident_mb=1003 ctx=2048 tokens=128 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler
+YARDSTICK_ENERGY run=1 state=full battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_NOTE litert_turns prefill=[21] decode=[128] prompt_turn=0
+YARDSTICK_RUN_OK run=2 cold=0 decode_tok_s=26.94 decode_tok_s_wall=27.15 ttft_ms=191 prefill_tok_s=187.3 prefill_tok_s_wall=109.8 prompt_tokens=21 peak_mb=518 median_mb=518 median_resident_mb=1004 ctx=2048 tokens=128 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler
+YARDSTICK_ENERGY run=2 state=full battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_NOTE litert_turns prefill=[21] decode=[128] prompt_turn=0
+YARDSTICK_RUN_OK run=3 cold=0 decode_tok_s=27.11 decode_tok_s_wall=27.33 ttft_ms=196 prefill_tok_s=184.5 prefill_tok_s_wall=107.4 prompt_tokens=21 peak_mb=519 median_mb=519 median_resident_mb=1005 ctx=2048 tokens=128 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler
+YARDSTICK_ENERGY run=3 state=full battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_NOTE litert_turns prefill=[21] decode=[128] prompt_turn=0
+YARDSTICK_RUN_OK run=4 cold=0 decode_tok_s=27.06 decode_tok_s_wall=27.27 ttft_ms=199 prefill_tok_s=182.3 prefill_tok_s_wall=105.5 prompt_tokens=21 peak_mb=519 median_mb=519 median_resident_mb=1006 ctx=2048 tokens=128 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler
+YARDSTICK_ENERGY run=4 state=full battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_ALL_DONE

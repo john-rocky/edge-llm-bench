@@ -1,0 +1,61 @@
+{
+  "conditions" : {
+    "instrument" : "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass" : "MLXLLM.LFM3Model",
+    "mlxPrefillSplit" : "1024",
+    "passState" : "first pass",
+    "restBeforeSeconds" : 30,
+    "run" : 1,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 1,
+    "batteryState" : "full",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone17,1",
+    "physicalMemoryMB" : 7656,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "18.3.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "225E6C15-A7C5-4A06-A3BB-42AA09F5DB89",
+  "metrics" : {
+    "coldRun" : true,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 27.30331152340492,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 2380.1920413970947,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 1.348188042640686,
+    "memoryMedianMB" : 1954.6430740356445,
+    "memoryMedianResidentMB" : 1967.46875,
+    "memoryPeakDuringDecodeMB" : 2524.877426147461,
+    "memoryPeakResidentMB" : 1967.484375,
+    "memoryPostTeardownFootprintMB" : 1954.4711990356445,
+    "memorySampleCount" : 117,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 430.21738674453576,
+    "wallSeconds" : 11.774327039718628
+  },
+  "model" : {
+    "displayName" : "LFM3-1.7B (w8)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "LiquidAI\/LFM3-1.7B-MLX-8bit",
+    "id" : "LiquidAI\/LFM3-1.7B-MLX-8bit",
+    "onDiskSizeMB" : 1837,
+    "parameterCountB" : 1.73,
+    "primaryFile" : "",
+    "quantization" : "body 8-bit group 64; embedding 8-bit group 64"
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-24T12:46:33Z"
+}

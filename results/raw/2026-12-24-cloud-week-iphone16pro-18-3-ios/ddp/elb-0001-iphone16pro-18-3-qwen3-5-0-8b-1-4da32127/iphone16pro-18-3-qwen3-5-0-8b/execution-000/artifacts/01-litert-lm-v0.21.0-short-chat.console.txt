@@ -1,0 +1,467 @@
+YARDSTICK_NOTE litert_backend=gpu
+YARDSTICK_METAL_DEVICE name=Apple A18 Pro GPU registry_id=4294968193
+YARDSTICK_NOTE thermal_gate waited_s=0 state=nominal
+YARDSTICK_BEGIN runtime=litert-lm model=litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 task=short-chat runs=4 context_tokens=2048
+2026-12-24 04:15:13.247031-0800 BenchmarkAppDDP[687:19214] [ExperimentalFlags] EXPERIMENTAL: LiteRTLM: Opting into experimental APIs....
+W0000 00:00:1798114513.248925   19214 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798114513.248987   19214 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798114513.248989   19214 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798114513.248992   19214 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798114513.249528   19226 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798114513.249536   19226 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798114513.249540   19226 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x3000edec0, name=GPU Metal
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x3000edf20, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x3000edf80, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=384, num_signatures=3
+INFO: [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=726, num_inputs=52, num_outputs=49, num_ops=353
+INFO: [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=726, num_inputs=52, num_outputs=49, num_ops=353
+INFO: [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=729, num_inputs=52, num_outputs=49, num_ops=359
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=2048, signature_prefix=null
+INFO: [magic_number_utils.cc:850] 116 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 116 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 116 tensors of signature decode have been updated for magic numbers
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+2026-12-24 04:15:13.313140-0800 BenchmarkAppDDP[687:19214] Initialized TensorFlow Lite runtime.
+INFO: Initialized TensorFlow Lite runtime.
+I0000 00:00:1798114513.337356   19214 delegate_metal.mm:91] Created a Metal device.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [gpu_environment.cc:516] Failed to create OpenCL context.
+INFO: [gpu_environment.cc:475] Created Metal device from provided device id
+INFO: [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+I0000 00:00:1798114513.338185   19214 gpu_backend_metal.mm:134] Metal Residency Set successfully initialized.
+2026-12-24 04:15:13.722299-0800 BenchmarkAppDDP[687:19214] fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-24 04:15:13.722323-0800 BenchmarkAppDDP[687:19214] Errors found! Invalidating cache...
+2026-12-24 04:15:13.744241-0800 BenchmarkAppDDP[687:19214] fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-24 04:15:13.744275-0800 BenchmarkAppDDP[687:19214] Errors found! Invalidating cache...
+I0000 00:00:1798114516.762589   19214 delegate_kernel.cc:455] Total 50 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798114516.762624   19214 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+2026-12-24 04:15:17.245199-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:37:7: warning: unused variable 'slice_coord_TMP' [-Wunused-variable]
+  int slice_coord_TMP = (src_c) / 4;
+      ^
+2026-12-24 04:15:17.349084-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:28:7: warning: unused variable 'slice_coord_TMP' [-Wunused-variable]
+  int slice_coord_TMP = (X) / 4;
+      ^
+program_source:81:14: warning: variable 'value' is used uninitialized whenever 'if' condition is false [-Wsometimes-uninitialized]
+  } else if (output_sub_ch == 3) {
+             ^~~~~~~~~~~~~~~~~~
+program_source:100:11: note: uninitialized use occurs here
+  value = value * scale + weight_bias;
+          ^~~~~
+program_source:81:10: note: remove the 'if' if its condition is always true
+  } else if (output_sub_ch == 3) {
+         ^~~~~~~~~~~~~~~~~~~~~~~~
+program_source:64:3: note: variable 'value' is declared here
+  float4 value;
+  ^
+2026-12-24 04:15:17.366538-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:55:9: warning: unused variable 'variance' [-Wunused-variable]
+  float variance = max(0.0f, mean_sq - mean * mean);
+        ^
+2026-12-24 04:15:17.386009-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:22:7: warning: unused variable 'w_batch_id' [-Wunused-variable]
+  int w_batch_id = DST_Y;
+      ^
+2026-12-24 04:15:17.408470-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:22:7: warning: unused variable 'w_batch_id' [-Wunused-variable]
+  int w_batch_id = DST_Y;
+      ^
+2026-12-24 04:15:17.658283-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:25:7: warning: unused variable 'b' [-Wunused-variable]
+  int b = static_cast<int>(reserved_group_id.z);
+      ^
+2026-12-24 04:15:17.674450-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:41:7: warning: unused variable 'b' [-Wunused-variable]
+  int b = static_cast<int>(reserved_group_id.z);
+      ^
+2026-12-24 04:15:17.750206-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:21:7: warning: unused variable 'b' [-Wunused-variable]
+  int b = static_cast<int>(reserved_group_id.z);
+      ^
+2026-12-24 04:15:17.766028-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:24:7: warning: unused variable 'w_batch_id' [-Wunused-variable]
+  int w_batch_id = DST_Y;
+      ^
+2026-12-24 04:15:17.934300-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:24:7: warning: unused variable 's_z' [-Wunused-variable]
+  int s_z = S + U.cmp_int4_1.z;
+      ^
+2026-12-24 04:15:18.035324-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:15:18.043700-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:55:7: warning: unused variable 'W' [-Wunused-variable]
+  int W = spatial_linear % U.cmp_int4_3.x;
+      ^
+program_source:56:7: warning: unused variable 'H' [-Wunused-variable]
+  int H = spatial_linear / U.cmp_int4_3.x;
+      ^
+2026-12-24 04:15:18.092873-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:55:7: warning: unused variable 'W' [-Wunused-variable]
+  int W = spatial_linear % U.cmp_int4_3.x;
+      ^
+program_source:56:7: warning: unused variable 'H' [-Wunused-variable]
+  int H = spatial_linear / U.cmp_int4_3.x;
+      ^
+2026-12-24 04:15:18.125412-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+I0000 00:00:1798114518.287245   19214 delegate_kernel.cc:455] Total 50 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798114518.287258   19214 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+2026-12-24 04:15:18.392900-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:54:9: warning: unused variable 'variance' [-Wunused-variable]
+  float variance = max(0.0f, mean_sq - mean * mean);
+        ^
+2026-12-24 04:15:18.402919-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:49:7: warning: unused variable 'W' [-Wunused-variable]
+  int W = spatial_linear % U.cmp_int4_2.w;
+      ^
+program_source:50:7: warning: unused variable 'H' [-Wunused-variable]
+  int H = spatial_linear / U.cmp_int4_2.w;
+      ^
+2026-12-24 04:15:18.422339-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:20:7: warning: unused variable 'w_batch_id' [-Wunused-variable]
+  int w_batch_id = DST_Y;
+      ^
+2026-12-24 04:15:18.436996-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:49:7: warning: unused variable 'W' [-Wunused-variable]
+  int W = spatial_linear % U.cmp_int4_2.w;
+      ^
+program_source:50:7: warning: unused variable 'H' [-Wunused-variable]
+  int H = spatial_linear / U.cmp_int4_2.w;
+      ^
+2026-12-24 04:15:18.452768-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:20:7: warning: unused variable 'w_batch_id' [-Wunused-variable]
+  int w_batch_id = DST_Y;
+      ^
+2026-12-24 04:15:18.606245-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:41:7: warning: unused variable 'b' [-Wunused-variable]
+  int b = static_cast<int>(reserved_group_id.z);
+      ^
+2026-12-24 04:15:18.650573-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:22:7: warning: unused variable 'w_batch_id' [-Wunused-variable]
+  int w_batch_id = DST_Y;
+      ^
+2026-12-24 04:15:18.670936-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:15:18.714131-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+I0000 00:00:1798114518.760071   19214 delegate_kernel.cc:455] Total 50 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798114518.760085   19214 delegate_kernel.cc:1239] Initializing Metal-based API from serialized data.
+2026-12-24 04:15:18.962356-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:28:7: warning: unused variable 'slice_coord_TMP' [-Wunused-variable]
+  int slice_coord_TMP = (X) / 4;
+      ^
+program_source:18:7: warning: unused variable 'B' [-Wunused-variable]
+  int B = linear_xb % 1;
+      ^
+program_source:81:14: warning: variable 'value' is used uninitialized whenever 'if' condition is false [-Wsometimes-uninitialized]
+  } else if (output_sub_ch == 3) {
+             ^~~~~~~~~~~~~~~~~~
+program_source:100:11: note: uninitialized use occurs here
+  value = value * scale + weight_bias;
+          ^~~~~
+program_source:81:10: note: remove the 'if' if its condition is always true
+  } else if (output_sub_ch == 3) {
+         ^~~~~~~~~~~~~~~~~~~~~~~~
+program_source:64:3: note: variable 'value' is declared here
+  float4 value;
+  ^
+2026-12-24 04:15:18.972792-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:55:9: warning: unused variable 'variance' [-Wunused-variable]
+  float variance = max(0.0f, mean_sq - mean * mean);
+        ^
+2026-12-24 04:15:19.097654-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:31:7: warning: unused variable 'b' [-Wunused-variable]
+  int b = static_cast<int>(reserved_group_id.z);
+      ^
+2026-12-24 04:15:19.244668-0800 BenchmarkAppDDP[687:19214] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:74:7: warning: unused variable 'slice_coord_TMP' [-Wunused-variable]
+  int slice_coord_TMP = (X % U.cmp_int4_3.w) / 4;
+      ^
+program_source:142:7: warning: unused variable 'slice_coord_TMP' [-Wunused-variable]
+  int slice_coord_TMP = (X % U.cmp_int4_3.w) / 4;
+      ^
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `mask`.
+
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x3000cd0e0, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x3000cd4a0, name=GPU Metal
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x3000cda40, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x3000cdc20, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798114519.410443   19214 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798114519.410452   19214 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798114519.410455   19214 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798114519.410457   19214 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+
+2026-12-24 04:15:19.925349-0800 BenchmarkAppDDP[687:19258] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:15:19.985156-0800 BenchmarkAppDDP[687:19258] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:15:19.991655-0800 BenchmarkAppDDP[687:19258] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+2026-12-24 04:15:20.011305-0800 BenchmarkAppDDP[687:19258] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+program_source:13:28: warning: unused variable 'r_s_b' [-Wunused-variable]
+  int r_s_x, r_s_y, r_s_s, r_s_b;
+                           ^
+I0000 00:00:1798114520.034053   19258 llm_litert_compiled_model_executor.cc:2359] Sampler handles decode input: true (can_handle_input=true, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+I0000 00:00:1798114520.034066   19258 llm_litert_compiled_model_executor.cc:2365] Sampler will handle decode input tensors.
+YARDSTICK_NOTE litert_turns prefill=[23] decode=[128] prompt_turn=0
+YARDSTICK_RUN_OK run=1 cold=1 decode_tok_s=56.12 decode_tok_s_wall=60.76 ttft_ms=670 prefill_tok_s=49.6 prefill_tok_s_wall=34.3 prompt_tokens=23 peak_mb=386 median_mb=386 median_resident_mb=1226 ctx=2048 tokens=128 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler
+YARDSTICK_ENERGY run=1 state=full battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_NOTE litert_turns prefill=[23] decode=[128] prompt_turn=0
+YARDSTICK_RUN_OK run=2 cold=0 decode_tok_s=62.51 decode_tok_s_wall=63.01 ttft_ms=149 prefill_tok_s=226.9 prefill_tok_s_wall=154.7 prompt_tokens=23 peak_mb=387 median_mb=387 median_resident_mb=1228 ctx=2048 tokens=128 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler
+YARDSTICK_ENERGY run=2 state=full battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_NOTE litert_turns prefill=[23] decode=[128] prompt_turn=0
+YARDSTICK_RUN_OK run=3 cold=0 decode_tok_s=62.51 decode_tok_s_wall=63.01 ttft_ms=148 prefill_tok_s=226.3 prefill_tok_s_wall=155.4 prompt_tokens=23 peak_mb=388 median_mb=388 median_resident_mb=1228 ctx=2048 tokens=128 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler
+YARDSTICK_ENERGY run=3 state=full battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_NOTE litert_turns prefill=[23] decode=[128] prompt_turn=0
+YARDSTICK_RUN_OK run=4 cold=0 decode_tok_s=62.45 decode_tok_s_wall=62.95 ttft_ms=148 prefill_tok_s=226.5 prefill_tok_s_wall=155.6 prompt_tokens=23 peak_mb=388 median_mb=388 median_resident_mb=1229 ctx=2048 tokens=128 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler
+YARDSTICK_ENERGY run=4 state=full battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_ALL_DONE

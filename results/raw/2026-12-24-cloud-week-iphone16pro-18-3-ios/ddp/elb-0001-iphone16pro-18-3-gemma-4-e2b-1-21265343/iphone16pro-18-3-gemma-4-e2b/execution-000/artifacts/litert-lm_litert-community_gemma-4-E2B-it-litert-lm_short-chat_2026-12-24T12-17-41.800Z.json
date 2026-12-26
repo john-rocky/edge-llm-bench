@@ -1,0 +1,78 @@
+{
+  "conditions" : {
+    "passState" : "after a full pass",
+    "sampler" : "model file: top-k 64, top-p 0.95, temperature 1"
+  },
+  "device" : {
+    "batteryLevel" : 1,
+    "batteryState" : "full",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone17,1",
+    "physicalMemoryMB" : 7656,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "18.3.2"
+  },
+  "engineArtifact" : "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion" : "v0.21.0",
+  "id" : "459D6CEF-6B16-4FFB-8792-7B29ABB33D98",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 53.382088061819125,
+    "decodeTokensPerSecondWallClock" : 53.80275339373977,
+    "finalThermalState" : "nominal",
+    "firstTokenDecodedMS" : 125.32650000002832,
+    "firstTokenDecodedSlackMS" : 0.902916999979908,
+    "firstTokenLatencyMS" : 144,
+    "generatedTokenCount" : 128,
+    "harnessStamp" : "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 18.670082092285156,
+    "interTokenLatencyP95MS" : 19.12999153137207,
+    "interTokenLatencyP99MS" : 19.587039947509766,
+    "memoryAfterGenerationMB" : 458.5807113647461,
+    "memoryAfterLoadMB" : 458.5650863647461,
+    "memoryBaselineMB" : 458.5650863647461,
+    "memoryFinalResidentMB" : 1258.703125,
+    "memoryMedianMB" : 458.5807113647461,
+    "memoryMedianResidentMB" : 1258.703125,
+    "memoryPeakDuringDecodeMB" : 458.5807113647461,
+    "memoryPeakResidentMB" : 1258.703125,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 20,
+    "promptTokensPerSecond" : 193.375986790409,
+    "promptTokensPerSecondWallClock" : 138.8513646603536,
+    "stopReason" : "length",
+    "streamedChunkCount" : 128,
+    "totalGenerationTimeSeconds" : 2.504626989364624
+  },
+  "model" : {
+    "displayName" : "Gemma 4 E2B (.litertlm)",
+    "hfFilePatterns" : [
+      "gemma-4-E2B-it.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/gemma-4-E2B-it-litert-lm",
+    "id" : "litert-community\/gemma-4-E2B-it-litert-lm",
+    "onDiskSizeMB" : 2650,
+    "parameterCountB" : 2,
+    "primaryFile" : "gemma-4-E2B-it.litertlm",
+    "quantization" : "wNa8o8 (int2\/int4\/int8 + int8 activations, QAT)"
+  },
+  "outputSample" : "Imagine a computer or a phone that can be very smart, and this \"smartness\" is built right onto that device, instead of needing to send everything to a giant, faraway computer (like the big cloud).\n\n**On-device AI simply means the \"thinking\" or the \"intelligence\" happens directly on the device you are using, rather than on a separate server in the internet.**\n\nHere's a breakdown using simple analogies:\n\n---\n\n### 🧠 The Simple Analogy: The Brain in Your Head\n\n**1. Traditional AI (Cloud AI):**\nThink of this like needing to consult a massive, super",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "litert-lm",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-24T12:17:41Z"
+}

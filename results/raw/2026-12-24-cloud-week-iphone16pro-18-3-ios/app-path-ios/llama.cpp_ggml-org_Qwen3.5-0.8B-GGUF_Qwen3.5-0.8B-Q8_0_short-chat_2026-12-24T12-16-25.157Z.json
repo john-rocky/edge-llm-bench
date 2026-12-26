@@ -1,0 +1,148 @@
+{
+  "conditions": {
+    "chatTemplate": "jinja",
+    "contextTokensAllocated": 2048,
+    "ddp": {
+      "archiveBuildInfo": {
+        "name": "20261223-yardstick-ios-386d859f1b86-litert_llamacpp_mlx-4292bffea7ef.tar.gz",
+        "sha256": "8e63fe9bf7c0c7638ff7428e39593ad7fee818f20a617c8bde0bcf5ace8e6d38",
+        "tag": "ios-yardstick-20261223-386d859f"
+      },
+      "archiveObject": "automation/inputs/edge-llm-bench/ios-xctest/481b35376a84d2d00a79f385fb2a19e38584b98f316530600d3e199ad3a9f84e/apps.zip",
+      "archiveSha256": "481b35376a84d2d00a79f385fb2a19e38584b98f316530600d3e199ad3a9f84e",
+      "argv": [
+        "--yardstick-autorun",
+        "--runtime",
+        "llama.cpp",
+        "--model-id",
+        "ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0",
+        "--task",
+        "short-chat",
+        "--runs",
+        "4",
+        "--context-tokens",
+        "2048",
+        "--llama-backend",
+        "gpu"
+      ],
+      "deviceId": "iphone16pro-18-3",
+      "executionEndTime": "2026-12-24T12:20:11.556Z",
+      "executionId": "73cf56f2-f801-36d6-94af-107e548ac8fb",
+      "executionStartTime": "2026-12-24T12:13:00.628Z",
+      "gate": "OK",
+      "jobEndTime": "2026-12-24T12:20:25.321Z",
+      "jobId": "d4255572-9474-43e7-b85d-9e1a43ac3b0f",
+      "jobName": "iphone16pro-18-3-qwen3-5-0-8b",
+      "jobStartTime": "2026-12-24T12:12:40.903Z",
+      "launch": "03-llama.cpp-short-chat",
+      "launches": 8,
+      "modelFiles": [
+        {
+          "file": "Qwen3.5-0.8B-Q8_0.gguf",
+          "repo": "ggml-org/Qwen3.5-0.8B-GGUF",
+          "revision": "1c0b5292de5ccd62235595d1557c0d70d46c3d9d",
+          "sha256": "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30"
+        }
+      ],
+      "modelObject": "automation/inputs/edge-llm-bench/models/49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30/Qwen3.5-0.8B-Q8_0.gguf",
+      "modelSha256": "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30",
+      "runIndex": 1,
+      "runLabel": "0001",
+      "sessionEndTime": "2026-12-24T12:20:29.458Z",
+      "sessionId": "elb-0001-iphone16pro-18-3-qwen3-5-0-8b-1-4da32127",
+      "sessionStartTime": "2026-12-24T12:12:40.847Z",
+      "thermalGateState": "nominal",
+      "thermalGateTimedOut": false,
+      "thermalGateWaitedSeconds": 0,
+      "xcodeVersion": "xcode-27-2",
+      "xctestTimeout": "2460s"
+    },
+    "engineCommand": "BenchmarkAppDDP --yardstick-autorun --runtime llama.cpp --model-id ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 --task short-chat --runs 4 --context-tokens 2048 --llama-backend gpu",
+    "flashAttn": "auto, set to enabled",
+    "launchIndex": 3,
+    "passState": "first pass",
+    "textCheck": {
+      "alphanumericCount": 431,
+      "distinctWords": 62,
+      "flags": [],
+      "method": "r3-r4-response-boundary + lexical screen; full text retained",
+      "status": "PASS",
+      "taskTerms": true
+    },
+    "thinking": false
+  },
+  "device": {
+    "batteryLevel": 1,
+    "batteryState": "full",
+    "buildConfiguration": "Release",
+    "ddp": {
+      "deviceId": "iphone16pro-18-3",
+      "displayName": "iPhone 16 Pro"
+    },
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone17,1",
+    "physicalMemoryMB": 7656,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "18.3.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "0A651D49-7C92-4E01-A5B9-6DA886FDAADA",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 50.80475938351533,
+    "decodeTokensPerSecondWallClock": 50.40782573513418,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 261,
+    "generatedTokenCount": 128,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 19.60289478302002,
+    "interTokenLatencyP95MS": 19.8899507522583,
+    "interTokenLatencyP99MS": 20.473957061767578,
+    "loadTimeSeconds": 0.8941049575805664,
+    "memoryAfterGenerationMB": 217.50091552734375,
+    "memoryAfterLoadMB": 206.5945281982422,
+    "memoryBaselineMB": 85.64124298095703,
+    "memoryFinalResidentMB": 262.125,
+    "memoryMedianMB": 217.57904052734375,
+    "memoryMedianResidentMB": 261.6875,
+    "memoryPeakDuringDecodeMB": 217.71966552734375,
+    "memoryPeakResidentMB": 262.125,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 23,
+    "promptTokensPerSecond": 89.61343017171829,
+    "promptTokensPerSecondWallClock": 87.99619077503498,
+    "stopReason": "length",
+    "streamedChunkCount": 128,
+    "totalGenerationTimeSeconds": 2.780937910079956
+  },
+  "model": {
+    "chatTemplateThinking": false,
+    "displayName": "Qwen3.5 0.8B (w8)",
+    "hfFilePatterns": [
+      "Qwen3.5-0.8B-Q8_0.gguf"
+    ],
+    "hfRepoId": "ggml-org/Qwen3.5-0.8B-GGUF",
+    "id": "ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0",
+    "onDiskSizeMB": 834,
+    "parameterCountB": 0.87,
+    "primaryFile": "Qwen3.5-0.8B-Q8_0.gguf",
+    "quantization": "body Q8_0; embedding Q8_0"
+  },
+  "outputSample": "**On-device AI** is a technology where artificial intelligence (AI) models are trained and run entirely on the user's own hardware (like a smartphone, tablet, or computer) without ever leaving that device.\n\nHere is a simple breakdown of how it works and why it matters:\n\n### 1. The Core Concept\nInstead of sending data to a cloud server (like Google or Amazon) to learn patterns, the AI model is trained on the data that is **already inside** the user's device.\n\n*   **Traditional AI:** You upload photos to a cloud, the AI learns from those photos, and then sends the",
+  "parameters": {
+    "maxTokens": 128,
+    "temperature": 0,
+    "topP": 1
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "short-chat",
+  "timestamp": "2026-12-24T12:16:25Z"
+}

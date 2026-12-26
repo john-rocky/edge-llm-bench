@@ -1,0 +1,170 @@
+{
+  "conditions": {
+    "ddp": {
+      "archiveBuildInfo": {
+        "name": "20261223-yardstick-ios-386d859f1b86-litert_llamacpp_mlx-4292bffea7ef.tar.gz",
+        "sha256": "8e63fe9bf7c0c7638ff7428e39593ad7fee818f20a617c8bde0bcf5ace8e6d38",
+        "tag": "ios-yardstick-20261223-386d859f"
+      },
+      "archiveObject": "automation/inputs/edge-llm-bench/ios-xctest/c115b55d0886cfcf3ab7caf7c373957206bd027743f7edecead00d1df8509f47/apps.zip",
+      "archiveSha256": "c115b55d0886cfcf3ab7caf7c373957206bd027743f7edecead00d1df8509f47",
+      "argv": [
+        "--yardstick-autorun",
+        "--runtime",
+        "mlx-swift",
+        "--model-id",
+        "LiquidAI/LFM3-1.7B-MLX-8bit",
+        "--task",
+        "native-benchmark-1024x256",
+        "--runs",
+        "4",
+        "--context-tokens",
+        "2048",
+        "--native-cool-wait",
+        "30"
+      ],
+      "deviceId": "iphone16pro-18-3",
+      "executionEndTime": "2026-12-24T12:49:05.723Z",
+      "executionId": "25df6301-0f07-3e7a-8b10-942470444c9f",
+      "executionStartTime": "2026-12-24T12:39:45.826Z",
+      "gate": "OK",
+      "jobEndTime": "2026-12-24T12:49:18.593Z",
+      "jobId": "6bde37e7-cd5a-4ac5-95a4-ae6c7367e92d",
+      "jobName": "iphone16pro-18-3-lfm3-1-7b",
+      "jobStartTime": "2026-12-24T12:39:12.708Z",
+      "launch": "04-mlx-swift-native-benchmark-1024x256",
+      "launches": 6,
+      "modelFiles": [
+        {
+          "file": "LICENSE",
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "revision": "a796259df26f811fd81532417a069dff105a47bd",
+          "sha256": "4d28ca14dedc0b3d0fcc2b3339f0e79931faa33874f3d24f522183a8fc70068c"
+        },
+        {
+          "file": "chat_template.jinja",
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "revision": "a796259df26f811fd81532417a069dff105a47bd",
+          "sha256": "31b100ed996c59f5534900acd5ad3372b0176e57e8ed59d16c35bee4d6286219"
+        },
+        {
+          "file": "config.json",
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "revision": "a796259df26f811fd81532417a069dff105a47bd",
+          "sha256": "4ef95e289e7105a09bf010b3ceaa015d3f01163104c039a4e7948739d5b9035b"
+        },
+        {
+          "file": "generation_config.json",
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "revision": "a796259df26f811fd81532417a069dff105a47bd",
+          "sha256": "0095ba7158e938b1e2d3082d412f00d8be85e42cbbd7608b63866f7a081cf270"
+        },
+        {
+          "file": "model.safetensors",
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "revision": "a796259df26f811fd81532417a069dff105a47bd",
+          "sha256": "2b06cea98d75527c248a0b04383f7cf0a1c72fb4ed7b45096618fc4e59d015ad"
+        },
+        {
+          "file": "model.safetensors.index.json",
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "revision": "a796259df26f811fd81532417a069dff105a47bd",
+          "sha256": "0f4f85710fd22ffb8a1977520a734cb7dc7e1f7858a0f91d9c8b56e6d36b78cc"
+        },
+        {
+          "file": "special_tokens_map.json",
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "revision": "a796259df26f811fd81532417a069dff105a47bd",
+          "sha256": "7946f864cbfb62a1b041bda937244210a1a87f4a6cab3a48b791131b2cd57f88"
+        },
+        {
+          "file": "tokenizer.json",
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "revision": "a796259df26f811fd81532417a069dff105a47bd",
+          "sha256": "41927bd314d17d7d7fadb44e10cd0919f7b71528d7741596d8cbd15c6945ec44"
+        },
+        {
+          "file": "tokenizer_config.json",
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "revision": "a796259df26f811fd81532417a069dff105a47bd",
+          "sha256": "b77214b9f12be74b9e5e1dab35d7dace077a31be969314bf38866fd6c8163853"
+        }
+      ],
+      "modelObject": "automation/inputs/edge-llm-bench/models/2b06cea98d75527c248a0b04383f7cf0a1c72fb4ed7b45096618fc4e59d015ad/model.safetensors",
+      "modelSha256": "2b06cea98d75527c248a0b04383f7cf0a1c72fb4ed7b45096618fc4e59d015ad",
+      "runIndex": 1,
+      "runLabel": "0001",
+      "sessionEndTime": "2026-12-24T12:49:20.699Z",
+      "sessionId": "elb-0001-iphone16pro-18-3-lfm3-1-7b-1-93d512b9",
+      "sessionStartTime": "2026-12-24T12:39:12.625Z",
+      "thermalGateState": "nominal",
+      "thermalGateTimedOut": false,
+      "thermalGateWaitedSeconds": 0,
+      "xcodeVersion": "xcode-27-2",
+      "xctestTimeout": "1920s"
+    },
+    "engineCommand": "BenchmarkAppDDP --yardstick-autorun --runtime mlx-swift --model-id LiquidAI/LFM3-1.7B-MLX-8bit --task native-benchmark-1024x256 --runs 4 --context-tokens 2048 --native-cool-wait 30",
+    "instrument": "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "launchIndex": 4,
+    "mlxModelClass": "MLXLLM.LFM3Model",
+    "mlxPrefillSplit": "1024",
+    "passState": "first pass",
+    "restBeforeSeconds": 30,
+    "run": 1,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 1,
+    "batteryState": "full",
+    "buildConfiguration": "Release",
+    "ddp": {
+      "deviceId": "iphone16pro-18-3",
+      "displayName": "iPhone 16 Pro"
+    },
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone17,1",
+    "physicalMemoryMB": 7656,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "18.3.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "225E6C15-A7C5-4A06-A3BB-42AA09F5DB89",
+  "metrics": {
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 27.30331152340492,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 2380.1920413970947,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 1.348188042640686,
+    "memoryMedianMB": 1954.6430740356445,
+    "memoryMedianResidentMB": 1967.46875,
+    "memoryPeakDuringDecodeMB": 2524.877426147461,
+    "memoryPeakResidentMB": 1967.484375,
+    "memoryPostTeardownFootprintMB": 1954.4711990356445,
+    "memorySampleCount": 117,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 430.21738674453576,
+    "wallSeconds": 11.774327039718628
+  },
+  "model": {
+    "displayName": "LFM3-1.7B (w8)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "LiquidAI/LFM3-1.7B-MLX-8bit",
+    "id": "LiquidAI/LFM3-1.7B-MLX-8bit",
+    "onDiskSizeMB": 1837,
+    "parameterCountB": 1.73,
+    "primaryFile": "",
+    "quantization": "body 8-bit group 64; embedding 8-bit group 64"
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-24T12:46:33Z"
+}

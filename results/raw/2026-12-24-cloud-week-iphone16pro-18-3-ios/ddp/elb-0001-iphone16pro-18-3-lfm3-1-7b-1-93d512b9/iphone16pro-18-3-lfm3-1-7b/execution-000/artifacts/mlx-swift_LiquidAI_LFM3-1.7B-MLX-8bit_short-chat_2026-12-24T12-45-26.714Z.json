@@ -1,0 +1,75 @@
+{
+  "conditions" : {
+    "passState" : "first pass"
+  },
+  "device" : {
+    "batteryLevel" : 1,
+    "batteryState" : "full",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone17,1",
+    "physicalMemoryMB" : 7656,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "18.3.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "E541F401-A898-4076-A14E-AC3B0A264753",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : true,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 27.601864031372717,
+    "decodeTokensPerSecondWallClock" : 27.39539287178838,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 1248,
+    "generatedTokenCount" : 128,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 36.43500804901123,
+    "interTokenLatencyP95MS" : 37.38200664520264,
+    "interTokenLatencyP99MS" : 38.188934326171875,
+    "loadTimeSeconds" : 1.9363319873809814,
+    "memoryAfterGenerationMB" : 1933.5334014892578,
+    "memoryAfterLoadMB" : 1916.798957824707,
+    "memoryBaselineMB" : 9.37554931640625,
+    "memoryFinalResidentMB" : 1984.578125,
+    "memoryMedianMB" : 1933.6271514892578,
+    "memoryMedianResidentMB" : 1984.578125,
+    "memoryPeakDuringDecodeMB" : 1982.5334014892578,
+    "memoryPeakResidentMB" : 1984.671875,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 21,
+    "promptTokensPerSecond" : 16.96436362823938,
+    "promptTokensPerSecondWallClock" : 16.820344966431545,
+    "stopReason" : "length",
+    "streamedChunkCount" : 128,
+    "totalGenerationTimeSeconds" : 5.898994088172913
+  },
+  "model" : {
+    "displayName" : "LFM3-1.7B (w8)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "LiquidAI\/LFM3-1.7B-MLX-8bit",
+    "id" : "LiquidAI\/LFM3-1.7B-MLX-8bit",
+    "onDiskSizeMB" : 1837,
+    "parameterCountB" : 1.73,
+    "primaryFile" : "",
+    "quantization" : "body 8-bit group 64; embedding 8-bit group 64"
+  },
+  "outputSample" : "We need to explain \"on-device AI\" in simple terms. The user wants a clear, accessible explanation. I'll avoid jargon, use analogies, and keep it conversational. I'll structure: definition, why it matters, simple example. Maybe mention that it's AI running on your own device (phone, laptop, car) instead of in the cloud. Benefits: privacy, speed, no internet needed. Keep it short but complete.<\/think>Sure! **On-device AI** means running artificial intelligence right on your own device, like your phone, laptop, or even a car's computer, instead of sending",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-24T12:45:26Z"
+}

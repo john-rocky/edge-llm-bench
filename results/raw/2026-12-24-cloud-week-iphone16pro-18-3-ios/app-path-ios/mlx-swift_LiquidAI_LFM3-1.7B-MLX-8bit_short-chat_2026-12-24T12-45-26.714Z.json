@@ -1,0 +1,188 @@
+{
+  "conditions": {
+    "ddp": {
+      "archiveBuildInfo": {
+        "name": "20261223-yardstick-ios-386d859f1b86-litert_llamacpp_mlx-4292bffea7ef.tar.gz",
+        "sha256": "8e63fe9bf7c0c7638ff7428e39593ad7fee818f20a617c8bde0bcf5ace8e6d38",
+        "tag": "ios-yardstick-20261223-386d859f"
+      },
+      "archiveObject": "automation/inputs/edge-llm-bench/ios-xctest/c115b55d0886cfcf3ab7caf7c373957206bd027743f7edecead00d1df8509f47/apps.zip",
+      "archiveSha256": "c115b55d0886cfcf3ab7caf7c373957206bd027743f7edecead00d1df8509f47",
+      "argv": [
+        "--yardstick-autorun",
+        "--runtime",
+        "mlx-swift",
+        "--model-id",
+        "LiquidAI/LFM3-1.7B-MLX-8bit",
+        "--task",
+        "short-chat",
+        "--runs",
+        "4",
+        "--context-tokens",
+        "2048"
+      ],
+      "deviceId": "iphone16pro-18-3",
+      "executionEndTime": "2026-12-24T12:49:05.723Z",
+      "executionId": "25df6301-0f07-3e7a-8b10-942470444c9f",
+      "executionStartTime": "2026-12-24T12:39:45.826Z",
+      "gate": "OK",
+      "jobEndTime": "2026-12-24T12:49:18.593Z",
+      "jobId": "6bde37e7-cd5a-4ac5-95a4-ae6c7367e92d",
+      "jobName": "iphone16pro-18-3-lfm3-1-7b",
+      "jobStartTime": "2026-12-24T12:39:12.708Z",
+      "launch": "03-mlx-swift-short-chat",
+      "launches": 6,
+      "modelFiles": [
+        {
+          "file": "LICENSE",
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "revision": "a796259df26f811fd81532417a069dff105a47bd",
+          "sha256": "4d28ca14dedc0b3d0fcc2b3339f0e79931faa33874f3d24f522183a8fc70068c"
+        },
+        {
+          "file": "chat_template.jinja",
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "revision": "a796259df26f811fd81532417a069dff105a47bd",
+          "sha256": "31b100ed996c59f5534900acd5ad3372b0176e57e8ed59d16c35bee4d6286219"
+        },
+        {
+          "file": "config.json",
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "revision": "a796259df26f811fd81532417a069dff105a47bd",
+          "sha256": "4ef95e289e7105a09bf010b3ceaa015d3f01163104c039a4e7948739d5b9035b"
+        },
+        {
+          "file": "generation_config.json",
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "revision": "a796259df26f811fd81532417a069dff105a47bd",
+          "sha256": "0095ba7158e938b1e2d3082d412f00d8be85e42cbbd7608b63866f7a081cf270"
+        },
+        {
+          "file": "model.safetensors",
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "revision": "a796259df26f811fd81532417a069dff105a47bd",
+          "sha256": "2b06cea98d75527c248a0b04383f7cf0a1c72fb4ed7b45096618fc4e59d015ad"
+        },
+        {
+          "file": "model.safetensors.index.json",
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "revision": "a796259df26f811fd81532417a069dff105a47bd",
+          "sha256": "0f4f85710fd22ffb8a1977520a734cb7dc7e1f7858a0f91d9c8b56e6d36b78cc"
+        },
+        {
+          "file": "special_tokens_map.json",
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "revision": "a796259df26f811fd81532417a069dff105a47bd",
+          "sha256": "7946f864cbfb62a1b041bda937244210a1a87f4a6cab3a48b791131b2cd57f88"
+        },
+        {
+          "file": "tokenizer.json",
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "revision": "a796259df26f811fd81532417a069dff105a47bd",
+          "sha256": "41927bd314d17d7d7fadb44e10cd0919f7b71528d7741596d8cbd15c6945ec44"
+        },
+        {
+          "file": "tokenizer_config.json",
+          "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+          "revision": "a796259df26f811fd81532417a069dff105a47bd",
+          "sha256": "b77214b9f12be74b9e5e1dab35d7dace077a31be969314bf38866fd6c8163853"
+        }
+      ],
+      "modelObject": "automation/inputs/edge-llm-bench/models/2b06cea98d75527c248a0b04383f7cf0a1c72fb4ed7b45096618fc4e59d015ad/model.safetensors",
+      "modelSha256": "2b06cea98d75527c248a0b04383f7cf0a1c72fb4ed7b45096618fc4e59d015ad",
+      "runIndex": 1,
+      "runLabel": "0001",
+      "sessionEndTime": "2026-12-24T12:49:20.699Z",
+      "sessionId": "elb-0001-iphone16pro-18-3-lfm3-1-7b-1-93d512b9",
+      "sessionStartTime": "2026-12-24T12:39:12.625Z",
+      "thermalGateState": "nominal",
+      "thermalGateTimedOut": false,
+      "thermalGateWaitedSeconds": 0,
+      "xcodeVersion": "xcode-27-2",
+      "xctestTimeout": "1920s"
+    },
+    "engineCommand": "BenchmarkAppDDP --yardstick-autorun --runtime mlx-swift --model-id LiquidAI/LFM3-1.7B-MLX-8bit --task short-chat --runs 4 --context-tokens 2048",
+    "launchIndex": 3,
+    "passState": "first pass",
+    "textCheck": {
+      "alphanumericCount": 434,
+      "distinctWords": 65,
+      "flags": [],
+      "method": "r3-r4-response-boundary + lexical screen; full text retained",
+      "status": "PASS",
+      "taskTerms": true
+    }
+  },
+  "device": {
+    "batteryLevel": 1,
+    "batteryState": "full",
+    "buildConfiguration": "Release",
+    "ddp": {
+      "deviceId": "iphone16pro-18-3",
+      "displayName": "iPhone 16 Pro"
+    },
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone17,1",
+    "physicalMemoryMB": 7656,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "18.3.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "E541F401-A898-4076-A14E-AC3B0A264753",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 27.601864031372717,
+    "decodeTokensPerSecondWallClock": 27.39539287178838,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 1248,
+    "generatedTokenCount": 128,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 36.43500804901123,
+    "interTokenLatencyP95MS": 37.38200664520264,
+    "interTokenLatencyP99MS": 38.188934326171875,
+    "loadTimeSeconds": 1.9363319873809814,
+    "memoryAfterGenerationMB": 1933.5334014892578,
+    "memoryAfterLoadMB": 1916.798957824707,
+    "memoryBaselineMB": 9.37554931640625,
+    "memoryFinalResidentMB": 1984.578125,
+    "memoryMedianMB": 1933.6271514892578,
+    "memoryMedianResidentMB": 1984.578125,
+    "memoryPeakDuringDecodeMB": 1982.5334014892578,
+    "memoryPeakResidentMB": 1984.671875,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 21,
+    "promptTokensPerSecond": 16.96436362823938,
+    "promptTokensPerSecondWallClock": 16.820344966431545,
+    "stopReason": "length",
+    "streamedChunkCount": 128,
+    "totalGenerationTimeSeconds": 5.898994088172913
+  },
+  "model": {
+    "displayName": "LFM3-1.7B (w8)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "LiquidAI/LFM3-1.7B-MLX-8bit",
+    "id": "LiquidAI/LFM3-1.7B-MLX-8bit",
+    "onDiskSizeMB": 1837,
+    "parameterCountB": 1.73,
+    "primaryFile": "",
+    "quantization": "body 8-bit group 64; embedding 8-bit group 64"
+  },
+  "outputSample": "We need to explain \"on-device AI\" in simple terms. The user wants a clear, accessible explanation. I'll avoid jargon, use analogies, and keep it conversational. I'll structure: definition, why it matters, simple example. Maybe mention that it's AI running on your own device (phone, laptop, car) instead of in the cloud. Benefits: privacy, speed, no internet needed. Keep it short but complete.</think>Sure! **On-device AI** means running artificial intelligence right on your own device, like your phone, laptop, or even a car's computer, instead of sending",
+  "parameters": {
+    "maxTokens": 128,
+    "temperature": 0,
+    "topP": 1
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "short-chat",
+  "timestamp": "2026-12-24T12:45:26Z"
+}

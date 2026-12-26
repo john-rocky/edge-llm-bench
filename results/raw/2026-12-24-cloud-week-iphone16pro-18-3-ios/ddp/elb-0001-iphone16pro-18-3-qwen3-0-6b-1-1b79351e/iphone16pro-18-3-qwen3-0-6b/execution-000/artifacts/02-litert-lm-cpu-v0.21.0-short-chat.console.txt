@@ -1,0 +1,59 @@
+YARDSTICK_NOTE litert_backend=cpu
+YARDSTICK_METAL_DEVICE name=Apple A18 Pro GPU registry_id=4294968632
+YARDSTICK_NOTE thermal_gate waited_s=0 state=nominal
+YARDSTICK_BEGIN runtime=litert-lm model=litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 task=short-chat runs=4 context_tokens=2048
+2026-12-24 04:54:11.915803-0800 BenchmarkAppDDP[705:21304] [ExperimentalFlags] EXPERIMENTAL: LiteRTLM: Opting into experimental APIs....
+W0000 00:00:1798116851.919455   21304 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798116851.919507   21304 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798116851.919510   21304 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798116851.919513   21304 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798116851.920094   21338 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798116851.920100   21338 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798116851.920103   21338 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x303d08fc0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x303d09020, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=510, num_signatures=3
+INFO: [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=934, num_inputs=60, num_outputs=57, num_ops=436
+INFO: [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=934, num_inputs=60, num_outputs=57, num_ops=436
+INFO: [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=900, num_inputs=60, num_outputs=57, num_ops=406
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=2048, signature_prefix=null
+INFO: [magic_number_utils.cc:850] 534 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 534 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 534 tensors of signature decode have been updated for magic numbers
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+2026-12-24 04:54:11.928625-0800 BenchmarkAppDDP[705:21304] Initialized TensorFlow Lite runtime.
+INFO: Initialized TensorFlow Lite runtime.
+2026-12-24 04:54:11.935321-0800 BenchmarkAppDDP[705:21304] Created TensorFlow Lite XNNPACK delegate for CPU.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+2026-12-24 04:54:11.958788-0800 BenchmarkAppDDP[705:21307] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x303d3b540, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x303d3b5a0, name=GPU Metal
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x303d3b600, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x303d3b660, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798116852.681222   21304 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798116852.681232   21304 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798116852.681235   21304 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798116852.681238   21304 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1798116853.568106   21345 llm_litert_compiled_model_executor.cc:2359] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+YARDSTICK_NOTE litert_turns prefill=[19] decode=[128] prompt_turn=0
+YARDSTICK_RUN_OK run=1 cold=1 decode_tok_s=28.80 decode_tok_s_wall=29.80 ttft_ms=977 prefill_tok_s=26.2 prefill_tok_s_wall=19.4 prompt_tokens=19 peak_mb=822 median_mb=822 median_resident_mb=1598 ctx=2048 tokens=128 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler
+YARDSTICK_ENERGY run=1 state=full battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_NOTE litert_turns prefill=[19] decode=[128] prompt_turn=0
+YARDSTICK_RUN_OK run=2 cold=0 decode_tok_s=27.74 decode_tok_s_wall=27.83 ttft_ms=780 prefill_tok_s=29.0 prefill_tok_s_wall=24.4 prompt_tokens=19 peak_mb=822 median_mb=822 median_resident_mb=1599 ctx=2048 tokens=128 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler
+YARDSTICK_ENERGY run=2 state=full battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_NOTE litert_turns prefill=[19] decode=[128] prompt_turn=0
+YARDSTICK_RUN_OK run=3 cold=0 decode_tok_s=26.68 decode_tok_s_wall=26.89 ttft_ms=871 prefill_tok_s=26.4 prefill_tok_s_wall=21.8 prompt_tokens=19 peak_mb=823 median_mb=823 median_resident_mb=1599 ctx=2048 tokens=128 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler
+YARDSTICK_ENERGY run=3 state=full battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_NOTE litert_turns prefill=[19] decode=[128] prompt_turn=0
+YARDSTICK_RUN_OK run=4 cold=0 decode_tok_s=25.80 decode_tok_s_wall=25.95 ttft_ms=893 prefill_tok_s=25.5 prefill_tok_s_wall=21.3 prompt_tokens=19 peak_mb=824 median_mb=824 median_resident_mb=1600 ctx=2048 tokens=128 thermal_initial=nominal thermal_final=fair harness=2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler
+YARDSTICK_ENERGY run=4 state=full battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_ALL_DONE

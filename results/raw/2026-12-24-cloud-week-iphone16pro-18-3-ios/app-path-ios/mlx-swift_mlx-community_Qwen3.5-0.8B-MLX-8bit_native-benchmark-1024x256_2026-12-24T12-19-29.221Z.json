@@ -1,0 +1,176 @@
+{
+  "conditions": {
+    "ddp": {
+      "archiveBuildInfo": {
+        "name": "20261223-yardstick-ios-386d859f1b86-litert_llamacpp_mlx-4292bffea7ef.tar.gz",
+        "sha256": "8e63fe9bf7c0c7638ff7428e39593ad7fee818f20a617c8bde0bcf5ace8e6d38",
+        "tag": "ios-yardstick-20261223-386d859f"
+      },
+      "archiveObject": "automation/inputs/edge-llm-bench/ios-xctest/481b35376a84d2d00a79f385fb2a19e38584b98f316530600d3e199ad3a9f84e/apps.zip",
+      "archiveSha256": "481b35376a84d2d00a79f385fb2a19e38584b98f316530600d3e199ad3a9f84e",
+      "argv": [
+        "--yardstick-autorun",
+        "--runtime",
+        "mlx-swift",
+        "--model-id",
+        "mlx-community/Qwen3.5-0.8B-MLX-8bit",
+        "--task",
+        "native-benchmark-1024x256",
+        "--runs",
+        "4",
+        "--context-tokens",
+        "2048",
+        "--native-cool-wait",
+        "30"
+      ],
+      "deviceId": "iphone16pro-18-3",
+      "executionEndTime": "2026-12-24T12:20:11.556Z",
+      "executionId": "73cf56f2-f801-36d6-94af-107e548ac8fb",
+      "executionStartTime": "2026-12-24T12:13:00.628Z",
+      "gate": "SPREAD 12.0",
+      "jobEndTime": "2026-12-24T12:20:25.321Z",
+      "jobId": "d4255572-9474-43e7-b85d-9e1a43ac3b0f",
+      "jobName": "iphone16pro-18-3-qwen3-5-0-8b",
+      "jobStartTime": "2026-12-24T12:12:40.903Z",
+      "launch": "05-mlx-swift-native-benchmark-1024x256",
+      "launches": 8,
+      "modelFiles": [
+        {
+          "file": "chat_template.jinja",
+          "repo": "mlx-community/Qwen3.5-0.8B-MLX-8bit",
+          "revision": "45917392c34ba9b095b192a5acfad126ab764ed9",
+          "sha256": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80"
+        },
+        {
+          "file": "config.json",
+          "repo": "mlx-community/Qwen3.5-0.8B-MLX-8bit",
+          "revision": "45917392c34ba9b095b192a5acfad126ab764ed9",
+          "sha256": "be287fbd6f3549b1ca08a61d69833e48f72d884a0957084f4cbc7b5e3eac23db"
+        },
+        {
+          "file": "model.safetensors",
+          "repo": "mlx-community/Qwen3.5-0.8B-MLX-8bit",
+          "revision": "45917392c34ba9b095b192a5acfad126ab764ed9",
+          "sha256": "9a887c5731520e33bbd324378ecb7b560c1f750af16a6dc28229d500304e656c"
+        },
+        {
+          "file": "model.safetensors.index.json",
+          "repo": "mlx-community/Qwen3.5-0.8B-MLX-8bit",
+          "revision": "45917392c34ba9b095b192a5acfad126ab764ed9",
+          "sha256": "46e263363b4a4ad4e450ac06024ab804d8686149690a955f68397fcc6483f5e9"
+        },
+        {
+          "file": "preprocessor_config.json",
+          "repo": "mlx-community/Qwen3.5-0.8B-MLX-8bit",
+          "revision": "45917392c34ba9b095b192a5acfad126ab764ed9",
+          "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"
+        },
+        {
+          "file": "processor_config.json",
+          "repo": "mlx-community/Qwen3.5-0.8B-MLX-8bit",
+          "revision": "45917392c34ba9b095b192a5acfad126ab764ed9",
+          "sha256": "14932921ca485d458a04dafd8069fbb0a4505622a48208d19ed247115801385b"
+        },
+        {
+          "file": "tokenizer.json",
+          "repo": "mlx-community/Qwen3.5-0.8B-MLX-8bit",
+          "revision": "45917392c34ba9b095b192a5acfad126ab764ed9",
+          "sha256": "87a7830d63fcf43bf241c3c5242e96e62dd3fdc29224ca26fed8ea333db72de4"
+        },
+        {
+          "file": "tokenizer_config.json",
+          "repo": "mlx-community/Qwen3.5-0.8B-MLX-8bit",
+          "revision": "45917392c34ba9b095b192a5acfad126ab764ed9",
+          "sha256": "e98f1901ac6f0adff67b1d540bfa0c36ac1a0cf59eb72ed78146ef89aafa1182"
+        },
+        {
+          "file": "video_preprocessor_config.json",
+          "repo": "mlx-community/Qwen3.5-0.8B-MLX-8bit",
+          "revision": "45917392c34ba9b095b192a5acfad126ab764ed9",
+          "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"
+        },
+        {
+          "file": "vocab.json",
+          "repo": "mlx-community/Qwen3.5-0.8B-MLX-8bit",
+          "revision": "45917392c34ba9b095b192a5acfad126ab764ed9",
+          "sha256": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"
+        }
+      ],
+      "modelObject": "automation/inputs/edge-llm-bench/models/9a887c5731520e33bbd324378ecb7b560c1f750af16a6dc28229d500304e656c/model.safetensors",
+      "modelSha256": "9a887c5731520e33bbd324378ecb7b560c1f750af16a6dc28229d500304e656c",
+      "runIndex": 4,
+      "runLabel": "0001",
+      "sessionEndTime": "2026-12-24T12:20:29.458Z",
+      "sessionId": "elb-0001-iphone16pro-18-3-qwen3-5-0-8b-1-4da32127",
+      "sessionStartTime": "2026-12-24T12:12:40.847Z",
+      "thermalGateState": "nominal",
+      "thermalGateTimedOut": false,
+      "thermalGateWaitedSeconds": 0,
+      "xcodeVersion": "xcode-27-2",
+      "xctestTimeout": "2460s"
+    },
+    "engineCommand": "BenchmarkAppDDP --yardstick-autorun --runtime mlx-swift --model-id mlx-community/Qwen3.5-0.8B-MLX-8bit --task native-benchmark-1024x256 --runs 4 --context-tokens 2048 --native-cool-wait 30",
+    "instrument": "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "launchIndex": 5,
+    "mlxModelClass": "MLXLLM.Qwen35Model",
+    "mlxPrefillSplit": "1024",
+    "passState": "after a full pass",
+    "restBeforeSeconds": 30,
+    "run": 4,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 1,
+    "batteryState": "full",
+    "buildConfiguration": "Release",
+    "ddp": {
+      "deviceId": "iphone16pro-18-3",
+      "displayName": "iPhone 16 Pro"
+    },
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone17,1",
+    "physicalMemoryMB": 7656,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "18.3.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "B23B73CC-01BA-42C2-9D8A-2293A023581A",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 54.9661732906337,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 895.7890272140503,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 1048.7046127319336,
+    "memoryMedianResidentMB": 866.171875,
+    "memoryPeakDuringDecodeMB": 1971.0014877319336,
+    "memoryPeakResidentMB": 866.171875,
+    "memoryPostTeardownFootprintMB": 1048.7202377319336,
+    "memorySampleCount": 55,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 1143.1263041753173,
+    "wallSeconds": 5.5644530057907104
+  },
+  "model": {
+    "displayName": "Qwen3.5 0.8B (w8)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "mlx-community/Qwen3.5-0.8B-MLX-8bit",
+    "id": "mlx-community/Qwen3.5-0.8B-MLX-8bit",
+    "onDiskSizeMB": 1001,
+    "parameterCountB": 0.87,
+    "primaryFile": "",
+    "quantization": "body 8-bit group 64; embedding 8-bit group 64"
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-24T12:19:29Z"
+}

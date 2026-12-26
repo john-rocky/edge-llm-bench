@@ -1,0 +1,147 @@
+{
+  "conditions": {
+    "ddp": {
+      "archiveBuildInfo": {
+        "name": "20261223-yardstick-ios-386d859f1b86-litert_llamacpp_mlx-4292bffea7ef.tar.gz",
+        "sha256": "8e63fe9bf7c0c7638ff7428e39593ad7fee818f20a617c8bde0bcf5ace8e6d38",
+        "tag": "ios-yardstick-20261223-386d859f"
+      },
+      "archiveObject": "automation/inputs/edge-llm-bench/ios-xctest/481b35376a84d2d00a79f385fb2a19e38584b98f316530600d3e199ad3a9f84e/apps.zip",
+      "archiveSha256": "481b35376a84d2d00a79f385fb2a19e38584b98f316530600d3e199ad3a9f84e",
+      "argv": [
+        "--yardstick-autorun",
+        "--runtime",
+        "litert-lm",
+        "--model-id",
+        "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32",
+        "--task",
+        "short-chat",
+        "--runs",
+        "4",
+        "--context-tokens",
+        "2048",
+        "--litert-backend",
+        "cpu"
+      ],
+      "deviceId": "iphone16pro-18-3",
+      "executionEndTime": "2026-12-24T12:20:11.556Z",
+      "executionId": "73cf56f2-f801-36d6-94af-107e548ac8fb",
+      "executionStartTime": "2026-12-24T12:13:00.628Z",
+      "gate": "SPREAD 10.1",
+      "jobEndTime": "2026-12-24T12:20:25.321Z",
+      "jobId": "d4255572-9474-43e7-b85d-9e1a43ac3b0f",
+      "jobName": "iphone16pro-18-3-qwen3-5-0-8b",
+      "jobStartTime": "2026-12-24T12:12:40.903Z",
+      "launch": "02-litert-lm-cpu-v0.21.0-short-chat",
+      "launches": 8,
+      "modelFiles": [
+        {
+          "file": "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
+          "repo": "litert-community/Qwen3.5-0.8B",
+          "revision": "29e0c6c28418dfc282f9672fbb772c77dfac2db0",
+          "sha256": "63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4"
+        }
+      ],
+      "modelObject": "automation/inputs/edge-llm-bench/models/63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
+      "modelSha256": "63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4",
+      "runIndex": 2,
+      "runLabel": "0001",
+      "sessionEndTime": "2026-12-24T12:20:29.458Z",
+      "sessionId": "elb-0001-iphone16pro-18-3-qwen3-5-0-8b-1-4da32127",
+      "sessionStartTime": "2026-12-24T12:12:40.847Z",
+      "thermalGateState": "nominal",
+      "thermalGateTimedOut": false,
+      "thermalGateWaitedSeconds": 0,
+      "xcodeVersion": "xcode-27-2",
+      "xctestTimeout": "2460s"
+    },
+    "engineCommand": "BenchmarkAppDDP --yardstick-autorun --runtime litert-lm --model-id litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 --task short-chat --runs 4 --context-tokens 2048 --litert-backend cpu",
+    "launchIndex": 2,
+    "passState": "after a full pass",
+    "sampler": "model file: top-k 20, top-p 0.95, temperature 0.6",
+    "textCheck": {
+      "alphanumericCount": 419,
+      "distinctWords": 70,
+      "flags": [],
+      "method": "r3-r4-response-boundary + lexical screen; full text retained",
+      "status": "PASS",
+      "taskTerms": true
+    },
+    "thinking": false
+  },
+  "device": {
+    "batteryLevel": 1,
+    "batteryState": "full",
+    "buildConfiguration": "Release",
+    "ddp": {
+      "deviceId": "iphone16pro-18-3",
+      "displayName": "iPhone 16 Pro"
+    },
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone17,1",
+    "physicalMemoryMB": 7656,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "18.3.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "94D2961C-8CED-4338-9462-5FBB04DB8756",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 37.41925398212668,
+    "decodeTokensPerSecondWallClock": 37.58950095435092,
+    "finalThermalState": "nominal",
+    "firstTokenDecodedMS": 311.4962090000972,
+    "firstTokenDecodedSlackMS": 0.6762920000376038,
+    "firstTokenLatencyMS": 332,
+    "generatedTokenCount": 128,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 27.377009391784668,
+    "interTokenLatencyP95MS": 30.364990234375,
+    "interTokenLatencyP99MS": 31.286954879760742,
+    "memoryAfterGenerationMB": 567.1899261474609,
+    "memoryAfterLoadMB": 567.1743011474609,
+    "memoryBaselineMB": 567.1743011474609,
+    "memoryFinalResidentMB": 2233.234375,
+    "memoryMedianMB": 567.2368011474609,
+    "memoryMedianResidentMB": 2233.234375,
+    "memoryPeakDuringDecodeMB": 567.2368011474609,
+    "memoryPeakResidentMB": 2233.234375,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 23,
+    "promptTokensPerSecond": 80.2083441730842,
+    "promptTokensPerSecondWallClock": 69.18625655553265,
+    "stopReason": "length",
+    "streamedChunkCount": 128,
+    "totalGenerationTimeSeconds": 3.711153984069824
+  },
+  "model": {
+    "chatTemplateThinking": false,
+    "displayName": "Qwen3.5 0.8B (w8)",
+    "hfFilePatterns": [
+      "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3.5-0.8B",
+    "id": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32",
+    "onDiskSizeMB": 791,
+    "parameterCountB": 0.87,
+    "primaryFile": "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
+    "quantization": "body INT8 per channel; embedding INT8 per channel"
+  },
+  "outputSample": "**On-device AI** (also known as local AI) refers to the use of artificial intelligence models that are trained and run entirely on the device they are running on\u2014such as a smartphone, tablet, laptop, or even a smartwatch\u2014rather than sending data to a distant server.\n\nHere is the breakdown in simple terms:\n\n*   **The Core Concept**: Instead of looking at data from far away to make decisions, the AI runs on the specific hardware you are holding right now.\n*   **How it works**:\n    1.  **Training**: You train the AI using data stored locally on your phone",
+  "parameters": {
+    "maxTokens": 128,
+    "temperature": 0,
+    "topP": 1
+  },
+  "runtime": "litert-lm-cpu",
+  "schemaVersion": 1,
+  "task": "short-chat",
+  "timestamp": "2026-12-24T12:15:47Z"
+}

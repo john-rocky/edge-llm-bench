@@ -1,0 +1,4 @@
+YARDSTICK_NOTE litert_backend=cpu
+YARDSTICK_METAL_DEVICE name=Apple A18 Pro GPU registry_id=4294968193
+YARDSTICK_NOTE thermal_gate waited_s=0 state=nominal
+YARDSTICK_FATAL runtime=litert-lm not_available

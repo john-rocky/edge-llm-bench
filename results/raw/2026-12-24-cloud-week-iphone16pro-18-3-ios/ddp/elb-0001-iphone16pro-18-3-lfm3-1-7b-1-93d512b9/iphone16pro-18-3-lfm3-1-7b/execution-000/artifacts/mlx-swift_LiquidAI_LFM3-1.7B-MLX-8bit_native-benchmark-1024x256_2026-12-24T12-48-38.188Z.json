@@ -1,0 +1,61 @@
+{
+  "conditions" : {
+    "instrument" : "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass" : "MLXLLM.LFM3Model",
+    "mlxPrefillSplit" : "1024",
+    "passState" : "after a full pass",
+    "restBeforeSeconds" : 30,
+    "run" : 4,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 1,
+    "batteryState" : "full",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone17,1",
+    "physicalMemoryMB" : 7656,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "18.3.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "9C7311BB-BE8F-4C3E-970B-029DAF31E455",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 26.994717027656765,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 2041.96298122406,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0,
+    "memoryMedianMB" : 1956.955551147461,
+    "memoryMedianResidentMB" : 1970.53125,
+    "memoryPeakDuringDecodeMB" : 2546.721176147461,
+    "memoryPeakResidentMB" : 1970.53125,
+    "memoryPostTeardownFootprintMB" : 1956.955551147461,
+    "memorySampleCount" : 115,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 501.4782390355385,
+    "wallSeconds" : 11.54240107536316
+  },
+  "model" : {
+    "displayName" : "LFM3-1.7B (w8)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "LiquidAI\/LFM3-1.7B-MLX-8bit",
+    "id" : "LiquidAI\/LFM3-1.7B-MLX-8bit",
+    "onDiskSizeMB" : 1837,
+    "parameterCountB" : 1.73,
+    "primaryFile" : "",
+    "quantization" : "body 8-bit group 64; embedding 8-bit group 64"
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-24T12:48:38Z"
+}

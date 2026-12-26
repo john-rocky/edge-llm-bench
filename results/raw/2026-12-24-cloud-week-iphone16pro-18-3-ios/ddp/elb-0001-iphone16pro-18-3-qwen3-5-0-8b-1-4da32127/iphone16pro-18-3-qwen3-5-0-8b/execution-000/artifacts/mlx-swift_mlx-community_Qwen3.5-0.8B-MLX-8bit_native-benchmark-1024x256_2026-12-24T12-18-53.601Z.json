@@ -1,0 +1,61 @@
+{
+  "conditions" : {
+    "instrument" : "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass" : "MLXLLM.Qwen35Model",
+    "mlxPrefillSplit" : "1024",
+    "passState" : "after a full pass",
+    "restBeforeSeconds" : 30,
+    "run" : 3,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 1,
+    "batteryState" : "full",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone17,1",
+    "physicalMemoryMB" : 7656,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "18.3.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "14258108-DA54-41B7-B158-08EE23D74190",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 49.08837446776139,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 903.7359952926636,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0,
+    "memoryMedianMB" : 1061.0796127319336,
+    "memoryMedianResidentMB" : 865.28125,
+    "memoryPeakDuringDecodeMB" : 1971.3452377319336,
+    "memoryPeakResidentMB" : 865.28125,
+    "memoryPostTeardownFootprintMB" : 1061.1108627319336,
+    "memorySampleCount" : 61,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 1133.0742665266866,
+    "wallSeconds" : 6.130708932876587
+  },
+  "model" : {
+    "displayName" : "Qwen3.5 0.8B (w8)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/Qwen3.5-0.8B-MLX-8bit",
+    "id" : "mlx-community\/Qwen3.5-0.8B-MLX-8bit",
+    "onDiskSizeMB" : 1001,
+    "parameterCountB" : 0.87,
+    "primaryFile" : "",
+    "quantization" : "body 8-bit group 64; embedding 8-bit group 64"
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-24T12:18:53Z"
+}

@@ -1,0 +1,147 @@
+{
+  "conditions": {
+    "chatTemplate": "jinja",
+    "contextTokensAllocated": 2048,
+    "ddp": {
+      "archiveBuildInfo": {
+        "name": "20261223-yardstick-ios-386d859f1b86-litert_llamacpp_mlx-4292bffea7ef.tar.gz",
+        "sha256": "8e63fe9bf7c0c7638ff7428e39593ad7fee818f20a617c8bde0bcf5ace8e6d38",
+        "tag": "ios-yardstick-20261223-386d859f"
+      },
+      "archiveObject": "automation/inputs/edge-llm-bench/ios-xctest/efb0b71dc9d16633aedee072975bda239aa653c3206db415f6bc18f989c442a5/apps.zip",
+      "archiveSha256": "efb0b71dc9d16633aedee072975bda239aa653c3206db415f6bc18f989c442a5",
+      "argv": [
+        "--yardstick-autorun",
+        "--runtime",
+        "llama.cpp",
+        "--model-id",
+        "ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0",
+        "--task",
+        "short-chat",
+        "--runs",
+        "4",
+        "--context-tokens",
+        "2048",
+        "--llama-backend",
+        "gpu"
+      ],
+      "deviceId": "iphone16pro-18-3",
+      "executionEndTime": "2026-12-24T12:21:36.728Z",
+      "executionId": "418559bc-6d77-3f49-be58-5db705362886",
+      "executionStartTime": "2026-12-24T12:13:04.696Z",
+      "gate": "OK",
+      "jobEndTime": "2026-12-24T12:21:50.751Z",
+      "jobId": "d9a1a5cf-08e2-4374-a3ed-062533c8c33f",
+      "jobName": "iphone16pro-18-3-gemma-4-e2b",
+      "jobStartTime": "2026-12-24T12:12:35.526Z",
+      "launch": "02-llama.cpp-short-chat",
+      "launches": 4,
+      "modelFiles": [
+        {
+          "file": "gemma-4-E2B-it-Q4_0.gguf",
+          "repo": "ggml-org/gemma-4-E2B-it-GGUF",
+          "revision": "2a8538c2e2d4687953a86c422c7c623cfd022880",
+          "sha256": "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52"
+        }
+      ],
+      "modelObject": "automation/inputs/edge-llm-bench/models/8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52/gemma-4-E2B-it-Q4_0.gguf",
+      "modelSha256": "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52",
+      "runIndex": 2,
+      "runLabel": "0001",
+      "sessionEndTime": "2026-12-24T12:21:54.229Z",
+      "sessionId": "elb-0001-iphone16pro-18-3-gemma-4-e2b-1-21265343",
+      "sessionStartTime": "2026-12-24T12:12:35.441Z",
+      "thermalGateState": "nominal",
+      "thermalGateTimedOut": false,
+      "thermalGateWaitedSeconds": 0,
+      "xcodeVersion": "xcode-27-2",
+      "xctestTimeout": "1380s"
+    },
+    "engineCommand": "BenchmarkAppDDP --yardstick-autorun --runtime llama.cpp --model-id ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0 --task short-chat --runs 4 --context-tokens 2048 --llama-backend gpu",
+    "flashAttn": "auto, set to enabled",
+    "launchIndex": 2,
+    "passState": "after a full pass",
+    "textCheck": {
+      "alphanumericCount": 405,
+      "distinctWords": 62,
+      "flags": [],
+      "method": "r3-r4-response-boundary + lexical screen; full text retained",
+      "status": "PASS",
+      "taskTerms": true
+    },
+    "thinking": false
+  },
+  "device": {
+    "batteryLevel": 1,
+    "batteryState": "full",
+    "buildConfiguration": "Release",
+    "ddp": {
+      "deviceId": "iphone16pro-18-3",
+      "displayName": "iPhone 16 Pro"
+    },
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone17,1",
+    "physicalMemoryMB": 7656,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "18.3.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "AA38DABD-5BAD-4CBA-84B5-C7D21C08D39F",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 29.66548936715839,
+    "decodeTokensPerSecondWallClock": 29.433979825372635,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 81,
+    "generatedTokenCount": 128,
+    "harnessStamp": "2026-07-30-protocol-r4+llama-swa-window",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 33.93995761871338,
+    "interTokenLatencyP95MS": 34.3170166015625,
+    "interTokenLatencyP99MS": 35.09402275085449,
+    "memoryAfterGenerationMB": 235.2045669555664,
+    "memoryAfterLoadMB": 235.1733169555664,
+    "memoryBaselineMB": 235.1733169555664,
+    "memoryFinalResidentMB": 281.640625,
+    "memoryMedianMB": 235.2045669555664,
+    "memoryMedianResidentMB": 281.640625,
+    "memoryPeakDuringDecodeMB": 235.2670669555664,
+    "memoryPeakResidentMB": 281.640625,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 20,
+    "promptTokensPerSecond": 255.18308393844168,
+    "promptTokensPerSecondWallClock": 248.2126757416917,
+    "stopReason": "length",
+    "streamedChunkCount": 128,
+    "totalGenerationTimeSeconds": 4.395361065864563
+  },
+  "model": {
+    "chatTemplateThinking": false,
+    "displayName": "Gemma 4 E2B (gemma-4-E2B-it-Q4_0)",
+    "hfFilePatterns": [
+      "gemma-4-E2B-it-Q4_0.gguf"
+    ],
+    "hfRepoId": "ggml-org/gemma-4-E2B-it-GGUF",
+    "id": "ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0",
+    "onDiskSizeMB": 2841,
+    "parameterCountB": 5.12,
+    "primaryFile": "gemma-4-E2B-it-Q4_0.gguf",
+    "quantization": "body Q4_0, BF16; embedding Q8_0; ple Q4_0"
+  },
+  "outputSample": "Imagine you have a smart device, like your smartphone, a smart speaker, or even a camera.\n\n**On-device AI** simply means that the \"brain\" or the \"intelligence\" of the AI lives **right on that device itself**, instead of needing to constantly send your data to a massive, powerful computer in the cloud (like a giant server somewhere else).\n\nHere\u2019s a breakdown using simple analogies:\n\n---\n\n### 1. The Traditional Way (Cloud AI)\n\nThink of this like asking a very smart friend for help with a complex math problem.\n\n* **You:** \"Hey, can you figure",
+  "parameters": {
+    "maxTokens": 128,
+    "temperature": 0,
+    "topP": 1
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "short-chat",
+  "timestamp": "2026-12-24T12:18:18Z"
+}

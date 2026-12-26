@@ -1,0 +1,808 @@
+YARDSTICK_METAL_DEVICE name=Apple A18 Pro GPU registry_id=4294968632
+YARDSTICK_NOTE thermal_gate waited_s=0 state=nominal
+YARDSTICK_BEGIN runtime=mlx-swift model=Qwen/Qwen3-0.6B-MLX-4bit task=short-chat runs=4 context_tokens=2048
+[MLX] load starting: Qwen/Qwen3-0.6B-MLX-4bit
+[HubBridge] download id=Qwen/Qwen3-0.6B-MLX-4bit rev=main patterns=["*.safetensors", "*.json", "*.jinja"]
+[MLX] download progress: 100% (1/1 bytes)
+[HubBridge] using staged directory /var/mobile/Containers/Data/Application/55394805-8C80-412C-8C60-8F41AD28BCEB/Documents/models/mlx-swift/Qwen__Qwen3-0.6B-MLX-4bit
+[MLX] load complete in 0.35s
+[MLX] model class MLXLLM.Qwen3Model
+2026-12-24 04:59:50.727690-0800 BenchmarkAppDDP[721:23917] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+mlx/backend/metal/kernels/complex.h:155:54: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex32_t) == 2 * sizeof(half));
+                                                     ^
+                                                     , ""
+mlx/backend/metal/kernels/complex.h:156:55: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex64_t) == 2 * sizeof(float));
+                                                      ^
+                                                      , ""
+mlx/backend/metal/kernels/complex.h:157:70: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex_t<bfloat16_t>) == 2 * sizeof(bfloat16_t));
+                                                                     ^
+                                                                     , ""
+mlx/backend/metal/kernels/complex.h:303:78: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+    (complex_t<half>{1.0h, 2.0h} * complex_t<half>{3.0h, 4.0h}).real == -5.0h);
+                                                                             ^
+                                                                             , ""
+mlx/backend/metal/kernels/complex.h:307:35: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+        .real == bfloat16_t(-5.0f));
+                                  ^
+                                  , ""
+mlx/backend/metal/kernels/utils.h:74:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> max = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/utils.h:77:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> min = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/defines.h:10:32: warning: unused variable 'MAX_REDUCE_SPECIALIZED_DIMS' [-Wunused-const-variable]
+static MTL_CONST constexpr int MAX_REDUCE_SPECIALIZED_DIMS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:11:32: warning: unused variable 'REDUCE_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:12:32: warning: unused variable 'REDUCE_N_WRITES' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_WRITES = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:13:32: warning: unused variable 'SOFTMAX_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int SOFTMAX_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:14:32: warning: unused variable 'RMS_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:15:32: warning: unused variable 'RMS_LOOPED_LIMIT' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_LOOPED_LIMIT = 4096;
+                               ^
+mlx/backend/metal/kernels/defines.h:16:32: warning: unused variable 'CROSS_ENTROPY_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int CROSS_ENTROPY_N_READS = 4;
+                               ^
+2026-12-24 04:59:50.772819-0800 BenchmarkAppDDP[721:23917] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+mlx/backend/metal/kernels/complex.h:155:54: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex32_t) == 2 * sizeof(half));
+                                                     ^
+                                                     , ""
+mlx/backend/metal/kernels/complex.h:156:55: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex64_t) == 2 * sizeof(float));
+                                                      ^
+                                                      , ""
+mlx/backend/metal/kernels/complex.h:157:70: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex_t<bfloat16_t>) == 2 * sizeof(bfloat16_t));
+                                                                     ^
+                                                                     , ""
+mlx/backend/metal/kernels/complex.h:303:78: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+    (complex_t<half>{1.0h, 2.0h} * complex_t<half>{3.0h, 4.0h}).real == -5.0h);
+                                                                             ^
+                                                                             , ""
+mlx/backend/metal/kernels/complex.h:307:35: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+        .real == bfloat16_t(-5.0f));
+                                  ^
+                                  , ""
+mlx/backend/metal/kernels/utils.h:74:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> max = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/utils.h:77:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> min = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/defines.h:10:32: warning: unused variable 'MAX_REDUCE_SPECIALIZED_DIMS' [-Wunused-const-variable]
+static MTL_CONST constexpr int MAX_REDUCE_SPECIALIZED_DIMS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:11:32: warning: unused variable 'REDUCE_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:12:32: warning: unused variable 'REDUCE_N_WRITES' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_WRITES = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:13:32: warning: unused variable 'SOFTMAX_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int SOFTMAX_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:14:32: warning: unused variable 'RMS_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:15:32: warning: unused variable 'RMS_LOOPED_LIMIT' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_LOOPED_LIMIT = 4096;
+                               ^
+mlx/backend/metal/kernels/defines.h:16:32: warning: unused variable 'CROSS_ENTROPY_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int CROSS_ENTROPY_N_READS = 4;
+                               ^
+2026-12-24 04:59:50.814582-0800 BenchmarkAppDDP[721:23917] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+mlx/backend/metal/kernels/complex.h:155:54: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex32_t) == 2 * sizeof(half));
+                                                     ^
+                                                     , ""
+mlx/backend/metal/kernels/complex.h:156:55: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex64_t) == 2 * sizeof(float));
+                                                      ^
+                                                      , ""
+mlx/backend/metal/kernels/complex.h:157:70: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex_t<bfloat16_t>) == 2 * sizeof(bfloat16_t));
+                                                                     ^
+                                                                     , ""
+mlx/backend/metal/kernels/complex.h:303:78: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+    (complex_t<half>{1.0h, 2.0h} * complex_t<half>{3.0h, 4.0h}).real == -5.0h);
+                                                                             ^
+                                                                             , ""
+mlx/backend/metal/kernels/complex.h:307:35: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+        .real == bfloat16_t(-5.0f));
+                                  ^
+                                  , ""
+mlx/backend/metal/kernels/utils.h:74:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> max = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/utils.h:77:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> min = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/steel/utils/integral_constant.h:103:6: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+  if constexpr (start < stop) {
+     ^
+mlx/backend/metal/kernels/quantized.h:890:6: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+  if constexpr (partial_rows) {
+     ^
+mlx/backend/metal/kernels/quantized.h:910:10: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+      if constexpr (partial_rows) {
+         ^
+mlx/backend/metal/kernels/quantized.h:941:12: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+        if constexpr (partial_rows) {
+           ^
+mlx/backend/metal/kernels/quantized.h:1196:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 32) {
+       ^
+mlx/backend/metal/kernels/quantized.h:1199:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 16) {
+       ^
+mlx/backend/metal/kernels/quantized.h:1202:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 8) {
+       ^
+mlx/backend/metal/kernels/quantized.h:1205:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 4) {
+       ^
+mlx/backend/metal/kernels/quantized.h:1208:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 2) {
+       ^
+mlx/backend/metal/kernels/defines.h:10:32: warning: unused variable 'MAX_REDUCE_SPECIALIZED_DIMS' [-Wunused-const-variable]
+static MTL_CONST constexpr int MAX_REDUCE_SPECIALIZED_DIMS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:11:32: warning: unused variable 'REDUCE_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:12:32: warning: unused variable 'REDUCE_N_WRITES' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_WRITES = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:13:32: warning: unused variable 'SOFTMAX_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int SOFTMAX_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:14:32: warning: unused variable 'RMS_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:15:32: warning: unused variable 'RMS_LOOPED_LIMIT' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_LOOPED_LIMIT = 4096;
+                               ^
+mlx/backend/metal/kernels/defines.h:16:32: warning: unused variable 'CROSS_ENTROPY_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int CROSS_ENTROPY_N_READS = 4;
+                               ^
+2026-12-24 04:59:50.867625-0800 BenchmarkAppDDP[721:23917] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+mlx/backend/metal/kernels/complex.h:155:54: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex32_t) == 2 * sizeof(half));
+                                                     ^
+                                                     , ""
+mlx/backend/metal/kernels/complex.h:156:55: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex64_t) == 2 * sizeof(float));
+                                                      ^
+                                                      , ""
+mlx/backend/metal/kernels/complex.h:157:70: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex_t<bfloat16_t>) == 2 * sizeof(bfloat16_t));
+                                                                     ^
+                                                                     , ""
+mlx/backend/metal/kernels/complex.h:303:78: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+    (complex_t<half>{1.0h, 2.0h} * complex_t<half>{3.0h, 4.0h}).real == -5.0h);
+                                                                             ^
+                                                                             , ""
+mlx/backend/metal/kernels/complex.h:307:35: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+        .real == bfloat16_t(-5.0f));
+                                  ^
+                                  , ""
+mlx/backend/metal/kernels/utils.h:74:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> max = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/utils.h:77:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> min = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/steel/utils/integral_constant.h:103:6: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+  if constexpr (start < stop) {
+     ^
+mlx/backend/metal/kernels/quantized.h:890:6: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+  if constexpr (partial_rows) {
+     ^
+mlx/backend/metal/kernels/quantized.h:910:10: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+      if constexpr (partial_rows) {
+         ^
+mlx/backend/metal/kernels/quantized.h:941:12: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+        if constexpr (partial_rows) {
+           ^
+mlx/backend/metal/kernels/quantized.h:1196:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 32) {
+       ^
+mlx/backend/metal/kernels/quantized.h:1199:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 16) {
+       ^
+mlx/backend/metal/kernels/quantized.h:1202:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 8) {
+       ^
+mlx/backend/metal/kernels/quantized.h:1205:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 4) {
+       ^
+mlx/backend/metal/kernels/quantized.h:1208:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 2) {
+       ^
+mlx/backend/metal/kernels/defines.h:10:32: warning: unused variable 'MAX_REDUCE_SPECIALIZED_DIMS' [-Wunused-const-variable]
+static MTL_CONST constexpr int MAX_REDUCE_SPECIALIZED_DIMS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:11:32: warning: unused variable 'REDUCE_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:12:32: warning: unused variable 'REDUCE_N_WRITES' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_WRITES = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:13:32: warning: unused variable 'SOFTMAX_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int SOFTMAX_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:14:32: warning: unused variable 'RMS_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:15:32: warning: unused variable 'RMS_LOOPED_LIMIT' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_LOOPED_LIMIT = 4096;
+                               ^
+mlx/backend/metal/kernels/defines.h:16:32: warning: unused variable 'CROSS_ENTROPY_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int CROSS_ENTROPY_N_READS = 4;
+                               ^
+2026-12-24 04:59:50.926399-0800 BenchmarkAppDDP[721:23917] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+mlx/backend/metal/kernels/complex.h:155:54: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex32_t) == 2 * sizeof(half));
+                                                     ^
+                                                     , ""
+mlx/backend/metal/kernels/complex.h:156:55: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex64_t) == 2 * sizeof(float));
+                                                      ^
+                                                      , ""
+mlx/backend/metal/kernels/complex.h:157:70: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex_t<bfloat16_t>) == 2 * sizeof(bfloat16_t));
+                                                                     ^
+                                                                     , ""
+mlx/backend/metal/kernels/complex.h:303:78: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+    (complex_t<half>{1.0h, 2.0h} * complex_t<half>{3.0h, 4.0h}).real == -5.0h);
+                                                                             ^
+                                                                             , ""
+mlx/backend/metal/kernels/complex.h:307:35: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+        .real == bfloat16_t(-5.0f));
+                                  ^
+                                  , ""
+mlx/backend/metal/kernels/utils.h:74:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> max = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/utils.h:77:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> min = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/defines.h:10:32: warning: unused variable 'MAX_REDUCE_SPECIALIZED_DIMS' [-Wunused-const-variable]
+static MTL_CONST constexpr int MAX_REDUCE_SPECIALIZED_DIMS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:11:32: warning: unused variable 'REDUCE_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:12:32: warning: unused variable 'REDUCE_N_WRITES' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_WRITES = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:13:32: warning: unused variable 'SOFTMAX_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int SOFTMAX_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:14:32: warning: unused variable 'RMS_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:15:32: warning: unused variable 'RMS_LOOPED_LIMIT' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_LOOPED_LIMIT = 4096;
+                               ^
+mlx/backend/metal/kernels/defines.h:16:32: warning: unused variable 'CROSS_ENTROPY_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int CROSS_ENTROPY_N_READS = 4;
+                               ^
+2026-12-24 04:59:51.006373-0800 BenchmarkAppDDP[721:23917] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+mlx/backend/metal/kernels/complex.h:155:54: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex32_t) == 2 * sizeof(half));
+                                                     ^
+                                                     , ""
+mlx/backend/metal/kernels/complex.h:156:55: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex64_t) == 2 * sizeof(float));
+                                                      ^
+                                                      , ""
+mlx/backend/metal/kernels/complex.h:157:70: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex_t<bfloat16_t>) == 2 * sizeof(bfloat16_t));
+                                                                     ^
+                                                                     , ""
+mlx/backend/metal/kernels/complex.h:303:78: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+    (complex_t<half>{1.0h, 2.0h} * complex_t<half>{3.0h, 4.0h}).real == -5.0h);
+                                                                             ^
+                                                                             , ""
+mlx/backend/metal/kernels/complex.h:307:35: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+        .real == bfloat16_t(-5.0f));
+                                  ^
+                                  , ""
+mlx/backend/metal/kernels/utils.h:74:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> max = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/utils.h:77:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> min = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/steel/utils/integral_constant.h:103:6: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+  if constexpr (start < stop) {
+     ^
+mlx/backend/metal/kernels/steel/attn/kernels/steel_attention.h:233:6: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+  if constexpr (!q_in_registers) {
+     ^
+mlx/backend/metal/kernels/steel/attn/kernels/steel_attention.h:313:10: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+      if constexpr (!q_in_registers) {
+         ^
+mlx/backend/metal/kernels/steel/attn/kernels/steel_attention.h:322:10: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+      if constexpr (!q_in_registers) {
+         ^
+mlx/backend/metal/kernels/steel/attn/kernels/steel_attention.h:329:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (WN == 2) {
+       ^
+mlx/backend/metal/kernels/steel/attn/kernels/steel_attention.h:440:16: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+            if constexpr (is_bool) {
+               ^
+mlx/backend/metal/kernels/steel/attn/kernels/steel_attention.h:510:14: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+          if constexpr (BD >= 128) {
+             ^
+mlx/backend/metal/kernels/steel/attn/kernels/steel_attention.h:520:14: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+          if constexpr (BD >= 128) {
+             ^
+mlx/backend/metal/kernels/defines.h:10:32: warning: unused variable 'MAX_REDUCE_SPECIALIZED_DIMS' [-Wunused-const-variable]
+static MTL_CONST constexpr int MAX_REDUCE_SPECIALIZED_DIMS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:11:32: warning: unused variable 'REDUCE_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:12:32: warning: unused variable 'REDUCE_N_WRITES' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_WRITES = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:13:32: warning: unused variable 'SOFTMAX_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int SOFTMAX_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:14:32: warning: unused variable 'RMS_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:15:32: warning: unused variable 'RMS_LOOPED_LIMIT' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_LOOPED_LIMIT = 4096;
+                               ^
+mlx/backend/metal/kernels/defines.h:16:32: warning: unused variable 'CROSS_ENTROPY_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int CROSS_ENTROPY_N_READS = 4;
+                               ^
+2026-12-24 04:59:51.137814-0800 BenchmarkAppDDP[721:23917] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+mlx/backend/metal/kernels/complex.h:155:54: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex32_t) == 2 * sizeof(half));
+                                                     ^
+                                                     , ""
+mlx/backend/metal/kernels/complex.h:156:55: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex64_t) == 2 * sizeof(float));
+                                                      ^
+                                                      , ""
+mlx/backend/metal/kernels/complex.h:157:70: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex_t<bfloat16_t>) == 2 * sizeof(bfloat16_t));
+                                                                     ^
+                                                                     , ""
+mlx/backend/metal/kernels/complex.h:303:78: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+    (complex_t<half>{1.0h, 2.0h} * complex_t<half>{3.0h, 4.0h}).real == -5.0h);
+                                                                             ^
+                                                                             , ""
+mlx/backend/metal/kernels/complex.h:307:35: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+        .real == bfloat16_t(-5.0f));
+                                  ^
+                                  , ""
+mlx/backend/metal/kernels/utils.h:74:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> max = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/utils.h:77:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> min = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/defines.h:10:32: warning: unused variable 'MAX_REDUCE_SPECIALIZED_DIMS' [-Wunused-const-variable]
+static MTL_CONST constexpr int MAX_REDUCE_SPECIALIZED_DIMS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:11:32: warning: unused variable 'REDUCE_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:12:32: warning: unused variable 'REDUCE_N_WRITES' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_WRITES = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:13:32: warning: unused variable 'SOFTMAX_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int SOFTMAX_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:14:32: warning: unused variable 'RMS_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:15:32: warning: unused variable 'RMS_LOOPED_LIMIT' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_LOOPED_LIMIT = 4096;
+                               ^
+mlx/backend/metal/kernels/defines.h:16:32: warning: unused variable 'CROSS_ENTROPY_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int CROSS_ENTROPY_N_READS = 4;
+                               ^
+2026-12-24 04:59:51.284651-0800 BenchmarkAppDDP[721:23917] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+mlx/backend/metal/kernels/complex.h:155:54: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex32_t) == 2 * sizeof(half));
+                                                     ^
+                                                     , ""
+mlx/backend/metal/kernels/complex.h:156:55: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex64_t) == 2 * sizeof(float));
+                                                      ^
+                                                      , ""
+mlx/backend/metal/kernels/complex.h:157:70: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex_t<bfloat16_t>) == 2 * sizeof(bfloat16_t));
+                                                                     ^
+                                                                     , ""
+mlx/backend/metal/kernels/complex.h:303:78: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+    (complex_t<half>{1.0h, 2.0h} * complex_t<half>{3.0h, 4.0h}).real == -5.0h);
+                                                                             ^
+                                                                             , ""
+mlx/backend/metal/kernels/complex.h:307:35: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+        .real == bfloat16_t(-5.0f));
+                                  ^
+                                  , ""
+mlx/backend/metal/kernels/utils.h:74:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> max = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/utils.h:77:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> min = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/ternary_ops.h:74:17: warning: unused variable 'N_' [-Wunused-variable]
+  constexpr int N_ = 1;
+                ^
+mlx/backend/metal/kernels/ternary_ops.h:92:17: warning: unused variable 'N_' [-Wunused-variable]
+  constexpr int N_ = 1;
+                ^
+mlx/backend/metal/kernels/ternary_ops.h:110:17: warning: unused variable 'N_' [-Wunused-variable]
+  constexpr int N_ = 1;
+                ^
+mlx/backend/metal/kernels/ternary_ops.h:128:17: warning: unused variable 'N_' [-Wunused-variable]
+  constexpr int N_ = 1;
+                ^
+mlx/backend/metal/kernels/ternary_ops.h:146:17: warning: unused variable 'N_' [-Wunused-variable]
+  constexpr int N_ = 1;
+                ^
+mlx/backend/metal/kernels/ternary_ops.h:164:17: warning: unused variable 'N_' [-Wunused-variable]
+  constexpr int N_ = 1;
+                ^
+mlx/backend/metal/kernels/defines.h:10:32: warning: unused variable 'MAX_REDUCE_SPECIALIZED_DIMS' [-Wunused-const-variable]
+static MTL_CONST constexpr int MAX_REDUCE_SPECIALIZED_DIMS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:11:32: warning: unused variable 'REDUCE_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:12:32: warning: unused variable 'REDUCE_N_WRITES' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_WRITES = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:13:32: warning: unused variable 'SOFTMAX_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int SOFTMAX_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:14:32: warning: unused variable 'RMS_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:15:32: warning: unused variable 'RMS_LOOPED_LIMIT' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_LOOPED_LIMIT = 4096;
+                               ^
+mlx/backend/metal/kernels/defines.h:16:32: warning: unused variable 'CROSS_ENTROPY_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int CROSS_ENTROPY_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/unary_ops.h:9:16: warning: unused variable 'inf' [-Wunused-const-variable]
+constant float inf = metal::numeric_limits<float>::infinity();
+               ^
+2026-12-24 04:59:51.359736-0800 BenchmarkAppDDP[721:23917] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+mlx/backend/metal/kernels/complex.h:155:54: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex32_t) == 2 * sizeof(half));
+                                                     ^
+                                                     , ""
+mlx/backend/metal/kernels/complex.h:156:55: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex64_t) == 2 * sizeof(float));
+                                                      ^
+                                                      , ""
+mlx/backend/metal/kernels/complex.h:157:70: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex_t<bfloat16_t>) == 2 * sizeof(bfloat16_t));
+                                                                     ^
+                                                                     , ""
+mlx/backend/metal/kernels/complex.h:303:78: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+    (complex_t<half>{1.0h, 2.0h} * complex_t<half>{3.0h, 4.0h}).real == -5.0h);
+                                                                             ^
+                                                                             , ""
+mlx/backend/metal/kernels/complex.h:307:35: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+        .real == bfloat16_t(-5.0f));
+                                  ^
+                                  , ""
+mlx/backend/metal/kernels/utils.h:74:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> max = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/utils.h:77:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> min = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/defines.h:10:32: warning: unused variable 'MAX_REDUCE_SPECIALIZED_DIMS' [-Wunused-const-variable]
+static MTL_CONST constexpr int MAX_REDUCE_SPECIALIZED_DIMS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:11:32: warning: unused variable 'REDUCE_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:12:32: warning: unused variable 'REDUCE_N_WRITES' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_WRITES = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:13:32: warning: unused variable 'SOFTMAX_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int SOFTMAX_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:14:32: warning: unused variable 'RMS_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:15:32: warning: unused variable 'RMS_LOOPED_LIMIT' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_LOOPED_LIMIT = 4096;
+                               ^
+mlx/backend/metal/kernels/defines.h:16:32: warning: unused variable 'CROSS_ENTROPY_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int CROSS_ENTROPY_N_READS = 4;
+                               ^
+2026-12-24 04:59:51.454440-0800 BenchmarkAppDDP[721:23917] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+mlx/backend/metal/kernels/complex.h:155:54: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex32_t) == 2 * sizeof(half));
+                                                     ^
+                                                     , ""
+mlx/backend/metal/kernels/complex.h:156:55: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex64_t) == 2 * sizeof(float));
+                                                      ^
+                                                      , ""
+mlx/backend/metal/kernels/complex.h:157:70: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex_t<bfloat16_t>) == 2 * sizeof(bfloat16_t));
+                                                                     ^
+                                                                     , ""
+mlx/backend/metal/kernels/complex.h:303:78: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+    (complex_t<half>{1.0h, 2.0h} * complex_t<half>{3.0h, 4.0h}).real == -5.0h);
+                                                                             ^
+                                                                             , ""
+mlx/backend/metal/kernels/complex.h:307:35: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+        .real == bfloat16_t(-5.0f));
+                                  ^
+                                  , ""
+mlx/backend/metal/kernels/utils.h:74:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> max = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/utils.h:77:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> min = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/steel/utils/integral_constant.h:103:6: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+  if constexpr (start < stop) {
+     ^
+mlx/backend/metal/kernels/quantized.h:890:6: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+  if constexpr (partial_rows) {
+     ^
+mlx/backend/metal/kernels/quantized.h:910:10: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+      if constexpr (partial_rows) {
+         ^
+mlx/backend/metal/kernels/quantized.h:941:12: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+        if constexpr (partial_rows) {
+           ^
+mlx/backend/metal/kernels/quantized.h:1196:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 32) {
+       ^
+mlx/backend/metal/kernels/quantized.h:1199:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 16) {
+       ^
+mlx/backend/metal/kernels/quantized.h:1202:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 8) {
+       ^
+mlx/backend/metal/kernels/quantized.h:1205:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 4) {
+       ^
+mlx/backend/metal/kernels/quantized.h:1208:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 2) {
+       ^
+mlx/backend/metal/kernels/defines.h:10:32: warning: unused variable 'MAX_REDUCE_SPECIALIZED_DIMS' [-Wunused-const-variable]
+static MTL_CONST constexpr int MAX_REDUCE_SPECIALIZED_DIMS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:11:32: warning: unused variable 'REDUCE_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:12:32: warning: unused variable 'REDUCE_N_WRITES' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_WRITES = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:13:32: warning: unused variable 'SOFTMAX_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int SOFTMAX_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:14:32: warning: unused variable 'RMS_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:15:32: warning: unused variable 'RMS_LOOPED_LIMIT' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_LOOPED_LIMIT = 4096;
+                               ^
+mlx/backend/metal/kernels/defines.h:16:32: warning: unused variable 'CROSS_ENTROPY_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int CROSS_ENTROPY_N_READS = 4;
+                               ^
+2026-12-24 04:59:51.518686-0800 BenchmarkAppDDP[721:23916] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+mlx/backend/metal/kernels/complex.h:155:54: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex32_t) == 2 * sizeof(half));
+                                                     ^
+                                                     , ""
+mlx/backend/metal/kernels/complex.h:156:55: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex64_t) == 2 * sizeof(float));
+                                                      ^
+                                                      , ""
+mlx/backend/metal/kernels/complex.h:157:70: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex_t<bfloat16_t>) == 2 * sizeof(bfloat16_t));
+                                                                     ^
+                                                                     , ""
+mlx/backend/metal/kernels/complex.h:303:78: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+    (complex_t<half>{1.0h, 2.0h} * complex_t<half>{3.0h, 4.0h}).real == -5.0h);
+                                                                             ^
+                                                                             , ""
+mlx/backend/metal/kernels/complex.h:307:35: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+        .real == bfloat16_t(-5.0f));
+                                  ^
+                                  , ""
+mlx/backend/metal/kernels/utils.h:74:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> max = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/utils.h:77:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> min = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/defines.h:10:32: warning: unused variable 'MAX_REDUCE_SPECIALIZED_DIMS' [-Wunused-const-variable]
+static MTL_CONST constexpr int MAX_REDUCE_SPECIALIZED_DIMS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:11:32: warning: unused variable 'REDUCE_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:12:32: warning: unused variable 'REDUCE_N_WRITES' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_WRITES = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:13:32: warning: unused variable 'SOFTMAX_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int SOFTMAX_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:14:32: warning: unused variable 'RMS_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:15:32: warning: unused variable 'RMS_LOOPED_LIMIT' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_LOOPED_LIMIT = 4096;
+                               ^
+mlx/backend/metal/kernels/defines.h:16:32: warning: unused variable 'CROSS_ENTROPY_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int CROSS_ENTROPY_N_READS = 4;
+                               ^
+2026-12-24 04:59:51.549976-0800 BenchmarkAppDDP[721:23916] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+mlx/backend/metal/kernels/complex.h:155:54: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex32_t) == 2 * sizeof(half));
+                                                     ^
+                                                     , ""
+mlx/backend/metal/kernels/complex.h:156:55: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex64_t) == 2 * sizeof(float));
+                                                      ^
+                                                      , ""
+mlx/backend/metal/kernels/complex.h:157:70: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex_t<bfloat16_t>) == 2 * sizeof(bfloat16_t));
+                                                                     ^
+                                                                     , ""
+mlx/backend/metal/kernels/complex.h:303:78: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+    (complex_t<half>{1.0h, 2.0h} * complex_t<half>{3.0h, 4.0h}).real == -5.0h);
+                                                                             ^
+                                                                             , ""
+mlx/backend/metal/kernels/complex.h:307:35: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+        .real == bfloat16_t(-5.0f));
+                                  ^
+                                  , ""
+mlx/backend/metal/kernels/utils.h:74:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> max = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/utils.h:77:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> min = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/defines.h:10:32: warning: unused variable 'MAX_REDUCE_SPECIALIZED_DIMS' [-Wunused-const-variable]
+static MTL_CONST constexpr int MAX_REDUCE_SPECIALIZED_DIMS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:11:32: warning: unused variable 'REDUCE_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:12:32: warning: unused variable 'REDUCE_N_WRITES' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_WRITES = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:13:32: warning: unused variable 'SOFTMAX_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int SOFTMAX_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:14:32: warning: unused variable 'RMS_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:15:32: warning: unused variable 'RMS_LOOPED_LIMIT' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_LOOPED_LIMIT = 4096;
+                               ^
+mlx/backend/metal/kernels/defines.h:16:32: warning: unused variable 'CROSS_ENTROPY_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int CROSS_ENTROPY_N_READS = 4;
+                               ^
+2026-12-24 04:59:51.596950-0800 BenchmarkAppDDP[721:23916] [Metal Compiler Warning] Warning: Compilation succeeded with: 
+
+mlx/backend/metal/kernels/complex.h:155:54: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex32_t) == 2 * sizeof(half));
+                                                     ^
+                                                     , ""
+mlx/backend/metal/kernels/complex.h:156:55: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex64_t) == 2 * sizeof(float));
+                                                      ^
+                                                      , ""
+mlx/backend/metal/kernels/complex.h:157:70: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+static_assert(sizeof(complex_t<bfloat16_t>) == 2 * sizeof(bfloat16_t));
+                                                                     ^
+                                                                     , ""
+mlx/backend/metal/kernels/complex.h:303:78: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+    (complex_t<half>{1.0h, 2.0h} * complex_t<half>{3.0h, 4.0h}).real == -5.0h);
+                                                                             ^
+                                                                             , ""
+mlx/backend/metal/kernels/complex.h:307:35: warning: 'static_assert' with no message is a C++17 extension [-Wc++17-extensions]
+        .real == bfloat16_t(-5.0f));
+                                  ^
+                                  , ""
+mlx/backend/metal/kernels/utils.h:74:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> max = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/utils.h:77:3: warning: inline variables are a C++17 extension [-Wc++17-extensions]
+  inline static constexpr constant complex_t<T> min = complex_t<T>(
+  ^
+mlx/backend/metal/kernels/steel/utils/integral_constant.h:103:6: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+  if constexpr (start < stop) {
+     ^
+mlx/backend/metal/kernels/quantized.h:890:6: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+  if constexpr (partial_rows) {
+     ^
+mlx/backend/metal/kernels/quantized.h:910:10: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+      if constexpr (partial_rows) {
+         ^
+mlx/backend/metal/kernels/quantized.h:941:12: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+        if constexpr (partial_rows) {
+           ^
+mlx/backend/metal/kernels/quantized.h:1196:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 32) {
+       ^
+mlx/backend/metal/kernels/quantized.h:1199:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 16) {
+       ^
+mlx/backend/metal/kernels/quantized.h:1202:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 8) {
+       ^
+mlx/backend/metal/kernels/quantized.h:1205:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 4) {
+       ^
+mlx/backend/metal/kernels/quantized.h:1208:8: warning: constexpr if is a C++17 extension [-Wc++17-extensions]
+    if constexpr (k_lanes >= 2) {
+       ^
+mlx/backend/metal/kernels/defines.h:10:32: warning: unused variable 'MAX_REDUCE_SPECIALIZED_DIMS' [-Wunused-const-variable]
+static MTL_CONST constexpr int MAX_REDUCE_SPECIALIZED_DIMS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:11:32: warning: unused variable 'REDUCE_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:12:32: warning: unused variable 'REDUCE_N_WRITES' [-Wunused-const-variable]
+static MTL_CONST constexpr int REDUCE_N_WRITES = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:13:32: warning: unused variable 'SOFTMAX_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int SOFTMAX_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:14:32: warning: unused variable 'RMS_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_N_READS = 4;
+                               ^
+mlx/backend/metal/kernels/defines.h:15:32: warning: unused variable 'RMS_LOOPED_LIMIT' [-Wunused-const-variable]
+static MTL_CONST constexpr int RMS_LOOPED_LIMIT = 4096;
+                               ^
+mlx/backend/metal/kernels/defines.h:16:32: warning: unused variable 'CROSS_ENTROPY_N_READS' [-Wunused-const-variable]
+static MTL_CONST constexpr int CROSS_ENTROPY_N_READS = 4;
+                               ^
+YARDSTICK_RUN_OK run=1 cold=1 decode_tok_s=134.03 decode_tok_s_wall=133.02 ttft_ms=1224 prefill_tok_s=15.6 prefill_tok_s_wall=15.5 prompt_tokens=19 peak_mb=463 median_mb=458 median_resident_mb=456 ctx=2048 tokens=128 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=1 state=full battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_RUN_OK run=2 cold=0 decode_tok_s=135.01 decode_tok_s_wall=133.97 ttft_ms=72 prefill_tok_s=268.9 prefill_tok_s_wall=265.3 prompt_tokens=19 peak_mb=461 median_mb=461 median_resident_mb=458 ctx=2048 tokens=128 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=2 state=full battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_RUN_OK run=3 cold=0 decode_tok_s=135.32 decode_tok_s_wall=134.28 ttft_ms=78 prefill_tok_s=245.4 prefill_tok_s_wall=242.2 prompt_tokens=19 peak_mb=462 median_mb=462 median_resident_mb=458 ctx=2048 tokens=128 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=3 state=full battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_RUN_OK run=4 cold=0 decode_tok_s=135.16 decode_tok_s_wall=134.13 ttft_ms=78 prefill_tok_s=247.5 prefill_tok_s_wall=243.6 prompt_tokens=19 peak_mb=462 median_mb=462 median_resident_mb=459 ctx=2048 tokens=128 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=4 state=full battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_ALL_DONE

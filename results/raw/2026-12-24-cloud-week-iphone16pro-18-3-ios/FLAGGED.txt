@@ -1,0 +1,3 @@
+GATE_FAIL litert-lm-cpu litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 short-chat first='SPREAD 10.1' (kept; launch 02-litert-lm-cpu-v0.21.0-short-chat)
+GATE_FAIL mlx-swift mlx-community/Qwen3.5-0.8B-MLX-8bit native-benchmark-1024x256 first='SPREAD 12.0' (kept; launch 05-mlx-swift-native-benchmark-1024x256)
+GATE_FAIL litert-lm-cpu litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat first='SPREAD 7.2' (kept; launch 02-litert-lm-cpu-v0.21.0-short-chat)

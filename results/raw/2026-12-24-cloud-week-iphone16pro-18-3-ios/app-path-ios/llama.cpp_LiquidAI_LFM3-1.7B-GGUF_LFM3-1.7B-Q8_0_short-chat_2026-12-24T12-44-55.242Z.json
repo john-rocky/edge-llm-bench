@@ -1,0 +1,147 @@
+{
+  "conditions": {
+    "chatTemplate": "jinja",
+    "contextTokensAllocated": 2048,
+    "ddp": {
+      "archiveBuildInfo": {
+        "name": "20261223-yardstick-ios-386d859f1b86-litert_llamacpp_mlx-4292bffea7ef.tar.gz",
+        "sha256": "8e63fe9bf7c0c7638ff7428e39593ad7fee818f20a617c8bde0bcf5ace8e6d38",
+        "tag": "ios-yardstick-20261223-386d859f"
+      },
+      "archiveObject": "automation/inputs/edge-llm-bench/ios-xctest/c115b55d0886cfcf3ab7caf7c373957206bd027743f7edecead00d1df8509f47/apps.zip",
+      "archiveSha256": "c115b55d0886cfcf3ab7caf7c373957206bd027743f7edecead00d1df8509f47",
+      "argv": [
+        "--yardstick-autorun",
+        "--runtime",
+        "llama.cpp",
+        "--model-id",
+        "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0",
+        "--task",
+        "short-chat",
+        "--runs",
+        "4",
+        "--context-tokens",
+        "2048",
+        "--llama-backend",
+        "gpu"
+      ],
+      "deviceId": "iphone16pro-18-3",
+      "executionEndTime": "2026-12-24T12:49:05.723Z",
+      "executionId": "25df6301-0f07-3e7a-8b10-942470444c9f",
+      "executionStartTime": "2026-12-24T12:39:45.826Z",
+      "gate": "OK",
+      "jobEndTime": "2026-12-24T12:49:18.593Z",
+      "jobId": "6bde37e7-cd5a-4ac5-95a4-ae6c7367e92d",
+      "jobName": "iphone16pro-18-3-lfm3-1-7b",
+      "jobStartTime": "2026-12-24T12:39:12.708Z",
+      "launch": "02-llama.cpp-short-chat",
+      "launches": 6,
+      "modelFiles": [
+        {
+          "file": "LFM3-1.7B-Q8_0.gguf",
+          "repo": "LiquidAI/LFM3-1.7B-GGUF",
+          "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+          "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6"
+        }
+      ],
+      "modelObject": "automation/inputs/edge-llm-bench/models/8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6/LFM3-1.7B-Q8_0.gguf",
+      "modelSha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
+      "runIndex": 1,
+      "runLabel": "0001",
+      "sessionEndTime": "2026-12-24T12:49:20.699Z",
+      "sessionId": "elb-0001-iphone16pro-18-3-lfm3-1-7b-1-93d512b9",
+      "sessionStartTime": "2026-12-24T12:39:12.625Z",
+      "thermalGateState": "nominal",
+      "thermalGateTimedOut": false,
+      "thermalGateWaitedSeconds": 0,
+      "xcodeVersion": "xcode-27-2",
+      "xctestTimeout": "1920s"
+    },
+    "engineCommand": "BenchmarkAppDDP --yardstick-autorun --runtime llama.cpp --model-id LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 --task short-chat --runs 4 --context-tokens 2048 --llama-backend gpu",
+    "flashAttn": "auto, set to enabled",
+    "launchIndex": 2,
+    "passState": "first pass",
+    "textCheck": {
+      "alphanumericCount": 428,
+      "distinctWords": 67,
+      "flags": [],
+      "method": "r3-r4-response-boundary + lexical screen; full text retained",
+      "status": "PASS",
+      "taskTerms": true
+    },
+    "thinking": "template-default"
+  },
+  "device": {
+    "batteryLevel": 1,
+    "batteryState": "full",
+    "buildConfiguration": "Release",
+    "ddp": {
+      "deviceId": "iphone16pro-18-3",
+      "displayName": "iPhone 16 Pro"
+    },
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone17,1",
+    "physicalMemoryMB": 7656,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "18.3.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "7D852DCB-694B-4AA7-AE84-CD3B37E1AD50",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 27.561158233029204,
+    "decodeTokensPerSecondWallClock": 27.345831068959388,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 236,
+    "generatedTokenCount": 128,
+    "harnessStamp": "2026-07-30-protocol-r4+llama-swa-window",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 36.19694709777832,
+    "interTokenLatencyP95MS": 36.978960037231445,
+    "interTokenLatencyP99MS": 37.59598731994629,
+    "loadTimeSeconds": 2.270985960960388,
+    "memoryAfterGenerationMB": 190.57908630371094,
+    "memoryAfterLoadMB": 158.3445053100586,
+    "memoryBaselineMB": 87.26628875732422,
+    "memoryFinalResidentMB": 233.96875,
+    "memoryMedianMB": 190.61033630371094,
+    "memoryMedianResidentMB": 233.4453125,
+    "memoryPeakDuringDecodeMB": 190.76654052734375,
+    "memoryPeakResidentMB": 233.96875,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 21,
+    "promptTokensPerSecond": 90.10131136322137,
+    "promptTokensPerSecondWallClock": 88.84225072105843,
+    "stopReason": "length",
+    "streamedChunkCount": 128,
+    "totalGenerationTimeSeconds": 4.8806949853897095
+  },
+  "model": {
+    "displayName": "LFM3-1.7B (w8)",
+    "hfFilePatterns": [
+      "LFM3-1.7B-Q8_0.gguf"
+    ],
+    "hfRepoId": "LiquidAI/LFM3-1.7B-GGUF",
+    "id": "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0",
+    "onDiskSizeMB": 1846,
+    "parameterCountB": 1.73,
+    "primaryFile": "LFM3-1.7B-Q8_0.gguf",
+    "quantization": "body Q8_0; embedding Q8_0"
+  },
+  "outputSample": "We need to explain \"on-device AI\" in simple terms. The user wants a clear, accessible explanation. I'll avoid jargon, use analogies, and keep it conversational. I'll structure: definition, why it matters, simple example. Maybe mention that it means running AI models locally on your device (phone, laptop, car) instead of sending data to a cloud server. Benefits: privacy, speed, offline use. Keep it short but complete.</think>Sure! **On-device AI** means running an AI model right on your own device, like your phone, laptop, or even a car's computer",
+  "parameters": {
+    "maxTokens": 128,
+    "temperature": 0,
+    "topP": 1
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "short-chat",
+  "timestamp": "2026-12-24T12:44:55Z"
+}

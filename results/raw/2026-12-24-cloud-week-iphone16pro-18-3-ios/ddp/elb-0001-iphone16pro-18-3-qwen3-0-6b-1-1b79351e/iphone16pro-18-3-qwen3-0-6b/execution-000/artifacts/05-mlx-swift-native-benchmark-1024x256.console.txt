@@ -1,0 +1,18 @@
+YARDSTICK_METAL_DEVICE name=Apple A18 Pro GPU registry_id=4294968632
+YARDSTICK_NOTE thermal_gate waited_s=0 state=nominal
+YARDSTICK_BEGIN native_benchmark runtime=mlx-swift model=Qwen/Qwen3-0.6B-MLX-4bit prefill=1024 decode=256 context_tokens=2048 runs=4
+YARDSTICK_NOTE native_benchmark cold=run 1 warm=runs 2...4 (before every call a pause of 30 s, up to 60 s until thermal nominal)
+[MLX] load starting: Qwen/Qwen3-0.6B-MLX-4bit
+[HubBridge] download id=Qwen/Qwen3-0.6B-MLX-4bit rev=main patterns=["*.safetensors", "*.json", "*.jinja"]
+[MLX] download progress: 100% (1/1 bytes)
+[HubBridge] using staged directory /var/mobile/Containers/Data/Application/55394805-8C80-412C-8C60-8F41AD28BCEB/Documents/models/mlx-swift/Qwen__Qwen3-0.6B-MLX-4bit
+[MLX] load complete in 0.33s
+[MLX] model class MLXLLM.Qwen3Model
+YARDSTICK_NOTE native_benchmark cool_wait run=1 waited_s=30 pause_s=30 thermal_before=nominal thermal_after=nominal
+YARDSTICK_NATIVE_OK runtime=mlx-swift run=1 runs=4 cold=1 prefill_tokens=1024 prefill_tok_s=1225.08 decode_tokens=256 decode_tok_s=92.38 ttft_ms=835.9 init_s=0.33 context_tokens=2048 peak_mb=1048 median_mb=661 median_resident_mb=455 samples=36 teardown_footprint_mb=661 thermal_initial=nominal thermal_final=nominal wall_s=3.615 harness=2026-07-30-protocol-r4 mlx_model_class=MLXLLM.Qwen3Model mlx_prefill_split=1024 pass_state=first_pass rest_before_s=30
+YARDSTICK_NOTE native_benchmark cool_wait run=2 waited_s=30 pause_s=30 thermal_before=nominal thermal_after=nominal
+YARDSTICK_NATIVE_OK runtime=mlx-swift run=2 runs=4 cold=0 prefill_tokens=1024 prefill_tok_s=1428.10 decode_tokens=256 decode_tok_s=92.24 ttft_ms=717.0 init_s=0.00 context_tokens=2048 peak_mb=1198 median_mb=642 median_resident_mb=457 samples=35 teardown_footprint_mb=642 thermal_initial=nominal thermal_final=nominal wall_s=3.499 harness=2026-07-30-protocol-r4 mlx_model_class=MLXLLM.Qwen3Model mlx_prefill_split=1024 pass_state=after_a_full_pass rest_before_s=30
+YARDSTICK_NOTE native_benchmark cool_wait run=3 waited_s=30 pause_s=30 thermal_before=nominal thermal_after=nominal
+YARDSTICK_NATIVE_OK runtime=mlx-swift run=3 runs=4 cold=0 prefill_tokens=1024 prefill_tok_s=1432.79 decode_tokens=256 decode_tok_s=91.51 ttft_ms=714.7 init_s=0.00 context_tokens=2048 peak_mb=1197 median_mb=653 median_resident_mb=457 samples=35 teardown_footprint_mb=653 thermal_initial=nominal thermal_final=nominal wall_s=3.519 harness=2026-07-30-protocol-r4 mlx_model_class=MLXLLM.Qwen3Model mlx_prefill_split=1024 pass_state=after_a_full_pass rest_before_s=30
+YARDSTICK_NOTE native_benchmark cool_wait run=4 waited_s=30 pause_s=30 thermal_before=nominal thermal_after=nominal
+YARDSTICK_NATIVE_OK runtime=mlx-swift run=4 runs=4 cold=0 prefill_tokens=1024 prefill_tok_s=1432.69 decode_tokens=256 decode_tok_s=92.29 ttft_ms=714.7 init_s=0.00 context_tokens=2048 peak_mb=1198 median_mb=659 median_resident_mb=458 samples=35 teardown_footprint_mb=659 thermal_initial=nominal thermal_final=nominal wall_s=3.495 harness=2026-07-30-protocol-r4 mlx_model_class=MLXLLM.Qwen3Model mlx_prefill_split=1024 pass_state=after_a_full_pass rest_before_s=30

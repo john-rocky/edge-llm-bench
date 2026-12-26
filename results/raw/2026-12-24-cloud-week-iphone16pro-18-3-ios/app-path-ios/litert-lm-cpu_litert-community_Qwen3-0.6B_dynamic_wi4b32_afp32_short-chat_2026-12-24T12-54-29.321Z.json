@@ -1,0 +1,145 @@
+{
+  "conditions": {
+    "ddp": {
+      "archiveBuildInfo": {
+        "name": "20261223-yardstick-ios-386d859f1b86-litert_llamacpp_mlx-4292bffea7ef.tar.gz",
+        "sha256": "8e63fe9bf7c0c7638ff7428e39593ad7fee818f20a617c8bde0bcf5ace8e6d38",
+        "tag": "ios-yardstick-20261223-386d859f"
+      },
+      "archiveObject": "automation/inputs/edge-llm-bench/ios-xctest/3a58551bd54d4ab86c05b01f7fa8540426fc720e36e9f68f7c0505e8a850cbb1/apps.zip",
+      "archiveSha256": "3a58551bd54d4ab86c05b01f7fa8540426fc720e36e9f68f7c0505e8a850cbb1",
+      "argv": [
+        "--yardstick-autorun",
+        "--runtime",
+        "litert-lm",
+        "--model-id",
+        "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32",
+        "--task",
+        "short-chat",
+        "--runs",
+        "4",
+        "--context-tokens",
+        "2048",
+        "--litert-backend",
+        "cpu"
+      ],
+      "deviceId": "iphone16pro-18-3",
+      "executionEndTime": "2026-12-24T13:03:01.807Z",
+      "executionId": "bf34583e-0769-343d-9529-d9c5bdaecf05",
+      "executionStartTime": "2026-12-24T12:52:30.399Z",
+      "gate": "SPREAD 7.2",
+      "jobEndTime": "2026-12-24T13:03:20.803Z",
+      "jobId": "3437de09-e32c-472b-88c8-b16889d8e4a3",
+      "jobName": "iphone16pro-18-3-qwen3-0-6b",
+      "jobStartTime": "2026-12-24T12:52:13.770Z",
+      "launch": "02-litert-lm-cpu-v0.21.0-short-chat",
+      "launches": 8,
+      "modelFiles": [
+        {
+          "file": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+          "repo": "litert-community/Qwen3-0.6B",
+          "revision": "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
+          "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0"
+        }
+      ],
+      "modelObject": "automation/inputs/edge-llm-bench/models/bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+      "modelSha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0",
+      "runIndex": 3,
+      "runLabel": "0001",
+      "sessionEndTime": "2026-12-24T13:03:24.232Z",
+      "sessionId": "elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e",
+      "sessionStartTime": "2026-12-24T12:52:13.690Z",
+      "thermalGateState": "nominal",
+      "thermalGateTimedOut": false,
+      "thermalGateWaitedSeconds": 0,
+      "xcodeVersion": "xcode-27-2",
+      "xctestTimeout": "2460s"
+    },
+    "engineCommand": "BenchmarkAppDDP --yardstick-autorun --runtime litert-lm --model-id litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 --task short-chat --runs 4 --context-tokens 2048 --litert-backend cpu",
+    "launchIndex": 2,
+    "passState": "after a full pass",
+    "sampler": "model file: top-k 20, top-p 0.95, temperature 0.6",
+    "textCheck": {
+      "alphanumericCount": 457,
+      "distinctWords": 71,
+      "flags": [],
+      "method": "r3-r4-response-boundary + lexical screen; full text retained",
+      "status": "PASS",
+      "taskTerms": true
+    }
+  },
+  "device": {
+    "batteryLevel": 1,
+    "batteryState": "full",
+    "buildConfiguration": "Release",
+    "ddp": {
+      "deviceId": "iphone16pro-18-3",
+      "displayName": "iPhone 16 Pro"
+    },
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone17,1",
+    "physicalMemoryMB": 7656,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "18.3.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "66C47EBA-8318-49C4-9BEE-062C53E8D166",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 26.678972342659716,
+    "decodeTokensPerSecondWallClock": 26.886739211070758,
+    "finalThermalState": "nominal",
+    "firstTokenDecodedMS": 760.1042500000403,
+    "firstTokenDecodedSlackMS": 0.6388330000176579,
+    "firstTokenLatencyMS": 871,
+    "generatedTokenCount": 128,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 36.991000175476074,
+    "interTokenLatencyP95MS": 40.25602340698242,
+    "interTokenLatencyP99MS": 41.063904762268066,
+    "memoryAfterGenerationMB": 823.1582870483398,
+    "memoryAfterLoadMB": 823.0332870483398,
+    "memoryBaselineMB": 823.0332870483398,
+    "memoryFinalResidentMB": 1599.4375,
+    "memoryMedianMB": 823.1582870483398,
+    "memoryMedianResidentMB": 1599.4375,
+    "memoryPeakDuringDecodeMB": 823.1739120483398,
+    "memoryPeakResidentMB": 1599.4375,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 19,
+    "promptTokensPerSecond": 26.37831316368374,
+    "promptTokensPerSecondWallClock": 21.80361777678917,
+    "stopReason": "length",
+    "streamedChunkCount": 126,
+    "totalGenerationTimeSeconds": 5.520714998245239
+  },
+  "model": {
+    "displayName": "Qwen3 0.6B (.litertlm, dynamic wi4b32 GPU build)",
+    "hfFilePatterns": [
+      "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3-0.6B",
+    "id": "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32",
+    "onDiskSizeMB": 344,
+    "parameterCountB": 0.6,
+    "primaryFile": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+    "quantization": "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)"
+  },
+  "outputSample": "Okay, the user wants an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI is. From what I remember, it's about using AI models that are trained on the user's own devices, like smartphones or computers, rather than external data sources.\n\nWait, but how does that work? If the AI is on-device, does it mean the model is trained locally? Maybe I should explain that it's about leveraging the device's data to train the AI. Let me think. For example, a camera on a smartphone can capture images, and then the camera can process those images with AI",
+  "parameters": {
+    "maxTokens": 128,
+    "temperature": 0,
+    "topP": 1
+  },
+  "runtime": "litert-lm-cpu",
+  "schemaVersion": 1,
+  "task": "short-chat",
+  "timestamp": "2026-12-24T12:54:29Z"
+}

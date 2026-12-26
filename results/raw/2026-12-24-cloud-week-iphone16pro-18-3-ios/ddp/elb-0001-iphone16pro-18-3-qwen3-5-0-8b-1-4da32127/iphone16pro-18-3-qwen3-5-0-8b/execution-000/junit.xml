@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name='' hostname='localhost' tests='1' failures='1' skipped='0' errors='0' time='0.059' timestamp='2026-12-24T04:13:09.139'>
+    <properties />
+    <testcase name='testHeadlessRun' classname='BenchmarkAppDDPTests.DDPBenchmarkTests' time='0.059'>
+      <failure>Failure at BenchmarkAppDDPTests/DDPBenchmarkTests.swift:34 - Assertion Failure at DDPBenchmarkTests.swift:34: XCTAssertEqual failed: ("Optional(2)") is not equal to ("Optional(0)") - the headless run ended with 2; see Documents/out/console.txt
+      </failure>
+    </testcase>
+  </testsuite>
+</testsuites>

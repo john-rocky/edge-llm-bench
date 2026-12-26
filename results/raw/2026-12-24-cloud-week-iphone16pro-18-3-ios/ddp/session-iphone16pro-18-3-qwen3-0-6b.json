@@ -1,0 +1,526 @@
+{
+  "name": "projects/<project>/locations/global/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e",
+  "sessionConfig": {
+    "displayName": "2026-12-24-cloud-week-iphone16pro-18-3-ios",
+    "jobConfigs": [
+      {
+        "displayName": "iphone16pro-18-3-qwen3-0-6b",
+        "action": {
+          "iosXcTest": {
+            "testsZip": {
+              "gcsInputFile": {
+                "path": "gs://<bucket>/automation/inputs/edge-llm-bench/ios-xctest/3a58551bd54d4ab86c05b01f7fa8540426fc720e36e9f68f7c0505e8a850cbb1/apps.zip"
+              }
+            },
+            "xcodeVersion": "xcode-27-2",
+            "xcTestTimeout": "2460s"
+          }
+        },
+        "allocationConfig": {
+          "deviceConfigs": [
+            {
+              "requirement": {
+                "deviceId": "iphone16pro-18-3"
+              },
+              "actions": [
+                {
+                  "iosPushFiles": {
+                    "fileConfigs": [
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/models/bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+                          }
+                        },
+                        "bundleId": "com.iosllmbenchmark.benchmarkapp.ddp",
+                        "destinationPath": "/Documents/models/litert-lm/litert-community__Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/models/da2572f16c06133561ce56accaa822216f2391ef4d37fba427801cd6736417d4/Qwen3-0.6B-Q4_0.gguf"
+                          }
+                        },
+                        "bundleId": "com.iosllmbenchmark.benchmarkapp.ddp",
+                        "destinationPath": "/Documents/models/llama.cpp/ggml-org__Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0.gguf"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/models/832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e/LICENSE"
+                          }
+                        },
+                        "bundleId": "com.iosllmbenchmark.benchmarkapp.ddp",
+                        "destinationPath": "/Documents/models/mlx-swift/Qwen__Qwen3-0.6B-MLX-4bit/LICENSE"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/models/0a07b68f1699472c68859db0fe6b46415c3ea1dee4d842216aadc1d2cda2e9c7/config.json"
+                          }
+                        },
+                        "bundleId": "com.iosllmbenchmark.benchmarkapp.ddp",
+                        "destinationPath": "/Documents/models/mlx-swift/Qwen__Qwen3-0.6B-MLX-4bit/config.json"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/models/8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5/merges.txt"
+                          }
+                        },
+                        "bundleId": "com.iosllmbenchmark.benchmarkapp.ddp",
+                        "destinationPath": "/Documents/models/mlx-swift/Qwen__Qwen3-0.6B-MLX-4bit/merges.txt"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/models/36162e7f72fe3eca308471e55161269e4605ab87d2666ae1f33ef800749c97dd/model.safetensors"
+                          }
+                        },
+                        "bundleId": "com.iosllmbenchmark.benchmarkapp.ddp",
+                        "destinationPath": "/Documents/models/mlx-swift/Qwen__Qwen3-0.6B-MLX-4bit/model.safetensors"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/models/70b3eb63114d68f40936b2cad3bec174af9c4d85849a88b36f308e8e9dd05ccb/model.safetensors.index.json"
+                          }
+                        },
+                        "bundleId": "com.iosllmbenchmark.benchmarkapp.ddp",
+                        "destinationPath": "/Documents/models/mlx-swift/Qwen__Qwen3-0.6B-MLX-4bit/model.safetensors.index.json"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/models/aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4/tokenizer.json"
+                          }
+                        },
+                        "bundleId": "com.iosllmbenchmark.benchmarkapp.ddp",
+                        "destinationPath": "/Documents/models/mlx-swift/Qwen__Qwen3-0.6B-MLX-4bit/tokenizer.json"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/models/a6389dfe64f259c5626a9b7e6d7e5a152bfe2973eae9b20e362bc450fea09239/tokenizer_config.json"
+                          }
+                        },
+                        "bundleId": "com.iosllmbenchmark.benchmarkapp.ddp",
+                        "destinationPath": "/Documents/models/mlx-swift/Qwen__Qwen3-0.6B-MLX-4bit/tokenizer_config.json"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/models/ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910/vocab.json"
+                          }
+                        },
+                        "bundleId": "com.iosllmbenchmark.benchmarkapp.ddp",
+                        "destinationPath": "/Documents/models/mlx-swift/Qwen__Qwen3-0.6B-MLX-4bit/vocab.json"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/args/37ec637293035377365ed626f1e5efbc8c3f7911053f00ab6140f4d0f302f23b/extra-catalog.json"
+                          }
+                        },
+                        "bundleId": "com.iosllmbenchmark.benchmarkapp.ddp",
+                        "destinationPath": "/Documents/models/extra-catalog.json"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "iosPullFiles": {
+                    "paths": [
+                      {
+                        "bundleId": "com.iosllmbenchmark.benchmarkapp.ddp",
+                        "devicePath": "/Documents/results"
+                      },
+                      {
+                        "bundleId": "com.iosllmbenchmark.benchmarkapp.ddp",
+                        "devicePath": "/Documents/out"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "labels": {
+          "harness": "edge-llm-bench",
+          "campaign": "2026-12-24-cloud-week-iphone16pro-18-3-ios",
+          "run": "0001",
+          "deviceid": "iphone16pro-18-3",
+          "turns": "iphone16pro-18-3-qwen3-0-6b"
+        }
+      }
+    ],
+    "outputDirectoryConfig": {
+      "gcsOutputDirectory": {
+        "path": "gs://<bucket>/automation/sessions"
+      }
+    }
+  },
+  "sessionReport": {
+    "id": "d7561408-0a8e-456e-afae-1fbfca08d07b",
+    "jobReports": [
+      {
+        "id": "3437de09-e32c-472b-88c8-b16889d8e4a3",
+        "displayName": "iphone16pro-18-3-qwen3-0-6b",
+        "executionReports": [
+          {
+            "id": "bf34583e-0769-343d-9529-d9c5bdaecf05",
+            "displayName": "execution-000",
+            "startTime": "2026-12-24T12:52:30.399Z",
+            "endTime": "2026-12-24T13:03:01.807Z",
+            "status": {
+              "statusType": "DONE",
+              "progressMessages": [
+                "1 test cases failed"
+              ]
+            },
+            "result": {
+              "resultType": "FAILED",
+              "cause": {
+                "summary": {
+                  "type": "CUSTOMER",
+                  "reason": "TEST_CASE_FAILURE",
+                  "message": "One or more test assertions or test methods failed. Inspect the test runner logs and structured test results for details."
+                }
+              }
+            },
+            "outputFiles": [
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/05-mlx-swift-native-benchmark-1024x256.yardstick.done"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/llama.cpp_ggml-org_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_0_short-chat_2026-12-24T12-59-36.948Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/05-mlx-swift-native-benchmark-1024x256.console.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/08-litert-lm-v0.21.0-native-benchmark-1024x256.yardstick.done"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/llama.cpp_ggml-org_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_0_short-chat_2026-12-24T12-59-38.425Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/08-litert-lm-v0.21.0-native-benchmark-1024x256.records.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/litert-lm_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_short-chat_2026-12-24T12-54-00.703Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/07-litert-lm-cpu-v0.21.0-native-benchmark-1024x256.records.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/03-llama.cpp-short-chat.yardstick.done"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/mlx-swift_Qwen_Qwen3-0.6B-MLX-4bit_native-benchmark-1024x256_2026-12-24T13-00-39.136Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/01-litert-lm-v0.21.0-short-chat.records.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/mlx-swift_Qwen_Qwen3-0.6B-MLX-4bit_short-chat_2026-12-24T12-59-55.322Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/04-mlx-swift-short-chat.console.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/litert-lm-cpu_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_short-chat_2026-12-24T12-54-18.081Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/04-mlx-swift-short-chat.records.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/llama.cpp_ggml-org_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_0_short-chat_2026-12-24T12-59-39.892Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/litert-lm-cpu_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_short-chat_2026-12-24T12-54-35.266Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/litert-lm_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_short-chat_2026-12-24T12-54-03.240Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/06-llama.cpp-native-benchmark-1024x256.records.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/06-llama.cpp-native-benchmark-1024x256.yardstick.done"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/02-litert-lm-cpu-v0.21.0-short-chat.thermal_gate.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/03-llama.cpp-short-chat.console.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/08-litert-lm-v0.21.0-native-benchmark-1024x256.console.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/07-litert-lm-cpu-v0.21.0-native-benchmark-1024x256.console.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/04-mlx-swift-short-chat.yardstick.done"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/02-litert-lm-cpu-v0.21.0-short-chat.records.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/litert-lm_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_short-chat_2026-12-24T12-54-01.971Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/04-mlx-swift-short-chat.thermal_gate.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/mlx-swift_Qwen_Qwen3-0.6B-MLX-4bit_short-chat_2026-12-24T12-59-52.811Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/07-litert-lm-cpu-v0.21.0-native-benchmark-1024x256.thermal_gate.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/llama.cpp_ggml-org_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_0_short-chat_2026-12-24T12-59-41.371Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/mlx-swift_Qwen_Qwen3-0.6B-MLX-4bit_native-benchmark-1024x256_2026-12-24T13-01-46.218Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/litert-lm-cpu_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_short-chat_2026-12-24T12-54-29.321Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/BenchmarkAppDDP-2026-12-24-045941.ips"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/system.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/mlx-swift_Qwen_Qwen3-0.6B-MLX-4bit_short-chat_2026-12-24T12-59-54.062Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/mlx-swift_Qwen_Qwen3-0.6B-MLX-4bit_native-benchmark-1024x256_2026-12-24T13-02-19.732Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/05-mlx-swift-native-benchmark-1024x256.records.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/06-llama.cpp-native-benchmark-1024x256.console.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/02-litert-lm-cpu-v0.21.0-short-chat.console.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/01-litert-lm-v0.21.0-short-chat.thermal_gate.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/mlx-swift_Qwen_Qwen3-0.6B-MLX-4bit_short-chat_2026-12-24T12-59-56.581Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/03-llama.cpp-short-chat.thermal_gate.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/litert-lm-cpu_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_short-chat_2026-12-24T12-54-23.578Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/03-llama.cpp-short-chat.records.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/mlx-swift_Qwen_Qwen3-0.6B-MLX-4bit_native-benchmark-1024x256_2026-12-24T13-01-12.679Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/junit.xml"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/08-litert-lm-v0.21.0-native-benchmark-1024x256.thermal_gate.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/05-mlx-swift-native-benchmark-1024x256.thermal_gate.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/01-litert-lm-v0.21.0-short-chat.console.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/01-litert-lm-v0.21.0-short-chat.yardstick.done"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/litert-lm_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_short-chat_2026-12-24T12-53-59.454Z.json"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/07-litert-lm-cpu-v0.21.0-native-benchmark-1024x256.yardstick.done"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/execution-000/artifacts/02-litert-lm-cpu-v0.21.0-short-chat.yardstick.done"
+                }
+              }
+            ],
+            "billingReport": {
+              "physicalDeviceDuration": "609s",
+              "virtualDeviceDuration": "0s"
+            }
+          }
+        ],
+        "startTime": "2026-12-24T12:52:13.770Z",
+        "endTime": "2026-12-24T13:03:20.803Z",
+        "status": {
+          "statusType": "DONE"
+        },
+        "result": {
+          "resultType": "FAILED",
+          "cause": {
+            "summary": {
+              "type": "CUSTOMER",
+              "reason": "JOB_HAS_FAIL_TEST",
+              "message": "Job has one or more failed tests. See execution reports for details."
+            }
+          }
+        },
+        "outputFiles": [
+          {
+            "gcsOutputFile": {
+              "path": "gs://<bucket>/automation/sessions/elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e/iphone16pro-18-3-qwen3-0-6b/junit.xml"
+            }
+          }
+        ],
+        "labels": {
+          "deviceid": "iphone16pro-18-3",
+          "run": "0001",
+          "campaign": "2026-12-24-cloud-week-iphone16pro-18-3-ios",
+          "harness": "edge-llm-bench",
+          "turns": "iphone16pro-18-3-qwen3-0-6b"
+        },
+        "billingReport": {
+          "physicalDeviceDuration": "609s",
+          "virtualDeviceDuration": "0s"
+        }
+      }
+    ],
+    "startTime": "2026-12-24T12:52:13.690Z",
+    "endTime": "2026-12-24T13:03:24.232Z",
+    "status": {
+      "statusType": "DONE"
+    },
+    "result": {
+      "resultType": "FAILED",
+      "cause": {
+        "summary": {
+          "type": "CUSTOMER",
+          "reason": "SESSION_HAS_FAIL_JOB",
+          "message": "Session has one or more failed jobs. See job reports for details."
+        }
+      }
+    },
+    "billingReport": {
+      "physicalDeviceDuration": "609s",
+      "virtualDeviceDuration": "0s"
+    }
+  },
+  "createTime": "2026-12-24T12:52:11.304338789Z"
+}

@@ -1,0 +1,147 @@
+{
+  "conditions": {
+    "ddp": {
+      "archiveBuildInfo": {
+        "name": "20261223-yardstick-ios-386d859f1b86-litert_llamacpp_mlx-4292bffea7ef.tar.gz",
+        "sha256": "8e63fe9bf7c0c7638ff7428e39593ad7fee818f20a617c8bde0bcf5ace8e6d38",
+        "tag": "ios-yardstick-20261223-386d859f"
+      },
+      "archiveObject": "automation/inputs/edge-llm-bench/ios-xctest/481b35376a84d2d00a79f385fb2a19e38584b98f316530600d3e199ad3a9f84e/apps.zip",
+      "archiveSha256": "481b35376a84d2d00a79f385fb2a19e38584b98f316530600d3e199ad3a9f84e",
+      "argv": [
+        "--yardstick-autorun",
+        "--runtime",
+        "litert-lm",
+        "--model-id",
+        "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32",
+        "--task",
+        "short-chat",
+        "--runs",
+        "4",
+        "--context-tokens",
+        "2048",
+        "--litert-backend",
+        "gpu"
+      ],
+      "deviceId": "iphone16pro-18-3",
+      "executionEndTime": "2026-12-24T12:20:11.556Z",
+      "executionId": "73cf56f2-f801-36d6-94af-107e548ac8fb",
+      "executionStartTime": "2026-12-24T12:13:00.628Z",
+      "gate": "OK",
+      "jobEndTime": "2026-12-24T12:20:25.321Z",
+      "jobId": "d4255572-9474-43e7-b85d-9e1a43ac3b0f",
+      "jobName": "iphone16pro-18-3-qwen3-5-0-8b",
+      "jobStartTime": "2026-12-24T12:12:40.903Z",
+      "launch": "01-litert-lm-v0.21.0-short-chat",
+      "launches": 8,
+      "modelFiles": [
+        {
+          "file": "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
+          "repo": "litert-community/Qwen3.5-0.8B",
+          "revision": "29e0c6c28418dfc282f9672fbb772c77dfac2db0",
+          "sha256": "63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4"
+        }
+      ],
+      "modelObject": "automation/inputs/edge-llm-bench/models/63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
+      "modelSha256": "63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4",
+      "runIndex": 4,
+      "runLabel": "0001",
+      "sessionEndTime": "2026-12-24T12:20:29.458Z",
+      "sessionId": "elb-0001-iphone16pro-18-3-qwen3-5-0-8b-1-4da32127",
+      "sessionStartTime": "2026-12-24T12:12:40.847Z",
+      "thermalGateState": "nominal",
+      "thermalGateTimedOut": false,
+      "thermalGateWaitedSeconds": 0,
+      "xcodeVersion": "xcode-27-2",
+      "xctestTimeout": "2460s"
+    },
+    "engineCommand": "BenchmarkAppDDP --yardstick-autorun --runtime litert-lm --model-id litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 --task short-chat --runs 4 --context-tokens 2048 --litert-backend gpu",
+    "launchIndex": 1,
+    "passState": "after a full pass",
+    "sampler": "model file: top-k 20, top-p 0.95, temperature 0.6",
+    "textCheck": {
+      "alphanumericCount": 402,
+      "distinctWords": 58,
+      "flags": [],
+      "method": "r3-r4-response-boundary + lexical screen; full text retained",
+      "status": "PASS",
+      "taskTerms": true
+    },
+    "thinking": false
+  },
+  "device": {
+    "batteryLevel": 1,
+    "batteryState": "full",
+    "buildConfiguration": "Release",
+    "ddp": {
+      "deviceId": "iphone16pro-18-3",
+      "displayName": "iPhone 16 Pro"
+    },
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone17,1",
+    "physicalMemoryMB": 7656,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "18.3.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "F34C4C52-60C1-48E2-AC7F-1FAB180ED0AF",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 62.45286431055286,
+    "decodeTokensPerSecondWallClock": 62.947385574631056,
+    "finalThermalState": "nominal",
+    "firstTokenDecodedMS": 132.11395900009393,
+    "firstTokenDecodedSlackMS": 0.9516260000177468,
+    "firstTokenLatencyMS": 148,
+    "generatedTokenCount": 128,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 15.9759521484375,
+    "interTokenLatencyP95MS": 16.319990158081055,
+    "interTokenLatencyP99MS": 16.60609245300293,
+    "memoryAfterGenerationMB": 388.2674102783203,
+    "memoryAfterLoadMB": 387.6111602783203,
+    "memoryBaselineMB": 387.6111602783203,
+    "memoryFinalResidentMB": 1229,
+    "memoryMedianMB": 388.2986602783203,
+    "memoryMedianResidentMB": 1229,
+    "memoryPeakDuringDecodeMB": 388.2986602783203,
+    "memoryPeakResidentMB": 1229,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 23,
+    "promptTokensPerSecond": 226.4874625649459,
+    "promptTokensPerSecondWallClock": 155.5588931289401,
+    "stopReason": "length",
+    "streamedChunkCount": 128,
+    "totalGenerationTimeSeconds": 2.16592800617218
+  },
+  "model": {
+    "chatTemplateThinking": false,
+    "displayName": "Qwen3.5 0.8B (w8)",
+    "hfFilePatterns": [
+      "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3.5-0.8B",
+    "id": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32",
+    "onDiskSizeMB": 791,
+    "parameterCountB": 0.87,
+    "primaryFile": "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
+    "quantization": "body INT8 per channel; embedding INT8 per channel"
+  },
+  "outputSample": "**On-device AI** (also known as local AI) refers to the use of artificial intelligence models that are trained and run entirely on the device that holds them, rather than on a distant server or cloud.\n\nHere is a simple breakdown of the key parts:\n\n*   **The \"Device\"**: It's the phone, tablet, smartwatch, or computer running the software.\n*   **The \"AI\"**: It's the artificial intelligence program (like a model for recognizing faces or playing games).\n*   **The \"On-Device\"**: The machine itself is the location where the training happens.\n\n###",
+  "parameters": {
+    "maxTokens": 128,
+    "temperature": 0,
+    "topP": 1
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "short-chat",
+  "timestamp": "2026-12-24T12:15:29Z"
+}

@@ -1,0 +1,76 @@
+{
+  "conditions" : {
+    "passState" : "first pass",
+    "thinking" : false
+  },
+  "device" : {
+    "batteryLevel" : 1,
+    "batteryState" : "full",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone17,1",
+    "physicalMemoryMB" : 7656,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "18.3.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "CDE0BCF1-D98E-40DA-B664-D926B3D6BCCB",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : true,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 58.21248621932572,
+    "decodeTokensPerSecondWallClock" : 57.77338703410434,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 3519,
+    "generatedTokenCount" : 128,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 17.341017723083496,
+    "interTokenLatencyP95MS" : 17.707109451293945,
+    "interTokenLatencyP99MS" : 18.139004707336426,
+    "loadTimeSeconds" : 1.0142070055007935,
+    "memoryAfterGenerationMB" : 996.9857940673828,
+    "memoryAfterLoadMB" : 1076.6888961791992,
+    "memoryBaselineMB" : 9.68804931640625,
+    "memoryFinalResidentMB" : 863.84375,
+    "memoryMedianMB" : 997.0014190673828,
+    "memoryMedianResidentMB" : 862.5703125,
+    "memoryPeakDuringDecodeMB" : 1074.6888961791992,
+    "memoryPeakResidentMB" : 974.515625,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 23,
+    "promptTokensPerSecond" : 6.553692383910983,
+    "promptTokensPerSecondWallClock" : 6.536324698083114,
+    "stopReason" : "length",
+    "streamedChunkCount" : 128,
+    "totalGenerationTimeSeconds" : 5.725449919700623
+  },
+  "model" : {
+    "displayName" : "Qwen3.5 0.8B (w8)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/Qwen3.5-0.8B-MLX-8bit",
+    "id" : "mlx-community\/Qwen3.5-0.8B-MLX-8bit",
+    "onDiskSizeMB" : 1001,
+    "parameterCountB" : 0.87,
+    "primaryFile" : "",
+    "quantization" : "body 8-bit group 64; embedding 8-bit group 64"
+  },
+  "outputSample" : "**On-device AI** (often called \"local AI\" or \"edge AI\") is the use of artificial intelligence models trained on data that is processed directly on the user's computer or smartphone, rather than sending that data to a central cloud server.\n\nHere is a simple breakdown of how it works and why it matters:\n\n### 1. The Core Difference\n*   **Cloud AI:** Data is sent to a server, processed by a central brain, and then sent back to the user. This is great for big data analysis but can be slow and expensive.\n*   **On-Device AI:** The model runs on",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-24T12:16:49Z"
+}

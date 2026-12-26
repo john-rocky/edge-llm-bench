@@ -1,0 +1,160 @@
+{
+ "campaign": "results/raw/2026-12-24-cloud-week-iphone16pro-18-3-ios",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-24-cloud-week-iphone16pro-18-3-ios/list.cells",
+ "device_key": "cloud-week-iphone16pro-18-3",
+ "device_display": "iPhone 16 Pro (DDP iphone16pro-18-3)",
+ "device_identifier": "iPhone17,1 (DDP iphone16pro-18-3)",
+ "platform": "ddp",
+ "attempt": 1,
+ "started": "2026-12-24T12:12:29Z",
+ "ended": "2026-12-24T13:28:29Z",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week: lab phones, no session anchor; each run carries its cap marks and the text check",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 27,
+ "cells_with_records": 17,
+ "records": 68,
+ "ddp": {
+  "id": "iphone16pro-18-3",
+  "sessions": [
+   "elb-0001-iphone16pro-18-3-gemma-4-e2b-1-21265343",
+   "elb-0001-iphone16pro-18-3-lfm3-1-7b-1-93d512b9",
+   "elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e",
+   "elb-0001-iphone16pro-18-3-qwen3-5-0-8b-1-4da32127"
+  ],
+  "jobs": 4,
+  "device_minutes": 33.9
+ },
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "partial",
+  "list": {
+   "file": "ddp-iphone-weekly-v1.cells",
+   "sha256": "0f15e5d39accd0d07f1a4892d53e59024585f8d03751aa6d1fb4984b4588911b"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "iphone16pro-18-3-gemma-4-e2b",
+    "rows": [
+     "ios litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat runs=4 context-tokens=2048 turns=gemma-4-e2b",
+     "ios llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0 short-chat runs=4 context-tokens=2048 turns=gemma-4-e2b",
+     "ios llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=gemma-4-e2b",
+     "ios litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=gemma-4-e2b"
+    ],
+    "state": "failed",
+    "reason": "runtime=litert-lm not_available",
+    "session": "elb-0001-iphone16pro-18-3-gemma-4-e2b-1-21265343",
+    "minutes_billed": 8.08
+   },
+   {
+    "name": "iphone16pro-18-3-qwen3-5-0-8b",
+    "rows": [
+     "ios litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 short-chat runs=4 context-tokens=2048 turns=qwen3.5-0.8b",
+     "ios litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 short-chat backend=cpu runs=4 context-tokens=2048 turns=qwen3.5-0.8b",
+     "ios llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 short-chat runs=4 context-tokens=2048 turns=qwen3.5-0.8b",
+     "ios mlx-swift mlx-community/Qwen3.5-0.8B-MLX-8bit short-chat runs=4 context-tokens=2048 turns=qwen3.5-0.8b",
+     "ios mlx-swift mlx-community/Qwen3.5-0.8B-MLX-8bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-0.8b",
+     "ios llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-0.8b",
+     "ios litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-1024x256 backend=cpu runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-0.8b",
+     "ios litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-0.8b"
+    ],
+    "state": "failed",
+    "reason": "runtime=litert-lm not_available; runtime=llama.cpp not_available",
+    "session": "elb-0001-iphone16pro-18-3-qwen3-5-0-8b-1-4da32127",
+    "minutes_billed": 6.75
+   },
+   {
+    "name": "iphone16pro-18-3-lfm3-1-7b",
+    "rows": [
+     "ios litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 short-chat runs=4 context-tokens=2048 turns=lfm3-1.7b",
+     "ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 short-chat runs=4 context-tokens=2048 turns=lfm3-1.7b",
+     "ios mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit short-chat runs=4 context-tokens=2048 turns=lfm3-1.7b",
+     "ios mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm3-1.7b",
+     "ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm3-1.7b",
+     "ios litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm3-1.7b"
+    ],
+    "state": "failed",
+    "reason": "runtime=litert-lm not_available; runtime=llama.cpp not_available",
+    "session": "elb-0001-iphone16pro-18-3-lfm3-1-7b-1-93d512b9",
+    "minutes_billed": 8.87
+   },
+   {
+    "name": "iphone16pro-18-3-qwen3-0-6b",
+    "rows": [
+     "ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat runs=4 context-tokens=2048 turns=qwen3-0.6b",
+     "ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat backend=cpu runs=4 context-tokens=2048 turns=qwen3-0.6b",
+     "ios llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 short-chat runs=4 context-tokens=2048 turns=qwen3-0.6b",
+     "ios mlx-swift Qwen/Qwen3-0.6B-MLX-4bit short-chat runs=4 context-tokens=2048 turns=qwen3-0.6b",
+     "ios mlx-swift Qwen/Qwen3-0.6B-MLX-4bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-0.6b",
+     "ios llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-0.6b",
+     "ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 backend=cpu runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-0.6b",
+     "ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-0.6b"
+    ],
+    "state": "failed",
+    "reason": "runtime=litert-lm not_available; runtime=llama.cpp not_available",
+    "session": "elb-0001-iphone16pro-18-3-qwen3-0-6b-1-1b79351e",
+    "minutes_billed": 10.15
+   }
+  ],
+  "rows_planned": 27,
+  "rows_without_number": [
+   {
+    "row": "ios litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=gemma-4-e2b",
+    "reason": "runtime=litert-lm not_available"
+   },
+   {
+    "row": "ios llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-0.8b",
+    "reason": "runtime=llama.cpp not_available"
+   },
+   {
+    "row": "ios litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-1024x256 backend=cpu runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-0.8b",
+    "reason": "runtime=litert-lm not_available"
+   },
+   {
+    "row": "ios litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-0.8b",
+    "reason": "runtime=litert-lm not_available"
+   },
+   {
+    "row": "ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm3-1.7b",
+    "reason": "runtime=llama.cpp not_available"
+   },
+   {
+    "row": "ios litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm3-1.7b",
+    "reason": "runtime=litert-lm not_available"
+   },
+   {
+    "row": "ios llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-0.6b",
+    "reason": "runtime=llama.cpp not_available"
+   },
+   {
+    "row": "ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 backend=cpu runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-0.6b",
+    "reason": "runtime=litert-lm not_available"
+   },
+   {
+    "row": "ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-0.6b",
+    "reason": "runtime=litert-lm not_available"
+   },
+   {
+    "row": "ios mlx-swift google/gemma-4-E2B-it native-benchmark-1024x256 exclude=needs-more-memory-than-an-app-gets-on-this-phone context-tokens=2048 turns=gemma-4-e2b",
+    "reason": "needs more memory than an app gets on this phone"
+   }
+  ]
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

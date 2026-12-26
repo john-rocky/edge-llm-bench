@@ -1,0 +1,80 @@
+{
+  "conditions" : {
+    "chatTemplate" : "jinja",
+    "contextTokensAllocated" : 2048,
+    "flashAttn" : "auto, set to enabled",
+    "passState" : "after a full pass",
+    "thinking" : false
+  },
+  "device" : {
+    "batteryLevel" : 1,
+    "batteryState" : "full",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone17,1",
+    "physicalMemoryMB" : 7656,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "18.3.2"
+  },
+  "engineArtifact" : "llama-b13368-xcframework.zip",
+  "engineVersion" : "b13368",
+  "id" : "FD5478DB-C409-462F-A7B1-BD94D7967DD9",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 51.28439425134698,
+    "decodeTokensPerSecondWallClock" : 50.884447016427984,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 68,
+    "generatedTokenCount" : 128,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 19.593000411987305,
+    "interTokenLatencyP95MS" : 19.8519229888916,
+    "interTokenLatencyP99MS" : 20.51699161529541,
+    "memoryAfterGenerationMB" : 219.28216552734375,
+    "memoryAfterLoadMB" : 218.64154052734375,
+    "memoryBaselineMB" : 218.64154052734375,
+    "memoryFinalResidentMB" : 264.28125,
+    "memoryMedianMB" : 219.65716552734375,
+    "memoryMedianResidentMB" : 264.28125,
+    "memoryPeakDuringDecodeMB" : 219.65716552734375,
+    "memoryPeakResidentMB" : 264.28125,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 23,
+    "promptTokensPerSecond" : 349.77752800026104,
+    "promptTokensPerSecondWallClock" : 335.8106324319808,
+    "stopReason" : "length",
+    "streamedChunkCount" : 128,
+    "totalGenerationTimeSeconds" : 2.5643800497055054
+  },
+  "model" : {
+    "chatTemplateThinking" : false,
+    "displayName" : "Qwen3.5 0.8B (w8)",
+    "hfFilePatterns" : [
+      "Qwen3.5-0.8B-Q8_0.gguf"
+    ],
+    "hfRepoId" : "ggml-org\/Qwen3.5-0.8B-GGUF",
+    "id" : "ggml-org\/Qwen3.5-0.8B-GGUF\/Qwen3.5-0.8B-Q8_0",
+    "onDiskSizeMB" : 834,
+    "parameterCountB" : 0.87,
+    "primaryFile" : "Qwen3.5-0.8B-Q8_0.gguf",
+    "quantization" : "body Q8_0; embedding Q8_0"
+  },
+  "outputSample" : "**On-device AI** is a technology where artificial intelligence (AI) models are trained and run entirely on the user's own hardware (like a smartphone, tablet, or computer) without ever leaving that device.\n\nHere is a simple breakdown of how it works and why it matters:\n\n### 1. The Core Concept\nInstead of sending data to a cloud server (like Google or Amazon) to learn patterns, the AI model is trained on the data that is **already inside** the user's device.\n\n*   **Traditional AI:** You upload photos to a cloud, the AI learns from those photos, and then sends the",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-24T12:16:33Z"
+}
