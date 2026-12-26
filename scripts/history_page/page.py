@@ -497,7 +497,7 @@ class Colours:
             if self.single and not keep_row_marks:
                 row = rows[0]
                 got = found[row["id"]]
-                if got.note or got.wide:
+                if got.note or got.wide or got.days:
                     found[row["id"]] = self.single_note(row, metric, runtimes, got)
                     self.of[row["id"], metric] = found[row["id"]]
             said, few = judge.table_note(found, self.covered)
@@ -544,7 +544,10 @@ class Colours:
                         sides.add(rt)
             for rt in sides or compared:
                 notes.setdefault(rt, []).append(got.note)
-        return got._replace(note=None, wide=None, notes=notes)
+        if got.days:
+            for rt in {rt for one, other, _ in row["apart"] if (one, other) in got.pairs for rt in (one, other)}:
+                notes.setdefault(rt, []).append(got.days)
+        return got._replace(note=None, wide=None, days=None, notes=notes)
 
     def cpu_heading(self, rows, runtimes):
         """One library in the heading, or the models of each in one note."""
@@ -578,7 +581,7 @@ class Colours:
     def row(self, row):
         """The mark beside the model's name, or ""."""
         for (name, _), found in self.of.items():
-            for _, whole in filter(None, (found.note, found.wide)) if name == row["id"] else ():
+            for _, whole in filter(None, (found.note, found.wide, found.days)) if name == row["id"] else ():
                 END.reason(whole, f"{row_label(row)}, {self.place[name]}")
         # A speed can have both a reason and a wide range. Another speed's sentence may already cover just one of them.
         seen = set()

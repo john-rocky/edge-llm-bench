@@ -154,7 +154,7 @@ BUILT_CACHE = "each of the launches of one side also built the engine's file cac
 # Reasons between two numbers that _of_itself says of the one they concern
 SAID_OF_ONE = ("a reply repeats itself", "one reply went", "the clock's ceiling fell", "older version")
 MANY = {"decode_tps": "reply speeds", "prefill_tps": "prompt speeds", "ttft_ms": "times to the first word"}
-RowMarks = collections.namedtuple("RowMarks", "marks why notes note pairs wide uncompared reasons", defaults=((), ()))
+RowMarks = collections.namedtuple("RowMarks", "marks why notes note pairs wide uncompared reasons days", defaults=((), (), None))
 
 
 def note_words(why):
@@ -221,7 +221,7 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
     """The colours of one row. Only numbers of one processor are held against each other. line: {key: (arm, arm_row result)}, every number that the
     row shows for this metric. estimate: {key: value}, the one number by which a prompt speed is painted whose first word was not timed and which the
     table prints as a range; without it such a number goes by ordered_number, never by its upper end.
-    -> RowMarks(marks, why, notes, note, pairs, wide, uncompared, reasons).
+    -> RowMarks(marks, why, notes, note, pairs, wide, uncompared, reasons, days).
     marks: {key: "best" (green), "worst" (red) or "grey"}. Green: no other number is better by more than the line (width), so numbers that are alike
     are all green, and so is a whole row of them. Red: not green, no other number is worse by more than the line, and every green one is better by
     more than the line: near a green number the red gives way, and the green stays. One number alone has no colour, and memory has none.
@@ -229,7 +229,8 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
     A colour that order() and about_the_same() do not carry stays, and a ※ says so, with (a few words for below the table, the whole reason for the end
     of the page). notes: {key: [such pairs]}, the ※ beside a number, for what concerns that number alone: other bits, other programs, a file that nobody
     can download, an older version, a reply that repeats itself, an estimate, or `unlike`: {key: why}, a caller's own words. note and wide: one such pair
-    or None, the ※ beside the model's name, for what concerns the row: note, as two days; wide, where two green numbers are more than 5 % apart.
+    or None, the ※ beside the model's name, for what concerns the row: note, as two days; wide, where two green numbers are more than 5 % apart. days is a third one, for a caller
+    who knows that numbers of the row are of two sets of runs (standings.visible_marks).
     table_note takes out what holds for most rows of a table.
     uncompared: sentences, () = none: where width() is None, the numbers of that processor have no colour but grey, no order and no reason for a ※ of the
     row; table_note says such a sentence once. reasons: the few words of every reason for the row, note's own first; so table_note calls no row an exception
@@ -300,7 +301,7 @@ def table_note(rows, covered=None):
     If given, covered collects the row names each sentence covers, by reason, so a shorter note can omit those names."""
     sentences = list(dict.fromkeys(itertools.chain(*(got.uncompared for got in rows.values()))))
     rows = {name: got for name, got in rows.items() if not got.uncompared or {"best", "worst"} & set(got.marks.values())}
-    said = {name: [pair[0] for pair in (got.note, got.wide) if pair] for name, got in rows.items()}
+    said = {name: [pair[0] for pair in (got.note, got.wide, got.days) if pair] for name, got in rows.items()}
     for words in dict.fromkeys(itertools.chain(*said.values())):
         others = [name for name, got in rows.items() if words not in (*said[name], *got.reasons)]
         if len(rows) == 1 or len(others) * 2 >= len(rows):

@@ -1914,7 +1914,7 @@ class SameState(unittest.TestCase):
         self.assertEqual([row_colours.painted("android", NATIVE, one, "prefill_tps", *more) for more in ((), (None,), (150,))], [one[1]["prefill_ordered"]] * 2 + [150])
         # a time is better low; memory has no colours
         self.assertEqual(self.letters((400, 900), "ttft_ms"), "gr")
-        self.assertEqual(board.row_marks("mac", NATIVE, {"a": cell("mac", "mlx-swift", [1] * 3, NATIVE)}, "mem_peak_mb"), ({}, {}, {}, None, {}, None, (), ()))
+        self.assertEqual(board.row_marks("mac", NATIVE, {"a": cell("mac", "mlx-swift", [1] * 3, NATIVE)}, "mem_peak_mb"), ({}, {}, {}, None, {}, None, (), (), None))
 
     def test_a_green_number_stays_and_only_a_red_one_gives_way(self):
         with patch.object(row_colours, "width", return_value=row_colours.Fraction(5)):

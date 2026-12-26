@@ -8052,6 +8052,19 @@ class HistoryPage(unittest.TestCase):
             _, _, shown = self.days_of((10, {"ONNX": 50, "llama.cpp": 80}), (14, {"llama.cpp": 78, "ExecuTorch": 30}), (20, {"llama.cpp": 60}))
         self.assertEqual({rt.split(" (")[0]: v for rt, v in shown.items()}, {"ONNX Runtime": (50, 10), "llama.cpp": (80, 10), "ExecuTorch": (30, 14)})
 
+    def test_two_numbers_without_a_set_in_common_say_so(self):
+        data, row, shown = self.days_of((10, {"LiteRT-LM": 60}), (20, {"llama.cpp": 80}))
+        self.assertEqual(shown, {"LiteRT-LM": (60, 10), "llama.cpp": (80, 20)})
+        self.assertIsNone(standings.stands(row, "llama.cpp", "decode_tps")[0])
+        found = standings.visible_marks(row, "decode_tps")
+        self.assertEqual(found.marks, {"LiteRT-LM": "worst", "llama.cpp": "best"})
+        self.assertIn("measured on different days", {pair[0] for pair in (found.note, found.days) if pair})
+        # another reason for the whole row does not hide the days
+        noted = found._replace(note=("not timed in the same state", "not timed in the same state"))
+        with unittest.mock.patch.object(standings, "marks", return_value=noted):
+            self.assertEqual(standings.visible_marks(row, "decode_tps").days[0], "measured on different days")
+            self.assertIn("measured on different days", page_module.render(data))
+
     def test_a_new_version_alone_keeps_the_front(self):
         """No set has the new version and another runtime. The others still come from one set."""
         _, row, shown = self.days_of((10, {"LiteRT-LM": (70, {"version": "v0.20.0"}), "llama.cpp": 80, "ExecuTorch": 30}), (18, {"llama.cpp": 60}), (20, {"LiteRT-LM": 50}))

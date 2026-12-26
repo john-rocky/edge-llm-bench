@@ -534,7 +534,19 @@ def visible_marks(row, metric, runtimes=None):
         return found
     note = found.note if not found.note or found.note[0] != "files of different bits" else None
     notes = {rt: rest for rt, values in found.notes.items() if (rest := [pair for pair in values if pair[0] != "other bits"])}
-    return found._replace(note=note, notes=notes)
+    return found._replace(note=note, notes=notes, days=_two_sets(row, found))
+
+
+def _two_sets(row, found):
+    """The note of a row in which numbers of two runtimes are of two sets of runs and have no order: (a few words, the whole reason), None = there is none, or another note of the row says it."""
+    pairs = [(one, other, common) for one, other, common in row.get("apart", ()) if found.pairs.get((one, other), "order") != "order" and {one, other} & set(found.marks)]
+    if not pairs:
+        return None
+    days = {(row["cells"][rt].get("stands") or row["cells"][rt])["current"]["captured"] for pair in pairs for rt in pair[:2]}
+    words = "measured on different days" if len(days) > 1 else "measured in different sets of runs"
+    if found.note and found.note[0].startswith("measured "):
+        return None
+    return words, words + ("" if any(common for *_, common in pairs) else f", and no set of runs of the last {STALE_WEEKS} weeks has both numbers")
 
 
 def _of_the_line(rule, row, metric, colours=False):
