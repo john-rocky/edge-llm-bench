@@ -312,9 +312,11 @@ def build(version, root=ROOT, work=None):
         checkout = wide / "checkout"
         scratch(root, pinned["commit"], checkout)
         # Xcode takes a package that nothing uses out of the project's list, and git puts it back: what is in the program, its own list says
-        listed = mac_program.find(root).path.parent / "Package.resolved"
-        if listed.is_file():
-            shutil.copyfile(listed, checkout / mac_build.RESOLVED)
+        program = mac_program.find(root).path
+        if (program.parent / "Package.resolved").is_file():
+            shutil.copyfile(program.parent / "Package.resolved", checkout / mac_build.RESOLVED)
+        if (program.parents[3] / "SourcePackages").is_dir():        # and the packages themselves, so that Xcode fetches none of them again
+            shutil.copytree(program.parents[3] / "SourcePackages", checkout / ".build/dd-mac/SourcePackages", symlinks=True)
         if mac_build.code(checkout) != pinned["code"]:
             raise Stop(f"the pinned program has code that its commit {pinned['commit'][:9]} does not have: run "
                        f"{mac_build.RECIPE} in a clean checkout first", WAITS)
@@ -323,8 +325,13 @@ def build(version, root=ROOT, work=None):
         else:
             its = {LLAMA: version, **fetch_llama(version, checkout / VENDORED, wide)}
             its["library_sha256"] = mac_build.sha256(checkout / VENDORED / "llama.xcframework" / MAC_PART / LIBRARY)
-        products = compile_it(checkout, place / f"build-{version}.log")
-        said = mac_build.read(products / "yardstick")
+        for _ in range(3):      # when Xcode changed the list of packages meanwhile, nothing says what was built: again, from the list it left
+            products = compile_it(checkout, place / f"build-{version}.log")
+            said = mac_build.read(products / "yardstick")
+            if said:
+                break
+        else:
+            raise Stop(f"nothing says what the build was made from, see {place / f'build-{version}.log'}")
         if runtime == SWIFT and said.get(SWIFT) != version:
             raise Stop(f"the build has MLX Swift {said.get(SWIFT)}")
         if runtime == LLAMA:

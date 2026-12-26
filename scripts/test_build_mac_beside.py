@@ -76,6 +76,11 @@ plist.write_bytes(plistlib.dumps({"DTXcodeBuild": os.environ.get("FAKE_XCODE", "
 (vendored / "engine-pins.json").write_text(json.dumps({
     "mlx-swift": {"version": re.search(r"revision: (\\S+)", (app / "project.yml").read_text())[1]},
     "llama.cpp": {"version": tag, "artifact": os.environ.get("FAKE_ARTIFACT", f"llama-{tag}-xcframework.zip")}}))
+if os.environ.get("FAKE_LIST"):     # the list holds every package at first, and only what is used once the packages lie there
+    listed, packages = app / "BenchmarkApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved", products.parents[2] / "SourcePackages"
+    pins = [pin for pin in json.loads(listed.read_text())["pins"] if pin["identity"] != "unused"]
+    listed.write_text(json.dumps({"pins": pins + [{"identity": "unused", "state": {"revision": "4" * 40}}] * (not packages.is_dir()), "version": 3}))
+    packages.mkdir(exist_ok=True)
 if os.environ.get("FAKE_EDIT"):
     (app / "Sources/A.swift").write_text("edited while it was built")
 print("** BUILD SUCCEEDED **")
@@ -340,18 +345,35 @@ class Build(Repo):
     def test_the_second_program_has_the_packages_of_the_pinned_one(self):
         resolved = self.root / mac_build.RESOLVED
         listed = json.loads(resolved.read_text())
-        more = {**listed, "pins": listed["pins"] + [{"identity": "unused", "state": {"revision": "4" * 40, "version": "2.0.0"}}]}
-        resolved.write_text(json.dumps(more))
+        resolved.write_text(json.dumps({**listed, "pins": [*listed["pins"], {"identity": "unused", "state": {"revision": "4" * 40}}]}))
         self.commit("a package that nothing uses")
-        resolved.write_text(json.dumps(listed))                                  # what Xcode makes of that list while it builds
-        pinned = mac_build.read(self.pinned())
-        self.git("checkout", "-q", "HEAD", "--", mac_build.RESOLVED)
-        for version in ("0.33.1", "b13642"):
-            with self.subTest(version=version):
-                code, folder, err = self.build(version)
-                self.assertEqual((code, err), (0, ""))
-                self.assertEqual(mac_build.differs(mac_build.read(Path(folder) / "yardstick"), pinned), [])
-                self.assertEqual(sorted(mac_build.resolved(Path(folder) / "Package.resolved")), ["mlx-swift", "mlx-swift-lm", "swift-tokenizer"])
+        builds = []
+
+        def compile_it(*args, real=builder.compile_it):
+            builds.append(args)
+            return real(*args)
+        with patch.dict(os.environ, {"FAKE_LIST": "1"}), patch.object(builder, "compile_it", compile_it):
+            whole, _, short = [mac_build.read(self.pinned())["code"] for _ in range(3)]      # the second build shortens the list, and leaves no word
+            self.assertNotEqual(whole, short)
+            program = mac_program.find(self.root).path
+            pinned, packages = mac_build.read(program), program.parents[3] / "SourcePackages"
+            self.git("checkout", "-q", "HEAD", "--", mac_build.RESOLVED)
+            for version, there, times in (("0.33.1", True, 1), ("b13642", False, 3)):
+                with self.subTest(version=version, there=there):
+                    if not there:
+                        packages.rmdir()
+                    builds.clear()
+                    code, folder, err = self.build(version)
+                    self.assertEqual((code, err, len(builds)), (0, "", times))
+                    self.assertEqual(mac_build.differs(mac_build.read(Path(folder) / "yardstick"), pinned), [])
+                    self.assertEqual(sorted(mac_build.resolved(Path(folder) / "Package.resolved")), ["mlx-swift", "mlx-swift-lm", "swift-tokenizer"])
+        with self.subTest("a list that moves with every build"), patch.object(mac_build, "read", lambda program, real=mac_build.read:
+                                                                              {} if ".build-" in str(program) else real(program)):
+            code, _, err = self.build("0.33.1")
+            self.assertEqual((code, "nothing says what the build was made from" in err), (0, False))      # that one is there already
+            shutil.rmtree(mac_program.own_builds("0.33.1", self.root)[0][0])
+            code, _, err = self.build("0.33.1")
+            self.assertEqual((code, "nothing says what the build was made from" in err), (1, True), err)
 
     def test_a_list_gets_the_program_of_each_of_its_pairs(self):
         self.pinned()
