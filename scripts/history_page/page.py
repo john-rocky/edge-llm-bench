@@ -906,7 +906,8 @@ def measured_line(data):
 
 
 def programs_line(data):
-    names = sorted({line["runtime"] for line in data["lines"]}, key=lambda rt: (rt != S.PIVOT, rt.lower()))
+    # a trial of a setting is a run of its program, not a program
+    names = sorted({line["program"] if line["setting"] else line["runtime"] for line in data["lines"]}, key=lambda rt: (rt != S.PIVOT, rt.lower()))
     one = len(names) == 1
     return f"<p>{esc(listing(names))} {'is a program that runs' if one else 'are programs that run'} a language model on the device itself.</p>"
 

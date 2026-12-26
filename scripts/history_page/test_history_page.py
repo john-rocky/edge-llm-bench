@@ -5460,6 +5460,7 @@ class HistoryPage(unittest.TestCase):
                 self.assertFalse(row["fold"])
                 page = page_module.render(data)
                 self.assertNotIn("-threads8)", page)
+                self.assertIn("LiteRT-LM and llama.cpp are programs that run a language model on the device itself.", page)
                 self.assertFalse([x for x in re.findall(r"<table.*?</table>", page, re.S) if 'class="log"' not in x and re.search(r">(22\.3|30\.2|332|258)\b", x)])
                 line, = {x for x in re.findall(r"<li>.*?</li>", page) if "with 8 threads" in x}
                 self.assertRegex(re.sub("<[^>]*>", "", line), rf"{re.escape(name)} \S+ with 8 threads, prompt speed 258 tok/s, decode 30\.2 tok/s, the whole task 12\.45 s, 23 Dec.*\. "
