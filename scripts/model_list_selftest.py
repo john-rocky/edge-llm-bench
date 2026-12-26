@@ -1994,6 +1994,7 @@ def main() -> int:
     for platform in named:
         eq(sorted(named[platform] - ids), [], f"every file of the hand-written weekly lists is in the catalog ({platform})")
     eq("litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048" in named["mac"] & ids - set(compiled.values()), True, "one of the Mac's is not in the app's own list")
+    eq("bartowski/Qwen_Qwen3.5-0.8B-GGUF/Qwen_Qwen3.5-0.8B-Q4_0" in named["ios"] & ids, True, "a list that times two files of one runtime counts as such a list")
     eq(ml.covers(m, f"{repo}/new_gpu"), True, "a followed file's id is the model's")
     m["weekly_round"] = True
     for f in m["files"]:

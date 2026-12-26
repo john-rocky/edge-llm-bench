@@ -1553,6 +1553,19 @@
    "chatTemplateThinking": false
   },
   {
+   "id": "bartowski/Qwen_Qwen3.5-0.8B-GGUF/Qwen_Qwen3.5-0.8B-Q4_0",
+   "displayName": "Qwen3.5 0.8B (Qwen_Qwen3.5-0.8B-Q4_0)",
+   "quantization": "body Q4_0, Q8_0, Q4_1, Q6_K; embedding Q6_K",
+   "hfRepoId": "bartowski/Qwen_Qwen3.5-0.8B-GGUF",
+   "hfFilePatterns": [
+    "Qwen_Qwen3.5-0.8B-Q4_0.gguf"
+   ],
+   "primaryFile": "Qwen_Qwen3.5-0.8B-Q4_0.gguf",
+   "onDiskSizeMB": 538,
+   "parameterCountB": 0.87,
+   "chatTemplateThinking": false
+  },
+  {
    "id": "unsloth/gemma-4-E2B-it-qat-mobile-GGUF/UD-Q2_K_XL",
    "displayName": "Gemma 4 E2B (UD-Q2_K_XL)",
    "quantization": "UD-Q2_K_XL (2, 4 and 8 bits)",

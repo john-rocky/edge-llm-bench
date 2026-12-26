@@ -1569,9 +1569,11 @@ def table(d: dict, platform: str, weekly: bool) -> str:
 
 
 def in_hand_lists(d: dict, platform: str, compiled: dict) -> list[dict]:
-    """The files of the list that a weekly list written by hand runs on this platform. (Part k's lists are made from models/tracked-models.json.)"""
+    """The files of the list that a weekly list written by hand, or a list that times two files of one runtime (matrices/*-file-forms.cells), runs on this
+    platform. (Part k's lists are made from models/tracked-models.json.)"""
     devices = [v for v in json.loads(SCHEDULE.read_text())["devices"].values() if v.get("platform") == {"ios": "iphone"}.get(platform, platform)]
     lists = {part["cells"] for v in devices for part in v.get("parts", []) if part.get("cells") and "-tracked-" not in part["cells"]}
+    lists |= {str(p.relative_to(ROOT)) for p in (ROOT / "matrices").glob("*-file-forms.cells")}
     named = {line.split()[2] for p in lists if (ROOT / p).exists() for line in (ROOT / p).read_text().splitlines() if line.startswith(platform + " ") and " exclude=" not in line}
     return [f for m in d["models"] for f in m["files"] if catalog_id(f, compiled) in named]
 

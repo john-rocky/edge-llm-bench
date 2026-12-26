@@ -1,0 +1,55 @@
+# Two public files of one runtime beside each other on an iPhone's GPU, where the tables show the heavier one and nobody timed the other one in the same task:
+# llama.cpp's Q4_0 files and Unsloth's files of Gemma 4 with 4 bits in every part, and MLX's files with one scale for 128 weights in place of 64 (Qwen's own).
+# Every group runs forwards, then backwards, two launches a row. No schedule runs this list; the weekly lists hold the rows that stay in the tables.
+#   ./bench matrix matrices/ios-file-forms.cells --platform ios
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+
+# Gemma 4 E2B
+ios llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 runs=4 turns=e2b-text
+ios llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL long-context-1024-gen256 context-tokens=2048 runs=4 turns=e2b-text
+
+ios llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat context-tokens=2048 runs=4 turns=e2b-chat
+ios llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL short-chat context-tokens=2048 runs=4 turns=e2b-chat
+
+ios llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 context-tokens=2048 runs=4 turns=e2b-fixed
+ios llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL native-benchmark-1024x256 context-tokens=2048 runs=4 turns=e2b-fixed
+
+# Qwen3.5 0.8B
+ios llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 runs=4 turns=q35-text
+ios llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Qwen_Qwen3.5-0.8B-Q4_0 long-context-1024-gen256 context-tokens=2048 runs=4 turns=q35-text
+
+ios llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M short-chat context-tokens=2048 runs=4 turns=q35-chat
+ios llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Qwen_Qwen3.5-0.8B-Q4_0 short-chat context-tokens=2048 runs=4 turns=q35-chat
+
+ios llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M native-benchmark-1024x256 context-tokens=2048 runs=4 turns=q35-fixed
+ios llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Qwen_Qwen3.5-0.8B-Q4_0 native-benchmark-1024x256 context-tokens=2048 runs=4 turns=q35-fixed
+
+# Qwen3, short chat (the weekly lists have both files in the two long tasks)
+ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat context-tokens=2048 runs=4 turns=q06-chat
+ios llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 short-chat context-tokens=2048 runs=4 turns=q06-chat
+
+ios llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M short-chat context-tokens=2048 runs=4 turns=q17-chat
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf short-chat context-tokens=2048 runs=4 turns=q17-chat
+
+ios llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat cooldown=300 context-tokens=2048 runs=4 turns=q4-chat
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf short-chat cooldown=300 context-tokens=2048 runs=4 turns=q4-chat
+
+# Gemma 4 E4B
+ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=300 context-tokens=2048 runs=4 turns=e4b-text
+ios llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL long-context-1024-gen256 cooldown=300 context-tokens=2048 runs=4 turns=e4b-text
+
+ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat cooldown=300 context-tokens=2048 runs=4 turns=e4b-chat
+ios llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL short-chat cooldown=300 context-tokens=2048 runs=4 turns=e4b-chat
+
+ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M native-benchmark-1024x256 cooldown=300 context-tokens=2048 runs=4 turns=e4b-fixed
+ios llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL native-benchmark-1024x256 cooldown=300 context-tokens=2048 runs=4 turns=e4b-fixed
+
+# MLX, short chat
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat context-tokens=2048 runs=4 turns=m06-chat
+ios mlx-swift Qwen/Qwen3-0.6B-MLX-4bit short-chat context-tokens=2048 runs=4 turns=m06-chat
+
+ios mlx-swift mlx-community/Qwen3-1.7B-4bit short-chat context-tokens=2048 runs=4 turns=m17-chat
+ios mlx-swift Qwen/Qwen3-1.7B-MLX-4bit short-chat context-tokens=2048 runs=4 turns=m17-chat
+
+ios mlx-swift mlx-community/Qwen3-4B-4bit short-chat cooldown=300 context-tokens=2048 runs=4 turns=m4-chat
+ios mlx-swift Qwen/Qwen3-4B-MLX-4bit short-chat cooldown=300 context-tokens=2048 runs=4 turns=m4-chat

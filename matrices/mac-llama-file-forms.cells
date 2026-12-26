@@ -1,0 +1,15 @@
+# Public llama.cpp files of 4 bits beside the Q4_K_M files on a Mac's GPU, where the tables show the Q4_K_M file and nobody timed the other one in the same task.
+# Every group runs forwards, then backwards, two launches a row. No schedule runs this list; the weekly lists hold the rows that stay in the tables.
+#   ./bench matrix matrices/mac-llama-file-forms.cells --platform mac
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+
+# the reply to a 2,048-token prompt
+mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-2048-gen256 runs=4 context-tokens=2304 turns=q06-2k
+mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-2048-gen256 runs=4 context-tokens=2304 turns=q06-2k
+
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-2048-gen256 runs=4 cooldown=60 context-tokens=8192 turns=e2b-2k
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL long-context-2048-gen256 runs=4 cooldown=60 context-tokens=8192 turns=e2b-2k
+
+mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M long-context-2048-gen256 runs=4 cooldown=60 context-tokens=8192 turns=e4b-2k
+mac llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL long-context-2048-gen256 runs=4 cooldown=60 context-tokens=8192 turns=e4b-2k
+
