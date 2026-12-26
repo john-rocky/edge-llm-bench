@@ -1,0 +1,86 @@
+{
+  "conditions": {
+    "chatTemplate": "jinja",
+    "contextTokensAllocated": 2048,
+    "flashAttn": "auto, set to enabled",
+    "promptVersion": "noref-2026-10-19",
+    "run": 1,
+    "thinking": false
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "9634194E-20E6-4A0F-8DA9-D5A5D6002861",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 61.04042521410856,
+    "decodeTokensPerSecondWallClock": 60.80217443246577,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 279,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 16.331911087036133,
+    "interTokenLatencyP95MS": 17.320990562438965,
+    "interTokenLatencyP99MS": 18.180012702941895,
+    "loadTimeSeconds": 2.080670952796936,
+    "memoryAfterGenerationMB": 275.86376190185547,
+    "memoryAfterLoadMB": 229.7386474609375,
+    "memoryBaselineMB": 66.28311920166016,
+    "memoryFinalResidentMB": 3245.03125,
+    "memoryMedianMB": 283.12938690185547,
+    "memoryMedianResidentMB": 3251.03125,
+    "memoryPeakDuringDecodeMB": 304.00438690185547,
+    "memoryPeakResidentMB": 3263.25,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1123,
+    "promptTokensPerSecond": 4062.8037414132773,
+    "promptTokensPerSecondWallClock": 4030.3912536585344,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 4.472586989402771
+  },
+  "model": {
+    "chatTemplateThinking": false,
+    "displayName": "Gemma 4 E2B Q4_K_M (GGUF, PTQ)",
+    "hfFilePatterns": [
+      "gemma-4-E2B-it-Q4_K_M.gguf"
+    ],
+    "hfRepoId": "unsloth/gemma-4-E2B-it-GGUF",
+    "id": "unsloth/gemma-4-E2B-it-GGUF/Q4_K_M",
+    "onDiskSizeMB": 1700,
+    "parameterCountB": 2,
+    "primaryFile": "gemma-4-E2B-it-Q4_K_M.gguf",
+    "quantization": "Q4_K_M (PTQ)",
+    "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8"
+  },
+  "modelRevision": "0314792d7f1f7e229411f620751375812bb9faf2",
+  "outputSample": "Here are 25 distinct things an on-device AI can do that a cloud model generally cannot:\n\n1. **Real-time, ultra-low-latency sensor processing:** On-device AI can process raw data streams from the camera, microphone, and gyroscope instantly. This allows for immediate actions like real-time object tracking or noise cancellation without the delay of sending data to a remote server.\n\n2. **Complete offline functionality:** Many on-device models can operate entirely without an internet connection. This is crucial for privacy-sensitive tasks or in areas with poor connectivity, as the processing happens locally on the device.\n\n3. **Enhanced user privacy:** Since data processing occurs locally, sensitive personal information never needs to be transmitted to a third-party server. This significantly reduces privacy risks associated with cloud-based processing.\n\n4. **Instantaneous response times:** Because the computation happens directly on the device's processor, the latency for tasks like predictive text or simple commands is near-zero. This provides a much more fluid and responsive user experience than waiting for a round trip to the cloud.\n\n5. **Power efficiency optimization:** Running complex models on a dedicated, optimized chip on the phone is often more power-efficient than streaming large amounts of data to",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-26T03:11:59Z"
+}

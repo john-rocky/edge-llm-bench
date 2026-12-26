@@ -1,0 +1,80 @@
+{
+  "conditions": {
+    "promptVersion": "noref-2026-10-19",
+    "run": 1
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "3AB3EEF6-10FB-4433-8E91-5B9A1C112CAD",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 2554,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 66.80492040105905,
+    "decodeTokensPerSecondWallClock": 66.54573571690668,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 262,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 15.012025833129883,
+    "interTokenLatencyP95MS": 15.434980392456055,
+    "interTokenLatencyP99MS": 15.57302474975586,
+    "loadTimeSeconds": 1.2118620872497559,
+    "memoryAfterGenerationMB": 3044.894874572754,
+    "memoryAfterLoadMB": 3043.6915893554688,
+    "memoryBaselineMB": 68.64249420166016,
+    "memoryFinalResidentMB": 3232.96875,
+    "memoryMedianMB": 3077.051124572754,
+    "memoryMedianResidentMB": 3233.3046875,
+    "memoryPeakDuringDecodeMB": 3349.426124572754,
+    "memoryPeakResidentMB": 3233.640625,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1124,
+    "promptTokensPerSecond": 4600.222474299133,
+    "promptTokensPerSecondWallClock": 4290.896899283015,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 4.0990229845047
+  },
+  "model": {
+    "displayName": "Gemma 4 E2B (PTQ 4-bit)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "mlx-community/gemma-4-e2b-it-4bit",
+    "id": "mlx-community/gemma-4-e2b-it-4bit",
+    "onDiskSizeMB": 1330,
+    "parameterCountB": 2,
+    "primaryFile": "",
+    "quantization": "INT4 (PTQ)",
+    "sha256": "5831829a287136979c3798c420c3e490ec367a13e3ac189c6f18a7002f978480"
+  },
+  "modelRevision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+  "outputSample": "Here are 25 distinct things an on-device AI can do that a cloud model might not, with two full sentences of explanation for each:\n\n1. **Real-time, offline processing of highly sensitive local data.** On-device models can process data immediately without relying on an internet connection, which is crucial for privacy and operational continuity. This capability ensures that sensitive information remains on the user's device, minimizing exposure during transmission.\n\n2. **Instantaneous, low-latency sensor fusion for immediate feedback.** AI running locally can combine data from multiple sensors (like camera, microphone, and accelerometer) in real-time for immediate reactions. This speed is vital for applications requiring instant physical interaction, such as augmented reality navigation or gesture control.\n\n3. **Complete data sovereignty and compliance within a closed environment.** Processing data entirely on the device guarantees that data never leaves the user's control or the specified local network. This is essential for industries with strict regulatory requirements regarding data residency and security.\n\n4. **Predictive maintenance based on continuous local monitoring.** An AI can constantly monitor device performance or machinery health and predict failures before they occur. This continuous, granular monitoring requires immediate local inference to trigger preventative actions.\n\n5. **Highly personalized, context-aware",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-26T03:06:26Z"
+}

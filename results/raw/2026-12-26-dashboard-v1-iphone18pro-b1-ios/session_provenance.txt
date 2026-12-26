@@ -1,0 +1,5 @@
+    • OS Build Update: 24B5099f
+    • OS Version: 27.2
+session start 2026-12-26 11:23:27
+cells: matrices/dashboard-text-v1-ios-b1.cells
+gate deadline 13:23:00 (BENCH_GATE_DEADLINE): a payload cell's re-run starts only when it and the cells after it end by then

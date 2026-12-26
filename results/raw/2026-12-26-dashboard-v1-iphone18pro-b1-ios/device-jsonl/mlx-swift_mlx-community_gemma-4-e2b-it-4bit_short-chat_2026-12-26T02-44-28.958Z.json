@@ -1,0 +1,79 @@
+{
+  "conditions": {
+    "run": 1
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "8FC33390-3A2F-4A98-9FE8-9566BF6FE2EA",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 71.0513478683937,
+    "decodeTokensPerSecondWallClock": 70.50056514104173,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 91,
+    "generatedTokenCount": 128,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 14.167070388793945,
+    "interTokenLatencyP95MS": 14.396071434020996,
+    "interTokenLatencyP99MS": 14.619946479797363,
+    "loadTimeSeconds": 1.1832510232925415,
+    "memoryAfterGenerationMB": 3069.816680908203,
+    "memoryAfterLoadMB": 3046.0041580200195,
+    "memoryBaselineMB": 66.86124420166016,
+    "memoryFinalResidentMB": 3234.390625,
+    "memoryMedianMB": 3069.879180908203,
+    "memoryMedianResidentMB": 3234.296875,
+    "memoryPeakDuringDecodeMB": 3070.847930908203,
+    "memoryPeakResidentMB": 3234.390625,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 21,
+    "promptTokensPerSecond": 280.6323248285882,
+    "promptTokensPerSecondWallClock": 230.56394469944755,
+    "stopReason": "length",
+    "streamedChunkCount": 128,
+    "totalGenerationTimeSeconds": 1.8973480463027954
+  },
+  "model": {
+    "displayName": "Gemma 4 E2B (PTQ 4-bit)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "mlx-community/gemma-4-e2b-it-4bit",
+    "id": "mlx-community/gemma-4-e2b-it-4bit",
+    "onDiskSizeMB": 1330,
+    "parameterCountB": 2,
+    "primaryFile": "",
+    "quantization": "INT4 (PTQ)",
+    "sha256": "5831829a287136979c3798c420c3e490ec367a13e3ac189c6f18a7002f978480"
+  },
+  "modelRevision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+  "outputSample": "Imagine a computer program that can \"think\" or learn right there on your device, instead of needing to send all that information to a big, powerful computer in the cloud.\n\n**On-device AI is simply using Artificial Intelligence directly on your phone, computer, or other gadget.**\n\nHere's a breakdown using simple analogies:\n\n### The Traditional Way (Cloud AI)\n\nThink of it like this: You want to identify a cat in a photo.\n\n1. **You take the photo** (on your phone).\n2. **You send the photo** over the internet to a giant, super-powerful server (",
+  "parameters": {
+    "maxTokens": 128,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "short-chat",
+  "timestamp": "2026-12-26T02:44:28Z"
+}

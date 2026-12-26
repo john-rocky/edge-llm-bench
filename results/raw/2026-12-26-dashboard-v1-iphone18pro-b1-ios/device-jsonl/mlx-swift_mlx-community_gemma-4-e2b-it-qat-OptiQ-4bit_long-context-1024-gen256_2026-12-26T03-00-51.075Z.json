@@ -1,0 +1,80 @@
+{
+  "conditions": {
+    "promptVersion": "noref-2026-10-19",
+    "run": 1
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "FE696B39-E97F-43A4-992E-47F0C7B910E5",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 2554,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 52.10878767102762,
+    "decodeTokensPerSecondWallClock": 51.90760439553186,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 553,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 19.246935844421387,
+    "interTokenLatencyP95MS": 19.41704750061035,
+    "interTokenLatencyP99MS": 19.84095573425293,
+    "loadTimeSeconds": 1.779567003250122,
+    "memoryAfterGenerationMB": 4631.005393981934,
+    "memoryAfterLoadMB": 4647.802108764648,
+    "memoryBaselineMB": 67.07999420166016,
+    "memoryFinalResidentMB": 1868.234375,
+    "memoryMedianMB": 4632.099143981934,
+    "memoryMedianResidentMB": 1868.015625,
+    "memoryPeakDuringDecodeMB": 4891.646018981934,
+    "memoryPeakResidentMB": 3114.21875,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1124,
+    "promptTokensPerSecond": 2111.543464945804,
+    "promptTokensPerSecondWallClock": 2032.498126112035,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 5.473003029823303
+  },
+  "model": {
+    "displayName": "Gemma 4 E2B (QAT 4-bit)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit",
+    "id": "mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit",
+    "onDiskSizeMB": 1330,
+    "parameterCountB": 2,
+    "primaryFile": "",
+    "quantization": "INT4 (QAT, OptiQ)",
+    "sha256": "910f6199875c26c83c877e066d5f6eb48a9f961106043f60fe67f8414b2d5ea0"
+  },
+  "modelRevision": "6bf302fd09388a30f56fa96789166a9349fd0f51",
+  "outputSample": "Here are 25 distinct things an on-device AI can do on a phone that a cloud model cannot:\n\n1. **Real-time, private voice transcription:** An on-device AI can listen to your voice and transcribe it instantly without sending any audio data to the cloud. This ensures complete privacy for sensitive conversations, as the processing happens entirely on your device.\n2. **Instantaneous local image recognition:** Your phone can analyze a photo you take immediately to identify objects, faces, or scenes without needing an internet connection. This allows for quick, private identification of things in your immediate surroundings.\n3. **Offline language translation:** An on-device model can translate text or speech between languages even when you have no cellular service. This is crucial for travel or situations where connectivity is unavailable.\n4. **Personalized, context-aware notifications:** The AI can learn your specific habits and context (like your location or time of day) to generate highly relevant notifications locally. This level of personalization is difficult to maintain consistently across remote cloud servers.\n5. **Biometric security processing:** Performing facial recognition or fingerprint scanning for unlocking the phone happens entirely on the device's secure hardware. This keeps highly sensitive personal data strictly local and inaccessible to external servers.",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-26T03:00:51Z"
+}
