@@ -7959,6 +7959,25 @@ class HistoryPage(unittest.TestCase):
             self.assertIsNone(judge.front_file("ios", LONG, [fast], set(), asked.identity)[0])
             self.assertIn(why, judge.read_files("ios", LONG, {0: standings._asked(fast["current"])}, runs={})[0][1]["other_file"])
 
+    def test_a_file_that_waits_for_its_answers_is_in_the_counting_list(self):
+        import answers
+        repo, mlx = FILES["litert-lm"][0], (4.5, "c" * 64, "mlx-community/x-4bit", "d" * 40)
+
+        def listed(waits, other=""):
+            """The letters of the files that the list reads speeds of. waits: those whose answers are not counted; other: held for another reason."""
+            why = {**dict.fromkeys(waits, judge.NOT_COUNTED), **dict.fromkeys(other, "a lighter file of this model with fewer right answers than MLX's")}
+            with unittest.mock.patch.object(judge, "_lighter_file", side_effect=lambda arm, a, size: why.get(a["model_sha256"][:1], "")), \
+                    unittest.mock.patch.object(judge, "mlx_file", return_value=mlx):
+                data = news.compute(records.read(self.results.path))
+                return "".join(sorted({sha[0] for line in answers.table_lines(data["tables"], data["pairs"]) if line["current"]["decode_tps"] for sha in answers.contents(line).values()}))
+        self.results.session("2026-12-25", [
+            ("litert-lm-gpu", "v0.21.0", speed, 1000, {"source": (repo, f"{letter}_int4.litertlm"), "sha": letter * 64}) for speed, letter in ((160, "a"), (100, "b"), (120, "e"))]
+            + [("llama.cpp-gpu", "b13368", 50, 900, {"sha": "f" * 64})], run="0001")
+        self.assertEqual(listed(""), "af")
+        self.assertEqual(listed("a"), "acef", "the file that waits, the MLX file and the one in front")
+        self.assertEqual(listed("", "a"), "ef", "a file with fewer right answers waits for nothing")
+        self.assertEqual(listed("abe"), "abcef", "with no file that can lead, all of them wait")
+
     def test_a_front_number_for_another_file_carries_a_mark_and_no_order(self):
         # The comparison counts the prompt once. The front also counts the wait for the first token.
         self.results.session("2026-12-23", [

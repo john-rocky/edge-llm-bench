@@ -752,6 +752,7 @@ def _last_runs(summary):
 
 
 ANSWERS_FROM = "2026-12-25"
+NOT_COUNTED = "a lighter file of this model than MLX's, whose right answers are not counted yet"
 
 
 @functools.lru_cache(maxsize=4)
@@ -830,7 +831,7 @@ def _lighter_file(arm, a, size):
     mine = right_answers.newest(c for c in right_answers.counted(ROOT).get(SECOND_FORMS.get(runtime, runtime), ()) if c["sha256"] in ran)
     theirs = mlx_count(mlx)
     if not mine or not theirs or mine["path"] == theirs["path"] or not right_answers.comparable(mine, theirs):
-        return "a lighter file of this model than MLX's, whose right answers are not counted yet"
+        return NOT_COUNTED
     one, two, p, _ = right_answers.gap(mine["right"], theirs["right"])
     if one >= two or p >= right_answers.RARE:
         return ""

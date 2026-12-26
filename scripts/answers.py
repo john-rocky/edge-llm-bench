@@ -58,12 +58,36 @@ def page_lines(results=None):
     last, _, _ = standings.last_run(folder, lines)
     standings.mark_standing(lines)
     standings.mark_newest(lines, last)
-    for tables in (standings.build_rows(lines, last), standings.build_pairs(lines, last)):
-        for rows in tables.values():
-            for row in rows:
-                shown = standings.now(row)
-                if shown:
-                    yield from shown["cells"].values()
+    yield from table_lines(standings.build_rows(lines, last), standings.build_pairs(lines, last))
+
+
+def table_lines(*tables):
+    """The numbers in front, then each file that waits for its right answers and the MLX file it is held against."""
+    import standings
+    for row in itertools.chain.from_iterable(rows for table in tables for rows in table.values()):
+        if shown := standings.now(row):
+            yield from shown["cells"].values()
+        for pair in waiting_files(row):
+            yield from pair
+
+
+def waiting_files(row):
+    """[(a file that cannot lead before its right answers are counted, the MLX file it is held against)] of one row of the tables."""
+    import render_leaderboard as judge
+    held = [line for waits in row["waiting"].values() for line, *_, why in waits if why == judge.NOT_COUNTED]
+    # Where none of a runtime's files can lead, none of them is named as faster than the one in front.
+    for line in (*row["cells"].values(), *row["older"]):
+        point = (line["stands"] or line)["current"]
+        if line["runtime"] not in row["eligible"] and point["decode_tps"] and judge.by_number(point["engine"]) \
+                and judge._lighter_file(line["arm"], point["a"], judge.size_class(point["a"])) == judge.NOT_COUNTED \
+                and not judge._file_reasons(row["platform"], row["task"], line["arm"], {0: point["a"]}, ())[0]:
+            held.append(line["stands"] or line)
+    found = []
+    for line in held:
+        a = line["current"]["a"]
+        _, sha, repo, revision = judge.mlx_file(a, judge.size_class(a))
+        found.append((line, dict(line, arm="mlx-swift", repo=repo, file=revision, current=dict(line["current"], sha256=sha, rows=[]))))
+    return found
 
 
 def stored_sizes():
@@ -135,14 +159,22 @@ def replaced(files):
     return out
 
 
+def content_of(f):
+    """(runtime, content) of a file of the model list, as contents() has it for a speed."""
+    return f["runtime"], model_list.mlx_content(f["repo"], f["sha256"], f.get("revision", "")) if f["runtime"] == "mlx-swift" else f["sha256"]
+
+
+def contents(line):
+    """{(runtime, content): sha256} of the files that a speed ran."""
+    rt, found = asked._runtime(line), {}
+    for sha in sorted(asked.contents_of(line)):
+        content = asked.content_key(line, sha)
+        found.setdefault((rt, content) if content is not None else (rt, line["repo"].lower(), sha), sha)
+    return found
+
+
 def missing(lines, models, include_counted=False, questions=maths.COUNT):
-    by_content = {}
-    for model in models:
-        for f in model["files"]:
-            rt, sha = f["runtime"], f["sha256"]
-            key = model_list.mlx_content(f["repo"], sha, f.get("revision", "")) if rt == "mlx-swift" else sha
-            if key is not None:
-                by_content[rt, key] = f
+    by_content = {key: f for model in models for f in model["files"] if (key := content_of(f))[1] is not None}
     files, seen, sizes = [], set(), stored_sizes()
     unavailable = Counter()
     for line in lines:
@@ -152,9 +184,7 @@ def missing(lines, models, include_counted=False, questions=maths.COUNT):
             if questions == maths.COUNT or asked.is_full(count["record"]):
                 continue
         rt = asked._runtime(line)
-        for sha in sorted(asked.contents_of(line)):
-            content = asked.content_key(line, sha)
-            key = (rt, content) if content is not None else (rt, line["repo"].lower(), sha)
+        for key, sha in contents(line).items():
             if key in seen:
                 continue
             seen.add(key)

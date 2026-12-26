@@ -75,8 +75,9 @@ least 300 replies, it writes the first 300 as a count and keeps the work.
 For a quick trial, add `--questions 5`. Short counts stay in the work folder.
 
 `./bench answers --missing --hours 3 --max-gb 2` asks files up to 2 GB
-whose speeds have no count. It keeps each model's files together, smallest
-model first. Files that their repositories have replaced since come last.
+whose speeds have no count. The list also holds each faster file that waits for
+its count, and the MLX file it is compared with. It keeps each model's files
+together, smallest model first. Files that their repositories have replaced since come last.
 A file that looks broken gets no count: the same reply to every question,
 no right answer, or one number (or none) in more than half of the finished ones.
 Add `--dry-run` to see the list. With `--runtime mlx-swift` it
