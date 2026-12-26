@@ -8263,6 +8263,32 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual({folder[8:10]: why for folder, why in out.items()}, {"18": "ran another release there", "22": judge.OLDER_WAY,
                                                                              "23": "made fewer launches or passes there than a number takes"})
 
+    def test_a_newer_quiet_set_with_the_two_leaders_goes_before_an_older_busy_one_with_all(self):
+        """The quiet set lacks the third runtime. That one keeps its number of the busy set, the only one it has."""
+        every = self.LITERT, self.LLAMA, self.MLX
+        for busy, newer, want in ((2.3, 0, 22), (2.3, 2.3, 20), (0, 0, 20), (0.9, 0, 20)):      # from one core on a set is busy here
+            with self.subTest(older=busy, newer=newer):
+                self.fresh()
+                _, days = self.sets_of_a_mac(("20", busy, *every), ("22", newer, self.LITERT, self.MLX))
+                self.assertEqual(days, {"LiteRT-LM": want, "MLX": want, "llama.cpp": 20})
+        self.fresh()        # a quiet set without one of the two leaders is no base
+        _, days = self.sets_of_a_mac(("20", 2.3, *every), ("22", 0, self.LITERT, self.LLAMA))
+        self.assertEqual({rt: days[rt] for rt in ("LiteRT-LM", "MLX")}, {"LiteRT-LM": 20, "MLX": 20})
+        self.fresh()        # the newest set is a busy one with the two alone: the line below the row says why it gives no number
+        data, days = self.sets_of_a_mac(("20", 2.3, *every), ("22", 0, self.LITERT, self.MLX), ("24", 2.3, self.LITERT, self.MLX))
+        self.assertEqual(days, {"LiteRT-LM": 22, "MLX": 22, "llama.cpp": 20})
+        self.assertEqual(page_module.render(data).count("from there: other programs ran beside it.</p>"), 2)
+
+    def test_an_older_quiet_set_never_takes_the_place_of_a_newer_busy_one(self):
+        every, two = (self.LITERT, self.LLAMA, self.MLX), (self.LITERT, self.MLX)
+        for name, older, newer, more in (("each has every runtime", every, every, ()), ("the quiet one has the two leaders alone", two, every, ()),
+                                         ("no set has every runtime", two, two, (("18", 0, self.LLAMA),)), ("a third set ran one of them alone", every, every, (("24", 0, self.LITERT),))):
+            with self.subTest(name):
+                self.fresh()
+                _, days = self.sets_of_a_mac(("20", 0, *older), ("22", 2.3, *newer), *more)
+                self.assertEqual({rt: days[rt] for rt in ("LiteRT-LM", "MLX")}, {"LiteRT-LM": 22, "MLX": 22})
+                self.assertEqual(days["llama.cpp"], 18 if newer == two else 22)
+
     def test_the_function_reads_plain_points(self):
         """Another page can ask it with points of its own. It changes none of them."""
         data, *_ = self.days_of((10, {"LiteRT-LM": 60, "llama.cpp": 80}), (20, {"LiteRT-LM": 50}))

@@ -1005,8 +1005,10 @@ def one_set(plat, task, lines, since=""):
     needs `sitting`, `engine`, `time`, `captured`, `arm`, `decode_tps`, `rows` and `a`. since: the first day of the window that the caller shows; an older set counts for no column but
     where its number is in front already.
     -> RowSet(points, apart, why). points: {column: the point that gives its numbers}, of the file and the release in front.
-    All from the newest set that has every column of one processor. Where none has, the base is the newest set with LiteRT-LM and the fastest other runtime (without LiteRT-LM: the two
-    fastest runtimes), else the one with the most columns. Every other column takes its newest set beside one of the base, and where there is none it keeps its number.
+    All from the newest set that has every column of one processor. Where none has, the base is the newest set with LiteRT-LM and the runtime with the highest reply speed among the others
+    (without LiteRT-LM: the two runtimes with the highest), else the one with the most columns. Such a set with the two is the base also where other programs ran beside the set with every
+    column (_beside_others), none ran beside this one, and it is the newer of the two. An older quiet set never takes the place of a newer busy one. Every other column takes its newest set
+    beside one of the base, and where there is none it keeps its number.
     A set counts for a column where the rules allow an order between its number and another one there (_may_have_order).
     apart: [(column, column, have they a set in common?)], the pairs of two runtimes whose numbers are still of two sets.
     why: {column: why the set of its number in front does not give the row its numbers}, of the columns that take another number. The columns' names stand in these words."""
@@ -1022,6 +1024,12 @@ def one_set(plat, task, lines, since=""):
             apart += [(k, o, common(k, o)) for k, o in itertools.combinations(keys, 2)
                       if runtime_name(points[k]["arm"]) != runtime_name(points[o]["arm"]) and points[k]["sitting"] != points[o]["sitting"]]
     return RowSet(points, apart, why)
+
+
+def _beside_others(plat, point):
+    """Did other programs run beside a launch of this number, by the line from which the page says so (cores_beside, devices/other-programs.tsv)? A load that is not on record says nothing."""
+    cores = point["a"].get("beside_cores")
+    return cores is not None and cores >= cores_beside(plat, place(plat, point["arm"]))
 
 
 def _stand_ins(front, points, since):
@@ -1069,12 +1077,14 @@ def _of_one_set(plat, task, stand_ins, front):
         return max(found[folder]["time"] for found in columns.values() if folder in found)
     there = {folder: {k for k in columns if any(o != k and alike(k, o, folder) for o in columns)} for folder in {x for found in columns.values() for x in found}}
     there = {folder: found for folder, found in there.items() if found}
+    quiet = {folder: not any(_beside_others(plat, found[folder]) for found in columns.values() if folder in found) for folder in {x for found in columns.values() for x in found}}
+    first, *others = sorted(columns, key=lambda k: (names[k] != "LiteRT-LM", len(front[k]["arm"]) if names[k] == "LiteRT-LM" else 0, -front[k]["decode_tps"]))
+    second = next((k for k in others if names[k] != names[first]), None)
     whole = [folder for folder, found in there.items() if len(found) == len(columns)]
-    if not whole:
-        first, *others = sorted(columns, key=lambda k: (names[k] != "LiteRT-LM", len(front[k]["arm"]) if names[k] == "LiteRT-LM" else 0, -front[k]["decode_tps"]))
-        second = next((k for k in others if names[k] != names[first]), None)
-        whole = [folder for folder in there if second is not None and alike(first, second, folder)]
-    base = max(whole, key=when) if whole else max(there, key=lambda folder: (len(there[folder]), when(folder)), default=None)
+    leaders = [folder for folder in there if second is not None and alike(first, second, folder)]
+    base = max(whole or leaders, key=when, default=None) or max(there, key=lambda folder: (len(there[folder]), when(folder)), default=None)
+    calmer = [folder for folder in leaders if quiet[folder] and when(folder) > when(base)] if whole and not quiet[base] else []
+    base = max(calmer, key=when, default=base)
     out = {}
     for k in columns:
         sets = [base] if k in there.get(base, ()) else [folder for folder in there if any(o != k and alike(k, o, folder) for o in there[base])]
@@ -1085,6 +1095,8 @@ def _of_one_set(plat, task, stand_ins, front):
         left, shown = front[k]["sitting"], out[k]["sitting"]
         beside = [o for o in columns if o != k and alike(k, o, shown)]
         said = {}
+        if calmer and shown == base and not quiet[left] and any(alike(k, o, left) for o in beside):
+            return "other programs ran beside it"
         for o in beside:
             if not alike(k, o, left):
                 said.setdefault("have no order with it there by the rules" if left in columns[o] else kept_out[o].get(left, "gave no number there with the file and the release of this row"), []).append(str(o))
