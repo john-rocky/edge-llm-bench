@@ -53,7 +53,8 @@ A lighter file waits for a count that is higher or shows no gap by the test abov
 A count of 300 or 1,319 questions serves.
 A file at least as heavy can lead at once. So can a file of a model without an MLX file.
 
-Run `python3 scripts/front_files.py` to see which faster files are waiting and why.
+Run `python3 scripts/front_files.py` to see which faster files are waiting and why. With `--waiting` it lists only those that need a run
+with a newer release.
 This reads stored runs. It also says how many files wait for a count. The command
 fails if one of them is not in the list of `./bench answers --missing`.
 

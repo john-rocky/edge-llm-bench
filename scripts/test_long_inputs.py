@@ -44,6 +44,15 @@ class Lists(unittest.TestCase):
         self.d = ml.load()
         self.lists = {p.relative_to(ROOT).as_posix(): t for p, t in li.lists(self.d, ml).items()}
 
+    def test_mac_front_changes_no_phone_list(self):
+        def phones():
+            return {p: text for p, text in ml.generated(self.d).items() if any(k in p.name for k in ("android", "ios", "ddp"))}
+        before = phones()
+        m = ml.find(self.d, "qwen3.5-0.8b")
+        f = ml.pick(m, "w8", "litert-lm", "gpu", "android")
+        m["files"].insert(0, dict(f, file="0000-Mac-front.litertlm", mac_front=True))
+        self.assertEqual(phones(), before)
+
     def test_the_schedule_names_every_list_once_and_outside_the_week(self):
         monthly = [e["cells"] for d in SCHEDULE["devices"].values() for e in d.get("monthly") or []]
         extra = [f"matrices/dashboard-longctx-v2-android-s26-{name}.cells" for name in ("gemma-gpu", "qwen-cpu", "gemmae2b-cpu")]

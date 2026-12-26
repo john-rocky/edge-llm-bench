@@ -175,7 +175,7 @@ def read_list(path, newest=False):
     compiled = model_list.compiled_ids()
     models, tracked = {m["base"]: m for m in data["models"]}, {}
     for model in data["models"]:
-        for file in model["files"]:
+        for file in map(model_list.mac_content, model["files"]):
             if file["runtime"] in model_files.RUNTIMES:
                 tracked.setdefault((file["runtime"], model_list.catalog_id(file, compiled)), (model, file))
     anchor, anchor_file, items, catalog, seen = "", None, {}, {}, set()

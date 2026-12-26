@@ -7,6 +7,7 @@ import contextlib
 import csv
 import datetime
 import glob
+import hashlib
 import html
 import importlib.machinery
 import importlib.util
@@ -32,6 +33,7 @@ sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import asked  # noqa: E402
 import digest  # noqa: E402
 import first_screen  # noqa: E402
+import front_files  # noqa: E402
 import history  # noqa: E402
 import names  # noqa: E402
 import news  # noqa: E402
@@ -74,7 +76,7 @@ class Results:
         round backwards. The option each = the (decode, prompt speed) of every single run instead, and the clocks at its start. job: the
         records of a device-lab job, whose first launch of each row builds the file cache. rounds: those of the bench's own phones; again:
         the rounds in which the last row's launch builds the cache, at half the speed, and the row is started once more."""
-        name = f"{day}-cloud-{tag}-m1q-36-android"
+        name = f"{day}-cloud-{tag}-" + ("this-mac-r2-mac" if extra.get("device") == "this-mac" else "m1q-36-android")
         folder = os.path.join(self.path, "raw", name, "app-path-android")
         os.makedirs(folder)
         start = datetime.datetime.fromisoformat(f"{day}T{at}:00")
@@ -5008,6 +5010,129 @@ class HistoryPage(unittest.TestCase):
         self.assertRegex(text, r"nothing changed \(")
         self.assertNotIn("system update", text)
 
+    def test_mac_week_ranks_each_runtime_with_its_own_file(self):
+        self.mac_pair(0, 1, 2)
+        self.assertIn("MLX (Swift package) is ahead of llama.cpp", self.digest()[0])
+        self.assertEqual(self.ranked(self.page()), (["299"], ["50.0"]))
+
+    def mac_pair(self, *indices, day="23", run=None):
+        rows = [("litert-lm", "v0.21.0", 100, 1000, {"way": judge.prompt_clock.ONE_ENGINE}),
+                ("mlx-swift", "v1.0.0", 300, 3000), ("llama.cpp", "b13500", 50, 500)]
+        with unittest.mock.patch.dict(FILES, {"mlx-swift": ("Qwen/Qwen3-0.6B-MLX-8bit", "", "int8")}):
+            self.results.session(f"2026-12-{day}", [rows[i] for i in indices], run=run or day,
+                                 phone={"modelIdentifier": "Mac16,9", "systemName": "macOS", "ddp": None},
+                                 device="this-mac", platform="mac")
+
+    def test_mac_week_ranks_two_files_of_different_bits(self):
+        self.mac_pair(0, 1)
+        self.assertIn("LiteRT-LM is behind MLX (Swift package) in decode", self.digest()[0])
+        self.assertEqual(self.ranked(self.page()), (["299"], ["100"]))
+        self.results.summary()
+        folder = records.Folder(self.results.path)
+        self.assertTrue(records.add_from_summary(folder, None))
+        with unittest.mock.patch.object(records, "read", return_value=folder):
+            self.assertIn("LiteRT-LM is behind MLX (Swift package) in decode", self.digest()[0])
+            self.assertEqual(self.ranked(self.page()), (["299"], ["100"]))
+
+    MINE, OTHER = "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm", "Qwen3.5-0.8B_mixed48_h1024.litertlm"       # both listed, their answers passed
+
+    def of_mac(self, day, week, *rows, task=HEAD, engine="v0.21.0"):
+        """One set of runs on a Mac, a week's or not: rows = (LiteRT-LM's file or a runtime, how much shorter than 100 and 1,000 tokens per second)."""
+        source = {"mlx-swift": ("mlx-community/Qwen3.5-0.8B-8bit", ""), "llama.cpp": ("ggml-org/Qwen3.5-0.8B-GGUF", "Qwen3.5-0.8B-Q8_0.gguf")}
+        shas = {f["file"]: f["sha256"] for f in asked.model_list.find(asked.model_list.load(), "qwen3.5-0.8b")["files"] if f["runtime"] == "litert-lm"}
+        done = []
+        for name, percent in rows:
+            arm, shorter = name if name in source else "litert-lm", 1 - percent / 100
+            done.append((arm, {"litert-lm": engine, "mlx-swift": "v1.0.0"}.get(arm, "b13500"), 100 / shorter, 1000 / shorter,
+                         {"way": judge.prompt_clock.ONE_ENGINE, "task": task, "sha": shas.get(name) or hashlib.sha256(name.encode()).hexdigest(), "spread": 0.001,
+                          "source": source.get(arm) or ("litert-community/Qwen3.5-0.8B", name)}))
+        with unittest.mock.patch.dict(FILES, {"mlx-swift": ("", "", "int8")}):
+            self.results.session(f"2026-12-{day}", done, run=day, tag=f"week{len(task)}" if not week else "week", platform="mac",
+                                 phone={"modelIdentifier": "Mac16,9", "systemName": "macOS", "ddp": None}, device="this-mac" if week else "m4max")
+
+    def front(self, task=HEAD):
+        self.data = news.compute(records.read(self.results.path))
+        row, = next(rows for key, rows in self.data["tables"].items() if key[3] == task)
+        return row, row["cells"]["LiteRT-LM"]["file"]
+
+    def test_the_file_of_the_week_stays_in_front_up_to_five_percent(self):
+        for percent, want in ((1.2, self.MINE), (6, self.OTHER)):
+            with self.subTest(percent=percent):
+                self.fresh()
+                self.of_mac("20", False, (self.OTHER, percent))
+                self.of_mac("23", True, (self.MINE, 0), ("mlx-swift", -20), ("llama.cpp", -30))
+                row, file = self.front()
+                self.assertEqual(file, want)
+                line = row["cells"]["LiteRT-LM"]
+                self.assertEqual(line["current"]["a"].get("other_file"), standings.NO_WEEK_YET if want == self.OTHER else None)
+                self.assertEqual(bool(standings.no_order(dict(row, against="LiteRT-LM"), "MLX (Swift package)", "decode_tps")), want == self.OTHER)
+                self.assertEqual({x["file"] for x in row["older"]}, {self.MINE, self.OTHER} - {want})      # in the fold, with its number
+                self.assertEqual(front_files.beside_the_week(self.data["tables"]), (3, [
+                    (f"Qwen 3.5 0.8B, LiteRT-LM, {HEAD}, Mac16,9", want, True)] if want == self.OTHER else []))
+                self.assertIn("the front row shows the file that the newest week ran", page_module.render(self.data))
+
+    def test_of_two_files_of_one_week_the_listed_one_stays_up_to_five_percent(self):
+        third = "Qwen3.5-0.8B_int8.litertlm"
+        for files, want in ((((self.MINE, 0), (self.OTHER, 2)), self.MINE), (((self.MINE, 0), (self.OTHER, 6)), self.OTHER),
+                            (((third, 0), (self.OTHER, 2)), self.OTHER), (((third, 2), (self.OTHER, 0)), third)):       # without the listed one: the shorter
+            self.fresh()
+            self.of_mac("23", True, *files, ("llama.cpp", -30))
+            row, file = self.front()
+            self.assertEqual(file, want)
+            self.assertFalse(row["cells"]["LiteRT-LM"]["current"]["a"].get("other_file"))       # the week ran both
+
+    def test_the_newest_week_and_its_first_common_task_decide(self):
+        self.of_mac("15", True, (self.OTHER, 1.2))              # the file of an older week
+        self.of_mac("16", True, (self.OTHER, 2), task=LONG)
+        self.of_mac("22", True, (self.MINE, 0))
+        self.of_mac("23", True, (self.MINE, 0), task=LONG)
+        self.assertEqual((self.front()[1], self.front(LONG)[1]), (self.MINE, self.MINE))
+        self.of_mac("24", False, (self.OTHER, 6))               # the week reads the text first, and there it is not 5 % shorter
+        self.assertEqual((self.front()[1], self.front(LONG)[1]), (self.MINE, self.MINE))
+        self.of_mac("25", False, (self.OTHER, 6), task=LONG)
+        self.assertEqual((self.front()[1], self.front(LONG)[1]), (self.OTHER, self.OTHER))
+        self.of_mac("26", True, (self.MINE, 0), task=LONG)
+        self.of_mac("27", False, (self.MINE, 0), (self.OTHER, 1), task="long-context-2048-gen256")      # a task that no week runs
+        self.assertEqual(self.front("long-context-2048-gen256")[1], self.OTHER)
+        self.assertFalse(self.front("long-context-2048-gen256")[0]["week"])
+
+    def test_a_phone_and_a_mac_without_a_week_show_the_shortest_file(self):
+        self.of_mac("20", False, (self.OTHER, 1.2))
+        self.of_mac("23", False, (self.MINE, 0), ("llama.cpp", -30))
+        self.assertEqual(self.front()[1], self.OTHER)
+        self.assertNotIn("the newest week ran", page_module.render(self.data))
+        self.fresh()
+        files = [("litert-lm-gpu", "v0.21.0", speed, 1000, {"source": ("litert-community/Qwen3.5-0.8B", name), "sha": letter * 64})
+                 for name, letter, speed in ((self.MINE, "a", 100), (self.OTHER, "b", 102))]
+        self.results.session("2026-12-20", [files[1]], run="0001")
+        self.results.session("2026-12-23", [files[0]], run="0002")
+        self.assertEqual(self.front()[1], self.OTHER)
+
+    def test_the_leaderboard_ranks_the_unlike_files_of_a_mac_week(self):
+        self.mac_pair(0, 1)
+        found = standings.build_lines(records.read(self.results.path))
+        line = {x["arm"]: (x["arm"], x["current"]["a"]) for x in found}
+        self.assertFalse(judge.same_bits(*(a for _, a in line.values())))
+        task = found[0]["task"]
+        self.assertEqual(judge.ranks("mac", task, line), {"mlx-swift": "best", "litert-lm": "worst"})
+        apart = {arm: (arm, dict(a, campaign=f"{arm} of another day")) for arm, (_, a) in line.items()}
+        self.assertEqual(judge.ranks("mac", task, apart), {})
+
+    def test_mac_week_follows_a_single_runtime(self):
+        self.mac_pair(0)
+        self.assertNotRegex(self.digest()[0], "is (ahead of|behind)")
+        self.assertEqual(self.ranked(self.page()), ([], []))
+
+    def test_two_mac_weeks_do_not_rank_unlike_files(self):
+        self.mac_pair(0, day="16")
+        self.mac_pair(1)
+        self.assertNotRegex(self.digest()[0], "is (ahead of|behind)")
+        self.mac_pair(2, day="24")
+        lines = standings.build_lines(records.read(self.results.path))
+        a, b, c = [next(x["current"]["a"] for x in lines if x["arm"] == r) for r in ("litert-lm", "mlx-swift", "llama.cpp")]
+        self.assertFalse(judge.rankable_files(a, b))
+        self.assertTrue(judge.rankable_files(a, c))
+
     def test_an_order_needs_files_of_equal_bits(self):
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800),
                                             ("executorch-vulkan", "v1.5.1", 200, 400)], run="0001")
@@ -5183,6 +5308,19 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn("ExecuTorch", text)
 
 
+
+    def test_the_mac_week_has_a_count_of_its_own_beside_the_phones(self):
+        faster = ("executorch-vulkan", "v1.5.1", 200, 400)
+        for phone in self.phones:
+            self.results.session("2026-12-23", [self.ours, self.theirs, faster], run="0001", **phone)
+        alone = {}
+        for self.subject in ((), ("--subject", "litert-lm")):
+            alone[self.subject], = re.findall(r"With [^:]*? in 3 cases .*?known to have the same bits\.", self.digest()[0])
+        self.mac_pair(0, 1, 2, run="0001")
+        for self.subject, who in (((), "the fastest runtime"), (("--subject", "litert-lm"), "LiteRT-LM against the fastest other runtime")):
+            text = self.digest()[0]
+            self.assertIn(alone[self.subject], text)
+            self.assertIn(f" in the Mac's week (each runtime with its own file), {who} in 1 case (model and processor): decode ", text)
 
     third = ("onnxruntime-genai-gpu", "0.9.0", 50, 400)
 
@@ -7858,6 +7996,12 @@ class HistoryPage(unittest.TestCase):
             self.assertIn(judge.public_files.NOT_PUBLISHED, judge.file_notes("android", point["arm"], point["a"]))
             self.assertFalse(row["fold"])
 
+    def by_hand(self):
+        """The phone of these records is a machine that this bench does not measure regularly."""
+        patch = unittest.mock.patch.object(judge, "measured_regularly", return_value=False)
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def two_files(self, first="b13368", second="b13369", model="LFM3-1.7B", speeds=(86.3, 54.7), arm="llama.cpp-gpu", task=LONG):
         self.results.session("2026-12-23", [
             (arm, version, speed, 1000, {"model": model, "bits": bits, "sha": letter * 64, "task": task, "cold": True})
@@ -7885,12 +8029,14 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(rows[0]["cells"]["LiteRT-LM (YNNPACK)"]["current"]["decode_tps"], 33.1)
 
     def test_an_earlier_release_can_win_on_the_sum_of_both_times(self):
+        self.by_hand()
         fast, slow = self.two_files()
         self.assertIs(judge.front_file("ios", LONG, [fast, slow], set(), asked.identity)[0], fast)
         fast["current"]["a"]["ttft"] = 10000
         self.assertIs(judge.front_file("ios", LONG, [fast, slow], set(), asked.identity)[0], slow)
 
     def test_a_number_of_an_older_release_leads_only_where_it_is_5_percent_shorter(self):
+        self.by_hand()
         for first, second, arm in (("b13368", "b13369", "llama.cpp-gpu"), ("v0.19.0", "v0.21.0", "litert-lm-gpu"), ("v1.5.1", "v1.6.0", "executorch")):
             for speeds, older in (((86.3, 84), False), ((86.3, 54.7), True)):
                 for one, leads in ((first, older), (second, True)):     # in one release the smaller sum leads, however near the two are
@@ -7906,8 +8052,133 @@ class HistoryPage(unittest.TestCase):
         names = {1: "a", 2: "b", 3: "c"}.get
         self.assertEqual(judge.leading({1: 95, 2: 100, 3: 99}, {1: "b9999", 2: "b13683", 3: "b13368"}, names), 1)
         self.assertEqual(judge.leading({1: 96, 2: 100, 3: 99}, {1: "b9999", 2: "b13683", 3: "b13368"}, names), 2)
+        self.assertEqual(judge.leading({1: 1, 2: 100, 3: 99}, {1: "b9999", 2: "b13683", 3: "b13368"}, names, regular=True), 2)
         # a package that names two programs has no order of its own: its numbers are read together
         self.assertEqual(judge.leading({1: 99, 2: 100}, {1: "onnxruntime-genai 0.17.0", 2: "onnxruntime-genai 0.17.1"}, names), 1)
+
+    def test_the_laptops_programs_have_the_numbers_of_their_releases(self):
+        for engine, want in (("b11721-win-cpu-x64", (11721,)), ("b11721-win-cuda-13.4-x64", (11721,)), ("b13368-win-vulkan-x64", (13368,)), ("b11469-snapdragon", (11469,)),
+                             ("b13368", (13368,)), ("v0.21.0", (0, 21, 0)), ("head-lm2ef6baeb", None), ("b13368-win-made-up", None), ("", None), (None, None)):
+            self.assertEqual(judge.version_key(engine), want, engine)
+        names = {1: "a", 2: "b"}.get
+        self.assertEqual(judge.leading({1: 99, 2: 100}, {1: "b11721-win-vulkan-x64", 2: "b13368-win-vulkan-x64"}, names), 2)
+        for one, other, same in (("b13368-win-cpu-x64", "b13368-win-vulkan-x64", False), ("b13368-win-cpu-x64", "b13368-snapdragon", False),
+                                 ("b13368", "b13368-snapdragon", True), ("b13368-win-cpu-x64", "b13368-win-cpu-x64", True)):
+            self.assertTrue(standings.same_version(one, other))
+            self.assertEqual(news._one_name(one, other), same)      # the line of the new versions names each program
+
+    def test_the_orders_read_the_file_in_front_of_a_machine_with_rounds(self):
+        fast, slow = self.two_files("v0.19.0", "v0.21.0", arm="litert-lm-gpu")      # 38 % shorter
+        rows = {i: ("litert-lm-gpu", dict(x["current"]["a"], quant="int4", model_file=f"{i}.file", warm=x["current"]["decode_tps"])) for i, x in enumerate((fast, slow))}
+        with unittest.mock.patch.object(judge, "_not_public", return_value=""):
+            for regular in (True, False):
+                with unittest.mock.patch.object(judge, "measured_regularly", return_value=regular):
+                    self.assertIs(judge.front_file("ios", LONG, [fast, slow], set(), asked.identity)[0], slow if regular else fast)
+                    read = judge.read_files("ios", LONG, rows, runs={})
+                    self.assertEqual([bool(read[i][1].get("other_file")) for i in (0, 1)], [regular, not regular])
+
+    def waits(self, *args):
+        """(the exit code, the lines) of scripts/front_files.py over this folder, and the first row of its page."""
+        self.data = news.compute(records.read(self.results.path))
+        out = io.StringIO()
+        with unittest.mock.patch.object(front_files.news, "compute", return_value=self.data), contextlib.redirect_stdout(out):
+            code = front_files.main(args)
+        return code, out.getvalue().splitlines()
+
+    def test_the_schedule_says_which_machines_have_rounds(self):
+        for device, want in (("SM-S942Q", True), ("SM-S942U1 (DDP m1q-36)", True), ("iPhone19,2", True), ("Mac16,9", True),
+                             ("Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)", True), ("AMD Ryzen 7 5800X 8-Core Processor", True),
+                             ("iPhone18,1", False), ("SM-S942U1", False), ("a phone that nobody named", False)):
+            self.assertEqual(judge.measured_regularly(device), want, device)
+
+    def test_a_faster_file_of_an_older_release_waits_for_a_run_where_a_machine_has_rounds(self):
+        repo = FILES["litert-lm"][0]
+
+        def run(day, version, *rows, week="0001"):
+            self.results.session(day, [*(("litert-lm-gpu", version, speed, 10 * speed, {"source": (repo, f"{name}_int4.litertlm"), "sha": name[0] * 64})
+                                         for name, speed in rows), ("llama.cpp-gpu", "b13368", 50, 900)], run=week)
+
+        def ran():
+            code, lines = self.waits("--week")
+            row, = next(iter(self.data["tables"].values()))
+            return row["cells"]["LiteRT-LM"]["file"], code, lines[1].partition("waiting for a run: ")[2]
+        sentence = "<p>A faster file (aold_int4.litertlm) waits. It ran only with v0.19.0.</p>"
+        run("2026-11-24", "v0.19.0", ("aold", 160), ("bnew", 120), week="0001")
+        self.assertEqual(ran(), ("aold_int4.litertlm", 0, "0"))
+        self.assertNotIn("ran only with", page_module.render(self.data))
+        run("2026-12-03", "v0.21.0", ("bnew", 100), week="0002")        # the new release made it slower, and the old number is 38 % shorter
+        where = f"Qwen 3 0.6B, LiteRT-LM, {HEAD}, SM-S942U1 (DDP m1q-36): aold_int4.litertlm (ran only with v0.19.0, waits since "
+        self.assertEqual(ran(), ("bnew_int4.litertlm", 0, f"1; {where}0 rounds)"))
+        row, = next(iter(self.data["tables"].values()))
+        self.assertFalse(row["cells"]["LiteRT-LM"]["current"]["a"].get("other_file"))       # the orders read the file in front
+        self.assertIn(sentence, page_module.render(self.data))
+        self.assertNotIn("Not measured regularly here", page_module.render(self.data))
+        self.assertEqual(self.waits("--waiting"), (0, [
+            "device\truntime\tmodel\tfile\ttask\tran with\tin front\tseconds\tfront seconds",
+            f"SM-S942U1 (DDP m1q-36)\tlitert-lm-gpu\tQwen 3 0.6B\taold_int4.litertlm\t{HEAD}\tv0.19.0\tv0.21.0\t2.8914\t4.6263"]))      # the first token was not timed: 1.83 reply steps
+        below, = [x for x in self.data["tables"].popitem()[1][0]["older"] if x["runtime"] == "LiteRT-LM"]
+        self.assertEqual((below["current"]["engine"], round(below["current"]["decode_tps"])), ("v0.19.0", 160))      # in the fold, with its number
+        run("2026-12-08", "v0.21.0", ("bnew", 101), week="0003")
+        self.assertEqual(ran()[1:], (0, f"1; {where}1 round)"))
+        run("2026-12-15", "v0.21.1", ("bnew", 101), week="0004")        # a release more, and the file waits on
+        self.assertEqual(ran()[1:], (1, f"1; {where}2 rounds)"))
+        with unittest.mock.patch.object(judge, "measured_regularly", return_value=False):
+            code, lines = self.waits("--week")
+            self.assertEqual((code, lines[1]), (0, "A faster number of an older release: on machines without rounds: 1, waiting for a run: 0; "
+                                                   f"Qwen 3 0.6B, LiteRT-LM, {HEAD}, SM-S942U1 (DDP m1q-36): aold_int4.litertlm (v0.19.0)"))
+            row, = next(iter(self.data["tables"].values()))
+            self.assertTrue(standings.older(row["cells"]["LiteRT-LM"]))
+            self.assertEqual(standings.stands(dict(row, against="LiteRT-LM"), "llama.cpp", "decode_tps"), (None, []))       # no order
+            page = page_module.render(self.data)
+            self.assertIn("Not measured regularly here: Galaxy S26 (cloud phone m1q-36). A faster number of an older release can stay in front there, with ※.", page)
+            self.assertNotIn("ran only with", page)
+        run("2026-12-16", "v0.21.1", ("aold", 90), week="0004")         # it ran, and the new release made it slower too
+        self.assertEqual(ran(), ("bnew_int4.litertlm", 0, "0"))
+        self.assertEqual(self.waits("--waiting")[1][1:], [])
+
+    def test_a_file_waits_from_the_day_on_which_the_front_became_slower(self):
+        repo = FILES["litert-lm"][0]
+        for n, (day, version, rows) in enumerate((("2026-11-10", "v0.19.0", (("aold", 100),)), ("2026-11-17", "v0.20.0", (("bnew", 120),)),
+                                                  ("2026-11-24", "v0.20.0", (("bnew", 120),)), ("2026-12-01", "v0.20.0", (("bnew", 120),)),
+                                                  ("2026-12-08", "v0.21.0", (("bnew", 90),)))):
+            self.results.session(day, [("litert-lm-gpu", version, speed, 10 * speed, {"source": (repo, f"{name}_int4.litertlm"), "sha": name[0] * 64})
+                                       for name, speed in rows], run=f"{n:04d}")
+        self.assertIn("aold_int4.litertlm (ran only with v0.19.0, waits since 0 rounds)", self.waits("--week")[1][1])
+
+    def test_the_rows_of_the_waiting_files_have_the_build_of_the_front_row(self):
+        repo = FILES["litert-lm"][0]
+        self.results.session("2026-12-01", [("litert-lm-gpu", "v0.19.0", 160, 1600, {"source": (repo, "aold.litertlm"), "sha": "a" * 64})], run="0001")
+        self.results.session("2026-12-08", [("litert-lm-gpu", "v0.21.0", 100, 1000, {"source": (repo, "bnew.litertlm"), "sha": "b" * 64})], run="0002")
+        line = f"android litert-lm {repo} {HEAD} backend=gpu"
+        for n, (old, new, build) in enumerate((
+                ("engine-build=v0.19.0-pregpu beside=v0.19.0-pregpu ", "engine-build=v0.21.0-pregpu ", " engine-build=v0.21.0-pregpu"),
+                ("engine-build=v0.19.0-pregpu ", "", ""), ("", "engine-build=v0.21.0-pregpu ", " engine-build=v0.21.0-pregpu"))):
+            lists = os.path.join(self.results.path, f"made-up-{n}.cells")
+            with open(lists, "w") as fh:
+                fh.write(f"{line} {old}file=aold.litertlm runs=5\n{line} {new}file=bnew.litertlm\n")
+            with unittest.mock.patch.object(front_files.remeasure, "listed_lines", lambda records, folder: records._cells(lists, "made-up.cells")):
+                code, rows = self.waits("--cells", "s26-ddp")
+            self.assertEqual((code, rows), (0, [f"{line} file=aold.litertlm{build} runs=3 regime=warm"]))
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            self.waits("--cells", "winpc")
+
+    def test_an_older_release_does_not_take_the_front_from_a_macs_week(self):
+        for before, after, want in (("v0.21.0", "v0.21.0", self.OTHER), ("v0.21.0", "v0.22.0", self.MINE)):
+            with self.subTest(week=after):
+                self.fresh()
+                self.of_mac("20", False, (self.OTHER, 6), engine=before)
+                self.of_mac("23", True, (self.MINE, 0), ("llama.cpp", -30), engine=after)
+                row, file = self.front()
+                self.assertEqual(file, want)
+                waits = [(x[0]["file"], x[3]) for x in row["waiting"].get("LiteRT-LM", ())]
+                self.assertEqual(waits, [] if want == self.OTHER else [(self.OTHER, "ran only with v0.21.0")])
+                self.assertEqual(row["cells"]["LiteRT-LM"]["current"]["a"].get("other_file"), standings.NO_WEEK_YET if want == self.OTHER else None)
+                self.assertEqual("It ran only with v0.21.0." in page_module.render(self.data), want == self.MINE)
+        self.fresh()        # not 5 % shorter: the next week does not run it, so it waits for nothing
+        self.of_mac("20", False, (self.OTHER, 2))
+        self.of_mac("23", True, (self.MINE, 0), engine="v0.22.0")
+        row, file = self.front()
+        self.assertEqual((file, row["waiting"]), (self.MINE, {}))
 
     def test_the_file_of_an_older_release_stays_below_with_its_number_and_version(self):
         repo = FILES["litert-lm"][0]
@@ -7927,6 +8198,7 @@ class HistoryPage(unittest.TestCase):
             self.assertIn(said, folded)
 
     def test_age_alone_does_not_replace_a_public_file(self):
+        self.by_hand()
         fast, slow = self.two_files("v0.20.0", "v0.21.0", "Qwen3-0.6B", (122, 33.1), "litert-lm-gpu", "short-chat")
         fast["current"]["a"]["date"] = "2026-09-10"
         def choose():
@@ -7934,6 +8206,7 @@ class HistoryPage(unittest.TestCase):
         self.assertIs(choose(), fast)
 
     def test_a_replaced_file_gives_way_to_its_new_content_only(self):
+        self.by_hand()
         fast, slow = self.two_files("v0.20.0", "v0.21.0", "Qwen3-0.6B", (122, 33.1), "litert-lm-gpu", "short-chat")
         fast["current"]["a"]["date"] = "2026-09-10"
         def choose(name):

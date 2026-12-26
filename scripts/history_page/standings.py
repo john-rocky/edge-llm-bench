@@ -450,7 +450,7 @@ def older(line):
 
 def reference(row):
     """The runtime that the other numbers of a row are held against: the page's subject. Without one it comes from the largest
-    group of runtimes whose files have the same bits, for that group gets an order: the fastest in decode there of those that
+    group of runtimes whose files can be ranked together: the fastest in decode there of those that
     run as they come, without a special setting."""
     if row["subject"]:
         return next((rt for rt in (row["subject"], f"{row['subject']} (general build)") if rt in row["cells"]), None)
@@ -459,7 +459,7 @@ def reference(row):
     numbers = {rt: line for rt, line in numbers.items() if not older(line)} or numbers
 
     def key(rt):
-        alike = {line["family"] for line in numbers.values() if judge.same_bits(line["current"]["a"], numbers[rt]["current"]["a"])}
+        alike = {line["family"] for line in numbers.values() if judge.rankable_files(line["current"]["a"], numbers[rt]["current"]["a"])}
         return len(alike), not numbers[rt]["variant"], numbers[rt]["current"]["decode_tps"], rt
     return max(numbers, default=None, key=key)
 
@@ -482,18 +482,18 @@ def settled(row):
 def matching_file(row):
     """Does a rival with a number have the reference file's bits? None if the widths leave that open."""
     mine = row["cells"][row["against"]]["current"]["a"]
-    differences = [judge.bits_apart(mine, line["current"]["a"]) for _, line in rivals(row) if compared(row, line)]
-    if [] in differences:
+    others = [line["current"]["a"] for _, line in rivals(row) if compared(row, line)]
+    differences = [judge.bits_apart(mine, a) for a in others]
+    if [] in differences or any(judge.rank_files(mine, a) for a in others):
         return True
     return False if differences and None not in differences else None
 
 
 def equals(row):
-    """{runtime: point} of the row's reference and of every number held against it whose file has the same bits
-    (judge.same_bits): only between these may a runtime be called the fastest."""
+    """The reference and the numbers that can share its rank, including a Mac week's own files."""
     mine, points = row["cells"].get(row["against"]), settled(row)
     return {rt: points[rt] for rt, line in row["cells"].items()
-            if mine and not older(mine) and not older(line) and (line is mine or (compared(row, line) and judge.same_bits(line["current"]["a"], mine["current"]["a"])))}
+            if mine and not older(mine) and not older(line) and (line is mine or (compared(row, line) and judge.rankable_files(line["current"]["a"], mine["current"]["a"])))}
 
 
 def ranking(row, metric, colours=False):
@@ -566,7 +566,7 @@ def order(one, other, metric):
     pair = one["platform"], one["task"], _asked(one), _asked(other), metric
     digits = decimals((one, other), metric)
     better = judge.own_order(*pair, digits)
-    if better and better[1] == judge.SAME_BITS:
+    if better and (better[1] == judge.SAME_BITS or judge.rank_files(one["a"], other["a"])):
         return ("ahead", "behind")[better[0]], []
     unalike = judge.unlike(*pair)      # these come with the words of each side, which not_ranked adds in brackets
     why = [next((found for found in unalike if words == found[0] or words.startswith(found[0] + " (")), (words, "", ""))
@@ -577,7 +577,7 @@ def order(one, other, metric):
 
 
 def against_fastest(row, metric):
-    """The row's reference against the fastest other runtime with a file of the same number of bits: 'ahead', 'behind',
+    """The row's reference against the fastest other runtime it can be ranked with: 'ahead', 'behind',
     'level', or None where no order may be named."""
     points = equals(row)
     others = [p for rt, p in points.items() if rt != row["against"] and not judge.release_mark(p["a"]) and regression_value(p, metric)]
@@ -673,8 +673,8 @@ def _trial(line, columns, cells):
             "no_package": bool((front["stands"] or front)["current"]["a"]["package"]) and not now["a"]["package"]}
 
 
-def _test_only(line, why="Only a test file ran here. See Other files of these models."):
-    """Keep a link to the folded test file, or to the folded trial, without putting its speed in the front row."""
+def _no_number(line, why="Only a test file ran here. See Other files of these models."):
+    """Keep a link to the folded files, or to the folded trial, without putting the speed of one in the front row."""
     point = dict(line["current"], **dict.fromkeys(METRICS), gpu_mem=None, unavailable=why, status="unavailable", not_again=why)
     return dict(line, current=point, points=[], every=[], stands=None, steps={}, files={}, again={}, unavailable=True)
 
@@ -688,6 +688,11 @@ def _rows(lines, last, subject):
         key = line["platform"], line["arm"], judge.file_of(line["current"]["a"])
         runs[key] = max(runs[key], *(p["captured"] for p in line["points"]))
         slots[(line["platform"], line["device"], line["processor"], line["task"], line["model"])][line["runtime"]].append(line)
+    # On a Mac with a week of its own that week says which file is in front, in the rows of its tasks.
+    fronts = {}
+    if any(judge.weekly_mac(p["a"]) for line in lines if line["platform"] == "mac" for p in line["every"]):
+        import mac_times        # it reads this module
+        fronts = mac_times.week_fronts(lines, last, collections.defaultdict(set, {device: files for (platform, device), files in failed.items() if platform == "mac"}))
     for key, columns in slots.items():
         platform, device, processor, task, model = key
         base = dict(platform=platform, device=device, processor=processor, task=task, model=model, subject=subject)
@@ -697,26 +702,42 @@ def _rows(lines, last, subject):
         columns = {rt: found for rt, found in columns.items() if not found[0]["setting"]}
         previous_rows = _fold(base, columns, last, failed[platform, device], runs) if columns else []
         cells, waiting, eligible = {}, {}, set()
+        week = {rt: fronts[spot] for rt, found in columns.items() if platform == "mac" and not found[0]["variant"]
+                and (spot := (device, task, model, found[0]["arm"])) in fronts}
         for runtime, found in columns.items():
-            chosen, waits = judge.front_file(platform, task, found, failed[platform, device], asked.identity, last)
+            if runtime in week:
+                chosen, waits = week[runtime][:2]
+            else:
+                chosen, waits = judge.front_file(platform, task, found, failed[platform, device], asked.identity, last)
             if chosen:
                 eligible.add(runtime)
             else:
                 # Keep the first former number, with its own notes, even when it cannot lead.
                 former = [x for row in previous_rows if (x := row["cells"].get(runtime)) and not public_files.test_file(x["current"]["model_id"])]
-                chosen = next((x for x in former if (x["stands"] or x)["current"]["decode_tps"]), None)
-                if not chosen:
-                    chosen = former[0] if former else _test_only(found[0])
+                if runtime in week:     # beside a week an unchecked file never leads: the place is empty, with the reason of the week's own file if it has one
+                    chosen = next((x for x in former if asked.identity(x["stands"] or x) in week[runtime][3] and not (x["stands"] or x)["current"]["decode_tps"]),
+                                  None) or _no_number(found[0], "No file with checked answers has a number here. See Other files of these models.")
+                else:
+                    chosen = next((x for x in former if (x["stands"] or x)["current"]["decode_tps"]), None)
+                    if not chosen:
+                        chosen = former[0] if former else _no_number(found[0])
             cells[runtime] = chosen
             if waits:
                 waiting[runtime] = waits
-        _mark_other_files(platform, task, columns, cells, last, failed[platform, device], runs)
-        others = [x for rt, found in columns.items() for x in found if x["every"] is not cells[rt]["every"]]
-        row = dict(base, label="", cells=cells, older=others, waiting=waiting, eligible=eligible)
+        # The week has chosen its file already: no other file of that runtime takes the order from it.
+        _mark_other_files(platform, task, {rt: [cells[rt]] if rt in eligible and rt in week else found for rt, found in columns.items()},
+                          cells, last, failed[platform, device], runs)
+        for rt in eligible & week.keys():
+            if asked.identity(cells[rt]["stands"] or cells[rt]) not in week[rt][3]:
+                cells[rt] = _without_order(cells[rt], NO_WEEK_YET)
+        # The front row can show the week's content of a file whose newest number is that of another content: that one is a file of its own then.
+        others = [x for rt, found in columns.items() for x in found if x["every"] is not cells[rt]["every"]
+                  or rt in eligible & week.keys() and asked.identity(x["stands"] or x) != asked.identity(cells[rt]["stands"] or cells[rt])]
+        row = dict(base, label="", cells=cells, older=others, waiting=waiting, eligible=eligible, week={rt: found[2:] for rt, found in week.items()})
         row["fold"] = [old for old in previous_rows if old["cells"].keys() != cells.keys()
                        or any(x["every"] is not cells[rt]["every"] for rt, x in old["cells"].items())]
         for line in tried:
-            cells.setdefault(line["program"], _test_only(line, "Only a trial of a setting ran here. See Trials of a setting."))
+            cells.setdefault(line["program"], _no_number(line, "Only a trial of a setting ran here. See Trials of a setting."))
         row["trials"] = [_trial(line, columns, cells) for line in tried]
         row["against"] = reference(row)
         # A file may occur in several old rows. Give its news one home.
@@ -750,9 +771,17 @@ def _mark_other_files(platform, task, columns, cells, last, failed, runs):
             continue
         _, a = read.get((rt, asked.identity(shown)), _asked(point))
         if a.get("other_file"):
-            # Give only this row the stricter mark. The fold still has the original comparison.
-            marked = dict(shown, current=dict(point, a=dict(point["a"], other_file=a["other_file"], replaced=True)))
-            cells[rt] = dict(line, stands=marked) if line["stands"] else marked
+            cells[rt] = _without_order(line, a["other_file"])
+
+
+NO_WEEK_YET = "a file that the newest week did not run beside the others"
+
+
+def _without_order(line, why):
+    """The line for a front row where its number is in no order. Give only this row the stricter mark. The fold still has the original comparison."""
+    shown = line["stands"] or line
+    marked = dict(shown, current=dict(shown["current"], a=dict(shown["current"]["a"], other_file=why, replaced=True)))
+    return dict(line, stands=marked) if line["stands"] else marked
 
 
 def previous(lines, last, subject):

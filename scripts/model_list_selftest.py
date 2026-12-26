@@ -1195,7 +1195,14 @@ def week_cases(d: dict) -> None:
         names = [j["model"] for j in got["jobs"]]
         placed = {m["id"]: ml.week_plan(m, where)["order"] for m in d["models"] if "order" in ml.week_plan(m, where)}
         first = [n for n in sorted(placed, key=placed.get) if n in names]
-        eq(names[:len(first)], first, f"week {where}: the numbered models stand first, in order")
+        if where == "mac":
+            early = {m["id"] for m in d["models"] if ml.awaiting_time(d, m)}
+            eq(set(names[:len(early)]), early, "week mac: lighter files waiting for their first number go first")
+            names_by_place = [n for n in names if n not in early]
+            first = [n for n in first if n not in early]
+        else:
+            names_by_place = names
+        eq(names_by_place[:len(first)], first, f"week {where}: the numbered models stand first, in order")
         eq(sorted(names + [x["model"] for x in got["not_yet"]]), sorted(m["id"] for m in d["models"] if not m.get("retired")),
            f"week {where}: every model has a job or a reason")
         eq([j["label"] for j in got["jobs"] if len(j["label"]) > ml.WEEK_LABEL or not j["files"] or not j["rows"]], [],
@@ -1219,6 +1226,8 @@ def week_cases(d: dict) -> None:
     for where in ml.WEEK:
         numbered = {m["id"] for m in d["models"] if "order" in ml.week_plan(m, where)}
         names = [j["model"] for j in ml.week(where, more)["jobs"]]
+        if where == "mac":
+            numbered |= early
         eq(names.index("new-model-1b"), len([n for n in names if n in numbered]), f"week {where}: a new model is the first after the numbered ones")
 
     def reason(change: dict, where: str = "android"):
@@ -1283,7 +1292,7 @@ def week_cases(d: dict) -> None:
     for where in ("ios", "mac"):
         job = next(j for j in ml.week(where, {**d, "models": [*d["models"], strange]})["jobs"] if j["model"] == "new-model-1b")
         eq((job["compare"], list(job["missing"]), any(f["runtime"] == "mlx-swift" for f in job["files"]), [x.split()[2] for x in job["rows"] if " mlx-swift " in x]),
-           (False, ["mlx-swift"], False, ["example/New-Model-1B"]), f"week {where}: a file whose type the pinned MLX does not know is no row and no download")
+           (where == "mac", ["mlx-swift"], False, ["example/New-Model-1B"]), f"week {where}: a file whose type the pinned MLX does not know is no row and no download")
         eq(job["missing"]["mlx-swift"].startswith("the pinned MLX has no code for a_new_type which is the type of "), True, "week: and the reason names the type and the file")
     eq([(m["id"], f["repo"]) for m in d["models"] for where in ("ios", "mac") for j in ml.week(where, d)["jobs"] if j["model"] == m["id"]
         for f in m["files"] if f["repo"] in {x["repo"] for x in j["files"] if x["runtime"] == "mlx-swift"} and not mf.mlx_runs(f["model_type"])], [],

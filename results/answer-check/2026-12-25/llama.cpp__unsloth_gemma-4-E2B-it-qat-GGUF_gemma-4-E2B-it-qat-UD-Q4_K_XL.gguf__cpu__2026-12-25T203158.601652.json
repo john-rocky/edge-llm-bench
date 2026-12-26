@@ -1,0 +1,62 @@
+{
+ "ref": "unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf",
+ "runtime": "llama.cpp",
+ "sha256": "e531007218dfab990486a5de7676a6932d6ea8dea233d1f698d7c21cf8a16889",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-25",
+ "time": "203158.601652",
+ "token_limit": 1024,
+ "engine": "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a)",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "The capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 8,
+   "seconds": 1.118
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "42",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 3,
+   "seconds": 1.056
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "Tuesday",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 2,
+   "seconds": 0.557
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "$\\text{H}_2\\text{O}$",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 12,
+   "seconds": 1.512
+  }
+ ],
+ "conditions": {
+  "engineSettings": {
+   "-c": "2048",
+   "-np": "1",
+   "-t": "4",
+   "--jinja": true,
+   "-ngl": "0",
+   "temperature": 0,
+   "max_tokens": 1024,
+   "enable_thinking": false
+  }
+ },
+ "result": "pass"
+}

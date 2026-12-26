@@ -4,6 +4,7 @@
     python3 scripts/test_newest_files.py [-k name]
 """
 import copy
+import csv
 import hashlib
 import io
 import json
@@ -21,10 +22,14 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answer_check
+import build_summary
+import mac_times       # it finds the next one's folder
+import front_files
 import long_inputs
 import measured_files
 import model_bits
 import model_list as ml
+from cloud_week import mac_list, this_mac
 import newer_files
 import newest_files as nf
 import test_newer_files
@@ -42,10 +47,798 @@ def record(ref, sha, texts=None, runtime="litert-lm", date="2026-12-24"):
                                                       for (q, want), t in zip(answer_check.QUESTIONS, texts)]}
 
 
-class NewestFiles(test_newer_files.MadeUpHub):
+class MacSummary:
+    def mac_summary(self):
+        self.summary_rows = []
+        self.enterContext(mock.patch.object(mac_times.table, "SUMMARY", str(self.top)))
+        self.addCleanup(mac_times._runs.cache_clear)
+
+    def run_file(self, file, seconds, day=20, task=ml.WEEK_TEXT, **change):
+        # One second to write. The prompt makes the difference.
+        row = dict.fromkeys(build_summary.DEVICE_FIELDS, "")
+        row.update(campaign=f"day-{day}", timestamp=f"2026-12-{day}T01:00:00Z", platform="mac", device="Mac16,9",
+                   model_id=file["repo"], model_file=file["file"], model_sha256=file["sha256"], runtime=file["runtime"],
+                   task=task, engine_version="v0.21.0", cold_run="False", prompt_tokens="1024", gen_tokens="256",
+                   ttft_ms="", prefill_tps=str(1024 / (seconds - 1)), decode_tps="256")
+        row.update(change)
+        self.summary_rows.append(row)
+        with (self.top / "device-runs.csv").open("w") as stream:
+            writer = csv.DictWriter(stream, row.keys())
+            writer.writeheader()
+            writer.writerows(self.summary_rows)
+        mac_times._runs.cache_clear()
+
+
+class MacFiles(MacSummary, unittest.TestCase):
+    """The real list and the public table reader, with a temporary summary and answer records."""
+
+    def setUp(self):
+        self.top = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.d = ml.load()
+        self.m = ml.find(self.d, "lfm3-1.7b")
+        self.d["models"] = [self.m]
+        self.m.pop("fastest", None)
+        self.old = ml.week_files(self.d, self.m, "mac")[1]["litert-lm", "gpu"]
+        self.new = next(f for f in self.m["files"] if f["file"].endswith("_int4_gpu_ekv2048.litertlm"))
+        self.new["answers"] = {"gpu": test_newer_files.PASS}
+        self.mac_summary()
+
+    def job(self):
+        return ml.week("mac", self.d)["jobs"][0]
+
+    def a_week(self, f, seconds, day, **change):
+        """One set of runs of a Mac's own week."""
+        self.run_file(f, seconds, day, **{"campaign": f"results/raw/2026-12-{day}-cloud-week-this-mac-mac", **change})
+
+    def front(self, runtime, task=ml.WEEK_TEXT, device="Mac16,9"):
+        """(row, file, sha256) that the page has in front."""
+        lines, last, _ = mac_times.runs()
+        page = mac_times.standings
+        page.mark_newest(lines, last)
+        row, = page.build_rows(lines, last)["mac", device, "GPU", task]
+        line = next(line for line in row["cells"].values() if line["arm"] == runtime)
+        return row, line["file"], (line["stands"] or line)["current"]["sha256"]
+
+    def test_unlisted_mac_front_needs_its_own_answer(self):
+        front = next(f for f in self.m["files"] if f["file"] == "LFM3-1.7B-Q4_K_M.gguf")
+        self.m["files"].remove(front)
+        self.run_file(front, 2, model_sha256="", model_bytes=str(front["bytes"]))
+        waiting = []
+        with mock.patch.object(ml, "records", return_value={}):
+            self.assertTrue(ml.fastest(self.d, waiting=waiting))
+            new = self.m["files"][-1]
+            self.assertEqual(waiting, [(self.m, new)])
+            self.assertEqual((new["sha256"], new["bytes"], new["set"], new["answers"]),
+                             (front["sha256"], front["bytes"], None, {}))
+            self.assertNotIn(new["sha256"], [f["sha256"] for f in self.job()["files"]])
+            self.assertFalse(ml.fastest(self.d))
+        self.assertEqual(ml.merge_files([new], []), [dict(new, answers=front["answers"])])
+        ml.read_answers(self.d)
+        self.assertEqual(new["answers"], front["answers"])
+        self.assertTrue(ml.fastest(self.d))
+        self.assertIn(new["sha256"], [f["sha256"] for f in self.job()["files"]])
+
+    def test_bits_by_content_then_stored_answers(self):
+        f = self.new
+        self.m["files"].remove(f)
+        self.run_file(f, 2)
+        self.run_file(f, 3, task=ml.WEEK_FORCED)
+        known = json.loads(ml.model_files.BITS_FILE.read_text())
+        sha = f["sha256"]
+        info = {"sha256": "0"*64, "size": f["bytes"]}
+        reading = dict(known.pop(sha), files={f["file"]: info})
+        with mock.patch.object(model_bits, "read_model", return_value=reading) as read, redirect_stdout(io.StringIO()):
+            errors = []
+            nf.front_bits(self.d, known, errors.append)
+            self.assertTrue(errors)
+            self.assertNotIn(sha, known)
+            info["sha256"] = sha
+            nf.front_bits(self.d, known, self.fail)
+            nf.front_bits(self.d, known, self.fail)
+            self.assertEqual((read.call_count, known[sha]["bytes"]), (2, f["bytes"]))
+        with mock.patch.object(ml, "records", return_value={("other/name", sha, "litert-lm"): f["answers"]}):
+            self.assertTrue(ml.fastest(self.d, known=known))
+        self.assertEqual(self.m["fastest"]["litert-lm"]["ref"], ml.ref_of(f))
+
+    def test_public_pin_must_be_complete_and_of_this_model(self):
+        known = json.loads(ml.model_files.BITS_FILE.read_text())
+        f = self.new
+        a = dict(model_id=f["repo"], model_file=f["file"], model_sha256=f["sha256"], date="2026-12-25")
+        line = dict(arm=f["runtime"], current=dict(a=a, arm=f["runtime"], rows=[dict(model_bytes="100")]))
+        pin = dict(repository=f["repo"], file=f["file"], sha256="d" * 64, revision="a" * 40, grade="1")
+        known[pin["sha256"]] = known[f["sha256"]]
+        for field, value, why in [("grade", "test", "test"), ("grade", "3", "public"), ("repository", "-", "repository"),
+                                  ("repository", "local/LFM3-1.7B", "public"), ("repository", "org/Another", "base model"),
+                                  ("file", "-", "name"), ("sha256", "-", "sha256"), ("revision", "-", "revision"),
+                                  ("sha256", "e" * 64, "bits")]:
+            with self.subTest(field=field, value=value), mock.patch.object(ml.public_files, "find", return_value={**pin, field: value}):
+                with self.assertRaisesRegex(ValueError, why):
+                    mac_times.public_front(self.d, self.m, line, known)
+        with mock.patch.object(ml.public_files, "find", return_value=pin):
+            with mock.patch.object(mac_times.measured_files, "content_at", return_value={"sha256": "b" * 64}):
+                with self.assertRaisesRegex(ValueError, "d{64}.*a{40}.*b{64}"):
+                    mac_times.public_front(self.d, self.m, line, known)
+            self.d["licence_readings"] = {f["repo"].lower(): [{"tag": "different"}]}
+            with self.assertRaisesRegex(ValueError, "licence"):
+                mac_times.public_front(self.d, self.m, line, known)
+            line["current"]["rows"] = [{"model_bytes": "50000000000"}]
+            with self.assertRaisesRegex(ValueError, "limit"):
+                mac_times.public_front(self.d, self.m, line, known)
+            line["current"]["rows"] = [{}]
+            with self.assertRaisesRegex(ValueError, "size"):
+                mac_times.public_front(self.d, self.m, line, known)
+
+    def test_split_front_needs_all_the_shards(self):
+        f = next(f for f in self.m["files"] if f["file"] == "LFM3-1.7B-Q4_K_M.gguf")
+        names = {f"LFM3-1.7B-Q4_K_M-{i:05d}-of-00002.gguf": {"sha256": str(i) * 64, "bytes": 200} for i in (1, 2)}
+        key = ml.model_bits.content_key({k: x["sha256"] for k, x in names.items()})
+        known = json.loads(ml.model_files.BITS_FILE.read_text())
+        known[key] = known[f["sha256"]]
+        pin = dict(repository=f["repo"], file=next(iter(names)), sha256=key, revision="c" * 40, grade="1")
+        a = dict(model_id=f["repo"], model_file=pin["file"], model_sha256=key, date="2026-12-25")
+        line = dict(arm=f["runtime"], current=dict(a=a))
+        with mock.patch.object(ml.public_files, "find", return_value=pin), mock.patch.object(mac_times.measured_files, "names_at", return_value=names):
+            new = mac_times.public_front(self.d, self.m, line, known)
+            self.assertEqual((new["sha256"], new["shards"], new["bytes"]), (key, 2, 400))
+            names.popitem()
+            with self.assertRaisesRegex(ValueError, "shards missing"):
+                mac_times.public_front(self.d, self.m, line, known)
+
+    def test_mlx_front_pins_the_folder(self):
+        f = next(f for f in self.m["files"] if f["runtime"] == "mlx-swift")
+        names = {"model.safetensors": {"sha256": "a" * 64, "bytes": 200}, "config.json": {"sha256": "b" * 64, "bytes": 100}}
+        key = ml.model_bits.content_key({k: x["sha256"] for k, x in names.items()})
+        known = json.loads(ml.model_files.BITS_FILE.read_text())
+        known[key] = known[f["sha256"]]
+        a = dict(model_id=f["repo"], model_file="", model_sha256="a" * 64, date="2026-12-25")
+        line = dict(arm=f["runtime"], current=dict(a=a))
+        pin = dict(repository=f["repo"], file="model.safetensors", sha256="a" * 64, revision="c" * 40, grade="1")
+        with mock.patch.object(ml.public_files, "find", return_value=pin), mock.patch.object(mac_times.measured_files, "names_at", return_value=names):
+            new = mac_times.public_front(self.d, self.m, line, known)
+            self.assertEqual((new["sha256"], new["file"], new["model_type"], new["bytes"]), (key, "", f["model_type"], 200))
+            line.update(repo=f["repo"], file="", current=dict(a=a, sha256=pin["sha256"]))
+            self.assertTrue(mac_times.matches(line, new))
+            del names["config.json"]
+            with self.assertRaisesRegex(ValueError, "config"):
+                mac_times.public_front(self.d, self.m, line, known)
+
+    def test_one_mac_chooses_the_files_of_every_mac(self):
+        x = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        y = next(f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != x)
+        speed = {("Mac16,9", x["sha256"]): 10, ("Mac16,9", y["sha256"]): 9, ("Mac14,2", x["sha256"]): 18, ("Mac14,2", y["sha256"]): 20}
+        for day, (mac, f) in enumerate(((mac, f) for mac in ("Mac16,9", "Mac14,2") for f in (x, y)), 10):
+            self.run_file(f, speed[mac, f["sha256"]], day, device=mac)
+        for day in range(20, 24):       # each Mac runs a week, one after the other
+            ml.fastest(self.d, f"2026-12-{day}")
+            f = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+            self.assertIs(f, y)
+            mac = ("Mac16,9", "Mac14,2")[day % 2]
+            self.a_week(f, speed[mac, f["sha256"]], day, device=mac)
+        self.assertEqual({mac: self.front("llama.cpp", device=mac)[1] for mac in ("Mac16,9", "Mac14,2")}, dict.fromkeys(("Mac16,9", "Mac14,2"), y["file"]))
+        # another Mac is read only where the first one has no number of the runtime at all
+        self.summary_rows[:] = [r for r in self.summary_rows if r["device"] != "Mac16,9"]
+        self.run_file(x, 18, 25, device="Mac14,2")
+        self.assertIn("(18.000 s vs 20.000 s, Mac14,2,", ml.fastest(self.d)[0])
+
+    def test_each_file_has_one_time_its_newest(self):
+        old = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        a, b = [f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != old][:2]
+        for f, seconds, day in [(old, 10, 20), (a, 11, 20), (old, 10, 21), (b, 7, 21), (a, 2, 22), (b, 1.5, 19)]:
+            self.run_file(f, seconds, day)
+        self.assertIn(f"-> {ml.ref_of(a)} (2.000 s vs 10.000 s", ml.fastest(self.d)[0])     # in no set of runs with the other two
+
+    def test_a_new_content_waits_while_the_week_keeps_the_checked_one(self):
+        known = json.loads(ml.model_files.BITS_FILE.read_text())
+        real, sha = ml.public_files.find, "d" * 64
+        for runtime, name in (("llama.cpp", "LFM3-1.7B-Q4_K_M.gguf"), ("mlx-swift", ""), ("litert-lm", self.new["file"])):
+            with self.subTest(runtime=runtime):
+                self.setUp()
+                base = ml.week_files(self.d, self.m, "mac")[1][runtime, "gpu" if runtime == "litert-lm" else ""]
+                f = next(f for f in self.m["files"] if f["runtime"] == runtime and f["file"] == name and f is not base)
+                f["mac_front"] = True
+                self.run_file(base, 10)
+                self.run_file(f, 5)
+                self.assertTrue(ml.fastest(self.d, "2026-12-26"))
+                chosen = copy.deepcopy(self.m["fastest"])
+                wrong = [x for x in ml.validate(self.d, known) if "answer-check" not in x]      # the made-up answers have no record
+                known[sha] = dict(known[f["sha256"]], bytes=f["bytes"])
+
+                def find(mid, mf, s, date):
+                    return dict(repository=f["repo"], file=f["file"] or "-", sha256=sha, revision="a" * 40, grade="1") if s == sha else real(mid, mf, s, date)
+
+                self.run_file(f, 3, day=25, model_sha256=sha, model_bytes=str(f["bytes"]))
+                with mock.patch.object(ml.public_files, "find", find):
+                    for day in ("2026-12-27", "2027-01-20"):
+                        notes, waiting = [], []
+                        ml.fastest(self.d, day, notices=notes, waiting=waiting, known=known)
+                        entry = next(x for x in self.m["files"] if ml.ref_of(x) == ml.ref_of(f))
+                        self.assertEqual((entry["sha256"], entry["revision"], entry["earlier"]["sha256"]), (sha, "a" * 40, f["sha256"]))
+                        self.assertIn(sha, [x["sha256"] for _, x in waiting])
+                        self.assertTrue(any("answer check (3.000 s vs 5.000 s" in x and " at aaaaaaaaaaaa — waiting for" in x for x in notes), notes)
+                        self.assertEqual(self.m["fastest"], chosen)
+                        self.assertEqual([x for x in ml.validate(self.d, known) if "answer-check" not in x], wrong)
+                        self.assertIn((f["sha256"], f["revision"]), [(x["sha256"], x["revision"]) for x in self.job()["files"]])
+                    # the program on the Mac takes that revision from the same list
+                    cells = self.top / "week.cells"
+                    cells.write_text(mac_list.text(self.d, known))
+                    with mock.patch.object(ml, "load", return_value=self.d):
+                        item = next(x for x in this_mac.read_list(cells)[1] if x.base == self.m["base"])
+                    self.assertIn((f["sha256"], f["revision"]), [(x["sha256"], x["revision"]) for x in item.files])
+                    self.a_week(f, 5, 26)
+                    self.assertEqual(self.front(runtime)[2], f["sha256"])       # the newer number of the other content is not the week's
+                    entry["answers"] = {"gpu": test_newer_files.PASS}
+                    # Without a time of its own the week runs it all the same, and the number of the earlier one stands for it.
+                    self.summary_rows[:] = [r for r in self.summary_rows if r["model_sha256"] != sha]
+                    self.a_week(f, 5, 26)
+                    self.assertIn("passed its answers, and the week runs it from now on", " ".join(ml.fastest(self.d, "2027-01-21", known=known)))
+                    self.assertFalse(ml.fastest(self.d, "2027-02-03", known=known))     # 13 days later
+                    self.assertEqual([x for x in ml.validate(self.d, known) if "answer-check" not in x], wrong)
+                    self.assertIn((sha, "a" * 40), [(x["sha256"], x["revision"]) for x in self.job()["files"]])
+                    with mock.patch.object(ml, "load", return_value=self.d):
+                        self.assertEqual(self.front(runtime)[2], f["sha256"])
+                        self.a_week(f, 6, 27, model_sha256=sha, model_bytes=str(f["bytes"]))
+                        self.assertEqual(self.front(runtime)[2], sha)           # its first week
+                    self.assertIn("it takes the place of the earlier content", " ".join(ml.fastest(self.d, "2027-01-21", known=known)))
+                    self.assertEqual([self.m["fastest"][runtime][k] for k in ("seconds", "previous_seconds", "previous")], [6, 5, ml.ref_of(f)])
+                    self.assertEqual((self.m["fastest"][runtime]["sha256"], entry.get("earlier"), entry["was"]), (sha, None, [f["sha256"]]))
+                    self.assertIn("a" * 40, [x["revision"] for x in self.job()["files"]])
+                    # the old number leads on another task of the page: it does not bring the old content back
+                    self.run_file(f, 2, day=20, task=ml.WEEK_FORCED)
+                    self.assertFalse(ml.fastest(self.d, "2027-01-22", known=known))
+                    self.assertEqual(entry["sha256"], sha)
+
+    def test_an_old_front_does_not_replace_the_newer_content(self):
+        f = next(f for f in self.m["files"] if f["file"] == "LFM3-1.7B-Q4_K_M.gguf")
+        old = dict(f, sha256="d" * 64, revision="a" * 40)
+        self.run_file(f, 5, day=22)
+        self.run_file(old, 4, day=21, task=ml.WEEK_FORCED)      # the only number there, and so the page's front
+        columns = list(mac_times.columns(self.m))
+        self.assertEqual(len(columns), 2)
+        self.assertTrue(mac_times.outdated(old, f, columns))
+        self.assertFalse(mac_times.outdated(f, old, columns))
+        lines = [dict(x, revision=x["revision"], since=day, sha256=x["sha256"]) for x, day in ((old, "2026-12-24"), (f, "2026-12-01"))]
+        with mock.patch.object(ml.public_files, "load", return_value=({}, {f["repo"].lower(): lines}, {})):
+            self.assertFalse(mac_times.outdated(old, f, []))        # the days of the table go before the days of the runs
+
+    def test_the_hubs_new_content_of_a_gpu_file_keeps_the_checked_one(self):
+        old = self.new
+        new = dict(old, sha256="d" * 64, revision="a" * 40)
+        with mock.patch.object(ml, "records_by_content", return_value={(old["sha256"], "litert-lm"): [old["answers"]]}):
+            first, = ml.merge_files([old], [new])
+            self.assertEqual((first["sha256"], first["answers"], first["earlier"]), (new["sha256"], {}, old))
+            again, = ml.merge_files([first], [dict(new)])
+            self.assertEqual(again, first)
+            third, = ml.merge_files([first], [dict(new, sha256="e" * 64)])
+            self.assertEqual(third["earlier"], old)             # the second one was never checked
+            back, = ml.merge_files([first], [dict(old)])
+            self.assertEqual(back, old)
+            phone = dict(self.old, answers=old["answers"])
+            self.assertNotIn("earlier", ml.merge_files([phone], [dict(phone, sha256="d" * 64)])[0])     # the phones keep their pairs in `beside`
+
+    def test_a_faster_file_that_waits_is_named_with_what_it_waits_for(self):
+        old = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        light = next(f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != old)
+        self.run_file(self.old, 10)
+        self.run_file(self.new, 5)
+        self.run_file(old, 10)
+        self.run_file(light, 6)
+        self.new["answers"] = {}
+        for words, said in (("a lighter file of this model than MLX's, whose right answers are not counted yet", "waiting for its count of right answers"),
+                            ("a lighter file of this model with fewer right answers than MLX's",) * 2):
+            notes = []
+            with mock.patch.object(mac_times.table, "_lighter_file", side_effect=lambda arm, a, size: words * (a["model_sha256"] == light["sha256"])):
+                self.assertFalse(ml.fastest(self.d, notices=notes))
+            self.assertTrue(any(f"{ml.ref_of(self.new)} — waiting for GPU answer check (5.000 s vs 10.000 s" in n for n in notes), notes)
+            self.assertTrue(any(f"{ml.ref_of(light)} — {said} (6.000 s vs 10.000 s, Mac16,9, {ml.WEEK_TEXT})" in n for n in notes), notes)
+
+    def test_the_largest_saving_wins(self):
+        old = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        a, b = [f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != old][:2]
+        for small, large in ((a, b), (b, a)):       # whatever the order of the names
+            self.m.pop("fastest", None)
+            self.summary_rows.clear()
+            self.a_week(old, 10, 20)
+            for f, seconds in ((small, 9), (large, 5)):
+                self.run_file(f, seconds)
+            self.assertEqual(self.front("llama.cpp")[2], large["sha256"])       # the page's front row, before the list has changed
+            notes = []
+            said, = ml.fastest(self.d, notices=notes)
+            self.assertIn(f"{ml.ref_of(old)} -> {ml.ref_of(large)} ", said)
+            self.assertTrue(any(f"{ml.ref_of(small)} — gain below 5% against {ml.ref_of(large)} (9.000 s vs 5.000 s, Mac16,9" in n for n in notes), notes)
+
+    def test_a_changed_content_ends_the_choice(self):
+        old = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        f = next(f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != old)
+        self.run_file(old, 10)
+        self.run_file(f, 5)
+        self.assertTrue(ml.fastest(self.d))
+        self.assertIs(ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""], f)
+        with mock.patch.dict(f, sha256="d" * 64):       # its answers pass too: the content alone ends it
+            self.assertEqual(ml.mac_choices(self.d, self.m), {})
+            self.assertIs(ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""], old)
+
+    def test_no_ring_of_files(self):
+        first = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        b, c = [f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != first][:2]
+        two_tasks = [(first, 10, 10, ml.WEEK_TEXT), (b, 9.3, 10, ml.WEEK_TEXT), (first, 8, 10, ml.WEEK_FORCED),
+                     (b, 9.5, 10, ml.WEEK_FORCED), (c, 8.8, 10, ml.WEEK_FORCED)]
+        three_sets = [(first, 10, 10, ml.WEEK_TEXT), (b, 9.4, 10, ml.WEEK_TEXT), (b, 10, 11, ml.WEEK_TEXT),
+                      (c, 9.4, 11, ml.WEEK_TEXT), (c, 10, 12, ml.WEEK_TEXT), (first, 9.4, 12, ml.WEEK_TEXT)]
+        steady = {first["sha256"]: (9.7, 8), b["sha256"]: (9.7, 9.5), c["sha256"]: (9.7, 8.8)}
+        for ring in (two_tasks, three_sets):
+            self.m.pop("fastest", None)
+            self.summary_rows.clear()
+            for f, seconds, day, task in ring:
+                self.run_file(f, seconds, day, task=task)
+            with self.subTest(ring=len(ring)):
+                ran = []
+                for day in range(20, 25):       # five weeks, two starts of the program before each
+                    ml.fastest(self.d)
+                    self.assertFalse(ml.fastest(self.d))
+                    ran.append(ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""])
+                    for task, seconds in zip(ml.TASKS["mac"], steady[ran[-1]["sha256"]]):
+                        self.a_week(ran[-1], seconds, day, task=task)
+                    self.assertEqual(self.front("llama.cpp")[2], ran[-1]["sha256"])     # page and list name one file
+                self.assertEqual(len({f["sha256"] for f in ran}), 1)
+
+    def test_a_file_without_a_text_number_needs_the_best_native_one(self):
+        first = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        b, c = [f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != first][:2]
+        self.run_file(first, 10)
+        self.run_file(first, 10, task=ml.WEEK_FORCED)
+        self.run_file(c, 9, task=ml.WEEK_FORCED)
+        with mock.patch.dict(self.m):
+            self.assertIn(f"-> {ml.ref_of(c)} (9.000 s vs 10.000 s, Mac16,9, {ml.WEEK_FORCED}", ml.fastest(self.d)[0])
+        self.m.pop("fastest", None)
+        self.run_file(b, 10)
+        self.run_file(b, 8, task=ml.WEEK_FORCED)        # not taken itself: on the text it is no shorter than today's file
+        notes = []
+        self.assertFalse(ml.fastest(self.d, notices=notes))
+        self.assertTrue(any(f"{ml.ref_of(c)} — no number on {ml.WEEK_TEXT}, and another file is shorter on {ml.WEEK_FORCED}" in n for n in notes), notes)
+
+    def test_the_page_asks_what_the_week_asks(self):
+        first = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        c = next(f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != first)
+        self.a_week(first, 10, 20)
+        self.run_file(c, 5, 19)
+        failed = {"cpu": dict(test_newer_files.PASS, usable=False)}
+        for answers, usable, why in (({}, False, "not checked yet"), (failed, False, "cannot be used"), (c["answers"], True, "")):
+            with self.subTest(why=why), mock.patch.dict(c, answers=answers), mock.patch.object(ml, "load", return_value=self.d):
+                row, _, sha = self.front("llama.cpp")
+                self.assertEqual(sha, (c if usable else first)["sha256"])
+                self.assertIn((first if usable else c)["file"], [x["file"] for x in row["older"]])      # in the fold, with its number
+                self.assertEqual([(why in x[3], x[0]["file"]) for x in row["waiting"].get("llama.cpp", ())], [] if usable else [(True, c["file"])])
+                self.m.pop("fastest", None)
+                self.assertEqual(bool(ml.fastest(self.d)), usable)
+
+    def renew(self, f, sha, revision, passes=True):
+        """The Hub has another content under the name of a file in the list: its new entry."""
+        self.known[sha] = dict(self.known[f["sha256"]], bytes=f["bytes"])
+        i = next(i for i, x in enumerate(self.m["files"]) if ml.ref_of(x) == ml.ref_of(f))
+        old = self.m["files"][i]
+        new = dict({k: v for k, v in old.items() if k not in ("earlier", "was")}, sha256=sha, revision=revision, answers={"gpu": test_newer_files.PASS} if passes else {})
+        self.m["files"][i] = ml.renewed_content(old, new)
+        return self.m["files"][i]
+
+    def chosen(self, seconds=5):
+        """(the listed llama.cpp file, another one that takes its place by its time)"""
+        self.known = json.loads(ml.model_files.BITS_FILE.read_text())
+        base = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        f = next(f for f in self.m["files"] if f["file"] == "LFM3-1.7B-Q4_K_M.gguf")
+        self.run_file(base, 10, 20)
+        self.run_file(f, seconds, 20)
+        self.assertTrue(ml.fastest(self.d, "2026-12-21", known=self.known))
+        return base, f
+
+    def runs_next(self, runtime="llama.cpp"):
+        return next(f["sha256"] for (r, _), f in ml.week_files(self.d, self.m, "mac")[1].items() if r == runtime)
+
+    def test_a_new_content_that_gets_no_number_gives_the_place_back_after_14_days(self):
+        _, f = self.chosen()
+        new = self.renew(f, "d" * 64, "a" * 40)
+        self.assertIn("the week runs it from now on", ml.fastest(self.d, "2026-12-23", known=self.known)[0])
+        self.a_week(new, 5, 25, text_check="FAIL:repeat")
+        self.a_week(new, 5, 28, text_check="FAIL:repeat")
+        self.assertFalse(ml.fastest(self.d, "2027-01-05", known=self.known))
+        self.assertEqual(self.runs_next(), new["sha256"])
+        said, = ml.fastest(self.d, "2027-01-06", known=self.known)
+        self.assertIn("at aaaaaaaaaaaa got no time in 14 days: the week runs the earlier content again", said)
+        notes = []
+        for day in ("2027-01-06", "2027-03-01"):        # its clock never starts again
+            self.assertFalse(ml.fastest(self.d, day, notices=notes, known=self.known))
+            self.assertEqual((self.runs_next(), new["earlier"]["ran_until"]), (f["sha256"], None))
+        self.assertTrue(any("got no time in 14 days, and the week runs the earlier content" in n for n in notes), notes)
+        with mock.patch.object(ml, "load", return_value=self.d):
+            self.assertEqual(self.front("llama.cpp")[2], f["sha256"])
+        self.run_file(new, 4, 30)       # a time from outside the week still counts
+        self.assertIn("it takes the place of the earlier content", ml.fastest(self.d, "2027-03-02", known=self.known)[0])
+        self.assertEqual((self.runs_next(), "earlier" in new, self.m["fastest"]["llama.cpp"]["seconds"]), (new["sha256"], False, 4))
+
+    def test_the_next_best_file_runs_where_the_earlier_content_is_not_the_best(self):
+        base, f = self.chosen()
+        new = self.renew(f, "d" * 64, "a" * 40)
+        ml.fastest(self.d, "2026-12-23", known=self.known)
+        self.run_file(base, 4, 24)
+        self.assertIn(f"-> {ml.ref_of(base)} (4.000 s vs 5.000 s", ml.fastest(self.d, "2027-01-06", known=self.known)[-1])
+        self.assertEqual((self.runs_next(), new["earlier"]["ran_until"]), (base["sha256"], None))
+        # the choice of that very day is of the content that runs again
+        new["earlier"]["ran_until"] = "2026-12-23"
+        self.run_file(base, 9, 26)
+        self.assertIn(f"-> {ml.ref_of(f)} (5.000 s vs 9.000 s", ml.fastest(self.d, "2027-01-06", known=self.known)[-1])
+        self.assertEqual((self.runs_next(), self.m["fastest"]["llama.cpp"]["sha256"]), (f["sha256"], f["sha256"]))
+
+    def test_a_new_content_too_short_for_both_tasks_never_gets_the_place(self):
+        self.known = json.loads(ml.model_files.BITS_FILE.read_text())
+        self.run_file(self.old, 10)
+        self.run_file(self.new, 5)
+        ml.fastest(self.d, "2026-12-21", known=self.known)
+        short = next(sha for sha, x in ml.litertlm_context.listed().items() if x["fixed"] and x["tokens"] <= 1024)
+        self.renew(self.new, short, "a" * 40)
+        notes = []
+        self.assertFalse(ml.fastest(self.d, "2026-12-23", notices=notes, known=self.known))
+        self.assertEqual(self.runs_next("litert-lm"), self.new["sha256"])
+        self.assertTrue(any("it is too short for both tasks, and the week runs the earlier content" in n for n in notes), notes)
+
+    def test_two_new_contents_keep_the_one_with_the_number(self):
+        _, f = self.chosen()
+        self.renew(f, "d" * 64, "a" * 40)
+        ml.fastest(self.d, "2026-12-23", known=self.known)
+        third = self.renew(f, "e" * 64, "b" * 40, passes=False)
+        self.assertEqual(third["earlier"], f)       # with no clock: the one of the content between them ended with it
+        self.assertFalse(ml.fastest(self.d, "2026-12-25", known=self.known))
+        self.assertEqual(self.runs_next(), f["sha256"])
+        third["answers"] = {"gpu": test_newer_files.PASS}
+        self.assertIn("at bbbbbbbbbbbb passed its answers", ml.fastest(self.d, "2027-01-20", known=self.known)[0])
+        self.assertEqual((self.runs_next(), third["earlier"]["ran_until"]), ("e" * 64, "2027-01-20"))
+        self.assertNotIn("earlier", self.renew(f, f["sha256"], f["revision"]))      # the Hub goes back to it
+
+    def test_beside_a_failed_file_of_the_week_only_a_checked_one_leads(self):
+        first = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        c, third = [f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != first][:2]
+        self.a_week(first, 10, 20, text_check="FAIL:repeat")
+        self.a_week(next(f for (r, _), f in ml.week_files(self.d, self.m, "mac")[1].items() if r == "mlx-swift"), 10, 20)
+        self.run_file(c, 5, 19)
+        failed = {"cpu": dict(test_newer_files.PASS, usable=False)}
+        for slower in (False, True):
+            if slower:
+                self.run_file(third, 8, 19)
+            for answers, why in (({}, "not checked yet"), (failed, "cannot be used"), (c["answers"], "")):
+                with self.subTest(slower=slower, why=why), mock.patch.dict(c, answers=answers), mock.patch.object(ml, "load", return_value=self.d):
+                    row, _, sha = self.front("llama.cpp")
+                    cell = row["cells"]["llama.cpp"]
+                    if why and not slower:      # the place is empty, and the week's own file says why
+                        self.assertEqual((sha, cell["current"]["decode_tps"], "llama.cpp" in row["eligible"]), (first["sha256"], None, False))
+                        self.assertIn("failed the text check", mac_times.standings.why_empty(cell["current"], "decode_tps"))
+                        self.assertNotIn("llama.cpp", mac_times.standings.marks(row, "decode_tps").marks)
+                    else:
+                        self.assertEqual(sha, (third if why else c)["sha256"])
+                        self.assertEqual([x[3] for x in row["waiting"].get("llama.cpp", ())], [f"a file whose answers {'are ' * (why[:3] == 'not')}{why}"] * bool(why))
+        # where the week ran nothing of this runtime on the task, the reason is another one
+        self.summary_rows.clear()
+        self.a_week(first, 10, 20, task=ml.WEEK_FORCED)
+        self.run_file(c, 5, 19)
+        with mock.patch.dict(c, answers={}), mock.patch.object(ml, "load", return_value=self.d):
+            row = self.front("llama.cpp")[0]
+        cell = row["cells"]["llama.cpp"]
+        self.assertEqual(mac_times.standings.why_empty(cell["current"], "decode_tps"), "No file with checked answers has a number here. See Other files of these models.")
+        self.assertEqual([x["file"] for x in row["older"]], [c["file"]])
+        self.assertEqual(front_files.beside_the_week({("mac", "Mac16,9", "GPU", ml.WEEK_TEXT): [row]}), (1, []))     # an empty place shows no other file
+
+    def test_a_file_of_the_week_whose_answers_fail_later_leaves_the_front(self):
+        first = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        c = next(f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != first)
+        self.a_week(first, 10, 20)
+        self.run_file(c, 12, 19)
+        with mock.patch.dict(first, answers={"cpu": dict(test_newer_files.PASS, usable=False)}), mock.patch.object(ml, "load", return_value=self.d):
+            row, _, sha = self.front("llama.cpp")
+        self.assertEqual((sha, [x[3] for x in row["waiting"]["llama.cpp"]]), (c["sha256"], ["a file whose answers cannot be used"]))
+
+    def test_a_file_that_lost_its_place_is_not_said_to_run_next_week(self):
+        m = ml.find(ml.load(), "minicpm5-1b")
+        for key in ("fastest", "lighter_since"):
+            m.pop(key, None)
+        self.d["models"] = [m]
+        files = {f["repo"]: f for f in m["files"] if f["runtime"] == "mlx-swift"}
+        today = ml.week_files(self.d, m, "mac")[1]["mlx-swift", ""]
+        self.assertEqual(today["repo"], "mlboydaisuke/MiniCPM5-1B-MLX-w4h8")
+        self.run_file(files["mlx-community/MiniCPM5-1B-8bit"], 9)
+        notes = []
+        self.assertFalse(ml.fastest(copy.deepcopy(self.d), "2026-12-25", notices=notes))
+        self.assertTrue(any("runs next week for its first number" in n for n in notes), notes)
+        self.run_file(files["openbmb/MiniCPM5-1B-MLX"], 10)
+        notes = []
+        self.assertIn("-> mlx-community/MiniCPM5-1B-8bit (9.000 s vs no time", ml.fastest(self.d, "2026-12-25", notices=notes)[0])
+        self.assertFalse(any("next week" in n for n in notes), notes)
+        self.assertNotIn(today["sha256"], m.get("lighter_since", {}))
+
+    def test_the_page_says_not_checked_only_of_a_file_that_is_not(self):
+        first = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        c = next(f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != first)
+        self.a_week(first, 10, 20)
+        self.run_file(c, 5, 19)
+        checked, unchecked = [], ["a file whose answers are not checked yet"]
+        self.m["retired"] = "2026-12-25"
+        gone = dict(self.d, models=[dict(self.m, files=[f for f in self.m["files"] if f is not c])])
+        for d, answers, records, said in ((self.d, c["answers"], {}, checked), (self.d, {}, {}, unchecked), (gone, {}, {}, unchecked),
+                                          (gone, {}, {(ml.ref_of(c), c["sha256"], "llama.cpp"): {}}, checked)):
+            with self.subTest(said=said, gone=d is gone), mock.patch.dict(c, answers=answers), mock.patch.object(ml, "load", return_value=d), \
+                    mock.patch.object(ml, "records", return_value=records):
+                row, _, sha = self.front("llama.cpp")
+                self.assertEqual((sha, [x[3] for x in row["waiting"].get("llama.cpp", ())]), (first["sha256"], said))
+
+    def test_a_shorter_new_content_of_the_front_file_says_what_it_waits_for(self):
+        _, f = self.chosen()
+        self.a_week(f, 5, 21)
+        new = self.renew(f, "d" * 64, "a" * 40)
+        said = ["a newer content of this file that no week has run yet"]
+        with mock.patch.object(ml, "load", return_value=self.d):
+            for seconds, day, why in ((6, 22, []), (3, 23, said)):
+                self.run_file(new, seconds, day)
+                row, _, sha = self.front("llama.cpp")
+                self.assertEqual((sha, [x[3] for x in row["waiting"].get("llama.cpp", ())]), (f["sha256"], why))
+                self.assertEqual({(x["stands"] or x)["current"]["sha256"] for x in row["older"] if x["runtime"] == "llama.cpp"} & {new["sha256"]}, {new["sha256"]})
+            self.a_week(new, 3, 24)
+            row, _, sha = self.front("llama.cpp")
+            self.assertEqual((sha, row["waiting"]), (new["sha256"], {}))
+
+    def test_the_newest_number_of_an_earlier_content_counts(self):
+        _, f = self.chosen()
+        self.run_file(f, 7, 21)
+        self.run_file(f, 6, 22, model_sha256="d" * 64)
+        self.renew(f, "d" * 64, "a" * 40, passes=False)
+        columns = list(mac_times.columns(self.m))
+        numbers = mac_times.numbers(columns, ml.mac_contents(self.m))
+        self.assertAlmostEqual(mac_times.seconds(numbers, ml.WEEK_TEXT, [ml.ref_of(f)])[ml.ref_of(f)], 7)
+
+    def test_beside_a_week_a_lighter_file_says_that_it_waits_for_its_count(self):
+        first = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        light = next(f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != first)
+        self.a_week(first, 10, 20)
+        self.run_file(light, 6, 19)
+        why = "a lighter file of this model than MLX's, whose right answers are not counted yet"
+        with mock.patch.object(mac_times.table, "_lighter_file", side_effect=lambda arm, a, size: why * (a["model_sha256"] == light["sha256"])), \
+                mock.patch.object(ml, "load", return_value=self.d):
+            row, _, sha = self.front("llama.cpp")
+        self.assertEqual((sha, [(x[0]["file"], x[3]) for x in row["waiting"]["llama.cpp"]]), (first["sha256"], [(light["file"], why)]))
+
+    def test_a_file_that_waits_for_a_newer_release_is_in_the_next_list(self):
+        first = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        other = next(f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != first)
+        for week in (True, False):      # on a Mac with a week of its own, and by hand
+            for seconds, waits in ((9.4, True), (9.7, False)):
+                with self.subTest(week=week, seconds=seconds), mock.patch.object(ml, "load", return_value=self.d):
+                    self.summary_rows.clear()
+                    self.m.pop("fastest", None)
+                    self.run_file(other, seconds, 19, engine_version="b13368")
+                    (self.a_week if week else self.run_file)(first, 10, 20, engine_version="b13500")
+                    row, _, sha = self.front("llama.cpp")
+                    self.assertEqual(sha, first["sha256"])
+                    self.assertEqual([(x[0]["file"], x[3]) for x in row["waiting"].get("llama.cpp", ())], [(other["file"], "ran only with b13368")] * waits)
+                    self.assertEqual(bool(ml.fastest(self.d)), waits)
+                    self.assertEqual(ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]["file"], (other if waits else first)["file"])
+                    self.assertIn(other["file"] if waits else first["file"], json.dumps(self.job()))
+
+    def test_a_file_that_the_week_missed_on_a_task_waits_behind_one_it_ran(self):
+        first = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        other = next(f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != first)
+        self.a_week(first, 9.9, 20, engine_version="b13368")
+        self.a_week(other, 10, 27, engine_version="b13500")
+        for missed in (True, False):
+            with self.subTest(missed=missed), mock.patch.object(ml, "load", return_value=self.d):
+                self.a_week(first, 10, 27, engine_version="b13500", task=ml.TASKS["mac"][1])
+                row, _, sha = self.front("llama.cpp")
+                self.assertEqual(sha, (other if missed else first)["sha256"])
+                self.assertEqual([(x[0]["file"], x[3]) for x in row["waiting"].get("llama.cpp", ())], [(first["file"], "ran only with b13368")] * missed)
+            self.a_week(first, 10.1, 27, engine_version="b13500")       # the listed file stays in front of a second one of its week
+
+    def test_no_order_before_a_week_has_run_the_file(self):
+        first = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        other = next(f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != first and f["set"] == "w8")      # the bits of its rivals
+        rest = [next(f for f in self.m["files"] if f["runtime"] == r and ml.passed(f) and f["set"] == "w8") for r in ("litert-lm", "mlx-swift")]
+        alike = dict(os_version="Version 27.0 (Build 26A428)", context_tokens="2048")
+        for hour in range(1, 4):
+            self.run_file(other, 5, 20, decode_tps="400", timestamp=f"2026-12-20T0{hour}:00:00Z", **alike)
+            for f in (first, *rest):
+                self.a_week(f, 10, 24, timestamp=f"2026-12-24T0{hour}:00:00Z", **alike)
+        for says in ("numbers", "order"):
+            row, _, sha = self.front("llama.cpp")
+            self.assertEqual(sha, other["sha256"])
+            pairs = mac_times.standings.marks(row, "decode_tps").pairs
+            self.assertEqual({pairs["llama.cpp", rt] for rt in row["cells"] if rt != "llama.cpp"}, {says})
+            for hour in range(1, 4):
+                self.a_week(other, 5, 27, decode_tps="400", timestamp=f"2026-12-27T0{hour}:00:00Z", **alike)
+                for f in rest:
+                    self.a_week(f, 10, 27, timestamp=f"2026-12-27T0{hour}:00:00Z", **alike)
+
+    def test_without_a_time_of_todays_file_the_shortest_leads(self):
+        old = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
+        a, b = [f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != old][:2]
+        for day, device, f, seconds in [(20, "Mac14,2", a, 20), (20, "Mac14,2", b, 12), (22, "Mac17,6", a, 5)]:
+            self.run_file(f, seconds, day, device=device)
+        notes = []
+        self.assertEqual(len(ml.fastest(self.d, notices=notes)), 1)     # the Mac that timed most of the files
+        self.assertEqual(self.m["fastest"]["llama.cpp"]["ref"], ml.ref_of(b))
+        self.assertTrue(any(f"{ml.ref_of(a)} — gain below 5% against {ml.ref_of(b)} (20.000 s vs 12.000 s, Mac14,2" in n for n in notes), notes)
+        self.m.pop("fastest")
+        self.run_file(a, 6, 19, device="Mac16,9")       # one number of the Mac that chooses goes before all of the others
+        self.assertIn("6.000 s vs no time, Mac16,9", ml.fastest(self.d)[0])
+
+    def test_times_and_runs(self):
+        self.run_file(self.old, 10)
+        self.run_file(self.new, 9.51)
+        self.run_file(self.old, 10, task=ml.WEEK_FORCED)
+        self.run_file(self.new, 3, task=ml.WEEK_FORCED)
+        self.assertFalse(ml.fastest(self.d))      # text before forced
+        self.run_file(self.old, 10, day=22)
+        self.run_file(self.new, 9.5, day=22)
+        self.assertEqual(len(ml.fastest(self.d)), 1)
+        got = self.m["fastest"]["litert-lm"]
+        self.assertEqual((got["seconds"], got["previous_seconds"], got["runs"]), (9.5, 10, ["day-22"]))
+        self.assertFalse(ml.fastest(self.d))
+        self.assertEqual((self.job()["set"], self.job()["compare"]), (None, True))
+        self.m["files"] = [f for f in self.m["files"] if f["runtime"] != "mlx-swift"]
+        self.assertTrue(self.job()["compare"])
+        self.assertIn("mlx-swift", self.job()["missing"])
+        self.m["files"] = [f for f in self.m["files"] if f["runtime"] == "litert-lm"]
+        self.assertFalse(self.job()["compare"])
+
+    def test_what_can_take_a_place(self):
+        self.run_file(self.new, 3, runtime="litert-lm-cpu")
+        self.run_file(self.new, 3, platform="ios")
+        self.run_file(self.new, 3, model_sha256="0" * 64)
+        self.assertFalse(ml.fastest(self.d))
+        self.run_file(self.new, 3, day=21)
+        for obj, change in [(self.new, {"answers": {}}), (self.new, {"bytes": 50_000_000_000}),
+                            (self.m["licence"], {"read": None}), (self.m, {"week": {"set": {"mac": "w8"}}}),
+                            (self.m, {"week": {"files": {"mac": [ml.ref_of(self.old)]}, "note": "by hand"}})]:
+            with self.subTest(change=change), mock.patch.dict(obj, change):
+                self.assertFalse(ml.fastest(self.d))
+        for module, key, value in [(ml.public_files, "test_file", True), (ml, "broken_contents", {self.new["sha256"]}),
+                                   (mac_times.table, "_lighter_file", "waiting for answers")]:
+            with self.subTest(key=key), mock.patch.object(module, key, return_value=value):
+                self.assertFalse(ml.fastest(self.d))
+        self.assertTrue(ml.fastest(self.d))     # one number beats none
+        self.assertIsNone(self.m["fastest"]["litert-lm"]["previous_seconds"])
+        with mock.patch.dict(self.m, choose=[dict(on="mac", set="w8", ref=ml.ref_of(self.old), why="by hand")]):
+            self.assertIn(ml.ref_of(self.new), map(ml.ref_of, self.job()["files"]))
+
+    def test_a_forced_reply_does_not_clear_a_failed_text(self):
+        self.run_file(self.new, 3, text_check="FAIL:repeat")
+        self.run_file(self.new, 2, task=ml.WEEK_FORCED)
+        self.assertFalse(ml.fastest(self.d))
+
+    def test_update_alone_moves_the_list(self):
+        self.run_file(self.old, 6, day=21, task=ml.WEEK_FORCED)
+        self.run_file(self.new, 3, day=22, task=ml.WEEK_FORCED)
+        listing = self.top / "models.json"
+        listing.write_text(json.dumps(self.d))
+        with mock.patch.object(ml, "LIST", listing), mock.patch.object(ml, "read_answers"), redirect_stdout(io.StringIO()), \
+                mock.patch.object(ml, "store", side_effect=lambda d, *a, **kw: ml.save(d)) as store:
+            for args in (["--dry-run"], [], []):
+                with mock.patch.object(sys, "argv", ["model_list.py", "fastest", *args]):
+                    self.assertEqual(ml.main(), 0)
+                self.assertEqual(store.call_count, 0 if args else 1)
+            got = ml.load()["models"][0]["fastest"]["litert-lm"]
+            self.assertEqual((got["runs"], got["previous_seconds"]), (["day-22", "day-21"], 6))
+
+    def test_fewer_reply_bits_get_fourteen_days(self):
+        m = ml.find(ml.load(), "qwen3-0.6b")
+        m.pop("lighter_since", None)
+        m.pop("fastest", None)
+        self.d["models"] = [m]
+        old = ml.week_files(self.d, m, "mac")[1]["mlx-swift", ""]
+        new = next(f for f in m["files"] if f["repo"] == "mlx-community/Qwen3-0.6B-4bit")
+        self.run_file(new, 2)
+        notes = []
+        with mock.patch.dict(new, answers={}):  # the clock starts even while the rival waits for answers
+            self.assertFalse(ml.fastest(self.d, "2026-12-20", notices=notes))
+        self.assertIn("runs next week for its first number", notes[0])
+        (self.top / "device-runs.csv").unlink()
+        ml.fastest(self.d, "2026-12-28")
+        self.assertEqual(m["lighter_since"], {old["sha256"]: "2026-12-20"})
+        self.run_file(new, 2, day=29)
+        ml.first_runs(self.d, lambda *_: True, "2027-01-02")
+        self.assertFalse(ml.first_rows(self.d))
+        other = dict(old, repo="other/export", sha256="d" * 64)
+        m["files"].insert(0, other)
+        with mock.patch.object(mac_times, "bits", side_effect=[4, 8]):
+            self.assertFalse(ml.fastest(self.d, "2027-01-02"))
+        m["files"].remove(other)
+        self.assertEqual(m["lighter_since"][other["sha256"]], "2027-01-02")
+        self.assertTrue(ml.fastest(self.d, "2027-01-03"))
+        self.assertIsNone(m["lighter_since"][old["sha256"]])
+        self.assertEqual(m["fastest"]["mlx-swift"]["ref"], ml.ref_of(new))
+        m.pop("fastest")
+        self.assertTrue(ml.fastest(self.d, known={}))  # no guess from a file name
+
+    def test_a_file_too_short_for_both_tasks_holds_no_place(self):
+        m = ml.find(ml.load(), "minicpm5-1b")
+        m.pop("fastest", None)
+        self.d["models"] = [m]
+        long = next(f for f in m["files"] if f["file"] == "MiniCPM5-1B_dynamic_wi8_afp32.litertlm")
+        short = next(f for f in m["files"] if f["file"] == "minicpm_wi4b32_wi8_afp32.litertlm")
+        self.assertIs(ml.week_files(self.d, m, "mac")[1]["litert-lm", "gpu"], long)
+        m["lighter_since"] = {short["sha256"]: "2026-12-25"}
+        self.run_file(long, 5)
+        notes = []
+        self.assertFalse(ml.fastest(self.d, "2026-12-26", notices=notes))
+        self.assertNotIn(short["sha256"], m.get("lighter_since", {}))
+        self.assertNotIn(short["file"], " ".join(notes))
+        # Without another file in the shared sets it stays, and any file with a time takes its place at once.
+        long.update(set=None, mac_front=True)
+        self.assertIs(ml.week_files(self.d, m, "mac")[1]["litert-lm", "gpu"], short)
+        self.assertIn(f"{ml.ref_of(short)} -> {ml.ref_of(long)}", ml.fastest(self.d, "2026-12-26")[0])
+
+    def test_a_cpu_pass_or_failure_cannot_promote_a_gpu_file(self):
+        self.run_file(self.old, 6)
+        self.run_file(self.new, 2)
+        for usable in (False, True):
+            self.new["answers"] = {"cpu": dict(test_newer_files.PASS, usable=usable)}
+            notes, waiting = [], []
+            self.assertFalse(ml.fastest(self.d, notices=notes, waiting=waiting))
+            self.assertEqual(waiting, [(self.m, self.new)])
+            self.assertIn("waiting for GPU answer check", notes[0])
+        self.new["answers"]["gpu"] = test_newer_files.PASS
+        self.assertTrue(ml.fastest(self.d))
+
+    def test_the_first_token_and_prompt_both_count(self):
+        self.run_file(self.old, 5, ttft_ms="1000")
+        self.run_file(self.new, 3, ttft_ms="3000")
+        notes = []
+        self.assertFalse(ml.fastest(self.d, notices=notes))
+        self.assertIn("(6.000 s vs 6.000 s,", notes[0])
+        out = io.StringIO()
+        with redirect_stdout(out), mock.patch.object(sys, "argv", ["model_list.py", "fastest", "--help"]), self.assertRaises(SystemExit):
+            ml.main()
+        self.assertIn("that wait counts twice", " ".join(out.getvalue().split()))
+
+
+class StoredMacWeek(unittest.TestCase):
+    def test_every_saved_choice_names_the_mac_of_its_runs(self):
+        d = ml.load()
+        choices = [(m, x) for m in d["models"] for x in m.get("fastest", {}).values()]
+        self.assertTrue(choices)
+        with open(Path(mac_times.table.SUMMARY) / "device-runs.csv", encoding="utf-8", newline="") as stream:
+            macs = {(r["campaign"].split("/")[-1], r["device"]) for r in csv.DictReader(stream) if r["platform"] == "mac"}
+        for m, x in choices:
+            self.assertEqual([run for run in x["runs"] if (run, x["device"]) not in macs], [], m["id"])
+            self.assertEqual(ml.fastest_errors(m), [])
+            with mock.patch.dict(x):
+                del x["device"]
+                self.assertIn("Mac (device)", ml.fastest_errors(m)[0])
+
+    def test_the_page_or_a_reason_for_each_front(self):
+        d = ml.load()
+        notes = []
+        ml.fastest(d, notices=notes)
+        page = mac_times.standings
+        lines, last, _ = mac_times.runs()
+        page.mark_newest(lines, last)
+        models = {page.model_name(f["repo"], f["file"]): m for m in ml.week_order(d) for f in m["files"]}
+        for (_, _, _, task), rows in page.build_rows(lines, last).items():
+            if task not in (*ml.TASKS["mac"], ml.WEEK_SHORT):
+                continue
+            for row in rows:
+                if not (m := models.get(row["model"])):
+                    continue
+                files = {r: f for (r, _), f in ml.week_files(d, m, "mac")[1].items()}
+                if not files:
+                    self.assertEqual(sum(n.startswith(m["name"] + " — ") for n in notes), 1)
+                    continue
+                for line in (row["cells"][key] for key in row["eligible"]):
+                    r = line["arm"]
+                    if r in ml.model_files.RUNTIMES and not line["variant"] and not (r in files and mac_times.matches(line, files[r])):
+                        title = f"{m['name']} {ml.RUNTIME_NAMES[r]}: "
+                        self.assertTrue(any(n.startswith(title) and page.file_title(line) in n for n in notes), (title, task))
+
+
+class NewestFiles(MacSummary, test_newer_files.MadeUpHub):
     def setUp(self):
         super().setUp()
         self.top = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        # Give the made-up Hub its own Mac timings and no saved choice from the real page.
+        self.mac_summary()
+        self.m.pop("fastest", None)
         self.records, self.queued, self.stored = self.top / "answers", [], 0
         self.there = self.top / "there"     # where the other machine leaves its records
         self.there.mkdir()
@@ -189,6 +982,57 @@ class NewestFiles(test_newer_files.MadeUpHub):
                 self.assertEqual(nf.main(["--commit"]), 1)
             self.assertIn("tracked.json", err.getvalue())
             self.assertEqual(listing.read_text(), "mine")
+
+    def test_saved_choice_survives_discovery(self):
+        self.m.pop("choose", None)
+        self.m["fastest"] = {"litert-lm": dict(ref=ml.ref_of(self.old), sha256=self.old["sha256"], task=ml.WEEK_TEXT,
+                                                seconds=1, previous=None, previous_seconds=None, device="Mac16,9", runs=["day"],
+                                                made_from=dict(runs="day", time="2026-12-20T01:00:00Z", files=[self.old["sha256"]]))}
+        saved = copy.deepcopy(self.m["fastest"])
+        ml.add(self.d, self.m["base"], [], None, "2026-12-24", quiet=True, known=self.known)
+        self.assertEqual(self.m["fastest"], saved)
+        self.publish("Qwen3.5-0.8B_int8_new.litertlm", "b", "c")
+        self.assertTrue(self.newer())
+        self.assertEqual(self.m["fastest"], saved)
+
+    def test_timed_gpu_file_advances_after_a_queued_pass(self):
+        self.m.pop("choose", None)
+        gpu = next(f for f in self.m["files"] if ml.made_for_gpu(f) and not f["answers"])
+        current = ml.week_files(self.d, self.m, "mac")[1]["litert-lm", "gpu"]
+        self.assertNotEqual(ml.ref_of(gpu), ml.ref_of(current))
+        self.run_file(current, 6)
+        self.run_file(gpu, 2)
+        self.start()
+        self.assertIn("--backend gpu", self.queue()[0][-1])
+        self.answer(gpu["sha256"], gpu["file"])
+        self.start()
+        self.assertNotIn("fastest", self.m)
+        path = self.there / "gpu.json"
+        path.write_text(json.dumps(dict(record(ml.ref_of(gpu), gpu["sha256"]), backend="gpu")))
+        self.assertIn(ml.ref_of(gpu), " ".join(self.start()))
+        self.assertEqual(self.m["fastest"]["litert-lm"]["ref"], ml.ref_of(gpu))
+        self.assertEqual(len(self.queue()), 1)
+
+    def test_timed_files_share_the_limit_and_keep_their_backend(self):
+        self.hub[self.repo][0] = "a" * 40
+        gpu = next(f for f in self.m["files"] if ml.made_for_gpu(f) and ml.passed(f))
+        mlx = dict(gpu, repo="test/folder", file="", runtime="mlx-swift", answers={}, sha256="d" * 64, shards=2)
+        few = [gpu, mlx, mlx, dict(mlx, repo="test/later", sha256="e" * 64)]
+
+        def waiting(d, today, waiting=None, **kw):
+            if waiting is not None:
+                waiting.extend((d["models"][0], f) for f in few)
+            return []
+
+        with mock.patch.object(ml, "fastest", waiting), mock.patch.object(ml, "FIRST_RUNS", 2):
+            self.start()
+            self.assertEqual(len(self.queue()), 2)
+            self.assertIn("--backend gpu", self.queue()[0][-1])
+            self.assertIn("ask mlx-swift test/folder ", self.queue()[1][-1])
+            self.start()
+            self.start()
+            self.assertEqual(len(self.queue()), 3)
+            self.assertIn("test/later", self.queue()[-1][-1])
 
     def test_nothing_new(self):
         self.hub[self.repo][0] = "a" * 40       # a commit that leaves the file as it is
@@ -790,6 +1634,16 @@ class Ask(unittest.TestCase):
             return (0 if writes else -9), "Killed"
         with mock.patch.object(nf, "answers", side_effect=run):
             return nf.ask("litert-lm", self.ref, "c" * 40, self.sha, "llama-server")
+
+    def test_timed_mlx_folder_is_checked_as_one_content(self):
+        names = ("model.safetensors", "config.json", "tokenizer.json")
+        sha = model_bits.content_key(dict.fromkeys(names, self.sha))
+        available = {name: {"size": len(self.data)} for name in (*names, "README.md")}
+        with mock.patch.object(model_bits, "hub_files", return_value=("c" * 40, available)):
+            path = nf.download("org/repo", "c" * 40, sha, self.top)
+            self.assertEqual({p.name for p in path.iterdir()}, set(names))
+            with self.assertRaisesRegex(nf.Failed, "does not match"):
+                nf.download("org/repo", "c" * 40, "0" * 64, self.top)
 
     def test_the_file_at_its_commit_and_then_gone(self):
         self.assertEqual(json.loads(self.check().read_text())["sha256"], self.sha)

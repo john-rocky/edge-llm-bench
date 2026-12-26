@@ -415,7 +415,7 @@ def _known_of(plat, task, one, other, metric, digits):
     """What the order function says of two numbers of a row -> ("order", []), ("same", []) or ("numbers", reasons). An order of two numbers that were timed in two states
     is "numbers", with the words that it carries: it stands, and no sentence or count of proven orders takes it."""
     got = board.order(plat, task, one, other, metric, digits)
-    if got and got[1] == board.SAME_BITS:
+    if got and (got[1] == board.SAME_BITS or board.rank_files(one[1], other[1])):
         reasons = [w for w in board.not_ranked(plat, task, one, other, metric, digits) if w.startswith(board.UNLIKE_STATES)]
         return ("numbers", reasons) if reasons else ("order", [])
     reasons = board.not_ranked(plat, task, one, other, metric, digits)

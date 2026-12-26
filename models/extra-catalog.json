@@ -1427,6 +1427,31 @@
    "parameterCountB": 27.78
   },
   {
+   "id": "unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL",
+   "displayName": "Gemma 4 E2B (w4)",
+   "quantization": "body Q4_0; embedding Q4_0; ple Q4_0",
+   "hfRepoId": "unsloth/gemma-4-E2B-it-qat-GGUF",
+   "hfFilePatterns": [
+    "gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf"
+   ],
+   "primaryFile": "gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf",
+   "onDiskSizeMB": 2620,
+   "parameterCountB": 5.12,
+   "chatTemplateThinking": false
+  },
+  {
+   "id": "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-QAD-Q4_0",
+   "displayName": "LFM3-1.7B (LFM3-1.7B-QAD-Q4_0)",
+   "quantization": "body Q4_0; embedding Q6_K",
+   "hfRepoId": "LiquidAI/LFM3-1.7B-GGUF",
+   "hfFilePatterns": [
+    "LFM3-1.7B-QAD-Q4_0.gguf"
+   ],
+   "primaryFile": "LFM3-1.7B-QAD-Q4_0.gguf",
+   "onDiskSizeMB": 1050,
+   "parameterCountB": 1.73
+  },
+  {
    "id": "meta-models/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K",
    "displayName": "Muse-Glimmer-1.5-30B (w4)",
    "quantization": "body Q4_K; embedding Q4_K; head Q4_K",
@@ -1461,6 +1486,19 @@
    "primaryFile": "K2-Horizon-7B-Q8_0.gguf",
    "onDiskSizeMB": 9574,
    "parameterCountB": 9.0
+  },
+  {
+   "id": "unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL",
+   "displayName": "Gemma 4 E4B (w4)",
+   "quantization": "body Q4_0; embedding Q4_0; ple Q4_0",
+   "hfRepoId": "unsloth/gemma-4-E4B-it-qat-GGUF",
+   "hfFilePatterns": [
+    "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf"
+   ],
+   "primaryFile": "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf",
+   "onDiskSizeMB": 4216,
+   "parameterCountB": 8.0,
+   "chatTemplateThinking": false
   },
   {
    "id": "tiiuae/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q8_0",
@@ -2084,16 +2122,16 @@
    "parameterCountB": 27.78
   },
   {
-   "id": "mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit",
-   "displayName": "Muse-Glimmer-1.5-30B (w4)",
-   "quantization": "body 4-bit group 64; embedding 4-bit group 64; head 4-bit group 64",
-   "hfRepoId": "mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit",
+   "id": "mlx-community/gemma-4-e4b-it-8bit",
+   "displayName": "Gemma 4 E4B (w8)",
+   "quantization": "body 8-bit group 64; embedding 8-bit group 64; ple 8-bit group 64",
+   "hfRepoId": "mlx-community/gemma-4-e4b-it-8bit",
    "hfFilePatterns": [
     "*"
    ],
    "primaryFile": "",
-   "onDiskSizeMB": 19514,
-   "parameterCountB": 29.78
+   "onDiskSizeMB": 8881,
+   "parameterCountB": 8.0
   }
  ]
 }

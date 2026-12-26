@@ -181,7 +181,7 @@ def followed(root):
     if os.path.exists(path):
         with open(path, encoding="utf-8") as fh:
             models = json.load(fh).get("models", [])
-        for item in (f for m in models for f in m.get("files", ())):
+        for item in (x for m in models for f in m.get("files", ()) for x in (f, f.get("earlier")) if x):
             repo, name, revision = item.get("repo"), item.get("file"), item.get("revision")
             if sha := download(repo, name or "the whole repository", revision, item.get("sha256")):
                 found[sha] = repo, name or "-", revision

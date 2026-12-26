@@ -237,6 +237,27 @@ vendor numbers.
 The results page shows one row per model for each device, processor and task.
 Each runtime has one [front file](../docs/what-the-numbers-mean.md#one-row-per-model-on-the-results-page).
 The model entry gives its name and bits. The other files appear below the table with their bits.
+
+On a machine with a week of its own (today a Mac with [the weekly comparison](../docs/weekly-on-your-mac.md)) the front file is the one
+that the newest week ran. Another public file takes that place only when the next week would run it: its answers have passed,
+a file lighter than MLX's has its count of right answers, and its sum is at least 5 % smaller. Of several the smallest wins. It comes
+to the front at once, and has no order until a week has run it beside the others, whatever its bits. Until then the week's file stays
+in front, and the shorter one is among the other files, with its number, its day and what it waits for. A test file, one that nobody
+has checked, or one whose check failed never stands in front. Where the week's file has no number that may stand there, the best checked file
+does. Without one the place is empty and says why. Where the shorter file ran only with an older release than the week's file, it waits too: the
+next week runs it, and until then an old number cannot hide that a new release is slower.
+
+The numbers that decide come from one Mac for all (`CHOOSES` in `scripts/mac_times.py`), and each file has one time on a task there:
+its newest number. The text of 1,024 tokens decides, and the short chat follows. A file without a number on that text can come to the
+front by the engines' own benchmark, where no other file is 5 % shorter than it. A new content under a file's name is run by the week
+once its answers have passed. The page keeps the number of the content before it until a week has timed the new one. After 14 days without
+a number the new one leaves the week, and the content before it runs again. The rows of a task
+that no week runs keep the smallest sum in front, by [the rule for releases](../docs/what-the-numbers-mean.md#one-row-per-model-on-the-results-page)
+that holds on every machine. The rule is the same for every runtime. Its weak side: each runtime's number can be
+up to 5 % behind its fastest file, two files of one runtime may have been timed on different days, and a pair that stands on the line
+can be judged the other way by that much. `python3 scripts/front_files.py --week` names the cells whose front file is not the week's
+and the cells where a faster file ran only with an older release.
+
 Other tables show model size, quantization, runtime format and backend. We never compare a 4-bit GGUF and an FP16 CoreML model as if they were the same model running on different runtimes. They are different deployment profiles.
 
 To put a speed gap down to the runtimes, run both with the weights quantized to the same number of bits in every part of the model, embedding tables and output layer included. With the same bits, part by part, no accuracy figure is needed first; the answers of both must still pass the text check (§12). With different bits a speed gap may come from the model files, not the runtimes. The row then gives the accuracy of both files, measured the same way (same questions, prompt, chat-template settings, decoding and scoring), or says that it was not measured (§16.7).

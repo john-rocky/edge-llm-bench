@@ -2004,11 +2004,20 @@ class ListTest(unittest.TestCase):
             self.assertEqual({row.split()[1] for row in item.rows}, set(model_files.RUNTIMES) | ({"mlx-lm"} if expected else set()), item.name)
             if expected:
                 self.assertEqual([row.split()[3] for row in python], [model_list.WEEK_TEXT, model_list.WEEK_SHORT])
-                file, = [f for f in item.files if f["runtime"] == "mlx-lm"]
+                file, = [f for f in item.files if f["runtime"] == item.file_runtime("mlx-lm")]
+                self.assertEqual(file["model_id"], python[0].split()[2])
+                with patch.object(compare, "memory_bytes", return_value=16 * mac_list.GIB):
+                    self.assertGreater(item.memory("mlx-lm"), 0)
                 for row in python:
                     self.assertIn("runs=3", row)
                     self.assertIn("revision=" + file["revision"], row)
         self.assertLessEqual(sum(len(i.files) for i in items), sum(len(entries) for entries in catalog.values()))
+
+    def test_lighter_files_fit_in_the_first_default_week(self):
+        items = this_mac.read_list(mac_list.CELLS)[1]
+        this_mac.cut(items, this_mac.SETTINGS, 1)
+        first = {sha for m in model_list.load()["models"] for sha, day in m.get("lighter_since", {}).items() if day}
+        self.assertFalse(first - {f["sha256"] for item in items for f in item.files})
 
     def test_what_each_mac_runs(self):
         """A Mac keeps to its settings, starts at the top, and says of every other model why not."""

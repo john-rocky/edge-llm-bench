@@ -1476,6 +1476,11 @@ def changes(tables, last, subject=None):
     return out
 
 
+def _one_name(one, other):
+    """May a list of versions give two names as one? The laptop has a program of its own for each kind of processor, and each keeps its name."""
+    return one == other or same_version(one, other) and "-win-" not in one + other
+
+
 def new_versions(tables, last):
     """{(runtime, its new version): {the newest one before it}}: new = a device measured it for the first time in the last run, and
     had an older one before, whichever models the two ran: the one before it on the same processor, where there was one, for a runtime can
@@ -1498,9 +1503,9 @@ def new_versions(tables, last):
                      and bool(version_key(e)) == bool(version_key(p["engine"])) and not same_version(e, p["engine"])]
             older = [e for e in older if any(q["engine"] == e and other["arm"] == line["arm"] for other, q in points)] or older
             if older:
-                name = next((new for rt, new in out if rt == runtime and same_version(new, p["engine"])), version_name(p["engine"]))
+                name = next((new for rt, new in out if rt == runtime and _one_name(new, p["engine"])), version_name(p["engine"]))
                 before = version_name(max(older, key=lambda e: (version_key(e) or (), first[e])))
-                if not any(same_version(before, other) for other in out[runtime, name]):
+                if not any(_one_name(before, other) for other in out[runtime, name]):
                     out[runtime, name].add(before)
     return out
 

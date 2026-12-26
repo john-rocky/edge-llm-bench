@@ -13,6 +13,7 @@
                                                      # unless the newer one reads lower: then a person takes it by its ref
     python3 scripts/model_list.py licence ORG/NAME --note "what the text allows"     # a person read the whole text
     python3 scripts/model_list.py answer RECORD.json [...]   # take the verdict of scripts/answer_check.py records
+    python3 scripts/model_list.py fastest [--dry-run]  # update the Mac's weekly files from the stored times
     python3 scripts/model_list.py write              # regenerate the tables and the catalog below
     python3 scripts/model_list.py backfill-fetched   # read the missing MLX checksums at their pinned revisions
 
@@ -29,7 +30,7 @@ Generated from the list, never edited by hand:
 A row is written only when every file it compares has usable answers, the licence text was read, and the device
 holds the files. The list is validated before anything is written from it. The one session anchor of a table is a drift
 reference with no claim about bits; it is the weekly tables' own and needs none of this.
-Whatever keeps a model out is a line in the list, not a silence. Speeds are never written here: they live in results/.
+Whatever keeps a model out is a line in the list, not a silence. The runs behind a choice live in results/.
 Field reference: docs/model-list.md. Stdlib only.
 """
 from __future__ import annotations
@@ -109,7 +110,12 @@ BASE_NAME = re.compile(r"[-_]base([-_]|$)", re.I)
 
 
 def load() -> dict:
-    return json.loads(LIST.read_text())
+    d = json.loads(LIST.read_text())
+    for m in d["models"]:
+        for f in m["files"]:
+            if f.get("mac_front"):
+                read_answer(f)
+    return d
 
 
 @functools.lru_cache(None)
@@ -117,7 +123,7 @@ def mlx_pins(path, table):
     """The revisions of each MLX checksum in a repo, and the revisions with a tracked folder."""
     pins, folders = {}, set()
     for model in json.loads(path.read_text())["models"]:
-        for f in model["files"]:
+        for f in (x for listed in model["files"] for x in (listed, listed.get("earlier")) if x):
             if f["runtime"] == "mlx-swift" and not f["file"] and re.fullmatch("[0-9a-f]{40}", f.get("revision") or ""):
                 repo, revision = f["repo"].lower(), f["revision"]
                 folders.add((repo, revision))
@@ -153,7 +159,14 @@ def write_if_changed(path: Path, content: str) -> None:
 
 def save(d: dict) -> None:
     d["models"].sort(key=lambda m: (m["params_b"] or 0, m["base"].lower()))  # from the Hub, not from arrival
-    write_if_changed(LIST, json.dumps(d, indent=1, ensure_ascii=False) + "\n")
+    # The answer records already identify each Mac-only front by content.
+    saved = copy.deepcopy(d)
+    for m in saved["models"]:
+        for f in m["files"]:
+            if f.get("mac_front"):
+                f.pop("answers", None)
+                f.get("earlier", {}).pop("answers", None)
+    write_if_changed(LIST, json.dumps(saved, indent=1, ensure_ascii=False) + "\n")
 
 
 def backfill_fetched(d: dict) -> int:
@@ -332,16 +345,61 @@ def stored_answers(f: dict) -> dict:
     return out
 
 
+def mac_content(f: dict) -> dict:
+    """The content of a listed file that the Mac's week runs: the one before a new content (`earlier`), by its revision, until the answers
+    of the new one have passed. From then on it is the new one, which everybody gets under that name now, also without a time. One that can never
+    have a time, or got none in NO_SPEED_DAYS (`ran_until` is null then), gives the place back."""
+    return f["earlier"] if "earlier" in f and (mac_waits(f) or not passed(f) or f["sha256"] in broken_records() or gave_no_time(f)) else f
+
+
+def gave_no_time(f: dict) -> bool:
+    return never_timed(f) or f["earlier"].get("ran_until", "") is None
+
+
+def mac_contents(m: dict) -> dict[str, dict]:
+    """{name: content} of the listed files for the Mac's week. A new content that the week does not run yet carries its revision."""
+    out = {ref_of(f): mac_content(f) for f in m["files"]}
+    out.update({f"{ref_of(f)} at {f['revision'][:12]}": f for f in m["files"] if out[ref_of(f)] is not f})
+    return out
+
+
+def renewed_content(old: dict, new: dict) -> dict:
+    """The entry of a file whose name has a new content. The checked content before it stays in it as `earlier`, with its number, until `fastest`
+    finds a time of the new one. A content that already has an `earlier` got no time yet: then that one, which has the number, stays.
+    `was`: the checksums that a Mac-only entry had, so that an old number brings none of them back."""
+    earlier = old.get("earlier")
+    if old["sha256"] != new["sha256"]:
+        kept = earlier or (old if passed(old) else {"sha256": new["sha256"]})
+        earlier = {k: v for k, v in kept.items() if k not in ("was", "ran_until")} if kept["sha256"] != new["sha256"] else None
+    entry = {**new, **({"earlier": earlier} if earlier else {})}
+    if was := [x for x in dict.fromkeys([*old.get("was", []), old["sha256"]]) if x != new["sha256"]] if old.get("mac_front") else []:
+        entry["was"] = was
+    return entry
+
+
+def read_answer(f: dict) -> None:
+    """The answers of a file, and of the content before it, as the stored records give them."""
+    for x in (f, *([f["earlier"]] if "earlier" in f else [])):
+        x["answers"] = stored_answers(x)
+
+
 def merge_files(old: list[dict], found: list[dict]) -> list[dict]:
     """The found files, each with the answers its stored records give for its name and content."""
     by_ref = {ref_of(f): f for f in old}
     out = []
     for f in found:
         f = {k: v for k, v in f.items()}
-        by_ref.pop(ref_of(f), None)
-        f["answers"] = stored_answers(f)
+        before = by_ref.pop(ref_of(f), None)
+        if before and before["runtime"] == f["runtime"] and (before.get("mac_front") or made_for_gpu(before)):
+            f = copy.deepcopy(renewed_content(before, f))
+        read_answer(f)
         out.append(f)
-    return out + [f for f in by_ref.values() if f.get("by_hand") and not public_files.test_file(f["repo"])]
+    for f in by_ref.values():
+        if (f.get("by_hand") or f.get("mac_front")) and not public_files.test_file(f["repo"]):
+            f = copy.deepcopy(f)
+            read_answer(f)
+            out.append(f)
+    return out
 
 
 def hub_said(e: Exception, names: list[str]) -> str:
@@ -407,7 +465,7 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
         entry["licence"] = {**(again or now), "history": [h for h in seen if h.get("read") or h.get("declared")]}
     entry["why"] = sorted(set(entry["why"]) | set(why))
     entry["files"] = merge_files(entry["files"], found["files"])
-    entry["sets"] = found["sets"]
+    entry["sets"] = model_files.sets_of(shared_files(entry)["files"], known)
     if "by_processor" in entry:  # what was found out about a file that is gone, or has other bits now, goes with it
         entry["by_processor"] = [x for x in entry["by_processor"] if not by_processor_errors({**entry, "by_processor": [x]})]
     prune_extras(entry)
@@ -720,8 +778,18 @@ def shown(m: dict) -> str:
     return m.get("shown") or m["name"]
 
 
+def shared_files(m: dict) -> dict:
+    """A Mac front enters the week by time alone. Keep the shared tables and phones on their usual files."""
+    return dict(m, files=[f for f in m["files"] if not f.get("mac_front")])
+
+
+def phone_files(m):
+    m = shared_files(m)
+    return newer_files.in_turns(m, usable_in(m))
+
+
 def members(m: dict, s: str, runtime: str) -> list[dict]:
-    return [f for f in m["files"] if f["runtime"] == runtime and f["set"] == s]
+    return [f for f in m["files"] if not f.get("mac_front") and f["runtime"] == runtime and f["set"] == s]
 
 
 def set_state(m: dict, s: str) -> str:
@@ -787,6 +855,7 @@ GPU_FORM = {"mac": ("_gpu_composite_v0200", "_v0200")}  # the forms made for thi
 OLD_GPU_FORM = "_gpu_composite_v0190"  # does not load on the pinned engine: no row runs it, whatever else failed
 
 
+NO_SPEED_DAYS = 14
 FIRST_RUNS = 3  # files that wait for their first speed on a Mac and are in its week at once
 
 
@@ -823,8 +892,10 @@ def first_runs(d: dict, measured, today: str, new=frozenset(), renewed=frozenset
             continue
         rows = {line.split()[2] for line in platform_rows({**d, "models": [m]}, "mac")[0] if line.startswith("mac ")}
         out = []
-        for f in sorted(filter(made_for_gpu, m["files"]), key=lambda f: (f["set"] or "", gpu_form(f["file"]), f["file"])):
+        for f in sorted(filter(made_for_gpu, shared_files(m)["files"]), key=lambda f: (f["set"] or "", gpu_form(f["file"]), f["file"])):
             ref = ref_of(f)
+            if f["sha256"] in m.get("lighter_since", {}):
+                continue
             x = kept.get(ref) or {"ref": ref, "since": today, "new": ref in new}
             if ref in renewed:
                 x = {"ref": ref, "since": today, "new": True, "renewed": True}
@@ -1122,6 +1193,11 @@ def too_short(f: dict, task: str) -> list[str]:
     return [f"litertlm-static-max-num-tokens-{tokens}-{why}"]
 
 
+def never_timed(f: dict) -> bool:
+    """Its fixed length keeps it out of both tasks that choose the Mac's files, so it can never have a time."""
+    return all(too_short(f, task) for task in TASKS["mac"])
+
+
 def left_out(f: dict, task: str) -> list[str]:
     return [f"exclude={why}" for why in too_short(f, task)]
 
@@ -1174,7 +1250,7 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
     for whole in d["models"]:
         if whole.get("retired"):
             continue
-        m, older = newer_files.in_turns(whole, usable_in(whole)) if platform == "android" else (whole, {})
+        m, older = phone_files(whole) if platform == "android" else (shared_files(whole), {})
         older = {ref: old for ref, old in older.items() if turn is None or ref in turn}
         native = platform in m.get("native_rows", []) and weekly is not False
         rounds = weekly is None or m["weekly_round"] == weekly  # the table's own tasks; native_rows adds to them
@@ -1378,7 +1454,7 @@ def night_turn(d: dict) -> set[str]:
     pairs = sorted(((p.get("night", ""), p["since"], n, p, m) for n, m in enumerate(d["models"]) if not m.get("retired")
                     for p in m.get("beside", [])), key=lambda x: x[:3])
     for *_, p, m in pairs:
-        old = newer_files.in_turns(m, usable_in(m))[1].get(p["new"])
+        old = phone_files(m)[1].get(p["new"])
         if old and ref_of(newer_files.aside(old, p["new"])) in map(row_ref, platform_rows({**d, "models": [m]}, "android", True, every_pair=True)[0]):
             return {p["new"]}
     return set()
@@ -1393,7 +1469,7 @@ def row_sizes(d: dict) -> dict[str, int]:
     """{MODEL/FILE of an Android row: bytes}."""
     sizes = {}
     for whole in d["models"]:
-        m, older = newer_files.in_turns(whole, usable_in(whole))
+        m, older = phone_files(whole)
         for f in m["files"] + [newer_files.aside(old, ref) for ref, old in older.items()]:
             sizes[f"{catalog_id(f, {})}/{f['file']}" if f["runtime"] == "executorch" else ref_of(f)] = f["bytes"]
         sizes.update({x["ref"]: x["bytes"] for x in m.get("follow", []) if x.get("bytes")})
@@ -1600,7 +1676,7 @@ def android_parts(d: dict) -> tuple[list[list[list[str]]], dict[str, str | None]
         if line:
             blocks[-1].append(line)
     olders = {ref_of(newer_files.aside(old, ref)) for m in d["models"] if m.get("beside") and not m.get("retired")
-              for ref, old in newer_files.in_turns(m, usable_in(m))[1].items()}
+              for ref, old in phone_files(m)[1].items()}
     parts, beside = [], {}      # {the row a row of an older file stands after, in its block: that row}
     for block in blocks:
         for n, x in enumerate(block):
@@ -1811,7 +1887,7 @@ def week_ran(d: dict, m: dict) -> list[dict]:
     """The files the cloud Android phones' week runs of a model now, each once."""
     if not d.get("week") or m.get("retired"):
         return []
-    arms = week_files(d, newer_files.in_turns(m, usable_in(m))[0], "android")[1]
+    arms = week_files(d, phone_files(m)[0], "android")[1]
     return list({ref_of(f): f for (runtime, _), f in arms.items() if runtime in model_files.RUNTIMES}.values())
 
 
@@ -1820,7 +1896,11 @@ def week_order(d: dict, where: str | None = None) -> list[dict]:
     models = [m for m in d["models"] if not m.get("retired")]
     models.sort(key=lambda m: m["id"])
     models.sort(key=lambda m: m["released"], reverse=True)
-    return sorted(models, key=lambda m: week_plan(m, where).get("order", math.inf))
+    models.sort(key=lambda m: week_plan(m, where).get("order", math.inf))
+    if where == "mac":
+        # Give lighter files a chance before the weekly disk or time cut, only while their clock runs.
+        models.sort(key=lambda m: not awaiting_time(d, m))
+    return models
 
 
 def no_week_file(m: dict, sets: tuple[str, ...], limit: int) -> str:
@@ -1844,8 +1924,245 @@ def no_week_file(m: dict, sets: tuple[str, ...], limit: int) -> str:
     return why + (f"; the smallest is {small / 1e9:.1f} GB, over the {limit / 1e9:.1f} GB of this run" if small > limit else "")
 
 
+def mac_candidates(d: dict, m: dict, unchecked=False) -> dict:
+    """The files that can take a place by time, even at bits outside the shared sets."""
+    plan = week_plan(m, "mac")
+    if (m.get("retired") or plan.get("skip") or "mac" in plan.get("files", {}) or "mac" in plan.get("set", {})
+            or ("order" not in plan and not set(m["why"]) & INTEREST) or not licence_ok(m)):
+        return {}
+    broken = broken_contents(m)
+    return {k: f for k, f in mac_contents(m).items() if f["runtime"] in model_files.RUNTIMES
+            and f["sha256"] not in broken and (unchecked if mac_waits(f) else passed(f))
+            and not public_files.test_file(f["repo"]) and f["bytes"] <= d["week"]["max_file_bytes"]["mac"]
+            and OLD_GPU_FORM not in f["file"] and (f["runtime"] != "mlx-swift" or model_files.mlx_runs(f.get("model_type")))}
+
+
+def fastest_errors(m: dict) -> list[str]:
+    """Check the saved evidence, independently of any later runs."""
+    saved = m.get("fastest", {})
+    if not isinstance(saved, dict):
+        return ["fastest needs one entry per runtime"]
+    errors = []
+    for r, x in saved.items():
+        if (r not in model_files.RUNTIMES or not isinstance(x, dict) or x.get("task") not in TASKS["mac"]
+                or not isinstance(x.get("ref"), str) or not re.fullmatch("[0-9a-f]{64}", str(x.get("sha256")))
+                or not (isinstance(x.get("device"), str) and x["device"])
+                or "previous" not in x or "previous_seconds" not in x
+                or not isinstance(x.get("runs"), list) or not 1 <= len(x["runs"]) <= 2
+                or not all(isinstance(s, str) and s for s in x["runs"])
+                or not all(type(v) in (float, int) and math.isfinite(v) and v > 0
+                           for v in [x.get("seconds")] + ([] if x["previous_seconds"] is None else [x["previous_seconds"]]))):
+            errors.append(f"fastest {r} needs a file and checksum, task, Mac (device), times and runs")
+    return errors
+
+
+def mac_choices(d: dict, m: dict) -> dict:
+    """Read the saved choice only while its content is still here and usable. It holds for a new content under its name whose answers have passed."""
+    if not m.get("fastest") or fastest_errors(m):
+        return {}
+    files = mac_candidates(d, m)
+    return {(r, "gpu" if r == "litert-lm" else ""): f for r, x in m["fastest"].items()
+            if (f := files.get(x["ref"])) and f["runtime"] == r and x["sha256"] in (f["sha256"], f.get("earlier", {}).get("sha256"))}
+
+
+def mac_waits(f: dict) -> bool:
+    """A CPU check cannot decide whether to promote a file made for a GPU."""
+    return "gpu" not in f["answers"] if made_for_gpu(f) else not_asked([f])
+
+
+def days_since(day: str, today: str) -> int:
+    return (datetime.date.fromisoformat(today) - datetime.date.fromisoformat(day)).days
+
+
+def awaiting_time(d, m):
+    starts = m.get("lighter_since", {})
+    return starts and any(starts.get(f["sha256"]) for f in week_files(d, m, "mac")[1].values())
+
+
+def mac_difference(m, runtime, key, files, numbers, candidates):
+    """Explain a page front that could not enter the weekly comparison."""
+    plan = week_plan(m, "mac")
+    if "mac" in plan.get("files", {}) or "mac" in plan.get("set", {}):
+        return "a person chose the weekly files or set"
+    if key not in files:
+        return "outside the tracked files or a different content"
+    if key not in candidates:
+        f = files[key]
+        if f["sha256"] in broken_contents(m) or not passed(f):
+            return "unusable answers"
+        if OLD_GPU_FORM in f["file"] or runtime == "mlx-swift" and not model_files.mlx_runs(f.get("model_type")):
+            return "the pinned runtime cannot load it"
+        return "over the weekly size limit"
+    return "no number on the Mac whose numbers choose the files"
+
+
+def mac_export(m, runtime, repo, file):
+    """Does the public repository name this base, or have we checked its weights by hand?"""
+    base = m["base"]
+    if repo == model_files.MADE_REPO:
+        return runtime == "llama.cpp" and model_files.made_file(file, base)
+    if runtime == "mlx-swift" and model_files.made_mlx(repo, base):
+        return True
+    return (model_files.own_name(runtime, repo, base) or repo in m.get("same_weights", {})
+            or runtime == "llama.cpp" and model_files.same_model(repo, base, r"-qat(-mobile)?-gguf$")
+            or runtime == "litert-lm" and repo in m.get("litert_repos", []))
+
+
+def mac_fronts(d, m, times, columns, known, said):
+    """Add the page's files before matching any of their times, including times on other tasks."""
+    rejected = {}
+    for r, task, front, _ in columns:
+        if any(times.matches(front, f) for f in mac_contents(m).values() if f["runtime"] == r):
+            continue
+        title = f"{m['name']} {RUNTIME_NAMES[r]}: {times.name(front)}"
+        try:
+            f = times.public_front(d, m, front, known)
+            same = next(((other, i) for other in d["models"] for i, x in enumerate(other["files"]) if ref_of(x) == ref_of(f)), None)
+            listed = same and same[0]["files"][same[1]]
+            if same and (same[0] is not m or not listed.get("mac_front") or listed["runtime"] != r):
+                raise ValueError("another content is listed under this name")
+            if same and (f["sha256"] in listed.get("was", []) or times.outdated(f, listed, columns)):
+                raise ValueError("an earlier content of this name")
+        except ValueError as exc:
+            rejected[title] = str(exc)
+            continue
+        if same:
+            m["files"][same[1]] = f = renewed_content(listed, f)
+            said.append(f"{title} has a new content at {f['revision'][:12]}" + (
+                f": it waits for its answers, and the week can still run {f['earlier']['revision'][:12]}" if "earlier" in f else ""))
+            continue
+        m["files"].append(f)
+        said.append(f"{title} added from the Mac GPU column for {task}")
+    return rejected
+
+
+def fastest(d: dict, today=None, *, notices=None, waiting=None, known=None) -> list[str]:
+    """Save gains and first weeks. Notices explain the differences from the page even on a second start."""
+    import mac_times as times
+
+    today = today or datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    said = []
+    if known is None:
+        known = json.loads(model_files.BITS_FILE.read_text())
+
+    def save(m, r, ref, sha, previous, step):
+        m.setdefault("fastest", {})[r] = dict(ref=ref, sha256=sha, previous=previous,
+                                             **{k: round(v, 6) if isinstance(v, float) else v for k, v in step.items()})
+
+    for m in week_order(d, "mac"):
+        columns = list(times.columns(m))
+        notes = mac_fronts(d, m, times, columns, known, said)
+        files = mac_contents(m)
+        numbers = times.numbers(columns, files)
+        for f in [f for f in m["files"] if "earlier" in f]:
+            ref, r, earlier, saved = ref_of(f), f["runtime"], f["earlier"], m.get("fastest", {}).get(f["runtime"], {})
+            title = f"{m['name']} {RUNTIME_NAMES[r]}: {ref} at {f['revision'][:12]}"
+            name = next((k for k, x in files.items() if x is f), ref)
+            if files[ref] is not f and not gave_no_time(f):
+                if earlier.pop("ran_until", None):
+                    said.append(f"{title} has unusable answers: back to the earlier content")
+            elif not mac_waits(f) and passed(f) and f["sha256"] not in broken_records() \
+                    and any(times.matches(line, f) for line in numbers.get(name, {}).values()):
+                if name != ref:     # a time from outside the week, after the place was given back
+                    numbers[ref] = numbers.pop(name)
+                    files[ref] = files.pop(name)
+                if (saved.get("ref"), saved.get("sha256")) == (ref, earlier["sha256"]):
+                    step = times.step(numbers, ref, None)
+                    save(m, r, ref, f["sha256"], ref, dict(step, previous_seconds=saved["seconds"] if saved["task"] == step["task"] else None))
+                del f["earlier"]
+                said.append(f"{title} passed its answers and has a time: it takes the place of the earlier content")
+            elif gave_no_time(f):
+                notes[title] = ("it is too short for both tasks" if never_timed(f) else
+                                f"it got no time in {NO_SPEED_DAYS} days") + ", and the week runs the earlier content"
+            elif "ran_until" in earlier and days_since(earlier["ran_until"], today) >= NO_SPEED_DAYS:
+                earlier["ran_until"] = None     # this content's clock never starts again
+                files = mac_contents(m)
+                numbers = times.numbers(columns, files)
+                said.append(f"{title} got no time in {NO_SPEED_DAYS} days: the week runs the earlier content again")
+            else:
+                if "ran_until" not in earlier:      # the lists change on this day, though no number does
+                    earlier["ran_until"] = today
+                    said.append(f"{title} passed its answers, and the week runs it from now on")
+                notes[title] = "it has no number yet, and the one of the earlier content stands for it"
+        candidates = mac_candidates(d, m, unchecked=True)
+        current = {r: ref_of(f) for (r, _), f in week_files(d, m, "mac")[1].items()}
+        starts = m.get("lighter_since", {})
+        for sha in {f["sha256"] for f in m["files"] if never_timed(f)} & starts.keys():
+            del starts[sha]
+        if not starts:
+            m.pop("lighter_since", None)
+        measured = {files[k]["sha256"] for k in numbers}
+        for sha, day in starts.items():
+            if day and (sha in measured or days_since(day, today) >= NO_SPEED_DAYS):
+                starts[sha] = None  # never restart this content's clock
+        pending = {k for k, f in files.items() if f.get("mac_front") and mac_waits(f)}
+        for r in model_files.RUNTIMES:
+            if r != "litert-lm" and "litert-lm" not in current:
+                break
+            title, before, here = f"{m['name']} {RUNTIME_NAMES[r]}: ", current.get(r), {}
+            timed = {k for k in numbers.keys() & candidates.keys() if files[k]["runtime"] == r}
+            may = {k for k in timed if not mac_waits(files[k])}
+            after = before
+            if before not in numbers:
+                pending |= timed - may
+                for ref in sorted(timed) if before and not never_timed(files[before]) else ():
+                    a, b = times.bits(files[before], known), times.bits(files[ref], known)
+                    if a and b and a < b and m.get("lighter_since", {}).get(files[before]["sha256"], today):
+                        here[ref] = f"{before} reads fewer bits ({a:.2f} vs {b:.2f}) and runs next week for its first number"
+                after = times.shortest(numbers, may - here.keys()) or before
+            after = times.week_after(after, numbers, may)
+            if after != before:
+                here = {}       # today's file has lost its place: it does not run next week
+            elif here:
+                m.setdefault("lighter_since", {}).setdefault(files[before]["sha256"], today)
+            if after != before:
+                pair = times.step(numbers, after, before)
+                save(m, r, after, files[after]["sha256"], before, pair)
+                said.append(f"{title}{before or 'no file'} -> {after} ({times.words(pair)})")
+                current[r] = after
+            for ref in sorted(timed - here.keys() - {after}):
+                step = times.step(numbers, ref, after)
+                shorter = after not in numbers or step["previous_seconds"] and times.table.takes_over(step["seconds"], step["previous_seconds"])
+                if ref not in may and shorter:
+                    pending.add(ref)
+                    here[ref] = f"waiting for {'GPU ' if made_for_gpu(files[ref]) else ''}answer check ({times.words(step)})"
+                elif not step["previous_seconds"]:
+                    here[ref] = f"no common task with {after}"
+                elif shorter:
+                    here[ref] = f"no number on {times.common(numbers, after)}, and another file is shorter on {step['task']}"
+                else:
+                    here[ref] = f"gain below 5% against {after} ({times.words(step)})"
+            notes.update({title + ref: why for ref, why in here.items()})
+        if waiting is not None:
+            waiting.extend((m, files[k]) for k in sorted(pending))
+        if notices is None:
+            continue
+        if not current:
+            notices.append(f"{m['name']} — {week_files(d, m, 'mac')[3]}")
+            continue
+        for r, task, front, _ in columns:
+            if r in current and times.matches(front, files[current[r]]):
+                continue
+            ref = next((k for k, f in files.items() if f["runtime"] == r and times.matches(front, f)), times.name(front))
+            key = f"{m['name']} {RUNTIME_NAMES[r]}: {ref}"
+            if key not in notes:
+                notes[key] = ("waiting for answer check" if ref in pending else "short chat does not choose the weekly file"
+                              if task == WEEK_SHORT else mac_difference(m, r, ref, files, numbers, candidates))
+        for r, line, new, old, mac, task, why in times.held(columns, files, current):
+            ref = next((k for k, f in files.items() if f["runtime"] == r and times.matches(line, f)), times.name(line))
+            key = f"{m['name']} {RUNTIME_NAMES[r]}: {ref}"
+            why = "waiting for its count of right answers" if "not counted yet" in why else why
+            why += f" ({new:.3f} s vs {old:.3f} s, {mac}, {task})"
+            notes[key] = f"{notes[key]}; {why}" if key in notes else why
+        notices.extend(f"{title} — {reason}" for title, reason in notes.items())
+    return said
+
+
 def week_files(d: dict, m: dict, where: str) -> tuple[str | None, dict[tuple[str, str], dict], dict[str, str], str | None]:
     """(set or None, {(runtime, backend): file}, {runtime: why it has none}, why the model gives no job or None)."""
+    if where == "mac":
+        m = dict(m, files=[mac_content(f) for f in m["files"]])
+    full, m = m, shared_files(m)
     plan, runtimes = week_plan(m, where), WEEK[where][1]
     if plan.get("skip"):
         return None, {}, {}, plan["skip"]
@@ -1882,10 +2199,13 @@ def week_files(d: dict, m: dict, where: str) -> tuple[str | None, dict[tuple[str
         sets = (wanted,) if wanted else WEEK_SETS
         tries = [(s, arms(s)) for s in sets]
         tries = [(s, a) for s, a in tries if any(r == "litert-lm" for r, _ in a)]
+        saved = mac_choices(d, full) if where == "mac" else {}
+        if ("litert-lm", "gpu") in saved:
+            tries.append((None, {}))  # a measured file outside all shared sets can start a job
         if not tries:
             no_gpu = next((why for s in sets if pick(m, s, "litert-lm", "cpu", where) and (why := no_gpu_row(m, s, where))), "")
             return None, {}, {}, f"LiteRT-LM on the GPU: {no_gpu}" if no_gpu else no_week_file(m, sets, limit)
-        fits = [(s, a) for s, a in tries if max(f["bytes"] for f in a.values()) <= limit]
+        fits = [(s, a) for s, a in tries if not a or max(f["bytes"] for f in a.values()) <= limit]
         if not fits:
             small = min(max(f["bytes"] for f in a.values()) for _, a in tries)
             alone = [f["bytes"] for f in m["files"] if f["runtime"] == "litert-lm" and passed(f) and f["sha256"] not in broken_contents(m)
@@ -1894,6 +2214,15 @@ def week_files(d: dict, m: dict, where: str) -> tuple[str | None, dict[tuple[str
                 f"; its LiteRT-LM file of {min(alone) / 1e9:.1f} GB passed the answer check, but is at the bits of no set this run compares"
                 if alone else ""))
         chosen_set, got = max(fits, key=lambda x: len({r for r, _ in x[1]}))  # the most runtimes; the first of equals
+        if where == "mac" and not wanted and ("litert-lm", "gpu") in got and never_timed(got["litert-lm", "gpu"]):
+            longer = dict(m, files=[f for f in m["files"] if not never_timed(f)])
+            others = (pick(longer, s, "litert-lm", "gpu", where) for s in WEEK_SETS if not no_gpu_row(m, s, where))
+            if other := next((f for f in others if f and f["bytes"] <= limit), None):
+                saved = {("litert-lm", "gpu"): other, **saved}
+        if saved:
+            got.update(saved)
+            widths = {f["set"] for f in got.values()}
+            chosen_set = widths.pop() if len(widths) == 1 else None
     if got and max(f["bytes"] for f in got.values()) > limit:
         big = max(f["bytes"] for f in got.values())
         return None, {}, {}, f"its files are {big / 1e9:.1f} GB; this run takes files of up to {limit / 1e9:.1f} GB"
@@ -1905,6 +2234,7 @@ def week_files(d: dict, m: dict, where: str) -> tuple[str | None, dict[tuple[str
             unknown = [f for f in other or listed if not runs(f)]
             missing[r] = (f"the pinned MLX has no code for {unknown[0].get('model_type')} which is the type of {unknown[0]['repo']}"
                           if unknown and len(unknown) == len(other or listed) else
+                          "no measured file and no shared set" if where == "mac" and chosen_set is None and not named else
                           "needs more memory than an app gets on this phone" if other and where == "ios" else
                           "its file is over the size this run takes" if other else
                           "the answer check of its file with the same bits has not run yet" if not_asked(listed) else
@@ -1996,7 +2326,7 @@ def phones_ran(d: dict, m: dict) -> list[dict]:
     and those the model follows."""
     if m.get("retired"):
         return []
-    run = newer_files.in_turns(m, usable_in(m))[0]
+    run = phone_files(m)[0]
     rows = platform_rows({**d, "models": [m]}, "android") if d.get("devices") else ([], [])
     followed = {row_ref(line) for line in rows[0]}
     ran = [*week_ran(d, m), *(f for f in rows[1] if f["runtime"] in model_files.RUNTIMES), *(f for f in run["files"] if ref_of(f) in followed)]
@@ -2012,7 +2342,7 @@ def night_pairs(d: dict, m: dict) -> set[str]:
     except ValueError:      # `write` stops at the same error and says it
         lines = []
     lines += platform_rows({**d, "models": [m]}, "android", False)[0]
-    files, older = {row_ref(line) for line in lines}, newer_files.in_turns(m, usable_in(m))[1]
+    files, older = {row_ref(line) for line in lines}, phone_files(m)[1]
     return {ref for ref, old in older.items() if ref_of(newer_files.aside(old, ref)) in files}
 
 
@@ -2064,15 +2394,17 @@ def second_job(d: dict, m: dict, label: str) -> dict | None:
 def week(where: str, d: dict | None = None) -> dict:
     """The weekly run of one kind of device ("android", "ios": cloud phones; "mac"), read from the list:
     {"jobs": [...], "not_yet": [{"model", "name", "reason"}]}. A job is one model, and the jobs stand in the list's
-    order: a limit on the run cuts from the end. Each has model, name, set, label, compare (False: a runtime has no
-    file with the same bits, so its rows are followed from release to release and not ranked between runtimes), rows (lines
+    order: a limit on the run cuts from the end. Each has model, name, set, label, compare (False: a Mac job has only one runtime
+    or a phone job lacks a runtime or a common set, so its rows are followed from release to release only), rows (lines
     of a cells file), files ({runtime, repo, file, revision, sha256, bytes}), missing ({runtime: why}), for the cloud Android
     phones second (its second job, second_job()), and `newer`: [{new, old, room}] of the files that stand beside the one they are
     about to replace; without room the older one has no row."""
     d = d or load()
     jobs, not_yet = [], []
     for m in week_order(d, where):
-        run, older = newer_files.in_turns(m, usable_in(m)) if where == "android" else (m, {})
+        if where != "mac":
+            m = shared_files(m)
+        run, older = phone_files(m) if where == "android" else (m, {})
         s, arms, missing, why = week_files(d, run, where)
         if why:
             not_yet.append({"model": m["id"], "name": shown(m), "reason": why, "placed": "order" in week_plan(m, where)})
@@ -2085,7 +2417,8 @@ def week(where: str, d: dict | None = None) -> dict:
             missing = {**missing, **{r: why for (r, _), f in arms.items() for why in too_short(f, WEEK_FORCED)}}
             arms = {arm: f for arm, f in arms.items() if arm[0] not in missing}
         label = m["id"].removeprefix("nvidia-").removesuffix("-it")[:WEEK_LABEL].rstrip("-.")
-        note = week_plan(m, where).get("note") if s is None else None
+        plan = week_plan(m, where)
+        note = plan.get("note") if s is None and (where != "mac" or where in plan.get("files", {})) else None
         if made := next((f for (r, _), f in arms.items() if r == "executorch"), None):
             note = ('ExecuTorch, only with "executorch": true in the settings: made for this bench from the model\'s own weights, '
                     f"https://huggingface.co/{made['repo']}")
@@ -2096,9 +2429,12 @@ def week(where: str, d: dict | None = None) -> dict:
         older = {ref: newer_files.aside(old, ref) for ref, old in older.items() if any(ref_of(f) == ref for f in arms.values())}
         room = not older or fits_together(d, rows(older), [*arms.values(), *older.values()])
         newer = [{"new": ref, "old": old, "room": room} for ref, old in older.items()]
-        jobs.append({"model": m["id"], "name": shown(m), "set": s, "label": label, "compare": s is not None and not missing,
+        # A folder run by both MLX packages is fetched once, under the Swift catalog id.
+        files = [f for (r, _), f in arms.items() if r != "mlx-lm" or f["repo"] != arms.get(("mlx-swift", ""), {}).get("repo")]
+        compare = len(WEEK["mac"][1]) - len(missing) >= 2 if where == "mac" else s is not None and not missing
+        jobs.append({"model": m["id"], "name": shown(m), "set": s, "label": label, "compare": compare,
                      "note": note, "rows": rows(older if room else {}), "missing": missing, **({"newer": newer} if newer else {}),
-                     "files": named([*arms.values(), *(older.values() if room else ())]),
+                     "files": named([*files, *(older.values() if room else ())]),
                      "second": second_job(d, m, label) if where == "android" else None})
     if again := twice(x["label"] for j in jobs for x in (j, j["second"]) if x):
         raise ValueError(f"week: two jobs with the label {', '.join(again)}")
@@ -2183,7 +2519,7 @@ def week_file_table(d: dict, where: str, fetch: bool = False) -> str:
                 "bytes", "sha256", "revision", "repo", "file", "tokenizer", "how", "made_from")}}
             continue
         if f["runtime"] != "mlx-swift":
-            names = shards(next(x for m in d["models"] for x in [*m["files"], *(p["old"] for p in m.get("beside", []))]
+            names = shards(next(x for m in d["models"] for x in [*shared_files(m)["files"], *(p["old"] for p in m.get("beside", []))]
                                 if x["sha256"] == f["sha256"] and x["runtime"] == f["runtime"]))
             if len(names) > 1:
                 raise ValueError(f"week {where}: {f['repo']}/{f['file']} is in {len(names)} parts: only a whole file is sent to a phone")
@@ -2209,7 +2545,7 @@ def generated(d: dict, known: dict | None = None, fetch: bool = False) -> dict[P
     out.update(k_rungs(d))
     out.update(long_inputs.lists(d, sys.modules[__name__]))
     from cloud_week import mac_list   # it reads this module
-    out[ROOT / "matrices" / mac_list.CELLS.name] = mac_list.text(d)
+    out[ROOT / "matrices" / mac_list.CELLS.name] = mac_list.text(d, known)
     return {path: with_reasons(d, text) if path.suffix == ".cells" else text for path, text in out.items()}
 
 
@@ -2433,7 +2769,7 @@ def phone_week_with_sizes(d: dict, rows: list[str]) -> str:
     """PHONE_WEEK with the size of every file the Android table runs: the job's self-test plays the phones' weeks with it."""
     text = PHONE_WEEK.read_text(encoding="utf-8")
     known = json.loads(text)["sizes"]
-    sizes = {ref_of(f): f["bytes"] for m in d["models"] for f in m["files"]}
+    sizes = {ref_of(f): f["bytes"] for m in d["models"] for f in shared_files(m)["files"]}
     sizes.update({x["ref"]: x["bytes"] for m in d["models"] for x in m.get("follow", []) if x.get("bytes")})
     new = {}
     for line in rows:
@@ -2508,16 +2844,16 @@ def with_beside(outputs: dict[Path, str]) -> tuple[dict[Path, str], list[str]]:
     return out, left
 
 
-def write(d: dict, known: dict | None = None, before_write=None) -> None:
+def write(d: dict, known: dict | None = None, before_write=None, *, fetch=True) -> None:
     """Prepare all generated files and check for collisions before saving the list."""
     d["models"].sort(key=lambda m: (m["params_b"] or 0, m["base"].lower()))
     bits = known or json.loads(model_files.BITS_FILE.read_text())
     for m in d["models"]:
-        m["sets"] = model_files.sets_of(m["files"], bits)  # the reasons too, in today's words
+        m["sets"] = model_files.sets_of(shared_files(m)["files"], bits)  # the reasons too, in today's words
         m.pop("shown", None)
         if words := text_only(m):
             m["shown"] = words
-    outputs = generated(d, known, True)
+    outputs = generated(d, known, fetch)
     paths = rung_paths(outputs)
     for path in paths:
         if (path.exists() or path.is_symlink()) and not marked_rung(path):
@@ -2636,7 +2972,7 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
         errors += [f"{where}: skip {k} has no reason" for k, v in m["skip"].items() if not v]
         errors += [f"{where}: sets_out {s} {k}: name a set, a platform and the reason" for s, on in m.get("sets_out", {}).items() for k, v in on.items()
                    if s not in model_files.SETS or k not in {x["platform"] for x in d["devices"].values()} or not (isinstance(v, str) and v.strip())]
-        errors += [f"{where}: {e}" for e in choose_errors(m) + by_processor_errors(m)]
+        errors += [f"{where}: {e}" for e in choose_errors(m) + by_processor_errors(m) + fastest_errors(m)]
         if "rows_in_sets" in m and not (m.get("rows_in") and m["rows_in_sets"] and set(m["rows_in_sets"]) <= set(model_files.SETS)):
             errors.append(f"{where}: rows_in_sets names sets of the table in rows_in")
         if "not_made" in m and not (isinstance(m["not_made"], str) and m["not_made"].strip()):
@@ -2677,7 +3013,7 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
         errors += [f"{where}: {e}" for e in newer_files.errors(m, known)]
         errors += first_errors(m)
         errors += [f"{where}: follows {r} twice" for r in twice(x.get("ref") for x in m.get("follow", []))]
-        agreed = model_files.agreed(m["files"], known)
+        agreed = model_files.agreed(shared_files(m)["files"], known)
         in_set = {ref_of(f): s for s, slots in agreed.items() for v in slots.values() for f in v}
         for f in m["files"]:
             r = ref_of(f)
@@ -2699,10 +3035,18 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
                 errors.append(f"{where}: {r}: its type of model was never read, or is not that of models/file-bits.json")
             if known[f["sha256"]]["format"] != model_files.FORMATS[f["runtime"]]:
                 errors.append(f"{where}: {r}: a {f['runtime']} file whose bits are of a {known[f['sha256']]['format']} file")
+            if f.get("mac_front"):
+                in_set[r] = model_files.set_of(known[f["sha256"]])
             if f["set"] != in_set.get(r):
                 errors.append(f"{where}: {r}: listed in set {f['set']}, its bits say {in_set.get(r)}")
             if not re.fullmatch(r"[0-9a-f]{40}", f["revision"]) or f["bytes"] <= 0 or f["shards"] < 1:
                 errors.append(f"{where}: {r}: needs a 40-digit revision, bytes and shards")
+            if e := f.get("earlier"):
+                if ((ref_of(e), e["runtime"]) != (r, f["runtime"]) or e["sha256"] == f["sha256"] or "earlier" in e or e["sha256"] not in known
+                        or not re.fullmatch(r"[0-9a-f]{40}", e["revision"]) or e["bytes"] <= 0 or not (f.get("mac_front") or made_for_gpu(f))):
+                    errors.append(f"{where}: {r}: earlier is the content before this one, of a file that the Mac's GPU alone runs, with its revision and bits")
+                if e.get("answers", {}) != stored_answers(e):
+                    errors.append(f"{where}: {r}: the answers of its earlier content are not what results/answer-check holds: run write")
             if f.get("answers", {}) != stored_answers(f):
                 errors.append(f"{where}: {r}: its answers are not what results/answer-check holds: run write")
             if f["runtime"] in model_files.EXTRA_RUNTIMES and not extra_ready(m, f):
@@ -2716,6 +3060,8 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
                 errors.append(f"{where}: {r}: expected a Core AI bundle folder")
             others = [x["base"] for x in d["models"] if x is not m and model_files.own_name(f["runtime"], f["repo"], x["base"])]
             named = f.get("by_hand") or model_files.own_name(f["runtime"], f["repo"], m["base"])
+            if f.get("mac_front"):
+                named = mac_export(m, f["runtime"], f["repo"], f["file"])
             if f["repo"] == model_files.MADE_REPO:  # made for this bench: the folder carries the model's name
                 if not (f["runtime"] == "llama.cpp" and model_files.made_file(f["file"], m["base"])):
                     errors.append(f"{where}: {r}: a file of {model_files.MADE_REPO} must be a GGUF in the folder "
@@ -2875,18 +3221,18 @@ def read_answers(d: dict) -> None:
     """Each file's answers as the stored records give them."""
     for m in d["models"]:
         for f in m["files"]:
-            f["answers"] = stored_answers(f)
+            read_answer(f)
         for p in m.get("beside", []):
             p["old"]["answers"] = stored_answers(p["old"])
         prune_extras(m)
 
 
-def store(d: dict, known: dict | None, before_write=None) -> list[str]:
+def store(d: dict, known: dict | None, before_write=None, *, fetch=True) -> list[str]:
     """Write the list and all that is made from it. What is wrong with it, and then nothing is written."""
     if errors := validate(d, known):
         return errors
     try:
-        write(d, known, before_write)
+        write(d, known, before_write, fetch=fetch)
     except ValueError as e:
         return [str(e)]
     return []
@@ -2913,6 +3259,10 @@ def main() -> int:
     p = sub.add_parser("intake", help="propose: what the Hub would add to or change in the list; writes nothing")
     p.add_argument("--dry-run", action="store_true", help="list the bases only, without reading them")
     p.add_argument("--out", type=Path, help="the proposal as JSON, outside the repository (default: stdout)")
+    words = ("update the Mac week from the sum by which the page chooses its front file: the whole task plus the wait for the first token, "
+             "so that wait counts twice")
+    p = sub.add_parser("fastest", help=words, description=words)
+    p.add_argument("--dry-run", action="store_true", help="show the file changes without writing")
     p = sub.add_parser("newer", help="files of the weekly run that have a newer one on the Hub: write both into the next list")
     p.add_argument("--dry-run", action="store_true", help="say what would change, with the rows, and write nothing")
     p.add_argument("--raw", type=Path, default=ROOT / "results" / "raw", help="the folder of the stored runs (default: results/raw)")
@@ -3014,8 +3364,15 @@ def main() -> int:
                 print(f"{path}: {r['ref']} with content {r['sha256'][:12]}: not a listed file, or not under "
                       f"results/answer-check", file=sys.stderr)
                 return 2
+    if a.cmd == "fastest":
+        before, notices = copy.deepcopy(d), []
     read_answers(d)
-    if errors := store(d, known):
+    if a.cmd == "fastest":
+        changes = fastest(d, today, notices=notices)
+        print("\n".join(changes + notices) or "no faster file")
+        if a.dry_run or before == d:
+            return 0
+    if errors := store(d, known, fetch=a.cmd != "fastest"):
         print("\n".join(["nothing written:", *errors]), file=sys.stderr)
         return 1
     return 0 if well else 1

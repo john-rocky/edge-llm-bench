@@ -5,7 +5,7 @@ This page is for people who keep the list. To see the models that your computer 
 
 `models/tracked-models.json` is the one list of the models this bench follows: why each is there, its file for
 each runtime, how many bits each weight group of that file is stored at, whether the file answers, and which device
-cannot hold it. Tables that measure these models are generated from it. No speed is stored in it.
+cannot hold it. Tables that measure these models are generated from it. The measurements live in `results/`. The list keeps the times that explain a file choice.
 
 ```bash
 python3 scripts/model_list.py check                                   # also in CI
@@ -91,6 +91,7 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | `rows_in` | the hand-written table that already holds this model's same-bits rows; none are generated |
 | `rows_in_sets` | the sets that table covers (optional; all of them when absent). The other sets get generated rows |
 | `by_processor` | what `./bench track` found out when the model came in and a runtime had more than one file for a set (`set`, `runtime`), for the CPU or the GPU (`on`): the file whose rows run there (`ref`) and the reason (`why`). On a GPU it is LiteRT-LM's file with `gpu` in its name beside the plain one, also when it has other bits; `bits` says so then, the lists repeat it above the rows, and the other runtimes set their file of those bits against it where they have one. On a CPU it is the faster one by the times of the answer check, with the `machine` and the `speeds` of all of them in tokens a second, one number for each of two rounds, fewer where the comparison ended early. Each round asks every file anew, the second one the other way round, and counts only on a quiet machine (as for `./bench compare` on Linux). A difference counts from 20 % on, in both rounds. Where the machine stayed busy or the rounds do not agree, the first file stays and `why` begins with `not compared:`; the next `./bench track` on Linux (x86-64) looks again, with or without the model's name. The records of the rounds are not kept, and a file's answers in the list never come from them. These speeds only tell two files apart, and no page shows them |
+| `fastest` | the Mac week's measured choices, keyed by runtime. Each names the file (`ref`, `sha256`), its `task` and `seconds` (the page's sum, in which the wait for the first token counts twice), the file before it (`previous`) and `previous_seconds` (null when absent), the Mac that ran both (`device`, Apple's name of it, as Mac16,9), and `runs`, the shared campaign or the new file's campaign followed by the previous file's. The choice holds for a new content under the file's name once its answers have passed; any other change of content ends it. Only the Mac week reads it |
 | `choose` | files a person named for one platform (`on`) and one `set`, each with its reason (`why`), printed in the table; at most one per runtime. The rows of LiteRT-LM on a CPU keep the usual order, and so does every row whose named file has not passed the answer check. `export` does not read this field |
 
 ## When a row is written
@@ -145,13 +146,56 @@ extra files of a phone in place of the whole table; `write` and `check` say when
 | cloud iPhones | `matrices/ddp-iphone-weekly-v1.cells`, `matrices/ddp-iphone-weekly-v1.files.json` |
 | a Mac | `matrices/mac-weekly-v1.cells` (`scripts/cloud_week/mac_list.py write`) |
 
-A model has a job when its licence is read and a LiteRT-LM file at the bits of one of the sets has usable answers. Until
-then the list ends with its name and the reason; a file that nobody has asked yet is not one that failed. The job takes the set with the most runtimes, and of those the one with the fewest bits. A runtime
-without a file at the same bits has an excluded row with the reason, and the job's rows are then followed from release to
-release but not ranked between runtimes.
+The weekly run needs a licence that allows measurement and a LiteRT-LM file with usable answers.
+The starting choice is the set with the most runtimes and then the fewest bits. A runtime without a file has
+an excluded row with the reason. On phones such a job follows changes from release to release without a ranking.
 
-**Order.** A model without `week` stands behind the models that have it, the newest first, and a limit of money or time drops
-from the end. `week` of a model is one of:
+**The Mac's files.** `python3 scripts/model_list.py fastest --dry-run` explains proposed changes and
+differences from the page. It names each faster file that waits, and for what: its answers (of a file made for a GPU, on the GPU)
+or its count of right answers. Omit `--dry-run` to save the choices and regenerate the list. Both `write` and
+`check` use the saved choices. A Mac entry in `choose` gives the starting file. Only `week.files` and
+`week.set` fix the choice for the week.
+
+The daily search first runs the equivalent of `python3 scripts/newest_files.py bits`. It reads missing
+bits of Mac GPU fronts once per content from the Hub, checks the size and checksum from the same
+listing and saves them in `models/file-bits.json`. Then `fastest` works offline. A new front needs a
+public revision, checksum, size and recorded bits for the same model, with no known licence conflict.
+Mac-only files (`mac_front`) stay out of phone lists and read their answers directly from the records by content.
+A new content under the name of such a file, or of a file made for a GPU, takes the entry. The checked content before it stays in the entry
+as `earlier`, with its revision, answers and number, and the week runs it by that revision until the answers of the new one have passed.
+From then on (`ran_until` is that day) the week runs the new one, also without a time, for it is what everybody gets under that name.
+The number of the earlier one stands for it until it has its own, and then `earlier` goes. Without a number after 14 days, because it fails
+in the week or does not run, it leaves the week and the earlier one runs again (`ran_until` is null then). A LiteRT-LM content that is
+too short for both tasks never gets the place. If the name changes once more before that, `earlier` stays the one with the number.
+`was` lists the checksums that a Mac-only entry had, so that an old number brings none of them back.
+A timed LiteRT-LM file with usable answers can start a job even outside the shared sets.
+
+The page's front row and the week go by [one rule](../methodology/fairness-rules.md#3-quantization-is-explicit--) and the same sum,
+`front_seconds`: the time of the whole task plus the wait for the first token. That wait already holds the prompt, so it counts twice, on purpose. The sum is not a time that was measured.
+It takes the longest recorded prompt and the longest recorded reply for all files, and omits a clock that one of them lacks.
+Each file has one time on a task: its newest number that may stand on the page, on the Mac that this bench is built on
+(`CHOOSES` in `scripts/mac_times.py`). Another Mac is read only where that one has no number of the runtime and model at all: the one
+that timed most of its files, then the one with the newest number.
+Today's file stays until the time of another one is 5% shorter, and then the shortest takes its place. `long-context-1024-gen256`
+decides where today's file has a number on it, else `native-benchmark-1024x256`. A file without a number on that text can take the place
+on the native benchmark, where no file is 5% shorter than it. Without a time of today's file the shortest one leads. Short chat follows
+that choice. Without a new number, content or answer a second start changes nothing.
+Files of equal bits that a week has run retain their order across weeks. Only unlike files
+need the same weekly set of runs. A lone runtime is followed from release to release.
+
+An untimed file that reads fewer bits per weight in a reply step (body and output, including scales)
+gets priority before the weekly limits. `lighter_since` stores its first day by checksum. A time or
+14 days ends that priority permanently for those bytes, recorded as null. A missing summary,
+another lighter file or a change of measured choice never restarts the clock. A LiteRT-LM file whose fixed length is too
+short for both tasks can never have a time. It gets no such days and gives its place to a file that runs them.
+
+A change requires usable answers and the page's checks for lighter files. The daily search queues
+each content once within the three checks per start. A GPU file needs `--backend gpu` and MLX
+uses `mlx-lm`. The next update reads the verdict and compares again.
+
+**Order.** The models with a number (`order` in `week`) come first, by that number, then the others, the newest first, and a limit of
+money or time drops from the end. On a Mac a model goes before all of these while a lighter file of it waits for its first time
+(`lighter_since`). `week` of a model is one of:
 
 - a number: its place;
 - `{"skip": "why"}`: it is not in the weekly run;
@@ -163,7 +207,7 @@ from the end. `week` of a model is one of:
 - `"first": 2` beside `only` with `android` alone: a week takes the model as if its place were 2, before the one that has it, and
   leaves it out that late. Its rows stay at the place of `order`, and the head of the list names the models taken first. Older versions of the program
   ignore that line and take the first five models of the file. Those five stay the same.
-- `{"order": 3, "files": {"android": [REF, REF]}, "note": "how their bits differ"}`: files that are no set, never ranked;
+- `{"order": 3, "files": {"android": [REF, REF]}, "note": "how their bits differ"}`: files outside a shared set, unranked on phones;
 - `{"order": 4, "also": {"android": [FILE]}}`: an ExecuTorch file that only the cloud phones run, and only with `"executorch": true` in the
   settings of `./bench cloud-week`: one row on the CPU beside the job's others, in the list behind the word `#executorch:`. It must have the bits of its set and answers that passed. A job whose set has other bits leaves it out. `week` names it in
   full: repository, revision, sha256 and size of the file and of its tokenizer, the recipe, and the page that says how it was made.

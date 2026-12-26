@@ -3,7 +3,6 @@
 They come from the record and from the lists of this repository (environment.lock.json, android/ddp/devices.json,
 models/tracked-models.json, models/file-bits.json); a name no list knows is shown as the record has it.
 """
-import functools
 import json
 import os
 import re

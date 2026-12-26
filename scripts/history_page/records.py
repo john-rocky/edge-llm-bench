@@ -164,7 +164,7 @@ def _take(folder, row, name):
 def add_from_summary(folder, left_out):
     """The runs whose records this clone keeps off the disk (left_out, bench_common.left_out_records) from the summary beside them:
     every number, and which sessions do not count. -> how many; None where the summary does not say which count."""
-    path, before = os.path.join(folder.results, "summary", "device-runs.csv"), len(folder.rows)
+    path = os.path.join(folder.results, "summary", "device-runs.csv")
     try:
         with open(path, encoding="utf-8", newline="") as fh:
             read = csv.DictReader(fh)
@@ -173,6 +173,12 @@ def add_from_summary(folder, left_out):
             rows = [row for row in read if left_out is None or row["source"] in left_out]
     except OSError:
         return None
+    return add_summary_rows(folder, rows)
+
+
+def add_summary_rows(folder, rows):
+    """Add a selection of device-runs.csv to a folder, as for a sparse checkout."""
+    before = len(folder.rows)
     for row in rows:
         name, row["campaign"] = (row[key].split("results/", 1)[-1] for key in ("source", "campaign"))
         row["campaign"] = row["campaign"].split("raw/", 1)[-1]

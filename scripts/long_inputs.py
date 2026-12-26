@@ -27,7 +27,6 @@ import re
 import sys
 from pathlib import Path
 
-import newer_files
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = (("qwen3.5-0.8b", "w8"), ("qwen3-1.7b", "w4"))     # (id in models/tracked-models.json, its same-bits set)
@@ -89,8 +88,7 @@ def gpu_build(runtime: str, backend="gpu") -> tuple[str, bool]:
 def arms(m: dict, s: str, platform: str, ml) -> list[tuple[str, str, dict]]:
     """[(runtime, backend, file)] of a model on a platform, LiteRT-LM first; a file is None where none passed the answer
     check. A phone runs what its weekly table runs: while a newer file waits for its answers, the older one."""
-    if platform == "android":
-        m = newer_files.in_turns(m, ml.usable_in(m))[0]
+    m = ml.phone_files(m)[0] if platform == "android" else ml.shared_files(m)
     wanted = ([("litert-lm", "gpu"), ("llama.cpp", "gpu"), ("litert-lm", "cpu"), ("llama.cpp", "cpu")] if platform == "android"
               else [("litert-lm", "gpu"), ("llama.cpp", ""), ("mlx-swift", "")])
     return [(runtime, backend, ml.pick(m, s, runtime, backend if runtime == "litert-lm" else "gpu", platform))

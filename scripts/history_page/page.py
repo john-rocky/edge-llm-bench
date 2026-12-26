@@ -875,6 +875,14 @@ def short_of(data):
     return "\n".join(filter(None, out))
 
 
+def by_hand_words(data):
+    """Where a number of an older release can stand in front (render_leaderboard.leading): on the machines of this page without rounds."""
+    rows = [(key[1], row) for key, found in data["tables"].items() for row in found]
+    names = [device_words(data, device) for device in dict.fromkeys(device for device, _ in rows)
+             if not S.judge.measured_regularly(device) and not any(row.get("week") for other, row in rows if other == device)]
+    return f" Not measured regularly here: {listing(names)}. A faster number of an older release can stay in front there, with ※." if names else ""
+
+
 def word_entries(data):
     return (("Decode", "how fast the answer is written, in tokens per second. A token is about three quarters of a word. Higher is better."),
             ("Prompt speed", "how fast the question is read, in tokens per second. Higher is better."),
@@ -885,7 +893,9 @@ def word_entries(data):
                        "held in RAM, loading included). Android and Windows: what it held in RAM, loading included; on Android "
                        "part of the GPU's memory is missing. What a GPU held is a second number, never added to the first."),
             ("Bits", "how finely the model file stores each weight. Fewer bits: a smaller file, usually faster, less exact. Each model's entry names the file and its bits for each runtime. "
-                     "Open Other files below a table to see the other sizes."),
+                     "Open Other files below a table to see the other sizes."
+                     + (" On a Mac with a weekly comparison of its own the front row shows the file that the newest week ran, until another one is 5 % shorter and its answers have passed."
+                        if any(row.get("week") for rows in data["tables"].values() for row in rows) else "") + by_hand_words(data)),
             *answers_entries(data))
 
 
@@ -2447,7 +2457,7 @@ def run_details(data, row):
                        f", context of {int(line['context']):,} tokens" if line["context"] else ", context not recorded")
             parts.append(f'<p>Front file for {esc(rt)} is <code>{esc(name)}</code> ({esc(point["bits"]["text"])}){context if len(contexts) > 1 else ""}.</p>')
         for other, _, _, why in row.get("waiting", {}).get(rt, ()):
-            parts.append(f'<p>A faster file ({esc(S.file_title(other))}) waits. It is {esc(why)}.</p>')
+            parts.append(f'<p>A faster file ({esc(S.file_title(other))}) waits. It {"" if why.startswith(S.judge.RAN_ONLY) else "is "}{esc(why)}.</p>')
     parts.append(reasons_block(row))
     for other in row.get("fold", ()):
         parts.append(f'<div id="{other["id"]}">{esc(row_label(other))}{reasons_block(other)}</div>')

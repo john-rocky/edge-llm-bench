@@ -872,24 +872,28 @@ def _replaced(a):
 
 @functools.lru_cache(maxsize=None)
 def version_key(engine):
-    """Sortable form of a release name (v0.21.0, 0.33.0, b13368, b11469-snapdragon); None for any other build."""
-    engine = RELEASE_TAGS.get(engine, engine or "")
-    if of_swift_lm := _mlx_swift_lm(engine):
-        return tuple(of_swift_lm)
-    match = re.fullmatch(r"v?(\d+(?:\.\d+)+)", engine) or re.fullmatch(r"b(\d+)(?:-[a-z]+)?", engine)
-    return tuple(int(x) for x in match.group(1).split(".")) if match else None
+    """Sortable form of a release name (v0.21.0, 0.33.0, b13368, b11469-snapdragon, b11721-win-cuda-13.4-x64); None for any other build."""
+    numbers = _release_numbers(RELEASE_TAGS.get(engine, engine or ""))
+    return tuple(numbers) if numbers else None
 
 
 OLDER_RELEASE = .95     # of the sum of the best file of the newest release: the largest sum with which a number of an older release leads
+RAN_ONLY = "ran only with "     # begins the reason of a faster file that waits for a run with the release in front
 
 
-def leading(seconds, engines, name):
+def older_release(one, other):
+    """Is the first release older than the second? A name without a number of a release is older than any."""
+    return (version_key(one) or ()) < (version_key(other) or ())
+
+
+def leading(seconds, engines, name, regular=False):
     """The key of the number that leads for one runtime and one model: the smallest sum of times among those of the newest release ({key: engine};
-    names without a number of a release count as one). One of an older release leads only where its sum is at least 5 % smaller. name(key) decides a tie."""
+    names without a number of a release count as one). One of an older release leads only where its sum is at least 5 % smaller, and never on a machine
+    that is measured regularly: there it would hide that the new release is slower. name(key) decides a tie."""
     newest = max(version_key(e) or () for e in engines.values())
     now, older = (min((k for k, e in engines.items() if ((version_key(e) or ()) == newest) is new), key=lambda k: (seconds[k], name(k)), default=None)
                   for new in (True, False))
-    return now if older is None or seconds[older] > OLDER_RELEASE * seconds[now] else older
+    return now if regular or older is None or seconds[older] > OLDER_RELEASE * seconds[now] else older
 
 
 def newest_files(lines, identity, last):
@@ -900,6 +904,28 @@ def newest_files(lines, identity, last):
         if not public_files.test_file(shown["current"]["model_id"]):
             newest[identity(shown)] = line
     return list(newest.values())
+
+
+def front_seconds(points):
+    """The sum that chooses a runtime's file, for the page and for the Mac's week: the whole task (the prompt and the reply, each at its speed) plus
+    the wait for the first token. That wait already holds the prompt, so it counts twice, on purpose: a reader waits for it before any reply.
+    The sum is no time that anybody measured."""
+    # Use the same lengths and clocks for every file. Omit a missing part for all.
+    good = {k: p["a"] for k, p in points.items()}
+    prompt = max(a["prompt_tokens"] or 0 for a in good.values()) or 1
+    reply = max(a["gen_tokens"] or 0 for a in good.values()) or 1
+    read = all(a["prefill"] for a in good.values())
+    wait = all(a["ttft"] for a in good.values())
+    return {k: (prompt / a["prefill"] if read else 0) + reply / points[k]["decode_tps"] +
+               (a["ttft"] / 1000 if wait else 0) for k, a in good.items()}
+
+
+WEEK_KEEPS = .95    # a file takes the place of the week's file when its sum is this part of the other's, or less
+
+
+def takes_over(new, old):
+    """Is a file so much shorter that a week changes a runtime's file for it (mac_times.week_after)?"""
+    return new <= WEEK_KEEPS * old
 
 
 def front_file(plat, task, lines, failed, identity, last=()):
@@ -921,15 +947,14 @@ def front_file(plat, task, lines, failed, identity, last=()):
     ready = {k: points[k]["engine"] for k in good if k not in held}
     if not ready:
         return None, []
-    # Use the same lengths and clocks for every file. Omit a missing part for all.
-    prompt = max(a["prompt_tokens"] or 0 for a in good.values()) or 1
-    reply = max(a["gen_tokens"] or 0 for a in good.values()) or 1
-    read = all(a["prefill"] for a in good.values())
-    wait = all(a["ttft"] for a in good.values())
-    seconds = {k: (prompt / a["prefill"] if read else 0) + reply / points[k]["decode_tps"] +
-               (a["ttft"] / 1000 if wait else 0) for k, a in good.items()}
-    first = leading(seconds, ready, lambda k: file_of(good[k]))
-    return lines[first], [(shown[k], seconds[k], seconds[first], held[k]) for k in sorted(held, key=lambda k: (seconds[k], file_of(good[k]))) if seconds[k] < seconds[first]]
+    seconds = front_seconds({k: points[k] for k in good})
+    regular = measured_regularly(lines[0]["device"])
+    first = leading(seconds, ready, lambda k: file_of(good[k]), regular)
+    if regular:     # the Mac's week runs a file again only where it is 5 % shorter (mac_times.week_after)
+        held.update({k: RAN_ONLY + RELEASE_TAGS.get(e, e) for k, e in ready.items() if older_release(e, ready[first])
+                     and (plat != "mac" or takes_over(seconds[k], seconds[first]))})
+    return lines[first], [(shown[k], seconds[k], seconds[first], held[k]) for k in sorted(held, key=lambda k: (seconds[k], file_of(good[k])))
+                          if seconds[k] < seconds[first]]
 
 
 def _one_file(plat, task, line, failed=(), runs=None):
@@ -962,13 +987,14 @@ def _one_file(plat, task, line, failed=(), runs=None):
         seconds, words = _task_seconds(plat, task, {k: a for k, a in good.items() if k not in old})
         if not seconds:
             continue
-        read = leading(seconds, {k: rows[k]["engine"] for k in seconds}, lambda k: file_of(rows[k]))      # as front_file: an order reads the file in front
+        read = leading(seconds, {k: rows[k]["engine"] for k in seconds}, lambda k: file_of(rows[k]),      # as front_file: an order reads the file in front
+                       measured_regularly(rows[keys[0]]["device"]))
         weight = {k: entry and _step_bits(entry) for k, entry in ((k, _bits(a)) for k, a in rows.items())}
         for k, a in rows.items():
             if k not in held and file_of(a) == file_of(rows[read]):
                 continue
             what = held.get(k) or ("an earlier file of this model" if k in old else f"a file of this model {why[k]}" if why[k] else
-                    "a file of this model with a number of an older release" if seconds.get(k, math.inf) <= seconds[read] and (version_key(a["engine"]) or ()) < (version_key(rows[read]["engine"]) or ()) else
+                    "a file of this model with a number of an older release" if seconds.get(k, math.inf) <= seconds[read] and older_release(a["engine"], rows[read]["engine"]) else
                     "a heavier file of this model" if weight[k] and weight[read] and weight[k] > 1.05 * weight[read] else "a slower file of this model")
             out[k] = arm, dict(a, other_file=f"{what}; the comparison reads {file_of(rows[read])[1] or file_of(rows[read])[0].split('/')[-1]}{words}", replaced=k in old or k in held)
     return out
@@ -1414,6 +1440,19 @@ def slowed_start(plat, arm, a, b, one_job=True):
     gave 24.4, 18.4 and 19.2 tok/s there within 50 minutes. one_job=False: numbers of two days, which a lab measures in two jobs;
     what its phones do to a number is in the moves that changed.py has counted there."""
     return next((why for why, _, _ in _start_unlike(plat, a, b, one_job)), "") if _on_phone_cpu(plat, arm) else ""
+
+
+def weekly_mac(a):
+    return re.fullmatch(r"\d{4}-\d\d-\d\d-cloud-[^/]+-this-mac(?:-r\d+)?-mac", os.path.basename(a.get("campaign") or ""))
+
+
+def rank_files(a, b):
+    """The Mac week compares each runtime's own file within one set of runs."""
+    return a.get("campaign") == b.get("campaign") and bool(weekly_mac(a))
+
+
+def rankable_files(a, b):
+    return rank_files(a, b) or same_bits(a, b)
 
 
 def same_bits(a, b):
@@ -3325,7 +3364,7 @@ def ranks(plat, task, line, metric="decode_tps", digits=2):
 
     def leads(k, o):
         got = own_order(plat, task, line[k], line[o], metric, digits)
-        return bool(got) and got[0] == 0 and (got[1] == SAME_BITS or RANK_AS_PUBLISHED)
+        return bool(got) and got[0] == 0 and (got[1] == SAME_BITS or RANK_AS_PUBLISHED or rank_files(line[k][1], line[o][1]))
     out = {}
     for key in line:
         # a half of a pair with and without a helper model has no order with the others, and takes no rank from them
@@ -3490,10 +3529,21 @@ def _asks(line, cell, metric):
 
 
 @functools.cache
+def _scheduled():
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        return [d for d in json.load(fh)["devices"].values() if d.get("identifier")]
+
+
+@functools.cache
 def _shown_devices():
     """The name a page shows for a device: the schedule's."""
-    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-        return {d["identifier"]: d["display"] for d in json.load(fh)["devices"].values() if d.get("identifier") and d.get("display")}
+    return {d["identifier"]: d["display"] for d in _scheduled() if d.get("display")}
+
+
+@functools.cache
+def measured_regularly(device):
+    """Does this bench measure a machine again and again? The schedule names it, and does not leave it to runs by hand ("auto": false)."""
+    return any(d["identifier"] == device and d.get("auto") is not False for d in _scheduled())
 
 
 @functools.cache

@@ -5,7 +5,7 @@
 
 It asks Hugging Face for the content (sha256) of each file the Android phones run; a name alone says nothing. For a file
 with new content, or a new name with the same bits in the same repository, and for a file made for a Mac's GPU (its name says
-so: model_list.gpu_form) that has no speed from a Mac yet, new or not, it
+so: model_list.gpu_form) that has no speed from a Mac yet, or a timed Mac front file still waiting for its answers, it
 
   1. gets the answer check of that file going: here, or in the queue of the machine that a setting names;
   2. once the check has passed, writes the file's rows beside those of the older one, for the next week of the cloud phones
@@ -29,7 +29,7 @@ Settings, in ops/local-paths.json or as environment variables. Without the first
     python3 scripts/newest_files.py ask RUNTIME ORG/REPO/FILE --revision COMMIT --sha256 SHA256
 
 is that check for one file: download, ask, delete. The record goes to results/answer-check/<today>. It needs the runtime of
-the check (litert-lm-api from PyPI, or llama-server) in the version that environment.lock.json names.
+the check (litert-lm-api, llama-server or mlx-lm) installed.
 
 docs/model-list.md, "Every day, without a person".
 """
@@ -70,9 +70,9 @@ ROOT = ml.ROOT
 SETTINGS = ROOT / "ops" / "local-paths.json"
 ANSWERS = ROOT / "results" / "answer-check"
 CHECK_MINUTES = 40  # for the check of one file here, in a daily start: a large file on a busy computer takes hours
-NO_SPEED_DAYS = 14  # a file whose rows gave no speed for so long leaves its place in the Mac's week to the next one
+NO_SPEED_DAYS = ml.NO_SPEED_DAYS  # a file whose rows gave no speed for so long leaves its place in the Mac's week to the next one
 LATE_DAYS = 3       # a check that gave no answer for so long needs a look at its machine
-REF = re.compile(r"[\w-][\w.-]*(/[\w-][\w.-]*){2,}")     # a Hub name goes into a command line: nothing else may be in it
+REF = re.compile(r"[\w-][\w.-]*(/[\w-][\w.-]*)+")     # a Hub name goes into a command line: nothing else may be in it
 
 
 class Failed(Exception):
@@ -114,6 +114,12 @@ def engine_missing(runtime: str, server: str) -> str:
         except importlib.metadata.PackageNotFoundError:
             have = "not installed"
         return "" if have == want else f"litert-lm-api is {have}, the list's files are asked with {want}: pip install litert-lm-api=={want}"
+    if runtime == "mlx-swift":
+        try:
+            importlib.metadata.version("mlx-lm")
+        except importlib.metadata.PackageNotFoundError:
+            return "mlx-lm is not installed"
+        return ""
     if runtime == "llama.cpp":
         want = lock["llama.cpp"]["tag"].removeprefix("b")
         try:
@@ -127,6 +133,16 @@ def engine_missing(runtime: str, server: str) -> str:
 
 
 def download(ref: str, revision: str, sha256: str, to: Path) -> Path:
+    if ref.count("/") == 1 or re.search(r"-\d{5}-of-\d{5}\.gguf$", ref):
+        import compare
+        org, repo, *name = ref.split("/", 2)
+        compare.download(ref, f"{org}/{repo}", revision, to, lambda files:
+                         model_bits.shard_names(name[0], files) if name else
+                         model_bits.mlx_shards(files) + [n for n in model_bits.MLX_SIDE_FILES if n in files])
+        path = to / name[0] if name else to
+        if answer_check.content_key(path) != sha256:
+            raise Failed(f"{ref}: the download does not match the listed content")
+        return path
     org, repo, name = ref.split("/", 2)
     path, digest = to / name.rsplit("/", 1)[-1], hashlib.sha256()
     with model_bits.open_hub(f"{model_bits.HUB}/{org}/{repo}/resolve/{revision}/{urllib.parse.quote(name)}") as r, open(path, "wb") as out:
@@ -189,7 +205,8 @@ def bring(pending: dict[str, dict]) -> list[Path]:
                 r = json.loads(path.read_text())
                 waits = pending.get(r["sha256"])
                 day = datetime.date.fromisoformat(r["date"]).isoformat()
-                if not waits or (r["ref"], r["runtime"]) != (waits["ref"], waits["runtime"]) or answer_check.verdict(r) == "not loaded":
+                if (not waits or (waits.get("gpu") and r.get("backend") != "gpu")
+                        or (r["ref"], r["runtime"]) != (waits["ref"], waits["runtime"]) or answer_check.verdict(r) == "not loaded"):
                     continue
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 continue    # not a record of a check
@@ -258,19 +275,23 @@ def unended(f: dict) -> str:
     return f", {'one answer was' if count == 1 else f'{count} answers were'} cut at the limit of {answer_check.LIMIT} tokens" if count else ""
 
 
+def needs_answer(one, f):
+    return ml.mac_waits(f) if one.get("gpu") else ml.not_asked([f])
+
+
 def start_check(f: dict, one: dict, today: str, server: str) -> Path | None:
     """Queue the check of a file, or run it here."""
     ref, queue = newer_files.ref_of(f), setting("answer_queue")
-    if not REF.fullmatch(ref):
+    if not REF.fullmatch(ref) or (ref.count("/") == 1) != (f["runtime"] == "mlx-swift"):
         raise Failed(f"{ref!r}: a name with other signs than letters, digits, '.', '_' and '-' goes into no command: ask it by hand")
-    if len(ml.shards(f)) > 1:
-        raise Failed(f"{ref}: a file in {len(ml.shards(f))} parts is asked by hand: scripts/answer_check.py")
+    gpu = one.get("gpu", False)
     if not queue:
         print(f"asks {ref} here", flush=True)
-        return ask(f["runtime"], ref, f["revision"], f["sha256"], server, minutes=CHECK_MINUTES)
+        return ask(f["runtime"], ref, f["revision"], f["sha256"], server, minutes=CHECK_MINUTES, **({"backend": "gpu"} if gpu else {}))
     gb = f["bytes"] / 1e9
     run(queue, "answer_queue", name=f"answer-check-{f['sha256'][:12]}", memory_gb=math.ceil(1.5 * gb + 4), disk_gb=math.ceil(2.3 * gb + 1),
-        command=shlex.join(["python3", "scripts/newest_files.py", "ask", f["runtime"], ref, "--revision", f["revision"], "--sha256", f["sha256"]]))
+        command=shlex.join(["python3", "scripts/newest_files.py", "ask", f["runtime"], ref, "--revision", f["revision"], "--sha256", f["sha256"],
+                            *(["--backend", "gpu"] if gpu else [])]))
     one["asked"] = today
 
 
@@ -302,6 +323,34 @@ def clean(paths: set[Path]) -> None:
         raise Failed("commit or put aside your changes first: " + ", ".join(dirty))
 
 
+def front_bits(d, known, stopped):
+    """Read each missing content once, even if it leads on several tasks or Macs."""
+    import mac_times
+    seen = set()
+    for m in ml.week_order(d, "mac"):
+        for _, _, front, _ in mac_times.columns(m):
+            try:
+                runtime, repo, file, revision, sha, _, size = mac_times.pin(front)
+            except ValueError:
+                continue  # fastest explains missing or inconsistent pins
+            if sha in seen or sha in known or any(mac_times.matches(front, f) for f in m["files"] if f["runtime"] == runtime):
+                continue
+            seen.add(sha)
+            ref = f"{repo}/{file}".rstrip("/")
+            try:
+                bits = model_bits.read_model(ref, revision)
+                files = bits["files"]
+                keys = model_files.identity(repo, revision, files, files if file else model_bits.hub_files(repo, revision)[1])
+                total = sum(f["size"] for f in files.values())
+                if sha not in keys.values() or size and total != size or total <= 0:
+                    raise ValueError(f"expected {sha} ({size or 'unknown'} bytes), Hub says {keys['sha256']} ({total} bytes)")
+                model_files.remember(known, sha, ref, bits)
+                known[sha]["bytes"] = total
+                print(f"{ref} at {revision}: {total} bytes, {bits['bpw']} bits per weight")
+            except (OSError, ValueError, KeyError, struct.error, IndexError, http.client.HTTPException) as e:
+                stopped(f"bits of {ref}: {e}")
+
+
 def day(a, today: str, commit=False) -> int:
     lists, records = set(), set()
     if commit:
@@ -324,7 +373,9 @@ def day(a, today: str, commit=False) -> int:
 
     if not a.dry_run:
         try:
-            answered = {sha for _, sha, _ in ml.records()}      # and not what was told: a list that was not committed lost its records
+            # A CPU record does not finish a request sent to a GPU.
+            answered = {sha for (_, sha, _), checks in ml.records().items()
+                        if not state.get(sha, {}).get("gpu") or "gpu" in checks}
             if brought := bring({sha: x for sha, x in state.items() if x.get("asked") and sha not in answered}):
                 records.update(brought)
                 n = len(brought)
@@ -349,6 +400,11 @@ def day(a, today: str, commit=False) -> int:
         stopped("Hugging Face did not give every model; the next start asks for them again")
 
     pairs = [(m, p, next(f for f in m["files"] if newer_files.ref_of(f) == p["new"])) for m in d["models"] for p in m.get("beside", [])]
+    waiting = []
+    front_bits(d, known, stopped)
+    news.extend(ml.fastest(d, today, waiting=waiting, known=known))
+    timed = {f["sha256"] for _, f in waiting}
+    pairs += [(m, {"new": False, "timed": True}, f) for m, f in sorted(waiting, key=lambda x: x[1]["bytes"])]
     seen = {f["sha256"] for _, _, f in pairs}
     firsts = [(m, x, f) for m in d["models"] for x in m.get("first_run", []) for f in m["files"]
               if newer_files.ref_of(f) == x["ref"] and f["sha256"] not in seen]
@@ -361,12 +417,21 @@ def day(a, today: str, commit=False) -> int:
     # a file that has its usual rows again since its new content passed: its answer was not told yet
     pairs += [(m, {"new": True}, f) for m in d["models"] if not m.get("retired") for f in m["files"]
               if f["sha256"] not in seen and state.get(f["sha256"], {}).get("found") and "answer" not in state[f["sha256"]]]
-    asks = 0
+    unique = {}
+    for m, p, f in pairs:
+        unique.setdefault(f["sha256"], (m, p, f))
+    pairs = unique.values()
+    asks, local = 0, False
     for m, p, f in pairs:
         one = state.setdefault(f["sha256"], {"ref": newer_files.ref_of(f), "runtime": f["runtime"], "revision": f["revision"], "found": None})
+        if f["sha256"] in timed and ml.made_for_gpu(f) and not one.get("gpu"):
+            one["gpu"] = True
+            one.pop("asked", None)   # any earlier request was for a CPU
+            one.pop("answer", None)
         if not one["found"]:
             one["found"] = today
             news.append(f"found: {m['name']}: {words(f)} " + (
+                "has a faster Mac time and needs an answer check" if p.get("timed") else
                 f"is newer than {newer_files.ref_of(p['old'])} at {p['old']['revision'][:12]}" if "old" in p else
                 "has new content under its old name; the Mac's week follows this file and runs the new content while its answers are checked"
                 if p.get("follow") else
@@ -375,15 +440,16 @@ def day(a, today: str, commit=False) -> int:
                 f"{'is new' if p['new'] else 'is in the list'} and has no speed from a Mac's GPU, which it is made for by its name; it gets rows for a Mac's GPU alone"
                 + "".join(f". The phones run {newer_files.ref_of(x)} as this model's own file: a person gives the new one that place with `week`"
                           for x in ml.own_files(m) if p["new"] and x is not f and newer_files.kind(x["file"]) == newer_files.kind(f["file"]))))
-        if a.dry_run or not ml.not_asked([f]) or one.get("asked"):
+        if a.dry_run or one.get("asked") or not needs_answer(one, f):
             continue
-        if "old" not in p:      # the Mac's week takes no more of these at once, and one can be 20 GB: the others wait for the next start
+        if "old" not in p or f["sha256"] in timed:      # the Mac's week takes no more of these at once, and one can be 20 GB: the others wait for the next start
             if asks == ml.FIRST_RUNS:
                 continue
             asks += 1
         try:
             if path := start_check(f, one, today, a.llama_server):
                 records.add(path)
+                local = True
             if one.get("asked"):    # remembered at once: whatever happens below, it is not queued a second time
                 kept[f["sha256"]] = {**one, "found": kept.get(f["sha256"], {}).get("found")}
                 save(a.state, kept)
@@ -391,6 +457,8 @@ def day(a, today: str, commit=False) -> int:
             stopped(f"the answer check of {newer_files.ref_of(f)}: {e}")
     ml.records.cache_clear()
     ml.read_answers(d)
+    if local:
+        news.extend(ml.fastest(d, today, known=known))
     first_runs()    # a file whose new content passed has its usual rows again, and needs none of these
     for m in d["models"]:
         for x in m.get("first_run", []):
@@ -408,7 +476,7 @@ def day(a, today: str, commit=False) -> int:
                 x.setdefault("rows", today)
     for m, p, f in pairs:
         one, name = state[f["sha256"]], f"{m['name']}: {newer_files.ref_of(f)}"
-        if ml.not_asked([f]):
+        if needs_answer(one, f):
             late = one.get("asked") and (datetime.date.fromisoformat(today) - datetime.date.fromisoformat(one["asked"])).days
             if late and late >= LATE_DAYS and not one.get("late"):
                 one["late"] = today
@@ -418,7 +486,7 @@ def day(a, today: str, commit=False) -> int:
         if one.get("answer") == passed:
             continue
         one["answer"] = passed
-        right = min(x["right"] for x in f["answers"].values())
+        right = f["answers"]["gpu"]["right"] if one.get("gpu") else min(x["right"] for x in f["answers"].values())
         stays, cut = "the older file runs on" if "old" in p else "it gets no row", unended(f)
         until = " until it was asked"
         if "old" not in p and newer_files.ref_of(f) in followed:
@@ -483,9 +551,10 @@ def main(argv=None) -> int:
     ap.add_argument("--news", type=Path, default=ROOT / "newest-files-news.txt", help="the file the lines for a person are added to")
     ap.add_argument("--llama-server", default=os.environ.get("BENCH_LLAMA_SERVER", "llama-server"))
     sub = ap.add_subparsers(dest="cmd")
+    sub.add_parser("bits", help="read missing bits of Mac GPU fronts from the Hub")
     p = sub.add_parser("ask", help="the answer check of one file: download, ask, delete")
-    p.add_argument("runtime", choices=("litert-lm", "llama.cpp"))
-    p.add_argument("ref", help="ORG/REPO/FILE")
+    p.add_argument("runtime", choices=("litert-lm", "llama.cpp", "mlx-swift"))
+    p.add_argument("ref", help="ORG/REPO[/FILE]")
     p.add_argument("--revision", required=True)
     p.add_argument("--sha256", required=True)
     p.add_argument("--backend", choices=("cpu", "gpu"), default="cpu", help="where the file runs (default: cpu)")
@@ -515,6 +584,14 @@ def main(argv=None) -> int:
             return 0
         except (ValueError, OSError) as exc:
             ap.error(str(exc))
+    if a.cmd == "bits":
+        known, errors = json.loads(model_files.BITS_FILE.read_text()), []
+        front_bits(ml.load(), known, errors.append)
+        if not a.dry_run:
+            model_files.keep_bits(known)
+        for error in errors:
+            print(error, file=sys.stderr)
+        return int(bool(errors))
     if a.cmd == "ask":
         try:
             path = ask(a.runtime, a.ref, a.revision, a.sha256, a.llama_server, a.backend)

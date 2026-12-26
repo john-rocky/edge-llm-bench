@@ -22,10 +22,13 @@ For each file take its line from the last run, or its newest line if it missed t
 If only builds between releases have numbers, keep the former cell.
 Add the time to read the prompt, the time to write the reply and the wait for the first token.
 Use the same lengths for all files of a runtime. Leave out a time if any of them lacks it.
-The smallest sum wins among files that meet the rule for right answers.
-A file that ran only with an older release wins only if its sum is at least 5 % smaller than the best sum of the newest release.
-It then carries its version and day. Otherwise its number stays under **Other files of these models**.
-If none can lead, the previous number and its note stay in the table.
+The smallest sum wins among files that meet the rule for right answers. On a Mac with a week of its own, the week's file
+stays in front until another one is 5 % shorter and its answers have passed ([the rule](../methodology/fairness-rules.md#3-quantization-is-explicit--)).
+On a machine that this bench measures regularly, only a number of the newest release leads. A faster file that ran only with an
+older release waits under **Other files of these models** for a run with the newest one, and the model's entry says so.
+On any other machine it leads if its sum is at least 5 % smaller than the best sum of the newest release. Its number then has a ※,
+its version and its day, and no order.
+If none can lead, the previous number and its note stay in the table. On a Mac with a week of its own the place stays empty then, and says why.
 [Files described as tests](../models/public-files.tsv) appear only under **Other files of these models**.
 They have no order or colour.
 

@@ -1,6 +1,6 @@
 # The weekly comparison on your Mac
 
-Your Mac measures LiteRT-LM, llama.cpp and MLX (Swift package) on the same models at the same bits, once a week, at
+Your Mac measures LiteRT-LM, llama.cpp and MLX (Swift package) on the same models, each with its own file, once a week, at
 night. Nothing is built: the benchmark program and the model files are downloaded and checked.
 
 ## Switch it on and off
@@ -113,8 +113,12 @@ The times come from launches on an M4 Max, from the size of the file where we ha
 bandwidth Apple gives for the other chips. They leave out the waiting for a quiet Mac. No Mac with less than 128 GB has
 run this list yet. A week that takes longer than one night goes on the next night.
 
-Where the list says "not ranked between runtimes", a runtime has no file with the same bits. Its rows show how a model
-changes from release to release, and not which runtime is faster.
+The [model list](model-list.md#the-weekly-run) follows each runtime's fastest measured public file, and changes it for one that is
+5 % shorter. The page's front row goes by [the same rule](../methodology/fairness-rules.md#3-quantization-is-explicit--).
+The files can have different bits. The page shows those bits beside the model, and an order holds for these files.
+Two runtimes can be ranked even when the third is missing. Only files with different bits need the same weekly
+set of runs. Files of equal bits can be ranked across weeks.
+The list names the missing runtime. With only one runtime, the page follows it from release to release.
 
 A file that is larger than the free memory gets one trial launch, which is not counted. If it runs, its rows carry the
 note that the file is partly read from disk, because that can make it slower. The disk also needs room for LiteRT-LM's

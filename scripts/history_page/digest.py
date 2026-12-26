@@ -247,7 +247,13 @@ def headline(data):
         if S.shows(counted) and S.rivals(counted):
             groups[S.matching_file(counted)].append(counted)
     same = groups[True]
-    text = (_count_cases(data, same, subject, task) if same else
+    week = [row for row in same if judge.weekly_mac(row["cells"][row["against"]]["current"]["a"])]
+    others = [row for row in same if all(row is not x for x in week)]
+    counts = [_count_cases(data, others, subject, task, who_counts(subject))] if others else []
+    if week:
+        counts.append(_count_cases(data, week, subject, f"{task} in the Mac's week (each runtime with its own file)",
+                                   f"{subject} against the fastest other runtime" if subject else "the fastest runtime"))
+    text = (" ".join(counts) if same else
             f"With {task}, no case had two runtimes with files of the same bits." if not groups[None] else
             f"With {task}, no case had two runtimes known to use the same bits.")
     if other := len(groups[False]):
@@ -257,13 +263,13 @@ def headline(data):
     return text
 
 
-def _count_cases(data, rows, subject, task):
+def _count_cases(data, rows, subject, task, who):
     places = {m: [place(row, m) for row in rows] for m in S.SPEEDS}
     if not any(filter(None, places["decode_tps"] + places["prefill_tps"])):
         some = any(S.ranking(row, m) for row in rows for m in S.SPEEDS)     # two of three may have an order, and still nobody is the fastest
-        who = (" the runtimes cannot be ranked" if not some else f", {subject} cannot be ranked against the fastest other runtime" if subject else
-               ", no runtime can be called the fastest")
-        return (f"With {task}{who} in any of {plural(len(rows), 'case')} (model and processor), "
+        nobody = (" the runtimes cannot be ranked" if not some else f", {subject} cannot be ranked against the fastest other runtime" if subject else
+                  ", no runtime can be called the fastest")
+        return (f"With {task}{nobody} in any of {plural(len(rows), 'case')} (model and processor), "
                 f"most often for this reason: {common_reason(rows)}.{in_the_way(data, rows)}")
     parts = []
     for metric, found in places.items():
@@ -272,11 +278,11 @@ def _count_cases(data, rows, subject, task):
                  else [(rt, rt) for rt in sorted(filter(None, count), key=lambda rt: (-count[rt], rt))])
         words = [f"{word} {count[key]}" for key, word in named] + ([f"not ranked in {count[None]}"] if count[None] else [])
         parts.append(f"{METRIC[metric][0].lower()} {', '.join(words)}")
-    return f"With {task}, {who_counts(subject)} in {plural(len(rows), 'case')} (model and processor): {'; '.join(parts)}.{left_out(rows)}{in_the_way(data, rows)}{_faster_count(rows)}"
+    return f"With {task}, {who} in {plural(len(rows), 'case')} (model and processor): {'; '.join(parts)}.{left_out(rows)}{in_the_way(data, rows)}{_faster_count(rows)}"
 
 
 def who_counts(subject):
-    """What a count of cases is about. Only files of the same bits have an order."""
+    """What a count of cases outside the Mac week is about."""
     return f"{subject} against the fastest other runtime with a file of the same bits" if subject else "the fastest runtime among files of the same bits"
 
 
