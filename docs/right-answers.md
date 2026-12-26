@@ -91,8 +91,8 @@ much longer. Use `--hours` to give an all-questions run a time budget.
 The command prints the path to a local `.work` file in `.dashboard/answers/`
 or the folder you give with `--out`. It saves each full reply there before
 asking the next question and keeps the file when the run finishes.
-Stop with Ctrl-C and repeat the command to continue. To ask again from
-the start, use `--out` with a fresh folder. An all-questions run can use
+Stop with Ctrl-C or a plain `kill` and repeat the command to continue. To ask
+again from the start, use `--out` with a fresh folder. An all-questions run can use
 an earlier 300-question work file and start at question 301. It starts
 at question 1 if only the published count is there. If stopped after at
 least 300 replies, it writes the first 300 as a count and keeps the work.

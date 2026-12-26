@@ -609,8 +609,15 @@ def main(argv=None):
             raise ValueError("no selected file can run here")
         if args.dry_run:
             return 0
-        with tempfile.TemporaryDirectory() as temp:
-            return run(ready, args, deadline, Path(temp))
+        def stop(*_):
+            raise KeyboardInterrupt
+
+        old = signal.signal(signal.SIGTERM, stop)
+        try:
+            with tempfile.TemporaryDirectory() as temp:
+                return run(ready, args, deadline, Path(temp))
+        finally:
+            signal.signal(signal.SIGTERM, old)
     except (ValueError, KeyError, OSError) as exc:
         print(f"answers: {exc}", file=sys.stderr)
         return 2

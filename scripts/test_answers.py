@@ -291,6 +291,29 @@ class Answers(unittest.TestCase):
         self.assertEqual(len(self.prompts), 24)
         self.assertFalse(self.results.exists())
 
+    def test_term_stops_the_server_and_keeps_finished_replies(self):
+        def default_term(*_):
+            raise SystemExit("SIGTERM ended answers without its stop handler")
+
+        old = signal.signal(signal.SIGTERM, default_term)
+        self.addCleanup(signal.signal, signal.SIGTERM, old)
+        reply = self.reply
+
+        def term_during_reply(prompt):
+            if len(self.prompts) == 2:
+                signal.raise_signal(signal.SIGTERM)
+            return reply(prompt)
+
+        args = ("small", "--runtime", "llama.cpp", "--questions", "4")
+        with patch.object(self, "reply", term_during_reply):
+            self.assertIn("answers: stopped.", self.command(*args, code=130))
+        process = check.subprocess.Popen.return_value
+        process.terminate.assert_called_once()
+        process.wait.assert_called_once_with(30)
+        self.assertIs(signal.getsignal(signal.SIGTERM), default_term)
+        self.assertIn("2 replies already saved", self.command(*args))
+        self.assertEqual(self.prompts, [p for p, _ in self.pairs[:4]])
+
     def test_compare_files_and_download(self):
         model = dict(name="Small")
         file = self.files[1]
