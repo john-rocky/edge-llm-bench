@@ -171,7 +171,7 @@ def program(file, directory, backend, nightly=None):
         else:
             sys.path.insert(0, str(path))
     return argparse.Namespace(engine=maths.engine(rt, server, nightly), nightly=nightly, backend=backend or ("gpu" if rt == "mlx-swift" else "cpu"),
-                              threads=4, llama_server=server, trust_remote_code=False)
+                              threads=min(8, max(4, (os.cpu_count() or 8) // 2)), llama_server=server, trust_remote_code=False)
 
 
 def time_needed(file, args):

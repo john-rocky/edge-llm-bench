@@ -546,6 +546,12 @@ class Answers(unittest.TestCase):
         self.assertEqual(self.prompts, prompts)
         self.assertEqual(sorted(len(r["right"]) for r in self.full_results().values()), [300, 1319])
 
+    def test_a_count_uses_half_of_the_processors_and_no_more_than_eight(self):
+        with patch.object(answers, "installed", return_value="llama-server"), patch.object(maths, "engine", return_value="llama.cpp b1"):
+            for processors, threads in ((2, 4), (12, 6), (32, 8), (None, 4)):
+                with self.subTest(processors), patch.object(answers.os, "cpu_count", return_value=processors):
+                    self.assertEqual(answers.program(dict(runtime="llama.cpp"), Path("."), "cpu").threads, threads)
+
 
 if __name__ == "__main__":
     unittest.main()
