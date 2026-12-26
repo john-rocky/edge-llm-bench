@@ -3170,6 +3170,7 @@ class SameState(unittest.TestCase):
         self.assertEqual(mixed["prefill"], 110)
         for other in (side(100, early), side(100)):
             self.assertIsNone(board.order("mac", LONG, side(200, early), other, "prefill_tps"))
+    @patch.object(board, "_conditions", lambda path: {})     # once a line was counted on both phones, a lead beyond it has an order
     def test_a_lab_phone_is_another_phone(self):
         ours, lab = "SM-S942Q", "SM-S942U1 (DDP m1q-36)"
         for arms in (("litert-lm-gpu", "llama.cpp-gpu"), ("litert-lm-npu", "llama.cpp-npu")):
