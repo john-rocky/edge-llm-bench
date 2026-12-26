@@ -1033,10 +1033,10 @@ def flagged_cells(directory, manifest):
             for line in found}
 
 
-def first_token_timed(row, record):
+def first_token_timed(row, record, a_pass=False):
     """The row with its first token on the clock that the orders read: the measured first step of the pass, for the check from pass to
-    pass, or the same estimate from the stored runs as in the order of prompt speeds."""
-    if row and row.get("ttft_ms") and not (record.get("conditions") or {}).get("launchPasses"):
+    pass, or the same estimate from the stored runs as in the order of prompt speeds. A row for a whole launch keeps its own number."""
+    if row and row.get("ttft_ms") and (a_pass or not (record.get("conditions") or {}).get("launchPasses")):
         row.update(prompt_clock.first_token_columns(build_summary.as_csv_row(row), render_leaderboard._first_steps))
     return row
 
@@ -1049,10 +1049,12 @@ def read_row(source, record, key, screens, directory):
 
 
 def stored_rows(directory, *, first_launches=True):
-    """The campaign's measurements, with the flags that need all the launches of a row."""
-    return [(dict(first_token_timed(row, record), source=os.path.abspath(path)), record)
+    """The campaign's measurements, with the flags that need all the launches of a row. A launch with its passes inside it has a row
+    for each of them, as in the summary: only so an order sees that a side slowed down from pass to pass."""
+    return [(dict(first_token_timed(each, record, a_pass=True), source=os.path.abspath(path)), record)
             for path, record, row in build_summary.measurement_rows(directory, raw_dirs=[str(directory.parent)],
-                                                                   first_launches=first_launches)]
+                                                                   first_launches=first_launches)
+            for each in build_summary.launch_pass_rows(row, path, record)]
 
 
 def read_speed(directory, row):

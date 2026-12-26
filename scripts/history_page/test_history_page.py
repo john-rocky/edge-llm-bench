@@ -591,6 +591,20 @@ class HistoryPage(unittest.TestCase):
             points = [p for line in standings.build_lines(records.read(self.results.path)) for p in line["every"]]
             self.assertEqual(sorted((p["engine"], round(p["decode_tps"], 1), p["n"]) for p in points), want)
 
+    def test_a_launch_with_its_passes_inside_it_has_a_row_for_each(self):
+        """A record of the 1,024 / 256 task on Windows is a whole launch, and its log has the first step of every pass. So LiteRT-LM's time to
+        the first token was measured there, as the summary says, and is no estimate. The launches are counted as before."""
+        night = "2026-12-24-windows-nvidia-1024-e2b"
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = Path(tmp, "results", "raw")
+            shutil.copytree(Path(records.ROOT, "results", "raw", night), raw / night)
+            folder = records.read(str(raw.parent))
+        rows = [r for r in folder.rows if r["runtime"] == "litert-lm-gpu"]
+        self.assertEqual(sorted(r["launch_pass"] for r in rows), sorted("12345" * 5))
+        self.assertEqual({r["ttft_how"] for r in rows}, {"timed"})
+        point, = (p for line in standings.build_lines(folder) for p in line["every"] if line["arm"] == "litert-lm-gpu")
+        self.assertEqual((point["n"], round(point["ttft_ms"], 1), round(point["decode_tps"], 1)), (4, 85.9, 148.4))
+
     def test_a_faster_file_measured_on_this_phone(self):
         def file_row(kind):
             source = ("litert-community/LFM3-1.7B-LiteRT", f"LFM3-1.7B_{kind}_ekv2048.litertlm")

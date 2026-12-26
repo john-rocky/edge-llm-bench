@@ -119,18 +119,22 @@ def read(results, say=lambda words: None):
             if row is None:
                 folder.unusable.append((_rel(folder, path), "it has no measurements"))
                 continue
-            row = build_summary.as_csv_row(row)
-            row.update(_details(folder, path, record, key))
-            row["engine_version"] = _program(row)
-            # where the judge finds the record again (render_leaderboard._raw_file), also in a folder outside this checkout: the job of
-            # a device lab and the whole reply stand in no column
-            row.update(source=path, source_record=key, _means=means_held(row, record.get("metrics") or {}))
-            if row["campaign"] in folder.withdrawn:
-                row["_withdrawn"] = folder.withdrawn[row["campaign"]]
+            details, passes = _details(folder, path, record, key), []
+            for row in build_summary.launch_pass_rows(row, path, record):       # a launch with its passes inside it: one row for each, as in the summary
+                row = build_summary.as_csv_row(row)
+                row.update(details)
+                row["engine_version"] = _program(row)
+                # where the judge finds the record again (render_leaderboard._raw_file), also in a folder outside this checkout: the job of
+                # a device lab and the whole reply stand in no column
+                row.update(source=path, source_record=key, _means=means_held(row, record.get("metrics") or {}))
+                if row["campaign"] in folder.withdrawn:
+                    row["_withdrawn"] = folder.withdrawn[row["campaign"]]
+                passes.append(row)
         except (AttributeError, TypeError, ValueError, LookupError) as error:
             folder.unusable.append((_rel(folder, path), f"its fields do not have the expected form ({error})"))
             continue
-        _take(folder, row, _rel(folder, path))
+        for row in passes:
+            _take(folder, row, _rel(folder, path))
     # LiteRT-LM's time to the first token as the summary has it: the measured step in place of the average one that the engine adds
     folder.rows = [{**row, **{k: v for k, v in build_summary.as_csv_row(full).items() if k.startswith(("ttft_", "reply_"))}}
                    for row, full in zip(folder.rows, build_summary.with_first_tokens(folder.rows))]

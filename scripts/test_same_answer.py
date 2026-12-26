@@ -125,11 +125,6 @@ def _on_page(point):
     return point["arm"], a["model_id"], os.path.basename(a["model_file"] or ""), str(next(iter(a["contexts"]), "") or ""), os.path.basename(os.path.normpath(a["campaign"] or ""))
 
 
-# The page reads one thing in another way than the list, so that the two may differ: the counted passes of one launch on a computer are one run there, which is
-# too few for an order beside a side that drew its tokens
-READ_OTHERWISE = "after allowing for the extra time of the side that drew its tokens"
-
-
 def cards(results, lines):
     """What the card of each row says of two runtimes beside what the list says: (how many pairs have an order in the list, how many of them the card names with words,
     [the pairs where the two say the opposite])."""
@@ -149,7 +144,7 @@ def cards(results, lines):
                 said = {"ahead": row["against"], "behind": rt}.get(word) or words and words[0] or next(
                     (name for side, name in enumerate((row["against"], rt)) if any(x[1 + side] == standings.HIGHER for x in reasons)), None)
                 orders, worded = orders + 1, worded + bool(words)
-                if said != ahead and (said or reasons) and not any(why.startswith(READ_OTHERWISE) for why, *_ in reasons):
+                if said != ahead and (said or reasons):
                     apart.append(f"{device} | {row['model']} {row['label']} | {task} | {metric} | {row['against']} and {rt}: the list has {ahead} ahead, the card {said or [why for why, *_ in reasons]}")
     return orders, worded, apart
 

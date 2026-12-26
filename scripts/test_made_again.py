@@ -170,6 +170,15 @@ class MadeAgain(unittest.TestCase):
         import longctx_ab_report
         self.assertEqual(len(longctx_ab_report.load(self.folder.parent, None)), 1)
 
+    def test_bench_compare_reads_the_passes_inside_a_launch_as_the_summary_does(self):
+        import compare
+        self.launch(MINE, 1, 27, launchPasses=[{"pass": n, "promptTokensPerSecond": 300.0 - n, "decodeTokensPerSecond": 30.0 - n, "firstTokenLatencyMS": 100.0 + n}
+                                               for n in (1, 2, 3, 4)])
+        columns = ("launch_pass", "counted_pass", "cold_run", "prefill_tps", "decode_tps", "ttft_ms")
+        read = [[str(build_summary.as_csv_row(row)[c]) for c in columns] for row, _ in compare.stored_rows(self.folder.parent)]
+        self.assertEqual([row[0] for row in read], ["1", "2", "3", "4"])
+        self.assertEqual(read, [[row[c] for c in columns] for row in self.rows()])
+
     def test_the_turns_are_those_of_the_first_launches(self):
         mine, theirs = (x for _, x in self.night())
         self.assertTrue(board._in_turns(mine, theirs))
