@@ -208,7 +208,7 @@ class WeekTest(unittest.TestCase):
         """Tiny model files in the Hub's own layout, and the model list that names them."""
         models, known = [], {}
         for base, (name, files) in MODELS.items():
-            entry = {"id": name.lower(), "base": base, "name": name, "params_b": 1, "thinking": False, "files": []}
+            entry = {"id": name.lower(), "base": base, "name": name, "params_b": 1, "thinking": False, "released": "2026-12-01", "why": [], "licence": {"read": True}, "files": []}
             for runtime, repo, file in files:
                 folder = self.top / "hf/hub" / ("models--" + repo.replace("/", "--")) / "snapshots" / ("a" * 40)
                 folder.mkdir(parents=True)
@@ -223,7 +223,7 @@ class WeekTest(unittest.TestCase):
                 entry["files"].append({"runtime": runtime, "repo": repo, "file": file, "sha256": key, "set": "w8",
                                        "revision": "a" * 40, "bytes": 2 * GB, "shards": 1, "answers": {}})
             models.append(entry)
-        return {"models": models}, known
+        return {"models": models, "week": {"max_file_bytes": {"mac": 40 * GB}}}, known
 
     def go(self, run="0001", **settings):
         ctx = SimpleNamespace(older={}, less=[], own_list=False, settings={"lists": {"this-mac": str(self.cells)}, "this-mac": settings}, run=run,
@@ -2014,7 +2014,7 @@ class ListTest(unittest.TestCase):
             self.assertEqual({row.split()[1] for row in item.rows}, set(model_files.RUNTIMES) | ({"mlx-lm"} if expected else set()), item.name)
             if expected:
                 self.assertEqual([row.split()[3] for row in python], [model_list.WEEK_TEXT, model_list.WEEK_SHORT])
-                file, = [f for f in item.files if f["runtime"] == item.file_runtime("mlx-lm")]
+                file, = [f for f in item.files if f["runtime"] == "mlx-lm"]
                 self.assertEqual(file["model_id"], python[0].split()[2])
                 with patch.object(compare, "memory_bytes", return_value=16 * mac_list.GIB):
                     self.assertGreater(item.memory("mlx-lm"), 0)
@@ -2024,9 +2024,13 @@ class ListTest(unittest.TestCase):
         self.assertLessEqual(sum(len(i.files) for i in items), sum(len(entries) for entries in catalog.values()))
 
     def test_lighter_files_fit_in_the_first_default_week(self):
+        """A file that another one has replaced in the list keeps its day in `lighter_since` for a while, and waits for nothing."""
         items = this_mac.read_list(mac_list.CELLS)[1]
+        listed = {f["sha256"] for item in items for f in item.files}
+        first = {sha for m in model_list.load()["models"] for sha, day in m.get("lighter_since", {}).items() if day and sha in listed}
+        if not first:
+            self.skipTest("no file of the list waits for its first week")
         this_mac.cut(items, this_mac.SETTINGS, 1)
-        first = {sha for m in model_list.load()["models"] for sha, day in m.get("lighter_since", {}).items() if day}
         self.assertFalse(first - {f["sha256"] for item in items for f in item.files})
 
     def test_what_each_mac_runs(self):
