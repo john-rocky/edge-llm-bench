@@ -8158,6 +8158,14 @@ class HistoryPage(unittest.TestCase):
         below, = [old for old in row["fold"] if len(old["cells"]) == 2]
         self.assertEqual({rt: round(line["current"]["decode_tps"]) for rt, line in below["cells"].items()}, {"LiteRT-LM": 40, "llama.cpp": 50})
 
+    def test_the_check_counts_the_pairs_and_names_the_files_to_run(self):
+        import row_sets
+        data, *_ = self.days_of((10, {"LiteRT-LM": 60, "llama.cpp": 80}), (14, {"LiteRT-LM": 58, "ExecuTorch": 30}), (20, {"LiteRT-LM": 40}))
+        self.assertEqual(row_sets.check(data), "Pairs of two runtimes whose numbers are of two sets of runs: 2; of them without a set in common: 1. "
+                                               "Numbers below a row that lie too far from the row's own: 1.")
+        found = [(line[3], line[7], line[-1]) for line in row_sets.pairs(data)]
+        self.assertEqual({(frozenset(x[:2]), x[2]) for x in found}, {(frozenset(("llama.cpp", "ExecuTorch")), standings.NO_COMMON_SET), (frozenset(("LiteRT-LM", "llama.cpp")), standings.FAR_FROM_ITSELF)})
+
     def test_the_function_reads_plain_points(self):
         """Another page can ask it with points of its own. It changes none of them."""
         data, *_ = self.days_of((10, {"LiteRT-LM": 60, "llama.cpp": 80}), (20, {"LiteRT-LM": 50}))
