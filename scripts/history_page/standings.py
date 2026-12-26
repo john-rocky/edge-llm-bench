@@ -18,6 +18,7 @@ The words used here:
 """
 import collections
 import datetime
+import itertools
 import os
 import re
 import statistics
@@ -536,23 +537,38 @@ def marks(row, metric, runtimes=None):
 def visible_marks(row, metric, runtimes=None):
     """Keep the colours and order. The file sizes are in the entry and the folded rows."""
     found = marks(row, metric, runtimes)
+    days = _two_sets(row, metric, found, runtimes)
+    if days and found.note and found.note[0] == "measured in different sets of runs":     # one mark for both: the days say more
+        found, days = found._replace(note=(days[0], found.note[1]), reasons=(days[0], *found.reasons)), None
+    found = found._replace(days=days)
     if "eligible" not in row:
         return found
     note = found.note if not found.note or found.note[0] != "files of different bits" else None
     notes = {rt: rest for rt, values in found.notes.items() if (rest := [pair for pair in values if pair[0] != "other bits"])}
-    return found._replace(note=note, notes=notes, days=_two_sets(row, found))
+    return found._replace(note=note, notes=notes)
 
 
-def _two_sets(row, found):
-    """The note of a row in which numbers of two runtimes are of two sets of runs and have no order: (a few words, the whole reason), None = there is none, or another note of the row says it."""
-    pairs = [(one, other, common) for one, other, common in row.get("apart", ()) if found.pairs.get((one, other), "order") != "order" and {one, other} & set(found.marks)]
-    if not pairs:
+def two_days(row, metric, runtimes=None):
+    """The runtimes whose numbers of this metric a table shows in this row, where two of these numbers are of two days, else []. It asks every number: an old build has a colour, too.
+    One set of runs that goes on past midnight is no two days."""
+    shown = {rt: line["current"] for rt, line in row["cells"].items() if (runtimes is None or rt in runtimes) and printed(line["current"], metric)[0]}
+    return list(shown) if any(a["captured"] != b["captured"] and a["sitting"] != b["sitting"] for a, b in itertools.combinations(shown.values(), 2)) else []
+
+
+def _two_sets(row, metric, found, runtimes=None):
+    """The note of a row whose numbers are of two days, or, without an order between them, of two sets of runs of one day: (a few words, the whole reason), None = there is none, or another
+    note of the row says it."""
+    if metric not in SPEEDS and metric != "ttft_ms" or not found.marks:
         return None
-    days = {(row["cells"][rt].get("stands") or row["cells"][rt])["current"]["captured"] for pair in pairs for rt in pair[:2]}
-    words = "measured on different days" if len(days) > 1 else "measured in different sets of runs"
-    if found.note and found.note[0].startswith("measured "):
+    days, apart = two_days(row, metric, runtimes), {frozenset(pair[:2]): pair[2] for pair in row.get("apart", ())}
+    if not days and not any(pair in apart and kind != "order" for pair, kind in ((frozenset(names), kind) for names, kind in found.pairs.items())):
         return None
-    return words, words + ("" if any(common for *_, common in pairs) else f", and no set of runs of the last {STALE_WEEKS} weeks has both numbers")
+    words = "measured on different days" if days else "measured in different sets of runs"
+    if found.note and found.note[0] == words:
+        return None
+    asked_of = {rt: row["cells"][rt]["current"] for rt in days or {rt for pair in found.pairs for rt in pair}}
+    between = {frozenset(pair) for pair in itertools.combinations(asked_of, 2) if asked_of[pair[0]]["sitting"] != asked_of[pair[1]]["sitting"]}
+    return words, words + (f", and no set of runs of the last {STALE_WEEKS} weeks has both numbers" if between and all(apart.get(pair) is False for pair in between) else "")
 
 
 def _of_the_line(rule, row, metric, colours=False):

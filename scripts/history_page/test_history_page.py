@@ -8186,6 +8186,46 @@ class HistoryPage(unittest.TestCase):
         found = [(line[3], line[7], line[-1]) for line in row_sets.pairs(data)]
         self.assertEqual({(frozenset(x[:2]), x[2]) for x in found}, {(frozenset(("llama.cpp", "ExecuTorch")), standings.NO_COMMON_SET), (frozenset(("LiteRT-LM", "llama.cpp")), standings.FAR_FROM_ITSELF)})
 
+    def test_a_row_with_numbers_of_two_days_says_so_of_every_build(self):
+        """A build without a release is in no choice of a set, but its number stands in the row and has a colour."""
+        self.results.session("2026-12-10", [("litert-lm-gpu", "v0.21.0", 100, 1000)], run="0001")
+        self.results.session("2026-12-14", [("llama.cpp-gpu", "main-abc", 80, 800)], run="0002")
+        data = news.compute(records.read(self.results.path))
+        row, = next(iter(data["tables"].values()))
+        self.assertEqual((row["eligible"], row["apart"]), ({"LiteRT-LM"}, []))
+        for metric in ("decode_tps", "prefill_tps"):
+            found = standings.visible_marks(row, metric)
+            self.assertEqual([pair[0] for pair in (found.note, found.days) if pair], ["measured on different days"])
+        page = page_module.render(data)
+        self.assertIn("※ measured on different days: Qwen3-0.6B", page)
+        self.assertNotIn("※ measured in different sets of runs", page)
+        # a table that shows one of the two has nothing to say
+        self.assertIsNone(standings.visible_marks(row, "decode_tps", ["LiteRT-LM"]).days)
+
+    def test_a_set_of_runs_past_midnight_is_no_two_days(self):
+        self.results.session("2026-12-10", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13368", 80, 800)], run="0001")
+        row, = next(iter(news.compute(records.read(self.results.path))["tables"].values()))
+        ours, theirs = (row["cells"][rt]["current"] for rt in ("LiteRT-LM", "llama.cpp"))
+        theirs["captured"] = "2026-12-11"
+        self.assertEqual((ours["sitting"], standings.two_days(row, "decode_tps")), (theirs["sitting"], []))
+        theirs["sitting"] = "another set"
+        self.assertEqual(sorted(standings.two_days(row, "decode_tps")), ["LiteRT-LM", "llama.cpp"])
+
+    def test_a_folded_row_with_numbers_of_two_days_says_so(self):
+        files = {bits: {arm: (f"fixture/{arm}-{bits}", f"model-{bits}.{end}") for arm, end in (("litert-lm-gpu", "litertlm"), ("llama.cpp-gpu", "gguf"))} for bits in ("int4", "int8")}
+        def one(bits, arm, version, speed):
+            return arm, version, speed, 10 * speed, {"source": files[bits][arm], "bits": bits, "sha": ("a" if bits == "int4" else "b") * 63 + str(len(arm) % 10)}
+        with unittest.mock.patch.object(standings, "model_name", lambda *a: "Qwen 3 0.6B"):
+            self.results.session("2026-12-10", [one("int8", "litert-lm-gpu", "v0.21.0", 40)], run="0001")
+            self.results.session("2026-12-14", [one("int8", "llama.cpp-gpu", "b13368", 50)], run="0002")
+            self.results.session("2026-12-20", [one("int4", "litert-lm-gpu", "v0.21.0", 90), one("int4", "llama.cpp-gpu", "b13368", 80)], run="0003")
+            row, = next(iter(news.compute(records.read(self.results.path))["tables"].values()))
+        below, = [old for old in row["fold"] if len(old["cells"]) == 2]
+        found = standings.visible_marks(standings.now(below), "decode_tps")
+        self.assertIn("measured on different days", [pair[0] for pair in (found.note, found.days) if pair])
+        found = standings.visible_marks(standings.now(row), "decode_tps")
+        self.assertNotIn("measured on different days", [pair[0] for pair in (found.note, found.days) if pair])
+
     def test_the_function_reads_plain_points(self):
         """Another page can ask it with points of its own. It changes none of them."""
         data, *_ = self.days_of((10, {"LiteRT-LM": 60, "llama.cpp": 80}), (20, {"LiteRT-LM": 50}))

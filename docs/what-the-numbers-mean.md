@@ -40,7 +40,8 @@ A set counts only where the rules allow an order between its numbers. Withdrawn 
 the newest run stay out.
 Where no set has them all, the row starts from the newest set with LiteRT-LM and the fastest other runtime (without LiteRT-LM, the
 two fastest), or else from the set with the most of them. Every other runtime takes its number from the newest set beside one of these.
-A pair without a set in common keeps its numbers, and the row says that they were measured on different days.
+A pair without a set in common keeps its numbers. A row with numbers of different days says so, with every runtime that it shows, in the rows of
+other files too.
 A number that leaves the row stays in the model's entry with its day. `python3 scripts/row_sets.py` counts these cases,
 and `--pairs` lists the files that need a run in turns.
 

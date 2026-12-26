@@ -545,7 +545,7 @@ class Colours:
             for rt in sides or compared:
                 notes.setdefault(rt, []).append(got.note)
         if got.days:
-            for rt in {rt for one, other, _ in row["apart"] if (one, other) in got.pairs for rt in (one, other)}:
+            for rt in S.two_days(row, metric, runtimes) or {rt for one, other, _ in row["apart"] if (one, other) in got.pairs for rt in (one, other)}:
                 notes.setdefault(rt, []).append(got.days)
         return got._replace(note=None, wide=None, days=None, notes=notes)
 
