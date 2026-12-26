@@ -334,6 +334,89 @@
         "llama-common.dll": "953a9c36db72f4edc162a728ef9cb9b02da7d85bbb0d1b0eaeb031a552361ebb",
         "llama.dll": "626c7a7d36af55e49eafafa7027006d3acce3514330be559d9c49376d7251d8e"
       }
+    },
+    "b13683-win-cpu-x64": {
+      "tag": "b13683",
+      "flavor": "cpu",
+      "artifact": "llama-b13683-bin-win-cpu-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13683/llama-b13683-bin-win-cpu-x64.zip",
+      "size": 27768909,
+      "sha256": "ccda6033fdd95d62093ff3239e4ffc5edaf4eb08691e7457c2bc840f85c8e545",
+      "llama_cli_sha256": "8ac7d41589657786c65fa4971c06257b1ffb1a9cde197f3569b6e87b7e000c4d",
+      "llama_bench_files": {
+        "llama-bench-impl.dll": "1d36fdaa236b9236c41bb0ba0f289584ec3a964867b6be35545707aacae5b151",
+        "llama-bench.exe": "fa6fc77dcf4335ea2a2fd5de26ec3502dd3ce97741fea34c9d94cd0fae1e1c06"
+      },
+      "llama_server_files": {
+        "llama-server-impl.dll": "3b72efd5b14f6f400c01cb999f9b7fe9da2dbc6bd026627f7c9be5393391309f",
+        "llama-server.exe": "fd56e3edf4594ecc323b504fd5a5c5df518d7c21dd87af86a4ca3049e68dba97"
+      },
+      "dll_files": {
+        "ggml-base.dll": "40cab05049213b3ef85c9624e3f9274a78387271d24adcea01c1f619ea6e2091",
+        "ggml.dll": "82346111b06d70a8558bc53e276ecb10bb0cbd683107e887679fe7c2efe8467c",
+        "llama-cli-impl.dll": "efcc2bf3dfb5c5b97db9b10b1c48bdf26fc85e385914af885db7477c62b33ee4",
+        "llama-common.dll": "67e0e746e8a19fb2706c13f409dcc64ed20ee6d6e867a5919c0fea8ea5b23eb8",
+        "llama.dll": "5c335293754cb6cbbc011e2bab6b978e4d57a446a952356bf7c5ce98e1e6d08a"
+      }
+    },
+    "b13683-win-vulkan-x64": {
+      "tag": "b13683",
+      "flavor": "vulkan",
+      "artifact": "llama-b13683-bin-win-vulkan-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13683/llama-b13683-bin-win-vulkan-x64.zip",
+      "size": 31161518,
+      "sha256": "1ead5466700663b7229ec90b5634e68352a88eb206726462352778610ce95f3a",
+      "llama_cli_sha256": "8ac7d41589657786c65fa4971c06257b1ffb1a9cde197f3569b6e87b7e000c4d",
+      "llama_bench_files": {
+        "llama-bench-impl.dll": "1d36fdaa236b9236c41bb0ba0f289584ec3a964867b6be35545707aacae5b151",
+        "llama-bench.exe": "fa6fc77dcf4335ea2a2fd5de26ec3502dd3ce97741fea34c9d94cd0fae1e1c06"
+      },
+      "llama_server_files": {
+        "llama-server-impl.dll": "3b72efd5b14f6f400c01cb999f9b7fe9da2dbc6bd026627f7c9be5393391309f",
+        "llama-server.exe": "fd56e3edf4594ecc323b504fd5a5c5df518d7c21dd87af86a4ca3049e68dba97"
+      },
+      "dll_files": {
+        "ggml-base.dll": "40cab05049213b3ef85c9624e3f9274a78387271d24adcea01c1f619ea6e2091",
+        "ggml-vulkan.dll": "b9dd80dc8ecd61a7c755853d390fbb2d5259f47340cdc81bf3144bd718fe6506",
+        "ggml.dll": "82346111b06d70a8558bc53e276ecb10bb0cbd683107e887679fe7c2efe8467c",
+        "llama-cli-impl.dll": "efcc2bf3dfb5c5b97db9b10b1c48bdf26fc85e385914af885db7477c62b33ee4",
+        "llama-common.dll": "67e0e746e8a19fb2706c13f409dcc64ed20ee6d6e867a5919c0fea8ea5b23eb8",
+        "llama.dll": "5c335293754cb6cbbc011e2bab6b978e4d57a446a952356bf7c5ce98e1e6d08a"
+      }
+    },
+    "b13683-win-cuda-13.5-x64": {
+      "tag": "b13683",
+      "flavor": "cuda",
+      "artifact": "llama-b13683-bin-win-cuda-13.5-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13683/llama-b13683-bin-win-cuda-13.5-x64.zip",
+      "size": 229772825,
+      "sha256": "e4b31c154a891aa564cf9ede066c5d15fd4aab19fc716a5cfb4c082b0052f561",
+      "cudart": {
+        "artifact": "cudart-llama-bin-win-cuda-13.5-x64.zip",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13683/cudart-llama-bin-win-cuda-13.5-x64.zip",
+        "size": 426314199,
+        "sha256": "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba"
+      },
+      "llama_cli_sha256": "8ac7d41589657786c65fa4971c06257b1ffb1a9cde197f3569b6e87b7e000c4d",
+      "llama_bench_files": {
+        "llama-bench-impl.dll": "1d36fdaa236b9236c41bb0ba0f289584ec3a964867b6be35545707aacae5b151",
+        "llama-bench.exe": "fa6fc77dcf4335ea2a2fd5de26ec3502dd3ce97741fea34c9d94cd0fae1e1c06"
+      },
+      "llama_server_files": {
+        "llama-server-impl.dll": "3b72efd5b14f6f400c01cb999f9b7fe9da2dbc6bd026627f7c9be5393391309f",
+        "llama-server.exe": "fd56e3edf4594ecc323b504fd5a5c5df518d7c21dd87af86a4ca3049e68dba97"
+      },
+      "dll_files": {
+        "cublas64_13.dll": "db5a1d5a0ed0ef126e005fc7449d3584353aaeb8739a18d716fe74be1254a3da",
+        "cublasLt64_13.dll": "ca478e1ea932f883ef4fc284f8f33d910079df4e77f9a2ec38d9b4387795f96f",
+        "cudart64_13.dll": "16ab35d8150b6105b7e49da264d360db4ece090157ad48d226c1dc7254136008",
+        "ggml-base.dll": "40cab05049213b3ef85c9624e3f9274a78387271d24adcea01c1f619ea6e2091",
+        "ggml-cuda.dll": "a5be2d5f06855c89e0cb693f5819a4f869f0a1ece5fe12f465261126e97a0faf",
+        "ggml.dll": "82346111b06d70a8558bc53e276ecb10bb0cbd683107e887679fe7c2efe8467c",
+        "llama-cli-impl.dll": "efcc2bf3dfb5c5b97db9b10b1c48bdf26fc85e385914af885db7477c62b33ee4",
+        "llama-common.dll": "67e0e746e8a19fb2706c13f409dcc64ed20ee6d6e867a5919c0fea8ea5b23eb8",
+        "llama.dll": "5c335293754cb6cbbc011e2bab6b978e4d57a446a952356bf7c5ce98e1e6d08a"
+      }
     }
   }
 }
