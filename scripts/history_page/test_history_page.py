@@ -4579,6 +4579,14 @@ class HistoryPage(unittest.TestCase):
         with unittest.mock.patch.object(judge, "_bits", return_value=None):
             self.assertIn("<small>bits not known, LiteRT-LM, llama.cpp</small>", page_module.row_name(row, ["LiteRT-LM", "llama.cpp"]))
 
+    def test_a_file_mostly_in_2_bits_is_not_called_4_bit(self):
+        row = {"id": "x", "folded": True, "model": "Gemma 4 E2B", "label": "4-bit, a.gguf", "cells": {"llama.cpp": {"file": "a.gguf", "current": {"a": "a", "bits": {"text": "4-bit"}}}}}
+        for width, bpw, words in (("mixed", 3.17, "3.2 bits"), ("mixed", 4.64, "4-bit"), ("4", 4.5, "4-bit")):
+            with unittest.mock.patch.object(judge, "_bits", return_value={"groups": {"body": {"width": width, "bpw": bpw}}}):
+                self.assertIn(f"<small>{words}, a.gguf</small>", page_module.row_name(row, ["LiteRT-LM", "llama.cpp"]))
+        with unittest.mock.patch.object(judge, "_bits", return_value={"groups": {"body": {"width": "2", "bpw": 2.13}}}):
+            self.assertIn("<small>2-bit, a.gguf</small>", page_module.row_name(dict(row, label="2-bit, a.gguf"), ["llama.cpp"]))
+
     def test_a_row_can_have_none_of_the_runtimes_of_a_part(self):
         """With more runtimes than fit beside each other a device has several tables, and a model stands in all of them."""
         rows = [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800), ("executorch-vulkan", "v1.6.0", 60, 600)]

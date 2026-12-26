@@ -2107,10 +2107,11 @@ def bits_of(row, runtimes):
         runtimes = list(row["cells"])
     each = [figure(row["cells"][rt]["current"]) if rt in row["cells"] else "—" for rt in runtimes]
     sizes = list(dict.fromkeys(size for size in each if size != "—"))
-    if len(sizes) > 1:
+    low = len(sizes) == 1 and "." in sizes[0] and float(sizes[0]) < 3.5     # a body mostly in 2 bits: "4-bit" only sorts it
+    if len(sizes) > 1 or low:
         # standings._split puts a file name or its context after the bit class.
         _, comma, detail = row["label"].partition(", ")
-        return f"{' / '.join(each)} bits{comma}{detail}"
+        return f"{' / '.join(sizes if low else each)} bits{comma}{detail}"
     return row["label"] or ("bits not known" if sizes == ["?"] else f"{sizes[0]}-bit")
 
 
