@@ -6,8 +6,8 @@ for querying, regression tracking, and leaderboard export — regenerate any
 time with `python3 scripts/build_summary.py`.
 
 - `quality.csv` — 0 GSM8K report rows (all historical schema variants normalized)
-- `device-runs.csv` — 19907 per-run device records (speed / memory / energy cells)
-- `own-past.json` — for 1146 cells, which of a runtime's own runs may be compared with each other, and why the others may not
+- `device-runs.csv` — 23132 per-run device records (speed / memory / energy cells)
+- `own-past.json` — for 1192 cells, which of a runtime's own runs may be compared with each other, and why the others may not
 - `beside-failures.csv` (omitted with `--raw-dir`) — 0 rows of a newer release that failed beside a pinned run that counts
   (`scripts/beside_failures.py`; what a phone's campaign says of it, in fixed words)
 - `history.csv` — 26 pairs of numbers of an older and a newer version, flattened from
@@ -33,8 +33,8 @@ there. A device without a line has no stored run that counts. "Newest run" is th
 | iPhone 16 Pro | CPU 4, GPU 5 | GPU 4 | GPU 3 | – | – | – | – | 2026-12-24 |
 | iPhone 17 Pro | GPU 27 | GPU 6 | GPU 5 | – | – | – | GPU 3, NPU 3 | 2026-12-10 |
 | iPhone 18 Pro | CPU 4, GPU 7 | CPU 7, GPU 11 | GPU 7 | – | CPU 3 | CPU 3 | GPU 3, NPU 4 | 2026-12-25 |
-| Mac Studio (M4 Max) | CPU 6, GPU 30, NPU 1 | GPU 21 | GPU 22 | GPU 6 | CPU 3, GPU 3 | CPU 3, GPU 3 | GPU 3, NPU 5 | 2026-12-25 |
-| Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop) | CPU 5, GPU 5, integrated GPU 5, NPU 1 | CPU 5, GPU 5 | – | – | – | – | – | 2026-12-23 |
+| Mac Studio (M4 Max) | CPU 6, GPU 30, NPU 1 | GPU 21 | GPU 22 | GPU 10 | CPU 3, GPU 3 | CPU 3, GPU 3 | GPU 3, NPU 5 | 2026-12-25 |
+| Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop) | CPU 5, GPU 5, integrated GPU 5, NPU 1 | CPU 5, GPU 5 | – | – | – | – | – | 2026-12-24 |
 
 ### Other tasks
 
@@ -219,6 +219,8 @@ none). `, ran on 0-3` after the mask: an engine that never picks its cores was h
 `, picked 2-5`: LiteRT-LM chose these cores itself (it does on Google's chips), so the mask did not count and is not compared.
 Empty = not recorded. An order on a phone's CPU asks for the same mask on both sides and for the engine's own number
 of threads (`render_leaderboard.THREADS`).
+Since 2026-12-24 `cpu_threads` also stands on the CPU rows of a Mac, a Windows PC and a Linux PC whose record names it: what other
+programs beside a launch can have cost goes by it (`devices/beside-cost.tsv`).
 
 `cpu_library` (before `source_record`, 2026-12-23), LiteRT-LM on the CPU only: which library did the arithmetic, XNNPACK or
 its successor YNNPACK. `xnnpack` or `ynnpack`: that one alone. `both`: YNNPACK first, XNNPACK what is left. Behind it the
@@ -268,6 +270,11 @@ engine's sum on both kinds of row. Compare two versions of LiteRT-LM by that col
 (`methodology/measurement.md` "Decode tok/s"). `decode_tps` stays what the record holds. `reply_least_tps` and
 `reply_most_tps` stand where LiteRT-LM's first step, which its reply clock holds, is not known to the millisecond.
 `first_step_in_reply_ms`: the part of the first step that is sure to lie inside that clock.
+`made_again` (2026-12-24): of a row that the runner made twice in one night, because its first launches lay too far apart, began
+warm or failed, `first` for a launch of the first time and `again` for a repeated one; empty on every other row. All of them
+count, but for one that began on a hot device while another began free (`began-hot` in `run_flags`). So a record that the runner
+set aside before it made the row again is a row here (Android `*.json.attempt1`, iPhone `device-jsonl-flagged/`, Mac `*.jsonl.attempt1`).
+One that was set aside by hand is not (`scripts/build_summary.py`, made_again).
 `ttft_before_ms` (Android): from the handing over of the question to the start of the engine's own clock. `ttft_ms` holds it,
 `ttft_engine_ms` does not.
 
@@ -285,6 +292,9 @@ Stored numbers known to read wrong until they are measured again:
 
 - Too high: the memory of LiteRT-LM v0.21.0's GPU runs on the Mac Studio, rows of 2026-12-20 to 12-22. Our Mac runner deletes the GPU weight cache after every launch, so every launch builds it again, which takes more memory; speed is not touched. With the cache kept the same files need: LFM3 1.7B (mixed_int4_gpu_ekv2048) short chat 715 to 718 MB, not 990, 1K text 774 to 792, not 1,048; Qwen3.5 0.8B (mixed48_h1024) short chat 569 to 576, not 721, 1K text 642 to 651, not 786; Qwen3 0.6B (dynamic_wi4b32_afp32) short chat 582 to 618, not 676. The total (`mem_total_median_mb`) is off by more: 3,712 MB for the short chat of LFM3 1.7B, 2,147 to 2,150 with the cache kept. The other LiteRT-LM GPU rows of this Mac since 2026-12-19, 15:00 UTC, built the cache too (in the native-benchmark tests only the first pass did), and so did those of that day from 09:25 to 09:41 UTC, LFM3 1.7B (mixed_int4_ekv2048) and LFM3 VL 2B (int4 and int4_gpu_composite) among them, but not LFM3 1.7B's mixed_int4_gpu_ekv2048. Of the older rows some did and some did not, so compare the memory of two rows only when both did or neither (methodology/memory.md).
 
+`beside` is the word after `forms=` in the set of runs' `SITTING.cells`. It marks the runs that compare two forms of a runtime.
+Neither form fills a cell. The field is empty for every other run.
+
 `beside_cores` (before `source_record`, 2026-12-23), Windows, Mac and Linux rows: how many cores other programs kept busy
 beside the launch, and `beside_read` what says it. `counted passes`: on average while the counted passes ran
 (`devices/beside-counted.tsv`, a log of a Mac with one line a second; for seconds that it misses the larger of its average
@@ -295,7 +305,7 @@ programs at 20 % of a core or more are counted. Empty: not on record, which is n
 `conditions.hostLoad`, or in `conditions.hostGpu`. A look before the launch alone does not fill them. `beside_host_cores` (Mac): the time of all processors less the engine's own, for the pass, or for a launch
 that makes one pass and ends (`conditions.hostLoad`). No order reads it. It has every program in it and can be above
 `beside_cores`. `beside_gpu_pct`: how long a Mac's GPU worked for other programs, in % of the pass or of the launch, at least
-(`conditions.hostGpu`).
+(`conditions.hostGpu`); from `render_leaderboard.BESIDE_GPU_PCT` on the number of a GPU row is in no order.
 
 `prompt_tokens_from`, `gen_tokens_from` (before `source_record`, 2026-12-23): where `prompt_tokens` and `gen_tokens` come
 from; empty = the record itself. Filled on llama.cpp's text runs on Android and Windows, where the record has no lengths.

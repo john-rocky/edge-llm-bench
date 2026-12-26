@@ -2,12 +2,14 @@ platform	device	first_day	last_day	os_version	os_build	security_patch	gpu_driver
 mac	Mac16,9	2026-08-17	2026-08-18	27.0	26A5406e			2 sets of runs, 2026-08-17-mac-litert-v0160 to 2026-08-18-matrix-mac
 mac	Mac16,9	2026-08-27	2026-09-13	27.0	26A5416b			15 sets of runs, 2026-08-27-mac-demo-fill-quiet-mac to 2026-09-14-dashboard-v1-m4max-mac
 mac	Mac16,9	2026-09-13	2026-09-15	27.0				2 sets of runs, 2026-09-13-profile-smoke-mac to 2026-09-16-minicpm5-2b-profile-mac
-mac	Mac16,9	2026-09-17	2026-12-22	27.0	26A428			217 sets of runs, 2026-09-18-dashboard-longctx-v1-m4max-mac to 2026-12-23-dashboard-v1-m4max-oc-qwen3-5-9b-w8-mac
+mac	Mac16,9	2026-09-17	2026-12-25	27.0	26A428			271 sets of runs, 2026-09-18-dashboard-longctx-v1-m4max-mac to 2026-12-26-dashboard-v1-m4max-oc-qwen3-8-27b-w4-mac
 android	SM-S942Q	2026-08-25	2026-09-28	16		2026-06-05		41 sets of runs, 2026-08-25-s26-first-session to 2026-09-29-tts-rtf-fast-s26-android
-android	SM-S942Q	2026-10-04	2026-12-23	16		2026-08-05		260 sets of runs, 2026-10-05-dashboard-v1-s26-anchor-android to 2026-12-23-ynnpack-onoff-s26-xiaomi-s26-android
+android	SM-S942Q	2026-10-04	2026-12-24	16		2026-08-05		276 sets of runs, 2026-10-05-dashboard-v1-s26-anchor-android to 2026-12-25-npu-native1024-litert-s26-android
+android	SM-S942Q	2026-12-25	2026-12-25	16	BP4A.251205.006/S942QOPS1AZH9	2026-08-05		16 sets of runs, 2026-12-25-dashboard-v1-s26-evening-selfpairs-anchor-android to 2026-12-26-dashboard-v1-s26-retake-qwen306b-gpu-1024-android
 windows	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	2026-11-05	2026-11-10	10.0.26200.9711	26200.9711		Intel(R) Graphics 32.0.101.8724; NVIDIA GeForce RTX 5080 32.0.15.9174; Intel(R) NPU 32.0.100.4841	54 sets of runs, 2026-11-05-windows to 2026-11-10-windows-qos-q4b-llama; some records name the version only in part
-windows	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	2026-12-22	2026-12-23	10.0.26300.10251	26300.10251		Intel(R) Graphics 32.0.101.8724; NVIDIA GeForce RTX 5080 32.0.15.9174; Intel(R) NPU 32.0.100.5540	8 sets of runs, 2026-12-23-windows to 2026-12-23-windows-two-pass-all
+windows	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	2026-12-22	2026-12-24	10.0.26300.10251	26300.10251		Intel(R) Graphics 32.0.101.8724; NVIDIA GeForce RTX 5080 32.0.15.9174; Intel(R) NPU 32.0.100.5540	34 sets of runs, 2026-12-23-windows to 2026-12-25-windows-package-turns-q4-off
+ios	iPhone17,1	2026-12-24	2026-12-24	18.3.2				1 sets of runs, 2026-12-24-cloud-week-iphone16pro-18-3-ios to 2026-12-24-cloud-week-iphone16pro-18-3-ios
 ios	iPhone18,1	2026-08-19	2026-09-14	27.0	24A5418b			23 sets of runs, 2026-08-19-iphone-litert-v0160 to 2026-09-14-minicpm5-2b-crossarm-iphone17pro-ios
 ios	iPhone18,1	2026-10-09	2026-12-10	27.2	24B5099f			37 sets of runs, 2026-10-09-dashboard-coreai-v1-iphone17pro-ios to 2026-12-11-dashboard-v1-iphone17pro-v0201-pr13-17pro-sc-ios
 ios	iPhone19,2	2026-09-25	2026-10-06	27.0	24A437			7 sets of runs, 2026-09-25-asr-rtf-v1-iphone18pro-ios to 2026-10-06-dashboard-longctx1024-v1-iphone18pro-c4-ios; some records name the version only in part
-ios	iPhone19,2	2026-10-06	2026-12-23	27.2	24B5099f			84 sets of runs, 2026-10-07-dashboard-longctx1024-v1-iphone18pro-c1-ios to 2026-12-23-dashboard-v1-iphone18pro-nativefirst-ios
+ios	iPhone19,2	2026-10-06	2026-12-25	27.2	24B5099f			109 sets of runs, 2026-10-07-dashboard-longctx1024-v1-iphone18pro-c1-ios to 2026-12-26-dashboard-v1-iphone18pro-k-ios
