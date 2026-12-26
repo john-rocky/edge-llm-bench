@@ -1389,6 +1389,12 @@ Not yet, our tables ask for less than this:
   build or when a column forces the default CPU library. The open table colours the remaining numbers together.
   If the unnumbered build beats the release by the table's margin for that measure, the release gets ※ and the note
   "another form measured faster". Forcing the default library does not count as another form.
+- A run that differs from the program's row only in a setting that [engine-settings.tsv](engine-settings.tsv) knows (the number of
+  threads, for example) is a trial and gets no column on `./bench page`. This is the same for every runtime. A column stands for
+  another product, another build, another library on the CPU or another processor. The trial stays in the fold below the table
+  with both speeds, the time of the whole task and its day. On the page it has no colour and is in no order. Where it took at
+  least 5 % less time for the whole task than the same program with its present setting, its line says so. The last line of
+  `scripts/front_files.py` counts these trials.
 - <a id="second-form-rule"></a>A runtime whose maker publishes it as two programs is one runtime, and one of the two forms is
   the counted one. For MLX on the Mac that is the Swift package. Where a pair run in turn has shown the other form more than 5 %
   faster on the whole task for one model, both forms count for that model (`methodology/second-forms.tsv`), and the comparison

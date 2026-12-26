@@ -31,7 +31,7 @@ import run_flags
 import same_way
 from validate_cells import sampler_of
 from bench_common import without_short_launches, drafter_of, launch_rows, plain_arm
-from names import version_name, PIVOT, bits_label, bits_of, file_name, model_name, model_size, own_build, repo_of, runtime_of, same_version, version_key
+from names import version_name, PIVOT, bits_label, bits_of, file_name, model_name, model_size, own_build, repo_of, runtime_of, same_version, setting_of, version_key
 from regression_watch import harness_of, headline, headline_status, prompt_of, regression_value
 from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row, cache_words, history_row, on_lab_phone, painted, reply_counted, table_note  # noqa: F401  (table_note: for the page)
 
@@ -206,9 +206,12 @@ def build_lines(folder):
         groups[(*key, context)][(r["campaign"], r["engine_version"], judge.of_package(r))].append(r)
     lines, both = [], {key[:3] for key in groups if key[7]}
     for (platform, device, arm, repo, name, task, own, special, top1, context), sittings in groups.items():
-        family, processor, variant = runtime_of(platform, arm)
+        setting, program = setting_of(arm)
+        family, processor, variant = runtime_of(platform, program)
         general = not (own or special) and (platform, device, arm) in both and "general build"
         variant = ", ".join(filter(None, (variant, own and f"own build {own}", general, top1 and "top-1")))
+        program = f"{family} ({variant})" if variant else family
+        variant = ", ".join(filter(None, (variant, setting)))
         points = [make_point(sitting, engine, not_against_itself(judge.one_prompt(rows, on_lab_phone(rows[0])))) for (sitting, engine, _), rows in sittings.items()]
         # a build under a label (a nightly, a side build) never stands in for a release (latest_session)
         if any(version_key(p["engine"]) for p in points):
@@ -225,7 +228,7 @@ def build_lines(folder):
         shown = {key: behind(found) for key, found in nights.items()}
         for p in sorted(shown.values(), key=lambda p: p["time"]):
             first_seen.setdefault(p["engine"], p["captured"])
-        line = {"platform": platform, "device": device, "arm": arm, "family": family, "variant": variant, "own": own, "special": special,
+        line = {"platform": platform, "device": device, "arm": arm, "family": family, "variant": variant, "own": own, "special": special, "setting": setting, "program": program,
                 "runtime": f"{family} ({variant})" if variant else family, "processor": processor, "backend": processor,
                 "repo": repo, "file": name, "task": task, "context": context, "first_seen": first_seen}
         every = sorted(points, key=lambda p: p["time"])   # all sittings: a pair stays one when a later sitting has half of it
@@ -649,9 +652,29 @@ def file_title(line):
     return line["file"] or line["repo"]
 
 
-def _test_only(line):
-    """Keep a link to the folded test file without putting its speed in the front row."""
-    why = "Only a test file ran here. See Other files of these models."
+TRIAL_SHORTER = 0.05      # from this share on, the line of a trial says that it took less time
+
+
+def task_seconds(point):
+    """The time of the whole task: the prompt, then the reply. None without both speeds."""
+    prompt, reply = point["a"]["prompt_tokens"], point["a"]["gen_tokens"]
+    return prompt / point["prefill_tps"] + reply / point["decode_tps"] if prompt and reply and point["prefill_tps"] and point["decode_tps"] else None
+
+
+def _trial(line, columns, cells):
+    """A run with another setting than the program's present one, for the fold: the line, its seconds for the whole task, the runs of the same program, file and
+    test with the present setting (of the same set of runs where there are some, else the newest), the share of their time that it saved, and whether the
+    front row ran the maker's package and the trial did not. It has no colour and is in no order."""
+    now, front = line["current"], cells[line["program"]]
+    same = [p for x in columns.get(line["program"], ()) if all(x[k] == line[k] for k in ("repo", "file", "context")) for p in x["every"]
+            if (p["engine"], p["engine_artifact"]) == (now["engine"], now["engine_artifact"]) and task_seconds(p)]
+    than, seconds = max(same, key=lambda p: (p["sitting"] == now["sitting"], p["time"]), default=None), task_seconds(now)
+    return {"line": line, "seconds": seconds, "than": than, "shorter": 1 - seconds / task_seconds(than) if than and seconds else None,
+            "no_package": bool((front["stands"] or front)["current"]["a"]["package"]) and not now["a"]["package"]}
+
+
+def _test_only(line, why="Only a test file ran here. See Other files of these models."):
+    """Keep a link to the folded test file, or to the folded trial, without putting its speed in the front row."""
     point = dict(line["current"], **dict.fromkeys(METRICS), gpu_mem=None, unavailable=why, status="unavailable", not_again=why)
     return dict(line, current=point, points=[], every=[], stands=None, steps={}, files={}, again={}, unavailable=True)
 
@@ -670,7 +693,9 @@ def _rows(lines, last, subject):
         base = dict(platform=platform, device=device, processor=processor, task=task, model=model, subject=subject)
         for found in columns.values():
             found.sort(key=lambda x: x["current"]["time"], reverse=True)
-        previous_rows = _fold(base, columns, last, failed[platform, device], runs)
+        tried = [x for _, found in sorted(columns.items()) for x in found if x["setting"]]
+        columns = {rt: found for rt, found in columns.items() if not found[0]["setting"]}
+        previous_rows = _fold(base, columns, last, failed[platform, device], runs) if columns else []
         cells, waiting, eligible = {}, {}, set()
         for runtime, found in columns.items():
             chosen, waits = judge.front_file(platform, task, found, failed[platform, device], asked.identity, last)
@@ -688,13 +713,16 @@ def _rows(lines, last, subject):
         _mark_other_files(platform, task, columns, cells, last, failed[platform, device], runs)
         others = [x for rt, found in columns.items() for x in found if x["every"] is not cells[rt]["every"]]
         row = dict(base, label="", cells=cells, older=others, waiting=waiting, eligible=eligible)
-        row["against"] = reference(row)
         row["fold"] = [old for old in previous_rows if old["cells"].keys() != cells.keys()
                        or any(x["every"] is not cells[rt]["every"] for rt, x in old["cells"].items())]
+        for line in tried:
+            cells.setdefault(line["program"], _test_only(line, "Only a trial of a setting ran here. See Trials of a setting."))
+        row["trials"] = [_trial(line, columns, cells) for line in tried]
+        row["against"] = reference(row)
         # A file may occur in several old rows. Give its news one home.
         row["files"] = []
-        for line in others:
-            label = bits_label(line["current"]["bits"]["class"])
+        for line in (*others, *tried):
+            label = ", ".join(filter(None, (line["setting"], bits_label(line["current"]["bits"]["class"]))))
             name = file_title(line)
             other = dict(base, label=f"{label}, {name}", cells={line["runtime"]: line}, older=[])
             other["against"] = reference(other)

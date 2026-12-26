@@ -21,7 +21,10 @@ RUNTIMES = (("litert-lm", PIVOT), ("llama.cpp", "llama.cpp"), ("mlx-swift", "MLX
             ("core-ai", "Core AI"), ("uzu", "uzu"))
 PROCESSORS = {"cpu": "CPU", "xnnpack": "CPU", "ynnpack": "CPU", "gpu": "GPU", "igpu": "GPU", "vulkan": "GPU",
               "webgpu": "GPU", "cuda": "GPU", "mlx": "GPU", "npu": "NPU", "ane": "NPU", "qnn": "NPU", "coreml": "Core ML"}
+# A column of its own stands for another product (RUNTIMES), another library or processor (these words), another build (own_build, standings.special_build) or
+# a helper model. A setting that methodology/engine-settings.tsv knows makes none (SETTING_WORDS): its runs are trials and stand in the fold.
 EXTRA_WORDS = {"ynnpack": "YNNPACK", "xnnpack": "XNNPACK", "igpu": "integrated GPU", "cuda": "CUDA", "metal": "Metal build"}
+SETTING_WORDS = {"threads": "CPU threads"}      # the word before the number in an arm's id -> its name in that table
 
 
 # One colour for each runtime (style.css), whichever runtime the page is about.
@@ -44,6 +47,18 @@ def runtime_of(platform, arm):
     extra += [{"on": "with a helper model that guesses ahead", "off": "without a helper model, the likeliest word each time"}[half]
               for half in [drafter_of(arm)] if half]
     return name, processor, ", ".join(extra)
+
+
+def setting_of(arm):
+    """What an arm's id says of a setting, and the arm without it: 'litert-lm-cpu-threads8' -> ('8 threads', 'litert-lm-cpu')."""
+    said, rest = [], []
+    for word in arm.split("-"):
+        match = re.fullmatch(r"([a-z]+)(\d+)", word)
+        if match and match[1] in SETTING_WORDS:
+            said.append(f"{match[2]} {match[1]}")
+        else:
+            rest.append(word)
+    return ", ".join(said), "-".join(rest)
 
 
 def _registry(path):

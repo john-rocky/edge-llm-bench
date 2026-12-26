@@ -5299,6 +5299,73 @@ class HistoryPage(unittest.TestCase):
         found = standings.marks(row, metric, runtimes)
         return {rt: {"best": "g", "worst": "r", "grey": "x", None: "-"}[found.marks.get(rt)] for rt in row["cells"]}, found, row
 
+    def tried(self, *trials, base="litert-lm-cpu", other=("llama.cpp", "b13500", 88.2, 900), front=(), flag="--num_cpu_threads="):
+        """A set of runs with a program at 4 threads, another program, and trials of the first one = (threads, reply speed, prompt speed)."""
+        self.fresh()
+        self.subject = ()
+        ran = lambda n: {"engineCommand": f"./{base} {flag}{n}"}  # noqa: E731
+        self.results.session("2026-12-23", [(base, "v0.21.0" if base.startswith("litert") else "b13500", 29.4, 175.4, ran(4)), other, *(
+            (f"{base}-threads{n}", "v0.21.0" if base.startswith("litert") else "b13500", decode, prompt, ran(n)) for n, decode, prompt in trials)], run="0001")
+        if front:
+            self.results.session("2026-12-24", list(front), run="0002")
+        return news.compute(records.read(self.results.path))
+
+    def test_a_trial_of_a_setting_is_no_column(self):
+        """The slowest reply of a trial takes the red from no program, and the fold has both speeds of it, the time of the whole task and its day."""
+        for base, other, name, flag in (("litert-lm-cpu", ("llama.cpp", "b13500", 88.2, 900), "LiteRT-LM", "--num_cpu_threads="), ("llama.cpp", ("litert-lm-cpu", "v0.21.0", 88.2, 900), "llama.cpp", "-t "),
+                                        ("litert-lm-gpu", ("llama.cpp-gpu", "b13500", 88.2, 900), "LiteRT-LM", "--num_cpu_threads=")):
+            with self.subTest(base):
+                data = self.tried((16, 22.3, 332.3), (8, 30.2, 257.9), base=base, other=other, flag=flag)
+                (row,), = data["tables"].values()
+                self.assertEqual(set(row["cells"]), {"LiteRT-LM", "llama.cpp"})
+                self.assertEqual(standings.marks(row, "decode_tps").marks, {name: "worst", ({"LiteRT-LM", "llama.cpp"} - {name}).pop(): "best"})
+                self.assertFalse(row["fold"])
+                page = page_module.render(data)
+                self.assertNotIn("-threads8)", page)
+                self.assertFalse([x for x in re.findall(r"<table.*?</table>", page, re.S) if 'class="log"' not in x and re.search(r">(22\.3|30\.2|332|258)\b", x)])
+                line, = {x for x in re.findall(r"<li>.*?</li>", page) if "with 8 threads" in x}
+                self.assertRegex(re.sub("<[^>]*>", "", line), rf"{re.escape(name)} \S+ with 8 threads, prompt speed 258 tok/s, decode 30\.2 tok/s, the whole task 12\.45 s, 23 Dec.*\. "
+                                                              r"14 % shorter than the same program with 4 threads\.$")
+                self.assertIn("a trial of a setting", page)
+
+    def test_a_trial_says_from_five_percent_on_that_it_took_less_time(self):
+        import front_files
+        for prompt, said in ((194.8, False), (200.9, True)):      # 4.0 % and 5.1 % less than 1,024 / 175.4 + 256 / 29.4 seconds
+            data = self.tried((8, 29.4, prompt))
+            page = page_module.render(data)
+            self.assertEqual("5 % shorter than the same program with 4 threads." in page, said)
+            self.assertEqual("shorter than the same program" in page, said)
+            self.assertEqual(front_files.trials(data), f"Trials of a setting in folds: 1, of them at least 5 % shorter than the same program with its present setting: {int(said)}.")
+        # Another build in the front row is no measure for the trial. Only the same program is.
+        data = self.tried((8, 30.2, 257.9), front=[("litert-lm-cpu", "v0.21.0", 63.2, 223, {"build": "of the package"})])
+        trial, = next(iter(data["tables"].values()))[0]["trials"]
+        self.assertAlmostEqual(trial["shorter"], 0.144, 3)
+
+    def test_a_trial_alone_leaves_an_empty_cell_that_names_the_fold(self):
+        self.results.session("2026-12-23", [("litert-lm-cpu-threads8", "v0.21.0", 30, 250), ("llama.cpp", "b13500", 88.2, 900)], run="0001")
+        self.subject = ()
+        data = news.compute(records.read(self.results.path))
+        (row,), = data["tables"].values()
+        self.assertIsNone(row["cells"]["LiteRT-LM"]["current"]["decode_tps"])
+        self.assertIsNone(row["trials"][0]["shorter"])
+        page = page_module.render(data)
+        self.assertIn("See Trials of a setting.", page)
+        self.assertIn("Trials of a setting (1)", page)
+        self.assertNotIn("shorter than", page)
+
+    def test_every_word_of_an_arm_is_a_column_or_a_setting(self):
+        """A new word gets its place in names.py before it can make a column by itself. The settings go by their names in the table of settings."""
+        with open(os.path.join(names.ROOT, "methodology", "engine-settings.tsv"), encoding="utf-8") as fh:
+            known = {r["setting"] for r in csv.DictReader(fh, delimiter="\t")}
+        self.assertLessEqual(set(names.SETTING_WORDS.values()), known)
+        with open(os.path.join(names.ROOT, "results", "summary", "device-runs.csv"), encoding="utf-8", newline="") as fh:
+            arms = {standings.plain_arm(r["runtime"]) for r in csv.DictReader(fh)}
+        for arm in arms:
+            base = next((b for b, _ in names.RUNTIMES if names.setting_of(arm)[1].startswith(b)), "")
+            words = names.setting_of(arm)[1][len(base) + 1:].split("-")
+            self.assertTrue(base or arm == "litert-cpu", arm)
+            self.assertFalse(base and set(words) - {""} - names.PROCESSORS.keys() - names.EXTRA_WORDS.keys(), arm)
+
     def test_the_default_cpu_library_is_shown_once_even_if_a_colour_changes(self):
         for library in ("xnnpack", "ynnpack"):
             self.fresh()

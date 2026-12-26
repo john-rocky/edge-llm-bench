@@ -1187,9 +1187,10 @@ def stand_tables(data, rows, alone, before, name):
 def other_files(data, rows, name=None):
     """One fold per table. Links in the fold go to the model entry in the device section."""
     others = [other for row in rows for other in row.get("fold", ())]
-    current = [r for r in map(S.now, others) if r]
+    current, tried = [r for r in map(S.now, others) if r], [trial_line(row, trial) for row in rows for trial in row.get("trials", ())]
+    trials = f'<p>Trials of a setting. They are in no order and have no colour.</p><ul>{"".join(tried)}</ul>' if tried else ""
     if not current:
-        return ""
+        return f"<details><summary>Trials of a setting ({len(tried)})</summary>{trials}</details>" if tried else ""
     if name:
         content = first_table(data, current, name)
     else:
@@ -1200,7 +1201,23 @@ def other_files(data, rows, name=None):
         charts = "".join(chart(row, data["last"]) for row in others)
         if charts:
             content += f'<div class="charts">{charts}</div>'
-    return f'<details><summary>Other files of these models ({plural(len(current), "row")})</summary>{content}</details>'
+    also = f", trials of a setting ({len(tried)})" if tried else ""
+    return f'<details><summary>Other files of these models ({plural(len(current), "row")}){also}</summary>{content}{trials}</details>'
+
+
+def trial_line(row, trial):
+    """A trial of a setting in plain words, with both speeds, the time of the whole task and its day, and whether it took less time than the same program."""
+    line = trial["line"]
+    point = line["current"]
+    speeds = [f"{METRIC[m][0].lower()} {number(m, point[m])} {METRIC[m][2]}" for m in reversed(S.SPEEDS) if point[m]]
+    said = [f"{line['program']} {version_name(point['engine'])} with {line['setting']}", *(speeds or ["no number"]),
+            *([f"the whole task {trial['seconds']:.2f} s"] if trial["seconds"] else []), day(point["captured"])]
+    out = f'<li><a href="#{row["id"]}">{esc(model_words(row["model"]))}</a> <small>{esc(point["bits"]["text"])}, {esc(S.file_title(line))}</small>: {esc(", ".join(said))}.'
+    if (trial["shorter"] or 0) >= S.TRIAL_SHORTER:
+        threads = trial["than"]["a"]["cpu_threads"]
+        present = plural(int(threads[0]), "thread") if len(threads) == 1 and threads[0].isdigit() else "its present setting"
+        out += f" {100 * trial['shorter']:.0f} % shorter than the same program with {present}{'; not measured with the package' * trial['no_package']}."
+    return out + "</li>"
 
 
 OF_WHICH = "of 300 school maths questions"
@@ -2435,14 +2452,15 @@ def run_details(data, row):
     for other in row.get("fold", ()):
         parts.append(f'<div id="{other["id"]}">{esc(row_label(other))}{reasons_block(other)}</div>')
     parts += [run_block(data, rt, line) for rt, line in sorted(row["cells"].items(), key=lambda kv: (kv[0] != data["subject"], kv[0])) if not line.get("unavailable")]
-    parts += [run_block(data, line["runtime"], line, older=True) for line in row["older"]]
+    parts += [run_block(data, line["runtime"], line, " (another model file)") for line in row["older"]]
+    parts += [run_block(data, trial["line"]["runtime"], trial["line"], " (a trial of a setting)") for trial in row.get("trials", ())]
     return (f'<details class="runs" id="{row["id"]}"><summary>{esc(row_label(row))}: commands, runs and earlier numbers</summary>'
             + "".join(parts) + "</details>")
 
 
-def run_block(data, rt, line, older=False):
+def run_block(data, rt, line, what=""):
     p = line["current"]
-    out = [f"<h4>{esc(rt)} {esc(version_name(p['engine']))}{' (another model file)' if older else ''}</h4>"]
+    out = [f"<h4>{esc(rt)} {esc(version_name(p['engine']))}{what}</h4>"]
     facts = [f"File: <code>{esc(p['file'] or p['model_id'])}</code> from <code>{esc(line['repo'])}</code>, {esc(p['bits']['text'])}.",
              esc(f"Measured {day(p['captured'])}, {plural(len(p['runs']), 'run')} counted of {len(p['rows'])}.")]
     if prompt := prompt_words(p["rows"][0]):
