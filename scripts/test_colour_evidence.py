@@ -100,6 +100,23 @@ class ColourEvidence(unittest.TestCase):
                 ends = evidence._clock_range(board, point, metric, Fraction(100), Fraction(120))
                 self.assertEqual(ends, (90, 120))
 
+    def test_open_clock_takes_green_and_red_away_but_can_leave_both(self):
+        board = row_colours.board
+        open_time = evidence._clock_range(board, {"ttft_open": (90, None)}, TIME, Fraction(100), Fraction(100))
+        self.assertEqual(open_time, (90, float("inf")))
+        timing = evidence.Effect("clock ends", *open_time, "", "a run that times the first word", "")
+        self.assertEqual(keep((100, 120), {"A": [timing]}, TIME), {})
+        self.assertEqual(keep((100, 80), {"A": [timing]}, TIME), {"A": "worst", "B": "best"})
+        source, witness_effect, witness = evidence.loss_witness(
+            "A", "best", dict(A=Fraction(100), B=Fraction(120)), {"A": [timing]}, TIME, 5)
+        self.assertEqual((source, witness_effect), ("A", timing))
+        self.assertGreater(witness["A"], 126)
+        self.assertIn("Time the first word.",
+                      evidence.loss_note("A", "best", source, TIME, 0, witness["A"], timing)[0])
+        rate = evidence._project_first_token(timing, 9)
+        self.assertEqual((rate.low, rate.high), (0, 100))
+        self.assertEqual(keep((100, 80), {"A": [rate]}, "prefill_tps"), {})
+
     def test_form_trial_requires_content_machine_and_baseline_release(self):
         candidate = {"id": "android-gpu-llama.cpp-on-chip"}
         point = dict(evidence._GMEM_FILES[0], device="SM-S942Q")

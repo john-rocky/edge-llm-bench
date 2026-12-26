@@ -71,7 +71,7 @@ import model_bits  # noqa: E402
 import prompt_clock  # noqa: E402
 import record_conditions  # noqa: E402
 import public_files  # noqa: E402
-from row_colours import _wrong_itself, UNTIMED, RowMarks, colour_forms, note_words, painted, row_legend, row_marks, table_note  # noqa: E402,F401  (for every surface)
+from row_colours import _wrong_itself, OTHER_RUNS, UNTIMED, RowMarks, colour_forms, note_words, painted, row_legend, row_marks, table_note  # noqa: E402,F401  (for every surface)
 import run_flags  # noqa: E402
 import stored_reply  # noqa: E402
 
@@ -1921,7 +1921,9 @@ def pair_mark(plat, task, one, other):
 
 
 def ordered_number(plat, task, one, metric):
-    """The number of a row that an order is read from, None = none."""
+    """The number of a row that an order is read from, None = none. Where only an average reply step is known, that is the sure end."""
+    if metric in one[1].get("average_step", {}):
+        return one[1]["average_step"][metric]
     key = {"prefill_tps": "prefill_ordered", "ttft_ms": "ttft"}.get(metric) or ("warm" if _reads_warm(plat, task, one[1]) else "cold_median")
     return one[1][key]
 
@@ -2044,6 +2046,8 @@ def _ends(plat, task, one, metric, beside=None, sized=False, few=False):
     value, runs, asked = ordered_number(plat, task, one, metric), a["ranges"][metric], _asked(plat, task, arm, a, metric)
     if value is None or asked.get("times", 1) is None:
         return None
+    if metric in a.get("average_step", {}):
+        runs = clock_ends(a, metric, (value, runs))[1][1]
     least, most = beside and _state_effect(plat, task, one, beside, metric) or (1, 1)
     shorter, longer = beside and _length_effect(plat, task, one, beside, metric) or (1, 1)     # the context length of the other side
 
@@ -2553,6 +2557,14 @@ def one_token_prompt(task, arm, a, metric):
 
 # The rows with more threads than cores that were run again with as many threads as cores, in turns with the old way: how the file's name begins, the tasks
 RUN_AGAIN = "Qwen3-0.6B-ET", ("short-chat", "long-context-1024-gen256")
+
+
+def average_step_note(a, metric):
+    """What stands beside the sure end of a number for which only an average reply step is known."""
+    if metric not in a.get("average_step", {}):
+        return ""
+    said = f"{a['ttft']:,.0f} ms" if metric == "ttft_ms" else f"{a['prefill_printed'] or a['prefill']:,.0f} tok/s"
+    return f"Nobody timed the first reply step. With an average one it would be {said}. That is calculated, not measured."
 
 
 def known_wrong(plat, task, arm, a, metric):
@@ -3262,11 +3274,11 @@ ONE_SITTING = ("measured on different days", "measured in different sessions")  
 
 
 def _without_unsized(a, metric):
-    """arm_row result `a` without what is held against its number and has no size: a question of the kind "side" (read_questions), a first token without an end."""
+    """arm_row result `a` without what is held against its number and has no size: a question of the kind "side" (read_questions)."""
     asked = a.get("open", {}).get(metric) or {}
     if asked.get("side") and asked["times"] is None:
         a = dict(a, open={**a["open"], metric: {**asked, "times": asked["sized"]}})
-    return dict(a, ttft_words=[]) if metric == "ttft_ms" and a["ttft_words"] and a["ttft_ends"] is None else a
+    return a
 
 
 def _turning(plat, task, one, other, metric, who):
@@ -3649,21 +3661,30 @@ def fastest(plat, task, line, metric="decode_tps", digits=2):
     """line: the numbers of one place, as ranks takes them -> (the key of its best one or None, {the key of a number that is shown as high
     or higher: [why it is in no order]}). ranks leaves a number that is in no order out and names the best of the others, which is right
     for a colour that says so. A sentence or a count calls that one the fastest only where the second part is empty. A number is compared as it is painted,
-    and a prompt speed of which nobody knows how long its first step took by the engine's own number: the most that it may be."""
-    best = next((k for k, rank in ranks(plat, task, line, metric, digits).items() if rank == "best"), None)
+    and one of which nobody knows how long its first step took by the best that it may be. Where only such an estimate keeps the best of the
+    others from being ahead of all, that one is named with the estimate beside it."""
+    def leader(line):
+        return next((k for k, rank in ranks(plat, task, line, metric, digits).items() if rank == "best"), None)
+
+    clock, words_of = {"prefill_tps": ("prefill_open", "prompt_words"), "ttft_ms": ("ttft_open", "ttft_words")}.get(metric, ("", ""))
+    guessed = {k for k, one in line.items() if one[1].get(clock)}
+    best, line = leader(line), settled(plat, task, line)
+    stands = best is not None
+    if not stands and guessed:
+        best = leader({k: one for k, one in line.items() if k not in guessed})
     if best is None:
         return None, {}
-    line = settled(plat, task, line)
 
     def shown(one):
-        value = one[1]["prefill"] if metric == "prefill_tps" and one[1]["prefill_ordered"] is None else painted(plat, task, one, metric)
+        a = one[1]
+        value = next(v for v in a[clock] if v) if a.get(clock) else a["prefill"] if metric == "prefill_tps" and a["prefill_ordered"] is None else painted(plat, task, one, metric)
         return value and round(value, digits) * (1 if metric.endswith("_tps") else -1)
 
     def why(arm, a):
         asked, told = _asked(plat, task, arm, a, metric), "" if a.get("every_reply") else headline_reply(plat, task, a, "told")
-        return [told] * bool(told) + (asked["words"] if asked.get("times", 1) is None else [])
-    return best, {k: words for k, one in line.items() if k != best and shown(one) and shown(one) >= shown(line[best])
-                  and (words := why(*one))}
+        return [told] * bool(told) + (asked["words"] if asked.get("times", 1) is None else []) + (a[words_of] if a.get(clock) else [])
+    found = {k: words for k, one in line.items() if k != best and shown(one) and shown(one) >= shown(line[best]) and (words := why(*one))}
+    return (best, found) if stands or guessed & line.keys() <= found.keys() else (None, {})
 
 
 # Open questions: what is not measured yet and could move a number. A caller can give a JSON file of them, with each cell in
@@ -4698,9 +4719,9 @@ def left_out_note(a):
 
 
 def range_text(low, high):
-    """'5,660–8,607' or '584.9–753.0'; one number where both read alike."""
-    low, high = (f"{v:,.{0 if low >= 1000 else 1}f}" for v in (low, high))
-    return low if low == high else f"{low}–{high}"
+    """'5,660–8,607' or '584.9–753.0'; one number where both read alike; '5,660 or more' and '753.0 or less' where nobody knows the other end."""
+    low, high = (v and v != math.inf and f"{v:,.{0 if (low or high) >= 1000 else 1}f}" for v in (low, high))
+    return f"{low} or more" if not high else f"{high} or less" if not low else low if low == high else f"{low}–{high}"
 
 
 def prompt_fields(a, first=False):
@@ -4717,7 +4738,9 @@ def prompt_fields(a, first=False):
             low, high = (end[0] for end in ends[:2])
             if a["first_step"] == prompt_clock.ONE_CLOCK:
                 low = high = a["prefill_printed"]
-            if low != high or fmt(high) != fmt(a["prefill"]):
+            if not low:     # nobody knows how slow it may be
+                low, note = None, "first token not timed"
+            elif low != high or fmt(high) != fmt(a["prefill"]):
                 note = f"engine reports {fmt(a['prefill'])}"
     return {"prefill_low": low, "prefill_high": high, "prefill_note": note}
 
@@ -4725,8 +4748,8 @@ def prompt_fields(a, first=False):
 def prompt_text(c, unit=""):
     """The prompt speed of a dashboard cell (its "prefill_tps" and prompt_fields) as its tables write it."""
     low, high = c.get("prefill_low"), c.get("prefill_high")
-    value = (fmt(high) if low == high else range_text(low, high)) if high else fmt(c["prefill_tps"])
-    return value + unit + note_beside(c.get("prefill_note") or "") + prompt_note(c.get("prefill_apart"))
+    value = (fmt(high) if low == high or not low else range_text(low, high)) if high else fmt(c["prefill_tps"])
+    return value + unit + " or less" * bool(high and not low) + note_beside(c.get("prefill_note") or "") + prompt_note(c.get("prefill_apart"))
 
 
 def note_beside(words, mark=""):
@@ -5086,9 +5109,20 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
     ordered = prompt_clock.of_runs(_by_launch(p_launched, "prefill_tps", prompt_speed))
     # the prompt speed as a table prints and colours it (row_colours.painted): up to the first text where every runtime's was timed the same way, and
     # LiteRT-LM's with its first step anywhere else; every other runtime's own clock ends at the first token
-    printed, first_step = prompt_clock.up_to_first_token_of_runs(_by_launch(
-        p_launched, "prefill_tps", lambda r: prompt_clock.up_to_first_token(r, _first_steps) if fnum(r["prefill_tps"]) and
-        run_flags.PROMPT_CLOCK_EARLY not in run_flags.row_flags(r) else None)) if prefill else (None, "")
+    def shown_prompt(r):
+        if not fnum(r["prefill_tps"]) or run_flags.PROMPT_CLOCK_EARLY in run_flags.row_flags(r):
+            return None
+        reading = prompt_clock.up_to_first_token(r, _first_steps)
+        average = reading[1] == prompt_clock.ONE_STEP and not prompt_clock._step(r)
+        return reading, average
+
+    shown_prompts = _by_launch(p_launched, "prefill_tps", shown_prompt) if prefill else []
+    printed, first_step = prompt_clock.up_to_first_token_of_runs(
+        [[reading for reading, _ in launch] for launch in shown_prompts])
+    average_step = {}
+    by_sums = any(r.get(prompt_clock.BY_ITS_SUM) for r in p_runs)       # a count of how far runs lie apart takes them as the engine reported them
+    if printed is not None and not by_sums and any(average for launch in shown_prompts for _, average in launch):
+        average_step["prefill_tps"] = prompt
     shared_counts = {fnum(r.get("prompt_tokens")) for r in p_runs} if first_step == prompt_clock.ONE_CLOCK else set()
     shared_tokens = int(next(iter(shared_counts))) if len(shared_counts) == 1 and None not in shared_counts else None
     # first tokens of two clocks never share a median: the clock of the newest run counts (2026-12-23)
@@ -5104,6 +5138,22 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
     # one value for each counted row, like warm, cold and prefill: a caller can read these four by their names at arm_row's return
     ttft = [v for r in p_runs if (v := first_text(r))]
     ttft_number, ttft_ends = prompt_clock.middle(ttft_launches) if ttft_launches else (None, None)
+    def time_source(r):
+        if not first_text(r):
+            return None
+        kind = prompt_clock.first_token_kind(r, _first_steps)
+        lower = (prompt_clock.prompt_time(r) if kind == prompt_clock.ONE_STEP else
+                 fnum(r["ttft_ms"]) if kind == prompt_clock.THIS_PASS else fnum(r.get("ttft_least_ms")) or 0)
+        return kind, lower
+
+    first_steps = _by_launch(p_launched, "ttft_ms", time_source)
+    if not by_sums and any(kind == prompt_clock.ONE_STEP for launch in first_steps for kind, _ in launch):
+        average_step["ttft_ms"] = prompt_clock.middle([[lower for _, lower in launch] for launch in first_steps])[0]
+    timed_launches = _by_launch(p_launched, "ttft_ms", lambda r: first_text(r) and r)
+    estimated = prompt_clock.estimate_range(timed_launches)
+    ttft_open = estimated if estimated and estimated[1] is None else None
+    prefill_open = (None, prompt) if prompt and ttft_open and first_step in (
+        prompt_clock.ALIKE, prompt_clock.SAME_FILE, prompt_clock.USUAL, prompt_clock.ONE_STEP) else None
     # what each number is where fewer than half of its launches had other programs beside them, and those are taken at the worst and the best they can be
     def reply_most(r):
         return (v := fnum(r["decode_tps"])) and (v,) * 3
@@ -5285,12 +5335,13 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         "shared_first_token_tokens": shared_tokens,
         "prefill_printed": printed, "first_step": first_step,       # ... and how the first step in it is known
         "prefill_ordered": ordered["value"], "prompt_ends": ordered["ends"], "prompt_words": ordered["words"],
+        "prefill_open": prefill_open, "average_step": average_step,
         "ttft": ttft_number,
         # the same for a time to the first token that no clock timed: its longest and its shortest (prompt_clock.first_token)
-        "ttft_ends": first_token["ends"], "ttft_words": first_token["words"],
+        "ttft_ends": first_token["ends"], "ttft_words": first_token["words"], "ttft_open": ttft_open,
         "ttft_left_out": f"{'; '.join(sorted(set(late)))}; {len(late)} of {len(p_runs)} runs" if late else "",
         "ttft_about": ttft_about(p_runs),
-        "ttft_estimate": prompt_clock.estimate_words(_by_launch(p_launched, "ttft_ms", lambda r: first_text(r) and r)),     # that nobody timed it, and between which ends it lies
+        "ttft_estimate": prompt_clock.estimate_words(timed_launches),     # that nobody timed it, and between which ends it lies
         # the regime prefill and ttft were read in ("cold" / "warm"; "" = all runs, see above)
         "prefill_regime": p_regime,
         # of those runs, the ones whose prompt clock stopped early: their prompt rate is left out, their decode rate is
@@ -5754,7 +5805,8 @@ def long_input_rows(device_rows):
             timed = {"prefill_tps": a["prefill_ordered"], "ttft_ms": a["ttft_ends"][0][0] if a["ttft_ends"] else a["ttft"]}
             for metric, ends, words in (("prefill_tps", "prompt_ends", "prompt_words"), ("ttft_ms", "ttft_ends", "ttft_words")):
                 if shown and a[words] and a[ends]:
-                    between[metric] = tuple(sorted(end[0] for end in a[ends][:2]))
+                    low, high = sorted(end[0] for end in a[ends][:2])
+                    between[metric] = low or None, None if high == math.inf else high       # None = nobody knows that end
                 elif shown and a[words]:
                     why[metric] = "; ".join(a[words])
                 elif shown and timed[metric] is None:
@@ -5797,7 +5849,7 @@ def long_input_lines(device_rows):
            "failed, no speed is shown; where it says anything but \"answer passed\", the speed is held against nothing. `fastest` and `slowest` stand "
            "only where the difference is certain and the model files have the same bits (same-state-rule); the rows are in alphabetical order. "
            "Prompt speed and first token count up to the first output token for every runtime, as the order does, so LiteRT-LM's prompt speed is lower here than the "
-           "rate it reports. A range gives the two bounds the order has to hold over. A missing clock leaves the number without an order.", "",
+           "rate it reports. A range gives the two bounds the order has to hold over, and \"or more\" or \"or less\" the one that is known.", "",
            "| device | model | tokens in | runtime | artifact | quant | engine | context | prompt tok/s | reply tok/s | first token ms | answer at this length | captured |",
            "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:

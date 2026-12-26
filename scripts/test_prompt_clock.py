@@ -137,28 +137,29 @@ class PromptClock(unittest.TestCase):
 
     def test_no_first_step_at_all(self):
         rival = number("android", "llama.cpp-gpu", [1000] * 3)
-        for rate in (2000, 500):        # ahead or behind by its own clock
+        words = "LiteRT-LM's first output token was not timed, and nothing on record says how long it took: its prompt speed is an estimate, {} tok/s or less".format
+        for rate, who, why, order in ((2000, None, [words("2,000.0")], {}), (500, 1, [], {"a": "worst", "b": "best"})):        # ahead by its own clock: that may be too fast. Behind by it: surely behind
             ours = number("android", "litert-lm-gpu", [rate] * 3)
-            self.assertEqual(self.judged("android", ours, rival), (None, [prompt_clock.NO_STEP]))
-            self.assertEqual(board.ranks("android", NATIVE, {"a": ours, "b": rival}, "prefill_tps"), {})
+            self.assertEqual(self.judged("android", ours, rival), (who, why))
+            self.assertEqual(board.ranks("android", NATIVE, {"a": ours, "b": rival}, "prefill_tps"), order)
             self.assertEqual(ours[1]["prefill"], rate)      # the table still shows it
         # one run of three without its step is enough
-        rows = [row("android", "litert-lm-gpu", 2000, minute=i, step=s, reply=r) for i, (s, r) in enumerate(((5, 100), (5, 100), ("", "")))]
-        self.assertIsNone(board.arm_row(rows)["prefill_ordered"])
+        rows = [row("android", "litert-lm-gpu", 2000, minute=i, step=s, reply=r) for i, (s, r) in enumerate(((5, 100), (5, 100), ("", 100)))]
+        self.assertEqual(board.arm_row(rows)["prompt_ends"][0], (0, [0, 0, 3]))
 
     def test_nobody_is_the_fastest_beside_a_higher_number_in_no_order(self):
         """ranks names the best of the numbers that can be ranked. A sentence calls it the fastest only where no other one is as high."""
         two = {"b": number("android", "llama.cpp-gpu", [1000] * 3), "c": number("android", "llama.cpp-gpu", [500] * 3)}
-        for rate, above in ((2000, {"a": [prompt_clock.NO_STEP]}), (1000, {"a": [prompt_clock.NO_STEP]}), (900, {})):
+        for rate, order, first in ((2000, {}, None), (1000, {}, None), (900, {"b": "best"}, "b")):       # it may be the fastest, or the slowest: nobody timed its first step
             line = {"a": number("android", "litert-lm-gpu", [rate] * 3), **two}
-            self.assertEqual(board.ranks("android", NATIVE, line, "prefill_tps"), {"b": "best", "c": "worst"})
-            self.assertEqual(board.fastest("android", NATIVE, line, "prefill_tps"), ("b", above), rate)
+            self.assertEqual(board.ranks("android", NATIVE, line, "prefill_tps"), order)
+            self.assertEqual(board.fastest("android", NATIVE, line, "prefill_tps"), (first, {}), rate)
         # shown higher and in an order: its lead is only its early clock
         early = {"a": number("android", "litert-lm-gpu", [1100] * 3, step=200), **two}
         self.assertEqual(early["a"][1]["prefill"], 1100)
         self.assertEqual(board.fastest("android", NATIVE, early, "prefill_tps"), ("b", {}))
         # without a best one there is nobody to be called so
-        self.assertEqual(board.fastest("android", NATIVE, {"a": line["a"], "b": line["b"]}, "prefill_tps"), (None, {}))
+        self.assertEqual(board.fastest("android", NATIVE, {"a": number("android", "litert-lm-gpu", [2000] * 3), "b": line["b"]}, "prefill_tps"), (None, {}))
 
     def test_a_short_prompt_has_no_speed(self):
         ours = number("mac", "litert-lm", [900] * 3, task=SHORT, tokens=20, most=5)
@@ -198,8 +199,8 @@ class PromptClock(unittest.TestCase):
         self.assertAlmostEqual(speed(step=250).value, 800)
         # a first pass takes its own step, not the one after a warm-up
         self.assertAlmostEqual(speed(step=250, cold=True, first_step_warm_ms="20").value, 800)
-        # without one: the median of the runs that are alike in everything, and it is no estimate
-        self.assertEqual(speed(), prompt_clock.Speed(*[1000 / 1.05] * 3, 1000))
+        # without one: an estimate with the median of the runs that are alike in everything
+        self.assertEqual(speed(), prompt_clock.Speed(0, 1000 / 1.05, 1000, 1000, prompt_clock.NOT_TIMED))      # what the others took is no bound
         for other in (dict(cold=True), dict(task=LONG), dict(engine_version="v0.19.0"), dict(model_file="other"), dict(device="another")):
             self.assertNotEqual(speed(**other), speed(), other)
 
@@ -217,20 +218,25 @@ class PromptClock(unittest.TestCase):
         missing = run(run_settings="CPU weight cache=loaded")
         steps = prompt_clock.FirstSteps([run("cli", step=80), run(step=20), missing], board.pass_state, board.logical_model)
         self.assertIsNone(steps.longest(missing))
-        self.assertIsNone(prompt_clock.speed(missing, lambda: steps).value)
+        self.assertEqual((prompt_clock.speed(missing, lambda: steps).least, prompt_clock.speed(missing, lambda: steps).why), (0, prompt_clock.NO_STEP))
 
-    def test_the_longest_step_on_record_bounds_an_estimate(self):
+    def test_the_longest_step_on_record(self):
         first = [row("mac", "litert-lm", 1000, task=LONG, cold=True, most=m) for m in (90, 150)]
         later = [row("mac", "litert-lm", 1000, task=LONG, most=m) for m in (20, 30)]
         old = [row("mac", "litert-lm", 1000, task=LONG, most=5000, engine_version="v0.16.0")]
         self.records = first + later + old
-        least = lambda **more: 1000 / board.prompt_speed(row("mac", "litert-lm", 1000, **more)).least * 1000 - 1000  # noqa: E731
+
+
+        def least(**more):
+            r = row("mac", "litert-lm", 1000, **more)
+            return prompt_clock.own_bound(r) or board._first_steps().longest(r)
         self.assertAlmostEqual(least(), 150)                        # a new engine for every pass: any pass of the text tasks
         self.assertAlmostEqual(least(cold=True), 150)               # a first pass: the first passes
         self.assertAlmostEqual(least(task="long-context-2048-gen256"), 30)     # the same state
         self.assertAlmostEqual(least(engine_version="v0.20.1"), 5000)          # no record of this version: the longest of any
-        self.assertAlmostEqual(least(reply=2), 500)                 # never shorter than an average step
         self.assertEqual(board.prompt_speed(row("mac", "litert-lm", 1000, device="another")).why, prompt_clock.NO_STEP)
+        # it bounds no other run: how slow that one may be is not known, and it is no faster than the engine's own rate
+        self.assertEqual(board.prompt_speed(row("mac", "litert-lm", 1000))[::2], (0, 1000, prompt_clock.NOT_TIMED))
         # one engine for all passes: each pass has a bound of its own, and only that one counts for it
         one = dict(harness_stamp="yardstick" + prompt_clock.ONE_ENGINE)
         self.assertAlmostEqual(least(most=12, **one), 12)
@@ -322,14 +328,18 @@ class PromptClock(unittest.TestCase):
 
     @patch.object(board.widths, "prompt_lines", return_value={})       # what a repeated token gains is another test's (test_same_state)
     def test_a_colour_is_read_from_the_usual_step(self, _):
-        """The Mac's GPU, 3,072 tokens: with one average reply step the other runtime was more than 5 % behind and red, with the usual 1.24 it is about as fast."""
+        """The Mac's GPU, 3,072 tokens: the usual step, 1.24 average ones, gives the number. Nobody timed it, so it gives the other runtime no colour: that
+        is about as fast as this number and 7.5 % behind the rate that LiteRT-LM reports, which is the most it can be."""
         ours = number("mac", "litert-lm", [10550] * 3, tokens=3072, reply=128, device="Mac16,9")
         rival = number("mac", "llama.cpp", [9760] * 3, tokens=3072, device="Mac16,9")
         paint = lambda: row_colours.row_marks("mac", NATIVE, {x[0]: x for x in (ours, rival)}, "prefill_tps", 0)  # noqa: E731
         self.assertEqual((round(row_colours.painted("mac", NATIVE, ours, "prefill_tps")), ours[1]["first_step"]), (10209, prompt_clock.USUAL))
-        self.assertEqual((paint().marks.get("llama.cpp"), paint().notes["litert-lm"][0][0]), ("best", row_colours.UNTIMED))
+        self.assertEqual((paint().marks.get("llama.cpp"), paint().notes["litert-lm"][0][0]), (None, row_colours.UNTIMED))
         ours[1].update(prefill_printed=3072 / (3072 / 10550 + 1 / 128), first_step=prompt_clock.ONE_STEP)
-        self.assertEqual((paint().marks.get("llama.cpp"), paint().notes["litert-lm"][0][0]), ("worst", row_colours.ONE_STEP))
+        self.assertEqual((paint().marks.get("llama.cpp"), paint().notes["litert-lm"][0][0]), (None, row_colours.ONE_STEP))
+        # a runtime that is behind the least that LiteRT-LM may be keeps nothing either, and one that is ahead of the most it may be keeps its green
+        rival = number("mac", "llama.cpp", [11500] * 3, tokens=3072, device="Mac16,9")
+        self.assertEqual(paint().marks.get("llama.cpp"), "best")
 
     def test_the_first_token_of_a_forced_pass_is_a_span(self):
         # 1,000 tokens in 500 ms and an average step of 10 ms: the engine reports 510 ms, the first token came after 500 to 560
@@ -342,9 +352,10 @@ class PromptClock(unittest.TestCase):
         self.assertEqual((ours[1]["ttft"], against(600), against(450)), (510, (0, []), (1, [])))
         for ms in (575, 480):       # ahead of 510 and behind it, not of the whole span
             self.assertEqual(against(ms), (None, ["LiteRT-LM's first output token was not timed: its time is an estimate, between 500 and 560 ms"]))
-        # nothing on record bounds the step: no order, whatever the engine reports
+        # nothing bounds the step: LiteRT-LM leads nobody, whatever the engine reports. It is behind a time that its prompt alone took longer than
         silent = number("mac", "litert-lm", [2000] * 3, ttft_ms="510", harness_stamp=app + prompt_clock.ONE_ENGINE)
-        self.assertEqual(against(5000, ours=silent), (None, [prompt_clock.NO_STEP]))
+        self.assertEqual(against(5000, ours=silent), (None, ["LiteRT-LM's first output token was not timed: its time is an estimate, 500 ms or more"]))
+        self.assertEqual((against(450, ours=silent), against(499, ours=silent)[0]), ((1, []), None))
         # a measured step makes it a point, and a text task's first token was timed by the app
         timed = number("mac", "litert-lm", [2000] * 3, step=60, ttft_ms="510", harness_stamp=app + prompt_clock.ONE_ENGINE)
         self.assertEqual((against(600, ours=timed)[0], against(575, ours=timed), against(520, ours=timed)[0]), (0, (None, []), 1))
@@ -363,9 +374,9 @@ class PromptClock(unittest.TestCase):
                   row("android", "litert-lm-npu", 5000, task=LONG, ttft_ms="240")):
             self.assertIsNone(prompt_clock.own_bound(r))
             self.assertEqual(board.prompt_speed(r).why, prompt_clock.NO_STEP)
-        # it bounds the forced passes of the same arm too, whose own step nobody timed
+        # it bounds its own pass alone: a forced pass of the same arm, whose step nobody timed, stays open
         self.records = [npu(), npu(ttft_ms="260")]
-        self.assertAlmostEqual(1000 / board.prompt_speed(npu(NATIVE)).least * 1e3 - 200, 60)
+        self.assertEqual((board.prompt_speed(npu(NATIVE)).least, board.prompt_speed(npu(NATIVE)).most), (0, 5000))
         # an order over the whole span
         ours = number("mac", "litert-lm-npu", [5000] * 3, task=LONG, ttft_ms="240")
         self.assertEqual([self.judged("mac", ours, number("mac", "core-ai-ane", [v] * 3, task=LONG), LONG)[0] for v in (3900, 4000, 5200, 5300)], [0, None, None, 1])
@@ -406,6 +417,43 @@ class FirstToken(unittest.TestCase):
         # 1,000 tokens in 500 ms, a mean reply step of 10 ms
         return row(plat, runtime, 2000, cold=cold, ttft_ms=str(engine_sum), **extra)
 
+    def test_other_runs_do_not_bound_an_untimed_step(self):
+        """The runs of the same file that timed their step give the number. Only the run's own clock gives it an upper end."""
+        old = self.run_of("android", "litert-lm-gpu", 510, engine_version="v0.19.0", ttft_before_ms="6")
+        measured = self.run_of("android", "litert-lm-gpu", 510, step=280)
+        got, _ = self.summary(old, measured)
+        self.assertEqual((got["ttft_ms"], got["ttft_least_ms"], got["ttft_most_ms"]), ("786.0", "506.0", ""))
+        got, _ = self.summary(dict(old, first_step_max_ms="50"), measured)
+        self.assertEqual((got["ttft_ms"], got["ttft_most_ms"]), ("556.0", "556.0"))
+
+    def test_a_number_with_an_average_step_counts_by_its_sure_end(self):
+        """The rival behind that end may still be the faster one, so there is no order and no colour. The rival ahead of it leads whatever the step took."""
+        arm = "litert-lm-gpu"
+        raw = self.run_of("android", arm, 510, ttft_before_ms="6")
+        with patch.object(prompt_clock, "first_steps", return_value=[]), patch.object(
+                board, "_first_steps", return_value=prompt_clock.FirstSteps([], board.pass_state, board.logical_model)):
+            one = arm, board.arm_row(self.summary(raw))
+        slower, faster = (("llama.cpp-gpu", board.arm_row(self.summary(*(self.run_of("android", "llama.cpp-gpu", ms, launch_pass=str(n)) for n in range(1, 4)))))
+                          for ms in (900, 200))
+        for one_rival, speed in ((slower, 1000), (faster, 5000)):
+            one_rival[1].update(prefill=speed, prefill_ordered=speed)
+        for metric, value, words in (
+                ("ttft_ms", 506, "With an average one it would be 516 ms. That is calculated, not measured."),
+                ("prefill_tps", 2000, "With an average one it would be 1,961 tok/s. That is calculated, not measured.")):
+            with self.subTest(metric=metric):
+                self.assertAlmostEqual(board.painted("android", NATIVE, one, metric), value)
+                self.assertAlmostEqual(board.ordered_number("android", NATIVE, one, metric), value)
+                self.assertIsNone(board.order("android", NATIVE, one, slower, metric))
+                marks = board.row_marks("android", NATIVE, {"LiteRT-LM": one, "llama.cpp": slower}, metric)
+                self.assertEqual(marks.marks, {})
+                self.assertIn("LiteRT-LM, time to the first word: no green, because nobody timed LiteRT-LM's first word, so it may be slower than shown. Time the first word."
+                              .replace("time to the first word:", f"{row_colours.colour_evidence._METRIC_WORDS[metric]}:"), [few for few, _ in marks.notes["LiteRT-LM"]])
+                marks = board.row_marks("android", NATIVE, {"LiteRT-LM": one, "llama.cpp": faster}, metric)
+                self.assertEqual(marks.marks, {"LiteRT-LM": "worst", "llama.cpp": "best"})
+                (few, whole), = [note for note in marks.notes["LiteRT-LM"] if note[0] == row_colours.ONE_STEP]
+                self.assertIn(words, whole)
+                self.assertLessEqual(len(whole.split()), 25)
+
     def test_windows_package_chat_clocks(self):
         for fields, label in (({"conditions": {"firstTokenClock": "call to first text"}}, "call to first text"),
                               ({"metrics": {"firstTextLatencyMS": 600}}, "call to first token"), ({}, None)):
@@ -425,9 +473,9 @@ class FirstToken(unittest.TestCase):
     def test_a_number_nobody_timed_is_an_estimate_with_its_ends(self):
         old = self.run_of("android", "litert-lm-gpu", 510, engine_version="v0.19.0")
         got, _ = self.summary(old, self.run_of("android", "litert-lm-gpu", 510, step=280, engine_version="v0.21.0"))
-        self.assertEqual([got[k] for k in ("ttft_ms", "ttft_how", "ttft_least_ms", "ttft_most_ms")], ["780.0", "estimate", "500.0", "780.0"])
+        self.assertEqual([got[k] for k in ("ttft_ms", "ttft_how", "ttft_least_ms", "ttft_most_ms")], ["780.0", "estimate", "500.0", ""])
         a = board.arm_row([got])
-        self.assertEqual((a["ttft"], a["ttft_estimate"]), (780, "estimate, 500 to 780 ms"))
+        self.assertEqual((a["ttft"], a["ttft_estimate"]), (780, "estimate, 500 ms or more"))
         # no first step on record for the device and model: how late it may be is not known
         got, = self.summary(old)
         self.assertEqual((got["ttft_least_ms"], got["ttft_most_ms"]), ("500.0", ""))
@@ -465,7 +513,7 @@ class FirstToken(unittest.TestCase):
         # LiteRT-LM's estimate and both its ends hold the opening of the conversation too
         old = self.run_of("android", "litert-lm-gpu", 510, engine_version="v0.19.0", ttft_before_ms="6.0")
         got, _ = self.summary(old, self.run_of("android", "litert-lm-gpu", 510, step=280))
-        self.assertEqual([got[k] for k in keys[:4]], ["786.0", "estimate", "506.0", "786.0"])
+        self.assertEqual([got[k] for k in keys[:4]], ["786.0", "estimate", "506.0", ""])
 
     def test_how_far_runs_lie_apart_is_counted_without_the_usual_step(self):
         """Two runs of 500 and 550 ms, each with one usual step of 242 ms: 10 % apart as LiteRT-LM reports them, 7 % as the tables show them."""
@@ -505,10 +553,11 @@ class FirstToken(unittest.TestCase):
         words = ("first answer in a new process; an app can make ONNX Runtime's generator before the question arrives, then it is 86 ms; without the "
                  "time to cut the question into tokens")
         self.assertEqual((round(ours["ttft"], 1), ours["ttft_about"], ours["ttft_estimate"], theirs["ttft_about"]), (322.8, words, "", "first answer in a new process"))
-        # a number whose start is not on record can be in no order, and the reason names no other engine
-        reasons = lambda a: board.not_ranked("android", SHORT, ("onnxruntime-genai-cpu", a), ("executorch-xnnpack", theirs), "ttft_ms")
+        # a number whose start is not on record leads nobody, and the reason names no other engine
+        later = board.arm_row(self.summary(*(self.run_of("android", "executorch-xnnpack", 150, task=SHORT, minute=i) for i in range(3))))
+        reasons = lambda a: board.not_ranked("android", SHORT, ("onnxruntime-genai-cpu", a), ("executorch-xnnpack", later), "ttft_ms")
         open_start = number_of("onnxruntime-genai-cpu")
-        self.assertEqual((open_start["ttft_estimate"], open_start["ttft_words"]), ("estimate, 86 ms or more", [prompt_clock.NO_START]))
+        self.assertEqual((open_start["ttft_estimate"], open_start["ttft_words"]), ("estimate, 86 ms or more", [prompt_clock.NO_START + ": its time is an estimate, 86 ms or more"]))
         self.assertEqual([len([w for w in reasons(a) if prompt_clock.NO_START in w]) for a in (ours, open_start)], [0, 1])
 
     def test_the_middle_pass_keeps_the_middle_of_what_lies_before(self):

@@ -888,12 +888,12 @@ first step and reply of a cell come from one pass.
   one pick of a token before it, on every device where we compare them. LiteRT-LM's stops one step earlier: it feeds the last
   prompt token with the first reply step. That first step, from the same pass, is added, as far as it lies in the reply's clock.
   What the engine does between its two clocks, such as a copy of the model's state for a later message, is no reading of the
-  prompt: the time to the first token holds it, the prompt speed does not. Where the pass has none on record, we add the median
-  first step of runs that match in device, model file, engine version, task and state. On Windows the program
-  and cache setting must match for both the median and the longest step. Without a median, a matching upper
-  bound on the step gives a range for the prompt speed. Without either we show only the reported rate and
-  give the prompt no order.
-  An order has to hold over the whole span.
+  prompt: the time to the first token holds it, the prompt speed does not. Where the pass has none on record, the number is an
+  estimate: we add the median first step of runs that match in device, model file, engine version, task and state (on Windows in
+  the program and the cache setting too), or the next best on record. What other runs took does not bound this one. So the speed
+  may be anything up to the reported rate, unless the run's own clock says how long its step was at most.
+  An order has to hold over the whole span: LiteRT-LM is behind where even the reported rate is, and it is ahead only where
+  such a bound leaves it ahead.
 - A table prints the prompt speed by this clock, for a first pass too: its first step holds the one-time work of a new process.
   An older first pass on Windows keeps the number of LiteRT-LM, whose prompt clock holds the start of the program there.
 - The timers of llama-bench, ONNX Runtime and ExecuTorch's Gemma 4 program stop when the scores of the last prompt token are
@@ -939,7 +939,12 @@ Not yet:
 - LiteRT-LM's time to the first token is measured where the first step of the pass is on record: the prompt's time and that
   step. That is so on Android and on Windows since v0.21.0. In every older version and in the forced runs on the Mac and the
   iPhones nobody timed that step. There it is chosen in the same way as for the prompt speed beside it, and the number is
-  called an estimate and stands with its two ends.
+  called an estimate. It gives no color and no order by itself. We compare what is sure: it took no less than the prompt, and
+  no more than the run's own clock allows, where a run has one. So LiteRT-LM is behind where even its prompt alone takes longer,
+  and it is ahead only where such a bound leaves it ahead. Where only an average reply step is known, the page prints the sure
+  end alone, "N ms or more", and the calculated number in the note.
+- An average reply step nearly always gives a time that is too short. The Mac and the iPhones have no run yet that an estimate
+  could be checked with.
 - LiteRT-LM's reply speeds hold the first step, with the one-time work of a new process in it. One token more than steps is
   counted in the text tasks of llama.cpp, MLX and Core AI in our Mac and iPhone app, in MLX's 1,024 / 256 rows, in LiteRT-LM's
   Mac and iPhone rows up to v0.19.0, in llama.cpp's 2K text on the Galaxy S26, and by ExecuTorch's Gemma 4 program on the
@@ -1705,8 +1710,9 @@ which counter sees what.
 - Four pairs of numbers stand on unlike clocks and have no order: the time to the first token of our app beside that of an
   engine's own program; a mean of repetitions beside one counted pass; a llama.cpp number that our app timed before its
   clock was repaired; and a reply timed from an empty context (older llama-bench records) beside one that starts after the
-  prompt. The time to the first token of a LiteRT-LM `native-benchmark` pass is a span: from the prompt's time alone to that
-  time plus the longest first step on record.
+  prompt. The time to the first token of a LiteRT-LM `native-benchmark` pass whose first step nobody timed is a span: from the
+  prompt's time alone to that time plus the longest first step that the run's own clock allows. Without such a clock nobody
+  knows its upper end.
 - The bits of a file are read from the file, group by group (`models/file-bits.json`, `scripts/model_bits.py`). A name is not
   enough: a file called Q4_K_M has a body of several widths and an embedding of 4, 6 or 8 bits, and files are replaced under
   the same name. Where a record has the sha256 of its file (`model_sha256`), that alone says which bits it has. ExecuTorch's

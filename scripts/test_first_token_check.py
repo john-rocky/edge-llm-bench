@@ -39,8 +39,16 @@ class HeldOut(unittest.TestCase):
         self.assertEqual([(result.stage, result.value) for result in got.values()],
                          [("alike runs", 280), ("same file", 240), ("usual step", 190), ("usual step", 180)])
 
-    def test_a_measurement_above_the_range_counts_without_failing(self):
+    def test_an_estimate_from_other_runs_has_no_upper_end(self):
         rows = [timed(), timed(source="b.json", first_step_ms="20", first_step_in_reply_ms="15", ttft_ms="120")]
+        _, _, got = hide(*rows)[0]
+        self.assertEqual(got["run"], check.Trial("alike runs", 300, 120, 100, None))
+        stats = dict(zip(check.SCORES, check.scores([(rows[0], got["run"])], check.starts_of(rows))))
+        self.assertEqual((stats["outside_range"], stats["open_upper"], stats["too_short"]), (0, 1, 1))
+
+    def test_a_measurement_above_the_range_counts_without_failing(self):
+        """The first run's own clock says that its first step took 20 ms at most."""
+        rows = [timed(first_step_max_ms="20"), timed(source="b.json", first_step_ms="20", first_step_in_reply_ms="15", ttft_ms="120")]
         _, _, got = hide(*rows)[0]
         self.assertEqual(got["run"], check.Trial("alike runs", 300, 120, 100, 120))
         stats = dict(zip(check.SCORES, check.scores([(rows[0], got["run"])], check.starts_of(rows))))

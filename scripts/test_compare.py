@@ -4539,8 +4539,8 @@ class CompareTest(unittest.TestCase):
         # An older package does not count the time to the first token, and LiteRT-LM's own prompt speed stops before it.
         with patch.object(self, "first_token", False):
             output, lines = self.linux_order()
-            self.assertEqual(lines[0], "On the CPU, no order at reading the prompt: LiteRT-LM's first output token was not timed, and nothing on "
-                                       "record says how long it took.")
+            self.assertTrue(lines[0].startswith("On the CPU, no order at reading the prompt: LiteRT-LM's first output token was not timed, and nothing on "
+                                                "record says how long it took: its prompt speed is an estimate, 600.0 tok/s or less; "), lines[0])
             self.assertNotIn(comparable, output)
         # The rule is the leaderboard's own (render_leaderboard.order), the same as on a Mac and a phone.
         with patch.object(render_leaderboard, "order", return_value=None) as rule, \

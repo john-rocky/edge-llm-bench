@@ -321,6 +321,7 @@ SHORTER = {   # its reasons in plain words; one that is not here is shown as it 
 def shorter(why):
     """One reason in plain words, without what the judge adds in brackets: the bits stand beside the numbers already, and the words
     of each side come from why_no_order."""
+    why = re.sub(r": its (?:prompt speed|time) is an estimate, [\d,.]+ (?:tok/s or less|ms or more)$", "", why)
     why, *lead = re.split("(?=, and a lead of )", why)
     plain = re.sub(r" \(.*\)$", "", why)
     plain = re.sub(r"^one side has fewer than (\d+) (?:counted passes|launches)$", r"fewer than \1 runs on one side", SHORTER.get(plain, plain))

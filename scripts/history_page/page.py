@@ -1484,16 +1484,24 @@ def small_cell(row, rt, metric, versions, colours, dated):
     point = line["current"]
     rank, mark = colours.number(row, rt, metric, own_notes(point, metric, "" if dated else versions[rt]))
     when = version_day(point, dated or point["engine"] != versions[rt]) if dated or not versions[rt] or S.older(line) else ""
-    return rank, table_number(point, metric, value) + mark + colours.rank_word(row, rt, metric, rank) + when
+    bound = one_end(metric) if point.get("a", {}).get("average_step", {}).get(metric) else ""
+    return rank, table_number(point, metric, value) + bound + mark + colours.rank_word(row, rt, metric, rank) + when
 
 
 def table_number(point, metric, value):
     return judge.marked_value(point["a"], value, number(metric, value))
 
 
+def one_end(metric):
+    """What stands behind a number of which only the sure end is known."""
+    return " or more" if metric == "ttft_ms" else " or less"
+
+
 def speed(point, metric, value, span):
     """A number as it is printed: large the one that is coloured, and small beside an estimate the range it lies in; an end that nobody knows is None.
     Where both ends print alike there is no range to show."""
+    if bound := point.get("a", {}).get("average_step", {}).get(metric):       # nobody timed the first step, and an average one is no measured time: the sure end alone
+        return table_number(point, metric, bound) + one_end(metric)
     large = table_number(point, metric, value)
     if not span:
         return large

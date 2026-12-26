@@ -8,6 +8,7 @@ import json
 import re
 from fnmatch import fnmatch
 from fractions import Fraction
+from math import inf
 from pathlib import Path
 from statistics import median
 from typing import NamedTuple
@@ -19,7 +20,7 @@ import run_flags
 class Effect(NamedTuple):
     kind: str
     low: Fraction
-    high: Fraction
+    high: Fraction | float
     reason: str
     finish: str
     records: str
@@ -34,6 +35,8 @@ def exact(value):
 
 def printed_value(value, digits):
     """Read a displayed decimal exactly for the colour comparison."""
+    if value == inf:
+        return inf
     digits = digits(float(value)) if callable(digits) else digits
     return exact(round(float(value), digits) or float(value))
 
@@ -52,11 +55,15 @@ def supported(shown, effects):
     return ((low, high), *((e.low, e.high) for e in effects if e.alternative and not low <= e.low <= high))
 
 
+def _reciprocal(value):
+    return 1 / value if value else inf
+
+
 def possible_colours(colours, support, metric, percent):
     """Return the existing colours that hold on the product of the given supports."""
     line = 1 + exact(percent) / 100
     quality = support if metric.endswith("_tps") else {
-        k: tuple((1 / high, 1 / low) for low, high in pieces) for k, pieces in support.items()
+        k: tuple((_reciprocal(high), _reciprocal(low)) for low, high in pieces) for k, pieces in support.items()
     }
     low = {k: min(a for a, _ in pieces) for k, pieces in quality.items()}
     high = {k: max(b for _, b in pieces) for k, pieces in quality.items()}
@@ -103,12 +110,25 @@ def surviving(colours, values, effects, metric, percent):
     return kept
 
 
+def _finite_witness(domain, percent):
+    """Use finite positive readings to explain a loss at an open end."""
+    bounds = [v for pieces in domain.values() for ends in pieces for v in ends]
+    finite = [v for v in bounds if 0 < v < inf]
+    if len(finite) == len(bounds):
+        return domain
+    margin = 2 * (1 + exact(percent) / 100)
+    least, most = min(finite, default=Fraction(1)) / margin, max(finite, default=Fraction(1)) * margin
+    return {k: tuple((low or least, most if high == inf else high) for low, high in pieces)
+            for k, pieces in domain.items()}
+
+
 def _losing_values(column, colour, scenario, metric, percent):
     """Produce a point of the scenario with the claimed colour absent."""
+    scenario = _finite_witness(scenario, percent)
     tps = metric.endswith("_tps")
     line = 1 + exact(percent) / 100
     quality = scenario if tps else {
-        k: tuple((1 / high, 1 / low) for low, high in pieces) for k, pieces in scenario.items()
+        k: tuple((_reciprocal(high), _reciprocal(low)) for low, high in pieces) for k, pieces in scenario.items()
     }
     low = {k: min(a for a, _ in pieces) for k, pieces in quality.items()}
     high = {k: max(b for _, b in pieces) for k, pieces in quality.items()}
@@ -165,9 +185,11 @@ def loss_witness(column, colour, values, effects, metric, percent):
     return max(candidates, key=lambda w: abs(w[2][w[0]] - values[w[0]]))
 
 
+FIRST_WORD = "Time the first word."
 _NOTE_WORDS = {
-    "printed estimate": ("clock estimate", "Time the first word."),
-    "clock ends": ("recorded clock limits", "Time the first word."),
+    "printed estimate": ("clock estimate", FIRST_WORD),
+    "clock ends": ("recorded clock limits", FIRST_WORD),
+    "late clock": ("its clock started late", "Time the whole call."),
     "reply clock range": ("recorded reply clock limits", "Time the first and last reply tokens."),
     "passes lost speed": ("earlier passes were faster", "Repeat at steady speed."),
     "reply clock": ("wall-clock reply timing", "Time the reply with both clocks."),
@@ -185,7 +207,7 @@ _NOTE_WORDS = {
     "measured build or setting": ("another build or setting was timed", "Retest with that build or setting."),
     "measured one-engine launcher": ("one-engine launcher was timed", "Retest with the same launcher."),
     "measured runtime repair": ("a measured runtime repair", "Retest with the repaired runtime."),
-    "recorded estimate": ("recorded clock limits", "Time the first word."),
+    "recorded estimate": ("recorded clock limits", FIRST_WORD),
     "two launches": ("two measured launches", "Count another launch in this set."),
     "direct clock endpoint": ("by another clock of the same runs", "Time the first word."),
     "same-release recorded anchor": ("in another set of runs in the same state", "Run both in turns."),
@@ -196,8 +218,17 @@ _NOTE_WORDS = {
 LOSS = re.compile(r": no (green|red), because ")
 
 
-def loss_note(column, colour, source, metric, digits, end, effect, joint=False):
+def loss_note(column, colour, source, metric, digits, end, effect, joint=False, shown=None):
     reason, settle = _NOTE_WORDS[effect.kind]
+    hue = "green" if colour == "best" else "red"
+    late = effect.kind == "late clock"
+    if (late or settle == FIRST_WORD) and shown is not None and (effect.high == inf and end > shown or effect.low == 0 and end < shown):     # nobody knows this end: no number names it
+        why = f"the clock of {source} started late" if late else f"nobody timed {source}'s first word"
+        headline = (f"{column}, {_METRIC_WORDS[metric]}: no {hue}, because {why}, "
+                    f"so {'with other readings ' * joint}it may be slower than shown. {settle}")
+        return headline, headline
+    if settle != FIRST_WORD and (effect.high == inf or effect.low == 0):
+        settle = f"It takes {effect.finish} to settle it."
     if effect.condition:
         kind, condition = effect.condition
         if kind == "context":
@@ -218,7 +249,6 @@ def loss_note(column, colour, source, metric, digits, end, effect, joint=False):
     # A boundary inside an interval can need one more decimal than a table reading.
     if exact(number.replace(",", "")) != end:
         number = f"{float(end):,.6f}".rstrip("0").rstrip(".")
-    hue = "green" if colour == "best" else "red"
     together = " with other readings" if joint else ""
     headline = (f"{column}, {_METRIC_WORDS[metric]}: no {hue}, because "
                 f"{source} could be at {number} {unit}{together} ({reason}). {settle}")
@@ -508,7 +538,7 @@ def _project_first_token(effect, tokens, shown_ms=None, shown_rate=None):
     def rate(ms):
         if not effect.alternative and ms == shown_ms and shown_rate:
             return shown_rate
-        return 1000 * tokens / ms
+        return 1000 * tokens * _reciprocal(ms)
 
     ends = rate(effect.high), rate(effect.low)
     return effect._replace(kind="first-token clock", low=min(ends), high=max(ends))
@@ -589,11 +619,22 @@ def _fast_first_token(board, point):
 
 
 def _clock_range(board, point, metric, ordered, printed):
-    if metric != "prefill_tps" and not (metric == "ttft_ms" and point.get("ttft_ends")):
+    if metric == "ttft_ms" and (ends := point.get("ttft_open")):
+        return min(exact(ends[0]), printed), inf
+    if metric == "prefill_tps" and (ends := point.get("prefill_open")):
+        return Fraction(0), max(exact(ends[1]), printed)
+    if ordered is None or metric != "prefill_tps" and not (metric == "ttft_ms" and point.get("ttft_ends")):
         return None
     clock = board.clock_ends(point, metric, (ordered, None))
-    if clock and all(end and end[0] for end in clock) and clock[0][0] != clock[1][0]:
-        ends = [printed, *(exact(end[0]) for end in clock)]
+    if not clock or any(end is None for end in clock):
+        return None
+    slow, fast = (end[0] for end in clock)
+    if slow is None and fast is not None:
+        if metric == "ttft_ms":
+            return min(exact(fast), printed), inf
+        return Fraction(0), max(exact(fast), printed)
+    if slow is not None and fast is not None and slow != fast:
+        ends = [printed, exact(slow), exact(fast)]
         return min(ends), max(ends)
     return None
 
@@ -629,21 +670,27 @@ def collect(board, plat, task, where, line, values, metric, spans):
         shown = _number(board.ordered_number(plat, task, one, metric))
 
         def add(kind, lo, hi, why, finish, records=source, alternative=False, condition=()):
-            lo, hi = _number(lo), _number(hi)
-            if lo and hi and min(lo, hi) > 0 and (lo != value or hi != value):
+            lo, hi = _number(lo), inf if hi == inf else _number(hi)
+            if lo is not None and hi is not None and min(lo, hi) >= 0 and (lo != value or hi != value):
                 effects[k].append(Effect(kind, min(lo, hi), max(lo, hi), why, finish, records, alternative, condition))
 
+        late = metric == "ttft_ms" and any(w.startswith(prompt_clock.NO_START) for w in a.get("ttft_words", ()))
         if span := spans.get(k):
-            ends = [v for end in span if (v := _number(end)) and v > 0]
-            add("printed estimate", min([value, *ends]), max([value, *ends]),
+            low, high = map(_number, span)
+            if metric == "prefill_tps" and low is None and high is not None:
+                low = 0
+            if metric == "ttft_ms" and high is None and low is not None:
+                high = inf
+            add("late clock" if late else "printed estimate", min(low or 0, value) if low is not None else value,
+                max(high, value) if high is not None else value,
                 "the printed estimate has a range", "a run that times the first word")
 
+        ends = _clock_range(board, a, metric, shown, value)
+        if ends and not any((e.low, e.high) == ends for e in effects[k]):
+            add("clock ends", *ends, "the recorded clocks allow a different time", "a run that times the first word")
         if shown and shown > 0:
             if metric == "decode_tps" and (reply := _reply_clock_range(board, task, a, value)):
                 add("reply clock range", *reply, "the reply clock has a recorded range", "a run that times the whole reply")
-            ends = _clock_range(board, a, metric, shown, value)
-            if ends and not any((e.low, e.high) == ends for e in effects[k]):
-                add("clock ends", *ends, "the recorded clocks allow a different time", "a run that times the first word")
             fall = a.get("fall", {}).get(metric, 1)
             if slowed := a.get("slowed", {}).get(metric):
                 fall = max(fall, slowed[1][0])

@@ -438,6 +438,10 @@ def printed(point, metric):
     if metric == "prefill_tps" and a.get("first_step") == judge.prompt_clock.ONE_CLOCK:       # a clock read all of it
         return a["prefill_printed"], None
     value, words = painted(*where, _asked(point), metric), {"prefill_tps": a["prompt_words"], "ttft_ms": a["ttft_words"]}.get(metric, [])
+    if metric == "ttft_ms" and (open_time := a.get("ttft_open")):
+        return value, open_time
+    if metric == "prefill_tps" and (open_speed := a.get("prefill_open")):
+        return value, open_speed
     if NO_STEP in words and a["prompt_tokens"] and a["prefill"]:
         reading = a["prompt_tokens"] / a["prefill"]     # seconds
         if metric == "ttft_ms":

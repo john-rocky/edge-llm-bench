@@ -163,8 +163,8 @@ def shown_first_token(r, steps):
     clock starts belongs to it (ttft_before_ms). Where a clock started late and the record does not say by how much, the number is an
     estimate without an upper end.
     The step of the run's own pass gives a time. Without it the number is an estimate: the prompt's time and a first step chosen as the prompt
-    speed of the same row chooses it (_untimed_step), else the engine's own sum. It lies between the prompt's time and that time with the
-    longest first step the records allow (FirstSteps.longest)."""
+    speed of the same row chooses it (_untimed_step), else the engine's own sum. It is no less than the prompt's time. The most it may be is known
+    only where the run's own clock bounds that step (own_bound): what other runs took does not bound this one."""
     shown, before = _number(r.get("ttft_ms")), _number(r.get("ttft_before_ms")) or 0
     if shown and _clock_starts_late(r) and r.get("ttft_before_ms") in (None, ""):
         return FirstToken(shown, shown, None)
@@ -177,12 +177,11 @@ def shown_first_token(r, steps):
     if own:
         return FirstToken(*[before + prompt + own] * 3)
     bound = own_bound(r)
-    longest = bound or steps().longest(r)
     step, how = _untimed_step(r, steps, whole=True)
     value = prompt + step if step and how != ONE_STEP else shown
     if bound:       # an average step can be longer than the engine's own clock allows this first one
         value = min(value, prompt + bound)
-    return FirstToken(before + min(prompt, value), before + value, before + max(prompt + longest, value) if longest else None)
+    return FirstToken(before + min(prompt, value), before + value, before + prompt + bound if bound else None)
 
 
 def first_token_columns(r, steps):
@@ -199,14 +198,18 @@ def first_token_columns(r, steps):
     return {**keep, "ttft_how": ESTIMATE, "ttft_least_ms": round(got.least, 3), "ttft_most_ms": "" if got.most is None else round(got.most, 3)}
 
 
+BY_ITS_SUM = "read_as_reported"       # in a row of as_reported
+
+
 def as_reported(rows):
     """Rows of the summary for a count of how far runs lie apart (widths.py, count_sittings_differ.py, count_conditions.py): an estimated first token is
     LiteRT-LM's own sum there, or the most that the run's own clock allows where that is less.
-    The estimate holds one usual first step for all of them, and with it they would look closer together than they were."""
+    The estimate holds one usual first step for all of them, and with it they would look closer together than they were. An average reply step is no
+    reason to leave such a number out (BY_ITS_SUM): both sides of the count have it."""
     def own(r):
         most = own_bound(r) and _number(r.get("ttft_most_ms"))
         return r["ttft_most_ms"] if most and most < _number(r["ttft_engine_ms"]) else r["ttft_engine_ms"]
-    return [dict(r, ttft_ms=own(r)) if r.get("ttft_how") == ESTIMATE and r.get("ttft_engine_ms") else r for r in rows]
+    return [dict(r, **{BY_ITS_SUM: "yes"}, **({"ttft_ms": own(r)} if r.get("ttft_how") == ESTIMATE and r.get("ttft_engine_ms") else {})) for r in rows]
 
 
 def reply_speed(r, steps):
@@ -277,17 +280,23 @@ def by_the_engine(r):
     return dict(r, ttft_ms=r["ttft_engine_ms"]) if r.get("ttft_engine_ms") else r
 
 
-def estimate_words(launches):
-    """What stands behind the time to the first token of a number's runs, launch by launch: "" where a clock read every one, else "estimate" with the least
-    and the most it may be, each taken over the launches as the number itself is (middle). One run without an upper end leaves the number without one."""
+def estimate_range(launches):
+    """The least and the most that a number's time to the first token may be, launch by launch: None where a clock read every run. Each end is taken over
+    the launches as the number itself is (middle). One run without an upper end leaves the number without one (None)."""
     runs = [r for launch in launches for r in launch]
     if not any(r.get("ttft_how") == ESTIMATE for r in runs):
-        return ""
+        return None
     least, most = ([[_number(r.get(key)) or without if r["ttft_how"] == ESTIMATE else _number(r["ttft_ms"]) for r in launch] for launch in launches]
                    for key, without in (("ttft_least_ms", 0), ("ttft_most_ms", math.inf)))
-    if any(math.inf in launch for launch in most):
-        return f"estimate, {middle(least)[0]:,.0f} ms or more"
-    return f"estimate, {middle(least)[0]:,.0f} to {middle(most)[0]:,.0f} ms"
+    return middle(least)[0], None if any(math.inf in launch for launch in most) else middle(most)[0]
+
+
+def estimate_words(launches):
+    """What stands behind the time to the first token of a number's runs, launch by launch: "" where a clock read every one."""
+    if not (ends := estimate_range(launches)):
+        return ""
+    least, most = ends
+    return f"estimate, {least:,.0f} ms or more" if most is None else f"estimate, {least:,.0f} to {most:,.0f} ms"
 
 
 def _inside(r):
@@ -454,6 +463,19 @@ def _untimed_step(r, steps, whole=False):
     return (average, ONE_STEP) if average else (None, "")
 
 
+def first_token_kind(r, steps):
+    """Where the first step of a time in the summary came from."""
+    if r.get("ttft_how") == TIMED or _by_a_clock(r) or _number(r.get("first_step_ms")):
+        return THIS_PASS
+    return _untimed_step(r, steps, whole=True)[1]
+
+
+def prompt_time(r):
+    """Milliseconds from the question up to the end of the engine's prompt clock."""
+    rate, tokens, before = (_number(r.get(k)) for k in ("prefill_tps", "prompt_tokens", "ttft_before_ms"))
+    return (before or 0) + (tokens / rate * 1e3 if rate and tokens else 0)
+
+
 def up_to_first_token(r, steps):
     """-> (one run's prompt speed up to its first output token, how its end is known: HOW). A table prints this number and colours it; an order asks
     speed(). In the text tasks on the Mac and the iPhones the first text of every runtime was timed the same way (ttft_clock), from the call on: there it is
@@ -508,17 +530,16 @@ def speed(r, steps):
         return Speed(with_step(beyond) if beyond else rate, rate, rate, rate, LONGER_REQUEST if beyond else "")
     if not tokens:
         return none(NO_COUNT)
-    step = _step(r) or (steps().median(r, alone=True),) * 3
-    if step[1]:
-        return Speed(*map(with_step, reversed(step)), rate, "" if step[0] == step[2] else NOT_PARTED)
-    own, reply = own_bound(r), _number(r.get("decode_tps"))
-    longest = own or steps().longest(r)
-    if not longest:
+    if own := _step(r):
+        return Speed(*map(with_step, reversed(own)), rate, "" if own[0] == own[2] else NOT_PARTED)
+    alike, bound, reply = steps().median(r, alone=True), own_bound(r), _number(r.get("decode_tps"))
+    known = alike or bound or steps().longest(r)
+    step = alike or (1e3 / reply if reply else known)
+    if not step or r.get(BY_ITS_SUM) and not known:
         return none(NO_STEP)
-    average = 1e3 / reply if reply else longest
-    if own:
-        average = min(average, own)
-    return Speed(with_step(max(longest, average)), with_step(average), rate, rate, NOT_TIMED)
+    if bound:
+        return Speed(with_step(bound), with_step(min(step, bound)), rate, rate, NOT_TIMED)
+    return Speed(0, with_step(step), rate, rate, NOT_TIMED if known else NO_STEP)     # no faster than the engine's own rate, and nobody knows how slow: what other runs took does not bound it
 
 
 def first_token(r, s):
@@ -530,10 +551,10 @@ def first_token(r, s):
         return None
     if r.get("ttft_how") == ESTIMATE:
         least, most = _number(r.get("ttft_least_ms")), _number(r.get("ttft_most_ms"))
-        return (least, most) if least and most else (None, None)
+        return (least, most or math.inf) if least else (None, None)
     if not (is_litert(r) and _is_forced(r)) or s is None:
         return None
-    return (None, None) if s.value is None else tuple(_number(r["prompt_tokens"]) / v * 1e3 for v in (s.most, s.least))
+    return (None, None) if s.value is None else tuple(_number(r["prompt_tokens"]) / v * 1e3 if v else math.inf for v in (s.most, s.least))
 
 
 def middle(launches):
@@ -553,6 +574,9 @@ def first_token_of_runs(launches, runs=()):
     if (None, None) in found:
         return {"ends": None, "words": [NO_START if runs and not is_litert(runs[0]) else NO_STEP]}
     least, most = (middle([[t[i] for t in launch] for launch in launches]) for i in (0, 1))
+    if any(t[1] == math.inf for t in found):        # it can only be longer than its least: an order stands where the other side is ahead even of that
+        why = NO_START if runs and not is_litert(runs[0]) else NOT_TIMED
+        return {"ends": ((math.inf, [math.inf, math.inf, len(found)]), least), "words": [f"{why}: its time is an estimate, {least[0]:,.0f} ms or more"]}
     return {"ends": (most, least), "words": [] if least == most else [
         f"LiteRT-LM's first output token was not timed: its time is an estimate, between {least[0]:,.0f} and {most[0]:,.0f} ms"]}
 
@@ -567,7 +591,10 @@ def of_runs(launches):
         return {"value": None, "runs": None, "ends": None, "words": why}
     least, value, most, engines = (middle([[s[i] for s in launch] for launch in launches]) for i in range(4))
     words = []
-    if any(s.least < s.most for s in speeds) and f"{least[0]:,.1f}" != f"{most[0]:,.1f}":   # one open launch of three may leave the middle where it is
+    if any(s.least == 0 for s in speeds):
+        least = 0, [0, 0, len(speeds)]
+        words = ["; ".join(dict.fromkeys(s.why for s in speeds if s.least == 0)) + f": its prompt speed is an estimate, {most[0]:,.1f} tok/s or less"]
+    elif any(s.least < s.most for s in speeds) and f"{least[0]:,.1f}" != f"{most[0]:,.1f}":   # one open launch of three may leave the middle where it is
         reason = "; ".join(dict.fromkeys(s.why for s in speeds if s.least < s.most))
         words = [f"{reason}: its prompt speed is an estimate, "
                  f"between {least[0]:,.1f} and {most[0]:,.1f} tok/s"]

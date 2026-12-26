@@ -15,7 +15,8 @@ NUMBERS = widths.NUMBER     # memory has no colours
 CLEAR = 5       # % between two numbers of one colour that need no word
 WIDE = "the same file moves this much from launch to launch on this kind of device"
 UNTIMED, NOT_TIMED = "estimated: the first word was not timed in this run", "first output token was not timed"
-ONE_STEP = "estimated with one reply step"       # the same where nobody ever timed the first step of such a run
+OTHER_RUNS = "estimated from other runs, so it can be off: the first word was not timed in this run"       # nobody knows how much longer it may have taken
+ONE_STEP = "the first word was not timed in this run"       # the same where only an average reply step is known: the number is the sure end
 PROMPT_WORDS = "LiteRT-LM's repeated token"      # beside another runtime's number that has no colour for it
 PROMPT_COLOUR = "LiteRT-LM read one repeated token here, and with a text this number could have another colour"
 # A few words for a note below a table: the beginning of a reason (not_ranked, undecided) and what the note says of it
@@ -346,7 +347,7 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
                     source, effect, point = colour_evidence.loss_witness(k, colour, row_values, measured, metric, percent)
                     joint = sum(point[column] != v for column, v in row_values.items()) > 1
                     own[k].append(colour_evidence.loss_note(column_name(k, judged), colour, column_name(source, judged),
-                                                            metric, precision, point[source], effect, joint))
+                                                            metric, precision, point[source], effect, joint, row_values[source]))
                 colours = kept
             marks.update(colours)
             green = [k for k in read if colours.get(k) == "best"]
@@ -470,6 +471,8 @@ def painted(plat, task, one, metric, estimate=None):
     the first output token (prompt_clock.up_to_first_token), else the number its orders are read from, else the one on record; None = there is none."""
     if estimate is not None:
         return estimate
+    if metric in one[1].get("average_step", {}):      # its sure end, which the page prints alone
+        return one[1]["average_step"][metric]
     if metric == "prefill_tps" and one[1].get("prefill_printed"):
         return one[1]["prefill_printed"]
     value = board.ordered_number(plat, task, one, metric)
@@ -500,13 +503,18 @@ def _of_itself(plat, task, one, metric, estimated):
     out += [(f"older version {a['engine']}", f"older version: {a['engine']}")] if any(w.startswith("older version") for w in words) else []
     if a.get("ceiling_fell") or a["slowed"].get(metric):
         out.append(("slowed down by heat in this run", a["ceiling_fell"]) if a.get("ceiling_fell") else ("slowed down in this run", board.slowed_words(a, metric)))
+    if why := board.average_step_note(a, metric):
+        return out + [(ONE_STEP, why)]
+    if metric == "ttft_ms" and (late := [w for w in a["ttft_words"] if w.startswith(prompt_clock.NO_START)]):
+        return out + [("the clock started late, so the time may be longer", late[0])]
     untimed = [w for w in {"prefill_tps": a["prompt_words"], "ttft_ms": a["ttft_words"]}.get(metric) or [] if NOT_TIMED in w] + [UNTIMED] * estimated
     how = a.get("first_step") if metric == "prefill_tps" else ""
     if how == prompt_clock.ONE_CLOCK:
         untimed = []
     if how in (prompt_clock.AT_MOST, prompt_clock.SAME_FILE, prompt_clock.USUAL, prompt_clock.ONE_STEP):
         untimed = untimed or [UNTIMED]
-    return out + [(ONE_STEP if how == prompt_clock.ONE_STEP else UNTIMED, w) for w in untimed[:1]]
+    few = ONE_STEP if how == prompt_clock.ONE_STEP else OTHER_RUNS if a.get("prefill_open" if metric == "prefill_tps" else "ttft_open") else UNTIMED
+    return out + [(few, w) for w in untimed[:1]]
 
 
 def _of_bits(why):

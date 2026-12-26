@@ -5034,7 +5034,7 @@ class HistoryPage(unittest.TestCase):
 
     def test_mac_week_ranks_each_runtime_with_its_own_file(self):
         self.mac_pair(0, 1, 2)
-        self.assertIn("MLX (Swift package) is ahead of llama.cpp", self.digest()[0])
+        self.assertIn("LiteRT-LM is ahead of llama.cpp and behind MLX (Swift package)", self.digest()[0])
         self.assertEqual(self.ranked(self.page()), (["299"], ["50.0"]))
 
     def mac_pair(self, *indices, day="23", run=None):
@@ -5703,9 +5703,9 @@ class HistoryPage(unittest.TestCase):
         (rows,) = news.compute(records.read(self.results.path), "LiteRT-LM")["tables"].values()
         noted = r"(; (all|\d) of (them|these 4 rows) carr(y|ies) ※)?\. "
         self.assertRegex(digest.painted(rows, "LiteRT-LM"), r"^In decode, LiteRT-LM is the fastest in 1 row, level with the fastest in 1 and behind in 2" + noted + "In prompt speed, "
-                         "LiteRT-LM is level with the fastest in 4 rows")
+                         "LiteRT-LM is behind in 4 rows")
         self.assertRegex(digest.painted(rows, None), "^In decode, the fastest is llama.cpp in 2 rows and LiteRT-LM in 1; several are level in 1" + noted
-                         + "In prompt speed, several are level in 4 rows")
+                         + "In prompt speed, the fastest is llama.cpp in 4 rows")
         self.assertEqual(digest.painted([], "LiteRT-LM"), "")
         # a row counts as marked for each of the three kinds of marks
         one = standings.marks(rows[0], "decode_tps")._replace(note=None, wide=None, notes={})
@@ -5758,9 +5758,8 @@ class HistoryPage(unittest.TestCase):
             self.assertEqual(said, {"LiteRT-LM": "-" if span else "r", "llama.cpp": "g"})
             words = [few for few, _ in found.notes.get("LiteRT-LM", [])]
             if span:
-                self.assertIn(judge.UNTIMED, words)
-                self.assertIn("LiteRT-LM, prompt speed: no red, because LiteRT-LM could be at "
-                              "1,000 tok/s (clock estimate). Time the first word.", words)
+                self.assertIn(judge.OTHER_RUNS if span[0] is None else judge.UNTIMED, words)
+                self.assertIn("LiteRT-LM, prompt speed: no red, because LiteRT-LM could be at 1,000 tok/s (clock estimate). Time the first word.", words)
             else:
                 self.assertFalse(words)
             self.assertRegex(text, rf"prompt speed (\(|LiteRT-LM ){'about ' * bool(span)}{value} (to|and llama.cpp) 1,295")
@@ -5848,9 +5847,9 @@ class HistoryPage(unittest.TestCase):
         """100 beside 88 reads as faster. Where the runs overlap the sentence says that it is not."""
         wide = {"spread": 0.4}
         self.results.session("2026-12-23", [(*self.ours, wide), (*self.theirs[:2], 88, 880, wide)], run="0001")
-        self.assertIn("decode LiteRT-LM 100 and llama.cpp 88.0 tokens per second (no clear difference), prompt speed", self.digest()[0])
+        self.assertIn("decode LiteRT-LM 100 and llama.cpp 88.0 tokens per second, prompt speed about 987 and 880; no clear difference.", self.digest()[0])
         self.results.session("2026-12-30", [(*self.ours, wide), ("llama.cpp-gpu", "b13600", 88, 880, wide), ("executorch-vulkan", "v1.5.1", 50, 500)], run="0002")
-        self.assertIn("(no clear difference to llama.cpp; ExecuTorch not ranked: the files are not known to have the same bits)", self.digest()[0])
+        self.assertIn("no clear difference to llama.cpp; ExecuTorch not ranked: the files are not known to have the same bits", self.digest()[0])
 
     def test_the_card_names_an_order_that_needs_words(self):
         """The colours have no place for the words of such an order. The card of the row has, and does not say "no certain order" there."""
@@ -6943,7 +6942,7 @@ class HistoryPage(unittest.TestCase):
                 self.assertEqual(words in page, bool(mine or theirs))
                 self.assertNotIn(words + ".", page)
                 alike = bool(mine) == bool(theirs)       # where every runtime repeats itself the model does it, and the order stands
-                self.assertEqual(sorted(re.findall(r"class=\"[^\"]*(best|worst)\"", first)), ["best", "best", "worst", "worst"])
+                self.assertEqual(sorted(re.findall(r"class=\"[^\"]*(best|worst)\"", first)), ["best", "worst"])
                 self.assertEqual("a reply repeats itself or does not address the question" in page, not alike)
 
     def test_record_doubts_follow_the_measurements_and_keep_existing_notes(self):
@@ -8132,7 +8131,7 @@ class HistoryPage(unittest.TestCase):
         page = page_module.render(data)
         self.assertIn("LiteRT-LM: the numbers of this row are of 10 December 2026, from the set of runs that has llama.cpp too. The set of 20 December 2026 "
                       "(<code>2026-12-20-cloud-week-m1q-36-android</code>) gave prompt speed 396 tok/s, decode 40.0 tok/s, first token", page)
-        self.assertIn("too far from the decode of this row", page)
+        self.assertIn("too far from the decode and prompt speed of this row", page)
         self.assertEqual(self.to_run(data), [("LiteRT-LM", "llama.cpp", standings.FAR_FROM_ITSELF)])
         for said in ("20 Dec", "40.0"):
             self.assertIn(said, page.partition("All measurements of this file")[2])

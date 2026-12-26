@@ -37,7 +37,7 @@ other way, is not one of this repository's. The keys are those of the page's cel
            (render_leaderboard.beyond_conditions); `notes` says what was not alike
   clocks   null without an order. sides gives the owner, start, stop and any conversion in row order, from the set used.
            span_pct is the full width of the ratio over the clock intervals used for the order, as a percentage of its
-           lower end. It excludes run scatter, other conditions and checks against a second clock. The reply order uses
+           lower end, null where nobody knows one end. It excludes run scatter, other conditions and checks against a second clock. The reply order uses
            point rates. reply_span_pct gives the separate width from the summary's converted reply bounds (null if open).
   unlike_states   null = the two were timed in one state. Else {"states": the two, as the rows stand, "line": what the lead has to be past, in %, "largest": the
            largest effect of that difference on record there, in %}; both null = nobody has timed a file of the runtime in the earlier state both ways there, and
@@ -70,6 +70,7 @@ import collections
 import csv
 import itertools
 import json
+import math
 import os
 import sys
 
@@ -241,19 +242,20 @@ def to_time(lines):
 
 
 def clocks(plat, task, two, metric):
-    """The clocks of the two numbers as read, in row order. A ratio ranges from low A / high B to high A / low B."""
+    """The clocks of the two numbers as read, in row order. A ratio ranges from low A / high B to high A / low B; its span is None where nobody knows one end."""
     sides, width, reply = [], 1, 1
     for (arm, a), other in (two, two[::-1]):
         words = record_conditions.clock_words(plat, task, arm, board.runtime_name(arm), metric, a)
         state = board._state_effect(plat, task, (arm, a), other, metric)
         slow, fast = board.clock_ends(a, metric, None, state and state[1] > 1)
         if slow:
-            width *= max(slow[0], fast[0]) / min(slow[0], fast[0])
+            low, high = sorted((slow[0], fast[0]))
+            width = width * high / low if width and low and high < math.inf else None
         if metric == "decode_tps":
             ends = a["reply_bounds"]
             reply = reply * ends[1] / ends[0] if reply and ends else None
         sides.append(words)
-    result = {"sides": sides, "span_pct": round(100 * (width - 1), 6)}
+    result = {"sides": sides, "span_pct": round(100 * (width - 1), 6) if width else None}
     if metric == "decode_tps":
         result["reply_span_pct"] = round(100 * (reply - 1), 6) if reply else None
     return result

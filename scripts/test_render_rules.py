@@ -1140,12 +1140,12 @@ class Dashboard(unittest.TestCase):
         self.assertEqual([(r["runtime"], r["tokens_in"], r["decode_tps"], r["prefill_tps"], r["ttft_ms"], r["answer"]) for r in (one, other)],
                          [("litert-lm-gpu", 7168, 42.0, None, None, "answer passed"), ("llama.cpp-gpu", 7168, 21.0, 300.0, 9000.0, "answer passed")])
         self.assertEqual(render_leaderboard.order(one["platform"], one["task"], one["number"], other["number"], digits=1), (0, render_leaderboard.SAME_BITS))
-        # LiteRT-LM's prompt speed and first token have no number here: its first token was not timed, nothing says how long it took
+        # LiteRT-LM's prompt speed and first token have one sure end here: its first token was not timed, nothing says how long it took
         self.assertEqual((one["rank"], other["rank"]), ({"decode_tps": "best"}, {"decode_tps": "worst"}))
         text = "\n".join(render_leaderboard.long_input_lines(rows))
-        why = "LiteRT-LM's first output token was not timed, and nothing on record says how long it took"
-        self.assertIn(f"| — ({why}) | 42.0 fastest ⚠spread 10% | — ({why}) | answer passed |", text)
-        self.assertIn("| 300.0 | 21.0 slowest ⚠spread 10% | 9000.0 | answer passed |", text)
+        self.assertIn("| 600.0 or less, first token not timed (engine reports 600.0) | 42.0 fastest ⚠spread 10% | 11,947 or more, first token not timed | answer passed |", text)
+        self.assertIn("| 300.0 (no order because LiteRT-LM's first output token was not timed, and nothing on record says how long it took: its prompt speed is an "
+                      "estimate, 600.0 tok/s or less) | 21.0 slowest ⚠spread 10% | 9000.0 | answer passed |", text)
         # files that are not known to have the same bits: no runtime is called faster
         self.assertEqual([r["rank"] for r in render_leaderboard.long_input_rows([dict(r, model_sha256="") for r in rows])], [{}, {}])
 
@@ -1263,8 +1263,8 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(said({"stale": True, "captured": "2026-10-06"}), "last measured on 2026-10-06")    # a file from before age_days
 
     def test_prompt_speed_of_a_cell_runs_to_the_first_token(self):
-        """One number where a clock read the first output token, two where nobody timed it, the engine's own with that word where no step is on
-        record, and a short chat's number as it was. The rate that LiteRT-LM itself reports, 1,000, leaves the token out."""
+        """One number where a clock read the first output token, two where the run's own clock bounds it, the sure end where nothing does,
+        and a short chat's number as it was. The rate that LiteRT-LM itself reports, 1,000, leaves the token out."""
         def runs(model, **more):
             return [dict(r, pass_state=render_leaderboard.FULL_PASS, **more) for r in session([30.0] * 3, [31.0] * 3, ["PASS"] * 3, model_id=model)]
         cells = "".join(f"android litert-lm org/{name} {task} backend=gpu context-tokens=2048\n" for name, task in (
@@ -1280,7 +1280,7 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(round(low, 1), 817.0)
         self.assertEqual(high, 1000.0, "the upper bound is the rate without any first step")
         for name, words in (("timed", "817.0 (engine reports 1000.0)"), ("between", f"817.0–{high:,.1f} (engine reports 1000.0)"),
-                            ("unknown", f"1000.0 (the engine's own, {render_leaderboard.prompt_clock.NO_STEP})"), ("chat", "1000.0")):
+                            ("unknown", "1000.0 or less (first token not timed)"), ("chat", "1000.0")):
             with self.subTest(name=name):
                 line = next(x for x in md.splitlines() if f"| `org/{name}` |" in x)
                 self.assertIn(f" | {words} | ", line)
@@ -1289,7 +1289,7 @@ class Dashboard(unittest.TestCase):
                 self.assertEqual((past["prefill_low"], past["prefill_high"], past["prefill_note"]),
                                  tuple(round(v, 2) if isinstance(v, float) else v or "" for v in (got[name][k] for k in ("prefill_low", "prefill_high", "prefill_note"))))
         tip, _ = render_dashboard_html.grid_entry(got["unknown"], got["unknown"]["decode_tps"])
-        self.assertIn("the engine's own", tip)
+        self.assertIn("prefill 1000.0 tok/s or less (first token not timed)", tip)
         for text in (md, page):
             self.assertEqual(text.count("the prompt has too few tokens for a speed"), 1, "once, under the short chat's table")
         self.assertIn(" | 1000.0 (the engine's own, first pass) | ", next(x for x in md.splitlines() if "| `org/gguf` |" in x))

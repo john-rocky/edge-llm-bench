@@ -2708,7 +2708,7 @@ def print_whole_table(platform, task, shown):
             row = render_leaderboard.row_marks(platform, task, {key: (one[0], one[4]) for key, one in there.items()}, metric, outside=wrong, unlike=unlike, **form_args)
             # The leaderboard's page can estimate this number. Here it is a range, and beside a number without an order against it, it could be the
             # first or the last of all. An order with other bits (row.pairs has none) says on which side of the range the other number lies.
-            untimed = {key: open_to for key, one in there.items() if row.marks.get(key) != "grey" and row_colours.UNTIMED in [few for few, _ in row.notes.get(key, ())]
+            untimed = {key: open_to for key, one in there.items() if row.marks.get(key) != "grey" and {row_colours.UNTIMED, row_colours.OTHER_RUNS} & {few for few, _ in row.notes.get(key, ())}
                        and (open_to := [other for other, its in there.items() if other != key and row.marks.get(other) != "grey"
                                         and not render_leaderboard.order(platform, task, (one[0], one[4]), (its[0], its[4]), metric)])}
             speeds = {key: row_colours.painted(platform, task, (one[0], one[4]), metric) for key, one in there.items()}
@@ -2720,7 +2720,7 @@ def print_whole_table(platform, task, shown):
                 notes["", few].append(word)
             for few in dict.fromkeys(few for some in row.notes.values() for few, _ in some):
                 if whose := [names[key] for key in there if names[key] + SIGN in line and few in [words for words, _ in row.notes.get(key, ())]]:
-                    notes[compare_screen.listing(whose), NOT_TIMED if few == row_colours.UNTIMED else few].append(word)
+                    notes[compare_screen.listing(whose), NOT_TIMED if few in (row_colours.UNTIMED, row_colours.OTHER_RUNS) else few].append(word)
             most = max(most, len(there))
             if claim:
                 claims[claim].append(compare_screen.DOING[metric])
