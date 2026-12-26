@@ -1088,6 +1088,26 @@ class HistoryPage(unittest.TestCase):
                 with open(os.path.join(self.results.path, "regression-reports", "clocks", "changes.json")) as fh:
                     self.assertEqual([(t["before"], t["now"], t["as_reported"]) for t in json.load(fh)["first_token_ms"]], [numbers])
 
+    def test_two_estimates_made_in_two_ways_are_two_clocks(self):
+        """The older release's estimate is LiteRT-LM's own sum. The newer one's adds the first step of other runs that are alike."""
+        def point(shown, reported):
+            row = {"ttft_ms": shown, "ttft_how": "estimate", "ttft_engine_ms": reported, "ttft_clock": "", "timestamp": "2026-12-23T01:00:00+00:00"}
+            return {"sitting": "s", "engine": "v1", "ttft_ms": float(shown), "rows": [row]}
+        by_the_record = lambda sitting, engine, rows, later: {"ttft_ms": float(rows[0]["ttft_ms"])}      # noqa: E731
+        with unittest.mock.patch.object(digest.S, "make_point", by_the_record):
+            self.assertEqual(digest.by_one_clock(point("110", "110"), point("328", "85")), ((110, 85), True))
+            self.assertEqual(digest.by_one_clock(point("110", "110"), point("85", "85")), ((110, 85), False))
+            self.assertEqual(digest.by_one_clock(point("350", "110"), point("328", "85")), ((350, 328), False))
+
+    def test_the_words_name_the_runtime_only_where_it_reports_the_number(self):
+        """On Android the clock of ONNX Runtime belongs to a program of ours."""
+        row = {"before": 90.0, "version_before": "0.17.0", "now": 95.0, "version": "0.17.1", "as_reported": True}
+        for subject, said in (("LiteRT-LM", "as LiteRT-LM reports it"), ("ONNX Runtime", "by a clock that starts after the question was handed over")):
+            with unittest.mock.patch.object(digest, "broken", lambda *a: []), unittest.mock.patch.object(digest, "without_older", lambda *a: []), \
+                    unittest.mock.patch.object(digest, "first_tokens", lambda data: [("a row", row)]):
+                text, _ = digest.against({"subject": subject, "changes": {"new": [], "still": []}}, "0.17.0")
+            self.assertIn(f"  a row: 90 ms with 0.17.0, 95 ms with 0.17.1 (both {said})\n", text)
+
     def test_first_tokens_of_two_clocks_are_not_set_side_by_side(self):
         """MLX's Python package was timed up to its prompt's end by an older script, and up to the first text by a newer one."""
         def point(clock, ms):
