@@ -1,0 +1,3 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-27-dashboard-v1-m4max-oc-minicpm5-1b-w4h8-anchor-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat.jsonl	1	2026-12-26T18:22:35Z	2026-12-26T18:22:36Z	2	2	3	0.39	1.16
+2026-12-27-dashboard-v1-m4max-oc-minicpm5-1b-w4h8-anchor-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-26T18:21:43Z	2026-12-26T18:21:44Z	2	2	3	0.96	1.08

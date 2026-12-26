@@ -1,0 +1,6 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-27-dashboard-v1-m4max-oc-minicpm5-1b-w4h8-mac	llama_cpp_mlboydaisuke_edge-llm-bench-files_MiniCPM5-1B_MiniCPM5-1B-Q4_0-head-emb-Q8_0_gguf_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-26T18:24:10Z	2026-12-26T18:24:13Z	3	4	4	0.06	0.24
+2026-12-27-dashboard-v1-m4max-oc-minicpm5-1b-w4h8-mac	llama_cpp_mlboydaisuke_edge-llm-bench-files_MiniCPM5-1B_MiniCPM5-1B-Q4_0-head-emb-Q8_0_gguf_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-26T18:25:57Z	2026-12-26T18:26:00Z	3	4	4	0.94	1.23
+2026-12-27-dashboard-v1-m4max-oc-minicpm5-1b-w4h8-mac	mlx-swift_mlboydaisuke_MiniCPM5-1B-MLX-w4h8_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-26T18:25:02Z	2026-12-26T18:25:06Z	3	5	5	0.44	0.81
+2026-12-27-dashboard-v1-m4max-oc-minicpm5-1b-w4h8-mac	mlx-swift_mlboydaisuke_MiniCPM5-1B-MLX-w4h8_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-26T18:26:48Z	2026-12-26T18:26:51Z	3	4	4	0.24	0.47
+2026-12-27-dashboard-v1-m4max-oc-minicpm5-1b-w4h8-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-26T18:23:16Z	2026-12-26T18:23:17Z	2	2	3	0.14	0.42
