@@ -304,6 +304,10 @@ def build(version, root=ROOT, work=None):
     with folders(place) as stage, folders(work) if work else contextlib.nullcontext(stage) as wide:
         checkout = wide / "checkout"
         scratch(root, pinned["commit"], checkout)
+        # Xcode takes a package that nothing uses out of the project's list, and git puts it back: what is in the program, its own list says
+        listed = mac_program.find(root).path.parent / "Package.resolved"
+        if listed.is_file():
+            shutil.copyfile(listed, checkout / mac_build.RESOLVED)
         if mac_build.code(checkout) != pinned["code"]:
             raise Stop(f"the pinned program has code that its commit {pinned['commit'][:9]} does not have: run "
                        f"{mac_build.RECIPE} in a clean checkout first", WAITS)

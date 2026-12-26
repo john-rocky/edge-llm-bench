@@ -337,6 +337,22 @@ class Build(Repo):
         with self.subTest("the program that this checkout runs is still the pinned one"):
             self.assertEqual(mac_build.read(mac_program.find(self.root, {}).path), pinned)
 
+    def test_the_second_program_has_the_packages_of_the_pinned_one(self):
+        resolved = self.root / mac_build.RESOLVED
+        listed = json.loads(resolved.read_text())
+        more = {**listed, "pins": listed["pins"] + [{"identity": "unused", "state": {"revision": "4" * 40, "version": "2.0.0"}}]}
+        resolved.write_text(json.dumps(more))
+        self.commit("a package that nothing uses")
+        resolved.write_text(json.dumps(listed))                                  # what Xcode makes of that list while it builds
+        pinned = mac_build.read(self.pinned())
+        self.git("checkout", "-q", "HEAD", "--", mac_build.RESOLVED)
+        for version in ("0.33.1", "b13642"):
+            with self.subTest(version=version):
+                code, folder, err = self.build(version)
+                self.assertEqual((code, err), (0, ""))
+                self.assertEqual(mac_build.differs(mac_build.read(Path(folder) / "yardstick"), pinned), [])
+                self.assertEqual(sorted(mac_build.resolved(Path(folder) / "Package.resolved")), ["mlx-swift", "mlx-swift-lm", "swift-tokenizer"])
+
     def commit_more(self):
         (self.root / "ios/BenchmarkApp/Sources/A.swift").write_text("let a = 2\n")
         return self.commit("two")
