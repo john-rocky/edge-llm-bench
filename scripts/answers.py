@@ -68,7 +68,7 @@ def table_lines(*tables):
         if shown := standings.now(row):
             yield from shown["cells"].values()
         for pair in waiting_files(row):
-            yield from pair
+            yield from (dict(line, waits=True) for line in pair)
 
 
 def waiting_files(row):
@@ -174,33 +174,44 @@ def contents(line):
 
 
 def missing(lines, models, include_counted=False, questions=maths.COUNT):
+    """(the files to count, is a count missing at all). First each file that waits (table_lines), and of a model with an MLX file that one and LiteRT-LM's.
+    Then the other files of those models, last the models without an MLX file. The smaller model first."""
     by_content = {key: f for model in models for f in model["files"] if (key := content_of(f))[1] is not None}
-    files, seen, sizes = [], set(), stored_sizes()
+    files, seen, sizes = {}, set(), stored_sizes()
+    beside_mlx, waits = {asked._model(model_list.ref_of(f)) for (rt, _), f in by_content.items() if rt == "mlx-swift"}, set()
     unavailable = Counter()
     for line in lines:
         if not line["current"]["decode_tps"]:
             continue
+        rt = asked._runtime(line)
+        if rt == "mlx-swift":
+            beside_mlx.add(line["model"])
         if not include_counted and (count := asked.count(line)):
             if questions == maths.COUNT or asked.is_full(count["record"]):
                 continue
-        rt = asked._runtime(line)
         for key, sha in contents(line).items():
+            if line.get("waits"):
+                waits.add(key)
             if key in seen:
                 continue
             seen.add(key)
             f = by_content.get(key) or older_file(line, rt, sha, sizes)
             if f:
-                files.append(dict(f, ref=model_list.ref_of(f), model=line["model"]))
+                files[key] = dict(f, ref=model_list.ref_of(f), model=line["model"])
             else:
                 unavailable[rt] += 1
     for rt, n in sorted(unavailable.items()):
         why = "no public download with a known size" if rt in answer_check.ASK else "no program here asks these files questions"
         print(f"{rt}: {n} left out: {why}")
-    late = replaced(files)
+    late = replaced(files.values())
     if late:
         print(f"{len(late)} files come last: their repositories give another file today")
-    files.sort(key=lambda f: (f["sha256"] in late, names.model_size(f["model"]), f["model"], f["bytes"]))
-    return files, bool(seen)
+
+    def turn(key):
+        f = files[key]
+        first = key in waits or f["model"] in beside_mlx and key[0] in ("mlx-swift", "litert-lm")
+        return f["sha256"] in late, 0 if first else 1 if f["model"] in beside_mlx else 2, names.model_size(f["model"]), f["model"], f["bytes"]
+    return [files[key] for key in sorted(files, key=turn)], bool(seen)
 
 
 def wanted_lines(args):
@@ -324,8 +335,11 @@ def summary(model, record):
     print(f"{label}: {right.count('1'):,} of {len(right):,} right, {record['cut']} {replies} cut{note}", flush=True)
 
 
-def differences(records):
-    for a, b in itertools.combinations(records, 2):
+def differences(records, earlier=()):
+    """Each new count beside every other one of its model. earlier: those of this run that were compared already."""
+    for a, b in itertools.combinations([*earlier, *records], 2):
+        if b in earlier:
+            continue
         label = f"{a['ref']} ({a['sha256'][:12]}) vs {b['ref']} ({b['sha256'][:12]})"
         n = asked.comparison_count(a["right"], b["right"])
         first, second, p, words = asked.gap(a["right"], b["right"])
@@ -337,7 +351,7 @@ def differences(records):
 
 def run(files, args, deadline, directory, history=None):
     pairs = maths.questions(args.questions)
-    programs, left = {}, []
+    programs, left, counts = {}, [], {}
     done = 0
     timed_out = False
     for model, group in itertools.groupby(files, lambda f: f["model"]):
@@ -367,7 +381,8 @@ def run(files, args, deadline, directory, history=None):
                 records.append(result)
                 done += 1
         if args.questions in maths.COUNTS:
-            differences(records)
+            differences(records, counts.get(model, ()))
+            counts.setdefault(model, []).extend(records)
     if done:
         asked.counted.cache_clear()
     if left:

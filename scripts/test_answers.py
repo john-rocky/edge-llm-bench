@@ -566,6 +566,29 @@ class Answers(unittest.TestCase):
                 self.assertIn("(BrokenFile) three times", notes[-1])
         self.assertFalse(list(self.results.glob("*/*.jsonl")))
 
+    def test_the_files_beside_an_mlx_file_come_first(self):
+        ours, theirs, mlx = (self.file(rt, "Large-2B", "large-" + rt) for rt in ("litert-lm", "llama.cpp", "mlx-swift"))
+        alone, held = self.file("litert-lm", "Alone-0.5B", "alone"), self.file("llama.cpp", "Huge-9B", "held")
+        self.files = [ours, dict(theirs, bytes=1), dict(mlx, bytes=2 * 10**9), alone, held]
+        self.lines = [self.line(f) for f in (alone, theirs, ours, mlx, held)] + [dict(self.line(held), waits=True)]
+        with contextlib.redirect_stdout(io.StringIO()):
+            files, _ = answers.missing(self.lines, [{"files": self.files}])
+        self.assertEqual([f["file"] for f in files], ["large-litert-lm", "large-mlx-swift", "held", "large-llama.cpp", "alone"])
+        # On Linux the MLX file keeps its place and its reason.
+        with patch.object(compare, "require_memory"), patch.object(compare, "this_computer", lambda: "linux-cpu"):
+            text = self.command("--missing", "--dry-run")
+        self.assertIn("1 left out: it is measured on a Mac only", text)
+        self.assertEqual([x.split(",")[0] for x in text.splitlines() if ", about " in x], ["Large-2B", "Huge-9B", "Large-2B", "Alone-0.5B"])
+
+    def test_a_count_is_compared_with_the_earlier_ones_of_its_model(self):
+        ours, theirs, mlx = (self.file(rt, "Large-2B", "large-" + rt) for rt in ("litert-lm", "llama.cpp", "mlx-swift"))
+        other = self.file("mlx-swift", "Large-3B", "other")
+        self.files = [ours, theirs, mlx, other]
+        self.lines = [self.line(f) for f in self.files]
+        with patch.object(asked, "checked", return_value=dict.fromkeys(check.ASK)):
+            text = self.command("--missing", "--questions", "300", "--hours", "9")
+        self.assertEqual(text.count(" vs "), 3, text)
+
     def all_questions(self):
         pairs = maths.questions(maths.ALL)
         self.assertEqual(pairs[:300], self.pairs)
