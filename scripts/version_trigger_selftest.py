@@ -1617,6 +1617,87 @@ def mlx_request(temp, case):
     case("with the program built here, one patch brings the lines and the program's entry, and changes no other entry")
 
 
+def local_checks(temp):
+    current, base = temp / "local-current", temp / "local-base"
+    current.mkdir()
+    base.mkdir()
+    put(current, "changed", "")
+    marks = temp / "local-marks"
+    marks.mkdir()
+    workflow = put(temp, "local-checks.yml", """jobs:
+  first:
+    steps:
+      - run: exit 7
+  next:
+    steps:
+      - run: echo reached
+      - run: test ! -f changed
+""")
+    command = [sys.executable, str(TRIGGER), "checks", str(current), "--workflow", str(workflow)]
+    said = run(command, temp, expected=1)
+    assert "PASS echo reached" in said and "checks: 1 passed, 2 failed, 3 total" in said, said
+
+    put(temp, workflow.name, f"""jobs:
+  together:
+    steps:
+      - run: |
+          test "$HOME" != "$OLD_HOME"
+          touch "$HOME/check" "$TMPDIR/check"
+          touch "$MARKS/ready"
+          for i in {{1..100}}; do test ! -f "$MARKS/peer" || exit 0; sleep 0.02; done
+          exit 6
+      - run: |
+          test ! -e "$HOME/check" && test ! -e "$TMPDIR/check"
+          for i in {{1..100}}; do test ! -f "$MARKS/ready" || break; sleep 0.02; done
+          test -f "$MARKS/ready"
+          touch "$MARKS/peer"
+  failures:
+    steps:
+      - run: exit 7
+      - run: test ! -f changed
+      - run: 'test -f "$MARKS/again" || {{ touch "$MARKS/again"; exit 5; }}'
+""")
+    env = dict(os.environ, MARKS=str(marks), OLD_HOME=str(Path.home()))
+    said = run([*command, "--jobs", "2", "--against", str(base)], temp, expected=1, env=env)
+    assert "checks: 2 passed, 3 failed, 5 total" in said, said
+    assert "red here only: test ! -f changed" in said, said
+    assert "red without the change too: exit 7" in said, said
+    assert 'red once, fine alone: test -f "$MARKS/again"' in said, said
+
+    put(temp, workflow.name, "jobs:\n  first:\n    steps:\n      - run: exit 7\n")
+    said = run([*command, "--against", str(base)], temp, env=env)
+    assert "red without the change too: exit 7" in said, said
+
+
+def local_check_prerequisites(temp):
+    current, base = temp / "runner-current", temp / "runner-base"
+    current.mkdir()
+    base.mkdir()
+    put(current, "changed", "")
+    workflow = put(temp, "runner-checks.yml", """jobs:
+  unrelated:
+    steps:
+      - run: test -f changed && touch "$RUNNER_TEMP/other"
+  together:
+    steps:
+      - run: 'test ! -e "$RUNNER_TEMP/first" && touch "$RUNNER_TEMP/first"'
+      - run: 'test -f "$RUNNER_TEMP/first" && printf x >> "$RUNNER_TEMP/second"'
+      - run: test "$(cat "$RUNNER_TEMP/second")" = x && test ! -f changed
+      - run: test "$(cat "$RUNNER_TEMP/second")" = x && test ! -f ./changed
+  broken-on-base:
+    steps:
+      - run: test -f changed && touch "$RUNNER_TEMP/base"
+      - run: test -f "$RUNNER_TEMP/base" && test ! -f changed
+""")
+    command = [sys.executable, str(TRIGGER), "checks", str(current), "--workflow", str(workflow), "--against", str(base)]
+    said = run(command, temp, expected=1)
+    assert 'red here only: test "$(cat "$RUNNER_TEMP/second")" = x && test ! -f changed' in said, said
+    assert 'red here only: test "$(cat "$RUNNER_TEMP/second")" = x && test ! -f ./changed' in said, said
+    assert 'red here only: test -f "$RUNNER_TEMP/base" && test ! -f changed' in said, said
+    assert said.count("without the change: PASS") == 2, said
+    assert 'prerequisite' in said and 'test -f changed && touch "$RUNNER_TEMP/base"' in said, said
+
+
 def main():
     cases = 0
 
@@ -2001,6 +2082,10 @@ if '--beside' in sys.argv:
                        extra=("--upstream", upstream, "--only", "executorch"))
         assert "2 the mac_llama_main_sha256 registered for v1.6.0 is the pinned runner" in said, said
         case("a Mac beside runner that is the pinned runner is not queued")
+
+        local_checks(temp)
+        local_check_prerequisites(temp)
+        case("local checks run across jobs, isolate parallel steps and compare what is red")
 
         log = temp / "checks.txt"
         result = trigger("checks", root, "--log", log, expected=1)

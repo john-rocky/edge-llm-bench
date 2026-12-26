@@ -95,6 +95,13 @@ as in the first request of all, counts as a long one.
 ./bench version-trigger apply /tmp/version-requests/litert-lm-v0.21.0 --checkout DIR --part move
 ```
 
+`checks` runs every workflow step and lists failures at the end. Use `--jobs 6`
+to run up to six steps at a time. Each step has its own temporary home and
+scratch space. Steps that share runner files or install packages for their job
+run in order. With `--against /path/to/base`, a failed step runs again alone,
+then on the base checkout if it still fails. The command exits 1 only when a
+step is red here only.
+
 `--upstream` supplies optional version tags for llama.cpp, ExecuTorch, MLX Swift
 and MLX Swift LM. `./bench release-watch --json FILE` writes that file from
 GitHub (it needs `gh`), PyPI and Maven: each runtime's newest named release, also

@@ -1163,7 +1163,7 @@ def cases(status, output):
     return found or None
 
 
-def in_order(steps):
+def in_order(steps, local=False):
     """STEPS [(job, script)] as lists of their numbers: the steps of a list run one after the other, the lists side by side. A job
     that looks at what its steps did to the checkout (git diff) is one list. In every other job the steps that name $RUNNER_TEMP
     are one, as a later one takes what an earlier one put there, and each other step is a list of its own."""
@@ -1172,7 +1172,7 @@ def in_order(steps):
         jobs[job].append(number)
     for numbers in sorted(jobs.values(), key=len, reverse=True):      # the job with the most steps takes longest: it begins first
         shared = [n for n in numbers if "RUNNER_TEMP" in steps[n][1]]
-        if any("git diff" in steps[n][1] for n in numbers):
+        if any("git diff" in steps[n][1] or local and "-m pip " in steps[n][1] for n in numbers):
             shared = numbers
         lists += ([shared] if shared else []) + [[n] for n in numbers if n not in shared]
     return lists
@@ -1234,12 +1234,13 @@ def written_records(beside):
 class Tree:
     """The checks of one tree: the workflow's steps, each with the place it runs in, its result and its output."""
 
-    def __init__(self, name, workflow, temp, root=None, fresh=None, elsewhere=()):
+    def __init__(self, name, workflow, temp, root=None, fresh=None, elsewhere=(), local=False):
         self.name, self.temp, self.root, self.fresh = name, Path(temp).resolve(), root, fresh
+        self.local = local
         self.elsewhere = elsewhere          # steps whose red says nothing here either, by their titles (needs_powershell)
         self.steps = list(workflow_steps(workflow))
         self.on_a_mac = mac_jobs(workflow) if sys.platform != "darwin" else set()       # jobs whose red steps say nothing here
-        self.lists, self.places, self.done = in_order(self.steps), {}, {}
+        self.lists, self.places, self.done = in_order(self.steps, local), {}, {}
         self.said, self.lines = defaultdict(list), defaultdict(list)        # what each run of a step said; what the report adds to it
         self.took = {}      # the seconds of a step's longest run: by the clock, of processor time
         self.limits = STEP_LIMITS       # what its steps may use (run)
@@ -1316,12 +1317,25 @@ class Tree:
         job, step = self.steps[number]
         cwd, env = self.places[job]
         self.limits = limits
-        for i in range(1 + AGAIN):
+        for i in range(1 if self.local else 1 + AGAIN):
             began, used = time.monotonic(), []
             if self.name:
                 print(f"{self.name}: at work: {title(step)}", flush=True)
             with own_tmp() as own:          # a later step takes what it needs from RUNNER_TEMP
-                status, output = run_step(step, cwd, dict(env, TMPDIR=own), limits, used)
+                step_env = dict(env, TMPDIR=own)
+                if self.local:
+                    home = Path(own) / "home"
+                    home.mkdir()
+                    step_env.update(HOME=str(home), USERPROFILE=str(home), TMP=own, TEMP=own,
+                                    XDG_CACHE_HOME=str(home / ".cache"), XDG_CONFIG_HOME=str(home / ".config"),
+                                    XDG_DATA_HOME=str(home / ".local/share"), XDG_STATE_HOME=str(home / ".local/state"),
+                                    PYTHONDONTWRITEBYTECODE="1")
+                    for key in ("HF_HOME", "HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE", "PIP_CACHE_DIR",
+                                "HF_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"):
+                        step_env.pop(key, None)
+                    if "RUNNER_TEMP" not in step:
+                        step_env["RUNNER_TEMP"] = own
+                status, output = run_step(step, cwd, step_env, limits, used)
             took = round(time.monotonic() - began), used[0]
             self.took[number] = max(self.took.get(number, took), took)
             self.said[number].append(status)
@@ -1407,7 +1421,7 @@ class Tree:
         return any(self.judged.get(number, ([], None, False))[0] or unended(status) and not self.judged.get(number, ([], None))[1]
                    for number, (status, _) in self.done.items())
 
-    def report(self, log=None, main=None):
+    def report(self, log=None, main=None, ending=()):
         """What the steps said that began, in the workflow's order. With MAIN what counts against the part stands under
         "new_failures", what was not red every time under "unsteady", and a step that is red on main too and whose cases cannot be
         compared under "untold" (judge). One that is red on main itself, with the same cases there or more, and that named them all
@@ -1449,7 +1463,7 @@ class Tree:
         lines += [f"left out: {step}" for step in left]
         passed = total - len(failed) - len(not_here)
         lines.append(f"checks: {passed} passed, {len(failed)} failed, {f'{len(not_here)} cannot run here, ' if not_here else ''}{total} total")
-        text = "\n".join(lines) + "\n"
+        text = "\n".join([*lines, *ending]) + "\n"
         print(text, end="", flush=True)
         if log:
             log.write_text(text, encoding="utf-8")
@@ -1474,20 +1488,20 @@ def run_trees(trees, limits, at_once=1, wanted=None):
     for tree in trees:
         tree.ended = ended
 
-    def one_after_the_other(tree, numbers, place):
-        place.result()
+    def one_after_the_other(tree, numbers):
         for number in numbers:
             if ended.is_set():
                 return
+            places[tree.name, tree.steps[number][0]].result()
             tree.done[number] = tree.run(number, limits)
     pool = ThreadPoolExecutor(at_once)
     try:
         # the clones stand in the line before every step, so that a step never waits for a clone that waits for a step
         places = {(tree.name, job): pool.submit(tree.place, job) for tree in trees
-                  for job in dict.fromkeys(tree.steps[numbers[0]][0] for numbers in wanted[tree.name])}
+                  for job in dict.fromkeys(tree.steps[n][0] for numbers in wanted[tree.name] for n in numbers)}
         waiting += places.values()
         for lists in itertools.zip_longest(*(wanted[tree.name] for tree in trees)):
-            waiting += [pool.submit(one_after_the_other, tree, numbers, places[tree.name, tree.steps[numbers[0]][0]])
+            waiting += [pool.submit(one_after_the_other, tree, numbers)
                         for tree, numbers in zip(trees, lists) if numbers]
         for one in waiting:
             one.result()
@@ -1501,14 +1515,51 @@ def run_trees(trees, limits, at_once=1, wanted=None):
         ended.clear()
 
 
-def run_checks(root, workflow, limits, log=None):
-    """Run the workflow's steps in ROOT, one after the other."""
+def run_checks(root, workflow, limits, log=None, jobs=1, against=None):
+    """Run every workflow step in ROOT, then compare any that failed."""
     require(limits.wall > 0, "step timeout must be positive")
+    require(jobs > 0, "--jobs must be positive")
+    require(against is None or against.is_dir(), f"{against}: no base checkout directory")
     with tempfile.TemporaryDirectory(prefix="version-trigger-checks-") as temp:
-        tree = Tree("", workflow, temp, root=root)
-        tree.lists = [list(range(len(tree.steps)))]
-        run_trees([tree], limits)
-        return tree.report(log)
+        tree = Tree("", workflow, temp, root=root, local=True)
+        if jobs == 1:
+            tree.lists = [list(range(len(tree.steps)))]
+        run_trees([tree], limits, jobs)
+        red = [number for number in sorted(tree.done) if tree.done[number][0] != "PASS" and tree.steps[number][0] not in tree.on_a_mac]
+        if against is None:
+            return tree.report(log)
+        kinds = {word: [] for word in ("red here only", "red without the change too", "red once, fine alone")}
+        if red:
+            base_temp = Path(temp) / "base"
+            base_temp.mkdir()
+            base = Tree("", workflow, base_temp, root=against, local=True)
+            for number in red:
+                job, step = tree.steps[number]
+                status, output = tree.run(number, limits)
+                tree.lines[number] += [f"again: {status}", *(red_lines(output) if status != "PASS" else [])]
+                if status == "PASS":
+                    kinds["red once, fine alone"].append(title(step))
+                else:
+                    base.place(job)
+                    failed = False
+                    if "RUNNER_TEMP" in step:
+                        for earlier, (owner, command) in enumerate(base.steps[:number]):
+                            if owner != job or "RUNNER_TEMP" not in command:
+                                continue
+                            if earlier not in base.done:
+                                base.done[earlier] = base.run(earlier, limits)
+                            status, output = base.done[earlier]
+                            if status != "PASS":
+                                failed = True
+                                tree.lines[number] += [f"prerequisite without the change: {status} {title(command)}", *red_lines(output)]
+                    if failed:
+                        kinds["red here only"].append(title(step))
+                        continue
+                    status, output = base.done[number] = base.run(number, limits)
+                    tree.lines[number] += [f"without the change: {status}", *(red_lines(output) if status != "PASS" else [])]
+                    kinds["red here only" if status == "PASS" else "red without the change too"].append(title(step))
+        result = tree.report(log, ending=[f"{kind}: {step}" for kind, steps in kinds.items() for step in steps])
+        return {**result, "new_failures": kinds["red here only"]}
 
 
 def last_lengths(out):
@@ -2200,9 +2251,10 @@ def main(argv=None):
     runner.add_argument("--lengths", type=Path, metavar="JSON",
                         help="{phone: `hold_eta.py history <phone> --json`} in place of the job logs under the "
                              "checkout's logs/dashboard-job, for a computer that has none")
-    checker = sub.add_parser("checks", help="run the data pipeline workflow steps in a checkout; every job "
-                             "shares it (run gives each job a fresh checkout of its own trees)")
+    checker = sub.add_parser("checks", help="run all the data pipeline steps in a checkout")
     checker.add_argument("checkout", type=Path)
+    checker.add_argument("--jobs", type=int, default=1, help="steps to run at once (default: 1)")
+    checker.add_argument("--against", type=Path, help="compare steps that fail twice with a base checkout")
     checker.add_argument("--workflow", type=Path)
     checker.add_argument("--log", type=Path)
     checker.add_argument("--step-timeout", type=float, default=STEP_LIMITS.wall,
@@ -2252,8 +2304,9 @@ def main(argv=None):
         if args.command == "checks":
             root = args.checkout.resolve()
             result = run_checks(root, (args.workflow or root / ".github/workflows/data-pipeline.yml").resolve(),
-                                STEP_LIMITS._replace(wall=args.step_timeout), args.log.resolve() if args.log else None)
-            return int(result["failed"] > 0)
+                                STEP_LIMITS._replace(wall=args.step_timeout), args.log.resolve() if args.log else None,
+                                args.jobs, args.against.resolve() if args.against else None)
+            return int(bool(result.get("new_failures", result["failed"])))
         if args.command == "approve":
             approve(args)
         else:
