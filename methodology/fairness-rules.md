@@ -867,8 +867,8 @@ first step and reply of a cell come from one pass.
   bound on the step gives a range for the prompt speed. Without either we show only the reported rate and
   give the prompt no order.
   An order has to hold over the whole span.
-- In a table the prompt speed by this clock stands in front, and the engine's own number beside it. A first pass keeps the
-  engine's own number, with words that say so: its first step holds the one-time work of a new process.
+- A table prints the prompt speed by this clock, for a first pass too: its first step holds the one-time work of a new process.
+  An older first pass on Windows keeps the number of LiteRT-LM, whose prompt clock holds the start of the program there.
 - The timers of llama-bench, ONNX Runtime and ExecuTorch's Gemma 4 program stop when the scores of the last prompt token are
   ready. Nothing is added: what is missing is the pick of one token, far less than a millisecond.
 - llama-bench times prompt and reply in two separate runs.
@@ -909,8 +909,6 @@ first step and reply of a cell come from one pass.
 
 Not yet:
 
-- The tables show the prompt speed that each engine reports, so LiteRT-LM's stands there without the first step. Only the
-  order is read by the common clock.
 - LiteRT-LM's time to the first token is measured where the first step of the pass is on record: the prompt's time and that
   step. That is so on Android and on Windows since v0.21.0. In every older version and in the forced runs on the Mac and the
   iPhones nobody timed that step. There it is chosen in the same way as for the prompt speed beside it, and the number is
