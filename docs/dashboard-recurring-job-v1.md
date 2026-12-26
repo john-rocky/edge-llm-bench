@@ -3473,7 +3473,9 @@ It does not wait for a session that runs from this checkout. The records of that
 count from the next morning on.
 With `push_bench` on, it sends the device systems and the six tables in a separate commit, and
 the new addresses in another one with a push of its own: a push hook that refuses an address holds
-no table back. A failed push takes its commit back. Later posts skip any renewal left
+no table back. Where `origin/main` holds commits that this checkout lacks, as while a session runs from
+it, the records and the code of `origin/main` count, and the commit goes onto it alone: nothing changes
+in the checkout, and its next fast-forward brings the tables. A failed push takes its commit back. Later posts skip any renewal left
 by an interruption. The next morning counts again. The daily import of cloud weeks
 (`--take-weeks`) starts the same renewal when it has taken one in.
 

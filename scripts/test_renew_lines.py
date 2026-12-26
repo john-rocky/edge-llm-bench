@@ -223,20 +223,27 @@ class Sending(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work:
             return self.post.post_lines(self.top, self.sw, work)
 
-    def send_night(self, expected="old", left=True):
+    def commit_night(self):
         record = Path(self.top, "results/raw/night/run.jsonl")
         record.parent.mkdir(parents=True)
         record.write_text("{}\n")
         self.git("add", "results/raw")
         self.git("commit", "-qm", "results night; text check OK; cpu-capped counted 0; FAILURES: none; "
                  "results/summary rebuilt from the git index (1 -> 2 lines)")
+        return self.git("rev-parse", "HEAD")
+
+    def push_night(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            row = {}
+            self.post.push_bench(self.top, "main", self.git("rev-parse", "HEAD"), None, self.sw, row, [], tmp)
+            self.assertTrue(row["push_bench"].startswith("pushed"), row)
+
+    def send_night(self, expected="old", left=True):
+        self.commit_night()
         if left:
             self.assertTrue(self.post.push_left(self.top, self.sw, {}))
         else:
-            with tempfile.TemporaryDirectory() as tmp:
-                row = {}
-                self.post.push_bench(self.top, "main", self.git("rev-parse", "HEAD"), None, self.sw, row, [], tmp)
-                self.assertTrue(row["push_bench"].startswith("pushed"), row)
+            self.push_night()
         self.post.settle(self.top, True)
         self.assertEqual(self.git("show", "origin/main:results/raw/night/run.jsonl"), "{}")
         self.assertNotIn(self.post.LINES_SUBJECT, self.git("log", "--format=%s", self.base + "..origin/main"))
@@ -318,6 +325,42 @@ class Sending(unittest.TestCase):
         subjects = self.git("log", "--format=%s", f"{sh}..origin/main").splitlines()
         self.assertEqual(subjects.count(self.post.LINES_SUBJECT), 2)
         self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_a_checkout_that_could_not_follow_main(self):
+        """As while a sitting runs from it: its night is on main as another commit, above newer tables and another count."""
+        self.advance(self.other, "another count", {lines.LINES[0]: "main", "scripts/renew_lines.py":
+                     f"from pathlib import Path\nrecord = Path('results/raw/night/run.jsonl').read_text().strip()\n"
+                     f"Path('{lines.LINES[0]}').write_text('counted on main ' + record)\nprint('renewed there')"})
+        head = self.commit_night()
+        self.push_night()
+        self.assertEqual(self.renew(), "renewed there")
+        self.assertEqual(self.git("show", "origin/main:" + lines.LINES[0]), "counted on main {}")
+        self.assertEqual((self.git("rev-parse", "HEAD"), self.git("status", "--porcelain"), self.table.read_text()), (head, "", "old"))
+        self.assertEqual(self.renew(), "")
+        self.post.settle(self.top, True)
+        self.assertEqual((self.git("rev-parse", "HEAD"), self.table.read_text()), (self.git("rev-parse", "origin/main"), "counted on main {}"))
+
+    def test_main_moves_during_the_count(self):
+        self.advance(self.other, "before", {"beside": "main"})
+        made = self.post.make_index_commit
+        for path, tries in ((lines.LINES[1], 1), ("another", 2)):
+            calls = []
+
+            def slow(*args):
+                if not calls:
+                    self.advance(self.other, "meanwhile", {path: "main"})
+                calls.append(path)
+                return made(*args)
+            with self.subTest(path), mock.patch.object(self.post, "make_index_commit", slow):
+                if path in lines.TABLES:
+                    with self.assertRaisesRegex(RuntimeError, "not an ancestor"):
+                        self.renew()
+                else:
+                    self.assertEqual(self.renew(), "renewed")
+                self.assertEqual(len(calls), tries)
+            self.assertEqual((self.git("rev-parse", "HEAD"), self.git("status", "--porcelain")), (self.base, ""))
+        self.assertEqual([self.git("show", "origin/main:" + name) for name in (lines.LINES[0], lines.LINES[1], "beside", "another")],
+                         ["fresh", "main", "main", "main"])
 
     def test_a_commit_made_during_the_count_is_not_written_over(self):
         for name in (lines.LINES[0], lines.ADDRESSES):

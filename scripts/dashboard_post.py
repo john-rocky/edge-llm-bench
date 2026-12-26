@@ -2378,11 +2378,19 @@ def campaigns_of(commits):
 
 
 def post_lines(top, sw, tmp):
-    """Under the post lock, count only HEAD's records. A held or unfinished sitting never contributes. The addresses of new model files
-    go in a push of their own: a file can stop being open at any time, and a refusal must not hold the other tables."""
+    """Under the post lock, count only posted records: HEAD's, or those of origin/main where it holds commits that the checkout lacks, as
+    while a sitting runs from here. Then main's own code counts too, and the commit goes onto main alone: no ref and no file moves here, the
+    next fast-forward brings it. A held or unfinished sitting never contributes. The addresses of new model files go in a push of their
+    own: a file can stop being open at any time, and a refusal must not hold the other tables."""
     head, branch = rev(top, "HEAD"), branch_of(top)
     if not branch or not head or git_busy(top):
         raise RuntimeError("the checkout is busy or has no branch")
+    start = head
+    if sw["push_bench"]:
+        fetch_main(top)         # one that fails: the push says so
+        main = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
+        if main and git(top, "merge-base", "--is-ancestor", main, head)[0] == 1:
+            start = main
     index, tree, message = (os.path.join(tmp, name) for name in ("index", "tree", "message"))
 
     def checked(*args):
@@ -2391,19 +2399,19 @@ def post_lines(top, sw, tmp):
             raise RuntimeError(f"git {args[1] if args[0].startswith('--') else args[0]} failed. {short(out, 180)}")
         return out
 
-    checked("read-tree", head)
+    checked("read-tree", start)
     checked("checkout-index", "-a", f"--prefix={tree}/")
     p = subprocess.run([sys.executable, "-B", "scripts/renew_lines.py", "--morning"], cwd=tree,
                        capture_output=True, text=True, timeout=1800)
     if p.returncode:
         raise RuntimeError((p.stderr or p.stdout or f"exit {p.returncode}").strip().splitlines()[-1])
     checked(f"--work-tree={tree}", "add", "--", *renew_lines.TABLES)
-    paths = set(checked("diff", "--cached", "--name-only", "-z", head).split("\0")) - {""}
+    paths = set(checked("diff", "--cached", "--name-only", "-z", start).split("\0")) - {""}
     if not paths:
         return ""
     if not paths <= set(renew_lines.TABLES):
         raise RuntimeError("the count changed other files")
-    if git(top, "status", "--porcelain", "--", *paths) != (0, "") or branch_of(top) != branch:
+    if start == head and (git(top, "status", "--porcelain", "--", *paths) != (0, "") or branch_of(top) != branch):
         raise RuntimeError("the checkout or a comparison table changed locally")
     if not sw["push_bench"]:
         return "Comparison tables counted. Nothing sent (push_bench off)."
@@ -2419,10 +2427,10 @@ def post_lines(top, sw, tmp):
             if paths_of(top, head, "--", *paths):
                 raise RuntimeError("a comparison table changed during the commit")
             renew_lines.install([(Path(top, f), Path(tree, f)) for f in paths])
-            row = {}
-            push_bench(top, branch, sha, tree, sw, row, [], work, sha)
+            row, notes = {}, []
+            push_bench(top, branch, sha, tree, sw, row, notes, work, sha)
             if not row["push_bench"].startswith("pushed"):
-                raise RuntimeError(row["push_bench"])
+                raise RuntimeError("; ".join((row["push_bench"], *notes)))
         except BaseException:
             if branch_of(top) != branch or git(top, "update-ref", f"refs/heads/{branch}", head, sha)[0]:
                 raise
@@ -2437,12 +2445,29 @@ def post_lines(top, sw, tmp):
             raise
         return sha
 
+    def send_alone(paths, start, work):
+        for _ in range(3):
+            checked("read-tree", start)
+            checked(f"--work-tree={tree}", "add", "--", *paths)
+            sha, why = make_index_commit(top, index, start, message)
+            if sha and (stopped := push_stopped(top, start, sha)):
+                why = HOOK_STOPS + reason_lines(stopped)
+            why = why or push(top, sha, {sha}, True, "bench", reads=ranks_runtimes)
+            if why.startswith("pushed"):
+                return sha
+            was, start = start, rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
+            # what came onto main during the count stays under this commit, unless it wrote one of these tables
+            if start == was or git(top, "merge-base", "--is-ancestor", was, start)[0] or paths_of(top, was, start, "--", *renew_lines.TABLES):
+                break
+        raise RuntimeError(why)
+
+    sends = send if start == head else send_alone
     said, addresses = p.stdout.strip(), paths & {renew_lines.ADDRESSES}
     if paths - addresses:
-        head = send(paths - addresses, head, tmp)
+        start = sends(paths - addresses, start, tmp)
     if addresses:
         try:
-            send(addresses, head, tempfile.mkdtemp(dir=tmp))
+            sends(addresses, start, tempfile.mkdtemp(dir=tmp))
         except Exception as exc:    # the other tables are public by now
             said = (said.rstrip(".") + ". " if said else "") + f"The addresses of new model files were not sent. {short(str(exc), 160)}"
     return said
