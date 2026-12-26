@@ -1,0 +1,14 @@
+NATIVE_PULL 2026-12-26T02:18:46Z litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-26T02:20:51Z llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-26T02:22:55Z mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 records=0/4 missing=4
+NATIVE_IMPORT_PENDING 2026-12-26T02:22:55Z mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 run=1 matching_console_lines=0
+NATIVE_IMPORT_PENDING 2026-12-26T02:22:55Z mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 run=2 matching_console_lines=0
+NATIVE_IMPORT_PENDING 2026-12-26T02:22:55Z mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 run=3 matching_console_lines=0
+NATIVE_IMPORT_PENDING 2026-12-26T02:22:55Z mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 run=4 matching_console_lines=0
+NATIVE_PULL 2026-12-26T02:18:46Z litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-26T02:20:51Z llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-26T02:22:55Z mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 records=0/4 missing=4
+NATIVE_IMPORT_PENDING 2026-12-26T02:22:55Z mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 run=1 matching_console_lines=0
+NATIVE_IMPORT_PENDING 2026-12-26T02:22:55Z mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 run=2 matching_console_lines=0
+NATIVE_IMPORT_PENDING 2026-12-26T02:22:55Z mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 run=3 matching_console_lines=0
+NATIVE_IMPORT_PENDING 2026-12-26T02:22:55Z mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 run=4 matching_console_lines=0
