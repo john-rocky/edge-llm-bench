@@ -8,6 +8,7 @@ import re
 
 FOLDER = "results/school-maths"
 RARE = 0.05
+FIRST, FEW = 300, 60      # so many questions each file is asked first (school_maths.COUNT); with fewer right than this a count tells no two files apart
 GAP_WORDS = ("a gap that chance alone would rarely give", "too close to tell apart")
 
 
@@ -45,6 +46,11 @@ def version(record):
 
 def is_full(record):
     return len(record["right"]) == _maths().ALL
+
+
+def few(right):
+    """Does a string of right (1) and wrong (0) answers have a smaller share right than FEW of FIRST?"""
+    return right.count("1") * FIRST < FEW * len(right)
 
 
 def newest(contents):

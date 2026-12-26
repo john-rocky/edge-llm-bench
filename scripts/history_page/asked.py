@@ -217,6 +217,11 @@ def _model(ref):
     return model_name(repo, ref[len(repo) + 1:])
 
 
+def rights(model):
+    """The right (1) and wrong (0) answers of each counted file of a model, of every runtime."""
+    return [c["record"]["right"] for group in counted().values() for c in group if any(_model(ref) == model for ref in c["refs"])]
+
+
 def words(record):
     """'4 of 4 right'; '3 of 4 right, 1 cut at the token limit'; '4 of 4 right, 1 without an end'."""
     if record.get("error"):

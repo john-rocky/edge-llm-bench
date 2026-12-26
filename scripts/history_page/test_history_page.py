@@ -8286,6 +8286,40 @@ class ShortQuestions(unittest.TestCase):
             line["current"].update(sha256="", rows=runs)
             self.assertEqual((asked.count(line) or {}).get("right"), right)
 
+    def test_too_few_right_answers_stand_in_the_rows_of_their_model(self):
+        said = "Few right answers for this model: these counts say little about how good a file is."
+        llama = "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a)"
+        ours, theirs = ("litert-lm", "litert-lm 0.21.0", self.LITERT, "a" * 64), ("llama.cpp", llama, self.GGUF, "b" * 64)
+        other = ("llama.cpp", llama, ("ggml-org/Qwen3-0.6B-GGUF", "Qwen3-0.6B-Q8_0.gguf"), "c" * 64)
+        stranger = ("llama.cpp", llama, ("ggml-org/Qwen3-1.7B-GGUF", "Qwen3-1.7B-Q8_0.gguf"), "c" * 64)
+        _, sha, repo, _ = judge._mlx_files()[1][judge._one_model("Qwen3-0.6B"), 4]
+        mlx = ("mlx-swift", "mlx-lm 0.32.2", (repo,), sha)
+        first, counted = None, judge.right_answers.counted
+        for counts, few in (([], False), ([(ours, 41, 300), (theirs, 11, 300)], True), ([(ours, 59, 300)], True), ([(ours, 60, 300), (theirs, 0, 300)], False),
+                            # A counted file of the model that is in no row counts too, a file of another model does not.
+                            ([(ours, 0, 300), (other, 100, 300)], False), ([(ours, 0, 300), (stranger, 300, 300)], True),
+                            # MLX's own count decides alone where there is one.
+                            ([(ours, 100, 300), (mlx, 59, 300)], True), ([(ours, 11, 300), (mlx, 60, 300)], False),
+                            ([(ours, 100, 300), (mlx, 263, 1319)], True), ([(ours, 11, 300), (mlx, 264, 1319)], False)):
+            with self.subTest([(x[0], right, of) for x, right, of in counts]):
+                self.results = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path)))
+                shutil.rmtree(os.path.join(self.stored, asked.STORED[1]), ignore_errors=True)
+                for x, right, of in counts:
+                    self.count(*x, "1" * right + "0" * (of - right))
+                self.forget()
+                with unittest.mock.patch.object(judge.right_answers, "counted", lambda _: counted(self.stored)):
+                    numbers = self.answers(*self.pair())
+                self.assertEqual(numbers, [f"{right}/300" for x, right, _ in counts if x in (ours, theirs)])
+                wide, _, cards = self.text.partition('<div class="narrow">')
+                self.assertEqual((said in wide, said in cards.partition("</section>")[0]), (few, few))
+                colours = [(css, re.sub("<.*", "", number)) for css, number in re.findall(r'<td class="([^"]*)">(.*?)</td>', self.text)]
+                first = first or colours
+                self.assertEqual(colours, first, "every colour stays")
+        rows = [{"id": n, "model": n, "cells": {}} for n in "ab"]
+        with unittest.mock.patch.object(asked, "rights", return_value=["0" * 300]):
+            self.assertEqual(page_module.few_right_words(rows, dict.fromkeys("ab", {"x": "0 of 300"})), f'<p class="notes">{said.replace("this model", "a and b")}</p>')
+            self.assertEqual(page_module.few_right_words(rows, {"a": {}, "b": {}}), "", "a row without a number needs no sentence")
+
     def test_an_mlx_count_joins_the_folder_and_each_pinned_shard(self):
         repo = "mlx-community/gemma-4-12B-it-4bit"
         folder = next(f for model in asked.model_list.load()["models"] for f in model["files"] if f["repo"] == repo)

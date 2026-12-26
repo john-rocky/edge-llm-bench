@@ -19,6 +19,7 @@ import fastest_forms
 import first_screen
 import measured_files
 import records
+import right_answers
 import profile_next
 from record_conditions import prompt_words
 import render_leaderboard as judge
@@ -1307,6 +1308,25 @@ def missing_counts(rows, runtimes, answers):
     return f'<p class="notes">Right answers: {OF_WHICH}, under the reply speed. {n} of {len(shown)} {"has" if n == 1 else "have"} no count yet.</p>'
 
 
+FEW_RIGHT = "Few right answers for {}: these counts say little about how good a file is."
+
+
+def too_few_right(row):
+    """Do the MLX files that this row's files are held against have fewer than a fifth of their questions right? Where none of them was counted: does no
+    counted file of the model reach a fifth?"""
+    points = [line["current"]["a"] for line in row["cells"].values()]
+    found = [count["right"] for a in points if (count := judge.mlx_count(judge.mlx_file(a, judge.size_class(a), any_size=True)))]
+    if not found:
+        found = asked.rights(row["model"])
+    return bool(found) and all(map(right_answers.few, found))
+
+
+def few_right_words(rows, answers):
+    """The sentence below a table for its models of that kind, below the card of one model without the name; "" without one."""
+    names = dict.fromkeys(model_words(row["model"]) for row in rows if answers.get(row["id"]) and too_few_right(row))
+    return f'<p class="notes">{FEW_RIGHT.format(esc(" and ".join(names)) if len(rows) > 1 else "this model")}</p>' if names else ""
+
+
 def first_table(data, rows, name, dated=False):
     """One table for a laptop, the runtimes at the head of each group of columns, and for a phone's width the same numbers with the
     runtime's name beside them. dated: every number with its version and day, because the columns hold several."""
@@ -1349,12 +1369,12 @@ def first_table(data, rows, name, dated=False):
         wide += (f'<table class="lead"><thead><tr><th rowspan="2" class="device">{esc(name[0])}<small>{esc(name[1])}</small></th>{over}</tr>'
                  f'<tr>{names}</tr></thead><tbody>{body}</tbody></table>' + shown_notes(rows, runtimes, some))
         if "decode_tps" in some:
-            wide += missing_counts(rows, runtimes, answers)
+            wide += missing_counts(rows, runtimes, answers) + few_right_words(rows, answers)
     over = {g: f"<th>{esc({'prompt_tps': 'prompt'}.get(g, lower(title[g][0]).split(' speed')[0]))}</th>" for g in groups}
     cards = "".join(f'<div class="one"><h4>{row_name(row, [rt for rt in runtimes if rt in row["cells"]], colours.row(row))}</h4>'
                     f'<table class="by-model"><thead><tr><th></th>{"".join(over[g] for g in groups_of(row))}</tr></thead><tbody>'
                     + "".join(f'<tr><th scope="row"{marked(rt)}>{beside(rt)}</th>{"".join(number_cell(row, rt, g) for g in groups_of(row))}</tr>'
-                              for rt in runtimes if rt in row["cells"]) + "</tbody></table>" + shown_notes([row], runtimes, S.SPEEDS) + "</div>" for row in rows)
+                              for rt in runtimes if rt in row["cells"]) + "</tbody></table>" + few_right_words([row], answers) + shown_notes([row], runtimes, S.SPEEDS) + "</div>" for row in rows)
     which = "" if dated else f'<p class="soft versions">{esc(", ".join(f"{rt} {colours.version(rt, versions[rt])}" for rt in runtimes))}</p>'
     under = name[1] + (f". Right answers: {OF_WHICH}" if "answers" in groups else "")
     return (f'<div class="wide-only">{wide}</div>'
@@ -2020,7 +2040,7 @@ def wide_table(data, rows, runtimes, notes, colours, dated=False, metrics=S.METR
     return (f'<div><table class="lead wide"><thead><tr><th rowspan="2" class="device">{esc(name)}'
             f'<small>{esc(lower(task_words(rows[0]["task"], rows)[0]))}</small></th>{first}</tr><tr>{second}</tr></thead>'
             f'<tbody>{"".join(body)}</tbody></table>'
-            + (missing_counts(rows, runtimes, answers) if answers else "") + shown_notes(rows, runtimes, metrics) + '</div>')
+            + (missing_counts(rows, runtimes, answers) + few_right_words(rows, answers) if answers else "") + shown_notes(rows, runtimes, metrics) + '</div>')
 
 
 def figure(point):
@@ -2058,7 +2078,8 @@ def row_name(row, runtimes, star=""):
 def narrow_card(data, row, runtimes, notes, colours, dated=False, metrics=S.METRICS):
     here = [rt for rt in runtimes if rt in row["cells"]]
     versions = newest_versions([row], here)
-    if "decode_tps" in metrics and answer_numbers(row, here):
+    answers = {row["id"]: answer_numbers(row, here)} if "decode_tps" in metrics else {}
+    if any(answers.values()):
         metrics = (*metrics, "answers")
     lines = []
     for rt in here:
@@ -2070,7 +2091,7 @@ def narrow_card(data, row, runtimes, notes, colours, dated=False, metrics=S.METR
         lines.append(f'<tr><th scope="row"{marked(rt)}>{name_html(rt)}<small>{esc(when)}</small></th>{"".join(cells)}</tr>')
     head = "".join(f"<th>{column(m)}<small>{esc(HEADINGS[m][2])}</small></th>" for m in metrics)
     return (f'<div class="card"><h4>{row_name(row, here, colours.row(row))}</h4><table><thead><tr><th></th>{head}</tr></thead>'
-            f'<tbody>{"".join(lines)}</tbody></table>' + shown_notes([row], here, metrics) + '</div>')
+            f'<tbody>{"".join(lines)}</tbody></table>' + few_right_words([row], answers) + shown_notes([row], here, metrics) + '</div>')
 
 
 def legend(data, rows):

@@ -55,6 +55,10 @@ A file at least as heavy can lead at once. So can a file without an MLX referenc
 Run `python3 scripts/front_files.py` to see which faster files are waiting and why.
 This reads stored runs.
 
+Where the MLX file gets fewer than a fifth of its questions right, a sentence says that
+the counts say little about how good a file is. It also stands where that file has no
+count and no counted file of the model reaches a fifth.
+
 ## How long to allow
 
 At six seconds per question, budget about 30 minutes on a laptop for a

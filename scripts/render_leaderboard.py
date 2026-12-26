@@ -755,14 +755,27 @@ def _answer_contents(a):
     return set.intersection(*opened) if opened else set()
 
 
-def _lighter_file(arm, a, size):
-    """Why a new lighter file has to wait for answers, or "" if the comparison may read it."""
-    if a.get("own_run") or a["date"] < ANSWERS_FROM or not (entry := _bits(a)) or not (step := _step_bits(entry)):
-        return ""
+def mlx_file(a, size, *, any_size=False):
+    """The lightest tracked MLX file of this model and size, with a fallback to any size for the page's counts."""
     names, files = _mlx_files()
     sha, file = a["model_sha256"], _file_name(a)
     name = names.get(sha) or names.get(file) or names.get(file[0]) or _one_model(_form_model(a))
     mlx = files.get((name, size))
+    if mlx is None and any_size:
+        return min((file for (model, _), file in files.items() if model == name), default=None)
+    return mlx
+
+
+def mlx_count(mlx):
+    """The newest count of right answers of an MLX file as mlx_file() has it, or None."""
+    return mlx and right_answers.newest(right_answers.of_folder(ROOT, mlx[2], mlx[1], mlx[3]))
+
+
+def _lighter_file(arm, a, size):
+    """Why a new lighter file has to wait for answers, or "" if the comparison may read it."""
+    if a.get("own_run") or a["date"] < ANSWERS_FROM or not (entry := _bits(a)) or not (step := _step_bits(entry)):
+        return ""
+    sha, mlx = a["model_sha256"], mlx_file(a, size)
     if not mlx or step >= .99 * mlx[0] or size == 8 and not model_bits.differences(entry, _known_bits()[0][mlx[1]]):
         return ""
     first = _first_runs(SUMMARY)
@@ -773,7 +786,7 @@ def _lighter_file(arm, a, size):
     runtime = engine_of(arm)
     ran = _answer_contents(a)
     mine = right_answers.newest(c for c in right_answers.counted(ROOT).get(SECOND_FORMS.get(runtime, runtime), ()) if c["sha256"] in ran)
-    theirs = right_answers.newest(right_answers.of_folder(ROOT, mlx[2], mlx[1], mlx[3]))
+    theirs = mlx_count(mlx)
     if not mine or not theirs or mine["path"] == theirs["path"] or not right_answers.comparable(mine, theirs):
         return "a lighter file of this model than MLX's, whose right answers are not counted yet"
     one, two, p, _ = right_answers.gap(mine["right"], theirs["right"])
