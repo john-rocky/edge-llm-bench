@@ -668,6 +668,8 @@ def main():
         job = w.top / "scripts/dashboard_job.py"
         job.write_text(job.read_text(encoding="utf-8").replace(MARK, MARK + '    time.sleep(float(os.environ.get("TEST_SLEEP", 0)))\n'), encoding="utf-8")
         git(w.top, "commit", "-qam", "Slow")
+        died("--no-such-word", words="(exit 2): ", code=2)
+        assert "unrecognized arguments: --no-such-word" in w.ledger()[-1]["reason"], w.ledger()[-1]
         died("--once", words="(signal 9): no error was printed", code=-9, end=lambda pid, _: os.kill(pid, signal.SIGKILL), TEST_SLEEP="600")
         died("--once", words="(signal 15): no error was printed", code=-15, end=lambda _, firing: os.killpg(firing.pid, signal.SIGTERM), TEST_SLEEP="600")
         git(w.top, "reset", "-q", "--hard", whole)

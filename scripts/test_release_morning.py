@@ -4,12 +4,15 @@ import argparse
 import contextlib
 import csv
 import datetime
+import importlib.machinery
+import importlib.util
 import io
 import json
 import os
 from pathlib import Path
 import plistlib
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -93,6 +96,20 @@ class SwitchTest(unittest.TestCase):
         self.assertIn("dashboard-job auto --only winpc --release-morning", " ".join(drawn["ProgramArguments"]))
         self.assertEqual([(e["Weekday"], e["Hour"], e["Minute"]) for e in drawn["StartCalendarInterval"]],
                          [(d, 8, 30) for d in (1, 3, 4, 6, 0)])          # launchd's Sunday is 0; Tuesday and Friday are the PC's own
+
+    def test_bench_hands_the_words_of_every_agent_to_the_job(self):
+        """The job alone knows its options: one that ./bench did not know ended a release morning before it began."""
+        loader = importlib.machinery.SourceFileLoader("bench_front", str(ROOT / "bench"))
+        front = importlib.util.module_from_spec(importlib.util.spec_from_loader("bench_front", loader))
+        with patch.object(sys, "path", list(sys.path)):
+            loader.exec_module(front)
+        agents = {label: (only or "auto", ["auto", *shlex.split(args)]) for label, only, _, args, _, _ in dashboard_plists.all_firings(switched(True))}
+        self.assertEqual(agents[f"{job.firing_label(PC)}.release"], (PC, ["auto", "--only", PC, "--release-morning"]))
+        for label, (name, words) in agents.items():
+            with self.subTest(label), patch.object(sys, "argv", ["bench", "dashboard-job", *words]), patch.object(front, "run_firing") as begun, \
+                    contextlib.redirect_stderr(io.StringIO()):
+                front.main()
+                self.assertEqual((begun.call_args[0][0][2:], begun.call_args[0][1]), (words, name))
 
     def test_the_mornings_are_the_other_weekdays_at_the_same_hour(self):
         self.assertEqual(job.release_mornings(switched(True), LINUX), [f"{d} 05:30" for d in ("mon", "tue", "wed", "thu", "sat")])

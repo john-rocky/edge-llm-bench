@@ -248,6 +248,20 @@ def run_firing(cmd, device):
     return code
 
 
+def dashboard_job(words):
+    """scripts/dashboard_job.py with these words. A firing of `auto` leaves its ledger line whatever ends it, words that the job
+    refuses too (run_firing)."""
+    look = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    look.add_argument("--only", nargs="?")
+    for word in ("--take-weeks", "--dry-run", "--day-waits", "--help", "-h"):
+        look.add_argument(word, dest=word, action="store_true")
+    said = vars(look.parse_known_args(words)[0])
+    cmd = [PY, os.path.join(ROOT, "scripts", "dashboard_job.py"), *words]
+    if "auto" not in words or any(said[w] for w in ("--dry-run", "--day-waits", "--help", "-h")):
+        return run(cmd)
+    return run_firing(cmd, "cloud-week" if said["--take-weeks"] else said["only"] or "auto")
+
+
 def cells_platforms(cells_file):
     """Which platform tokens actually appear in the file (comments stripped)."""
     toks = set()
@@ -629,32 +643,7 @@ def main():
     db.add_argument("--cells", help="cells file (default: matrices/dashboard-text-v1.cells)")
     db.add_argument("--stale-days", type=int)
 
-    dj = sub.add_parser("dashboard-job", help="one device slot of the recurring job")
-    dj.add_argument("device", help="key in ops/dashboard-v1/schedule.json, or 'auto'")
-    dj.add_argument("--dry-run", action="store_true", help="preflight + plan only")
-    dj.add_argument("--once", action="store_true", help="no busy polling / abort retry")
-    dj.add_argument("--cells", help="override the cells file")
-    dj.add_argument("--suffix", help="campaign-name suffix for a same-day retake (e.g. -retake)")
-    dj.add_argument("--no-post", action="store_true",
-                    help="print the post command, run nothing after the sitting (a person runs it after review)")
-    dj.add_argument("--part", metavar="TAG",
-                    help="a device whose weekly set is in parts: run this part (default: the first part "
-                         "with no admitted session this week)")
-    dj.add_argument("--release-by", metavar="HH:MM|none",
-                    help="give the hold back by this local time instead of schedule.json's release_by; "
-                         "none: no such time (docs/dashboard-recurring-job-v1.md section 11)")
-    dj.add_argument("--retake-only", action="store_true",
-                    help="run the device's pending retakes and nothing of its weekly set")
-    dj.add_argument("--no-page-commit", action="store_true", help="scripts/dashboard_job.py --no-page-commit")
-    dj.add_argument("--post-page-out", metavar="PATH", help="scripts/dashboard_job.py --post-page-out")
-    dj.add_argument("--no-retake", action="store_true", help="run no pending retake of the device before its weekly set (scripts/dashboard_job.py --no-retake)")
-    dj.add_argument("--no-beside", action="store_true", help="the Mac: run no newer release beside the pinned one (scripts/dashboard_job.py --no-beside)")
-    dj.add_argument("--only", metavar="KEY", help="auto: a phone's own firing, the choice among this one phone (scripts/dashboard_job.py --only)")
-    dj.add_argument("--as-installed", action="store_true", help="auto --dry-run: read the phones' own firings as loaded (scripts/dashboard_job.py --as-installed)")
-    dj.add_argument("--evening-send", action="store_true", help="auto --only KEY: send the copies of the parts expected tonight ahead (scripts/dashboard_job.py --evening-send)")
-    dj.add_argument("--by-day", action="store_true", help="auto --only KEY: one sitting inside the phone's hours by day, only while nobody else wants the phone (scripts/dashboard_job.py --by-day)")
-    dj.add_argument("--take-weeks", action="store_true", help="auto: bring finished cloud weeks from their bucket")
-    dj.add_argument("--day-waits", action="store_true", help="only say, in one line, how long the sittings by day made other programs wait (scripts/dashboard_job.py --day-waits)")
+    sub.add_parser("dashboard-job", help="one device slot of the recurring job (its options: dashboard-job --help)")
 
     au = sub.add_parser("autopilot", help="measure on a phone of Google's Developer Device Platform, then check and commit "
                                           "the records")
@@ -671,6 +660,8 @@ def main():
     au.add_argument("--switches", action="store_true",      # taken above, before --ddp is asked for
                     help="print what this checkout may push, publish or spend, and which file says so; run nothing")
 
+    if sys.argv[1:2] == ["dashboard-job"]:      # the job alone knows its options, and refuses one that it does not know
+        return dashboard_job(sys.argv[2:])
     args = ap.parse_args()
     if args.cmd == "matrix":
         return do_matrix(args)
@@ -688,47 +679,6 @@ def main():
         if args.stale_days is not None:
             cmd += ["--stale-days", str(args.stale_days)]
         return run(cmd)
-    if args.cmd == "dashboard-job":
-        cmd = [PY, os.path.join(ROOT, "scripts", "dashboard_job.py"), args.device]
-        if args.dry_run:
-            cmd.append("--dry-run")
-        if args.once:
-            cmd.append("--once")
-        if args.cells:
-            cmd += ["--cells", args.cells]
-        if args.suffix:
-            cmd.append(f"--suffix={args.suffix}")   # `=` form: a suffix may start with '-'
-        if args.no_post:
-            cmd.append("--no-post")
-        if args.part:
-            cmd += ["--part", args.part]
-        if args.release_by:
-            cmd += ["--release-by", args.release_by]
-        if args.no_retake:
-            cmd.append("--no-retake")
-        if args.no_beside:
-            cmd.append("--no-beside")
-        if args.retake_only:
-            cmd.append("--retake-only")
-        if args.no_page_commit:
-            cmd.append("--no-page-commit")
-        if args.post_page_out:
-            cmd += ["--post-page-out", args.post_page_out]
-        if args.only is not None:   # an empty key too: dashboard_job.py refuses it, never runs the shared firing
-            cmd += ["--only", args.only]
-        if args.as_installed:
-            cmd.append("--as-installed")
-        if args.evening_send:
-            cmd.append("--evening-send")
-        if args.by_day:
-            cmd.append("--by-day")
-        if args.take_weeks:
-            cmd.append("--take-weeks")
-        if args.day_waits:
-            cmd.append("--day-waits")
-
-        device = "cloud-week" if args.take_weeks else args.only or "auto"
-        return run_firing(cmd, device) if args.device == "auto" and not args.dry_run and not args.day_waits else run(cmd)
     if args.cmd == "autopilot":
         sys.stdout.reconfigure(line_buffering=True)  # the `$ cmd` line before the steps' output in a file
         cmd = [PY, os.path.join(ROOT, "scripts", "autopilot.py"), "--ddp", args.ddp]
