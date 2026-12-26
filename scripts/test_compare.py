@@ -1149,7 +1149,8 @@ class CompareTest(unittest.TestCase):
                 turn = [(t, r) for t in compare.TASKS for r in true].index((task, runtime)) if runtime in true else 9
                 out["timestamp"] = f"2026-12-21T00:0{turn}:0{i}Z"
                 return out
-            with self.subTest(who=who, over=over), patch.object(render_leaderboard, "_bits", lambda _: known):
+            no_gain = patch.object(render_leaderboard.widths, "prompt_lines", return_value={})        # of a repeated token: another test's (test_same_state)
+            with self.subTest(who=who, over=over), patch.object(render_leaderboard, "_bits", lambda _: known), no_gain:
                 one = CompareTest("measured")   # a comparison has a checkout of its own
                 one.setUp()
                 one.mac_record = record

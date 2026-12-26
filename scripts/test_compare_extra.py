@@ -176,8 +176,8 @@ class ExtraCompareTest(unittest.TestCase):
         self.assertEqual([row for row in first if row in without], without)
         self.assertEqual([row for row in first if row not in without], [
             f"mac executorch {ET_ID} {TEXT} runs=4 backend=xnnpack local=1 file={STEM}.pte "
-            "recipe=et1.5.1-xnnpack-dyn8-emb8 context-tokens=2048",
-            f"mac core-ai {CORE_ID} {TEXT} runs=4 local=1 context-tokens=2048"])
+            "recipe=et1.5.1-xnnpack-dyn8-emb8 cooldown=60 context-tokens=2048",
+            f"mac core-ai {CORE_ID} {TEXT} runs=4 local=1 cooldown=60 context-tokens=2048"], "they rest like the others")
         self.assertIn(f"executorch: mlboydaisuke/Qwen3-toy-ExecuTorch-w8/{STEM}.pte (w8; body 8", output)
         self.assertIn("core-ai: mlboydaisuke/Qwen3-toy-CoreAI-w8/bundle (w8; body 8", output)
         matrix = self.work / "both.cells"
@@ -288,8 +288,8 @@ class ExtraCompareTest(unittest.TestCase):
         rows = self.rows(output)
         first = self.check_plan(output, "executorch", "core-ai")
         self.assertRegex("\n".join(first), rf"mac executorch local/\S+-mac-executorch-ctx2048 {TEXT} runs=4 backend=xnnpack "
-                                          rf"local=1 file={STEM}\.pte recipe=et1\.5\.1-xnnpack-dyn8-emb8 context-tokens=2048\n")
-        self.assertIn(f"mac core-ai {CORE_ID} {TEXT} runs=4 local=1 context-tokens=2048", first)
+                                          rf"local=1 file={STEM}\.pte recipe=et1\.5\.1-xnnpack-dyn8-emb8 cooldown=60 context-tokens=2048\n")
+        self.assertIn(f"mac core-ai {CORE_ID} {TEXT} runs=4 local=1 cooldown=60 context-tokens=2048", first)
         self.assertIn(f"executorch: {pte} (w8; ", output)
         self.assertNotIn("--released-only", output)
         matrix = self.work / "own.cells"

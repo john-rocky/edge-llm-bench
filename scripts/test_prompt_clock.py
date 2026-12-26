@@ -290,7 +290,8 @@ class PromptClock(unittest.TestCase):
         self.assertEqual(got.marks, {"litert-lm-cpu": "best", "onnxruntime-genai-cpu": "worst"})
         self.assertNotIn(row_colours.UNTIMED, [few for some in got.notes.values() for few, _ in some])
 
-    def test_a_colour_is_read_from_the_usual_step(self):
+    @patch.object(board.widths, "prompt_lines", return_value={})       # what a repeated token gains is another test's (test_same_state)
+    def test_a_colour_is_read_from_the_usual_step(self, _):
         """The Mac's GPU, 3,072 tokens: with one average reply step the other runtime was more than 5 % behind and red, with the usual 1.24 it is about as fast."""
         ours = number("mac", "litert-lm", [10550] * 3, tokens=3072, reply=128, device="Mac16,9")
         rival = number("mac", "llama.cpp", [9760] * 3, tokens=3072, device="Mac16,9")
