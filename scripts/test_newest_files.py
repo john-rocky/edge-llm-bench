@@ -656,6 +656,29 @@ class MacFiles(MacSummary, unittest.TestCase):
         got = cell((True, first, 8, loops), (False, c, 5, {}), first=bad, c=bad)
         self.assertEqual((got[0][1:], got[2]), ((None, False), "No file with checked answers has a number here. See Other files of these models."))
 
+    def test_a_file_whose_answers_failed_never_leads_whatever_the_list_says_by_now(self):
+        for runtime in ("llama.cpp", "litert-lm", "mlx-swift"):
+            first = next(f for (r, _), f in ml.week_files(self.d, self.m, "mac")[1].items() if r == runtime)
+            c = next(f for f in self.m["files"] if f["runtime"] == runtime and ml.passed(f) and f != first)
+            i = next(i for i, x in enumerate(self.m["files"]) if x is first)
+            renewed = dict(first, sha256="d" * 64, revision="a" * 40)
+            for now in ([first], [renewed], [dict(renewed, answers={})], []):
+                self.m["files"][i:i + 1] = now
+                for failed in (False, True):
+                    with self.subTest(runtime=runtime, now=now and now[0]["sha256"][:4], failed=failed), mock.patch.object(ml, "load", return_value=self.d), \
+                            mock.patch.object(ml, "broken_records", return_value={first["sha256"]} if failed else set()):
+                        self.summary_rows.clear()
+                        self.a_week(first, 8, 20)
+                        row = self.front(runtime)[0]
+                        number, = (mac_times.shown(x)["current"]["decode_tps"] for x in row["cells"].values() if x["arm"] == runtime)
+                        self.assertEqual(number, None if failed else 256)
+                        self.run_file(c, 9, 19)     # a slower one with checked answers has the place then
+                        row, _, sha = self.front(runtime)
+                        self.assertEqual(sha, (c if failed else first)["sha256"])
+                        waits = [x[3] for found in row["waiting"].values() for x in found]
+                        self.assertEqual(waits, ["a file whose answers cannot be used"] * failed)
+                self.m["files"][i:i + len(now)] = [first]
+
     def test_a_release_tried_beside_the_pinned_one_is_not_the_newest_release(self):
         first = ml.week_files(self.d, self.m, "mac")[1]["llama.cpp", ""]
         c = next(f for f in self.m["files"] if f["runtime"] == "llama.cpp" and ml.passed(f) and f != first)

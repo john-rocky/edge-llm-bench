@@ -413,12 +413,12 @@ def week_fronts(lines, last, failed):
         for one in (dict(line, stands=None, current=p) for group in mine.values() for line in group for p in line["every"] if p["sitting"] == newest[1]):
             ran.setdefault(asked.identity(one), next((k for k, f in files.items() if f["runtime"] == arm and k == ml.ref_of(f) and (
                 k.lower() == name(one).lower() or matches(one, f) or "earlier" in f and matches(one, f["earlier"]))), None))
-            if any(matches(one, x) for x in unusable) or measured_files.model_sha256(one["current"]["sha256"]) in ml.broken_records():
+            if any(matches(one, x) for x in unusable) or _failed(one):
                 broken.add(asked.identity(one))
         # A week may time a second file of a runtime for its first number. The listed one is the week's file, else the shortest.
         own = {content: lambda one, content=content: asked.identity(one) == content for content in ran}
-        here = {content: {task: line for task, group in mine.items() if (line := number(task, group, same, data))
-                          and not any(matches(line, x) for x in unusable)} for content, same in own.items()}
+        here = {content: {task: line for task, group in mine.items() if content not in broken and (line := number(task, group, same, data))}
+                for content, same in own.items()}
         first = next((content for content in ran if ran[content] in listed), None) or shortest(here, ran) or next(iter(ran))
         holder, order = ran[first], [first, *(content for content in ran if content != first)]
         taken = week_after(holder, times, may)
@@ -450,6 +450,11 @@ def week_fronts(lines, last, failed):
     return fronts
 
 
+def _failed(line):
+    """Did this content fail its answer check, whatever the list says of its name by now?"""
+    return measured_files.model_sha256(line["current"]["sha256"]) in ml.broken_records()
+
+
 def _unchecked(line, f):
     """Is it known that nobody has asked this file the questions? f: its entry in the list, None without one."""
     if f:
@@ -470,7 +475,7 @@ def _behind(front, task, group, files, last, failed):
             f = next((f for f in files if matches(line, f)), None)
             ran = any(table.weekly_mac(p["a"]) and asked.identity(dict(line, stands=None, current=p)) == asked.identity(shown(line)) for p in line["every"])
             why = ("a file whose answers are not checked yet" if _unchecked(line, f) else
-                   "a file whose answers cannot be used" if f and (not ml.passed(f) or f["sha256"] in ml.broken_records()) else
+                   "a file whose answers cannot be used" if f and not ml.passed(f) or _failed(shown(line)) else
                    "a newer content of this file that no week has run yet" if f and not ran and name(line).lower() == name(front).lower() else "")
             if both[0] < both[1] and why:
                 out.append((shown(line), both[0], both[1], why))
