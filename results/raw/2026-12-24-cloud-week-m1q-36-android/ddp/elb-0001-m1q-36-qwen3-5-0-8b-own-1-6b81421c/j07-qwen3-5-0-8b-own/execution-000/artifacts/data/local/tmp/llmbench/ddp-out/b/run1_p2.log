@@ -1,0 +1,116 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3187200 3398400
+CPUTIME 1798117164.206868
+CPUPART /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-cpu.so 
+VmHWM:	 1270280 kB
+VmRSS:	 1270280 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1270280 kB
+VmRSS:	 1270280 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1270280 kB
+VmRSS:	 1270280 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1302136 kB
+VmRSS:	 1302136 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1302136 kB
+VmRSS:	 1302136 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1302136 kB
+VmRSS:	 1302136 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1302136 kB
+VmRSS:	 1302136 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1302136 kB
+VmRSS:	 1302136 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1302136 kB
+VmRSS:	 1302136 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1302136 kB
+VmRSS:	 1302136 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1302136 kB
+VmRSS:	 1302136 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1302136 kB
+VmRSS:	 1302136 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1302136 kB
+VmRSS:	 1302136 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+CPUTIME 1798117171.401489
+VmHWM:	 1302136 kB
+VmRSS:	 1302136 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1302136 kB
+VmRSS:	 1302136 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2899200 2880000
+CPUTIME 1798117172.426531
+VmHWM:	 1302136 kB
+VmRSS:	 1302136 kB
+Cpus_allowed_list:	0-7
+===ENGINE_OUTPUT===
+ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
+
+ggml_opencl: device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml_opencl: default device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml-hex: Loading driver libcdsprpc.so
+ggml-hex: using CDSP domain: instance-id 0 id 1000 name 'nsp1000'
+ggml-hex: Hexagon backend (experimental) : allocating new registry : ndev 1
+ggml-hex: Hexagon Arch version v81, DMA64 enabled
+ggml-hex: device 0: HTP0 (phys=0, virt=0, domain=nsp1000:1000)
+[
+  {
+    "build_commit": "7b923e60a",
+    "build_number": 13368,
+    "cpu_info": "CPU",
+    "gpu_info": "QUALCOMM Adreno(TM) 840, Hexagon",
+    "backends": "OpenCL,HTP",
+    "model_filename": "/data/local/tmp/llmbench/models/ggml-org_Qwen3.5-0.8B-GGUF_Qwen3.5-0.8B-Q4_0.gguf",
+    "model_type": "qwen35 0.8B Q4_0",
+    "model_size": 552074496,
+    "model_n_params": 752393024,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 4,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": 0,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "none",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 0,
+    "n_gen": 256,
+    "n_depth": 1024,
+    "test_time": "2026-12-24T12:59:24Z",
+    "avg_ns": 3315029374,
+    "stddev_ns": 2151445,
+    "avg_ts": 77.224068,
+    "stddev_ts": 0.050118,
+    "samples_ns": [ 3313508072, 3316550676 ],
+    "samples_ts": [ 77.2595, 77.1886 ]
+  }
+]
+EXIT_CODE=0

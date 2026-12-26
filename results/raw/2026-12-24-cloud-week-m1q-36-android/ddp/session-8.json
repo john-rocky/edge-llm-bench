@@ -1,0 +1,1013 @@
+{
+  "name": "projects/<project>/locations/global/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a",
+  "sessionConfig": {
+    "displayName": "elb-2026-12-24-cloud-week-m1q-36-android-s8",
+    "jobConfigs": [
+      {
+        "displayName": "j08-lfm3-1-7b-own",
+        "action": {
+          "androidNativeBinary": {
+            "androidNativeBinary": {
+              "gcsInputFile": {
+                "path": "gs://<bucket>/automation/inputs/edge-llm-bench/wrapper/88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a/ddp_cell.sh"
+              }
+            },
+            "executionTimeout": "2220s",
+            "args": [
+              "--turns=/data/local/tmp/llmbench/turns.sh",
+              "--mask=none",
+              "--dir=/data/local/tmp/llmbench",
+              "--output_dir=/data/local/tmp/llmbench/ddp-out",
+              "--thermal_wait=600",
+              "--cpucap_wait=0",
+              "--budget=2100",
+              "--cell=lfm3-1.7b-own",
+              "--model_links=1",
+              "--wait_total=120",
+              "--clock_wait=120",
+              "--clock_total=315",
+              "--clock_rows=a,b",
+              "--clock_held=0:3187200,6:3398400"
+            ]
+          }
+        },
+        "allocationConfig": {
+          "deviceConfigs": [
+            {
+              "requirement": {
+                "deviceId": "m1q-36"
+              },
+              "actions": [
+                {
+                  "androidPushFiles": {
+                    "fileConfigs": [
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/packs/cfe2b03db0e6302b3762627b65acafd6e9987c6eee6647893d2377b816a92247/litert-lm-v0.21.0.tar"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/packs/litert-lm-v0.21.0.tar"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/packs/58a8d3b8c0512af3ab484f8bf742668d8d173fc5c80f38b8f7c24525c24898de/litert-lm-v0.21.0-pregpu.tar"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/packs/litert-lm-v0.21.0-pregpu.tar"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/packs/9628daa586983f7bfa5a56a888049729d33b8ed2365ec009d6efed600d37893f/llama.cpp-b13368-snapdragon.tar"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/packs/llama.cpp-b13368-snapdragon.tar"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/models/309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3/LFM3-1.7B_mixed_int4_ekv2048.litertlm"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_ekv2048.litertlm"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/models/403eece15abd461b20d4b6a951a4bad2c00f90d625481df19c6af4b22161c765/LFM3-1.7B-Q4_0.gguf"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/models/bartowski_LFM3-1.7B-GGUF_LFM3-1.7B-Q4_0.gguf"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/models/e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64/LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/models/b78c1171786072fe6a820df196392b7823822ab6206bb8df4113051642ecf7a0/LFM3-1.7B_int4_gpu_ekv2048.litertlm"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_int4_gpu_ekv2048.litertlm"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://<bucket>/automation/inputs/edge-llm-bench/turns/e3b22fac7544f1e3d66f2b169909920987cc127ba59fb60e7fbad86a91ad472a/turns.sh"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/turns.sh"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "androidPullFiles": {
+                    "paths": [
+                      "/data/local/tmp/llmbench/ddp-out"
+                    ]
+                  }
+                },
+                {
+                  "androidLogcat": {}
+                }
+              ]
+            }
+          ]
+        },
+        "labels": {
+          "harness": "edge-llm-bench",
+          "campaign": "2026-12-24-cloud-week-m1q-36-android",
+          "cell": "lfm3-1-7b-own",
+          "runtime": "several",
+          "model": "several",
+          "task": "native-benchmark-1024x256",
+          "backend": "several",
+          "devicekey": "s26",
+          "deviceid": "m1q-36",
+          "engine": "several",
+          "turns": "lfm3-1-7b-own"
+        }
+      }
+    ],
+    "outputDirectoryConfig": {
+      "gcsOutputDirectory": {
+        "path": "gs://<bucket>/automation/sessions"
+      }
+    }
+  },
+  "sessionReport": {
+    "id": "6ed0b5f7-077b-415b-bd2f-de9f6c29f9b1",
+    "jobReports": [
+      {
+        "id": "c42b4f61-1dff-4c96-8073-208e89c82880",
+        "displayName": "j08-lfm3-1-7b-own",
+        "executionReports": [
+          {
+            "id": "d121d10d-e930-3fcf-8470-6e898ac79bea",
+            "displayName": "execution-000",
+            "startTime": "2026-12-24T13:04:47.392Z",
+            "endTime": "2026-12-24T13:26:16.011Z",
+            "status": {
+              "statusType": "DONE"
+            },
+            "result": {
+              "resultType": "PASSED"
+            },
+            "outputFiles": [
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run1.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run3.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run3_p1.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run1_p1.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run2.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run3.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run3.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run2.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run1_p1.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run2_p1.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run3_p1.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run3.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run1_p2.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run4.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run2.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run1_p2.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run1_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run1_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run2_p2.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run3_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run1_p2.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run1.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run1_p2_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run2.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run1_p1.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run4.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run1.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run4.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run1.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run2_p2.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run2_p1_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run1.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run3_p2.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run1.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run2_p1_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run3.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run1_p1.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run3_p1.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run1.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run2_p2_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run2_p2.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run4.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run3_p1.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run3_p1.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run3.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run1_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run2_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run1.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run3_p2.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run3_p1.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run2_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run1.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run2.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run3.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run2.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run1_p2.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run3_p2.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run1.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run3.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run2.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run2_p1.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run3_p1_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run2.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run1_p1.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run3_p2_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run1_p1.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run3.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run2_p1.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run3.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run4_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run3_p2.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run3_p2_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run4_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run4.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run2.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run1.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run4.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run1_p1.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run2.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run3_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run2_p1.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run3_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run2_p1.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run3_p1.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run2_p2_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run4.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run1_p2.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run2.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run1_p1_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run2_p1.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run1.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run1.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run1_p2.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run4.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run2.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run3_p2.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run2.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run2.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run2_p2.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run3.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run3_p2.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run3_p2.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run3_p1_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run3.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run2_p2.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run3_p1.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run2_p1.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run2.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run3.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run4.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run2_p1.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run2_p1.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run1_p1_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run1_p2.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/wrapper.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run1.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run4.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run1.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run3_p2.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run2.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run2_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run1_p2.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run1_p2_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run3.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run3_p2.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run2.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run3.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run3.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run1.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run2_p1.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/provenance.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run1_p1.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run4.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run1.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run1_p1.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run1_p2.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run2_p2.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/d/run4.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run3.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run1_p1.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run3_p1.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run2_p2.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run4_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run4.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run3_p1.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run4.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run1.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/turns.sh"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run3_p2.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run1_p2.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run1.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run2_p2.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run3.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run4.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run2_p2.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/c/run3.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run2.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/e/run2_p2.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://<bucket>/automation/sessions/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run2.err"
+                }
+              }
+            ],
+            "billingReport": {
+              "physicalDeviceDuration": "1274s",
+              "virtualDeviceDuration": "0s"
+            }
+          }
+        ],
+        "startTime": "2026-12-24T13:04:11.348Z",
+        "endTime": "2026-12-24T13:26:24.992Z",
+        "status": {
+          "statusType": "DONE"
+        },
+        "result": {
+          "resultType": "PASSED"
+        },
+        "labels": {
+          "devicekey": "s26",
+          "deviceid": "m1q-36",
+          "model": "several",
+          "campaign": "2026-12-24-cloud-week-m1q-36-android",
+          "harness": "edge-llm-bench",
+          "cell": "lfm3-1-7b-own",
+          "task": "native-benchmark-1024x256",
+          "runtime": "several",
+          "backend": "several",
+          "engine": "several",
+          "turns": "lfm3-1-7b-own"
+        },
+        "billingReport": {
+          "physicalDeviceDuration": "1274s",
+          "virtualDeviceDuration": "0s"
+        }
+      }
+    ],
+    "startTime": "2026-12-24T13:04:11.268Z",
+    "endTime": "2026-12-24T13:26:27.632Z",
+    "status": {
+      "statusType": "DONE"
+    },
+    "result": {
+      "resultType": "PASSED"
+    },
+    "billingReport": {
+      "physicalDeviceDuration": "1274s",
+      "virtualDeviceDuration": "0s"
+    }
+  },
+  "createTime": "2026-12-24T13:04:09.089249558Z"
+}

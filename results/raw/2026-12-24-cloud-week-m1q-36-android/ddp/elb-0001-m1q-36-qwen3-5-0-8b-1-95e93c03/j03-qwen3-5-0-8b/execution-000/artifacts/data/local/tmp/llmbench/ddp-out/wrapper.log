@@ -1,0 +1,132 @@
+1798114429 ddp_cell.sh start cell=qwen3.5-0.8b runs=1 cooldown=0 mask=none timeout=1800 budget=5100
+1798114429 unpacked litert-lm-v0.21.0-pregpu.tar
+1798114429 unpacked litert-lm-v0.21.0.tar
+1798114429 unpacked llama.cpp-b13368-snapdragon.tar
+1798114431 provenance written
+1798114431 run 1 a start
+1798114451 run 1 a end exit=0
+1798114481 run 1 c start
+1798114494 run 1 c end exit=0
+1798114524 run 1 b p1 (prefill) start
+1798114530 run 1 b p1 (prefill) end exit=0
+1798114530 run 1 b p2 (decode) start
+1798114541 run 1 b p2 (decode) end exit=0
+1798114571 run 2 c start
+1798114582 run 2 c end exit=0
+1798114613 run 2 a start
+1798114632 run 2 a end exit=0
+1798114663 run 1 d p1 (prefill) start
+1798114689 run 1 d p1 (prefill) end exit=0
+1798114689 run 1 d p2 (decode) start
+1798114706 run 1 d p2 (decode) end exit=0
+1798114736 run 3 a start
+1798114755 run 3 a end exit=0
+1798114785 run 2 d p1 (prefill) start
+1798114791 run 2 d p1 (prefill) end exit=0
+1798114792 run 2 d p2 (decode) start
+1798114808 run 2 d p2 (decode) end exit=0
+1798114839 run 2 b p1 (prefill) start
+1798114844 run 2 b p1 (prefill) end exit=0
+1798114844 run 2 b p2 (decode) start
+1798114856 run 2 b p2 (decode) end exit=0
+1798114886 run 3 c start
+1798114898 run 3 c end exit=0
+1798114928 run 3 b p1 (prefill) start
+1798114933 run 3 b p1 (prefill) end exit=0
+1798114934 run 3 b p2 (decode) start
+1798114945 run 3 b p2 (decode) end exit=0
+1798114975 run 4 c start
+1798114986 run 4 c end exit=0
+1798115016 run 4 a start
+1798115037 run 4 a end exit=0
+1798115067 run 3 d p1 (prefill) start
+1798115073 run 3 d p1 (prefill) end exit=0
+1798115074 run 3 d p2 (decode) start
+1798115090 run 3 d p2 (decode) end exit=0
+1798115121 run 1 e start
+1798115262 run 1 e end exit=0
+1798115292 run 1 h start
+1798115312 run 1 h end exit=0
+1798115343 run 1 g start
+1798115355 run 1 g end exit=0
+1798115385 run 1 f start
+1798115521 run 1 f end exit=0
+1798115552 run 2 g start
+1798115564 run 2 g end exit=0
+1798115594 run 2 e start
+1798115736 run 2 e end exit=0
+1798115767 run 2 h start
+1798115786 run 2 h end exit=0
+1798115817 run 3 e start
+1798115958 run 3 e end exit=0
+1798115988 run 3 h start
+1798116008 run 3 h end exit=0
+1798116039 run 2 f start
+1798116174 run 2 f end exit=0
+1798116204 run 3 g start
+1798116217 run 3 g end exit=0
+1798116247 run 3 f start
+1798116383 run 3 f end exit=0
+1798116413 run 4 g start
+1798116425 run 4 g end exit=0
+1798116455 run 4 e start
+1798116596 run 4 e end exit=0
+1798116626 run 4 h start
+1798116646 run 4 h end exit=0
+1798116676 run 1 i start
+1798116686 run 1 i end exit=0
+1798116691 run 1 k start
+1798116698 run 1 k end exit=0
+1798116703 run 1 j p1 (prefill) start
+1798116704 run 1 j p1 (prefill) end exit=0
+1798116704 run 1 j p2 (decode) start
+1798116709 run 1 j p2 (decode) end exit=0
+1798116715 run 2 k start
+1798116721 run 2 k end exit=0
+1798116726 run 2 i start
+1798116736 run 2 i end exit=0
+1798116741 run 1 l p1 (prefill) start
+1798116745 run 1 l p1 (prefill) end exit=0
+1798116745 run 1 l p2 (decode) start
+1798116755 run 1 l p2 (decode) end exit=0
+1798116760 run 3 i start
+1798116770 run 3 i end exit=0
+1798116775 run 2 l p1 (prefill) start
+1798116780 run 2 l p1 (prefill) end exit=0
+1798116780 run 2 l p2 (decode) start
+1798116789 run 2 l p2 (decode) end exit=0
+1798116795 run 2 j p1 (prefill) start
+1798116796 run 2 j p1 (prefill) end exit=0
+1798116796 run 2 j p2 (decode) start
+1798116801 run 2 j p2 (decode) end exit=0
+1798116806 run 3 k start
+1798116812 run 3 k end exit=0
+1798116818 run 3 j p1 (prefill) start
+1798116819 run 3 j p1 (prefill) end exit=0
+1798116819 run 3 j p2 (decode) start
+1798116824 run 3 j p2 (decode) end exit=0
+1798116829 run 4 k start
+1798116835 run 4 k end exit=0
+1798116841 run 4 i start
+1798116850 run 4 i end exit=0
+1798116855 run 3 l p1 (prefill) start
+1798116859 run 3 l p1 (prefill) end exit=0
+1798116859 run 3 l p2 (decode) start
+1798116868 run 3 l p2 (decode) end exit=0
+1798116868 all runs finished
+total 60
+drwxrwxrwx 2 shell shell 3452 2026-12-24 04:23 a
+drwxrwxrwx 2 shell shell 3452 2026-12-24 04:22 b
+drwxrwxrwx 2 shell shell 3452 2026-12-24 04:23 c
+drwxrwxrwx 2 shell shell 3452 2026-12-24 04:24 d
+drwxrwxrwx 2 shell shell 3452 2026-12-24 04:49 e
+drwxrwxrwx 2 shell shell 3452 2026-12-24 04:46 f
+drwxrwxrwx 2 shell shell 3452 2026-12-24 04:47 g
+drwxrwxrwx 2 shell shell 3452 2026-12-24 04:50 h
+drwxrwxrwx 2 shell shell 3452 2026-12-24 04:54 i
+drwxrwxrwx 2 shell shell 3452 2026-12-24 04:53 j
+drwxrwxrwx 2 shell shell 3452 2026-12-24 04:53 k
+drwxrwxrwx 2 shell shell 3452 2026-12-24 04:54 l
+-rw-rw-rw- 1 shell shell 5741 2026-12-24 04:13 provenance.txt
+-rwxrwxrwx 1 shell shell 9687 2026-12-24 04:13 turns.sh
+-rw-rw-rw- 1 shell shell 3927 2026-12-24 04:54 wrapper.log

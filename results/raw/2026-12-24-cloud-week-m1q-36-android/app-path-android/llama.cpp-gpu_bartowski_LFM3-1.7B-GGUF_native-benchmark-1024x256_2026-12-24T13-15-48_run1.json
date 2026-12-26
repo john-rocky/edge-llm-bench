@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "id": "8ba6780a-ff55-5087-bd24-cbdbea8e0ed6",
+  "runtime": "llama.cpp-gpu",
+  "engineVersion": "b13368-snapdragon",
+  "engineArtifact": "787d33794d04c602aaeeb2d13c2707fd2610012712b73d892a04cf34c49d8fa9",
+  "model": {
+    "id": "bartowski/LFM3-1.7B-GGUF",
+    "quantization": "Q4_0",
+    "file": "bartowski_LFM3-1.7B-GGUF_LFM3-1.7B-Q4_0.gguf",
+    "sha256": "403eece15abd461b20d4b6a951a4bad2c00f90d625481df19c6af4b22161c765",
+    "bytes": 1057971776
+  },
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-24T13:15:48Z",
+  "device": {
+    "modelIdentifier": "SM-S942U1",
+    "systemName": "Android",
+    "systemVersion": "16",
+    "securityPatch": "2026-01-01",
+    "soc": "SM8850",
+    "product": "m1q",
+    "batteryLevel": 1.0,
+    "batteryState": "charging",
+    "serialSha256": "97d50de217f10b12fba2151d36ccdfa41f340a356cbdccb955f2d683d35d830b",
+    "ddp": {
+      "deviceId": "m1q-36",
+      "buildFingerprint": "samsung/m1quew/m1q:16/BP4A.251205.006/S942U1UEU1AZAD_OYM1AZAD:user/release-keys",
+      "serialSha256": "97d50de217f10b12fba2151d36ccdfa41f340a356cbdccb955f2d683d35d830b"
+    }
+  },
+  "conditions": {
+    "sampler": "n/a (llama-bench)",
+    "cpuAffinity": "none",
+    "cpuSetupForm": 1,
+    "cpusAllowedList": "0-7",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 2745.6,
+        "start": 3187.2,
+        "hw": 3628.8,
+        "cpus": "0-5"
+      },
+      "policy6": {
+        "min": 2668.8,
+        "start": 3398.4,
+        "hw": 4742.4,
+        "cpus": "6-7"
+      }
+    },
+    "contextTokens": 1024,
+    "thermalRawStatus": 1,
+    "thermalRawStatusFinal": 1,
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "15",
+    "elapsedSeconds": 54.1,
+    "exitCode": 0,
+    "engineBuild": "b13368-snapdragon",
+    "ggmlDevice": "GPUOpenCL",
+    "nGpuLayers": 99,
+    "threads": 4,
+    "hexagonOpPoll": "engine default",
+    "flashAttn": "auto (llama-bench default)",
+    "ubatch": "512 (llama-bench default)",
+    "engineCommand": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib GGML_OPENCL_KERNEL_CACHE_DIR=/data/local/tmp/llmbench/engines/b13368-snapdragon/clcache /data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/bartowski_LFM3-1.7B-GGUF_LFM3-1.7B-Q4_0.gguf -t 4 -p 1024 -n 0 -r 1 -o json -ngl 99 --device GPUOpenCL ; LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib GGML_OPENCL_KERNEL_CACHE_DIR=/data/local/tmp/llmbench/engines/b13368-snapdragon/clcache /data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/bartowski_LFM3-1.7B-GGUF_LFM3-1.7B-Q4_0.gguf -t 4 -p 0 -n 256 -d 1024 -r 2 -o json -ngl 99 --device GPUOpenCL",
+    "backendRegistered": [
+      "llama-bench json: {\"devices\": \"GPUOpenCL\", \"backends\": \"OpenCL,HTP\", \"gpu_info\": \"QUALCOMM Adreno(TM) 840, Hexagon\", \"n_gpu_layers\": 99, \"flash_attn\": -1, \"n_ubatch\": 512}"
+    ],
+    "engineParts": [
+      "CPU /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-cpu.so"
+    ],
+    "launches": [
+      {
+        "phase": "prefill",
+        "engineCommand": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib GGML_OPENCL_KERNEL_CACHE_DIR=/data/local/tmp/llmbench/engines/b13368-snapdragon/clcache /data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/bartowski_LFM3-1.7B-GGUF_LFM3-1.7B-Q4_0.gguf -t 4 -p 1024 -n 0 -r 1 -o json -ngl 99 --device GPUOpenCL",
+        "startedAt": "2026-12-24T13:15:48Z",
+        "elapsedSeconds": 29.3,
+        "exitCode": 0,
+        "thermalRawStatus": 1,
+        "initialThermalState": "light",
+        "screen": "on-usb",
+        "screenSource": "measured",
+        "stayOnWhilePluggedIn": "15",
+        "batteryLevel": 1.0,
+        "cpuCappedAtStart": true,
+        "cpusAllowedList": "0-7",
+        "cpuMaxFreqMHz": {
+          "policy0": {
+            "min": 3187.2,
+            "start": 3187.2,
+            "hw": 3628.8,
+            "cpus": "0-5"
+          },
+          "policy6": {
+            "min": 3129.6,
+            "start": 3398.4,
+            "hw": 4742.4,
+            "cpus": "6-7"
+          }
+        },
+        "cpuCapped": [
+          "policy0 min 3187.2/3628.8 MHz (cpus 0-5)",
+          "policy6 min 3129.6/4742.4 MHz (cpus 6-7)"
+        ],
+        "llamaBenchTests": [
+          {
+            "n_prompt": 1024,
+            "n_gen": 0,
+            "n_depth": 0,
+            "avg_ts": 540.944861,
+            "stddev_ts": 0.0,
+            "samples_ts": [
+              540.945
+            ]
+          }
+        ]
+      },
+      {
+        "phase": "decode",
+        "engineCommand": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib GGML_OPENCL_KERNEL_CACHE_DIR=/data/local/tmp/llmbench/engines/b13368-snapdragon/clcache /data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/bartowski_LFM3-1.7B-GGUF_LFM3-1.7B-Q4_0.gguf -t 4 -p 0 -n 256 -d 1024 -r 2 -o json -ngl 99 --device GPUOpenCL",
+        "cooldownBeforeSeconds": 0.1,
+        "startedAt": "2026-12-24T13:16:17Z",
+        "elapsedSeconds": 24.7,
+        "exitCode": 0,
+        "thermalRawStatus": 1,
+        "initialThermalState": "light",
+        "screen": "on-usb",
+        "screenSource": "measured",
+        "stayOnWhilePluggedIn": "15",
+        "batteryLevel": 1.0,
+        "cpuCappedAtStart": true,
+        "cpusAllowedList": "0-7",
+        "cpuMaxFreqMHz": {
+          "policy0": {
+            "min": 2745.6,
+            "start": 3187.2,
+            "hw": 3628.8,
+            "cpus": "0-5"
+          },
+          "policy6": {
+            "min": 2668.8,
+            "start": 3129.6,
+            "hw": 4742.4,
+            "cpus": "6-7"
+          }
+        },
+        "cpuCapped": [
+          "policy0 min 2745.6/3628.8 MHz (cpus 0-5)",
+          "policy6 min 2668.8/4742.4 MHz (cpus 6-7)"
+        ],
+        "llamaBenchTests": [
+          {
+            "n_prompt": 0,
+            "n_gen": 256,
+            "n_depth": 1024,
+            "avg_ts": 31.636205,
+            "stddev_ts": 0.47255,
+            "samples_ts": [
+              31.9703,
+              31.3021
+            ]
+          }
+        ]
+      }
+    ],
+    "gpuMemory": {
+      "absent": "switched off (BENCH_GPU_MEMORY=1 reads it)"
+    },
+    "roundIndex": null,
+    "launchIndex": null,
+    "launchID": "9a80e3f1-8e2a-568c-a5ad-b31f9d089201",
+    "elapsedScope": "both-launches-and-the-cooldown-between",
+    "stateAndMemoryScope": "both-launches",
+    "batteryTemperatureInitialC": 37.1,
+    "batteryTemperatureFinalC": 38.9,
+    "batteryLevelFinal": 1.0,
+    "thermalGateTimedOut": true,
+    "thermalGateTimeoutNonNominal": true,
+    "initialThermalNonNominal": true,
+    "outputTokenBudget": null,
+    "invalidDecodeCount": 0,
+    "protocolFlags": [
+      "cpu-capped",
+      "cpu-capped-at-start"
+    ],
+    "ddp": {
+      "sessionId": "elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a",
+      "jobId": "c42b4f61-1dff-4c96-8073-208e89c82880",
+      "executionId": "d121d10d-e930-3fcf-8470-6e898ac79bea",
+      "deviceId": "m1q-36",
+      "deviceKey": "s26",
+      "buildFingerprint": "samsung/m1quew/m1q:16/BP4A.251205.006/S942U1UEU1AZAD_OYM1AZAD:user/release-keys",
+      "serialSha256": "97d50de217f10b12fba2151d36ccdfa41f340a356cbdccb955f2d683d35d830b",
+      "product": "m1q",
+      "jobStartTime": "2026-12-24T13:04:11.348Z",
+      "jobEndTime": "2026-12-24T13:26:24.992Z",
+      "executionStartTime": "2026-12-24T13:04:47.392Z",
+      "executionEndTime": "2026-12-24T13:26:16.011Z",
+      "executionTimeout": "2220s",
+      "resultType": "PASSED",
+      "runIndex": 1,
+      "turns": "lfm3-1.7b-own",
+      "turnsRow": "e",
+      "turnsLeg": "8",
+      "restBeforeSeconds": 30,
+      "afterRow": "a"
+    },
+    "iterationIndex": 1,
+    "regime": "cold-process"
+  },
+  "metrics": {
+    "promptTokensPerSecond": 540.944861,
+    "promptTokenCount": 1024,
+    "decodeTokensPerSecond": 31.3021,
+    "generatedTokenCount": 256,
+    "coldRun": false,
+    "harnessStamp": "2026-08-android-cli-v1+ddp-route-c+llama-bench-d1024",
+    "initialThermalState": "light",
+    "finalThermalState": "light",
+    "memoryMedianResidentMB": 397.01953125,
+    "memoryPeakResidentMB": 597.73828125
+  },
+  "provenance": {
+    "rawLog": "llama.cpp-gpu_bartowski_LFM3-1.7B-GGUF_native-benchmark-1024x256_2026-12-24T13-15-48_run1.log",
+    "harness": "android/ddp/run_ddp.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024; the host process only: the device's buffers (HTP0 / OpenCL: weights, KV cache, compute) are not in VmRSS / VmHWM",
+    "modelShaSource": "device",
+    "ddpSessionDir": "ddp/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000",
+    "wrapper": "android/ddp/ddp_cell.sh",
+    "wrapperSha256": "88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a"
+  }
+}

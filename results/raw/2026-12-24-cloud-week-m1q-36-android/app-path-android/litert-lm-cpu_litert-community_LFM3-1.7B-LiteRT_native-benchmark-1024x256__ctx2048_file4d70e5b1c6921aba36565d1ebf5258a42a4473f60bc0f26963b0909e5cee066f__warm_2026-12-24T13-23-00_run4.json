@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "id": "6da569c5-2ce1-5f75-b8eb-01fc92a021b7",
+  "runtime": "litert-lm-cpu",
+  "engineVersion": "v0.21.0",
+  "engineArtifact": "310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d",
+  "model": {
+    "id": "litert-community/LFM3-1.7B-LiteRT",
+    "quantization": "mixed: MLP gate/up INT4 block-32, other fully connected and embedding weights INT8 per channel",
+    "file": "litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_ekv2048.litertlm",
+    "sha256": "309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3",
+    "bytes": 1441677312
+  },
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-24T13:23:00Z",
+  "device": {
+    "modelIdentifier": "SM-S942U1",
+    "systemName": "Android",
+    "systemVersion": "16",
+    "securityPatch": "2026-01-01",
+    "soc": "SM8850",
+    "product": "m1q",
+    "batteryLevel": 0.99,
+    "batteryState": "charging",
+    "serialSha256": "97d50de217f10b12fba2151d36ccdfa41f340a356cbdccb955f2d683d35d830b",
+    "ddp": {
+      "deviceId": "m1q-36",
+      "buildFingerprint": "samsung/m1quew/m1q:16/BP4A.251205.006/S942U1UEU1AZAD_OYM1AZAD:user/release-keys",
+      "serialSha256": "97d50de217f10b12fba2151d36ccdfa41f340a356cbdccb955f2d683d35d830b"
+    }
+  },
+  "conditions": {
+    "sampler": "engine-default",
+    "cpuAffinity": "none",
+    "cpuSetupForm": 1,
+    "engineCommand": "./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_ekv2048.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2 --speculative_decoding=off",
+    "cpusAllowedList": "0-7",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 1785.6,
+        "start": 3187.2,
+        "hw": 3628.8,
+        "cpus": "0-5"
+      },
+      "policy6": {
+        "min": 1747.2,
+        "start": 3398.4,
+        "hw": 4742.4,
+        "cpus": "6-7"
+      }
+    },
+    "contextTokens": 2048,
+    "thermalRawStatus": 1,
+    "thermalRawStatusFinal": 1,
+    "speculativeDecoding": false,
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "15",
+    "elapsedSeconds": 25.6,
+    "exitCode": 0,
+    "engineCache": {
+      "xnnpackWeightCache": "loaded",
+      "gpuCache": "absent"
+    },
+    "ynnpackMode": "auto",
+    "ynnpackLines": {
+      "ops": 0,
+      "partitions": 0
+    },
+    "cpuKernels": "xnnpack",
+    "ynnpackRequested": "default",
+    "regime": "warm",
+    "warmupIteration": {
+      "promptTokensPerSecond": 290.84,
+      "decodeTokensPerSecond": 34.94,
+      "promptTokenCount": 1024,
+      "generatedTokenCount": 256,
+      "firstTokenLatencyMS": 3550.0,
+      "firstStepMS": 203.607
+    },
+    "nativeBenchmark": {
+      "iterationsRequested": 2,
+      "iterationsParsed": 2,
+      "measuredIteration": 2,
+      "requestedPrefillTokens": 1024,
+      "requestedDecodeTokens": 256,
+      "prefillTurns": 1,
+      "loggedPrefillTokens": [
+        1024
+      ],
+      "decodeTurns": 1,
+      "loggedDecodeTokens": [
+        256
+      ],
+      "countsMatch": true
+    },
+    "roundIndex": null,
+    "launchIndex": null,
+    "launchID": "6f465e07-c6bf-5528-8b3e-31e245424786",
+    "elapsedScope": "whole-launch",
+    "stateAndMemoryScope": "whole-launch",
+    "batteryTemperatureInitialC": 39.0,
+    "batteryTemperatureFinalC": 39.4,
+    "batteryLevelFinal": 0.99,
+    "thermalGateTimedOut": true,
+    "thermalGateTimeoutNonNominal": true,
+    "initialThermalNonNominal": true,
+    "outputTokenBudget": null,
+    "invalidDecodeCount": 0,
+    "protocolFlags": [
+      "cpu-capped",
+      "cpu-capped-at-start"
+    ],
+    "ddp": {
+      "sessionId": "elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a",
+      "jobId": "c42b4f61-1dff-4c96-8073-208e89c82880",
+      "executionId": "d121d10d-e930-3fcf-8470-6e898ac79bea",
+      "deviceId": "m1q-36",
+      "deviceKey": "s26",
+      "buildFingerprint": "samsung/m1quew/m1q:16/BP4A.251205.006/S942U1UEU1AZAD_OYM1AZAD:user/release-keys",
+      "serialSha256": "97d50de217f10b12fba2151d36ccdfa41f340a356cbdccb955f2d683d35d830b",
+      "product": "m1q",
+      "jobStartTime": "2026-12-24T13:04:11.348Z",
+      "jobEndTime": "2026-12-24T13:26:24.992Z",
+      "executionStartTime": "2026-12-24T13:04:47.392Z",
+      "executionEndTime": "2026-12-24T13:26:16.011Z",
+      "executionTimeout": "2220s",
+      "resultType": "PASSED",
+      "runIndex": 4,
+      "turns": "lfm3-1.7b-own",
+      "turnsRow": "a",
+      "turnsLeg": "15",
+      "restBeforeSeconds": 30,
+      "afterRow": "d",
+      "clockWaitSeconds": 0,
+      "clockBack": true
+    },
+    "iterationIndex": 1
+  },
+  "metrics": {
+    "firstTokenLatencyMS": 3390.0,
+    "promptTokensPerSecond": 305.46,
+    "decodeTokensPerSecond": 28.89,
+    "promptTokenCount": 1024,
+    "generatedTokenCount": 256,
+    "firstStepMS": 31.971,
+    "coldRun": false,
+    "harnessStamp": "2026-08-android-cli-v1+ddp-route-c",
+    "initialThermalState": "light",
+    "finalThermalState": "light",
+    "memoryMedianResidentMB": 2214.49609375,
+    "memoryPeakResidentMB": 2214.62109375,
+    "firstEver": false
+  },
+  "provenance": {
+    "rawLog": "litert-lm-cpu_litert-community_LFM3-1.7B-LiteRT_native-benchmark-1024x256__ctx2048_file4d70e5b1c6921aba36565d1ebf5258a42a4473f60bc0f26963b0909e5cee066f__warm_2026-12-24T13-23-00_run4.log",
+    "harness": "android/ddp/run_ddp.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024",
+    "modelShaSource": "device",
+    "ddpSessionDir": "ddp/elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a/j08-lfm3-1-7b-own/execution-000",
+    "wrapper": "android/ddp/ddp_cell.sh",
+    "wrapperSha256": "88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a"
+  }
+}

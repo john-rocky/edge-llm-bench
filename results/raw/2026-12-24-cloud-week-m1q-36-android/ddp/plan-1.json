@@ -1,0 +1,1222 @@
+{
+  "index": 1,
+  "displayName": "elb-2026-12-24-cloud-week-m1q-36-android-s1",
+  "jobs": [
+    {
+      "index": 1,
+      "displayName": "j01-gemma-4-e2b",
+      "cell": {
+        "runtime": "litert-lm",
+        "model_id": "litert-community/gemma-4-E2B-it-litert-lm",
+        "task": "native-benchmark-1024x256",
+        "opts": {
+          "backend": "cpu",
+          "regime": "warm",
+          "file": "gemma-4-E2B-it.litertlm",
+          "runs": "4",
+          "cooldown": "30",
+          "context-tokens": "2048",
+          "turns": "gemma-4-e2b"
+        },
+        "row": "android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm file=gemma-4-E2B-it.litertlm runs=4 cooldown=30 context-tokens=2048 turns=gemma-4-e2b"
+      },
+      "cellId": "litert-lm-cpu litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 regime=warm context-tokens=2048 file=gemma-4-E2B-it.litertlm",
+      "stem": "litert-lm-cpu_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256__warm",
+      "arm": "litert-lm-cpu",
+      "runtime": "litert-lm",
+      "backend": "cpu",
+      "engineBuild": null,
+      "recipe": null,
+      "modelId": "litert-community/gemma-4-E2B-it-litert-lm",
+      "file": "gemma-4-E2B-it.litertlm",
+      "task": "native-benchmark-1024x256",
+      "contextTokens": 2048,
+      "ctxNote": 2048,
+      "budget": null,
+      "maxTokens": null,
+      "promptVersion": null,
+      "paired": false,
+      "regime": "warm",
+      "twoLaunch": false,
+      "byFile": true,
+      "expectSeconds": [
+        41.7
+      ],
+      "binname": "litert_lm_advanced_main",
+      "sampler": "engine-default",
+      "command": "./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2 --speculative_decoding=off",
+      "env": "LD_LIBRARY_PATH=.",
+      "mask": "",
+      "runs": 4,
+      "cooldown": 30,
+      "perRunTimeout": 180,
+      "cpucapWait": 0,
+      "executionTimeout": 2280,
+      "deviceId": "m1q-36",
+      "deviceKey": "s26",
+      "engineTag": "v0.21.0",
+      "args": [
+        "--turns=/data/local/tmp/llmbench/turns.sh",
+        "--mask=none",
+        "--dir=/data/local/tmp/llmbench",
+        "--output_dir=/data/local/tmp/llmbench/ddp-out",
+        "--thermal_wait=600",
+        "--cpucap_wait=0",
+        "--budget=2160",
+        "--cell=gemma-4-e2b",
+        "--model_links=1",
+        "--wait_total=120",
+        "--clock_wait=120",
+        "--clock_total=315",
+        "--clock_rows=a,b",
+        "--clock_held=0:3187200,6:3398400"
+      ],
+      "labels": {
+        "harness": "edge-llm-bench",
+        "campaign": "2026-12-24-cloud-week-m1q-36-android",
+        "cell": "gemma-4-e2b",
+        "runtime": "several",
+        "model": "several",
+        "task": "native-benchmark-1024x256",
+        "backend": "several",
+        "devicekey": "s26",
+        "deviceid": "m1q-36",
+        "engine": "several",
+        "turns": "gemma-4-e2b"
+      },
+      "push": [
+        {
+          "kind": "pack",
+          "name": "litert-lm-v0.21.0.tar",
+          "files": [
+            {
+              "kind": "engine",
+              "name": "libwebgpu_dawn.so",
+              "bytes": 19809720,
+              "sha256": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9",
+              "device": "/data/local/tmp/llmbench/libwebgpu_dawn.so",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+            },
+            {
+              "kind": "engine",
+              "name": "litert_lm_advanced_main",
+              "bytes": 55881376,
+              "sha256": "310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d",
+              "device": "/data/local/tmp/llmbench/litert_lm_advanced_main",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d/litert_lm_advanced_main"
+            },
+            {
+              "kind": "engine",
+              "name": "litert_lm_main",
+              "bytes": 55511896,
+              "sha256": "a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434",
+              "device": "/data/local/tmp/llmbench/litert_lm_main",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434/litert_lm_main"
+            }
+          ],
+          "sha256": null,
+          "key": "cfe2b03db0e6302b3762627b65acafd6e9987c6eee6647893d2377b816a92247",
+          "bytes": 131202992,
+          "device": "/data/local/tmp/llmbench/packs/litert-lm-v0.21.0.tar",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/packs/cfe2b03db0e6302b3762627b65acafd6e9987c6eee6647893d2377b816a92247/litert-lm-v0.21.0.tar"
+        },
+        {
+          "kind": "pack",
+          "name": "litert-lm-v0.21.0-pregpu.tar",
+          "files": [
+            {
+              "kind": "engine",
+              "name": "libLiteRtClGlAccelerator.so",
+              "bytes": 4218336,
+              "sha256": "3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b",
+              "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libLiteRtClGlAccelerator.so",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b/libLiteRtClGlAccelerator.so"
+            },
+            {
+              "kind": "engine",
+              "name": "libwebgpu_dawn.so",
+              "bytes": 19809720,
+              "sha256": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9",
+              "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libwebgpu_dawn.so",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+            },
+            {
+              "kind": "engine",
+              "name": "litert_lm_advanced_main",
+              "bytes": 49381120,
+              "sha256": "bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b",
+              "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b/litert_lm_advanced_main"
+            },
+            {
+              "kind": "engine",
+              "name": "litert_lm_main",
+              "bytes": 49010896,
+              "sha256": "2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0",
+              "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_main",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0/litert_lm_main"
+            }
+          ],
+          "sha256": null,
+          "key": "58a8d3b8c0512af3ab484f8bf742668d8d173fc5c80f38b8f7c24525c24898de",
+          "bytes": 122420072,
+          "device": "/data/local/tmp/llmbench/packs/litert-lm-v0.21.0-pregpu.tar",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/packs/58a8d3b8c0512af3ab484f8bf742668d8d173fc5c80f38b8f7c24525c24898de/litert-lm-v0.21.0-pregpu.tar"
+        },
+        {
+          "kind": "pack",
+          "name": "llama.cpp-b13368-snapdragon.tar",
+          "files": [
+            {
+              "kind": "engine",
+              "name": "bin/llama-bench",
+              "bytes": 7456,
+              "sha256": "787d33794d04c602aaeeb2d13c2707fd2610012712b73d892a04cf34c49d8fa9",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/787d33794d04c602aaeeb2d13c2707fd2610012712b73d892a04cf34c49d8fa9/bin/llama-bench"
+            },
+            {
+              "kind": "engine",
+              "name": "bin/llama-cli",
+              "bytes": 7472,
+              "sha256": "2dc86fc0cb486ce4eb0e0b082f28f5c420d23badc8cae447e96db33fb8f6742d",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-cli",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/2dc86fc0cb486ce4eb0e0b082f28f5c420d23badc8cae447e96db33fb8f6742d/bin/llama-cli"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-base.so",
+              "bytes": 8407216,
+              "sha256": "f140f1598eb276d6d8fb8b2bf34aa33eed0792f632db574e40b31ffff4c396a3",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-base.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/f140f1598eb276d6d8fb8b2bf34aa33eed0792f632db574e40b31ffff4c396a3/lib/libggml-base.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-cpu.so",
+              "bytes": 5221320,
+              "sha256": "f943417322dbd56116b0ba64de693d0d6c5d723f036d02eb4d12030b89a5ed70",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-cpu.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/f943417322dbd56116b0ba64de693d0d6c5d723f036d02eb4d12030b89a5ed70/lib/libggml-cpu.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-hexagon.so",
+              "bytes": 10140112,
+              "sha256": "b8be631bc01eafaed6b15803fe275a0e89c672af338d84b09c846901419c76a2",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-hexagon.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/b8be631bc01eafaed6b15803fe275a0e89c672af338d84b09c846901419c76a2/lib/libggml-hexagon.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-htp-v73.so",
+              "bytes": 2049992,
+              "sha256": "1d459a7f4f52c03d2e87f111369864c8989f2b68cb722d2091b6ad135cdb5aaf",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v73.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/1d459a7f4f52c03d2e87f111369864c8989f2b68cb722d2091b6ad135cdb5aaf/lib/libggml-htp-v73.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-htp-v75.so",
+              "bytes": 2054440,
+              "sha256": "c0e7711b0d06ea87f0055258c273fe6d3b4020b68b882ff8e7325faa8c5a9864",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v75.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/c0e7711b0d06ea87f0055258c273fe6d3b4020b68b882ff8e7325faa8c5a9864/lib/libggml-htp-v75.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-htp-v79.so",
+              "bytes": 2050472,
+              "sha256": "db88cc5820bafe9b450168f42505ed21b81dd573725aa84a030fb36cbddf5638",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v79.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/db88cc5820bafe9b450168f42505ed21b81dd573725aa84a030fb36cbddf5638/lib/libggml-htp-v79.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-htp-v81.so",
+              "bytes": 2078856,
+              "sha256": "38a590bde9e42cbb4843257172f6c0ded56822cb557b4f00c79d36a96633fa26",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v81.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/38a590bde9e42cbb4843257172f6c0ded56822cb557b4f00c79d36a96633fa26/lib/libggml-htp-v81.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-htp-v85.so",
+              "bytes": 2078856,
+              "sha256": "a3296b684c4d3c56ac113603e01123899a6961a114d71dfdd3e1d20df6e34e0f",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v85.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/a3296b684c4d3c56ac113603e01123899a6961a114d71dfdd3e1d20df6e34e0f/lib/libggml-htp-v85.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-opencl.so",
+              "bytes": 17891976,
+              "sha256": "53fd0b44a69939a6f81d8d430f3da64784dccc0cb9253e7e581c1e45407dbc10",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-opencl.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/53fd0b44a69939a6f81d8d430f3da64784dccc0cb9253e7e581c1e45407dbc10/lib/libggml-opencl.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-rpc.so",
+              "bytes": 7317312,
+              "sha256": "1d48830af8e26bedced5f35852e91c235847cc883061a5c40502c337ddaf3349",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-rpc.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/1d48830af8e26bedced5f35852e91c235847cc883061a5c40502c337ddaf3349/lib/libggml-rpc.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml.so",
+              "bytes": 389088,
+              "sha256": "b40e4a89e1df4bc499e0bf943a5a15832013c64a57b3e32a8598abf96139daac",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/b40e4a89e1df4bc499e0bf943a5a15832013c64a57b3e32a8598abf96139daac/lib/libggml.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libllama-bench-impl.so",
+              "bytes": 3745952,
+              "sha256": "f9975cba12636fed513428ac6217f0185c5488c1c02cc503e2a8c609ccd8cae1",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama-bench-impl.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/f9975cba12636fed513428ac6217f0185c5488c1c02cc503e2a8c609ccd8cae1/lib/libllama-bench-impl.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libllama-cli-impl.so",
+              "bytes": 2534976,
+              "sha256": "c32fa96b5e63b8a311ce09ac6e7049d139d4ecf83795bb1ad9329c34b6b592f4",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama-cli-impl.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/c32fa96b5e63b8a311ce09ac6e7049d139d4ecf83795bb1ad9329c34b6b592f4/lib/libllama-cli-impl.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libllama-common.so",
+              "bytes": 75856408,
+              "sha256": "5711518fd03ae2fdcde7067cb1bdf66c1743140fe2bf87068981948dc82c68a8",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama-common.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/5711518fd03ae2fdcde7067cb1bdf66c1743140fe2bf87068981948dc82c68a8/lib/libllama-common.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libllama-server-impl.so",
+              "bytes": 62230136,
+              "sha256": "6be606c7027ff83c74bb4759aa07c9416d2952f05342239b5db8068334bc953f",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama-server-impl.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/6be606c7027ff83c74bb4759aa07c9416d2952f05342239b5db8068334bc953f/lib/libllama-server-impl.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libllama.so",
+              "bytes": 45832688,
+              "sha256": "2b26c20de9c144d70dba73506e0fed7bfa71640f4392b2aa6cf3a03810127371",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/2b26c20de9c144d70dba73506e0fed7bfa71640f4392b2aa6cf3a03810127371/lib/libllama.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libmtmd.so",
+              "bytes": 22628080,
+              "sha256": "fae76c66b2fd9665f42002684f7815c26d1e7af8c121becc68deb81634b126ed",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libmtmd.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/fae76c66b2fd9665f42002684f7815c26d1e7af8c121becc68deb81634b126ed/lib/libmtmd.so"
+            }
+          ],
+          "sha256": null,
+          "key": "9628daa586983f7bfa5a56a888049729d33b8ed2365ec009d6efed600d37893f",
+          "bytes": 272522808,
+          "device": "/data/local/tmp/llmbench/packs/llama.cpp-b13368-snapdragon.tar",
+          "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/packs/9628daa586983f7bfa5a56a888049729d33b8ed2365ec009d6efed600d37893f/llama.cpp-b13368-snapdragon.tar"
+        },
+        {
+          "kind": "model",
+          "name": "gemma-4-E2B-it.litertlm",
+          "bytes": 2481831936,
+          "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+          "device": "/data/local/tmp/llmbench/models/litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm",
+          "object": "automation/inputs/edge-llm-bench/models/3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415/gemma-4-E2B-it.litertlm",
+          "hub": {
+            "repo": "litert-community/gemma-4-E2B-it-litert-lm",
+            "file": "gemma-4-E2B-it.litertlm",
+            "revision": "c6a1202a829ddd234650c1adaebfa7215c935c8b"
+          }
+        },
+        {
+          "kind": "model",
+          "name": "gemma-4-E2B-it-Q4_0.gguf",
+          "bytes": 2841481184,
+          "sha256": "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52",
+          "device": "/data/local/tmp/llmbench/models/ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf",
+          "object": "automation/inputs/edge-llm-bench/models/8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52/gemma-4-E2B-it-Q4_0.gguf",
+          "hub": {
+            "repo": "ggml-org/gemma-4-E2B-it-GGUF",
+            "file": "gemma-4-E2B-it-Q4_0.gguf",
+            "revision": "2a8538c2e2d4687953a86c422c7c623cfd022880"
+          }
+        },
+        {
+          "kind": "turns",
+          "name": "turns.sh",
+          "text": "# One job of edge-llm-bench: its rows and the order of their launches (android/ddp/turns.py)\nARMS='a b c d'\nLEGS='1:a 2:c 2:b 2:c 2:a 3:d 3:a 3:d 3:b 4:c 4:b 4:c 4:a 5:d'\n# a = litert-lm-cpu litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 regime=warm context-tokens=2048 file=gemma-4-E2B-it.litertlm\nARM_a_ENV=LD_LIBRARY_PATH=.\nARM_a_BIN=litert_lm_advanced_main\nARM_a_ERR=''\nARM_a_LIMIT=180\nARM_a_NEED=72\nARM_a_REST=30\nARM_a_CMD='./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2 --speculative_decoding=off'\nARM_a_CMD2=''\n# b = llama.cpp ggml-org/gemma-4-E2B-it-GGUF native-benchmark-1024x256 context-tokens=2048 file=gemma-4-E2B-it-Q4_0.gguf\nARM_b_ENV='LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib'\nARM_b_BIN=llama-bench\nARM_b_ERR=''\nARM_b_LIMIT=180\nARM_b_NEED=104\nARM_b_REST=30\nARM_b_CMD='/data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf -t 4 -p 1024 -n 0 -r 1 -o json -ngl 0 --device none'\nARM_b_CMD2='/data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf -t 4 -p 0 -n 256 -d 1024 -r 2 -o json -ngl 0 --device none'\n# c = litert-lm-gpu litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 regime=warm context-tokens=2048 file=gemma-4-E2B-it.litertlm\nARM_c_ENV=LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu\nARM_c_BIN=litert_lm_advanced_main\nARM_c_ERR=''\nARM_c_LIMIT=180\nARM_c_NEED=58\nARM_c_REST=30\nARM_c_CMD='/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/models/litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2 --speculative_decoding=off'\nARM_c_CMD2=''\n# d = llama.cpp-gpu ggml-org/gemma-4-E2B-it-GGUF native-benchmark-1024x256 context-tokens=2048 file=gemma-4-E2B-it-Q4_0.gguf\nARM_d_ENV='LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib GGML_OPENCL_KERNEL_CACHE_DIR=/data/local/tmp/llmbench/engines/b13368-snapdragon/clcache'\nARM_d_BIN=llama-bench\nARM_d_ERR=''\nARM_d_LIMIT=180\nARM_d_NEED=88\nARM_d_REST=30\nARM_d_CMD='/data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf -t 4 -p 1024 -n 0 -r 1 -o json -ngl 99 --device GPUOpenCL'\nARM_d_CMD2='/data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf -t 4 -p 0 -n 256 -d 1024 -r 2 -o json -ngl 99 --device GPUOpenCL'\n",
+          "bytes": 3201,
+          "sha256": "f43acd74b9b309efd44b3a94d4172c55c729ad0776671b2b99782fbd9a98f291",
+          "device": "/data/local/tmp/llmbench/turns.sh",
+          "object": "automation/inputs/edge-llm-bench/turns/f43acd74b9b309efd44b3a94d4172c55c729ad0776671b2b99782fbd9a98f291/turns.sh"
+        }
+      ],
+      "wrapper": {
+        "kind": "wrapper",
+        "name": "ddp_cell.sh",
+        "bytes": 27810,
+        "sha256": "88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a",
+        "object": "automation/inputs/edge-llm-bench/wrapper/88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a/ddp_cell.sh"
+      },
+      "modelDevice": "/data/local/tmp/llmbench/models/litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm",
+      "promptDevice": "/data/local/tmp/llmbench/prompts/native-benchmark-1024x256.txt",
+      "estimate": {
+        "elapsedSeconds": 201.3,
+        "basis": "the phone's speeds in android/ddp/devices.json",
+        "jobSeconds": 1119,
+        "clockWaitSeconds": 315,
+        "overTimeout": false
+      },
+      "turns": "gemma-4-e2b",
+      "cells": [
+        {
+          "index": 1,
+          "displayName": "j01-gemma-4-e2b",
+          "cell": {
+            "runtime": "litert-lm",
+            "model_id": "litert-community/gemma-4-E2B-it-litert-lm",
+            "task": "native-benchmark-1024x256",
+            "opts": {
+              "backend": "cpu",
+              "regime": "warm",
+              "file": "gemma-4-E2B-it.litertlm",
+              "runs": "4",
+              "cooldown": "30",
+              "context-tokens": "2048",
+              "turns": "gemma-4-e2b"
+            },
+            "row": "android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm file=gemma-4-E2B-it.litertlm runs=4 cooldown=30 context-tokens=2048 turns=gemma-4-e2b"
+          },
+          "cellId": "litert-lm-cpu litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 regime=warm context-tokens=2048 file=gemma-4-E2B-it.litertlm",
+          "stem": "litert-lm-cpu_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256__warm",
+          "arm": "litert-lm-cpu",
+          "runtime": "litert-lm",
+          "backend": "cpu",
+          "engineBuild": null,
+          "recipe": null,
+          "modelId": "litert-community/gemma-4-E2B-it-litert-lm",
+          "file": "gemma-4-E2B-it.litertlm",
+          "task": "native-benchmark-1024x256",
+          "contextTokens": 2048,
+          "ctxNote": 2048,
+          "budget": null,
+          "maxTokens": null,
+          "promptVersion": null,
+          "paired": false,
+          "regime": "warm",
+          "twoLaunch": false,
+          "byFile": true,
+          "expectSeconds": [
+            41.7
+          ],
+          "binname": "litert_lm_advanced_main",
+          "sampler": "engine-default",
+          "command": "./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2 --speculative_decoding=off",
+          "env": "LD_LIBRARY_PATH=.",
+          "mask": "",
+          "runs": 4,
+          "cooldown": 30,
+          "perRunTimeout": 180,
+          "cpucapWait": 0,
+          "executionTimeout": 2280,
+          "deviceId": "m1q-36",
+          "deviceKey": "s26",
+          "engineTag": "v0.21.0",
+          "args": [
+            "--runs=4",
+            "--cooldown=30",
+            "--mask=none",
+            "--env=LD_LIBRARY_PATH=.",
+            "--binname=litert_lm_advanced_main",
+            "--dir=/data/local/tmp/llmbench",
+            "--output_dir=/data/local/tmp/llmbench/ddp-out",
+            "--timeout=847",
+            "--thermal_wait=600",
+            "--cpucap_wait=0",
+            "--budget=3480",
+            "--cell=litert-lm-cpu_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256__warm",
+            "--command=./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2 --speculative_decoding=off"
+          ],
+          "labels": {
+            "harness": "edge-llm-bench",
+            "campaign": "2026-12-24-cloud-week-m1q-36-android",
+            "cell": "litert-lm-cpu_litert-community_gemma-4-e2b-it-litert-lm_native-",
+            "runtime": "litert-lm-cpu",
+            "model": "litert-community--gemma-4-e2b-it-litert-lm",
+            "task": "native-benchmark-1024x256",
+            "backend": "cpu",
+            "devicekey": "s26",
+            "deviceid": "m1q-36",
+            "engine": "v0-21-0"
+          },
+          "push": [
+            {
+              "kind": "engine",
+              "name": "litert_lm_main",
+              "bytes": 55511896,
+              "sha256": "a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434",
+              "device": "/data/local/tmp/llmbench/litert_lm_main",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434/litert_lm_main"
+            },
+            {
+              "kind": "engine",
+              "name": "litert_lm_advanced_main",
+              "bytes": 55881376,
+              "sha256": "310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d",
+              "device": "/data/local/tmp/llmbench/litert_lm_advanced_main",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d/litert_lm_advanced_main"
+            },
+            {
+              "kind": "engine",
+              "name": "libwebgpu_dawn.so",
+              "bytes": 19809720,
+              "sha256": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9",
+              "device": "/data/local/tmp/llmbench/libwebgpu_dawn.so",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+            },
+            {
+              "kind": "model",
+              "name": "gemma-4-E2B-it.litertlm",
+              "bytes": 2481831936,
+              "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+              "device": "/data/local/tmp/llmbench/models/litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm",
+              "object": "automation/inputs/edge-llm-bench/models/3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415/gemma-4-E2B-it.litertlm",
+              "hub": {
+                "repo": "litert-community/gemma-4-E2B-it-litert-lm",
+                "file": "gemma-4-E2B-it.litertlm",
+                "revision": "c6a1202a829ddd234650c1adaebfa7215c935c8b"
+              }
+            }
+          ],
+          "wrapper": {
+            "kind": "wrapper",
+            "name": "ddp_cell.sh",
+            "bytes": 27810,
+            "sha256": "88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a",
+            "object": "automation/inputs/edge-llm-bench/wrapper/88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a/ddp_cell.sh"
+          },
+          "modelDevice": "/data/local/tmp/llmbench/models/litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm",
+          "promptDevice": "/data/local/tmp/llmbench/prompts/native-benchmark-1024x256.txt",
+          "estimate": {
+            "elapsedSeconds": 41.7,
+            "basis": "the phone's speeds in android/ddp/devices.json",
+            "jobSeconds": 640,
+            "overTimeout": false
+          },
+          "session": 1
+        },
+        {
+          "index": 1,
+          "displayName": "j01-gemma-4-e2b",
+          "cell": {
+            "runtime": "llama.cpp",
+            "model_id": "ggml-org/gemma-4-E2B-it-GGUF",
+            "task": "native-benchmark-1024x256",
+            "opts": {
+              "file": "gemma-4-E2B-it-Q4_0.gguf",
+              "runs": "3",
+              "cooldown": "30",
+              "context-tokens": "2048",
+              "turns": "gemma-4-e2b",
+              "engine-build": "b13368-snapdragon"
+            },
+            "row": "android llama.cpp ggml-org/gemma-4-E2B-it-GGUF native-benchmark-1024x256 file=gemma-4-E2B-it-Q4_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=gemma-4-e2b engine-build=b13368-snapdragon"
+          },
+          "cellId": "llama.cpp ggml-org/gemma-4-E2B-it-GGUF native-benchmark-1024x256 context-tokens=2048 file=gemma-4-E2B-it-Q4_0.gguf",
+          "stem": "llama.cpp_ggml-org_gemma-4-E2B-it-GGUF_native-benchmark-1024x256",
+          "arm": "llama.cpp",
+          "runtime": "llama.cpp",
+          "backend": null,
+          "engineBuild": "b13368-snapdragon",
+          "recipe": null,
+          "modelId": "ggml-org/gemma-4-E2B-it-GGUF",
+          "file": "gemma-4-E2B-it-Q4_0.gguf",
+          "task": "native-benchmark-1024x256",
+          "contextTokens": 2048,
+          "ctxNote": 1024,
+          "budget": null,
+          "maxTokens": null,
+          "promptVersion": null,
+          "paired": false,
+          "twoLaunch": true,
+          "byFile": true,
+          "expectSeconds": [
+            30.2,
+            43.4
+          ],
+          "binname": "llama-bench",
+          "sampler": "n/a (llama-bench)",
+          "command": "/data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf -t 4 -p 1024 -n 0 -r 1 -o json -ngl 0 --device none",
+          "command2": "/data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf -t 4 -p 0 -n 256 -d 1024 -r 2 -o json -ngl 0 --device none",
+          "env": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib",
+          "mask": "",
+          "runs": 3,
+          "cooldown": 30,
+          "perRunTimeout": 180,
+          "cpucapWait": 0,
+          "executionTimeout": 2280,
+          "deviceId": "m1q-36",
+          "deviceKey": "s26",
+          "engineTag": "b13368-snapdragon",
+          "args": [
+            "--runs=3",
+            "--cooldown=30",
+            "--mask=none",
+            "--env=LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib",
+            "--env=ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib",
+            "--binname=llama-bench",
+            "--dir=/data/local/tmp/llmbench",
+            "--output_dir=/data/local/tmp/llmbench/ddp-out",
+            "--timeout=555",
+            "--thermal_wait=600",
+            "--cpucap_wait=0",
+            "--budget=3480",
+            "--cell=llama.cpp_ggml-org_gemma-4-E2B-it-GGUF_native-benchmark-1024x256",
+            "--launch_cooldown=30",
+            "--command2=/data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf -t 4 -p 0 -n 256 -d 1024 -r 2 -o json -ngl 0 --device none",
+            "--command=/data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf -t 4 -p 1024 -n 0 -r 1 -o json -ngl 0 --device none"
+          ],
+          "labels": {
+            "harness": "edge-llm-bench",
+            "campaign": "2026-12-24-cloud-week-m1q-36-android",
+            "cell": "llama-cpp_ggml-org_gemma-4-e2b-it-gguf_native-benchmark-1024x25",
+            "runtime": "llama-cpp",
+            "model": "ggml-org--gemma-4-e2b-it-gguf",
+            "task": "native-benchmark-1024x256",
+            "backend": "none",
+            "devicekey": "s26",
+            "deviceid": "m1q-36",
+            "engine": "b13368-snapdragon"
+          },
+          "push": [
+            {
+              "kind": "engine",
+              "name": "bin/llama-bench",
+              "bytes": 7456,
+              "sha256": "787d33794d04c602aaeeb2d13c2707fd2610012712b73d892a04cf34c49d8fa9",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/787d33794d04c602aaeeb2d13c2707fd2610012712b73d892a04cf34c49d8fa9/bin/llama-bench"
+            },
+            {
+              "kind": "engine",
+              "name": "bin/llama-cli",
+              "bytes": 7472,
+              "sha256": "2dc86fc0cb486ce4eb0e0b082f28f5c420d23badc8cae447e96db33fb8f6742d",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-cli",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/2dc86fc0cb486ce4eb0e0b082f28f5c420d23badc8cae447e96db33fb8f6742d/bin/llama-cli"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-base.so",
+              "bytes": 8407216,
+              "sha256": "f140f1598eb276d6d8fb8b2bf34aa33eed0792f632db574e40b31ffff4c396a3",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-base.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/f140f1598eb276d6d8fb8b2bf34aa33eed0792f632db574e40b31ffff4c396a3/lib/libggml-base.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-cpu.so",
+              "bytes": 5221320,
+              "sha256": "f943417322dbd56116b0ba64de693d0d6c5d723f036d02eb4d12030b89a5ed70",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-cpu.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/f943417322dbd56116b0ba64de693d0d6c5d723f036d02eb4d12030b89a5ed70/lib/libggml-cpu.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-hexagon.so",
+              "bytes": 10140112,
+              "sha256": "b8be631bc01eafaed6b15803fe275a0e89c672af338d84b09c846901419c76a2",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-hexagon.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/b8be631bc01eafaed6b15803fe275a0e89c672af338d84b09c846901419c76a2/lib/libggml-hexagon.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-htp-v73.so",
+              "bytes": 2049992,
+              "sha256": "1d459a7f4f52c03d2e87f111369864c8989f2b68cb722d2091b6ad135cdb5aaf",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v73.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/1d459a7f4f52c03d2e87f111369864c8989f2b68cb722d2091b6ad135cdb5aaf/lib/libggml-htp-v73.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-htp-v75.so",
+              "bytes": 2054440,
+              "sha256": "c0e7711b0d06ea87f0055258c273fe6d3b4020b68b882ff8e7325faa8c5a9864",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v75.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/c0e7711b0d06ea87f0055258c273fe6d3b4020b68b882ff8e7325faa8c5a9864/lib/libggml-htp-v75.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-htp-v79.so",
+              "bytes": 2050472,
+              "sha256": "db88cc5820bafe9b450168f42505ed21b81dd573725aa84a030fb36cbddf5638",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v79.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/db88cc5820bafe9b450168f42505ed21b81dd573725aa84a030fb36cbddf5638/lib/libggml-htp-v79.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-htp-v81.so",
+              "bytes": 2078856,
+              "sha256": "38a590bde9e42cbb4843257172f6c0ded56822cb557b4f00c79d36a96633fa26",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v81.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/38a590bde9e42cbb4843257172f6c0ded56822cb557b4f00c79d36a96633fa26/lib/libggml-htp-v81.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-htp-v85.so",
+              "bytes": 2078856,
+              "sha256": "a3296b684c4d3c56ac113603e01123899a6961a114d71dfdd3e1d20df6e34e0f",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v85.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/a3296b684c4d3c56ac113603e01123899a6961a114d71dfdd3e1d20df6e34e0f/lib/libggml-htp-v85.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-opencl.so",
+              "bytes": 17891976,
+              "sha256": "53fd0b44a69939a6f81d8d430f3da64784dccc0cb9253e7e581c1e45407dbc10",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-opencl.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/53fd0b44a69939a6f81d8d430f3da64784dccc0cb9253e7e581c1e45407dbc10/lib/libggml-opencl.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-rpc.so",
+              "bytes": 7317312,
+              "sha256": "1d48830af8e26bedced5f35852e91c235847cc883061a5c40502c337ddaf3349",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-rpc.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/1d48830af8e26bedced5f35852e91c235847cc883061a5c40502c337ddaf3349/lib/libggml-rpc.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml.so",
+              "bytes": 389088,
+              "sha256": "b40e4a89e1df4bc499e0bf943a5a15832013c64a57b3e32a8598abf96139daac",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/b40e4a89e1df4bc499e0bf943a5a15832013c64a57b3e32a8598abf96139daac/lib/libggml.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libllama-bench-impl.so",
+              "bytes": 3745952,
+              "sha256": "f9975cba12636fed513428ac6217f0185c5488c1c02cc503e2a8c609ccd8cae1",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama-bench-impl.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/f9975cba12636fed513428ac6217f0185c5488c1c02cc503e2a8c609ccd8cae1/lib/libllama-bench-impl.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libllama-cli-impl.so",
+              "bytes": 2534976,
+              "sha256": "c32fa96b5e63b8a311ce09ac6e7049d139d4ecf83795bb1ad9329c34b6b592f4",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama-cli-impl.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/c32fa96b5e63b8a311ce09ac6e7049d139d4ecf83795bb1ad9329c34b6b592f4/lib/libllama-cli-impl.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libllama-common.so",
+              "bytes": 75856408,
+              "sha256": "5711518fd03ae2fdcde7067cb1bdf66c1743140fe2bf87068981948dc82c68a8",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama-common.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/5711518fd03ae2fdcde7067cb1bdf66c1743140fe2bf87068981948dc82c68a8/lib/libllama-common.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libllama-server-impl.so",
+              "bytes": 62230136,
+              "sha256": "6be606c7027ff83c74bb4759aa07c9416d2952f05342239b5db8068334bc953f",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama-server-impl.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/6be606c7027ff83c74bb4759aa07c9416d2952f05342239b5db8068334bc953f/lib/libllama-server-impl.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libllama.so",
+              "bytes": 45832688,
+              "sha256": "2b26c20de9c144d70dba73506e0fed7bfa71640f4392b2aa6cf3a03810127371",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/2b26c20de9c144d70dba73506e0fed7bfa71640f4392b2aa6cf3a03810127371/lib/libllama.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libmtmd.so",
+              "bytes": 22628080,
+              "sha256": "fae76c66b2fd9665f42002684f7815c26d1e7af8c121becc68deb81634b126ed",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libmtmd.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/fae76c66b2fd9665f42002684f7815c26d1e7af8c121becc68deb81634b126ed/lib/libmtmd.so"
+            },
+            {
+              "kind": "model",
+              "name": "gemma-4-E2B-it-Q4_0.gguf",
+              "bytes": 2841481184,
+              "sha256": "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52",
+              "device": "/data/local/tmp/llmbench/models/ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf",
+              "object": "automation/inputs/edge-llm-bench/models/8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52/gemma-4-E2B-it-Q4_0.gguf",
+              "hub": {
+                "repo": "ggml-org/gemma-4-E2B-it-GGUF",
+                "file": "gemma-4-E2B-it-Q4_0.gguf",
+                "revision": "2a8538c2e2d4687953a86c422c7c623cfd022880"
+              }
+            }
+          ],
+          "wrapper": {
+            "kind": "wrapper",
+            "name": "ddp_cell.sh",
+            "bytes": 27810,
+            "sha256": "88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a",
+            "object": "automation/inputs/edge-llm-bench/wrapper/88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a/ddp_cell.sh"
+          },
+          "modelDevice": "/data/local/tmp/llmbench/models/ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf",
+          "promptDevice": "/data/local/tmp/llmbench/prompts/native-benchmark-1024x256.txt",
+          "estimate": {
+            "elapsedSeconds": 73.6,
+            "basis": "the phone's speeds in android/ddp/devices.json",
+            "jobSeconds": 781,
+            "overTimeout": false
+          },
+          "session": 1
+        },
+        {
+          "index": 1,
+          "displayName": "j01-gemma-4-e2b",
+          "cell": {
+            "runtime": "litert-lm",
+            "model_id": "litert-community/gemma-4-E2B-it-litert-lm",
+            "task": "native-benchmark-1024x256",
+            "opts": {
+              "backend": "gpu",
+              "engine-build": "v0.21.0-pregpu",
+              "regime": "warm",
+              "file": "gemma-4-E2B-it.litertlm",
+              "runs": "4",
+              "cooldown": "30",
+              "context-tokens": "2048",
+              "turns": "gemma-4-e2b"
+            },
+            "row": "android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=gemma-4-E2B-it.litertlm runs=4 cooldown=30 context-tokens=2048 turns=gemma-4-e2b"
+          },
+          "cellId": "litert-lm-gpu litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 regime=warm context-tokens=2048 file=gemma-4-E2B-it.litertlm",
+          "stem": "litert-lm-gpu_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256__warm",
+          "arm": "litert-lm-gpu",
+          "runtime": "litert-lm",
+          "backend": "gpu",
+          "engineBuild": "v0.21.0-pregpu",
+          "recipe": null,
+          "modelId": "litert-community/gemma-4-E2B-it-litert-lm",
+          "file": "gemma-4-E2B-it.litertlm",
+          "task": "native-benchmark-1024x256",
+          "contextTokens": 2048,
+          "ctxNote": 2048,
+          "budget": null,
+          "maxTokens": null,
+          "promptVersion": null,
+          "paired": false,
+          "regime": "warm",
+          "twoLaunch": false,
+          "byFile": true,
+          "expectSeconds": [
+            28.3
+          ],
+          "binname": "litert_lm_advanced_main",
+          "sampler": "engine-default",
+          "command": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/models/litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2 --speculative_decoding=off",
+          "env": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu",
+          "mask": "",
+          "runs": 4,
+          "cooldown": 30,
+          "perRunTimeout": 180,
+          "cpucapWait": 0,
+          "executionTimeout": 2280,
+          "deviceId": "m1q-36",
+          "deviceKey": "s26",
+          "engineTag": "v0.21.0-pregpu",
+          "args": [
+            "--runs=4",
+            "--cooldown=30",
+            "--mask=none",
+            "--env=LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu",
+            "--binname=litert_lm_advanced_main",
+            "--dir=/data/local/tmp/llmbench",
+            "--output_dir=/data/local/tmp/llmbench/ddp-out",
+            "--timeout=847",
+            "--thermal_wait=600",
+            "--cpucap_wait=0",
+            "--budget=3480",
+            "--cell=litert-lm-gpu_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256__warm",
+            "--command=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/models/litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2 --speculative_decoding=off"
+          ],
+          "labels": {
+            "harness": "edge-llm-bench",
+            "campaign": "2026-12-24-cloud-week-m1q-36-android",
+            "cell": "litert-lm-gpu_litert-community_gemma-4-e2b-it-litert-lm_native-",
+            "runtime": "litert-lm-gpu",
+            "model": "litert-community--gemma-4-e2b-it-litert-lm",
+            "task": "native-benchmark-1024x256",
+            "backend": "gpu",
+            "devicekey": "s26",
+            "deviceid": "m1q-36",
+            "engine": "v0-21-0-pregpu"
+          },
+          "push": [
+            {
+              "kind": "engine",
+              "name": "litert_lm_main",
+              "bytes": 49010896,
+              "sha256": "2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0",
+              "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_main",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0/litert_lm_main"
+            },
+            {
+              "kind": "engine",
+              "name": "litert_lm_advanced_main",
+              "bytes": 49381120,
+              "sha256": "bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b",
+              "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b/litert_lm_advanced_main"
+            },
+            {
+              "kind": "engine",
+              "name": "libLiteRtClGlAccelerator.so",
+              "bytes": 4218336,
+              "sha256": "3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b",
+              "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libLiteRtClGlAccelerator.so",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b/libLiteRtClGlAccelerator.so"
+            },
+            {
+              "kind": "engine",
+              "name": "libwebgpu_dawn.so",
+              "bytes": 19809720,
+              "sha256": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9",
+              "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libwebgpu_dawn.so",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+            },
+            {
+              "kind": "model",
+              "name": "gemma-4-E2B-it.litertlm",
+              "bytes": 2481831936,
+              "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+              "device": "/data/local/tmp/llmbench/models/litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm",
+              "object": "automation/inputs/edge-llm-bench/models/3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415/gemma-4-E2B-it.litertlm",
+              "hub": {
+                "repo": "litert-community/gemma-4-E2B-it-litert-lm",
+                "file": "gemma-4-E2B-it.litertlm",
+                "revision": "c6a1202a829ddd234650c1adaebfa7215c935c8b"
+              }
+            }
+          ],
+          "wrapper": {
+            "kind": "wrapper",
+            "name": "ddp_cell.sh",
+            "bytes": 27810,
+            "sha256": "88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a",
+            "object": "automation/inputs/edge-llm-bench/wrapper/88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a/ddp_cell.sh"
+          },
+          "modelDevice": "/data/local/tmp/llmbench/models/litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm",
+          "promptDevice": "/data/local/tmp/llmbench/prompts/native-benchmark-1024x256.txt",
+          "modelLink": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/models/litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm",
+          "estimate": {
+            "elapsedSeconds": 28.3,
+            "basis": "the phone's speeds in android/ddp/devices.json",
+            "jobSeconds": 560,
+            "overTimeout": false
+          },
+          "session": 1
+        },
+        {
+          "index": 1,
+          "displayName": "j01-gemma-4-e2b",
+          "cell": {
+            "runtime": "llama.cpp",
+            "model_id": "ggml-org/gemma-4-E2B-it-GGUF",
+            "task": "native-benchmark-1024x256",
+            "opts": {
+              "backend": "gpu",
+              "engine-build": "b13368-snapdragon",
+              "file": "gemma-4-E2B-it-Q4_0.gguf",
+              "runs": "3",
+              "cooldown": "30",
+              "context-tokens": "2048",
+              "turns": "gemma-4-e2b"
+            },
+            "row": "android llama.cpp ggml-org/gemma-4-E2B-it-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=gemma-4-E2B-it-Q4_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=gemma-4-e2b"
+          },
+          "cellId": "llama.cpp-gpu ggml-org/gemma-4-E2B-it-GGUF native-benchmark-1024x256 context-tokens=2048 file=gemma-4-E2B-it-Q4_0.gguf",
+          "stem": "llama.cpp-gpu_ggml-org_gemma-4-E2B-it-GGUF_native-benchmark-1024x256",
+          "arm": "llama.cpp-gpu",
+          "runtime": "llama.cpp",
+          "backend": "gpu",
+          "engineBuild": "b13368-snapdragon",
+          "recipe": null,
+          "modelId": "ggml-org/gemma-4-E2B-it-GGUF",
+          "file": "gemma-4-E2B-it-Q4_0.gguf",
+          "task": "native-benchmark-1024x256",
+          "contextTokens": 2048,
+          "ctxNote": 1024,
+          "budget": null,
+          "maxTokens": null,
+          "promptVersion": null,
+          "paired": false,
+          "twoLaunch": true,
+          "byFile": true,
+          "expectSeconds": [
+            12.7,
+            45.0
+          ],
+          "binname": "llama-bench",
+          "sampler": "n/a (llama-bench)",
+          "command": "/data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf -t 4 -p 1024 -n 0 -r 1 -o json -ngl 99 --device GPUOpenCL",
+          "command2": "/data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf -t 4 -p 0 -n 256 -d 1024 -r 2 -o json -ngl 99 --device GPUOpenCL",
+          "env": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib GGML_OPENCL_KERNEL_CACHE_DIR=/data/local/tmp/llmbench/engines/b13368-snapdragon/clcache",
+          "mask": "",
+          "runs": 3,
+          "cooldown": 30,
+          "perRunTimeout": 180,
+          "cpucapWait": 0,
+          "executionTimeout": 2280,
+          "deviceId": "m1q-36",
+          "deviceKey": "s26",
+          "engineTag": "b13368-snapdragon",
+          "args": [
+            "--runs=3",
+            "--cooldown=30",
+            "--mask=none",
+            "--env=LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib",
+            "--env=ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib",
+            "--env=GGML_OPENCL_KERNEL_CACHE_DIR=/data/local/tmp/llmbench/engines/b13368-snapdragon/clcache",
+            "--binname=llama-bench",
+            "--dir=/data/local/tmp/llmbench",
+            "--output_dir=/data/local/tmp/llmbench/ddp-out",
+            "--timeout=555",
+            "--thermal_wait=600",
+            "--cpucap_wait=0",
+            "--budget=3480",
+            "--cell=llama.cpp-gpu_ggml-org_gemma-4-E2B-it-GGUF_native-benchmark-1024x256",
+            "--launch_cooldown=30",
+            "--command2=/data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf -t 4 -p 0 -n 256 -d 1024 -r 2 -o json -ngl 99 --device GPUOpenCL",
+            "--command=/data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf -t 4 -p 1024 -n 0 -r 1 -o json -ngl 99 --device GPUOpenCL"
+          ],
+          "labels": {
+            "harness": "edge-llm-bench",
+            "campaign": "2026-12-24-cloud-week-m1q-36-android",
+            "cell": "llama-cpp-gpu_ggml-org_gemma-4-e2b-it-gguf_native-benchmark-102",
+            "runtime": "llama-cpp-gpu",
+            "model": "ggml-org--gemma-4-e2b-it-gguf",
+            "task": "native-benchmark-1024x256",
+            "backend": "gpu",
+            "devicekey": "s26",
+            "deviceid": "m1q-36",
+            "engine": "b13368-snapdragon"
+          },
+          "push": [
+            {
+              "kind": "engine",
+              "name": "bin/llama-bench",
+              "bytes": 7456,
+              "sha256": "787d33794d04c602aaeeb2d13c2707fd2610012712b73d892a04cf34c49d8fa9",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/787d33794d04c602aaeeb2d13c2707fd2610012712b73d892a04cf34c49d8fa9/bin/llama-bench"
+            },
+            {
+              "kind": "engine",
+              "name": "bin/llama-cli",
+              "bytes": 7472,
+              "sha256": "2dc86fc0cb486ce4eb0e0b082f28f5c420d23badc8cae447e96db33fb8f6742d",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-cli",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/2dc86fc0cb486ce4eb0e0b082f28f5c420d23badc8cae447e96db33fb8f6742d/bin/llama-cli"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-base.so",
+              "bytes": 8407216,
+              "sha256": "f140f1598eb276d6d8fb8b2bf34aa33eed0792f632db574e40b31ffff4c396a3",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-base.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/f140f1598eb276d6d8fb8b2bf34aa33eed0792f632db574e40b31ffff4c396a3/lib/libggml-base.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-cpu.so",
+              "bytes": 5221320,
+              "sha256": "f943417322dbd56116b0ba64de693d0d6c5d723f036d02eb4d12030b89a5ed70",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-cpu.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/f943417322dbd56116b0ba64de693d0d6c5d723f036d02eb4d12030b89a5ed70/lib/libggml-cpu.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-hexagon.so",
+              "bytes": 10140112,
+              "sha256": "b8be631bc01eafaed6b15803fe275a0e89c672af338d84b09c846901419c76a2",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-hexagon.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/b8be631bc01eafaed6b15803fe275a0e89c672af338d84b09c846901419c76a2/lib/libggml-hexagon.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-htp-v73.so",
+              "bytes": 2049992,
+              "sha256": "1d459a7f4f52c03d2e87f111369864c8989f2b68cb722d2091b6ad135cdb5aaf",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v73.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/1d459a7f4f52c03d2e87f111369864c8989f2b68cb722d2091b6ad135cdb5aaf/lib/libggml-htp-v73.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-htp-v75.so",
+              "bytes": 2054440,
+              "sha256": "c0e7711b0d06ea87f0055258c273fe6d3b4020b68b882ff8e7325faa8c5a9864",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v75.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/c0e7711b0d06ea87f0055258c273fe6d3b4020b68b882ff8e7325faa8c5a9864/lib/libggml-htp-v75.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-htp-v79.so",
+              "bytes": 2050472,
+              "sha256": "db88cc5820bafe9b450168f42505ed21b81dd573725aa84a030fb36cbddf5638",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v79.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/db88cc5820bafe9b450168f42505ed21b81dd573725aa84a030fb36cbddf5638/lib/libggml-htp-v79.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-htp-v81.so",
+              "bytes": 2078856,
+              "sha256": "38a590bde9e42cbb4843257172f6c0ded56822cb557b4f00c79d36a96633fa26",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v81.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/38a590bde9e42cbb4843257172f6c0ded56822cb557b4f00c79d36a96633fa26/lib/libggml-htp-v81.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-htp-v85.so",
+              "bytes": 2078856,
+              "sha256": "a3296b684c4d3c56ac113603e01123899a6961a114d71dfdd3e1d20df6e34e0f",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v85.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/a3296b684c4d3c56ac113603e01123899a6961a114d71dfdd3e1d20df6e34e0f/lib/libggml-htp-v85.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-opencl.so",
+              "bytes": 17891976,
+              "sha256": "53fd0b44a69939a6f81d8d430f3da64784dccc0cb9253e7e581c1e45407dbc10",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-opencl.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/53fd0b44a69939a6f81d8d430f3da64784dccc0cb9253e7e581c1e45407dbc10/lib/libggml-opencl.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml-rpc.so",
+              "bytes": 7317312,
+              "sha256": "1d48830af8e26bedced5f35852e91c235847cc883061a5c40502c337ddaf3349",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-rpc.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/1d48830af8e26bedced5f35852e91c235847cc883061a5c40502c337ddaf3349/lib/libggml-rpc.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libggml.so",
+              "bytes": 389088,
+              "sha256": "b40e4a89e1df4bc499e0bf943a5a15832013c64a57b3e32a8598abf96139daac",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/b40e4a89e1df4bc499e0bf943a5a15832013c64a57b3e32a8598abf96139daac/lib/libggml.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libllama-bench-impl.so",
+              "bytes": 3745952,
+              "sha256": "f9975cba12636fed513428ac6217f0185c5488c1c02cc503e2a8c609ccd8cae1",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama-bench-impl.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/f9975cba12636fed513428ac6217f0185c5488c1c02cc503e2a8c609ccd8cae1/lib/libllama-bench-impl.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libllama-cli-impl.so",
+              "bytes": 2534976,
+              "sha256": "c32fa96b5e63b8a311ce09ac6e7049d139d4ecf83795bb1ad9329c34b6b592f4",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama-cli-impl.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/c32fa96b5e63b8a311ce09ac6e7049d139d4ecf83795bb1ad9329c34b6b592f4/lib/libllama-cli-impl.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libllama-common.so",
+              "bytes": 75856408,
+              "sha256": "5711518fd03ae2fdcde7067cb1bdf66c1743140fe2bf87068981948dc82c68a8",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama-common.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/5711518fd03ae2fdcde7067cb1bdf66c1743140fe2bf87068981948dc82c68a8/lib/libllama-common.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libllama-server-impl.so",
+              "bytes": 62230136,
+              "sha256": "6be606c7027ff83c74bb4759aa07c9416d2952f05342239b5db8068334bc953f",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama-server-impl.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/6be606c7027ff83c74bb4759aa07c9416d2952f05342239b5db8068334bc953f/lib/libllama-server-impl.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libllama.so",
+              "bytes": 45832688,
+              "sha256": "2b26c20de9c144d70dba73506e0fed7bfa71640f4392b2aa6cf3a03810127371",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/2b26c20de9c144d70dba73506e0fed7bfa71640f4392b2aa6cf3a03810127371/lib/libllama.so"
+            },
+            {
+              "kind": "engine",
+              "name": "lib/libmtmd.so",
+              "bytes": 22628080,
+              "sha256": "fae76c66b2fd9665f42002684f7815c26d1e7af8c121becc68deb81634b126ed",
+              "device": "/data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libmtmd.so",
+              "object": "automation/inputs/edge-llm-bench/engines/llama.cpp/b13368-snapdragon/fae76c66b2fd9665f42002684f7815c26d1e7af8c121becc68deb81634b126ed/lib/libmtmd.so"
+            },
+            {
+              "kind": "model",
+              "name": "gemma-4-E2B-it-Q4_0.gguf",
+              "bytes": 2841481184,
+              "sha256": "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52",
+              "device": "/data/local/tmp/llmbench/models/ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf",
+              "object": "automation/inputs/edge-llm-bench/models/8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52/gemma-4-E2B-it-Q4_0.gguf",
+              "hub": {
+                "repo": "ggml-org/gemma-4-E2B-it-GGUF",
+                "file": "gemma-4-E2B-it-Q4_0.gguf",
+                "revision": "2a8538c2e2d4687953a86c422c7c623cfd022880"
+              }
+            }
+          ],
+          "wrapper": {
+            "kind": "wrapper",
+            "name": "ddp_cell.sh",
+            "bytes": 27810,
+            "sha256": "88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a",
+            "object": "automation/inputs/edge-llm-bench/wrapper/88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a/ddp_cell.sh"
+          },
+          "modelDevice": "/data/local/tmp/llmbench/models/ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf",
+          "promptDevice": "/data/local/tmp/llmbench/prompts/native-benchmark-1024x256.txt",
+          "estimate": {
+            "elapsedSeconds": 57.7,
+            "basis": "the phone's speeds in android/ddp/devices.json",
+            "jobSeconds": 710,
+            "overTimeout": false
+          },
+          "session": 1
+        }
+      ],
+      "totalLaunches": 20,
+      "legs": [
+        "1:a",
+        "2:c",
+        "2:b",
+        "2:c",
+        "2:a",
+        "3:d",
+        "3:a",
+        "3:d",
+        "3:b",
+        "4:c",
+        "4:b",
+        "4:c",
+        "4:a",
+        "5:d"
+      ],
+      "session": 1
+    }
+  ]
+}

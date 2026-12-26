@@ -1,0 +1,504 @@
+{
+  "index": 2,
+  "displayName": "elb-2026-12-24-cloud-week-m1q-36-android-s2",
+  "jobs": [
+    {
+      "index": 2,
+      "displayName": "j02-gemma-4-e4b",
+      "cell": {
+        "runtime": "litert-lm",
+        "model_id": "litert-community/gemma-4-E4B-it-litert-lm",
+        "task": "native-benchmark-1024x256",
+        "opts": {
+          "backend": "cpu",
+          "regime": "warm",
+          "file": "gemma-4-E4B-it.litertlm",
+          "runs": "4",
+          "cooldown": "45",
+          "context-tokens": "2048",
+          "turns": "gemma-4-e4b"
+        },
+        "row": "android litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm file=gemma-4-E4B-it.litertlm runs=4 cooldown=45 context-tokens=2048 turns=gemma-4-e4b"
+      },
+      "cellId": "litert-lm-cpu litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 regime=warm context-tokens=2048 file=gemma-4-E4B-it.litertlm",
+      "stem": "litert-lm-cpu_litert-community_gemma-4-E4B-it-litert-lm_native-benchmark-1024x256__warm",
+      "arm": "litert-lm-cpu",
+      "runtime": "litert-lm",
+      "backend": "cpu",
+      "engineBuild": null,
+      "recipe": null,
+      "modelId": "litert-community/gemma-4-E4B-it-litert-lm",
+      "file": "gemma-4-E4B-it.litertlm",
+      "task": "native-benchmark-1024x256",
+      "contextTokens": 2048,
+      "ctxNote": 2048,
+      "budget": null,
+      "maxTokens": null,
+      "promptVersion": null,
+      "paired": false,
+      "regime": "warm",
+      "twoLaunch": false,
+      "byFile": true,
+      "expectSeconds": [
+        50.7
+      ],
+      "binname": "litert_lm_advanced_main",
+      "sampler": "engine-default",
+      "command": "./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2 --speculative_decoding=off",
+      "env": "LD_LIBRARY_PATH=.",
+      "mask": "",
+      "runs": 4,
+      "cooldown": 45,
+      "perRunTimeout": 203,
+      "cpucapWait": 0,
+      "executionTimeout": 1500,
+      "deviceId": "m1q-36",
+      "deviceKey": "s26",
+      "engineTag": "v0.21.0",
+      "args": [
+        "--turns=/data/local/tmp/llmbench/turns.sh",
+        "--mask=none",
+        "--dir=/data/local/tmp/llmbench",
+        "--output_dir=/data/local/tmp/llmbench/ddp-out",
+        "--thermal_wait=600",
+        "--cpucap_wait=0",
+        "--budget=1380",
+        "--cell=gemma-4-e4b",
+        "--model_links=1",
+        "--wait_total=120",
+        "--clock_wait=120",
+        "--clock_total=180",
+        "--clock_rows=a",
+        "--clock_held=0:3187200,6:3398400"
+      ],
+      "labels": {
+        "harness": "edge-llm-bench",
+        "campaign": "2026-12-24-cloud-week-m1q-36-android",
+        "cell": "gemma-4-e4b",
+        "runtime": "several",
+        "model": "litert-community--gemma-4-e4b-it-litert-lm",
+        "task": "native-benchmark-1024x256",
+        "backend": "several",
+        "devicekey": "s26",
+        "deviceid": "m1q-36",
+        "engine": "several",
+        "turns": "gemma-4-e4b"
+      },
+      "push": [
+        {
+          "kind": "pack",
+          "name": "litert-lm-v0.21.0.tar",
+          "files": [
+            {
+              "kind": "engine",
+              "name": "libwebgpu_dawn.so",
+              "bytes": 19809720,
+              "sha256": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9",
+              "device": "/data/local/tmp/llmbench/libwebgpu_dawn.so",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+            },
+            {
+              "kind": "engine",
+              "name": "litert_lm_advanced_main",
+              "bytes": 55881376,
+              "sha256": "310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d",
+              "device": "/data/local/tmp/llmbench/litert_lm_advanced_main",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d/litert_lm_advanced_main"
+            },
+            {
+              "kind": "engine",
+              "name": "litert_lm_main",
+              "bytes": 55511896,
+              "sha256": "a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434",
+              "device": "/data/local/tmp/llmbench/litert_lm_main",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434/litert_lm_main"
+            }
+          ],
+          "sha256": null,
+          "key": "cfe2b03db0e6302b3762627b65acafd6e9987c6eee6647893d2377b816a92247",
+          "bytes": 131202992,
+          "device": "/data/local/tmp/llmbench/packs/litert-lm-v0.21.0.tar",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/packs/cfe2b03db0e6302b3762627b65acafd6e9987c6eee6647893d2377b816a92247/litert-lm-v0.21.0.tar"
+        },
+        {
+          "kind": "pack",
+          "name": "litert-lm-v0.21.0-pregpu.tar",
+          "files": [
+            {
+              "kind": "engine",
+              "name": "libLiteRtClGlAccelerator.so",
+              "bytes": 4218336,
+              "sha256": "3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b",
+              "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libLiteRtClGlAccelerator.so",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b/libLiteRtClGlAccelerator.so"
+            },
+            {
+              "kind": "engine",
+              "name": "libwebgpu_dawn.so",
+              "bytes": 19809720,
+              "sha256": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9",
+              "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libwebgpu_dawn.so",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+            },
+            {
+              "kind": "engine",
+              "name": "litert_lm_advanced_main",
+              "bytes": 49381120,
+              "sha256": "bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b",
+              "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b/litert_lm_advanced_main"
+            },
+            {
+              "kind": "engine",
+              "name": "litert_lm_main",
+              "bytes": 49010896,
+              "sha256": "2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0",
+              "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_main",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0/litert_lm_main"
+            }
+          ],
+          "sha256": null,
+          "key": "58a8d3b8c0512af3ab484f8bf742668d8d173fc5c80f38b8f7c24525c24898de",
+          "bytes": 122420072,
+          "device": "/data/local/tmp/llmbench/packs/litert-lm-v0.21.0-pregpu.tar",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/packs/58a8d3b8c0512af3ab484f8bf742668d8d173fc5c80f38b8f7c24525c24898de/litert-lm-v0.21.0-pregpu.tar"
+        },
+        {
+          "kind": "model",
+          "name": "gemma-4-E4B-it.litertlm",
+          "bytes": 3486040064,
+          "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d",
+          "device": "/data/local/tmp/llmbench/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm",
+          "object": "automation/inputs/edge-llm-bench/models/5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d/gemma-4-E4B-it.litertlm",
+          "hub": {
+            "repo": "litert-community/gemma-4-E4B-it-litert-lm",
+            "file": "gemma-4-E4B-it.litertlm",
+            "revision": "b36a48015f01c40eb6f973fc4dd3b7e67d1f734e"
+          }
+        },
+        {
+          "kind": "turns",
+          "name": "turns.sh",
+          "text": "# One job of edge-llm-bench: its rows and the order of their launches (android/ddp/turns.py)\nARMS='a b'\nLEGS='1:a 1:b 2:b 2:a 3:b 3:a 4:b 4:a'\n# a = litert-lm-cpu litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 regime=warm context-tokens=2048 file=gemma-4-E4B-it.litertlm\nARM_a_ENV=LD_LIBRARY_PATH=.\nARM_a_BIN=litert_lm_advanced_main\nARM_a_ERR=''\nARM_a_LIMIT=203\nARM_a_NEED=96\nARM_a_REST=45\nARM_a_CMD='./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2 --speculative_decoding=off'\nARM_a_CMD2=''\n# b = litert-lm-gpu litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 regime=warm context-tokens=2048 file=gemma-4-E4B-it.litertlm\nARM_b_ENV=LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu\nARM_b_BIN=litert_lm_advanced_main\nARM_b_ERR=''\nARM_b_LIMIT=180\nARM_b_NEED=80\nARM_b_REST=45\nARM_b_CMD='/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2 --speculative_decoding=off'\nARM_b_CMD2=''\n",
+          "bytes": 1460,
+          "sha256": "7ae3ee65c3764c420c987aaa9b5af2140c4c1e5460159ab5ae26c20634dc8d5f",
+          "device": "/data/local/tmp/llmbench/turns.sh",
+          "object": "automation/inputs/edge-llm-bench/turns/7ae3ee65c3764c420c987aaa9b5af2140c4c1e5460159ab5ae26c20634dc8d5f/turns.sh"
+        }
+      ],
+      "wrapper": {
+        "kind": "wrapper",
+        "name": "ddp_cell.sh",
+        "bytes": 27810,
+        "sha256": "88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a",
+        "object": "automation/inputs/edge-llm-bench/wrapper/88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a/ddp_cell.sh"
+      },
+      "modelDevice": "/data/local/tmp/llmbench/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm",
+      "promptDevice": "/data/local/tmp/llmbench/prompts/native-benchmark-1024x256.txt",
+      "estimate": {
+        "elapsedSeconds": 85.4,
+        "basis": "the phone's speeds in android/ddp/devices.json",
+        "jobSeconds": 699,
+        "clockWaitSeconds": 180,
+        "overTimeout": false
+      },
+      "turns": "gemma-4-e4b",
+      "cells": [
+        {
+          "index": 2,
+          "displayName": "j02-gemma-4-e4b",
+          "cell": {
+            "runtime": "litert-lm",
+            "model_id": "litert-community/gemma-4-E4B-it-litert-lm",
+            "task": "native-benchmark-1024x256",
+            "opts": {
+              "backend": "cpu",
+              "regime": "warm",
+              "file": "gemma-4-E4B-it.litertlm",
+              "runs": "4",
+              "cooldown": "45",
+              "context-tokens": "2048",
+              "turns": "gemma-4-e4b"
+            },
+            "row": "android litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm file=gemma-4-E4B-it.litertlm runs=4 cooldown=45 context-tokens=2048 turns=gemma-4-e4b"
+          },
+          "cellId": "litert-lm-cpu litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 regime=warm context-tokens=2048 file=gemma-4-E4B-it.litertlm",
+          "stem": "litert-lm-cpu_litert-community_gemma-4-E4B-it-litert-lm_native-benchmark-1024x256__warm",
+          "arm": "litert-lm-cpu",
+          "runtime": "litert-lm",
+          "backend": "cpu",
+          "engineBuild": null,
+          "recipe": null,
+          "modelId": "litert-community/gemma-4-E4B-it-litert-lm",
+          "file": "gemma-4-E4B-it.litertlm",
+          "task": "native-benchmark-1024x256",
+          "contextTokens": 2048,
+          "ctxNote": 2048,
+          "budget": null,
+          "maxTokens": null,
+          "promptVersion": null,
+          "paired": false,
+          "regime": "warm",
+          "twoLaunch": false,
+          "byFile": true,
+          "expectSeconds": [
+            50.7
+          ],
+          "binname": "litert_lm_advanced_main",
+          "sampler": "engine-default",
+          "command": "./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2 --speculative_decoding=off",
+          "env": "LD_LIBRARY_PATH=.",
+          "mask": "",
+          "runs": 4,
+          "cooldown": 45,
+          "perRunTimeout": 203,
+          "cpucapWait": 0,
+          "executionTimeout": 1500,
+          "deviceId": "m1q-36",
+          "deviceKey": "s26",
+          "engineTag": "v0.21.0",
+          "args": [
+            "--runs=4",
+            "--cooldown=45",
+            "--mask=none",
+            "--env=LD_LIBRARY_PATH=.",
+            "--binname=litert_lm_advanced_main",
+            "--dir=/data/local/tmp/llmbench",
+            "--output_dir=/data/local/tmp/llmbench/ddp-out",
+            "--timeout=836",
+            "--thermal_wait=600",
+            "--cpucap_wait=0",
+            "--budget=3480",
+            "--cell=litert-lm-cpu_litert-community_gemma-4-E4B-it-litert-lm_native-benchmark-1024x256__warm",
+            "--command=./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2 --speculative_decoding=off"
+          ],
+          "labels": {
+            "harness": "edge-llm-bench",
+            "campaign": "2026-12-24-cloud-week-m1q-36-android",
+            "cell": "litert-lm-cpu_litert-community_gemma-4-e4b-it-litert-lm_native-",
+            "runtime": "litert-lm-cpu",
+            "model": "litert-community--gemma-4-e4b-it-litert-lm",
+            "task": "native-benchmark-1024x256",
+            "backend": "cpu",
+            "devicekey": "s26",
+            "deviceid": "m1q-36",
+            "engine": "v0-21-0"
+          },
+          "push": [
+            {
+              "kind": "engine",
+              "name": "litert_lm_main",
+              "bytes": 55511896,
+              "sha256": "a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434",
+              "device": "/data/local/tmp/llmbench/litert_lm_main",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434/litert_lm_main"
+            },
+            {
+              "kind": "engine",
+              "name": "litert_lm_advanced_main",
+              "bytes": 55881376,
+              "sha256": "310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d",
+              "device": "/data/local/tmp/llmbench/litert_lm_advanced_main",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d/litert_lm_advanced_main"
+            },
+            {
+              "kind": "engine",
+              "name": "libwebgpu_dawn.so",
+              "bytes": 19809720,
+              "sha256": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9",
+              "device": "/data/local/tmp/llmbench/libwebgpu_dawn.so",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+            },
+            {
+              "kind": "model",
+              "name": "gemma-4-E4B-it.litertlm",
+              "bytes": 3486040064,
+              "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d",
+              "device": "/data/local/tmp/llmbench/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm",
+              "object": "automation/inputs/edge-llm-bench/models/5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d/gemma-4-E4B-it.litertlm",
+              "hub": {
+                "repo": "litert-community/gemma-4-E4B-it-litert-lm",
+                "file": "gemma-4-E4B-it.litertlm",
+                "revision": "b36a48015f01c40eb6f973fc4dd3b7e67d1f734e"
+              }
+            }
+          ],
+          "wrapper": {
+            "kind": "wrapper",
+            "name": "ddp_cell.sh",
+            "bytes": 27810,
+            "sha256": "88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a",
+            "object": "automation/inputs/edge-llm-bench/wrapper/88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a/ddp_cell.sh"
+          },
+          "modelDevice": "/data/local/tmp/llmbench/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm",
+          "promptDevice": "/data/local/tmp/llmbench/prompts/native-benchmark-1024x256.txt",
+          "estimate": {
+            "elapsedSeconds": 50.7,
+            "basis": "the phone's speeds in android/ddp/devices.json",
+            "jobSeconds": 739,
+            "overTimeout": false
+          },
+          "session": 2
+        },
+        {
+          "index": 2,
+          "displayName": "j02-gemma-4-e4b",
+          "cell": {
+            "runtime": "litert-lm",
+            "model_id": "litert-community/gemma-4-E4B-it-litert-lm",
+            "task": "native-benchmark-1024x256",
+            "opts": {
+              "backend": "gpu",
+              "engine-build": "v0.21.0-pregpu",
+              "regime": "warm",
+              "file": "gemma-4-E4B-it.litertlm",
+              "runs": "4",
+              "cooldown": "45",
+              "context-tokens": "2048",
+              "turns": "gemma-4-e4b"
+            },
+            "row": "android litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=gemma-4-E4B-it.litertlm runs=4 cooldown=45 context-tokens=2048 turns=gemma-4-e4b"
+          },
+          "cellId": "litert-lm-gpu litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 regime=warm context-tokens=2048 file=gemma-4-E4B-it.litertlm",
+          "stem": "litert-lm-gpu_litert-community_gemma-4-E4B-it-litert-lm_native-benchmark-1024x256__warm",
+          "arm": "litert-lm-gpu",
+          "runtime": "litert-lm",
+          "backend": "gpu",
+          "engineBuild": "v0.21.0-pregpu",
+          "recipe": null,
+          "modelId": "litert-community/gemma-4-E4B-it-litert-lm",
+          "file": "gemma-4-E4B-it.litertlm",
+          "task": "native-benchmark-1024x256",
+          "contextTokens": 2048,
+          "ctxNote": 2048,
+          "budget": null,
+          "maxTokens": null,
+          "promptVersion": null,
+          "paired": false,
+          "regime": "warm",
+          "twoLaunch": false,
+          "byFile": true,
+          "expectSeconds": [
+            34.7
+          ],
+          "binname": "litert_lm_advanced_main",
+          "sampler": "engine-default",
+          "command": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2 --speculative_decoding=off",
+          "env": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu",
+          "mask": "",
+          "runs": 4,
+          "cooldown": 45,
+          "perRunTimeout": 180,
+          "cpucapWait": 0,
+          "executionTimeout": 1500,
+          "deviceId": "m1q-36",
+          "deviceKey": "s26",
+          "engineTag": "v0.21.0-pregpu",
+          "args": [
+            "--runs=4",
+            "--cooldown=45",
+            "--mask=none",
+            "--env=LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu",
+            "--binname=litert_lm_advanced_main",
+            "--dir=/data/local/tmp/llmbench",
+            "--output_dir=/data/local/tmp/llmbench/ddp-out",
+            "--timeout=836",
+            "--thermal_wait=600",
+            "--cpucap_wait=0",
+            "--budget=3480",
+            "--cell=litert-lm-gpu_litert-community_gemma-4-E4B-it-litert-lm_native-benchmark-1024x256__warm",
+            "--command=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2 --speculative_decoding=off"
+          ],
+          "labels": {
+            "harness": "edge-llm-bench",
+            "campaign": "2026-12-24-cloud-week-m1q-36-android",
+            "cell": "litert-lm-gpu_litert-community_gemma-4-e4b-it-litert-lm_native-",
+            "runtime": "litert-lm-gpu",
+            "model": "litert-community--gemma-4-e4b-it-litert-lm",
+            "task": "native-benchmark-1024x256",
+            "backend": "gpu",
+            "devicekey": "s26",
+            "deviceid": "m1q-36",
+            "engine": "v0-21-0-pregpu"
+          },
+          "push": [
+            {
+              "kind": "engine",
+              "name": "litert_lm_main",
+              "bytes": 49010896,
+              "sha256": "2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0",
+              "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_main",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0/litert_lm_main"
+            },
+            {
+              "kind": "engine",
+              "name": "litert_lm_advanced_main",
+              "bytes": 49381120,
+              "sha256": "bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b",
+              "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b/litert_lm_advanced_main"
+            },
+            {
+              "kind": "engine",
+              "name": "libLiteRtClGlAccelerator.so",
+              "bytes": 4218336,
+              "sha256": "3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b",
+              "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libLiteRtClGlAccelerator.so",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b/libLiteRtClGlAccelerator.so"
+            },
+            {
+              "kind": "engine",
+              "name": "libwebgpu_dawn.so",
+              "bytes": 19809720,
+              "sha256": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9",
+              "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libwebgpu_dawn.so",
+              "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+            },
+            {
+              "kind": "model",
+              "name": "gemma-4-E4B-it.litertlm",
+              "bytes": 3486040064,
+              "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d",
+              "device": "/data/local/tmp/llmbench/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm",
+              "object": "automation/inputs/edge-llm-bench/models/5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d/gemma-4-E4B-it.litertlm",
+              "hub": {
+                "repo": "litert-community/gemma-4-E4B-it-litert-lm",
+                "file": "gemma-4-E4B-it.litertlm",
+                "revision": "b36a48015f01c40eb6f973fc4dd3b7e67d1f734e"
+              }
+            }
+          ],
+          "wrapper": {
+            "kind": "wrapper",
+            "name": "ddp_cell.sh",
+            "bytes": 27810,
+            "sha256": "88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a",
+            "object": "automation/inputs/edge-llm-bench/wrapper/88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a/ddp_cell.sh"
+          },
+          "modelDevice": "/data/local/tmp/llmbench/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm",
+          "promptDevice": "/data/local/tmp/llmbench/prompts/native-benchmark-1024x256.txt",
+          "modelLink": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm",
+          "estimate": {
+            "elapsedSeconds": 34.7,
+            "basis": "the phone's speeds in android/ddp/devices.json",
+            "jobSeconds": 643,
+            "overTimeout": false
+          },
+          "session": 2
+        }
+      ],
+      "totalLaunches": 8,
+      "legs": [
+        "1:a",
+        "1:b",
+        "2:b",
+        "2:a",
+        "3:b",
+        "3:a",
+        "4:b",
+        "4:a"
+      ],
+      "session": 2
+    }
+  ]
+}

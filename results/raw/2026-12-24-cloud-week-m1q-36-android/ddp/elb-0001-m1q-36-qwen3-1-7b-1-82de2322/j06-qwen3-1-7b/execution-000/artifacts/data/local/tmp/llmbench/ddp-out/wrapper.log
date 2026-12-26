@@ -1,0 +1,54 @@
+1798116943 ddp_cell.sh start cell=qwen3-1.7b runs=1 cooldown=0 mask=none timeout=1800 budget=1740
+1798116943 unpacked litert-lm-v0.21.0-pregpu.tar
+1798116943 unpacked litert-lm-v0.21.0.tar
+1798116944 unpacked llama.cpp-b13368-snapdragon.tar
+1798116945 provenance written
+1798116945 run 1 a start
+1798116983 run 1 a end exit=0
+1798117013 run 1 c start
+1798117033 run 1 c end exit=0
+1798117063 run 1 b p1 (prefill) start
+1798117073 run 1 b p1 (prefill) end exit=0
+1798117073 run 1 b p2 (decode) start
+1798117095 run 1 b p2 (decode) end exit=0
+1798117125 run 2 c start
+1798117143 run 2 c end exit=0
+1798117173 run 2 a start
+1798117210 run 2 a end exit=0
+1798117240 run 1 d p1 (prefill) start
+1798117268 run 1 d p1 (prefill) end exit=0
+1798117268 run 1 d p2 (decode) start
+1798117297 run 1 d p2 (decode) end exit=0
+1798117328 run 3 a start
+1798117363 run 3 a end exit=0
+1798117393 run 2 d p1 (prefill) start
+1798117402 run 2 d p1 (prefill) end exit=0
+1798117402 run 2 d p2 (decode) start
+1798117431 run 2 d p2 (decode) end exit=0
+1798117461 run 2 b p1 (prefill) start
+1798117471 run 2 b p1 (prefill) end exit=0
+1798117471 run 2 b p2 (decode) start
+1798117491 run 2 b p2 (decode) end exit=0
+1798117521 run 3 c start
+1798117540 run 3 c end exit=0
+1798117570 run 3 b p1 (prefill) start
+1798117579 run 3 b p1 (prefill) end exit=0
+1798117579 run 3 b p2 (decode) start
+1798117600 run 3 b p2 (decode) end exit=0
+1798117630 run 4 c start
+1798117648 run 4 c end exit=0
+1798117678 run 4 a start
+1798117714 run 4 a end exit=0
+1798117744 run 3 d p1 (prefill) start
+1798117754 run 3 d p1 (prefill) end exit=0
+1798117754 run 3 d p2 (decode) start
+1798117783 run 3 d p2 (decode) end exit=0
+1798117783 all runs finished
+total 28
+drwxrwxrwx 2 shell shell 3452 2026-12-24 05:08 a
+drwxrwxrwx 2 shell shell 3452 2026-12-24 05:06 b
+drwxrwxrwx 2 shell shell 3452 2026-12-24 05:07 c
+drwxrwxrwx 2 shell shell 3452 2026-12-24 05:09 d
+-rw-rw-rw- 1 shell shell 5464 2026-12-24 04:55 provenance.txt
+-rwxrwxrwx 1 shell shell 3314 2026-12-24 04:55 turns.sh
+-rw-rw-rw- 1 shell shell 1700 2026-12-24 05:09 wrapper.log

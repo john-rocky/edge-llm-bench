@@ -1,0 +1,202 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798116238.773394   16377 litert_lm_lib.cc:917] Choose backend: cpu
+I0000 00:00:1798116238.773550   16377 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+backend_config:
+kv_increment_size: 16
+prefill_chunk_size: -1
+number_of_threads: 4
+enable_ynnpack: auto
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_int8_ekv2048.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: OFF, lenience: Not set}
+
+I0000 00:00:1798116238.773616   16377 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1798116238.773622   16377 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1798116238.773631   16377 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1798116238.775183   16377 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798116238.775215   16382 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798116238.775235   16377 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798116238.775244   16377 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798116238.775245   16382 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798116238.775252   16377 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798116238.775257   16382 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000716fe14d40, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000716fe15b40, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: XNNPack weight cache loaded from '/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_int8_ekv2048.litertlm_1798115289_1801601024.xnnpack_cache'.
+VERBOSE: Replacing 1086 out of 1145 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 25 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1086 out of 1145 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 25 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1086 out of 1145 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 25 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1086 out of 1145 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 25 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1086 out of 1145 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 25 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 847 out of 882 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 24 partitions for subgraph 5 (prefill_1).
+VERBOSE: Replacing 865 out of 900 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 24 partitions for subgraph 6 (decode).
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000716ff06070, name=LiteRT GPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000716ff07180, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000716ff07110, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798116239.182554   16377 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798116239.182618   16377 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798116239.182623   16377 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798116239.182628   16377 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1798116239.184236   16377 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798116239.184942   16377 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798116241.483979   16377 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+[thought] We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical filler text (Lorem ipsum). The user says: "The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early."
+
+Thus we need to produce 25 distinct items (things) that on-device AI (i.e., AI models running on a phone) can do that a cloud model cannot. For each item, we need to number it (1., 2., ... 25.) and give each one two full sentences of explanation. So each bullet/item must have exactly two sentences? The instruction: "give each one two full sentences of explanation." So each item should have exactly two sentences. We need to ensure we have 25 items, each with two sentences. Also we must not stop early, meaning we need to produce all 25.
+
+We need to think of distinct capabilities of on-device AI that cloud models can't do. For example:
+
+- Real-time[/thought]
+I0000 00:00:1798116253.195926   16377 litert_lm_lib.cc:261] Captured model output: We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical filler text (Lorem ipsum). The user says: "The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early."
+
+Thus we need to produce 25 distinct items (things) that on-device AI (i.e., AI models running on a phone) can do that a cloud model cannot. For each item, we need to number it (1., 2., ... 25.) and give each one two full sentences of explanation. So each bullet/item must have exactly two sentences? The instruction: "give each one two full sentences of explanation." So each item should have exactly two sentences. We need to ensure we have 25 items, each with two sentences. Also we must not stop early, meaning we need to produce all 25.
+
+We need to think of distinct capabilities of on-device AI that cloud models can't do. For example:
+
+- Real-time
+
+I0000 00:00:1798116253.196022   16377 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 271.61 ms
+    - Init LLM metadata: 0.13 ms
+    - Init Model assets: 1.27 ms
+    - Init Tokenizer: 407.23 ms
+    - Init Total: 410.52 ms
+--------------------------------------------------
+  Time to first token: 2.29 s
+  Init to first token: 2.71 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 1602 tokens in 2.254261405s duration.
+      Prefill Speed: 710.65 tokens/sec.
+    Prefill Turn 2: Processed 1605 tokens in 2.107731093s duration.
+      Prefill Speed: 761.48 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 9.634546975s duration.
+      Decode Speed: 26.57 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798116253.196150   16377 litert_lm_lib.cc:1677] Sleeping for 2m before iteration 2 of 2...
+I0000 00:00:1798116373.201075   16377 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798116373.202515   16377 litert_lm_lib.cc:1612] Running single-turn conversation
+[thought] We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical filler text (Lorem ipsum). The user says: "The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early."
+
+Thus we need to produce 25 distinct items (things) that on-device AI (i.e., AI models running on a phone) can do that a cloud model cannot. For each item, we need to number it (1., 2., ... 25.) and give each one two full sentences of explanation. So each bullet/item must have exactly two sentences? The instruction: "give each one two full sentences of explanation." So each item should have exactly two sentences. We need to ensure we have 25 items, each with two sentences. Also we must not stop early, meaning we need to produce all 25.
+
+We need to think of distinct capabilities of on-device AI that cloud models can't do. For example:
+
+- Real-time[/thought]
+I0000 00:00:1798116385.617167   16377 litert_lm_lib.cc:261] Captured model output: We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical filler text (Lorem ipsum). The user says: "The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early."
+
+Thus we need to produce 25 distinct items (things) that on-device AI (i.e., AI models running on a phone) can do that a cloud model cannot. For each item, we need to number it (1., 2., ... 25.) and give each one two full sentences of explanation. So each bullet/item must have exactly two sentences? The instruction: "give each one two full sentences of explanation." So each item should have exactly two sentences. We need to ensure we have 25 items, each with two sentences. Also we must not stop early, meaning we need to produce all 25.
+
+We need to think of distinct capabilities of on-device AI that cloud models can't do. For example:
+
+- Real-time
+
+I0000 00:00:1798116385.617263   16377 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.06 ms
+    - Init Executor: 271.61 ms
+    - Init LLM metadata: 0.13 ms
+    - Init Model assets: 1.27 ms
+    - Init Tokenizer: 407.23 ms
+    - Init Total: 410.52 ms
+--------------------------------------------------
+  Time to first token: 2.16 s
+  Init to first token: 136.60 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 1602 tokens in 2.127691405s duration.
+      Prefill Speed: 752.93 tokens/sec.
+    Prefill Turn 2: Processed 1605 tokens in 2.103525676s duration.
+      Prefill Speed: 763.00 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 8.177859789s duration.
+      Decode Speed: 31.30 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798116385.617384   16377 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.04 ms
+    - Init Executor: 271.61 ms
+    - Init LLM metadata: 0.13 ms
+    - Init Model assets: 1.27 ms
+    - Init Session: 0.02 ms
+    - Init Tokenizer: 407.23 ms
+    - Init Total: 410.52 ms
+--------------------------------------------------
+  Time to first token: 2.23 s
+  Init to first token: 69.65 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 731.79 tokens/sec.
+    Prefill Turn 2:
+      Prefill Speed: 762.24 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 28.94 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000716fe15b40, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000716fe14d40, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000716ff07110, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000716ff07180, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000716ff06070, name=LiteRT GPU

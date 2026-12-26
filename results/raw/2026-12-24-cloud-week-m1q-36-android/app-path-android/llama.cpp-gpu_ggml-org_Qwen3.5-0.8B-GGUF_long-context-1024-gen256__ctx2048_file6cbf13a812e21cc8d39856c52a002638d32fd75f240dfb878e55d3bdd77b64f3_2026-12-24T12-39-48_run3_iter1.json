@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "id": "7d9e959c-e68d-54dd-92dc-c3da4f653c82",
+  "runtime": "llama.cpp-gpu",
+  "engineVersion": "b13368-snapdragon",
+  "engineArtifact": "93c2e29469d108a88db4b9b2075198e1be153e3fb2c7abc9a17c260226cf1821",
+  "model": {
+    "id": "ggml-org/Qwen3.5-0.8B-GGUF",
+    "quantization": "Q8_0",
+    "file": "ggml-org_Qwen3.5-0.8B-GGUF_Qwen3.5-0.8B-Q8_0.gguf",
+    "sha256": "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30",
+    "bytes": 833590240
+  },
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-24T12:39:48Z",
+  "device": {
+    "modelIdentifier": "SM-S942U1",
+    "systemName": "Android",
+    "systemVersion": "16",
+    "securityPatch": "2026-01-01",
+    "soc": "SM8850",
+    "product": "m1q",
+    "batteryLevel": 0.97,
+    "batteryState": "charging",
+    "serialSha256": "279ec29a2ad86f9a94b613ff08abe5cf44288ca641cda9b15cbb8b1465d230f0",
+    "ddp": {
+      "deviceId": "m1q-36",
+      "buildFingerprint": "samsung/m1quew/m1q:16/BP4A.251205.006/S942U1UEU1AZAD_OYM1AZAD:user/release-keys",
+      "serialSha256": "279ec29a2ad86f9a94b613ff08abe5cf44288ca641cda9b15cbb8b1465d230f0"
+    }
+  },
+  "conditions": {
+    "sampler": "temperature 0 (--temp 0 --top-p 1), the rest from the model file",
+    "cpuAffinity": "none",
+    "cpuSetupForm": 1,
+    "engineCommand": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib GGML_OPENCL_KERNEL_CACHE_DIR=/data/local/tmp/llmbench/engines/b13368-snapdragon/clcache sh /data/local/tmp/llmbench/llama_two_pass.sh /data/local/tmp/llmbench/prompts/long-context-1024-gen256.nothink.http 0 1800 /data/local/tmp/llmbench/engines/b13368-snapdragon/bin -lv 4 -m /data/local/tmp/llmbench/models/ggml-org_Qwen3.5-0.8B-GGUF_Qwen3.5-0.8B-Q8_0.gguf -t 4 -c 2048 -n 256 --temp 0 --top-p 1 -ngl 99 -fa on -ub 1024 --device GPUOpenCL -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift --spec-type none",
+    "cpusAllowedList": "0-7",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 3187.2,
+        "start": 3187.2,
+        "hw": 3628.8,
+        "cpus": "0-5"
+      },
+      "policy6": {
+        "min": 3398.4,
+        "start": 3398.4,
+        "hw": 4742.4,
+        "cpus": "6-7"
+      }
+    },
+    "contextTokens": 2048,
+    "promptVersion": "noref-2026-10-19",
+    "chatMode": "one user turn, GGUF template, enable_thinking=false (llama-server, chat_template_kwargs)",
+    "thinking": false,
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 0,
+    "speculativeDecoding": false,
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "15",
+    "elapsedSeconds": 20.0,
+    "exitCode": 0,
+    "engineBuild": "b13368-snapdragon",
+    "ggmlDevice": "GPUOpenCL",
+    "nGpuLayers": 99,
+    "threads": 4,
+    "hexagonOpPoll": "engine default",
+    "flashAttn": "on",
+    "ubatch": 1024,
+    "backendRegistered": [
+      "ggml_opencl: device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'",
+      "ggml-hex: Hexagon Arch version v81, DMA64 enabled",
+      "llama_prepare_model_devices: using device GPUOpenCL (QUALCOMM Adreno(TM) 840) (unknown id) - 4537 MiB free",
+      "ggml_opencl: kernel cache enabled at '/data/local/tmp/llmbench/engines/b13368-snapdragon/clcache'",
+      "load_tensors: offloaded 26/26 layers to GPU",
+      "load_tensors: CPU model buffer size = 257.66 MiB",
+      "load_tensors: OpenCL model buffer size = 763.86 MiB",
+      "ggml_opencl: OpenCL driver: OpenCL 3.0 QUALCOMM build: 0842.19.3 Compiler E031.50.19.13"
+    ],
+    "engineParts": [
+      "CPU /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-cpu.so"
+    ],
+    "gpuMemory": {
+      "absent": "switched off (BENCH_GPU_MEMORY=1 reads it)"
+    },
+    "roundIndex": null,
+    "launchIndex": null,
+    "launchID": "7ac75403-89da-5783-8590-d18e41fe378b",
+    "elapsedScope": "whole-launch",
+    "stateAndMemoryScope": "whole-launch",
+    "batteryTemperatureInitialC": 32.6,
+    "batteryTemperatureFinalC": 32.6,
+    "batteryLevelFinal": 0.97,
+    "thermalGateTimedOut": false,
+    "thermalGateTimeoutNonNominal": false,
+    "initialThermalNonNominal": false,
+    "outputTokenBudget": 256,
+    "invalidDecodeCount": 0,
+    "protocolFlags": [
+      "cpu-capped",
+      "cpu-capped-at-start"
+    ],
+    "ddp": {
+      "sessionId": "elb-0001-m1q-36-qwen3-5-0-8b-1-95e93c03",
+      "jobId": "1415f2a9-aa9e-4b55-a5eb-a54515f8723e",
+      "executionId": "ea6eb602-1fea-38e0-a500-c336ab0ce8ac",
+      "deviceId": "m1q-36",
+      "deviceKey": "s26",
+      "buildFingerprint": "samsung/m1quew/m1q:16/BP4A.251205.006/S942U1UEU1AZAD_OYM1AZAD:user/release-keys",
+      "serialSha256": "279ec29a2ad86f9a94b613ff08abe5cf44288ca641cda9b15cbb8b1465d230f0",
+      "product": "m1q",
+      "jobStartTime": "2026-12-24T12:12:39.602Z",
+      "jobEndTime": "2026-12-24T12:54:57.927Z",
+      "executionStartTime": "2026-12-24T12:13:00.892Z",
+      "executionEndTime": "2026-12-24T12:54:39.380Z",
+      "executionTimeout": "5220s",
+      "resultType": "PASSED",
+      "runIndex": 3,
+      "turns": "qwen3.5-0.8b",
+      "turnsRow": "h",
+      "turnsLeg": "23",
+      "restBeforeSeconds": 30,
+      "afterRow": "e"
+    },
+    "countedPass": 2,
+    "restBeforeSecondPassSeconds": 0,
+    "loadSeconds": 3.687,
+    "passStartedAt": "2026-12-24T12:39:52.642Z",
+    "cpuMaxFreqPassMHz": {
+      "policy0": {
+        "min": 3187.2,
+        "start": 3187.2,
+        "hw": 3628.8,
+        "cpus": "0-5",
+        "mean": 3187.2
+      },
+      "policy6": {
+        "min": 3398.4,
+        "start": 3398.4,
+        "hw": 4742.4,
+        "cpus": "6-7",
+        "mean": 3398.4
+      }
+    },
+    "startToFirstWordBasis": "first visible text at the client",
+    "launchFirstEver": false,
+    "iterationIndex": 1,
+    "regime": "cold",
+    "textCheck": {
+      "status": "PASS",
+      "alphanumericCount": 1097,
+      "distinctWords": 110,
+      "taskTerms": true,
+      "flags": [],
+      "method": "r3-r4-response-boundary + lexical screen; full text retained"
+    },
+    "textOutputSHA256": "b7f80386cb3b872974638636dd8652534e35806b415eb09edd19bae54cc106ef"
+  },
+  "metrics": {
+    "harnessStamp": "2026-08-android-cli-v1+ddp-route-c+two-pass",
+    "initialThermalState": "nominal",
+    "finalThermalState": "nominal",
+    "memoryMedianResidentMB": 490.16015625,
+    "memoryPeakResidentMB": 704.8046875,
+    "promptTokenCount": 1359,
+    "generatedTokenCount": 256,
+    "promptTokensPerSecond": 814.1517425483249,
+    "decodeTokensPerSecond": 41.458372217492894,
+    "firstTokenLatencyMS": 1669.222,
+    "stopReason": "length",
+    "startToFirstWordMS": 5386.6,
+    "coldRun": true
+  },
+  "provenance": {
+    "rawLog": "llama.cpp-gpu_ggml-org_Qwen3.5-0.8B-GGUF_long-context-1024-gen256__ctx2048_file6cbf13a812e21cc8d39856c52a002638d32fd75f240dfb878e55d3bdd77b64f3_2026-12-24T12-39-48_run3.log",
+    "harness": "android/ddp/run_ddp.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024; the host process only: the device's buffers (HTP0 / OpenCL: weights, KV cache, compute) are not in VmRSS / VmHWM",
+    "modelShaSource": "device",
+    "ddpSessionDir": "ddp/elb-0001-m1q-36-qwen3-5-0-8b-1-95e93c03/j03-qwen3-5-0-8b/execution-000",
+    "wrapper": "android/ddp/ddp_cell.sh",
+    "wrapperSha256": "88d5464407820b4299a022c66357653bcecfb9238a0d7cb12740ac8e2ead6d1a",
+    "twoPassScriptSha256": "4ef5c2b2734641970477fb789238186b95465f0fbb35ec13a718a7247348ab66",
+    "requestSha256": "f383bd246e45f03ee4c8de42dc019e3263165c0f507f5338e35b786708c91fa5",
+    "decodedText": "llama.cpp-gpu_ggml-org_Qwen3.5-0.8B-GGUF_long-context-1024-gen256__ctx2048_file6cbf13a812e21cc8d39856c52a002638d32fd75f240dfb878e55d3bdd77b64f3_2026-12-24T12-39-48_run3_iter1.decoded.txt"
+  }
+}

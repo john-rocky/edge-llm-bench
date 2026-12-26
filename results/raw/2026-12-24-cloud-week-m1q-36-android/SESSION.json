@@ -1,0 +1,194 @@
+{
+ "campaign": "results/raw/2026-12-24-cloud-week-m1q-36-android",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-24-cloud-week-m1q-36-android/list.cells",
+ "device_key": "cloud-week-m1q-36",
+ "device_display": "Galaxy S26 (DDP m1q-36)",
+ "device_identifier": "SM-S942U1 (DDP m1q-36)",
+ "platform": "ddp",
+ "attempt": 1,
+ "started": "2026-12-24T12:12:29Z",
+ "ended": "2026-12-24T13:28:21Z",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week: lab phones, no session anchor; each run carries its cap marks and the text check",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 48,
+ "cells_with_records": 46,
+ "records": 198,
+ "ddp": {
+  "id": "m1q-36",
+  "sessions": [
+   "elb-0001-m1q-36-gemma-4-e2b-1-b0a9cb6a",
+   "elb-0001-m1q-36-gemma-4-e4b-1-0e57fd7b",
+   "elb-0001-m1q-36-lfm3-1-7b-1-f98ca7fb",
+   "elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a",
+   "elb-0001-m1q-36-qwen3-0-6b-1-bd87236a",
+   "elb-0001-m1q-36-qwen3-1-7b-1-82de2322",
+   "elb-0001-m1q-36-qwen3-5-0-8b-1-95e93c03",
+   "elb-0001-m1q-36-qwen3-5-0-8b-own-1-6b81421c"
+  ],
+  "jobs": 8,
+  "device_minutes": 188.2
+ },
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "complete",
+  "list": {
+   "file": "ddp-weekly-v1.cells",
+   "sha256": "e23ae167528a1502735705e35e159efcc881236525a632efc0bcc70e288fff2e"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368-snapdragon"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "m1q-36-gemma-4-e2b",
+    "rows": [
+     "android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm file=gemma-4-E2B-it.litertlm runs=4 cooldown=30 context-tokens=2048 turns=gemma-4-e2b",
+     "android llama.cpp ggml-org/gemma-4-E2B-it-GGUF native-benchmark-1024x256 file=gemma-4-E2B-it-Q4_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=gemma-4-e2b engine-build=b13368-snapdragon",
+     "android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=gemma-4-E2B-it.litertlm runs=4 cooldown=30 context-tokens=2048 turns=gemma-4-e2b",
+     "android llama.cpp ggml-org/gemma-4-E2B-it-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=gemma-4-E2B-it-Q4_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=gemma-4-e2b"
+    ],
+    "state": "complete",
+    "session": "elb-0001-m1q-36-gemma-4-e2b-1-b0a9cb6a",
+    "minutes_billed": 25.38
+   },
+   {
+    "name": "m1q-36-gemma-4-e4b",
+    "rows": [
+     "android litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm file=gemma-4-E4B-it.litertlm runs=4 cooldown=45 context-tokens=2048 turns=gemma-4-e4b",
+     "android litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=gemma-4-E4B-it.litertlm runs=4 cooldown=45 context-tokens=2048 turns=gemma-4-e4b"
+    ],
+    "state": "complete",
+    "session": "elb-0001-m1q-36-gemma-4-e4b-1-0e57fd7b",
+    "minutes_billed": 11.92
+   },
+   {
+    "name": "m1q-36-qwen3-5-0-8b",
+    "rows": [
+     "android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm runs=4 cooldown=30 context-tokens=2048 turns=qwen3.5-0.8b",
+     "android llama.cpp ggml-org/Qwen3.5-0.8B-GGUF native-benchmark-1024x256 file=Qwen3.5-0.8B-Q8_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=qwen3.5-0.8b engine-build=b13368-snapdragon",
+     "android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm runs=4 cooldown=30 context-tokens=2048 turns=qwen3.5-0.8b",
+     "android llama.cpp ggml-org/Qwen3.5-0.8B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=Qwen3.5-0.8B-Q8_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=qwen3.5-0.8b",
+     "android litert-lm litert-community/Qwen3.5-0.8B long-context-1024-gen256 backend=cpu file=Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm runs=4 cooldown=30 context-tokens=2048 turns=qwen3.5-0.8b",
+     "android llama.cpp ggml-org/Qwen3.5-0.8B-GGUF long-context-1024-gen256 file=Qwen3.5-0.8B-Q8_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=qwen3.5-0.8b engine-build=b13368-snapdragon",
+     "android litert-lm litert-community/Qwen3.5-0.8B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm runs=4 cooldown=30 context-tokens=2048 turns=qwen3.5-0.8b",
+     "android llama.cpp ggml-org/Qwen3.5-0.8B-GGUF long-context-1024-gen256 backend=gpu engine-build=b13368-snapdragon file=Qwen3.5-0.8B-Q8_0.gguf runs=4 cooldown=30 context-tokens=2048 turns=qwen3.5-0.8b",
+     "android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-20x128 backend=cpu regime=warm file=Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm runs=4 cooldown=5 context-tokens=2048 turns=qwen3.5-0.8b",
+     "android llama.cpp ggml-org/Qwen3.5-0.8B-GGUF native-benchmark-20x128 file=Qwen3.5-0.8B-Q8_0.gguf runs=3 cooldown=5 context-tokens=2048 turns=qwen3.5-0.8b engine-build=b13368-snapdragon",
+     "android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-20x128 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm runs=4 cooldown=5 context-tokens=2048 turns=qwen3.5-0.8b",
+     "android llama.cpp ggml-org/Qwen3.5-0.8B-GGUF native-benchmark-20x128 backend=gpu engine-build=b13368-snapdragon file=Qwen3.5-0.8B-Q8_0.gguf runs=3 cooldown=5 context-tokens=2048 turns=qwen3.5-0.8b"
+    ],
+    "state": "complete",
+    "session": "elb-0001-m1q-36-qwen3-5-0-8b-1-95e93c03",
+    "minutes_billed": 41.45
+   },
+   {
+    "name": "m1q-36-lfm3-1-7b",
+    "rows": [
+     "android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 backend=cpu regime=warm file=LFM3-1.7B_int8_ekv2048.litertlm runs=4 cooldown=30 context-tokens=2048 turns=lfm3-1.7b",
+     "android llama.cpp LiquidAI/LFM3-1.7B-GGUF native-benchmark-1024x256 file=LFM3-1.7B-Q8_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=lfm3-1.7b engine-build=b13368-snapdragon",
+     "android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=LFM3-1.7B_int8_ekv2048.litertlm runs=4 cooldown=30 context-tokens=2048 turns=lfm3-1.7b",
+     "android llama.cpp LiquidAI/LFM3-1.7B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=LFM3-1.7B-Q8_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=lfm3-1.7b",
+     "android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=cpu file=LFM3-1.7B_int8_ekv2048.litertlm runs=4 cooldown=30 context-tokens=2048 turns=lfm3-1.7b",
+     "android llama.cpp LiquidAI/LFM3-1.7B-GGUF long-context-1024-gen256 file=LFM3-1.7B-Q8_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=lfm3-1.7b engine-build=b13368-snapdragon",
+     "android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_int8_ekv2048.litertlm runs=4 cooldown=30 context-tokens=2048 turns=lfm3-1.7b",
+     "android llama.cpp LiquidAI/LFM3-1.7B-GGUF long-context-1024-gen256 backend=gpu engine-build=b13368-snapdragon file=LFM3-1.7B-Q8_0.gguf runs=4 cooldown=30 context-tokens=2048 turns=lfm3-1.7b",
+     "android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-20x128 backend=cpu regime=warm file=LFM3-1.7B_int8_ekv2048.litertlm runs=4 cooldown=5 context-tokens=2048 turns=lfm3-1.7b",
+     "android llama.cpp LiquidAI/LFM3-1.7B-GGUF native-benchmark-20x128 file=LFM3-1.7B-Q8_0.gguf runs=3 cooldown=5 context-tokens=2048 turns=lfm3-1.7b engine-build=b13368-snapdragon",
+     "android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-20x128 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=LFM3-1.7B_int8_ekv2048.litertlm runs=4 cooldown=5 context-tokens=2048 turns=lfm3-1.7b",
+     "android llama.cpp LiquidAI/LFM3-1.7B-GGUF native-benchmark-20x128 backend=gpu engine-build=b13368-snapdragon file=LFM3-1.7B-Q8_0.gguf runs=3 cooldown=5 context-tokens=2048 turns=lfm3-1.7b"
+    ],
+    "state": "complete",
+    "session": "elb-0001-m1q-36-lfm3-1-7b-1-f98ca7fb",
+    "minutes_billed": 49.57
+   },
+   {
+    "name": "m1q-36-qwen3-0-6b",
+    "rows": [
+     "android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm runs=4 cooldown=30 context-tokens=2048 turns=qwen3-0.6b",
+     "android llama.cpp ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 file=Qwen3-0.6B-Q4_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=qwen3-0.6b engine-build=b13368-snapdragon",
+     "android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm runs=4 cooldown=30 context-tokens=2048 turns=qwen3-0.6b",
+     "android llama.cpp ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=Qwen3-0.6B-Q4_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=qwen3-0.6b"
+    ],
+    "state": "complete",
+    "session": "elb-0001-m1q-36-qwen3-0-6b-1-bd87236a",
+    "minutes_billed": 10.7
+   },
+   {
+    "name": "m1q-36-qwen3-1-7b",
+    "rows": [
+     "android litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm runs=4 cooldown=30 context-tokens=2048 turns=qwen3-1.7b",
+     "android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-1024x256 file=Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf runs=3 cooldown=30 context-tokens=2048 turns=qwen3-1.7b engine-build=b13368-snapdragon",
+     "android litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm runs=4 cooldown=30 context-tokens=2048 turns=qwen3-1.7b",
+     "android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf runs=3 cooldown=30 context-tokens=2048 turns=qwen3-1.7b"
+    ],
+    "state": "complete",
+    "session": "elb-0001-m1q-36-qwen3-1-7b-1-82de2322",
+    "minutes_billed": 14.18
+   },
+   {
+    "name": "m1q-36-qwen3-5-0-8b-own",
+    "rows": [
+     "android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3.5-0.8B_mixed48_h1024.litertlm runs=4 cooldown=30 context-tokens=2048 turns=qwen3.5-0.8b-own",
+     "android llama.cpp ggml-org/Qwen3.5-0.8B-GGUF native-benchmark-1024x256 file=Qwen3.5-0.8B-Q4_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=qwen3.5-0.8b-own engine-build=b13368-snapdragon",
+     "android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=Qwen3.5-0.8B_mixed48_h1024.litertlm runs=4 cooldown=30 context-tokens=2048 turns=qwen3.5-0.8b-own",
+     "android llama.cpp ggml-org/Qwen3.5-0.8B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=Qwen3.5-0.8B-Q4_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=qwen3.5-0.8b-own"
+    ],
+    "state": "complete",
+    "session": "elb-0001-m1q-36-qwen3-5-0-8b-own-1-6b81421c",
+    "minutes_billed": 13.72
+   },
+   {
+    "name": "m1q-36-lfm3-1-7b-own",
+    "rows": [
+     "android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 backend=cpu regime=warm file=LFM3-1.7B_mixed_int4_ekv2048.litertlm runs=4 cooldown=30 context-tokens=2048 turns=lfm3-1.7b-own",
+     "android llama.cpp bartowski/LFM3-1.7B-GGUF native-benchmark-1024x256 file=LFM3-1.7B-Q4_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=lfm3-1.7b-own engine-build=b13368-snapdragon",
+     "android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm runs=4 cooldown=30 context-tokens=2048 turns=lfm3-1.7b-own pair=lfm3-1.7b-files",
+     "android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=LFM3-1.7B_int4_gpu_ekv2048.litertlm runs=4 cooldown=30 context-tokens=2048 turns=lfm3-1.7b-own pair=lfm3-1.7b-files",
+     "android llama.cpp bartowski/LFM3-1.7B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=LFM3-1.7B-Q4_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=lfm3-1.7b-own"
+    ],
+    "state": "complete",
+    "session": "elb-0001-m1q-36-lfm3-1-7b-own-1-339da60a",
+    "minutes_billed": 21.23
+   }
+  ],
+  "rows_planned": 48,
+  "rows_without_number": [
+   {
+    "row": "android llama.cpp google/gemma-4-E4B-it native-benchmark-1024x256 exclude=its-file-is-over-the-size-this-run-takes context-tokens=2048 turns=gemma-4-e4b",
+    "reason": "its file is over the size this run takes"
+   },
+   {
+    "row": "app-path-android/litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_native-benchmark-1024x256__ctx2048_filee2a771435f195d7e10ccd4047ab1923a99fa8ad0d7b03e45d3983797bb0c7577__warm_2026-12-24T13-08-27_run1.json",
+    "record": "app-path-android/litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_native-benchmark-1024x256__ctx2048_filee2a771435f195d7e10ccd4047ab1923a99fa8ad0d7b03e45d3983797bb0c7577__warm_2026-12-24T13-08-27_run1.json",
+    "reason": "missing or invalid sha256 of the model file"
+   },
+   {
+    "row": "app-path-android/litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_native-benchmark-1024x256__ctx2048_filee2a771435f195d7e10ccd4047ab1923a99fa8ad0d7b03e45d3983797bb0c7577__warm_2026-12-24T13-13-31_run2.json",
+    "record": "app-path-android/litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_native-benchmark-1024x256__ctx2048_filee2a771435f195d7e10ccd4047ab1923a99fa8ad0d7b03e45d3983797bb0c7577__warm_2026-12-24T13-13-31_run2.json",
+    "reason": "missing or invalid sha256 of the model file"
+   },
+   {
+    "row": "app-path-android/litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_native-benchmark-1024x256__ctx2048_filee2a771435f195d7e10ccd4047ab1923a99fa8ad0d7b03e45d3983797bb0c7577__warm_2026-12-24T13-20-18_run3.json",
+    "record": "app-path-android/litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_native-benchmark-1024x256__ctx2048_filee2a771435f195d7e10ccd4047ab1923a99fa8ad0d7b03e45d3983797bb0c7577__warm_2026-12-24T13-20-18_run3.json",
+    "reason": "missing or invalid sha256 of the model file"
+   },
+   {
+    "row": "app-path-android/litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_native-benchmark-1024x256__ctx2048_filee2a771435f195d7e10ccd4047ab1923a99fa8ad0d7b03e45d3983797bb0c7577__warm_2026-12-24T13-24-41_run4.json",
+    "record": "app-path-android/litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_native-benchmark-1024x256__ctx2048_filee2a771435f195d7e10ccd4047ab1923a99fa8ad0d7b03e45d3983797bb0c7577__warm_2026-12-24T13-24-41_run4.json",
+    "reason": "missing or invalid sha256 of the model file"
+   }
+  ]
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

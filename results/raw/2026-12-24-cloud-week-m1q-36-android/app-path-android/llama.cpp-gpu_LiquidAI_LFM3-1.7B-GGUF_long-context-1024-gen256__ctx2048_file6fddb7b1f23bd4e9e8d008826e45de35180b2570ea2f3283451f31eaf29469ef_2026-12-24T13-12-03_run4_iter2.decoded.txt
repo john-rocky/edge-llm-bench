@@ -1,0 +1,12 @@
+We need to answer: "The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early."
+
+We need to produce 25 items, numbered from 1 to 25. For each, we must provide two full sentences of explanation. So each bullet/item will have exactly two sentences? The instruction: "Number every item and give each one two full sentences of explanation." Means for each number, we should write two sentences (i.e., a paragraph with two sentences). We need to ensure no early stopping.
+
+We must talk about on-device AI capabilities that a cloud model cannot do. So think of tasks like real-time inference without latency, privacy preservation, offline operation, low bandwidth usage, ability to run on limited hardware, customization for local data, etc.
+
+Let's brainstorm 25 distinct things:
+
+1. Real-time language generation with zero network delay.
+2. On-device personalization using user-specific data stored locally.
+3. Privacy-preserving processing of sensitive information without sending it to servers.
+4

@@ -1,0 +1,65 @@
+date: Thu Dec 24 04:56:48 PST 2026
+epoch: 1798117007
+ro.product.model: SM-S942U1
+ro.product.device: m1q
+ro.build.fingerprint: samsung/m1quew/m1q:16/BP4A.251205.006/S942U1UEU1AZAD_OYM1AZAD:user/release-keys
+ro.serialnoSha256: 1c09e5404701668a5d7b08a90aee904e974af803d3795205e55dbbc54773940a
+ro.build.version.release: 16
+ro.build.version.security_patch: 2026-01-01
+ro.soc.model: SM8850
+kernel: Linux localhost 6.12.30-android16-5-p595aaaa-abogkiS942USQU1AZAD-4k #1 SMP PREEMPT Tue Jan 13 09:51:35 UTC 2026 aarch64 Toybox
+taskset: /system/bin/taskset
+timeout: /system/bin/timeout
+cell: qwen3.5-0.8b-own
+argc: 14
+arg: --turns=/data/local/tmp/llmbench/turns.sh
+arg: --mask=none
+arg: --dir=/data/local/tmp/llmbench
+arg: --output_dir=/data/local/tmp/llmbench/ddp-out
+arg: --thermal_wait=600
+arg: --cpucap_wait=0
+arg: --budget=1560
+arg: --cell=qwen3.5-0.8b-own
+arg: --model_links=1
+arg: --wait_total=120
+arg: --clock_wait=120
+arg: --clock_total=315
+arg: --clock_rows=a,b
+arg: --clock_held=0:3187200,6:3398400
+sha256:
+sha256sum: /data/local/tmp/llmbench/llama-cli: No such file or directory
+sha256sum: /data/local/tmp/llmbench/llama-bench: No such file or directory
+sha256sum: /data/local/tmp/llmbench/llama-server: No such file or directory
+sha256sum: /data/local/tmp/llmbench/llama_two_pass.sh: No such file or directory
+sha256sum: /data/local/tmp/llmbench/executorch-*/*: No such file or directory
+sha256sum: /data/local/tmp/llmbench/models/*/*: No such file or directory
+sha256sum: /data/local/tmp/llmbench/prompts/*: No such file or directory
+a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434  /data/local/tmp/llmbench/litert_lm_main
+310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d  /data/local/tmp/llmbench/litert_lm_advanced_main
+6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9  /data/local/tmp/llmbench/libwebgpu_dawn.so
+787d33794d04c602aaeeb2d13c2707fd2610012712b73d892a04cf34c49d8fa9  /data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench
+2dc86fc0cb486ce4eb0e0b082f28f5c420d23badc8cae447e96db33fb8f6742d  /data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-cli
+f140f1598eb276d6d8fb8b2bf34aa33eed0792f632db574e40b31ffff4c396a3  /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-base.so
+f943417322dbd56116b0ba64de693d0d6c5d723f036d02eb4d12030b89a5ed70  /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-cpu.so
+b8be631bc01eafaed6b15803fe275a0e89c672af338d84b09c846901419c76a2  /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-hexagon.so
+1d459a7f4f52c03d2e87f111369864c8989f2b68cb722d2091b6ad135cdb5aaf  /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v73.so
+c0e7711b0d06ea87f0055258c273fe6d3b4020b68b882ff8e7325faa8c5a9864  /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v75.so
+db88cc5820bafe9b450168f42505ed21b81dd573725aa84a030fb36cbddf5638  /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v79.so
+38a590bde9e42cbb4843257172f6c0ded56822cb557b4f00c79d36a96633fa26  /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v81.so
+a3296b684c4d3c56ac113603e01123899a6961a114d71dfdd3e1d20df6e34e0f  /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-htp-v85.so
+53fd0b44a69939a6f81d8d430f3da64784dccc0cb9253e7e581c1e45407dbc10  /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-opencl.so
+1d48830af8e26bedced5f35852e91c235847cc883061a5c40502c337ddaf3349  /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-rpc.so
+b40e4a89e1df4bc499e0bf943a5a15832013c64a57b3e32a8598abf96139daac  /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml.so
+f9975cba12636fed513428ac6217f0185c5488c1c02cc503e2a8c609ccd8cae1  /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama-bench-impl.so
+c32fa96b5e63b8a311ce09ac6e7049d139d4ecf83795bb1ad9329c34b6b592f4  /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama-cli-impl.so
+5711518fd03ae2fdcde7067cb1bdf66c1743140fe2bf87068981948dc82c68a8  /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama-common.so
+6be606c7027ff83c74bb4759aa07c9416d2952f05342239b5db8068334bc953f  /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama-server-impl.so
+2b26c20de9c144d70dba73506e0fed7bfa71640f4392b2aa6cf3a03810127371  /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libllama.so
+fae76c66b2fd9665f42002684f7815c26d1e7af8c121becc68deb81634b126ed  /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libmtmd.so
+2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0  /data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_main
+bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b  /data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main
+3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b  /data/local/tmp/llmbench/engines/v0.21.0-pregpu/libLiteRtClGlAccelerator.so
+6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9  /data/local/tmp/llmbench/engines/v0.21.0-pregpu/libwebgpu_dawn.so
+57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf  /data/local/tmp/llmbench/models/ggml-org_Qwen3.5-0.8B-GGUF_Qwen3.5-0.8B-Q4_0.gguf
+61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35  /data/local/tmp/llmbench/models/litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_mixed48_h1024.litertlm
+95705ff50edc8995776f88109a81f35ad20c84eba8f3fa94e55f69527b387cc9  /data/local/tmp/llmbench/turns.sh

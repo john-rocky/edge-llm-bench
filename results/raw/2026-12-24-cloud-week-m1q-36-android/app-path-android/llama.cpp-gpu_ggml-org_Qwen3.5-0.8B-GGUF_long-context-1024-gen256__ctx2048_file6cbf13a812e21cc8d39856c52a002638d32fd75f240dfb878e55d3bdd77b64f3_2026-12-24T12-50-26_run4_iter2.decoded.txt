@@ -1,0 +1,17 @@
+1. **Real-time Neural Translation**
+   A cloud model requires a human to manually select a language pair and wait for the translation to complete, whereas a phone model can instantly translate text in real-time without any human intervention.
+
+2. **Automatic Video Editing**
+   Cloud models often struggle with complex video editing tasks because they lack the necessary hardware and processing power to render high-resolution video frames instantly, while a phone model can perform real-time video editing directly on the device.
+
+3. **Advanced Medical Diagnosis**
+   Cloud models are limited by their data privacy and the need for human review, making them unable to provide immediate, accurate medical diagnoses for patients without human oversight.
+
+4. **Instant Weather Forecasting**
+   Cloud models rely on historical data and satellite imagery, which may not be up-to-date or accurate enough for real-time weather conditions, while a phone model can provide accurate, live weather updates instantly.
+
+5. **Automatic Document Signing**
+   Cloud models often require a human to manually sign documents, whereas a phone model can automatically sign documents using biometric or fingerprint technology without human interaction.
+
+6. **Real-time Traffic Monitoring**
+   Cloud models are often too slow to process traffic data in real-time, leading to delayed updates

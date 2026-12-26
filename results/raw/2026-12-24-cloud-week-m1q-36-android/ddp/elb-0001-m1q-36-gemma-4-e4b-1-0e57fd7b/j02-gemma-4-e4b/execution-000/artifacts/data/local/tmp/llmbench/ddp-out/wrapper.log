@@ -1,0 +1,27 @@
+1798114428 ddp_cell.sh start cell=gemma-4-e4b runs=1 cooldown=0 mask=none timeout=1800 budget=1380
+1798114428 unpacked litert-lm-v0.21.0-pregpu.tar
+1798114428 unpacked litert-lm-v0.21.0.tar
+1798114431 provenance written
+1798114452 run 1 a start
+1798114505 run 1 a end exit=0
+1798114550 run 1 b start
+1798114588 run 1 b end exit=0
+1798114633 run 2 b start
+1798114665 run 2 b end exit=0
+1798114711 run 2 a start
+1798114754 run 2 a end exit=0
+1798114799 run 3 b start
+1798114833 run 3 b end exit=0
+1798114878 run 3 a start
+1798114927 run 3 a end exit=0
+1798115002 run 4 b start
+1798115039 run 4 b end exit=0
+1798115084 run 4 a start
+1798115131 run 4 a end exit=0
+1798115131 all runs finished
+total 18
+drwxrwxrwx 2 shell shell 3452 2026-12-24 04:25 a
+drwxrwxrwx 2 shell shell 3452 2026-12-24 04:23 b
+-rw-rw-rw- 1 shell shell 2764 2026-12-24 04:13 provenance.txt
+-rwxrwxrwx 1 shell shell 1460 2026-12-24 04:13 turns.sh
+-rw-rw-rw- 1 shell shell  689 2026-12-24 04:25 wrapper.log

@@ -1,0 +1,63 @@
+1798117514 ddp_cell.sh start cell=lfm3-1.7b-own runs=1 cooldown=0 mask=none timeout=1800 budget=2100
+1798117515 unpacked litert-lm-v0.21.0-pregpu.tar
+1798117515 unpacked litert-lm-v0.21.0.tar
+1798117515 unpacked llama.cpp-b13368-snapdragon.tar
+1798117521 provenance written
+1798117641 run 1 a start
+1798117676 run 1 a end exit=0
+1798117707 run 1 c start
+1798117732 run 1 c end exit=0
+1798117762 run 1 d start
+1798117781 run 1 d end exit=0
+1798117812 run 2 d start
+1798117827 run 2 d end exit=0
+1798117858 run 1 b p1 (prefill) start
+1798117868 run 1 b p1 (prefill) end exit=0
+1798117868 run 1 b p2 (decode) start
+1798117891 run 1 b p2 (decode) end exit=0
+1798118012 run 2 c start
+1798118031 run 2 c end exit=0
+1798118062 run 2 a start
+1798118089 run 2 a end exit=0
+1798118148 run 1 e p1 (prefill) start
+1798118177 run 1 e p1 (prefill) end exit=0
+1798118177 run 1 e p2 (decode) start
+1798118202 run 1 e p2 (decode) end exit=0
+1798118232 run 3 a start
+1798118258 run 3 a end exit=0
+1798118289 run 2 e p1 (prefill) start
+1798118298 run 2 e p1 (prefill) end exit=0
+1798118298 run 2 e p2 (decode) start
+1798118323 run 2 e p2 (decode) end exit=0
+1798118354 run 2 b p1 (prefill) start
+1798118364 run 2 b p1 (prefill) end exit=0
+1798118364 run 2 b p2 (decode) start
+1798118388 run 2 b p2 (decode) end exit=0
+1798118419 run 3 c start
+1798118440 run 3 c end exit=0
+1798118470 run 3 b p1 (prefill) start
+1798118481 run 3 b p1 (prefill) end exit=0
+1798118481 run 3 b p2 (decode) start
+1798118503 run 3 b p2 (decode) end exit=0
+1798118533 run 3 d start
+1798118550 run 3 d end exit=0
+1798118580 run 4 a start
+1798118605 run 4 a end exit=0
+1798118636 run 4 d start
+1798118651 run 4 d end exit=0
+1798118682 run 4 c start
+1798118701 run 4 c end exit=0
+1798118732 run 3 e p1 (prefill) start
+1798118741 run 3 e p1 (prefill) end exit=0
+1798118741 run 3 e p2 (decode) start
+1798118764 run 3 e p2 (decode) end exit=0
+1798118764 all runs finished
+total 31
+drwxrwxrwx 2 shell shell 3452 2026-12-24 05:23 a
+drwxrwxrwx 2 shell shell 3452 2026-12-24 05:21 b
+drwxrwxrwx 2 shell shell 3452 2026-12-24 05:25 c
+drwxrwxrwx 2 shell shell 3452 2026-12-24 05:24 d
+drwxrwxrwx 2 shell shell 3452 2026-12-24 05:26 e
+-rw-rw-rw- 1 shell shell 5720 2026-12-24 05:05 provenance.txt
+-rwxrwxrwx 1 shell shell 3920 2026-12-24 05:05 turns.sh
+-rw-rw-rw- 1 shell shell 1923 2026-12-24 05:26 wrapper.log

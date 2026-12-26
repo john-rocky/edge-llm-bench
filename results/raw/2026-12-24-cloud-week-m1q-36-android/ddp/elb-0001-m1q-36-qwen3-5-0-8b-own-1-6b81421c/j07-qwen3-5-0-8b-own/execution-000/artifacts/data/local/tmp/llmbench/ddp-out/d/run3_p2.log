@@ -1,0 +1,161 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3187200 3398400
+CPUTIME 1798117808.183065
+CPUPART /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-cpu.so 
+VmHWM:	  715344 kB
+VmRSS:	  194756 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  456540 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  481896 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  470388 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  494512 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  493140 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  493044 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  548464 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  548036 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  547892 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  547892 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  547892 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  548020 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  548532 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  548532 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+CPUTIME 1798117816.500803
+VmHWM:	  715344 kB
+VmRSS:	  548532 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  548228 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3398400
+CPUTIME 1798117817.537485
+VmHWM:	  715344 kB
+VmRSS:	  548228 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+CPUTIME 1798117818.056340
+VmHWM:	  715344 kB
+VmRSS:	  548640 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  548768 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3398400
+CPUTIME 1798117819.091612
+VmHWM:	  715344 kB
+VmRSS:	  548708 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  548576 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  548576 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  548576 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+CPUTIME 1798117821.168177
+VmHWM:	  715344 kB
+VmRSS:	  548832 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  548812 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  548812 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  548300 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  715344 kB
+VmRSS:	  548428 kB
+Cpus_allowed_list:	0-7
+===ENGINE_OUTPUT===
+ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
+
+ggml_opencl: device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml_opencl: default device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml-hex: Loading driver libcdsprpc.so
+ggml-hex: using CDSP domain: instance-id 0 id 1000 name 'nsp1000'
+ggml-hex: Hexagon backend (experimental) : allocating new registry : ndev 1
+ggml-hex: Hexagon Arch version v81, DMA64 enabled
+ggml-hex: device 0: HTP0 (phys=0, virt=0, domain=nsp1000:1000)
+[
+  {
+    "build_commit": "7b923e60a",
+    "build_number": 13368,
+    "cpu_info": "CPU",
+    "gpu_info": "QUALCOMM Adreno(TM) 840, Hexagon",
+    "backends": "OpenCL,HTP",
+    "model_filename": "/data/local/tmp/llmbench/models/ggml-org_Qwen3.5-0.8B-GGUF_Qwen3.5-0.8B-Q4_0.gguf",
+    "model_type": "qwen35 0.8B Q4_0",
+    "model_size": 552074496,
+    "model_n_params": 752393024,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 4,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": 99,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "GPUOpenCL",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 0,
+    "n_gen": 256,
+    "n_depth": 1024,
+    "test_time": "2026-12-24T13:10:09Z",
+    "avg_ns": 5671321065,
+    "stddev_ns": 36358813,
+    "avg_ts": 45.140322,
+    "stddev_ts": 0.289393,
+    "samples_ns": [ 5697030519, 5645611612 ],
+    "samples_ts": [ 44.9357, 45.345 ]
+  }
+]
+EXIT_CODE=0
