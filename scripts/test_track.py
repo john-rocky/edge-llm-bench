@@ -624,14 +624,20 @@ class Measured(Case):
                     self.assertIn(track.file_run(ids, x[2], next((w[5:] for w in x if w.startswith("file=")), "")), files, line)
 
     def test_a_file_is_answered_first_by_every_way_to_name_it_also_where_a_person_wrote_its_rows(self):
-        """unsloth's Q4_K_M is in no model list: its rows stand in lists written by hand, on Android by the file's name, elsewhere by the app's id."""
+        """unsloth's Q4_K_M: its rows stand in lists written by hand, on Android by the file's name, elsewhere by the app's id. The model list can have
+        the file or not. Where it does, the answer also says which content it knows."""
         repo, file = "unsloth/Qwen3-0.6B-GGUF", "Qwen3-0.6B-Q4_K_M.gguf"
         text = "\n".join((track.ROOT / x).read_text() for x in track.validate_cells.lists_that_run(model_list.SCHEDULE, track.ROOT)) + "\n"
         rows = [x for x in text.splitlines() if not x.startswith("#") and (f" {repo} " in x and f"file={file}" in x or f" {repo}/Q4_K_M " in x)]
         self.assertTrue(rows)
-        for name in (f"{repo}/{file}", f"https://huggingface.co/{repo}/blob/main/{file}?download=true", f"huggingface.co/{repo}/resolve/main/{file}"):
+        model = next(m for m in self.d["models"] if m["base"] == "Qwen/Qwen3-0.6B")
+        others = [f for f in model["files"] if (f["repo"], f["file"]) != (repo, file)]
+        listed = dict(runtime="llama.cpp", repo=repo, file=file, revision="", sha256="ac2d97712095" + "0" * 52, shards=1, bytes=396705472, set=None)
+        names = f"{repo}/{file}", f"https://huggingface.co/{repo}/blob/main/{file}?download=true", f"huggingface.co/{repo}/resolve/main/{file}"
+        for files, content, name in [(files, content, name) for files, content in ((others, ""), ([*others, listed], " (sha256 ac2d97712095)")) for name in names]:
+            model["files"] = files
             said, without = self.about(name, card(repo, "Qwen/Qwen3-0.6B"))
-            self.assertEqual((said[0], without), (f"{repo}/{file}", ""))
+            self.assertEqual((said[0], without), (f"{repo}/{file}{content}", ""))
             self.assertRegex(said[1], r"^  stored: [\d,]+ runs, newest 20\d\d-\d\d-\d\d, on .*Galaxy S26")
             self.assertTrue(said[2].startswith(f"  planned: {len(rows)} rows (Android phones "), said[2])
             self.assertEqual(said[3], "Qwen3-0.6B, every file")
