@@ -303,6 +303,11 @@
    "bytes": 2119843840,
    "sha256": "c2438cb9c050220e667366b4beeca4daac56e693b226420674f53fc40f007c49",
    "revision": "e0d1b27e9b76de8b71228741844646a409328c8c"
+  },
+  "Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm": {
+   "bytes": 2043740160,
+   "sha256": "b3cb155924a5b60e82063bcfc1e3cdd14914ea58da6667b28ab633121f102e1b",
+   "revision": "e0d1b27e9b76de8b71228741844646a409328c8c"
   }
  },
  "unsloth/Qwen3.5-2B-GGUF": {
@@ -316,6 +321,11 @@
   "Qwen3.5-4B_mixed_int4.litertlm": {
    "bytes": 2754166784,
    "sha256": "878e5d1926ecc4930e24c62de43a7038edeeb0c57446231086b139892984a5fd",
+   "revision": "5335f3f9af0fe301a6582246fe3a680c5c3d5abd"
+  },
+  "Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm": {
+   "bytes": 2698231808,
+   "sha256": "edf14464839660206b1604dbaa6ca500fc7c88c63e5a070f9ea248aa1458ffc0",
    "revision": "5335f3f9af0fe301a6582246fe3a680c5c3d5abd"
   }
  },

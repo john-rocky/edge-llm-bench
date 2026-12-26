@@ -6244,6 +6244,12 @@
      "set": "w8",
      "ref": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200.litertlm",
      "why": "the file the rows have run so far; the _int8_fp16_gpu_composite_v0200 file has not been timed beside it on a Mac"
+    },
+    {
+     "on": "android",
+     "set": "w8",
+     "ref": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm",
+     "why": "its card names it for the GPU of an Android phone; the weights of the _int8_gpu_composite_v0200 file, computed in 16 bits where the others ask for 32"
     }
    ]
   },
@@ -10382,6 +10388,12 @@
      "set": "w4h8",
      "ref": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm",
      "why": "the file the rows have run so far; the _mixed_int4_fp16_gpu_composite_v0200 file has not been timed beside it on a Mac"
+    },
+    {
+     "on": "android",
+     "set": "w4h8",
+     "ref": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
+     "why": "its card names it for a GPU; it computes in 16 bits where the others ask for 32, and on a Galaxy S26 it read a prompt 5 times as fast as the _mixed_int4_gpu_composite_v0200 file (the card, 25 December 2026)"
     }
    ]
   },
