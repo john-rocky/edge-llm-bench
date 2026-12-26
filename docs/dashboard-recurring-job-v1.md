@@ -3442,8 +3442,9 @@ It is off by default. Once the morning check has started the heartbeat, the rene
 waits until no measurement holds the host, takes the post lock and counts committed records.
 It does not wait for a session that runs from this checkout. The records of that session
 count from the next morning on.
-With `push_bench` on, it sends the device systems, the six tables and the new addresses in a separate
-commit. A failed push takes that commit back. Later posts skip any renewal left
+With `push_bench` on, it sends the device systems and the six tables in a separate commit, and
+the new addresses in another one with a push of its own: a push hook that refuses an address holds
+no table back. A failed push takes its commit back. Later posts skip any renewal left
 by an interruption. The next morning counts again. The daily import of cloud weeks
 (`--take-weeks`) starts the same renewal when it has taken one in.
 

@@ -2375,7 +2375,8 @@ def campaigns_of(commits):
 
 
 def post_lines(top, sw, tmp):
-    """Under the post lock, count only HEAD's records. A held or unfinished sitting never contributes."""
+    """Under the post lock, count only HEAD's records. A held or unfinished sitting never contributes. The addresses of new model files
+    go in a push of their own: a file can stop being open at any time, and a refusal must not hold the other tables."""
     head, branch = rev(top, "HEAD"), branch_of(top)
     if not branch or not head or git_busy(top):
         raise RuntimeError("the checkout is busy or has no branch")
@@ -2404,30 +2405,44 @@ def post_lines(top, sw, tmp):
     if not sw["push_bench"]:
         return "Comparison tables counted. Nothing sent (push_bench off)."
     Path(message).write_text(LINES_SUBJECT + "\n")
-    sha, why, _ = commit_index(top, index, head, branch, message, sorted(paths), sw["push_bench"])
-    if not sha:
-        raise RuntimeError(why)
-    try:
-        if paths_of(top, head, "--", *paths):
-            raise RuntimeError("a comparison table changed during the commit")
-        renew_lines.install([(Path(top, f), Path(tree, f)) for f in paths])
-        row = {}
-        push_bench(top, branch, sha, tree, sw, row, [], tmp, sha)
-        if not row["push_bench"].startswith("pushed"):
-            raise RuntimeError(row["push_bench"])
-    except BaseException:
-        if branch_of(top) != branch or git(top, "update-ref", f"refs/heads/{branch}", head, sha)[0]:
+
+    def send(paths, head, work):
+        checked("read-tree", head)
+        checked(f"--work-tree={tree}", "add", "--", *paths)
+        sha, why, _ = commit_index(top, index, head, branch, message, sorted(paths), sw["push_bench"])
+        if not sha:
+            raise RuntimeError(why)
+        try:
+            if paths_of(top, head, "--", *paths):
+                raise RuntimeError("a comparison table changed during the commit")
+            renew_lines.install([(Path(top, f), Path(tree, f)) for f in paths])
+            row = {}
+            push_bench(top, branch, sha, tree, sw, row, [], work, sha)
+            if not row["push_bench"].startswith("pushed"):
+                raise RuntimeError(row["push_bench"])
+        except BaseException:
+            if branch_of(top) != branch or git(top, "update-ref", f"refs/heads/{branch}", head, sha)[0]:
+                raise
+            # An unstaged edit stays on disk, a staged one in both places.
+            ours = paths - paths_of(top, "--cached", sha, "--", *paths)
+            edited = ours & paths_of(top, sha, "--", *paths)
+            for action, files in (("checkout", ours - edited), ("reset", edited)):
+                if files:
+                    rc, out = git(top, action, "-q", head, "--", *files)
+                    if rc:
+                        raise RuntimeError(f"could not restore the comparison tables: {short(out, 160)}")
             raise
-        # An unstaged edit stays on disk, a staged one in both places.
-        ours = paths - paths_of(top, "--cached", sha, "--", *paths)
-        edited = ours & paths_of(top, sha, "--", *paths)
-        for action, files in (("checkout", ours - edited), ("reset", edited)):
-            if files:
-                rc, out = git(top, action, "-q", head, "--", *files)
-                if rc:
-                    raise RuntimeError(f"could not restore the comparison tables: {short(out, 160)}")
-        raise
-    return p.stdout.strip()
+        return sha
+
+    said, addresses = p.stdout.strip(), paths & {renew_lines.ADDRESSES}
+    if paths - addresses:
+        head = send(paths - addresses, head, tmp)
+    if addresses:
+        try:
+            send(addresses, head, tempfile.mkdtemp(dir=tmp))
+        except Exception as exc:    # the other tables are public by now
+            said = (said.rstrip(".") + ". " if said else "") + f"The addresses of new model files were not sent. {short(str(exc), 160)}"
+    return said
 
 
 def push_left(top, sw, row):

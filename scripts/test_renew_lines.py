@@ -282,6 +282,58 @@ class Sending(unittest.TestCase):
         self.assertEqual(self.renew(), "renewed")
         self.assertEqual(self.git("show", "origin/main:" + lines.LINES[0]), "fresh")
 
+    def test_a_refused_address_holds_no_other_table_back(self):
+        table = lines.ADDRESSES
+        Path(self.top, "scripts/renew_lines.py").write_text(
+            f"from pathlib import Path\nfor name in ('{lines.LINES[0]}', '{table}'):\n    Path(name).write_text('fresh')\nprint('renewed')")
+        self.git("commit", "-qam", "both tables")
+        self.git("push", "-q", "origin", "main")
+        hook = Path(self.remote, "hooks/pre-receive")
+        hook.write_text(f"#!/bin/sh\nread old new ref\n! git diff --name-only $old $new | grep -qx '{table}'\n")
+        hook.chmod(0o755)
+        text = self.renew()
+        self.assertTrue(text.startswith("renewed. The addresses of new model files were not sent. push"), text)
+        on_main = lambda name: self.git("show", "origin/main:" + name)    # noqa: E731
+        self.assertEqual((on_main(lines.LINES[0]), on_main(table)), ("fresh", "old"))
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "origin/main"))
+        self.assertEqual((self.git("status", "--porcelain"), Path(self.top, table).read_text()), ("", "old"))
+        hook.unlink()
+        own = Path(self.top, ".git/hooks/pre-push")     # this computer's own hook is asked before there is a commit
+        own.write_text(f"#!/bin/sh\nread name new ref old\n! git diff --name-only $old $new | grep -x '{table}'\n")
+        own.chmod(0o755)
+        sh = self.git("rev-parse", "HEAD")
+        self.assertIn("not sent. the pre-push check stops it", self.renew())     # an address alone, and no renewal failed
+        self.assertEqual((self.git("rev-parse", "HEAD"), self.git("status", "--porcelain")), (sh, ""))
+        own.unlink()
+        with mock.patch.object(self.post, "push_bench", side_effect=OSError("disk full")):
+            self.assertIn("not sent. disk full", self.renew())
+        self.assertEqual((self.git("rev-parse", "HEAD"), self.git("status", "--porcelain")), (sh, ""))
+        self.table.write_text("old")
+        self.git("commit", "-qam", "the table as before")
+        self.git("push", "-q", "origin", "main")
+        subprocess.run(["git", "pull", "-q", "--ff-only"], cwd=self.other, check=True)
+        self.advance(self.other, "meanwhile", {"beside": "main"})
+        self.assertEqual(self.renew(), "renewed")
+        self.assertEqual((on_main(lines.LINES[0]), on_main(table), on_main("beside")), ("fresh", "fresh", "main"))
+        subjects = self.git("log", "--format=%s", f"{sh}..origin/main").splitlines()
+        self.assertEqual(subjects.count(self.post.LINES_SUBJECT), 2)
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_a_commit_made_during_the_count_is_not_written_over(self):
+        for name in (lines.LINES[0], lines.ADDRESSES):
+            Path(self.top, "scripts/renew_lines.py").write_text(
+                f"import subprocess\nfrom pathlib import Path\nPath('{name}').write_text('fresh')\nPath(r'{self.top}', '{name}').write_text('by hand')\n"
+                f"subprocess.run(['git', '-C', r'{self.top}', 'commit', '-qam', 'a person'], check=True)")
+            self.git("commit", "-qam", "a slow count")
+            with self.subTest(name):
+                if name == lines.ADDRESSES:
+                    self.assertIn("not sent. moved", self.renew())
+                else:
+                    with self.assertRaisesRegex(RuntimeError, "moved"):
+                        self.renew()
+                self.assertEqual(self.git("log", "-1", "--format=%s"), "a person")
+                self.assertEqual((Path(self.top, name).read_text(), self.git("status", "--porcelain")), ("by hand", ""))
+
     def test_edit(self):
         def refused(*args):
             self.table.write_text("mine")
