@@ -435,8 +435,9 @@ class SameState(unittest.TestCase):
                 pair = [cell("mac", arm, [v, v, v], prompt_tokens=str(t), gen_tokens="128") for arm, v, t in (("mlx-swift", 30, left), ("llama.cpp", 60, right))]
                 self.assertEqual(any("the prompt had not" in w for w, _, _ in board.unlike("mac", SHORT, *pair)), not alike, (left, right))
                 self.assertEqual(any("the prompt had not" in w for w in board.not_ranked("mac", SHORT, *pair)), abs(left - right) >= board.FRAME_TOKENS, (left, right))
-                self.assertEqual(board.order_words("mac", SHORT, *pair, names=("A", "B")).endswith(f"; A's prompt had {left} tokens, B's {right}"),
-                                 abs(left - right) < board.FRAME_TOKENS, (left, right))
+                words = board.order_words("mac", SHORT, *pair, names=("A", "B"))         # one of two sentences, never both
+                self.assertEqual([words.count(f"; A's prompt had {left} tokens, B's {right}"), words.count(f"A read {left:,} prompt tokens and B read {right:,}")],
+                                 [alike, not alike and abs(left - right) < board.FRAME_TOKENS], (left, right))
         self.assertNotIn("prompt had", board.order_words("mac", SHORT, *(cell("mac", a, [v] * 3, prompt_tokens="21", gen_tokens="128") for a, v in (("mlx-swift", 30), ("llama.cpp", 60)))))
         # the 1K text has had two wordings, 1,338 and 1,355 tokens long; a record of the first one names none
         text = lambda version, n: cell("mac", "mlx-swift", [30, 31, 32], LONG, prompt_version=version, prompt_tokens=str(n), gen_tokens="256")  # noqa: E731

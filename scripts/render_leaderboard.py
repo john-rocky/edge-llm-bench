@@ -3196,7 +3196,9 @@ def order_words(plat, task, one, other, metric="decode_tps", digits=2, names=())
     one, other, _ = read_from(plat, task, one, other, metric, digits)
     got = order(plat, task, one, other, metric, digits)
     counts = [x[1]["prompt_tokens"] for x in (one, other)]
-    beside = f"; {names[0]}'s prompt had {counts[0]:.0f} tokens, {names[1]}'s {counts[1]:.0f}" if all(counts) and counts[0] != counts[1] else ""
+    beside = ""
+    if all(counts) and counts[0] != counts[1] and not prompts_unlike(*counts):       # order_notes says it of two lengths that are further apart
+        beside = f"; {names[0]}'s prompt had {counts[0]:.0f} tokens, {names[1]}'s {counts[1]:.0f}"
     held = got and _way_of_the_order(plat, task, one, other, metric, digits)[1]
     all_the_same = got and "".join(
         f"; {says.format(names[who])}" + (f"; {what}" if leads != [0, 0] else "")
