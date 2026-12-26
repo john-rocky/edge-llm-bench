@@ -3,7 +3,9 @@
 Replies and the history of failures stay in ~/bench-linux/answers on the host, across weeks and code folders.
 Only deleting a .work file by hand or starting again with changed settings removes those replies.
 Each queue row has its own output beside the week's folder. Only checked counts and the manifest travel home.
+A model file that a count fetched is removed when the count is whole or given up. The measurement keeps its own copies.
 """
+import glob
 import hashlib
 import json
 from pathlib import Path
@@ -12,17 +14,34 @@ import tempfile
 import time
 
 import answers
+import compare
 import run_linux_week as week
 import school_maths as maths
 
 
+def traces(path):
+    """A fetched model file, the weight cache that its engine wrote beside it, and the part of a download that was killed. A link is not
+    ours: the Hub's own tools make it, to a content that others may use."""
+    path = Path(path)
+    name = glob.escape(path.name)
+    beside = (*path.parent.glob(name + "_*.xnnpack_cache"), *path.parent.glob(f".{name}.*"))
+    return [p for p in (path, *beside) if p.is_file() and not p.is_symlink()]
+
+
 class History:
-    """Remember repeated failures of one model file with one program. A time limit is ordinary progress."""
+    """Remember repeated failures of one model file with one program, and the model files that counts fetched. A time limit is ordinary
+    progress."""
 
     def __init__(self, work):
         self.path = work / "failures.json"
         self.failures = json.loads(self.path.read_text()) if self.path.exists() else {}
         self.notes = []
+        self.fetched_path = work / "fetched.json"
+        try:
+            self.fetched = dict(json.loads(self.fetched_path.read_text())) if self.fetched_path.exists() else {}
+        except (ValueError, TypeError):
+            self.fetched = {}
+            self.notes.append("The list of fetched model files was unreadable. Some may stay on the disk.")
         self.version = [week.sha256(Path(m.__file__)) for m in (answers, maths, maths.gsm8k_answer, maths.answer_check)]
 
     def key(self, file):
@@ -35,8 +54,57 @@ class History:
             self.failures[key] = dict(version=version, causes={})
         return self.failures[key]["causes"]
 
+    def expect(self, files):
+        """Write down the files before any download, so that a later row can remove them if this one is killed."""
+        for key in self.fetched.keys() - {self.key(f) for f in files}:
+            self.remove(key)        # this row does not count this file
+        for f in files:
+            if "source_directory" in f or not f["file"]:
+                continue
+            key, new = self.key(f), [str(compare.snapshot(f) / name) for name in compare.model_list.shards(f)]
+            old = self.fetched.get(key, {}).get("files", [])
+            if set(old) - set(new):
+                self.remove(key)    # the same content in another place
+                if key in self.fetched:     # not removed: the next row tries again, under a name that no file has
+                    self.fetched["left " + old[0]] = self.fetched.pop(key)
+                old = []
+            # One of several parts can be here already. That one was here before.
+            self.fetched[key] = dict(repository=str(compare.hub_repo(f)), files=[p for p in new if p in old or not Path(p).exists()])
+        week.write_json(self.fetched_path, self.fetched)
+
+    def settle(self):
+        """Forget what this row wrote down and never fetched. If such a file comes later, somebody else fetched it."""
+        for key in [key for key, mark in self.fetched.items() if not any(map(traces, mark["files"]))]:
+            self.remove(key)
+
+    def remove(self, key):
+        """Kept, the files of many weeks would fill the disk that the measurement needs too."""
+        mark = self.fetched.get(key)
+        if not mark:
+            return
+        try:
+            for path in map(Path, mark["files"]):
+                for trace in traces(path):
+                    trace.unlink(missing_ok=True)
+                for folder in path.parents:
+                    if not folder.is_relative_to(mark["repository"]):
+                        break
+                    if folder.is_dir():
+                        if any(folder.iterdir()):
+                            break
+                        folder.rmdir()
+            del self.fetched[key]
+            week.write_json(self.fetched_path, self.fetched)
+        except OSError as exc:      # the count is worth more than the room, and the next row tries again
+            note = f"{Path([*mark['files'], key][0]).name} could not be removed ({type(exc).__name__})."
+            if note not in self.notes:
+                self.notes.append(note)
+
     def blocked(self, file, engine):
-        return any(n >= 3 for n in self.attempts(file, engine).values())
+        given_up = any(n >= 3 for n in self.attempts(file, engine).values())
+        if given_up:                # and the row that gave it up may have been killed before it removed the file
+            self.remove(self.key(file))
+        return given_up
 
     def failed(self, file, engine, exc):
         causes = self.attempts(file, engine)
@@ -49,11 +117,13 @@ class History:
             note = f"{file['ref']} failed ({kind})"
             if n == 3:
                 note += " three times for the same cause. Skipping until the file or program changes."
+                self.remove(self.key(file))
             self.notes.append(note)
 
     def completed(self, file):
         self.failures.pop(self.key(file), None)
         week.write_json(self.path, self.failures)
+        self.remove(self.key(file))
 
 
 def count(folder, options):
@@ -73,10 +143,12 @@ def count(folder, options):
         (results / "summary").symlink_to(maths.ROOT / "results/summary")
         files, missing = answers.missing(answers.page_lines(results), answers.model_list.load()["models"])
         ready = list(answers.plan(files, args))
+        history.expect(ready)
         if ready:
             answers.run(ready, args, deadline, Path(temp), history)
         else:
             history.notes.append("No missing count can run here within the limits." if missing else "No counts missing.")
+        history.settle()
     files = {str(p.relative_to(folder)): week.sha256(p) for p in folder.glob("*/*.jsonl")}
     week.write_json(folder / week.MANIFEST, dict(campaign=folder.name, files=files, notes=history.notes))
 

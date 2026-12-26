@@ -3,6 +3,7 @@ import contextlib
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import signal
 import sys
@@ -314,6 +315,8 @@ class Answers(unittest.TestCase):
         with patch.object(answers, "page_lines", lambda results: self.lines), \
                 patch.object(asked, "checked", return_value=dict.fromkeys(check.ASK)), \
                 patch.object(maths, "known_files", return_value={file["sha256"]}), \
+                patch.object(linux.History, "expect", autospec=True, side_effect=linux.History.expect) as expect, \
+                patch.object(linux.History, "settle", autospec=True, side_effect=linux.History.settle) as settle, \
                 contextlib.redirect_stdout(io.StringIO()):
             for name, hours in (("one", "0.51"), ("two", "2")):
                 folder = self.root / "out" / (name + "-answers")
@@ -323,12 +326,94 @@ class Answers(unittest.TestCase):
                     self.assertFalse(report["files"])
                     self.assertEqual(len(self.prompts), 10)
             self.assertEqual(len(self.prompts), 300)
+            self.assertEqual((expect.call_count, settle.call_count), (2, 2))
             self.assertTrue(next((self.root / "answers").glob("*.work")).is_file())
             self.assertEqual(len(report["records"]), 1)
             path, = report["files"]
             self.assertEqual(json.loads(report["records"][path])["right"], "0" + "1" * 299)
             (folder / path).write_text('{"reply": "private text"}\n')
             self.assertFalse(linux.export(folder)["records"])
+
+    def test_a_fetched_file_leaves_the_disk_with_its_count_and_no_other_file_does(self):
+        import linux_answers as linux
+        hub = self.root / "hub"
+        file = dict(self.files[0], repo="org/small", revision="a" * 40, file="quants/small-00001-of-00002.gguf", shards=2, estimate=1)
+        ours = hub / "models--org--small"
+        first, second = (ours / "snapshots" / file["revision"] / name for name in compare.model_list.shards(file))
+        here = dict(file, source_directory=str(first.parents[1]))
+        beside = hub / "models--org--other/snapshots/b/other.gguf"
+        beside.parent.mkdir(parents=True)
+        beside.write_text("another count's")
+        args = answers.arguments(["--missing", "--hours", "8"])
+
+        def write(*paths):
+            for path in paths:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("model")
+
+        def row(outcome, *planned, killed=False):
+            def fetched(f, *_):
+                if "source_directory" not in f:     # as a real count does it, to the place that compare.py chooses
+                    with patch.object(compare, "download", side_effect=lambda ref, repo, revision, dest, choose: write(*(dest / n for n in choose({})))), \
+                            patch.object(compare, "verified_source", side_effect=[False, True]):
+                        compare.fetch_published(f)
+                write(compare.snapshot(f) / (f["file"] + "_17_4.xnnpack_cache"))
+                if outcome:
+                    raise outcome
+                return dict(right="1")
+            history = linux.History(self.root)
+            history.expect(planned)
+            with patch.object(answers, "measure", side_effect=fetched), patch.object(answers, "summary"), \
+                    contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+                answers.run([dict(f) for f in planned], args, 9999, self.root, history)
+            if not killed:
+                history.settle()
+            return history.notes
+
+        with patch.dict(os.environ, HF_HUB_CACHE=str(hub)):
+            row(maths.OutOfTime(), file)
+            self.assertTrue(first.is_file() and second.is_file())       # the next row goes on with it
+            row(None, here)                                             # finds it here, and it is still a count's own
+            self.assertFalse(ours.exists())
+            for times in (1, 2, 3):
+                row(ValueError("broken"), file)
+                self.assertEqual(ours.exists(), times < 3)
+            write(first)                    # the row that gave up was killed before it removed the file
+            (self.root / "fetched.json").write_text(json.dumps({linux.History(self.root).key(file): dict(repository=str(ours), files=[str(first)])}))
+            row(None, here)
+            self.assertFalse(ours.exists())
+            self.version = "2.0"
+            row(maths.OutOfTime(), file, killed=True)
+            write(second.with_name(f".{second.name}.x1y2"))             # half of a download
+            row(None)                                                   # counted elsewhere since
+            self.assertFalse(ours.exists())
+            row(maths.OutOfTime(), file)
+            moved = dict(file, repo="org/renamed")                      # the same content in another place
+            row(None, moved)
+            self.assertEqual([p.name for p in hub.iterdir()], ["models--org--other"])
+            with patch.object(Path, "unlink", side_effect=PermissionError("no")):
+                self.assertEqual(row(None, file), [first.name + " could not be removed (PermissionError)."])
+                row(maths.OutOfTime(), moved)
+            self.assertTrue(first.is_file())
+            row(None, moved)                # and the next row removes both
+            self.assertEqual([p.name for p in hub.iterdir()], ["models--org--other"])
+            write(first)                    # one part was here before any count asked for it
+            row(None, file)
+            self.assertEqual((first.is_file(), second.exists()), (True, False))
+            write(second)
+            row(None, here)                 # and now all of it
+            self.assertTrue(first.is_file() and second.is_file())
+            history = linux.History(self.root)      # a row that was killed before its download
+            for path in (first, second):
+                path.unlink()
+            history.expect([file])
+            for path in (first, second):            # then the Hub's own tools came
+                path.symlink_to(beside)
+            row(None, here)
+            self.assertTrue(first.is_symlink() and second.is_symlink())
+            (self.root / "fetched.json").write_text('{"cut')
+            self.assertIn("unreadable", str(row(None)))
+        self.assertEqual(beside.read_text(), "another count's")
 
     def test_three_failures_of_one_cause_skip_only_that_file_until_a_change(self):
         import linux_answers as linux
