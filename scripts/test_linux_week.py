@@ -1237,7 +1237,7 @@ class CountTest(Home):
         self.entry["answers"] = {"hours": 8, "max_gb": 4}
         self.folder = self.result()
         self.name = self.folder.name + "-answers"
-        stored = next((engines.ROOT / "results/school-maths").glob("*/llama.cpp*.jsonl"))
+        stored = min((engines.ROOT / "results/school-maths").glob("*/llama.cpp*__cpu.jsonl"))
         self.record = json.loads(stored.read_text())
         self.rel = self.record["date"] + "/" + stored.name
         self.path = "results/school-maths/" + self.rel
