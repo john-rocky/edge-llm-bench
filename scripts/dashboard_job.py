@@ -2834,7 +2834,9 @@ def part_state_without(schedule, key, dev, args, info, part, later, phone, now, 
         # runs of tonight keep it
         drops = repeat_moved.leftovers(sys.modules[__name__], key, phone.sizes, kept_models(schedule, key, dev, args, part, (), now))
     need = float("inf") if free is None else want - free - sum(phone.sizes[n] for n in drops)
-    # nothing else on the phone goes for a repeat
+    # nothing else on the phone goes for a repeat, and for a block by day only what the week is done with (repeat_moved.done_with)
+    if need > 0 and part.kind == REPEAT and getattr(args, "done_with", None):
+        drops += copies_for_room({n: gb for n, gb in phone.sizes.items() if n not in drops}, need, [args.done_with], keep)
     if need > 0 and part.kind not in (GAP, REPEAT):
         done = week_done(schedule, dev, None if args.cells else getattr(args, "week_left", None))
         todo = {p.cells for p in payload_plan(schedule, dev, args, info)}

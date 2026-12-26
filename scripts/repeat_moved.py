@@ -1230,6 +1230,31 @@ def day(dj, schedule, args, now, until):
     return code
 
 
+def done_with(dj, schedule, key, dev, args, now):
+    """The models (dj.android_models_of) of the lists that this phone has done this week and that nothing still to run needs: no list, no row
+    left open, no pending retake. The evening takes them off the phone when it needs their room, so a block by day may do it before."""
+    at, weekly = now.astimezone(), dj.weekly_files(schedule, dev)
+    known = dict(rows=dj.load_rows(), admitted=dj.load_admission(), skip=dj.regression_watch.retake_sitting_dirs(dj.ROOT),
+                 session_cells=dj.load_session_cells(), session_gate=dj.load_session_gate())
+    week = argparse.Namespace(**dict(vars(args), cells=None, part_entry=None, one_part=True, skip_tonight=set()))
+    left = dj.sitting_left(schedule, key, dev, week, now=at, **known)
+    done = dj.week_done(schedule, dev, left)
+    if left is None:        # nothing of the week yet, or all of it
+        sessions = dj.device_sessions({"devices": {key: dev}}, known["rows"], known["admitted"], known["skip"])[key]
+        done = weekly if dj.week_state(schedule, dev, sessions, known["session_cells"], dj.week_start(at), known["session_gate"])[0] else set()
+    token, texts = dj.PLATFORM_TOKEN[dev["platform"]], []
+    for catalog, _, rows, *_ in dj.rerun_sets(key, dev, left, date=now.date().isoformat()):
+        texts.append((catalog, dj.rerun_rows_text(schedule, dev, rows)))
+    for catalog, entries in dj.retake_groups(key, dev, write=False, builds=False).items():
+        texts.append((catalog, dj.regression_watch.retake_cells_text(dj.ROOT, schedule["anchors"], token, entries)[0]))
+    with tempfile.TemporaryDirectory(prefix="again-") as folder:
+        again = {os.path.join(folder, f"{i}.cells") for i in range(len(texts))}
+        for path, (catalog, text) in zip(sorted(again, key=lambda p: int(os.path.basename(p)[:-6])), texts):
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text + (dj.EXTRA_CATALOG_HEADER + json.dumps(catalog) + "\n" if catalog else ""))
+        return dj.models_of(done, dev) - dj.models_of((weekly - done) | again, dev)
+
+
 def block(dj, schedule, key, dev, args, dues, now, until, minutes, tries):
     """(exit code, words, campaign) of day(). Everybody else goes first, and a block that has begun is not given back: so it begins only
     when the phone is free, and takes no more pairs than are over before the hours are and before the next booking of the phone."""
@@ -1251,16 +1276,20 @@ def block(dj, schedule, key, dev, args, dues, now, until, minutes, tries):
     phone, builds = dj.PhoneNow(dev), dj.NightBuilds(args.dry_run, end, dj.beside_out_before(key))
     timing, sends = dj.adb_throttle.TimingRun(dj.timing_run_file()).on(), 0.0
     left_out = {"beside_out": dj.beside_out_before(key), "beside_used": dj.beside_used(key)}
+    args = argparse.Namespace(**dict(vars(args), done_with=done_with(dj, schedule, key, dev, args, now)))
 
     def lacks(path):
         return builds.lacks(phone, path)[0], dj.push_need(phone.lacks(path))[0] or 0.0
+
+    def room(path):
+        largs = argparse.Namespace(**dict(vars(sitting_args(args, path, dues[:1], minutes)), **left_out))
+        return dj.part_state(schedule, key, dev, largs, {}, dj.Part(path, 0.0, KIND, dj.REPEAT), phone=phone, now=now)
 
     def fits(path):
         if timing and any(lacks(path)):
             return "a timing run uses this computer, and files are to be sent"
         # a pair that has no room on the phone leaves its place to the next one, and a small block runs where a large one has none
-        largs = argparse.Namespace(**dict(vars(sitting_args(args, path, dues[:1], minutes)), **left_out))
-        st = dj.part_state(schedule, key, dev, largs, {}, dj.Part(path, 0.0, KIND, dj.REPEAT), phone=phone, now=now)
+        st = room(path)
         return builds.pairs_lost(path, dev) or (st.why if st.word in (dj.NO_SPACE, dj.UNDER_FLOOR) else "")
     while True:     # the files go in the same minutes
         chosen, _, words = choose(dj, schedule, key, dev, args, dues, (end - now).total_seconds() - hold_eta.GATE_RESERVE_S - sends, minutes, fits)
@@ -1271,9 +1300,11 @@ def block(dj, schedule, key, dev, args, dues, now, until, minutes, tries):
         sends = gb * 1e9 / dj.send_pace(key)
         if sends <= had or not gb:
             break
+    goes = {n: phone.sizes[n] for n in room(path).drops}
     if args.dry_run:
-        return dj.EXIT_OK, f"would measure {names(chosen, len(chosen))} until {end:%H:%M} at the latest", ""
-    why = send_builds(dj, schedule, key, dev, copies, end)
+        return dj.EXIT_OK, (f"would measure {names(chosen, len(chosen))} until {end:%H:%M} at the latest"
+                            + (f", {sum(goes.values()):.1f} GB of copies that the week is done with go first" if goes else "")), ""
+    why = send_builds(dj, schedule, key, dev, copies, end, goes)
     if why:
         return none(why)
     with state(dj, key) as mine:        # a try counts from its start, so that one that is killed counts too
@@ -1286,8 +1317,10 @@ def block(dj, schedule, key, dev, args, dues, now, until, minutes, tries):
     return code, f"{'measured' if ok else 'started and not measured whole'}, {len(chosen)} of {len(dues)} due: {names(chosen, len(chosen))}: {reason}", camp
 
 
-def send_builds(dj, schedule, key, dev, copies, end):
-    """Send the builds that a block's lines launch and the phone lacks -> why one did not go, or "". The runner sends the model files itself."""
+def send_builds(dj, schedule, key, dev, copies, end, goes=None):
+    """Send the builds that a block's lines launch and the phone lacks -> why one did not go, or "". The runner sends the model files itself.
+    What makes the block's room (`goes`: {entry of models/: GB}) leaves the phone before the first of them; without a build to send the run
+    takes it off itself, as any other."""
     if not copies:
         return ""
     other, hold = dj.device_lock(key), None
@@ -1295,6 +1328,8 @@ def send_builds(dj, schedule, key, dev, copies, end):
         return f"a sitting is running on it (pid {other})"
     try:
         hold = dj.hold_acquire(schedule, dev)
+        if goes:
+            dj.android_drop(dev["serial"], goes, False)
         for c in copies:
             done, text = dj.send_one(hold, dev, dj.Send(None, c, c.bytes / 1e9, 0.0, end), end)[:2] if c.local else (False, c.said)
             if not done:

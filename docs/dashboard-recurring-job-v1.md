@@ -2825,8 +2825,11 @@ phone's entry of `phone_day_hours` keeps for this:
 - A pair that has no room on the phone leaves its place to the next one, so a small
   block runs where a large one has none. Counted is what the job counts for every run:
   the files still to be sent, and for each LiteRT-LM build on the CPU a cache as large as
-  the model file. The caches of the GPU are not in it. The block takes nothing off the
-  phone but what an earlier repeat brought.
+  the model file. The caches of the GPU are not in it. For its room the block takes off
+  the phone what an earlier repeat brought, then the models, the largest first, that only
+  lists use which the phone has done this week. The evening step takes such models too
+  when it needs their room (§13). What a list still to run, a row left open or a pending
+  retake needs stays, and so does a file that no list names.
 - The week's lists go first: where the hours of the week (§19) are open too, a look is
   theirs, and the block has a later one.
 - So does everybody else. A block does not give the phone back in the middle, so it asks

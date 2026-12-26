@@ -1625,11 +1625,12 @@ def first_day_cases(tmp):
     codes = [look(w, noon + datetime.timedelta(hours=h)) for h in (-3, 0, 3)]
     ok(codes == [0] * 3 and len(w.repeats) == 2 and len(said(w)) == 2 and len(w.owed) == 2, f"first day: two blocks a day, and each later look sends the post that is owed ({len(w.repeats)}; {said(w)}; {len(w.owed)})")
 
-    # little room on the phone: the pairs that have it run
-    rooms = {}
+    # little room on the phone, and nothing there that the week is done with: the pairs that have it run
+    rooms, done_with = {}, rm.done_with
     for more in (4.0, 2.0, 0.5):
         w = bench(f"day-room-{more:g}", room=more)
-        look(w)
+        with mock.patch.object(rm, "done_with", lambda *a: set()):
+            look(w)
         path = next(iter(glob.glob(os.path.join(w.base, "**", "repeat-day-*.cells"), recursive=True)), "")
         ran = [c for c in rm.load_cells(path) if c["opts"].get("beside")] if path and w.repeats else []
         rooms[more] = [(c["model_id"].split("/")[1][:11], c["opts"]["backend"]) for c in ran], said(w)[-1][1]
@@ -1637,6 +1638,33 @@ def first_day_cases(tmp):
     much, some, none = (made for made, _ in rooms.values())
     ok(much[:3] == [("gemma-4-E2B", "cpu"), *small[:2]] and some[:3] == small and ("gemma-4-E2B", "cpu") not in some and not none
        and "against the phone's floor" in rooms[0.5][1], f"first day: a phone with little room measures the pairs that have it ({rooms})")
+
+    # no room at all, but models that only lists use which the phone has done this week: they go, and nothing else does
+    w = bench("day-room-made", room=1.5)
+    done = {f for f, tag in w.tags.items() if tag in TEXT}
+    w.phone.files[jobtest.FakePhone.MODELS + "somebody_else_model.gguf"] = (10 ** 9, 1, "0")
+    with w.week_on(noon):
+        theirs = done_with(dj, w.schedule, "pixel11pro", w.dev, argparse.Namespace(cells=None), noon)
+        still = dj.models_of(set(w.tags) - done, w.dev)
+        # a pending retake of one of their rows: the models it needs, and what it is compared with, are not among them
+        def models_in(line):
+            path = os.path.join(tmp, f"one-{len(os.listdir(tmp))}.cells")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(line + "\n")
+            return dj.models_of([path], w.dev)
+        lines = [(f, ln.strip()) for f in sorted(done) for ln in open(os.path.join(ROOT, f), encoding="utf-8") if ln.startswith("android ") and "anchor=1" not in ln]
+        home, row = next((f, ln) for f, ln in lines if models_in(ln) & theirs)
+        entry = dict(dict.fromkeys(("model", "backend", "task", "identifier", "red_campaign", "line"), "x"), id="r1", row=row, cells_file=home, metrics=[])
+        with mock.patch.object(dj, "retake_groups", lambda *a, **k: {None: [entry]}):
+            waits = theirs - done_with(dj, w.schedule, "pixel11pro", w.dev, argparse.Namespace(cells=None), noon)
+            needs, lists = models_in(row) & theirs, [n for n in os.listdir(dj.LOG_DIR) if n.startswith("rerun-")]
+    ok(needs and needs <= waits and not lists, f"first day: a pending retake keeps its model, and to look for room writes no list ({sorted(needs)}; {lists})")
+    had = set(w.phone.files)
+    ok(look(w, dry=True) == 0 and set(w.phone.files) == had, "first day: a dry run takes no model off the phone")
+    look(w)
+    went = {w.phone.name(p).split("/")[0] for p in had - set(w.phone.files)}
+    ok(theirs and not theirs & still and len(w.repeats) == 1 and went and all(dj.of_models(name, theirs) for name in went)
+       and "somebody_else_model.gguf" not in went, f"first day: models that the week is done with make the room ({said(w)[-1:]}; {sorted(went)}; {len(theirs)})")
 
     # a post that takes most of an hour goes before the second block, which has the hours that are left then
     w, later = bench("day-post"), []
