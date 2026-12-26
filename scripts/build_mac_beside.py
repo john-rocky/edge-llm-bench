@@ -7,6 +7,7 @@
   python3 scripts/build_mac_beside.py 0.33.1 --register    # and its entry in ops/beside-pins.json, which a run needs
 
   python3 scripts/build_mac_beside.py VERSION --record     # send the facts to the release road through release_programs
+  python3 scripts/build_mac_beside.py --for LIST.cells     # every program that this list's pairs need, where one does not fit any more
 
 The pair is this checkout's own Mac program (scripts/build_yardstick_mac.sh) and a second one from the same commit, by the
 same script and the same Xcode, with that one engine moved and nothing else. The commit is the one the pinned program was
@@ -340,14 +341,36 @@ def build(version, root=ROOT, work=None):
     return folder, said
 
 
+def releases_of(cells, root):
+    """The releases that this list runs beside the pinned program, in a program that is built here (ops/beside-pins.json names it)."""
+    found = []
+    for line in Path(cells).read_text(encoding="utf-8").splitlines():
+        words = line.split()
+        tag = next((word[len("beside="):] for word in words if word.startswith("beside=")), "")
+        if words[:1] == ["mac"] and tag and tag not in found and words[1] == mac_program.runtime_of_tag(tag) and mac_program.registered(tag, root):
+            found.append(tag)
+    return found
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("version", help="the release: 0.33.1 of mlx-swift, or b13642 of llama.cpp")
+    parser.add_argument("version", nargs="?", help="the release: 0.33.1 of mlx-swift, or b13642 of llama.cpp")
+    parser.add_argument("--for", dest="cells", type=Path, metavar="LIST", help="in place of a release: every one that this list runs beside the pinned program")
     parser.add_argument("--root", type=Path, default=ROOT, help="the checkout whose own Mac program is the pinned side")
     parser.add_argument("--work", type=Path, help="where the build may use some gigabytes")
     parser.add_argument("--register", action="store_true", help=f"write the program's entry into {PINS}")
     parser.add_argument("--record", action="store_true", help="write the record for the release road")
     args = parser.parse_args(argv)
+    if (args.version is None) == (args.cells is None) or args.cells and (args.record or args.register):
+        parser.error("name one release, or a list with --for alone")
+    if args.cells:
+        try:
+            versions = releases_of(args.cells, args.root.resolve())
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"build_mac_beside: {exc}", file=sys.stderr)
+            return 1
+        more = ["--root", str(args.root), *(["--work", str(args.work)] if args.work else [])]
+        return max((main([version, *more]) for version in versions), default=0)      # what one release lacks does not hold the other up
     try:
         if args.record:
             runtime = mac_program.runtime_of_tag(args.version)

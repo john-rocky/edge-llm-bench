@@ -176,6 +176,8 @@ the same way when a patch in `ios/BenchmarkApp/patches` has changed: run
 `ios/BenchmarkApp/scripts/bootstrap.sh` first, then `scripts/build_yardstick_mac.sh`, for the build
 applies none. The other engines stay the ones that `bootstrap.sh` fetched, and the records name
 their versions. A released program (`./bench setup mac`) and one named by `YS_BIN` stay as they are.
+The second program of a pair (a line with `beside=`) has to hold the same code as the first one, so it is built again
+after it. Without it the line gives no number for the new release, and every other line is measured.
 
 After successful prefetch it runs the dashboard job once, reads the last matching row of
 `logs/dashboard-job/autopilot-ledger.tsv` in the job worktree that started at

@@ -259,6 +259,11 @@ elif [ "$frc" = 1 ]; then
   git checkout -q HEAD -- "${GENERATED[@]}" || stop "cannot put the project's files back to HEAD after the build"
 fi
 [ "$frc" = 0 ] || [ "$DRY" = 1 ] || stop "the program is not of this checkout's code: $why"
+# 5e. The second program of a pair (a line with beside=<release>) has to hold the same code as the first one, so it is built again after it.
+# Without it the pair's line gives no number for the release, and every other line is measured.
+if [ "$DRY" != 1 ] && ! "$PY" scripts/build_mac_beside.py --for "$icells" </dev/null >> "$L" 2>&1; then
+  log "a second program for the pairs of this part is not there, see $L"
+fi
 if [ "$DRY" = 1 ]; then log "(dry) would run: dashboard_job.py m4max ${jobargs[*]}"; exit 0; fi
 t0=$(date '+%F %T') || stop "date failed"
 log "job: dashboard_job.py m4max ${jobargs[*]}"

@@ -392,7 +392,8 @@ pinned release's cells and history.
   of the checkout moves. `--register` writes the program's entry into `ops/beside-pins.json`: the command, the commit and the
   SHA-256 of both programs, a hash of the benchmark's code, and the Xcode. A `beside=` line without that entry stays out. A session never
   builds: without the program the pair stays out, with one line. When the pinned program is built again from newer code, the
-  second one has to be built again too.
+  second one has to be built again too: the weekly run does it before its session (`python3 scripts/build_mac_beside.py
+  --for <list>`).
 
 ```
 mac litert-lm litert-community/Qwen3-0.6B short-chat context-tokens=2048

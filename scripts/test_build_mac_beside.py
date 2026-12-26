@@ -353,6 +353,31 @@ class Build(Repo):
                 self.assertEqual(mac_build.differs(mac_build.read(Path(folder) / "yardstick"), pinned), [])
                 self.assertEqual(sorted(mac_build.resolved(Path(folder) / "Package.resolved")), ["mlx-swift", "mlx-swift-lm", "swift-tokenizer"])
 
+    def test_a_list_gets_the_program_of_each_of_its_pairs(self):
+        self.pinned()
+        cells = self.work / "part.cells"
+        cells.write_text("# a line with beside=0.33.1 is a pair\nmac mlx-swift org/m short-chat\nmac mlx-swift org/m short-chat beside=0.33.1\n"
+                         "mac mlx-swift org/n short-chat beside=0.33.1\nmac llama.cpp org/m short-chat backend=gpu beside=b13642\n"
+                         "mac mlx-lm org/m short-chat beside=0.33.2\nmac litert-lm org/m short-chat beside=v0.21.0\nios llama.cpp org/m short-chat beside=b13700\n")
+        self.assertEqual((self.build("--for", str(cells)), self.asked), ((0, "", ""), []))        # no such program is registered as built here
+        for version in ("0.33.1", "b13642"):
+            self.assertEqual(self.build(version, "--register")[0], 0)
+        self.asked.clear()
+        code, said, err = self.build("--for", str(cells))
+        self.assertEqual((code, err, self.asked, [Path(line).name.rsplit("-", 2)[0] for line in said.splitlines()]),
+                         (0, "", [], ["own-mlx-swift-0.33.1", "own-llama.cpp-b13642"]))           # both fit: nothing is built and nobody is asked
+        first = said.splitlines()
+        self.commit_more()
+        pinned = mac_build.read(self.pinned())                                                    # the pinned program was built again from newer code
+        self.manifests.clear()                                                                    # GitHub does not say what the MLX release needs
+        code, said, err = self.build("--for", str(cells))
+        self.assertEqual((code != 0, len(said.splitlines())), (True, 1), err)                     # one lacks its program, the other one has it
+        self.assertEqual((said in first, mac_build.differs(mac_build.read(Path(said) / "yardstick"), pinned)), (False, []))
+        for args in ([], ["b13642", "--for", str(cells)], ["--for", str(cells), "--register"]):
+            with self.subTest(args=args), self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                builder.main([*args, "--root", str(self.root)])
+        self.assertEqual(self.build("--for", str(self.work / "none.cells"))[0], 1)
+
     def commit_more(self):
         (self.root / "ios/BenchmarkApp/Sources/A.swift").write_text("let a = 2\n")
         return self.commit("two")

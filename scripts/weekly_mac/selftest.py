@@ -542,6 +542,11 @@ for generated in BenchmarkApp.xcodeproj/project.pbxproj Sources/Info.plist; do e
 [ "$TEST_BUILD" != fails ] || exit 1
 [ "$(wc -l < "$TEST_ROOT/builds")" -lt "${TEST_BUILD:-1}" ] || printf new > "$TEST_ROOT/program"
 ''')
+    write(origin / "scripts/build_mac_beside.py", '''import os, sys
+with open(os.path.join(os.environ['TEST_ROOT'], 'builds'), 'a') as f:
+    f.write('beside ' + ' '.join(sys.argv[1:]) + '\\n')
+sys.exit(int(os.environ.get('TEST_BESIDE_STATUS', '0')))
+''')
     for name in ("stack.sh", "part.sh", "inputs_check.sh"):
         write(origin / "scripts/weekly_mac" / name, (SCRIPTS / name).read_text())
     write(origin / "scripts/weekly_mac/once_more.py", '''import os, sys
@@ -848,6 +853,10 @@ sys.exit(int(os.environ.get('TEST_ONCE_MORE_STATUS', '0')))
         assert (n, jobs) == (0, 0) and "the program is not of this checkout's code: " + words in told[0], out
         out, n, jobs, told = with_program(is_, 0, WEEKLY_MAC_DRY="1")
         assert (n, jobs, told) == (0, 0, []) and "(dry) would stop: the program is not of this checkout's code: " + words in out, out
+    for status, words in ("0", False), ("75", True):        # the pairs' second program comes after the first one, and holds nothing up
+        out, n, jobs, told = with_program("old", 17, TEST_BESIDE_STATUS=status)
+        assert (n, jobs) == (1, 1) and built.read_text().splitlines() == ["build", f"beside --for {part_b}"], built.read_text()
+        assert ("a second program for the pairs of this part is not there" in out) is words, out
     for f in generated:       # a build that was cut off left them so
         f.write_text("as xcodegen writes it\n")
     assert with_program("new", 17)[1:3] == (0, 1)
