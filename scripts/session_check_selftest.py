@@ -1900,8 +1900,9 @@ def iphone_pairs(tmp, raw, hist):
                                 device=dict(IOS_DEVICE, appBuild=app["number"]))
             (folder / f"{n}_{i}.json").write_text(json.dumps(record))
     assert phone.close(out, *apps, [row]) == 1
-    phone.session(out, dict(beside=apps[1]["beside"], phone="test", cells=str(cells), blocks=[dict(began=now())]), [row])
-    directory = Path(raw) / phone.session_name(now()[:10], "test", "llama.cpp", tag)
+    began = now()
+    phone.session(out, dict(beside=apps[1]["beside"], phone="test", cells=str(cells), blocks=[dict(began=began)]), [row])
+    directory = Path(raw) / phone.session_name(began[:10], "test", "llama.cpp", tag)
     def verdict():
         rc, results, log = run([str(directory)], history=hist)
         r = results[directory.name]

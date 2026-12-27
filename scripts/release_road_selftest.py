@@ -504,8 +504,9 @@ def main_is_red(w):
     told, = calls(w)
     assert told["why"].startswith(f"1 check is red on main itself: {TROUBLE}. The lines of {NEW} are not the cause") and "SUMMARY.md" in told["step"], told
     w.tick()
-    assert calls(w) == [told] and not [x for x in rr.news(str(w.top), f"{TODAY + datetime.timedelta(days=1)} 00:00:00") if x["person"]]
-    put(w.folder, "STATE.json", {**w.state, "call": dict(at=f"{TODAY} 23:59:59", why="GitHub's", step="-")})
+    day = datetime.date.fromisoformat(told["since"][:10])
+    assert calls(w) == [told] and not [x for x in rr.news(str(w.top), f"{day + datetime.timedelta(days=1)} 00:00:00") if x["person"]]
+    put(w.folder, "STATE.json", {**w.state, "call": dict(at=f"{day} 23:59:59", why="GitHub's", step="-")})
     assert [x["why"] for x in calls(w)] == ["GitHub's", told["why"]], "neither takes the other's place"
 
 
@@ -765,7 +766,7 @@ def github_red(w):
     assert (w.temp / "asked").read_text() == f"run rerun {int(commit[:7], 16)} --failed --repo example/lists\n" and w.beside() == 3
     assert not calls(w)
     run(commit, GREEN_LINUX, later, RED_MAC, attempt=2)
-    w.paths(no_push=[[f"{datetime.datetime.now():%Y-%m-%d} 00:00", f"{TODAY + datetime.timedelta(days=2)} 00:00"]])
+    w.paths(no_push=[quiet_hours()])
     assert "held: nothing is pushed from" in w.tick() and w.beside() == 3
     w.paths()
     said = w.tick()                                                     # and it is not forgotten
@@ -775,7 +776,8 @@ def github_red(w):
     assert w.state["closed"].startswith("taken out: GitHub's own run of ") and w.state["steps"]["dropped"]["by"] == "GitHub's own run"
     told = calls(w)
     assert len(told) == 1 and "mac: the tests of a Mac" in told[0]["why"] and commit[:9] in told[0]["why"] and f"retry {NAME}" in told[0]["step"], told
-    assert not [x for x in rr.news(str(w.top), f"{TODAY + datetime.timedelta(days=1)} 00:00:00") if x["person"]]
+    day = datetime.date.fromisoformat(told[0]["since"][:10])
+    assert not [x for x in rr.news(str(w.top), f"{day + datetime.timedelta(days=1)} 00:00:00") if x["person"]]
 
 
 @case()
@@ -1120,15 +1122,20 @@ def held_back(w):
     assert w.beside() == 3
 
 
+def quiet_hours():
+    now = datetime.datetime.now()
+    return [f"{now + datetime.timedelta(hours=hours):%F %H:%M}" for hours in (-1, 1)]
+
+
 @case()
 def not_dropped(w):
     """a drop that took nothing out never ends with 0: push_bench off, hours without a push, and both while a tick works"""
     w.switch(beside_auto=True)
     w.tick()
     assert w.beside() == 3
-    today, tip = rr.DAYS[datetime.date.today().weekday()], w.tip
+    tip = w.tip
     for switch, paths, why in ((dict(push_bench=False), {}, "push_bench is off"),
-                               (dict(push_bench=True), dict(no_push=[f"{today} 00:00-23:59"]), "nothing is pushed from")):
+                               (dict(push_bench=True), dict(no_push=[quiet_hours()]), "nothing is pushed from")):
         w.switch(beside_auto=True, **switch)
         w.paths(**paths)
         said = w.road("drop", NAME, rc=1)
@@ -1385,7 +1392,8 @@ def move_is_stale(w):
 @case()
 def no_push(w):
     """in the hours that no_push names nothing is pushed, neither in nor out; a list that cannot be read stops the road"""
-    at = lambda hours: (datetime.datetime.now() + datetime.timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M")      # noqa: E731
+    now = datetime.datetime.now()
+    at = lambda hours: (now + datetime.timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M")      # noqa: E731
     w.switch(beside_auto=True)
     base = w.tip
     w.paths(no_push=[[at(-1), at(1)]])
@@ -1394,12 +1402,19 @@ def no_push(w):
     for wrong in ("10:00", "Sunday 10:00-12:00", ["Sunday"], ["Sunday 12:00-10:00"], ["Someday 10:00-12:00"], ["Sunday 10:00-25:00"], [["10:00", "12:00"]], [[at(1), at(-1)]], [[at(-1)]], {"a": 1}):
         w.paths(no_push=wrong)
         assert "no_push in ops/local-paths.json is no list of" in w.tick(1) and w.tip == base, wrong
-    # every week on one day: today, and only today; a whole day, so that no hour of the test is outside it
-    today = datetime.date.today().weekday()
-    w.paths(no_push=[f"{rr.DAYS[today]} 00:00-23:59"])
-    w.road("retry", NAME)
-    assert "held: nothing is pushed from " in w.tick() and w.tip == base
-    w.paths(no_push=[*(f"{day} 00:00-23:59" for n, day in enumerate(rr.DAYS) if n != today), [at(-3), at(-1)], [at(1), at(2)]])
+    midday = now.replace(hour=12, minute=0, second=0, microsecond=0)
+    today = midday.weekday()
+    with mock.patch.object(rr, "now", return_value=midday):
+        w.paths(no_push=[f"{rr.DAYS[today]} 00:00-23:59"])
+        try:
+            rr.Road(str(w.top)).quiet_hours()
+        except rr.Waits as e:
+            assert "held: nothing is pushed from " in str(e), e
+        else:
+            raise AssertionError("the weekly hours did not hold")
+        w.paths(no_push=[f"{day} 00:00-23:59" for n, day in enumerate(rr.DAYS) if n != today])
+        rr.Road(str(w.top)).quiet_hours()
+    w.paths(no_push=[[at(-3), at(-1)], [at(1), at(2)]])
     w.road("retry", NAME)
     w.tick()
     assert w.beside() == 3
@@ -1571,15 +1586,20 @@ def registered(w):
     assert w.beside() == 0 and w.on_main(rr.PINS) == pins
 
 
+def landed_day(state):
+    return datetime.date.fromisoformat(state["steps"]["landed"]["at"][:10])
+
+
 @case()
 def crashes(w):
     """no record on any phone in the first two nights takes the lines out; one night, or one record, does not"""
     w.switch(beside_auto=True)
     w.tick()
-    w.session(TODAY, failed=2)
+    landed = landed_day(w.state)
+    w.session(landed, failed=2)
     w.tick()
     assert w.beside() == 3 and w.state["nights"]["phone"][0][2:] == [0, 2]
-    w.session(TODAY + datetime.timedelta(days=1), failed=2)
+    w.session(landed + datetime.timedelta(days=1), failed=2)
     said = w.tick()
     assert f"went out of the lists ({w.tip[:9]}): {NEW} gave no record on any phone in its first 2 nights" in said and w.beside() == 0, said
     assert w.state["steps"]["dropped"]["by"] == "the first nights"
@@ -1592,9 +1612,10 @@ def without_room(w):
     assert f'"{rr.NO_ROOM_SAID}"' in (SCRIPTS / "dashboard_job.py").read_text(encoding="utf-8")
     w.switch(beside_auto=True)
     w.tick()
+    landed = landed_day(w.state)
 
     def night(day, cause="no-room", short=" short=0.9", have=0, at="02:00:00"):
-        w.session(TODAY + datetime.timedelta(days=day), have=have, at=at)
+        w.session(landed + datetime.timedelta(days=day), have=have, at=at)
         folder = max(n for n in git(w.other, "ls-tree", "-d", "--name-only", "HEAD", "results/raw/").splitlines() if n.endswith("-android"))
         w.push({f"{folder}/app-path-android/SKIPPED.txt": f"CELL_LEFT_OUT litert-lm-cpu example/cpu short-chat beside={NEW} build=litert-lm/{NEW} cause={cause}{short}\n"})
         return w.tick()
@@ -1603,7 +1624,7 @@ def without_room(w):
     assert "no room" not in night(2, "no-time", "", have=1)             # one with a run in between
 
     def evening(day, why):
-        put(w.top, f"logs/dashboard-job/{TODAY + datetime.timedelta(days=day - 1)}-phone-evening.log",
+        put(w.top, f"logs/dashboard-job/{landed + datetime.timedelta(days=day - 1)}-phone-evening.log",
             f"[20:31:00] left out tonight, their lists run without them: beside v9.9.9 (litert-lm): {rr.NO_ROOM_SAID} (7.7 GB too little) in a; "
             f"beside {NEW} (litert-lm): {why} in a, b; beside b99999 (llama.cpp): {rr.NO_ROOM_SAID} (8.8 GB too little) in a\n")
     for day in (3, 4):
@@ -1624,12 +1645,13 @@ def bad_replies(w):
     """records whose replies failed their check are no records: two such nights take the lines out"""
     w.switch(beside_auto=True)
     w.tick()
+    landed = landed_day(w.state)
     bad = [dict(platform="android", engine_version=NEW, source=f"litert-lm-cpu_example_cpu_short-chat__beside{NEW}_{n}.json",
                 text_check="FAIL:repeats") for n in range(2)]
-    w.session(TODAY, failed=2, rows=bad)
+    w.session(landed, failed=2, rows=bad)
     w.tick()
     assert w.beside() == 3 and w.state["nights"]["phone"][0][2:] == [0, 2]
-    w.session(TODAY + datetime.timedelta(days=1), failed=2, rows=bad)
+    w.session(landed + datetime.timedelta(days=1), failed=2, rows=bad)
     assert "gave no record on any phone in its first 2 nights" in w.tick() and w.beside() == 0
 
 
@@ -1649,8 +1671,10 @@ def on_a_pc(w, by_hand=False):
     w.tick()
     assert (w.beside(), pc()) == (3, 1), (w.beside(), pc())
 
+    landed = landed_day(read(pc_round(w) / "STATE.json"))
+
     def session(days, good=0, bad=0, admitted=True, platform="windows", runtime="litert-lm-cpu", **failed):
-        day = TODAY + datetime.timedelta(days=days)
+        day = landed + datetime.timedelta(days=days)
         nth = sum(len(w.on_main(f"results/summary/{name}.csv")) for name in ("device-runs", "beside-failures"))      # each one adds to them
         campaign = f"results/raw/{day}-pc-{nth:06}"
         table = list(csv.DictReader(io.StringIO(w.on_main("results/summary/device-runs.csv"))))
@@ -1679,14 +1703,15 @@ def numbers_of_a_computer(w):
     by its archive's name"""
     pc, session = on_a_pc(w)
     folder = pc_round(w)
+    landed = landed_day(read(folder / "STATE.json"))
     schedule = json.loads(w.on_main(SCHEDULE))
     schedule["devices"]["pc"]["display"] = "Office PC"
     w.push({SCHEDULE: schedule})
     text = lambda: (folder / "request/NUMBERS.md").read_text()      # noqa: E731
 
     def measured(old, new, days, platform="windows", key="pc", other=""):
-        campaign = f"results/raw/{TODAY + datetime.timedelta(days=days)}-{key}-{len(w.on_main('results/summary/device-runs.csv')):06}"
-        start = datetime.datetime.combine(TODAY + datetime.timedelta(days=days), datetime.time(9), datetime.timezone.utc)
+        campaign = f"results/raw/{landed + datetime.timedelta(days=days)}-{key}-{len(w.on_main('results/summary/device-runs.csv')):06}"
+        start = datetime.datetime.combine(landed + datetime.timedelta(days=days), datetime.time(9), datetime.timezone.utc)
         table = list(csv.DictReader(io.StringIO(w.on_main("results/summary/device-runs.csv"))))
         table += [dict(platform=platform, engine_version=version, runtime="litert-lm-cpu", campaign=campaign, model_id="example/cpu", model_file="cpu.litertlm",
                        task="short-chat", prompt_tokens="300", decode_tps=v, cold_run="True", context_tokens="2048", device="PC", text_check="PASS",
@@ -1844,8 +1869,9 @@ def by_hand(w):
     commit(w.other, "By hand")
     git(w.other, "push", "-q", "origin", "HEAD:main")
     assert "beside the pin since" in w.tick() and w.state["steps"]["landed"]["by"] == rr.FOUND
-    w.session(TODAY, failed=2)
-    w.session(TODAY + datetime.timedelta(days=1), failed=2)
+    landed = landed_day(w.state)
+    w.session(landed, failed=2)
+    w.session(landed + datetime.timedelta(days=1), failed=2)
     said = w.tick()
     assert "gave no record on any phone" in said and "a person put the lines there" in said and w.state["person"] and w.beside() == 3, said
 
@@ -2076,9 +2102,10 @@ def one_record(w):
     """a night with a record keeps the lines, and so does a phone that has had one night only"""
     w.switch(beside_auto=True)
     w.tick()
-    w.session(TODAY, failed=1, have=1)
-    w.session(TODAY + datetime.timedelta(days=1), failed=2)
-    w.session(TODAY + datetime.timedelta(days=2), failed=2)
+    landed = landed_day(w.state)
+    w.session(landed, failed=1, have=1)
+    w.session(landed + datetime.timedelta(days=1), failed=2)
+    w.session(landed + datetime.timedelta(days=2), failed=2)
     w.tick()
     assert w.beside() == 3
 
@@ -2088,7 +2115,8 @@ def one_night(w):
     """the lists of one night, before midnight and after it, are one night: only a second one takes the lines out"""
     w.switch(beside_auto=True)
     w.tick()
-    day = lambda n: TODAY + datetime.timedelta(days=n)      # noqa: E731
+    landed = landed_day(w.state)
+    day = lambda n: landed + datetime.timedelta(days=n)      # noqa: E731
     for n, name, at in ((0, "phone-a", "21:32:35"), (0, "phone-b", "23:21:55"), (1, "phone-a", "02:00:07"), (1, "phone-t", "02:00:07")):
         w.session(day(n), name=name, failed=2, at=at)
     w.tick()
@@ -2104,8 +2132,9 @@ def one_record_gpu(w):
     """and the record counts too when it is of the release's Snapdragon build"""
     w.switch(beside_auto=True)
     w.tick()
-    w.session(TODAY, failed=1, have=1, said=NEW + "-snapdragon")
-    w.session(TODAY + datetime.timedelta(days=1), failed=2)
+    landed = landed_day(w.state)
+    w.session(landed, failed=1, have=1, said=NEW + "-snapdragon")
+    w.session(landed + datetime.timedelta(days=1), failed=2)
     w.tick()
     assert w.beside() == 3 and [night[2] for night in w.state["nights"]["phone"]] == [1, 0], w.state["nights"]
 
@@ -2115,10 +2144,11 @@ def stuck_build(w):
     """a build that kept a phone's list from running on two nights is taken out, so the pinned lines run again"""
     w.switch(beside_auto=True)
     w.tick()
+    landed = landed_day(w.state)
     evening = (f"[20:31:00] a: not run tonight, nothing sent for it: side build not on the phone and not to be had here: "
                f"engines/{NEW}-pregpu: no archive (by hand: android/README.md, 'Side builds')\n")
     night = f"[02:01:00] side build not on the phone for {CELLS}: /data/local/tmp/llmbench/engines/{NEW}/litert_lm_main — that file is skipped\n"
-    day = lambda n: TODAY + datetime.timedelta(days=n)      # noqa: E731
+    day = lambda n: landed + datetime.timedelta(days=n)      # noqa: E731
     logs = "logs/dashboard-job"
     put(w.top, f"{logs}/{day(0)}-phone-evening.log", evening * 2)
     put(w.top, f"{logs}/{day(1)}-phone.log", night)                                     # the same night
@@ -2147,12 +2177,12 @@ def one_a_week(w):
     """a runtime gets one new version a week: a newer one waits until the last one is beside the pin for seven days"""
     w.switch(beside_auto=True)
     w.tick()
-    next_out(w, days=6)
+    next_out(w, days=5)
     said = w.tick()
-    day = datetime.date.today() + datetime.timedelta(days=1)
+    day = landed_day(w.state) + rr.A_VERSION_EACH
     assert f"litert-lm v0.22.0 waits: one new version a week, the next from {day}" in said and w.beside() == 3 and not w.state.get("closed"), said
     assert "waits: one new version" not in w.tick() and not w.folder.with_name("litert-lm-v0.22.0").exists()
-    older(w, 1)
+    older(w, 2)
     w.tick()
     assert w.beside() == 0 and len(rr.rows_out(w.on_main(CELLS), "litert-lm", "v0.22.0")[1]) == 3
 
@@ -2175,7 +2205,7 @@ def builds(w):
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return w.ledger()[-1]["reason"]
 
-    tick("b300", named=6)                   # a release was named this week: no build in between
+    tick("b300", named=5)                   # a release was named this week: no build in between
     older(w, 2)                             # and LiteRT-LM's is none of today's, which would bring one along
     assert folders() == []
     tick("b300", named=7)
@@ -2186,7 +2216,8 @@ def builds(w):
     w.road("retry", "llama.cpp-b300")
     tick("b302")
     assert read(base / "llama.cpp-b300/inputs/upstream.json")["llama.cpp"] == "b300"
-    day = TODAY + datetime.timedelta(days=7)
+    first = read(base / "llama.cpp-b300/STATE.json")["steps"]["found"]["at"]
+    day = datetime.date.fromisoformat(first[:10]) + rr.A_VERSION_EACH
     assert f"llama.cpp b305 (v1.4.0) waits: one new version a week, the next from {day}" in tick("b310", "b305", 1) and folders() == ["b300"]
     older(w, 7, "llama.cpp-b300")
     tick("b310", "b305", 1)
@@ -2308,7 +2339,7 @@ def another_lands(w):
     assert w.beside() == 0 and left() == 3
     w.road("drop", f"litert-lm-{NEXT}")
     w.push({"releases/index.json": json.loads(w.on_main("releases/index.json").replace("0.22.0", "0.23.0"))})
-    day = datetime.date.today() + datetime.timedelta(days=6)
+    day = landed_day(w.state) + rr.A_VERSION_EACH
     said = w.tick()
     assert f"litert-lm v0.23.0 waits: one new version a week, the next from {day}" in said and left() == 0, said
 
@@ -2470,8 +2501,9 @@ def numbers(w):
     needs one more night: slower on one night only, too few runs, or slower on a device nobody knows yet"""
     w.switch(beside_auto=True)
     w.tick()
+    landed = landed_day(w.state)
 
-    start = lambda days: datetime.datetime.combine(TODAY + datetime.timedelta(days=days), datetime.time(17), datetime.timezone.utc)    # noqa: E731
+    start = lambda days: datetime.datetime.combine(landed + datetime.timedelta(days=days), datetime.time(17), datetime.timezone.utc)    # noqa: E731
     shown = lambda days: f"{start(days).astimezone():%Y-%m-%d %H:%M}"       # noqa: E731
 
     def rows(arm, model, file, old, new, days=0, device="Known"):
@@ -2483,17 +2515,17 @@ def numbers(w):
     def sheet():
         return (w.folder / "request/NUMBERS.md").read_text()
     gpu = lambda new, days=0: rows("litert-lm-gpu", "example/gpu", "gpu.litertlm", [100, 101, 102], new, days)       # noqa: E731
-    w.session(TODAY, rows=rows("litert-lm-cpu", "example/cpu", "cpu.litertlm", [10, 11, 12], [13, 14, 15]))
+    w.session(landed, rows=rows("litert-lm-cpu", "example/cpu", "cpu.litertlm", [10, 11, 12], [13, 14, 15]))
     said = w.tick()
     assert "1 of 3 pairs measured; the nights go on" in said and w.state["person"] is None, said
     news = f"{NEW} against the pinned {OLD}, 1 of 3 pairs measured. phone: 2 faster, 0 slower. logs/releases/{NAME}/request/NUMBERS.md"
     assert [x["what"] for x in rr.news(str(w.top), "2000")][-1] == f"{NAME}: {news}", rr.news(str(w.top), "2000")
     # a session that did not count, then one that did
-    w.session(TODAY, rows=rows("litert-lm-cpu", "example/comment", "comment.litertlm", [10, 11, 12], [1, 1, 1]), admitted=False)
+    w.session(landed, rows=rows("litert-lm-cpu", "example/comment", "comment.litertlm", [10, 11, 12], [1, 1, 1]), admitted=False)
     w.tick()
     assert "1 of 3 pairs" in w.state["next"]
-    w.session(TODAY, rows=gpu([90, 91, 92]))
-    w.session(TODAY, rows=rows("litert-lm-cpu", "example/comment", "comment.litertlm", [10, 11, 12], [10.2, 11.2, 12.2]))
+    w.session(landed, rows=gpu([90, 91, 92]))
+    w.session(landed, rows=rows("litert-lm-cpu", "example/comment", "comment.litertlm", [10, 11, 12], [10.2, 11.2, 12.2]))
     # every pair is there, and one model is slower on one night: one more is measured before anybody is asked
     said = w.tick()
     assert ("3 of 3 pairs measured, 2 numbers slower on one session so far: one more night before the pin is asked about; the nights go on" in said
@@ -2513,15 +2545,15 @@ def numbers(w):
     # no second night in three weeks: asked with what is there
     state = w.state
     put(w.folder, "STATE.json", {**state, "steps": {**state["steps"], "landed": {
-        **state["steps"]["landed"], "at": f"{TODAY - datetime.timedelta(days=rr.FOLLOW_DAYS)} 11:55:00"}}})
+        **state["steps"]["landed"], "at": f"{landed - datetime.timedelta(days=rr.FOLLOW_DAYS)} 11:55:00"}}})
     said = w.tick()
     assert "waits for a person's word about the pin: 3 of 3 pairs, nothing slower on two nights, 2 numbers slower on one session so far; logs/" in said, said
     put(w.folder, "STATE.json", state)
     # the same pair again five hours later: still one night
-    w.session(TODAY, rows=gpu([91, 92, 93], 5 / 24))
+    w.session(landed, rows=gpu([91, 92, 93], 5 / 24))
     assert w.tick() == f"{NAME}: as before" and "2 numbers slower on one session so far: one more night" in w.state["next"]
     # the second night says the same
-    w.session(TODAY + datetime.timedelta(days=7), rows=gpu([92, 93, 94], 7))
+    w.session(landed + datetime.timedelta(days=7), rows=gpu([92, 93, 94], 7))
     said = w.tick()
     assert "waits for a person's word about the pin: 3 of 3 pairs, 2 numbers slower on two nights or more; logs/releases/" in said, said
     text = sheet()
@@ -2530,23 +2562,23 @@ def numbers(w):
             f"-7.9 % on {shown(7)} (101.00 to 93.00)\n") in text, text
     assert "| -7.9 % | slower, 2 nights |" in text and w.state["person"]
     # and a third that does not: nothing is slower
-    w.session(TODAY + datetime.timedelta(days=14), rows=gpu([100, 101, 103], 14))
+    w.session(landed + datetime.timedelta(days=14), rows=gpu([100, 101, 103], 14))
     assert "3 of 3 pairs, nothing slower on two nights; logs/releases/" in w.tick() and sheet().split("\n")[2] == "Nothing is slower on two nights or more."
     # two runs a side answer nothing, and nobody knows how far the numbers of a new device move by themselves
-    w.session(TODAY, rows=rows("litert-lm-gpu", "example/few", "few.litertlm", [100, 101], [90, 91]))
+    w.session(landed, rows=rows("litert-lm-gpu", "example/few", "few.litertlm", [100, 101], [90, 91]))
     said = w.tick()
     assert "2 numbers with fewer than 3 counted runs: one more night" in said and w.state["person"] is None, said
     assert "| few.litertlm | GPU | short-chat | decode |" in sheet() and "| cannot tell: fewer than 3 counted runs |" in sheet()
-    w.session(TODAY, rows=rows("litert-lm-gpu", "example/few", "few.litertlm", [100, 101, 102], [100, 101, 102]))
+    w.session(landed, rows=rows("litert-lm-gpu", "example/few", "few.litertlm", [100, 101, 102], [100, 101, 102]))
     assert "waits for a person's word about the pin" in w.tick()
-    w.session(TODAY, rows=rows("litert-lm-gpu", "example/up", "up.litertlm", [100, 101, 102], [110, 111, 112], device="Phone"))
+    w.session(landed, rows=rows("litert-lm-gpu", "example/up", "up.litertlm", [100, 101, 102], [110, 111, 112], device="Phone"))
     assert "waits for a person's word about the pin" in w.tick() and "not enough history on this device yet" in sheet()
-    w.session(TODAY, rows=rows("litert-lm-gpu", "example/down", "down.litertlm", [100, 101, 102], [90, 91, 92], device="Phone"))
+    w.session(landed, rows=rows("litert-lm-gpu", "example/down", "down.litertlm", [100, 101, 102], [90, 91, 92], device="Phone"))
     said = w.tick()
     assert "2 numbers slower by too little to tell on a device without history: one more night" in said and w.state["person"] is None, said
     assert len(w.state["pushes"]) == told, w.state["pushes"]        # the first pairs and the last ones are news, once each
     # a build that says <version>-snapdragon in its records is the release; one of another release is not
-    w.session(TODAY, rows=[{**row, "engine_version": {OLD: OLD, NEW: said}[row["engine_version"]]} for file, said in (
+    w.session(landed, rows=[{**row, "engine_version": {OLD: OLD, NEW: said}[row["engine_version"]]} for file, said in (
         ("snap", NEW + "-snapdragon"), ("third", "v0.22.0-snapdragon")) for row in rows("litert-lm-gpu", f"example/{file}", f"{file}.litertlm", [100, 101, 102],
                                                                                      [100, 101, 102])])
     w.tick()
@@ -2555,10 +2587,10 @@ def numbers(w):
     # a run on another build's CPU library shows that build's speed, one that does not say whose library it was shows nobody's: no pair
     other, silent = "engine-part-of-another-build-b13368", "engine-part-not-said"
     for n, flags in enumerate(({NEW: other}, {NEW: silent}, {OLD: silent}, {OLD: other, NEW: other}, {})):
-        w.session(TODAY, rows=[{**row, "run_flags": flags.get(row["engine_version"], "")}
+        w.session(landed, rows=[{**row, "run_flags": flags.get(row["engine_version"], "")}
                                for row in rows("litert-lm-gpu", f"example/part{n}", f"part{n}.litertlm", [100, 101, 102], [100, 101, 102])])
     # beside this row nothing newer ran in its session, only beside another one: it lacks no pair
-    w.session(TODAY, rows=[*({**row, "run_flags": other} for row in rows("litert-lm-gpu", "example/alone", "alone.litertlm", [100, 101, 102], [1, 2, 3])
+    w.session(landed, rows=[*({**row, "run_flags": other} for row in rows("litert-lm-gpu", "example/alone", "alone.litertlm", [100, 101, 102], [1, 2, 3])
                              if row["engine_version"] == OLD), *rows("litert-lm-gpu", "example/part4", "part4.litertlm", [100, 101, 102], [100, 101, 102])])
     w.tick()
     assert [f"| part{n}.litertlm |" in sheet() for n in range(5)] == [False] * 4 + [True], sheet()
@@ -2567,7 +2599,7 @@ def numbers(w):
     assert said.endswith(": 3 runs of part0.litertlm, GPU, short-chat; 3 runs of part1.litertlm, GPU, short-chat; 3 runs of part2.litertlm, GPU, short-chat; "
                          "6 runs of part3.litertlm, GPU, short-chat."), said
     # where one night judges nothing a loss waits for the second one, and is not called "no difference"
-    w.session(TODAY, rows=[{**row, "task": "long-context-1024", "source": row["source"].replace("short-chat", "long-context-1024")}
+    w.session(landed, rows=[{**row, "task": "long-context-1024", "source": row["source"].replace("short-chat", "long-context-1024")}
                            for row in rows("litert-lm-gpu", "example/wild", "wild.litertlm", [100, 101, 102], [60, 61, 62])])
     said = w.tick()
     assert "2 numbers slower where one night cannot judge" in said and w.state["person"] is None, said
@@ -2594,12 +2626,14 @@ def prepares(w):
 
 def measured(w):
     """One night with every pair, nothing slower."""
+    landed = landed_day(w.state)
+
     def rows(arm, model, file):
-        return [dict(platform="android", timestamp=f"{TODAY}T0{n}:00:00Z", runtime=arm, engine_version=version, model_id=model, model_file=file,
+        return [dict(platform="android", timestamp=f"{landed}T0{n}:00:00Z", runtime=arm, engine_version=version, model_id=model, model_file=file,
                      task="short-chat", decode_tps=10 + n, prefill_tps=100 + n, cold_run="True", device="Phone",
                      source=f"{arm}_{model.replace('/', '_')}_short-chat{f'__beside{NEW}' if version == NEW else ''}_{n}.json")
                 for version in (OLD, NEW) for n in range(3)]
-    w.session(TODAY, rows=rows("litert-lm-cpu", "example/cpu", "cpu.litertlm") + rows("litert-lm-gpu", "example/gpu", "gpu.litertlm")
+    w.session(landed, rows=rows("litert-lm-cpu", "example/cpu", "cpu.litertlm") + rows("litert-lm-gpu", "example/gpu", "gpu.litertlm")
               + rows("litert-lm-cpu", "example/comment", "comment.litertlm"))
 
 
@@ -2608,8 +2642,9 @@ def wanted(w):
     """a pair that had no time in a phone's week stands in WANTED.tsv until its week is over, and is not waited for"""
     w.switch(beside_auto=True)
     w.tick()
+    landed = landed_day(w.state)
     path = w.top / rr.WANTED_REL
-    assert not path.exists() and rr.wanted(str(w.top), "phone", TODAY) == []
+    assert not path.exists() and rr.wanted(str(w.top), "phone", landed) == []
     request = read(w.folder / "request/REQUEST.json")
     pinned = "android litert-lm example/later short-chat backend=cpu file=later.litertlm"
     beside = f"{pinned} engine-build={NEW} beside={NEW}"
@@ -2617,19 +2652,19 @@ def wanted(w):
         dict(cells=CELLS, pinned=pinned, beside=beside, why="no time", pair=["litert-lm-cpu", "example/later", "later.litertlm", "short-chat"])]
     put(w.folder, "request/REQUEST.json", request)
     w.tick()
-    end = lambda days: (TODAY + datetime.timedelta(days=days)).isoformat()      # noqa: E731
+    end = lambda days: (landed + datetime.timedelta(days=days)).isoformat()      # noqa: E731
     row = dict(phone="phone", release=NAME, until=end(14), cells=CELLS, pinned=pinned, beside=beside, why="no time")
-    assert rr.wanted(str(w.top), "phone", TODAY) == [row] == rr.wanted(str(w.top), "phone", end(14)), path.read_text()
-    assert rr.wanted(str(w.top), "phone", end(15)) == [] == rr.wanted(str(w.top), "other", TODAY)
+    assert rr.wanted(str(w.top), "phone", landed) == [row] == rr.wanted(str(w.top), "phone", end(14)), path.read_text()
+    assert rr.wanted(str(w.top), "phone", end(15)) == [] == rr.wanted(str(w.top), "other", landed)
     # its first night: seven days more, and it does not count for the pairs of the lists
     night = lambda source, version, n: dict(        # noqa: E731
-        platform="android", timestamp=f"{TODAY}T0{n}:00:00Z", runtime="litert-lm-cpu", engine_version=version, model_id="example/later",
+        platform="android", timestamp=f"{landed}T0{n}:00:00Z", runtime="litert-lm-cpu", engine_version=version, model_id="example/later",
         model_file="later.litertlm", task="short-chat", decode_tps=10 + n, cold_run="True", device="Phone", source=source.format(n))
-    w.session(TODAY, name="phone-gap", rows=[night("a_{}.json", OLD, n) for n in range(3)] + [night(f"a__beside{NEW}_{{}}.json", NEW, n) for n in range(3)])
+    w.session(landed, name="phone-gap", rows=[night("a_{}.json", OLD, n) for n in range(3)] + [night(f"a__beside{NEW}_{{}}.json", NEW, n) for n in range(3)])
     w.tick()
-    assert rr.wanted(str(w.top), "phone", TODAY) == [{**row, "until": end(7)}] and w.state["pairs"] == 0, w.state
+    assert rr.wanted(str(w.top), "phone", landed) == [{**row, "until": end(7)}] and w.state["pairs"] == 0, w.state
     older(w, 15)
-    w.session(TODAY, name="phone", have=1)
+    w.session(landed, name="phone", have=1)
     w.tick()
     assert path.exists() and not w.state.get("closed")
     w.road("drop", NAME)
@@ -2642,7 +2677,7 @@ def wanted(w):
     before, bad = more.read_bytes(), []
     w.tick()
     assert more.read_bytes() == before and path.exists() == mine
-    assert [x["release"] for x in rr.wanted(str(w.top), "phone", TODAY, bad)][-1] == "x-1" and len(rr.wanted(str(w.top), "other", TODAY, [])) == 1
+    assert [x["release"] for x in rr.wanted(str(w.top), "phone", landed, bad)][-1] == "x-1" and len(rr.wanted(str(w.top), "other", landed, [])) == 1
     assert bad == ["WANTED-other.tsv, line 5: 6 columns, not 7", "WANTED-other.tsv, line 6: until is 'soon', not a day (YYYY-MM-DD)",
                    "WANTED-worse.tsv has not the columns phone, release, until, cells, pinned, beside, why"], bad
 
@@ -2686,14 +2721,16 @@ def not_yet(w):
     measured(w)
     said = w.tick()
     assert f"3 of 3 pairs, nothing slower on two nights; the pin cannot move to it yet, Windows has no build of {NEW}: none in windows/engine-pins.json; logs/" in said, said
-    assert not calls(w) and w.state["against"] == str(TODAY)
-    put(w.folder, "STATE.json", {**w.state, "against": str(TODAY - datetime.timedelta(days=rr.NOT_YET_DAYS))})
+    day = datetime.date.fromisoformat(w.state["against"])
+    line = w.ledger()[-1]
+    assert not calls(w) and line["started"][:10] <= str(day) <= line["ended"][:10]
+    put(w.folder, "STATE.json", {**w.state, "against": str(day - datetime.timedelta(days=rr.NOT_YET_DAYS))})
     said = w.tick()
     assert "none in windows/engine-pins.json; this has stood for 7 days or more; logs/" in said and len(calls(w)) == 1, said
     # its program comes, then a run of it on one of the two processors
     w.push({rr.PROGRAM_PINS["windows"]: json.dumps({"litert-lm": {OLD: dict(PROGRAM, tag=OLD, engine_version=OLD), NEW: PROGRAM}}, indent=2) + "\n"})
     assert f"Windows has not measured {NEW} yet" in w.tick()
-    w.session(TODAY, name="pc", rows=[dict(platform="windows", runtime="litert-lm-cpu", engine_version=NEW, decode_tps="9.5", source="a.jsonl")])
+    w.session(landed_day(w.state), name="pc", rows=[dict(platform="windows", runtime="litert-lm-cpu", engine_version=NEW, decode_tps="9.5", source="a.jsonl")])
     said = w.tick()
     assert (f"waits for a person's word about the pin: 3 of 3 pairs, nothing slower on two nights; Windows has no run of {NEW} on its GPU yet; logs/" in said
             and not w.state["against"]), said
@@ -2879,12 +2916,13 @@ def mac_llama_published(w):
     assert paired() and "by the switch beside_auto" in said and w.runs() == 1, said
     assert w.on_main(rr.MAC_PINS) == before and "beside=b200" not in w.on_main("matrices/llama.cells")
     failures = "day,campaign,platform,runtime,beside_version,what,device,model_id,model_file,task\n"
-    for day in (TODAY, TODAY + datetime.timedelta(days=1)):
+    landed = landed_day(read(w.top / rr.STATES_REL / "llama.cpp-b200" / "STATE.json"))
+    for day in (landed, landed + datetime.timedelta(days=1)):
         campaign = f"results/raw/{day}-mac"
         failures += f"{day},{campaign},mac,llama.cpp,b200,crashed,mac,example/llama,x.gguf,short-chat\n"
         w.push({"results/summary/beside-failures.csv": failures, f"{campaign}/SESSION.json": {"admitted": True}})
         w.tick()
-        assert paired() == (day == TODAY)
+        assert paired() == (day == landed)
     assert "gave no good run on the Mac" in git(w.origin, "log", "-1", "--format=%B", "main")
 
 
@@ -3657,8 +3695,7 @@ def wish(w):
     assert w.beside() == 3
     while_it_works()
     # not in hours without a push: it stays asked for
-    today = rr.DAYS[datetime.date.today().weekday()]
-    w.paths(no_push=[f"{today} 00:00-23:59"])
+    w.paths(no_push=[quiet_hours()])
     assert "a person takes it out: held: nothing is pushed" in w.tick() and w.beside() == 3 and (w.folder / rr.WISH).exists()
     w.paths()
     w.tick()

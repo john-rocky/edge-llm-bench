@@ -104,12 +104,13 @@ class Withdraw(unittest.TestCase):
     def test_out_and_back(self):
         before, head = {n: self.main_has(n) for n in (NAME, ANCHOR, OTHER)}, self.git("rev-parse", "HEAD")
         said = self.run_it(f"results/raw/{NAME}/", "--why", WHY + ".")
-        today = datetime.date.today().isoformat()
-        self.assertIn(f"withdrawn: {WHY} ({today})", said)
+        doc = json.loads(self.main_has(NAME))
+        day = doc["withdrawn"]["day"]
+        datetime.date.fromisoformat(day)
+        self.assertIn(f"withdrawn: {WHY} ({day})", said)
         self.assertIn("This reason will be public", said)
         self.assertIn(ANCHOR, said, "the other folder of the evening is named")
-        doc = json.loads(self.main_has(NAME))
-        self.assertEqual((doc["admitted"], doc["withdrawn"]), (False, {"day": today, "why": WHY, "before": {"admitted": True}}))
+        self.assertEqual((doc["admitted"], doc["withdrawn"]), (False, {"day": day, "why": WHY, "before": {"admitted": True}}))
         self.assertEqual({**doc, "admitted": True}, {**json.loads(before[NAME]), "withdrawn": doc["withdrawn"]}, "nothing else changed")
         self.assertEqual([self.main_has(n) for n in (ANCHOR, OTHER)], [before[ANCHOR], before[OTHER]])
         changed = subprocess.run(["git", "-C", self.origin, "show", "--name-only", "--format=%s%n%b", "main"], capture_output=True, text=True).stdout
@@ -120,7 +121,7 @@ class Withdraw(unittest.TestCase):
         self.git("merge", "-q", "--ff-only", "origin/main")
         self.assertFalse(render_dashboard.load_admission(raw_dirs=[str(self.top / "results/raw")])[NAME])
 
-        self.refused(NAME, "--why", WHY, words=f"was withdrawn on {today} already: {WHY}")
+        self.refused(NAME, "--why", WHY, words=f"was withdrawn on {day} already: {WHY}")
         said = self.run_it(NAME, "--undo")
         self.assertIn(f"It was withdrawn for this reason: {WHY}", said)
         self.assertEqual(self.main_has(NAME), before[NAME], "byte for byte as before")
@@ -287,14 +288,21 @@ class Withdraw(unittest.TestCase):
         self.assertEqual(waits[0], 2, "it waited for the timing run and went on by itself")
 
     def test_what_follows(self):
-        today = datetime.date.today()
+        today = datetime.date.fromisoformat(session(NAME)["started"][:10])
         monday = today - datetime.timedelta(days=today.weekday())
         this_week, before = (f"{day} 02:00:07" for day in (monday, monday - datetime.timedelta(days=1)))
-        for started, phase, undo, due in ((this_week, "payload", False, True), (before, "payload", False, False),
-                                          (this_week, "anchor", False, False), (this_week, "payload", True, False)):
-            said = " ".join(withdraw.what_follows(str(self.top), [session(NAME, started=started, phase=phase)], undo))
-            self.assertEqual("due again" in said, due, (started, phase, undo))
-            self.assertIn("The page changes with its next build", said)
+
+        class WeekDay(datetime.date):
+            @classmethod
+            def today(cls):
+                return today
+
+        with mock.patch.object(withdraw.datetime, "date", WeekDay):
+            for started, phase, undo, due in ((this_week, "payload", False, True), (before, "payload", False, False),
+                                              (this_week, "anchor", False, False), (this_week, "payload", True, False)):
+                said = " ".join(withdraw.what_follows(str(self.top), [session(NAME, started=started, phase=phase)], undo))
+                self.assertEqual("due again" in said, due, (started, phase, undo))
+                self.assertIn("The page changes with its next build", said)
 
 
 if __name__ == "__main__":

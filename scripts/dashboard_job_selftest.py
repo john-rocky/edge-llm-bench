@@ -2024,15 +2024,23 @@ def choice_cases(tmp, dj, state):
     sched_ddp = os.path.join(tmp, "schedule-ddp.json")
     with open(sched_ddp, "w") as fh:
         json.dump(dict(sched, devices={"s26": s26, "unit": unit}), fh)
-    today = datetime.date.today().isoformat()
-    ucamp = f"{today}-dashboard-v1-unit-fake-1"
 
-    def job_ddp(*argv):
+    def unit_campaign():
+        return f"{plans[-1][2][:10]}-dashboard-v1-unit-fake-1"
+
+    def job_ddp(*argv, day=None):
         buf = io.StringIO()
         saved = sys.argv
         sys.argv = ["dashboard_job.py", *argv, "--schedule", sched_ddp]
+        class SittingDay(datetime.date):
+            @classmethod
+            def today(cls):
+                return day
+
         try:
-            with contextlib.redirect_stdout(buf):
+            with contextlib.redirect_stdout(buf), contextlib.ExitStack() as stack:
+                if day is not None:
+                    stack.enter_context(mock.patch.object(dj.datetime, "date", SittingDay))
                 code = dj.main()
         finally:
             sys.argv = saved
@@ -2051,6 +2059,7 @@ def choice_cases(tmp, dj, state):
     set_switch(True)
     attached("FAKE-S")
     code, lines = job_ddp("auto", "--dry-run")
+    ucamp = unit_campaign()
     i_done, i_ddp = at(lines, "=== done: OK"), at(lines, "ddp: unit (Fake lab unit): due: never measured")
     i_slot = at(lines, f"=== slot unit (Fake lab unit, DDP fake-1) campaign {ucamp}")
     i_mat = at(lines, f"bench matrix {unit_cells} --ddp fake-1 --campaign {ucamp}")
@@ -2084,6 +2093,7 @@ def choice_cases(tmp, dj, state):
        f"ddp_weekly false: the lab unit by hand refuses too (exit {code}, CONFIG)")
     set_switch(True)
     code, lines = job_ddp("unit", "--dry-run")
+    ucamp = unit_campaign()
     ok(code == dj.EXIT_OK and at(lines, f"bench matrix {unit_cells} --ddp fake-1 --campaign {ucamp}") is not None
        and at(lines, "SESSION.json would read admitted true") is not None,
        f"the lab unit by hand (dashboard_job.py unit): its sitting, exit {code}")
@@ -2092,6 +2102,7 @@ def choice_cases(tmp, dj, state):
         json.dump(dict(sched, devices={"s26": s26, "unit": dict(unit, env={"BENCH_DDP_ALL_RUNTIMES": "1"})}), fh)
     n_plans = len(plans)
     code, lines = job_ddp("unit", "--dry-run")
+    ucamp = unit_campaign()
     got_env = plans[-1][3] if len(plans) > n_plans else None
     ok(code == dj.EXIT_OK and got_env == {"BENCH_DDP_ALL_RUNTIMES": "1"}
        and at(lines, f"bench matrix {unit_cells} --ddp fake-1 --campaign {ucamp}   env: "
@@ -2199,8 +2210,7 @@ def choice_cases(tmp, dj, state):
         fh.write(f"import sys\nopen({os.path.join(state, 'post-argv.txt')!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n")
     real_root, real_post, real_rows = dj.ROOT, dj.POST, dj.load_rows
     dj.ROOT, dj.POST = froot, fake_post
-    urel = f"results/raw/{ucamp}-android"
-    dj.load_rows = lambda path=None: [{"campaign": urel, "device": "FakeU (DDP fake-1)", "runtime": "litert-lm-gpu",
+    dj.load_rows = lambda path=None: [{"campaign": f"results/raw/{unit_campaign()}-android", "device": "FakeU (DDP fake-1)", "runtime": "litert-lm-gpu",
                                        "model_id": "m/A", "task": "short-chat"}]
     pdir = os.path.join(tmp, "pages")
     # who pays comes first. Nobody named, or half a pair: the ledger has the whole sentence, and neither the doctor nor a plan ran
@@ -2226,6 +2236,8 @@ def choice_cases(tmp, dj, state):
     ok(at(lines, "ddp: billed to Cloud project $PROJECT (cloud_project in ops/local-paths.json). Files go through gs://$BUCKET (cloud_bucket in "
                  "ops/local-paths.json).") is not None and "of-the-file" not in "".join(lines), "the job's lines say where the two are named and not the names")
     dj._unlock(".job.lock.unit")    # main() keeps its device lock to the process's end
+    ucamp = unit_campaign()
+    urel = f"results/raw/{ucamp}-android"
     sjson = os.path.join(froot, urel, "SESSION.json")
     sdoc = json.load(open(sjson)) if os.path.exists(sjson) else {}
     ok(code == dj.EXIT_OK and sdoc.get("admitted") is True and sdoc.get("reason") == dj.DDP_REASON
@@ -2244,7 +2256,8 @@ def choice_cases(tmp, dj, state):
         os.path.join(state, "post-argv.txt")) else []
     ok(argv_post == ["--page-out", os.path.join(pdir, f"{ucamp}-android"), "--no-page-commit", urel],
        f"the post over the dir, with --page-out <dir>/<campaign> and --no-page-commit passed through: {argv_post}")
-    code, lines = job_ddp("unit", "--once")
+    day = datetime.date.fromisoformat(ucamp[:10])
+    code, lines = job_ddp("unit", "--once", day=day)
     dj._unlock(".job.lock.unit")
     ok(code == dj.EXIT_CONFIG and at(lines, "holds a sitting already") is not None,
        f"a second sitting the same day without --suffix: refused before the doctor (exit {code})")
@@ -2254,7 +2267,7 @@ def choice_cases(tmp, dj, state):
         os.makedirs(ddir)
         with open(os.path.join(ddir, name), "w") as fh:
             json.dump(doc, fh)
-        code, lines = job_ddp("unit", "--once", "--suffix", sfx)
+        code, lines = job_ddp("unit", "--once", "--suffix", sfx, day=day)
         dj._unlock(".job.lock.unit")
         ok(code == dj.EXIT_CONFIG and at(lines, "asked for a Device Run session already") is not None
            and not os.path.exists(os.path.join(os.path.dirname(ddir), "SESSION.json")),
@@ -2268,7 +2281,7 @@ def choice_cases(tmp, dj, state):
     for name in ("FAKE_BENCH_RC", *paying):
         os.environ.pop(name)
     os.environ.update({name: value for name, value in kept.items() if value is not None})
-    s2 = json.load(open(os.path.join(froot, f"results/raw/{ucamp}-r2-android", "SESSION.json")))
+    s2 = json.load(open(os.path.join(froot, f"results/raw/{unit_campaign()}-r2-android", "SESSION.json")))
     ok(code == dj.EXIT_DEVICE and s2.get("admitted") is False and s2["reason"].startswith("no record (bench matrix --ddp exit 1")
        and s2.get("runner_exit") == 1, f"no record written: admitted false, exit {code} (DEVICE), no post")
     ok("Billed to Cloud project $PROJECT Files go through gs://$BUCKET/x | gcloud storage cp: exit 1: $ACCOUNT does not have" in s2["reason"]
@@ -2276,14 +2289,20 @@ def choice_cases(tmp, dj, state):
        f"SESSION.json is published: its reason names no Cloud project, bucket or account ({s2['reason']})")
     ok(open(os.path.join(state, "post-argv.txt")).read().count("\n") == 1, "no post after the sitting that wrote nothing")
     # two flags scripts/run_flags.py does not know: SESSION.json and the ledger line name both, each with its record
-    frel = f"results/raw/{ucamp}-r3-android"
-    record = f"{frel}/app-path-android/litert-lm-gpu_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_run"
-    dj.load_rows = lambda path=None: [{"campaign": frel, "source": f"{record}{n}.json", "device": "FakeU (DDP fake-1)",
-                                       "runtime": "litert-lm-gpu", "model_id": "m/A", "task": "short-chat",
-                                       "run_flags": f"cpu-capped{flag}"}
-                                      for n, flag in ((1, ",engine-melted"), (2, ",engine-fried"), (3, ""))]
+    def flagged_record():
+        rel = f"results/raw/{unit_campaign()}-r3-android"
+        return rel, f"{rel}/app-path-android/litert-lm-gpu_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_run"
+
+    def flagged_rows(path=None):
+        rel, record = flagged_record()
+        return [{"campaign": rel, "source": f"{record}{n}.json", "device": "FakeU (DDP fake-1)",
+                 "runtime": "litert-lm-gpu", "model_id": "m/A", "task": "short-chat", "run_flags": f"cpu-capped{flag}"}
+                for n, flag in ((1, ",engine-melted"), (2, ",engine-fried"), (3, ""))]
+
+    dj.load_rows = flagged_rows
     code, lines = job_ddp("unit", "--once", "--suffix", "r3")
     dj._unlock(".job.lock.unit")
+    frel, record = flagged_record()
     s3 = json.load(open(os.path.join(froot, frel, "SESSION.json")))
     led = open(os.path.join(dj.LOG_DIR, "ledger.tsv")).read().splitlines()[-1].split("\t")
     named = [f"run flag 'engine-{flag}' is not in TABLE" for flag in ("melted", "fried")]
@@ -4034,7 +4053,9 @@ def parts_cases(tmp, dj):
                                                                                      cells=None, part=None))
     finally:
         dj.load_rows, dj.load_admission, dj.load_session_cells, dj.PREFLIGHT["mac"] = real
-    text, base = buf.getvalue(), f"{datetime.date.today().isoformat()}-dashboard-v1-m-a"
+    text = buf.getvalue()
+    day = os.path.basename(dirs[0])[:10] if dirs else ""
+    base = f"{day}-dashboard-v1-m-a"
     ok(code == dj.EXIT_OK and got == [[pa]] and dirs == [f"results/raw/{base}-anchor-mac", f"results/raw/{base}-mac"]
        and f"gtimeout --kill-after=60 18000 {dj.ROOT}/bench matrix {pa} --platform mac --campaign {base} " in text
        and f"part a of the week's parts b/a: {pa}, expected 2.6 h" in text and "WARN" not in text,
@@ -4405,7 +4426,8 @@ def release_by_cases(tmp, dj):
         # run: their start test adds hold_eta.CAP_WAIT_S, 5 min)
         by = at_hhmm(hours=5)      # once: the minute can turn while the job plans
         code, reason, dirs, text = dry("sx", sx, by)
-        base = f"{datetime.date.today().isoformat()}-dashboard-v1-sx"
+        day = os.path.basename(dirs[0])[:10] if dirs else ""
+        base = f"{day}-dashboard-v1-sx"
         cut_line = next((ln for ln in text.splitlines() if "x (~3h05m) would end" in ln), "")
         ok(code == dj.EXIT_OK and matrix(text, h1) and matrix(text, h2) and not matrix(text, xf)
            and f"skipping {xf}: release_by " in cut_line
@@ -4524,7 +4546,8 @@ def release_by_cases(tmp, dj):
         hold_gone = not os.path.exists(sx["hold"])
         hold_calls = open(sx["hold"] + ".calls").read().split()
         led = open(os.path.join(dj.LOG_DIR, "ledger.tsv")).read().splitlines()[-1].split("\t")
-        base = f"{datetime.date.today().isoformat()}-dashboard-v1-sx"
+        day = os.path.basename(led[3])[:10]
+        base = f"{day}-dashboard-v1-sx"
         s1 = json.load(open(os.path.join(froot, "results", "raw", f"{base}-h1-android", "SESSION.json")))
         post = next((ln for ln in lines1 if "post: $ " in ln), "")
         made = [c.split()[0] for c in calls1 if c]
@@ -4538,14 +4561,16 @@ def release_by_cases(tmp, dj):
            f"a real sitting: the anchor phase and h1 run, h2 (~4 h) is not started, the hold is given back, the ledger "
            f"reason names h2 and x, SESSION.json carries release_by, the post is over anchor + h1 (exit {code1}; {made}; "
            f"{led[5][-80:]})")
-        # the next sitting the same day: the runs left, under the next free campaign name (-r2)
+        # the next sitting runs what is left; on the same day it takes the next free campaign name (-r2)
         code2, lines2 = job(sched_real, "sx", "--once", "--no-post", "--no-retake", "--release-by", "none")
         dj._unlock(".job.lock.sx")
         calls2 = [c.split() for c in open(os.path.join(froot, "calls.txt")).read().split("\n") if c][len(made):]
+        day2 = calls2[0][1][:10] if calls2 else ""
+        base2 = f"{day2}-dashboard-v1-sx" + ("-r2" if day2 == day else "")
         ok(code2 == dj.EXIT_OK and [c[0] for c in calls2] == ["matrices/anchors.cells", h2, xf]
-           and [c[1] for c in calls2] == [f"{base}-r2-anchor", f"{base}-r2-h2", f"{base}-r2-x"]
-           and any("is on disk from an earlier sitting today" in ln for ln in lines2),
-           f"the next sitting runs h2 and x only, under {base}-r2 (the day's first campaign is on disk): {calls2}")
+           and [c[1] for c in calls2] == [f"{base2}-anchor", f"{base2}-h2", f"{base2}-x"]
+           and any("is on disk from an earlier" in ln for ln in lines2) == (day2 == day),
+           f"the next sitting runs h2 and x only, under {base2}: {calls2}")
         k, _, rep = dj.resolve_device(dict(sched, devices={"sx": sx}), "auto", rows=rows_now(), admitted={},
                                       retakes={}, skip=set())
         ok(rep[0]["state"] == "done", f"after both sittings the week is done: {rep[0]['state']} ({rep[0]['detail']})")
@@ -4857,7 +4882,8 @@ def gate_deadline_cases(tmp, dj):
         code1, lines1 = job("sz", "--once", "--no-post", "--no-retake", "--release-by", hhmm)
         os.environ.pop("FAKE_DEFER_ROW", None)
         calls1 = [c.split() for c in open(os.path.join(froot, "calls.txt")).read().split("\n") if c]
-        base = f"{datetime.date.today().isoformat()}-dashboard-v1-sz"
+        day = calls1[0][1][:10]
+        base = f"{day}-dashboard-v1-sz"
         s1 = json.load(open(os.path.join(froot, "results", "raw", f"{base}-h1-android", "SESSION.json")))
         dl_line = next((ln for ln in lines1 if "the gate starts a block re-run only when it ends by" in ln), "")
         ok(code1 == dj.EXIT_OK and [c[0] for c in calls1] == ["matrices/anchors.cells", h1]
@@ -4870,26 +4896,32 @@ def gate_deadline_cases(tmp, dj):
         k3, _, rep3 = dj.resolve_device(sched, "auto", rows=rows_now(), admitted={}, retakes={}, skip=set())
         code2, lines2 = job("sz", "--once", "--no-post", "--no-retake", "--release-by", "none")
         calls2 = [c.split() for c in open(os.path.join(froot, "calls.txt")).read().split("\n") if c][len(calls1):]
-        gen = os.path.join(dj.LOG_DIR, f"rerun-{datetime.date.today().isoformat()}-sz.cells")
+        day2 = calls2[0][1][:10] if calls2 else ""
+        base2 = f"{day2}-dashboard-v1-sz" + ("-r2" if day2 == day else "")
+        gen = os.path.join(dj.LOG_DIR, f"rerun-{day2}-sz.cells")
         body = [ln for ln in open(gen).read().splitlines() if ln and not ln.startswith("#")] if os.path.exists(gen) else []
-        s2 = json.load(open(os.path.join(froot, "results", "raw", f"{base}-r2-rerun-android", "SESSION.json"))) \
-            if os.path.exists(os.path.join(froot, "results", "raw", f"{base}-r2-rerun-android", "SESSION.json")) else {}
+        rerun = f"results/raw/{base2}-rerun-android"
+        rerun_session = Path(froot) / rerun / "SESSION.json"
+        s2 = json.loads(rerun_session.read_text()) if rerun_session.exists() else {}
         ok(rep3[0]["state"] == "candidate" and "rerun, h2, x pending this week" in rep3[0]["detail"]
            and code2 == dj.EXIT_OK and [c[0] for c in calls2] == ["matrices/anchors.cells", gen, h2, xf]
-           and [c[1] for c in calls2] == [f"{base}-r2-anchor", f"{base}-r2-rerun", f"{base}-r2-h2", f"{base}-r2-x"]
+           and [c[1] for c in calls2] == [f"{base2}-anchor", f"{base2}-rerun", f"{base2}-h2", f"{base2}-x"]
            and all(len(c) == 2 for c in calls2) and body == [anchor, rowA] and s2.get("carries") == [rowA]
-           and s2.get("cells") == f"results/raw/{base}-r2-rerun-android/list.cells"
-           and dj.load_session_cells().get(f"results/raw/{base}-r2-rerun-android") == gen,
+           and s2.get("cells") == f"{rerun}/list.cells"
+           and dj.load_session_cells().get(rerun) == gen,
            f"sitting 2: the rerun run first (its file: the set's anchor row, then m/A), then h2 and x; its "
            f"SESSION.json carries m/A ({rep3[0]['detail']}; {[c[:2] for c in calls2]})")
         k4, _, rep4 = dj.resolve_device(sched, "auto", rows=rows_now(), admitted={}, retakes={}, skip=set())
         ok(rep4[0]["state"] == "done", f"after both sittings the week is done: {rep4[0]['state']} ({rep4[0]['detail']})")
         # a dry run says what its hold would read and plans the rerun run first
-        with open(os.path.join(froot, "results", "raw", f"{base}-r2-rerun-android", "SESSION.json"), "w") as fh:
-            json.dump(dict(s2, carries=[]), fh)
+        rerun_session.write_text(json.dumps(dict(s2, carries=[])))
         code5, lines5 = job("sz", "--once", "--no-post", "--no-retake", "--dry-run", "--release-by", hhmm)
         eta = next((ln for ln in lines5 if "the hold would read expected_release" in ln), "")
-        rerun_at = next((i for i, ln in enumerate(lines5) if f"--campaign {base}-r3-rerun " in ln), None)
+        slot = re.search(r"campaign base (\d{4}-\d\d-\d\d)-dashboard-v1-sz\b", "\n".join(lines5))
+        day3 = slot[1] if slot else ""
+        earlier = sum(day3 == prior for prior in (day, day2))
+        base3 = f"{day3}-dashboard-v1-sz" + (f"-r{earlier + 1}" if earlier else "")
+        rerun_at = next((i for i, ln in enumerate(lines5) if f"--campaign {base3}-rerun " in ln), None)
         h2_at = next((i for i, ln in enumerate(lines5) if f"bench matrix {h2} " in ln), None)
         ok(code5 == dj.EXIT_OK and rerun_at is not None and (h2_at is None or rerun_at < h2_at)
            and "BENCH_GATE_DEADLINE=" in lines5[rerun_at] and "rerun ~" in eta,

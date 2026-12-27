@@ -45,6 +45,7 @@ import datetime
 import io
 import json
 import os
+import re
 import shutil
 import statistics
 import subprocess
@@ -1181,8 +1182,6 @@ def main():
            "split": [{"cells": half, "min_free_gb": 1}]}
     sched_path = os.path.join(tmp, "schedule-job.json")
     write(sched_path, json.dumps({"anchors": "matrices/anchors.cells", "cells": half, "devices": {"s26": s26}}))
-    today = datetime.date.today().isoformat()
-    base = f"{today}-dashboard-v1-s26"
     cpu_entry = dict(e, created=rw.now_text(), status="pending", device="s26",
                      row="android litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=cpu "
                          "cooldown=300 file=gemma-4-E2B-it.litertlm")
@@ -1206,10 +1205,21 @@ def main():
         while os.path.isdir(os.path.join(dj.ROOT, dj.campaign_rel(stem + (f"-r{n}" if n > 1 else "") + "-anchor", "android"))):
             n += 1
         return stem + (f"-r{n}" if n > 1 else "")
-    wbase, chat, proto = free(base), free(f"{base}-retake-gemma4e2b-cpu-short-chat"), free(f"{base}-retake-qwen306b-gpu-protocol-1024")
+
+    def campaign(lines, suffix=""):
+        match = re.search(rf" campaign base (\d{{4}}-\d\d-\d\d)-dashboard-v1-s26{suffix}(?:-r\d+)? ",
+                          "\n".join(lines))
+        return free(f"{match[1]}-dashboard-v1-s26{suffix}") if match else ""
+
+    def retake_list(lines):
+        match = re.search(r"one sitting over (.+/retake-\d{4}-\d\d-\d\d-s26\.cells) before", "\n".join(lines))
+        return match[1] if match else ""
+
+    chat_suffix, proto_suffix = "-retake-gemma4e2b-cpu-short-chat", "-retake-qwen306b-gpu-protocol-1024"
     rw.save_state(dj.LOG_DIR, rw.RETAKES, [cpu_entry])
     code, lines = job("s26", "--dry-run", "--once")
-    gen = os.path.relpath(os.path.join(dj.LOG_DIR, f"retake-{today}-s26.cells"), ROOT)
+    gen = retake_list(lines)
+    chat, wbase = campaign(lines, chat_suffix), campaign(lines)
     r_m = index(lines, f"bench matrix {gen} --platform android --campaign {chat} ")
     r_a = index(lines, f"--campaign {chat}-anchor ")
     w_a = index(lines, f"--campaign {wbase}-anchor ")
@@ -1220,7 +1230,7 @@ def main():
        "the retake sitting closes with its own post line, before the weekly set starts")
     with open(os.path.join(ROOT, "matrices", "anchors.cells")) as fh:
         real_anchors = [ln.rstrip("\n") for ln in fh if ln.split("#", 1)[0].strip().startswith("android ")]
-    with open(os.path.join(dj.LOG_DIR, f"retake-{today}-s26.cells")) as fh:
+    with open(os.path.join(dj.ROOT, gen)) as fh:
         body = [ln.rstrip("\n") for ln in fh if ln.split("#", 1)[0].strip()]
     ok(body == real_anchors + [cpu_entry["row"]], "the generated cells file: the android anchor rows byte for byte, then the retake row")
     ok(any("retake profile: none" in ln for ln in lines) and index(lines, "bench profile ") is None,
@@ -1230,12 +1240,14 @@ def main():
                        task="native-benchmark-1024x256", arm="litert-lm-gpu")
     rw.save_state(dj.LOG_DIR, rw.RETAKES, [proto_entry])
     code, lines = job("s26", "--dry-run", "--once")
+    gen, proto, wbase = retake_list(lines), campaign(lines, proto_suffix), campaign(lines)
     pm = index(lines, f"bench matrix {gen} --platform android --campaign {proto} ")
     pp = index(lines, f"bench profile {gen} --campaign {proto}")
     ok(code == 0 and None not in (pm, pp) and pm < pp < index(lines, f"--campaign {wbase}-anchor "),
        "an android native-benchmark retake: ./bench profile over the same file into the payload campaign, after its matrix line")
     rw.save_state(dj.LOG_DIR, rw.RETAKES, [])
     code, lines = job("s26", "--dry-run", "--once")
+    wbase = campaign(lines)
     ok(code == 0 and index(lines, "-retake-") is None and index(lines, f"--campaign {wbase}-anchor ") is not None,
        "no pending retake: no retake line, the weekly set as before")
     rw.save_state(dj.LOG_DIR, rw.RETAKES, [cpu_entry])
@@ -1263,14 +1275,15 @@ def main():
     real_now = datetime.datetime.now().astimezone()
     t = max(real_now - datetime.timedelta(minutes=40),
             dj.week_start(real_now) + datetime.timedelta(minutes=1)).astimezone(datetime.timezone.utc)
-    done_rows = [{"campaign": f"results/raw/{base}-android", "platform": "android", "device": "FakeS",
+    done_rows = [{"campaign": f"results/raw/{wbase}-android", "platform": "android", "device": "FakeS",
                   "timestamp": t.strftime("%Y-%m-%dT%H:%M:%SZ")}]
     dj.load_rows, dj.load_admission = (lambda path=None: done_rows), (lambda: {})
     rw.save_state(dj.LOG_DIR, rw.RETAKES, [cpu_entry])
     code, lines = job("auto", "--dry-run")
+    chat = campaign(lines, chat_suffix)
     ok(code == 0 and index(lines, "auto chose s26") is not None
        and index(lines, f"--campaign {chat} ") is not None
-       and index(lines, f"--campaign {wbase}-anchor ") is None
+       and not campaign(lines)
        and index(lines, "=== done: OK (the retake sitting only: the weekly set is done this week)") is not None,
        "auto, the weekly set done this week and a retake pending: the firing runs the retake sitting only")
     rw.save_state(dj.LOG_DIR, rw.RETAKES, [])
@@ -1284,6 +1297,7 @@ def main():
     dj.load_rows, dj.load_admission = real_rows, real_adm
     write(os.path.join(dj.LOG_DIR, rw.RETAKES), "{not json")
     code, lines = job("s26", "--dry-run", "--once")
+    wbase = campaign(lines)
     ok(code == 0 and index(lines, "WARN retake state unusable") is not None and index(lines, "-retake-") is None
        and index(lines, f"--campaign {wbase}-anchor ") is not None,
        "an unreadable retakes.json: one WARN line, no retake, the weekly set as before")

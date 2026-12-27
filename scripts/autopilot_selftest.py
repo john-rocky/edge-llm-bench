@@ -28,6 +28,7 @@ import datetime
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -276,7 +277,11 @@ def dry_run_files():
     return listing(os.path.join(ROOT, "logs"), os.path.join(ROOT, "results", "raw"))
 
 
-def dry_run_case(ap, tmp, today, key, display):
+def campaign_day(argv):
+    return datetime.date.fromisoformat(argv[argv.index("--campaign") + 1][:10])
+
+
+def dry_run_case(ap, tmp, key, display):
     print("--- 1. the dry run through the real chain on this checkout, network commands trapped")
     if not os.environ.get("BENCH_ANDROID_BIN_DIR"):
         ok(False, "BENCH_ANDROID_BIN_DIR names the dir that holds <pinned tag>/ (as android/ddp/selftest.py takes it)")
@@ -287,7 +292,6 @@ def dry_run_case(ap, tmp, today, key, display):
                                         "--bucket", "gs://selftest-bucket")
         kept = os.environ.pop("BENCH_CLOUD_PROJECT", None), os.environ.pop("BENCH_CLOUD_BUCKET", None)
         ok(kept == ("selftest-project", "gs://selftest-bucket"), f"the two options are in the environment for the job's bench matrix ({kept})")
-    camp = f"{today}-dashboard-v1-{key}-akita-35"
     ok(code == 0, f"exit 0 (got {code}){'' if code == 0 else ': ' + ' | '.join(lines[-6:])}")
     ok(not os.path.exists(calls), "no gcloud, adb, xcrun or curl ran (the traps first on PATH recorded nothing)"
        + ("" if not os.path.exists(calls) else ": " + open(calls).read().strip()))
@@ -307,6 +311,7 @@ def dry_run_case(ap, tmp, today, key, display):
     ok(has(lines, "doctor (check_ddp): ready") and has(lines, "SKIP  gcloud sign-in  not checked in a dry run"),
        "the doctor's DDP checks, the sign-in not run")
     ok(has(lines, "ddp plan: 1 jobs in 1 Device Run sessions on akita-35"), "the plan: 1 job, 1 session")
+    camp = f"{campaign_day(plan[0])}-dashboard-v1-{key}-akita-35"
     ok(has(lines, f"bench matrix matrices/ddp-first-run.cells --ddp akita-35 --campaign {camp}"),
        "the job's bench matrix line, printed, not run")
     for label in (f"=== autopilot: {display}, key {key} [dry-run: nothing billed, nothing written]",
@@ -380,13 +385,12 @@ def billing_cases(ap, tmp):
 
 
 def sitting_cases(ap, tmp):
-    today = datetime.date.today().isoformat()
     with open(os.path.join(ROOT, "android", "ddp", "devices.json")) as fh:
         device = json.load(fh)["akita-35"]
     key35 = device["scheduleKey"] + "-ddp"
     display35 = device["display"] + " (DDP akita-35)"
     post_exit_case(ap, tmp)
-    dry_run_case(ap, tmp, today, key35, display35)
+    dry_run_case(ap, tmp, key35, display35)
 
     print("--- 3. the lab unit, the default cells, --runs")
     key, unit, notes = ap.lab_unit("m1q-36")
@@ -399,10 +403,10 @@ def sitting_cases(ap, tmp):
     code, lines = run_autopilot(ap, "--ddp", "no-such-id", "--dry-run")
     ok(code == 2 and has(lines, "not in android/ddp/devices.json"), f"an unknown id: exit 2 ({code})")
 
-    fake_sittings(ap, tmp, today)
+    fake_sittings(ap, tmp)
 
 
-def fake_sittings(ap, tmp, today):
+def fake_sittings(ap, tmp):
     dj, dp = ap.dj, ap.dp
     path0 = os.environ.get("PATH", "")
     calls = os.path.join(tmp, "sitting-trap-calls.txt")
@@ -465,10 +469,13 @@ def fake_sittings(ap, tmp, today):
     dj.ddp_doctor = lambda: (0, "OK    gcloud  /fake/gcloud\nOK    gcloud sign-in\n")
     # no gtimeout here (the Homebrew name is not under /usr/bin or /bin): the run links the stand-in timeout
     os.environ["PATH"] = os.pathsep.join([fakebin, "/usr/bin", "/bin", "/usr/sbin", "/sbin"])
+
+    def bench_calls():
+        with open(os.path.join(top, "bench-calls.jsonl")) as fh:
+            return [json.loads(ln) for ln in fh]
+
     try:
         code, lines = run_autopilot(ap, "--ddp", "fake-35", "--project", "made-up-payer", "--bucket", "gs://made-up-files")
-        c35 = f"{today}-dashboard-v1-pix-ddp-fake-35"
-        rel35 = f"results/raw/{c35}-android"
         ok(code == 0, f"a PASS sitting: exit 0 (got {code}){'' if code == 0 else ': ' + ' | '.join(lines[-12:])}")
         ok(has(lines, "ddp_max_sessions 2 caps the plan") and has(lines, "its ddp_weekly (false) is the bench host's nightly slot"),
            "the switch's ddp_weekly false does not stop a run by hand; its cap is read")
@@ -476,10 +483,13 @@ def fake_sittings(ap, tmp, today):
         ok(os.path.islink(link) and os.path.realpath(link) == os.path.realpath(os.path.join(fakebin, "timeout"))
            and has(lines, "gtimeout: none on PATH; GNU timeout"),
            "no gtimeout on PATH: the timeout found there linked as logs/autopilot/bin/gtimeout")
-        bcalls = [json.loads(ln) for ln in open(os.path.join(top, "bench-calls.jsonl"))]
+        bcalls = bench_calls()
         ok(len(bcalls) == 2 and bcalls[0]["argv"][-1] == "--dry-run" and "--dry-run" not in bcalls[1]["argv"]
            and all(c["project"] == "made-up-payer" and c["bucket"] == "gs://made-up-files" for c in bcalls),
            f"the plan, then the run: both bench matrix --ddp calls handed the two options ({bcalls})")
+        day35 = campaign_day(bcalls[1]["argv"])
+        c35 = f"{day35}-dashboard-v1-pix-ddp-fake-35"
+        rel35 = f"results/raw/{c35}-android"
         s = json.load(open(os.path.join(top, rel35, "SESSION.json")))
         ok(s.get("admitted") is True and s.get("device_key") == "pix-ddp" and s.get("device_identifier") == "Fake 8a (DDP fake-35)"
            and s.get("cells") == "matrices/ddp-first-run.cells" and s.get("cells_with_records") == 1,
@@ -506,9 +516,12 @@ def fake_sittings(ap, tmp, today):
                       "retake 2026-10-15-pixel8a-gemma4e2b-gpu-short-chat: Pixel 8a Gemma 4 E2B GPU short-chat",
                       "scripts/engine_bisect.py is not in this checkout",
                       f"next      bisect 2026-10-16-pixel8a-gemma4e2b-gpu-short-chat: {bisect_cmd}  (needs the tool, below)",
-                      f"next      the commit is local: git show --stat {sha[:12]}",
-                      f"log       logs/dashboard-job/{today}-pix-ddp.log"):
+                      f"next      the commit is local: git show --stat {sha[:12]}"):
             ok(has(lines, label), f"the one screen: {label.strip()[:80]}")
+        log_line = next((ln for ln in lines if re.match(r"^log       logs/dashboard-job/\d{4}-\d\d-\d\d-pix-ddp\.log;", ln)), "")
+        logs = [name for name in os.listdir(state) if name.endswith("-pix-ddp.log")]
+        ok(log_line and any(log_line in open(os.path.join(state, name)).read() for name in logs),
+           "the one screen and the job log both carry the log line")
         out = os.path.join(top, "logs", "autopilot", f"{c35}-android")
         ok(all(os.path.isfile(os.path.join(out, f)) for f in ("summary.txt", "post.txt", "red.json", "red.md")),
            f"logs/autopilot/{c35}-android/: summary.txt, post.txt, red.json, red.md")
@@ -520,7 +533,13 @@ def fake_sittings(ap, tmp, today):
         led = open(os.path.join(state, "ledger.tsv")).read().splitlines()
         ok(led[-1].split("\t")[2:5] == ["pix-ddp", rel35, "OK"], f"the job's ledger line ({led[-1].split(chr(9))[2:5]})")
 
-        code, lines = run_autopilot(ap, "--ddp", "fake-35", "--project", "made-up-payer", "--bucket", "gs://made-up-files")
+        class SittingDay(datetime.date):
+            @classmethod
+            def today(cls):
+                return day35
+
+        with mock.patch.object(dj.datetime, "date", SittingDay):
+            code, lines = run_autopilot(ap, "--ddp", "fake-35", "--project", "made-up-payer", "--bucket", "gs://made-up-files")
         ok(code == 2 and has(lines, "holds a sitting already") and has(lines, "--suffix r2"),
            f"a second sitting the same day without --suffix: exit 2, the suffix named ({code})")
 
@@ -528,7 +547,8 @@ def fake_sittings(ap, tmp, today):
         os.environ["FAKE_MODEL"] = "SM-F"
         code, lines = run_autopilot(ap, "--ddp", "fake-36", "--no-commit", "--suffix", "nc")
         os.environ.pop("FAKE_MODEL")
-        rel36 = f"results/raw/{today}-dashboard-v1-sam-ddp-fake-36-nc-android"
+        day36 = campaign_day(bench_calls()[-1]["argv"])
+        rel36 = f"results/raw/{day36}-dashboard-v1-sam-ddp-fake-36-nc-android"
         ok(code == 0 and git(top, "rev-parse", "HEAD") == head1 and os.path.isdir(os.path.join(top, rel36))
            and has(lines, "check     PASS") and has(lines, "commit    none (--no-commit: the post's dry run, nothing written)")
            and has(lines, f"commit once it passes: python3 scripts/dashboard_post.py {rel36}"),
@@ -541,7 +561,8 @@ def fake_sittings(ap, tmp, today):
         os.environ["FAKE_TEXT"] = "FAIL"
         code, lines = run_autopilot(ap, "--ddp", "fake-35", "--suffix", "hold", "--runs", "1")
         os.environ.pop("FAKE_TEXT")
-        relh = f"results/raw/{c35}-hold-android"
+        hold_day = campaign_day(bench_calls()[-1]["argv"])
+        relh = f"results/raw/{hold_day}-dashboard-v1-pix-ddp-fake-35-hold-android"
         sh = json.load(open(os.path.join(top, relh, "SESSION.json")))
         recs = [f for f in os.listdir(os.path.join(top, relh, "app-path-android")) if f.endswith(".json")]
         ok(code == 1 and git(top, "rev-parse", "HEAD") == head1 and os.path.isfile(os.path.join(top, relh, "REVIEW.md"))

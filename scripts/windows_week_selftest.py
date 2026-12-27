@@ -110,9 +110,10 @@ class Week(unittest.TestCase):
         (self.repo / "matrices" / "b.cells").write_text(TASK_LIST, encoding="utf-8")
         (self.repo / "results" / "raw").mkdir(parents=True)
         self.own_repository()
+        self.slot_time = datetime.datetime.now()
         self.schedule = {
             "schema": "x", "cells": "matrices/dashboard-v1.cells", "anchors": "matrices/anchors.cells",
-            "slots": [{"at": "02:00", "device": "auto"}] + [{"at": f"{datetime.datetime.now():%H:%M}", "device": "auto", "only": KEY, "weekday": d}
+            "slots": [{"at": "02:00", "device": "auto"}] + [{"at": f"{self.slot_time:%H:%M}", "device": "auto", "only": KEY, "weekday": d}
                                                             for d in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")],
             "devices": {KEY: {"platform": "windows", "display": "Windows laptop (stand-in)", "identifier": "Test laptop",
                               "start_within_minutes": 3 * SLOW,
@@ -326,7 +327,9 @@ class Week(unittest.TestCase):
         rows = self.ledger()
         self.assertEqual([(r["device"], r["verdict"], r["reason"]) for r in rows],
                          [(KEY, "OK", "2 of 2 rows"), (KEY, "OK", "6 of 6 rows")], self.said())
-        self.assertEqual(rows[0]["campaign"], f"{datetime.date.today()}-dashboard-v1-{KEY}-chat-windows")
+        chat = rows[0]["campaign"]
+        self.assertRegex(chat, rf"^\d{{4}}-\d\d-\d\d-dashboard-v1-{KEY}-chat-windows$")
+        self.assertIn(chat, self.sessions())
         records = self.records()
         self.assertEqual({k[1].split("_")[0]: len(v) for k, v in records.items() if "-task-" in k[0]},
                          dict.fromkeys(native.MEASURED, 2))
@@ -1378,7 +1381,7 @@ $launch = [pscustomobject]@{ group = $null; seconds = $null }
         """The agent of the other weekdays (section 23): nothing due, then booked hours, then the release once, old and new in turn, for
         the model of release_mornings.models; the weekday measures it for the other one."""
         slots, morning = self.schedule["slots"], ("auto", "--only", KEY, "--release-morning")
-        self.schedule["slots"] = slots[:1] + [slots[1 + datetime.datetime.now().weekday()]]
+        self.schedule["slots"] = slots[:1] + [slots[1 + self.slot_time.weekday()]]
         self.schedule["devices"][KEY]["release_mornings"] = {"on": True, "models": ["Qwen3-0.6B"]}
         self.schedule["devices"][KEY]["parts"].pop(0)
         self.facts["booked"] = ["true"]

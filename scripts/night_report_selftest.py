@@ -3345,7 +3345,8 @@ def call_cases(nr):
     with mock.patch.object(nr.Probes, "run", lambda self, cmd, cwd=None, limit=None: None), mock.patch.object(nr.job, "launchd_loaded", lambda label: True), \
             contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         rc = nr.main(["--if-missed"])
-    today = w.saved(f"{datetime.datetime.now():%F}.md")
+    day = json.load(open(w.saved("last.json")))["at"][:10]
+    today = w.saved(f"{day}.md")
     ok(rc == 0 and os.path.exists(today) and "origin/main could not be read" in open(today).read(), "live, with nothing answering and the last report long ago: a whole sheet all the same")
     w.write("logs/dashboard-job/morning/last.json", json.dumps({"at": f"{at(2).isoformat()}"}))
 
