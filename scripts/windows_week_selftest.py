@@ -8,6 +8,7 @@ set.
   python3 scripts/windows_week_selftest.py --jobs N     every test in a process of its own, N at a time: most of each one is waiting
 """
 import concurrent.futures
+import contextlib
 import csv
 import datetime
 import hashlib
@@ -1090,7 +1091,8 @@ Get-GpuEngineUsers"""
         lines = subprocess.run(["ps", "-ww", "-eo", "pid=,args="], capture_output=True, text=True, check=True).stdout.splitlines()
         for ln in lines:        # all but the open session
             if str(self.pc) in ln and " -File " in ln and " -Text " not in ln:
-                os.kill(int(ln.split()[0]), signal.SIGKILL)
+                with contextlib.suppress(ProcessLookupError):       # one of them may end by itself after ps listed it
+                    os.kill(int(ln.split()[0]), signal.SIGKILL)
         self.assertTrue(self.mark.exists())
         job.wait(timeout=240 * SLOW)
         self.assertIn("asked once more", self.said())
