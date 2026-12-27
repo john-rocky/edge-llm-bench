@@ -1,0 +1,7 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-27-dashboard-v1-m4max-oc-granite-4-0-350m-w8-mac	litert-lm_litert-community_granite-4_0-350m-litert-lm_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-27T00:00:19Z	2026-12-27T00:00:22Z	3	4	4	1.30	1.47
+2026-12-27-dashboard-v1-m4max-oc-granite-4-0-350m-w8-mac	llama_cpp_ibm-granite_granite-4_0-350m-GGUF_granite-4_0-350m-Q8_0_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-26T23:58:35Z	2026-12-26T23:58:38Z	3	4	4	0.99	1.00
+2026-12-27-dashboard-v1-m4max-oc-granite-4-0-350m-w8-mac	llama_cpp_ibm-granite_granite-4_0-350m-GGUF_granite-4_0-350m-Q8_0_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-27T00:01:12Z	2026-12-27T00:01:14Z	3	3	3	1.38	1.80
+2026-12-27-dashboard-v1-m4max-oc-granite-4-0-350m-w8-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-26T23:57:44Z	2026-12-26T23:57:45Z	2	2	3	1.37	2.13
+2026-12-27-dashboard-v1-m4max-oc-granite-4-0-350m-w8-mac	mlx-swift_mlx-community_granite-4_0-350m-8bit_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-26T23:59:26Z	2026-12-26T23:59:29Z	3	4	4	1.23	1.73
+2026-12-27-dashboard-v1-m4max-oc-granite-4-0-350m-w8-mac	mlx-swift_mlx-community_granite-4_0-350m-8bit_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-27T00:02:03Z	2026-12-27T00:02:04Z	3	2	3	1.73	2.14

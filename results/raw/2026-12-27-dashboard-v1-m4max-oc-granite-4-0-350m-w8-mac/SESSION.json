@@ -1,0 +1,107 @@
+{
+ "campaign": "results/raw/2026-12-27-dashboard-v1-m4max-oc-granite-4-0-350m-w8-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-27-dashboard-v1-m4max-oc-granite-4-0-350m-w8-mac/list.cells",
+ "device_key": "m4max",
+ "device_display": "Mac Studio (M4 Max)",
+ "device_identifier": "Mac16,9",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-27 08:55:51",
+ "ended": "2026-12-27 09:02:26",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 1.004 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "verdict": "COMPLETED",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 517.704657995564,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-m4max-oc-granite-4-0-350m-w8-anchor-mac",
+     "median": 515.676807040649,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-m4max-oc-granite-4-0-350m-w8-anchor-mac",
+     "median": 515.676807040649,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-m4max-oc-granite-4-0-350m-w8-anchor-mac",
+     "median": 515.676807040649,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 1.003932406746296
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-m4max-oc-granite-4-0-350m-w8-anchor-mac",
+     "median": 439.4957065568519,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-m4max-oc-granite-4-0-350m-w8-anchor-mac",
+     "median": 439.4957065568519,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-m4max-oc-granite-4-0-350m-w8-anchor-mac",
+     "median": 439.4957065568519,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-27-dashboard-v1-m4max-oc-granite-4-0-350m-w8-anchor-mac",
+ "runner_exit": 0,
+ "cells_expected": 6,
+ "cells_with_records": 6,
+ "flagged": [
+  "GATE_FAIL llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 long-context-1024-gen256 verdict='DEGENERATE 4' (the reply repeats itself \u2014 not retried, a re-run repeats it too)",
+  "GATE_FAIL mlx-swift mlx-community/granite-4.0-350m-8bit long-context-1024-gen256 verdict='DEGENERATE 4' (the reply repeats itself \u2014 not retried, a re-run repeats it too)"
+ ],
+ "skipped": [
+  "CELL_SKIP litert-lm litert-community/granite-4.0-350m-litert-lm long-context-1024-gen256 reason=litertlm-static-max-num-tokens-1280-text-prompt-of-1024-can-be-longer"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

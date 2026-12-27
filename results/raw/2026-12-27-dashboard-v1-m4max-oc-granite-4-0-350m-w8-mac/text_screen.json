@@ -1,0 +1,84 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-27T09:02:33+09:00",
+ "written_by": "scripts/session_check.py 46c6640f3",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-loop",
+    "reply-off-task"
+   ],
+   "runs": 4,
+   "runs_off": 4,
+   "detail": "4 of 4 replies a repetition loop; 4 of 4 replies name none of the prompt's subject terms (sample: '1. Assist with tasks such as language translation, voice co…')",
+   "sample": "1. Assist with tasks such as language translation, voice commands, and data analysis. 2. Provide information and answer questions based on stored knowledge. 3.…",
+   "run_rules": {
+    "467B4DE9-D3EF-4159-B710-11144280A082": [
+     "reply-loop",
+     "reply-off-task"
+    ],
+    "7840E362-01DD-46EF-B96B-66C26871CF6C": [
+     "reply-loop",
+     "reply-off-task"
+    ],
+    "E13158C4-8E25-43F2-92BF-78A2CD48BD8B": [
+     "reply-loop",
+     "reply-off-task"
+    ],
+    "F2E329AF-E4F2-4D2C-9DBC-11A69C9E2E98": [
+     "reply-loop",
+     "reply-off-task"
+    ]
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "262462D1-013C-4FE6-B931-0816255A41AA": [],
+    "72105ECE-9292-4A34-B60E-FC4BEFD69DE1": [],
+    "D0B78765-F9F9-4FA5-B0D5-A4819334017B": []
+   }
+  },
+  "mlx-swift mlx-community/granite-4.0-350m-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-loop",
+    "reply-off-task"
+   ],
+   "runs": 4,
+   "runs_off": 4,
+   "detail": "4 of 4 replies a repetition loop; 4 of 4 replies name none of the prompt's subject terms (sample: '1. Assist with language translation between languages. 2. P…')",
+   "sample": "1. Assist with language translation between languages. 2. Provide information and answer questions based on the data stored on the device. 3. Assist with tasks…",
+   "run_rules": {
+    "09036403-56BB-4C63-B8A9-413116C60AA5": [
+     "reply-loop",
+     "reply-off-task"
+    ],
+    "4DB0E8DF-D7B2-44E9-BE20-6BDDD9254C34": [
+     "reply-loop",
+     "reply-off-task"
+    ],
+    "66528F1B-2788-4917-89F6-53BD25BED296": [
+     "reply-loop",
+     "reply-off-task"
+    ],
+    "C9572C2A-991D-41A7-9BD5-EE5563EB15D2": [
+     "reply-loop",
+     "reply-off-task"
+    ]
+   }
+  }
+ }
+}
