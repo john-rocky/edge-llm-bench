@@ -4625,7 +4625,7 @@ post.post_lines = count
 
 def guard_cases(nr):
     """scripts/night_report_guard.py: a check that does not start. The scripts are this checkout's own, one of them broken at a time."""
-    top = os.path.join(nr.ROOT, "guarded")
+    top = tempfile.mkdtemp(prefix="guarded-")       # a folder of its own: a heartbeat that the guard leaves running may still write there while the next case empties the common one
 
     def morning(break_=None, *argv, call="cat >> called.txt", fresh=True, text=None):
         """One start of the check with the script `break_` broken -> (exit code, what it said, the calls so far)."""
@@ -4681,7 +4681,7 @@ def guard_cases(nr):
     own = f"import os, sys\nos.makedirs({os.path.dirname(failed)!r}, exist_ok=True)\nprint('x', file=open({failed!r}, 'a'))\nsys.exit(1)\n"
     ok(morning("night_report.py", text=own)[2] == "", "what the check said itself is not said twice")
     ok(morning("night_report.py", text="import sys\nprint('night_report failed: x', file=sys.stderr)\nsys.exit(1)\n")[2] == "", "also when FAILED could not be written")
-    shutil.rmtree(top)
+    shutil.rmtree(top, ignore_errors=True)
     for d in (failed, os.path.join(top, "ops")):
         os.makedirs(d)
     rc, said, called = morning("night_report.py", fresh=False)
@@ -4689,10 +4689,11 @@ def guard_cases(nr):
     guard = nr.importlib.import_module("night_report_guard")
     morning("night_report.py", text="import time\ntime.sleep(60)\n")
     got = []
-    with mock.patch.multiple(guard, ROOT=top, CHECK=os.path.join(top, "scripts", "night_report.py"), MORNING=os.path.dirname(failed), LIMIT_S=0.5, call=lambda why, now: got.append(why)):
+    with mock.patch.multiple(guard, ROOT=top, CHECK=os.path.join(top, "scripts", "night_report.py"), MORNING=os.path.dirname(failed), LIMIT_S=0.5, call=lambda why, now: got.append(why), send_heartbeat=lambda: None):
         ok(guard.main([]) == 1 and got == ["not over after 0.5 s"], "a start that hangs is cut, and a person hears of it")
     for path in ("bench", "ops/dashboard-v1/com.edge-llm-bench.morning-check.plist.template"):
         ok("night_report_guard.py" in open(os.path.join(REPO, path)).read(), f"{path} starts the check through it")
+    shutil.rmtree(top, ignore_errors=True)
     # a part of the check that does not load costs its own words, not the sheet
     w = Week(nr, files=2)
     w.night(0, "r1")

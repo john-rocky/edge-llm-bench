@@ -75,8 +75,14 @@ class Launch(unittest.TestCase):
                                   "import os, time; print('YARDSTICK_BEGIN', os.getpid(), flush=True); time.sleep(60)"],
                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
             child = int(p.stdout.readline().split()[1])
-            p.send_signal(stop)
-            p.communicate(timeout=20)
+            for again in (True, True, True, False):     # a stop in the instant between two lines of the app is seen with the next line or the next stop
+                p.send_signal(stop)
+                try:
+                    p.communicate(timeout=5)
+                    break
+                except subprocess.TimeoutExpired:
+                    if not again:
+                        raise
             for _ in range(100):
                 try:
                     os.kill(child, 0)
