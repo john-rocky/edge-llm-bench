@@ -8534,17 +8534,34 @@ def release_first(schedule, dev, files, sessions, session_cells, session_gate, m
     return ReleaseTurn([*dict.fromkeys([*own, *([] if long and len(nights) >= RELEASE_NIGHTS else owing)])], due)
 
 
-def parts_in_order(schedule, dev, parts, covered, now=None):
+def parts_in_order(schedule, key, dev, parts, covered, now=None):
     """These parts of a device as its sittings take them (`covered`: part_sessions): a phone's in week_order, the monthly
     ones after them, those that go behind all others at `now` (cut_lists) last; the Mac's in the schedule's order (its timing
-    queue takes them)."""
+    queue takes them). On an iPhone the shortest serves another version of an engine (shortest_part)."""
     if dev.get("platform") not in FIRING_PLATFORMS:
         return list(parts)
+    now = now or datetime.datetime.now().astimezone()
     last = {p["cells"]: covered[p["tag"]][0][0] for p in parts if covered[p["tag"]]}
     order = week_order(schedule, dev, [p["cells"] for p in parts], last)
-    behind = list(cut_lists(schedule, dev, last, now or datetime.datetime.now().astimezone()))
-    return sorted(parts, key=lambda p: (behind.index(p["cells"]) + 1 if p["cells"] in behind else 0, bool(p.get("every")),
-                                        order.index(p["cells"])))
+    behind = list(cut_lists(schedule, dev, last, now))
+    parts = sorted(parts, key=lambda p: (behind.index(p["cells"]) + 1 if p["cells"] in behind else 0, bool(p.get("every")),
+                                         order.index(p["cells"])))
+    return shortest_part(schedule, key, dev, parts, last, now) if dev.get("beside") else parts
+
+
+def shortest_part(schedule, key, dev, parts, last, now):
+    """`parts` in the order of iphone_beside.week_order. One without a session, or without one for LONG_WAIT, keeps the turn the week
+    gives it (`last`): no part stays out of the week for good. A fault here is a line in the log and changes no order."""
+    begins = next((t for t in slot_times(schedule, key) if " " not in t), None)
+    if not begins:
+        return parts
+    try:
+        import iphone_beside
+        return iphone_beside.week_order(dev, key, parts, begins,
+                                        lambda p: p["cells"] in last and now - last[p["cells"]] < LONG_WAIT, ROOT)
+    except Exception as exc:  # noqa: BLE001 — another version costs the week nothing
+        log(f"WARN the week's parts of {key} keep their order: {type(exc).__name__}: {one_line(exc)}")
+        return parts
 
 
 def parts_pending(parts, covered, monday):
@@ -8604,7 +8621,7 @@ def sitting_part(schedule, key, dev, args, now=None, rows=None, admitted=None, s
                 if p["tag"] not in pending]
         # a part this firing made or gave up is not its next one, nor one too long for a night (all of them: the first,
         # which part_state skips); one that starts once more goes first
-        left = parts_in_order(schedule, dev, [p for p in parts if p["tag"] in pending], covered, now)
+        left = parts_in_order(schedule, key, dev, [p for p in parts if p["tag"] in pending], covered, now)
         if release:
             left.insert(pending.index("release"), release)
         again, long = long_parts(schedule, key, dev, args, left, now.replace(tzinfo=None))
@@ -10640,7 +10657,7 @@ def week_parts(schedule, key, dev, now):
                                regression_watch.retake_sitting_dirs(ROOT))[key]
     covered = part_sessions(parts, sessions, load_session_cells(), schedule.get("cells"))
     pending = parts_pending(parts, covered, week_start(now))
-    return (parts_in_order(schedule, dev, [p for p in parts if p["tag"] in pending], covered, now),
+    return (parts_in_order(schedule, key, dev, [p for p in parts if p["tag"] in pending], covered, now),
             sorted((p for p in parts if p["tag"] not in pending), key=lambda p: covered[p["tag"]][0][0], reverse=True))
 
 

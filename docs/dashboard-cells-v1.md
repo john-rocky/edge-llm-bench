@@ -2255,7 +2255,9 @@ beside the pinned one by changing the app twice in one run.
   back waits for nothing; the other installs wait at most five minutes for a measurement of the computer to end.
 - **In the weekly job.** With `"beside": {"cells": ..., "until": "HH:MM", "sittings": N}` in the phone's entry of
   ops/dashboard-v1/schedule.json, a morning whose list ends early enough goes on with the newest app of an engine, until each row
-  has N pairs. An iPhone row in a cells file takes no `beside=`.
+  has N pairs. An iPhone row in a cells file takes no `beside=`. The phone makes one part of its week a morning, and only a short
+  part leaves that time: the shortest goes first while a version waits, so that the version is measured the morning after its
+  app is built, and last while none does.
 
 **Building once a day.** Use the measuring checkout with its pinned libraries in `ios/BenchmarkApp/Vendored`, Xcode,
 XcodeGen and a signing profile for the app on this phone. Set `BENCH_IOS_SIGNING` to the path of a JSON file with

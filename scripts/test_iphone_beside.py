@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """iphone_beside.py with a stand-in phone: four blocks, what ends a sitting, and which rows have a pair."""
 import contextlib
+import datetime
 import io
 import json
 import os
@@ -477,6 +478,23 @@ class Morning(Beside):
         self.assertEqual(b.left_out(self.shelf, gone), "")                       # once
         self.assertIn("20261224.5", b.left_out(self.shelf, [*gone, ("20261224.3", "20261224.5", "litert-lm", 4, 1)]))
 
+    def order(self, *left, may_wait=True, until="07:50"):
+        hours = {"long": 2.0, "half": 1.0, "short": 0.6}
+        parts = [{"tag": tag, "expected_hours": hours[tag]} for tag in left]
+        dev = {"beside": {"cells": "list.cells", "until": until, "sittings": 2}}
+        return [p["tag"] for p in b.week_order(dev, "p", parts, "05:30", lambda part: may_wait, self.tmp)]
+
+    def test_the_shortest_part_of_the_week_serves_another_version(self):
+        self.assertEqual(self.order("long", "half", "short"), ["short", "long", "half"])         # one waits
+        self.assertEqual(self.order("long", "half", "short", may_wait=False), ["short", "long", "half"])
+        self.assertEqual(self.order("long", "half"), ["half", "long"])                            # the shortest is made: the next one
+        self.assertEqual(self.order("long", "half", "short", until="05:40"), ["long", "half", "short"])      # no morning has the time
+        self.assertEqual(self.order(), [])
+        for n in (1, 2):
+            self.made(n, [True, True])
+        self.assertEqual(self.order("short", "long", "half"), ["long", "half", "short"])         # it has its pairs: none waits
+        self.assertEqual(self.order("short", "long", "half", may_wait=False), ["short", "long", "half"])
+
     def test_the_rows_with_the_fewest_pairs_go_first(self):
         self.made(1, [True, False])
         rows = b.chosen(self.args(), self.shelf)[3]
@@ -515,6 +533,31 @@ class Hooks(unittest.TestCase):
         words = night_report.BY_PERSON.search(str(no.exception))[1]              # the morning check calls a person with it
         self.assertEqual(words, "python3 scripts/iphone_app.py back --phone p")
         self.assertRegex(words, night_report.A_COMMAND)
+
+    def test_the_week_of_the_schedule(self):
+        schedule = json.loads((b.ROOT / "ops/dashboard-v1/schedule.json").read_text())
+        dev = schedule["devices"]["iphone18pro"]
+        (self.tmp / "matrices").symlink_to(b.ROOT / "matrices")
+        now, day = datetime.datetime(2099, 1, 5, 5, 30).astimezone(), datetime.timedelta(days=1)
+        parts = {p["tag"]: p for p in dev["parts"]}
+        rows = b.rows_of(b.ROOT / dev["beside"]["cells"], "llama.cpp")
+
+        def order(waiting, **days):
+            ago = {"b1": 6, "t": 5, "a": 4, **days}
+            covered = {tag: [(now - n * day,)] if n else [] for tag, n in ago.items()}
+            with mock.patch.object(b, "due", lambda *args: waiting):
+                left = dashboard_job.parts_in_order(schedule, "iphone18pro", dev, [parts[tag] for tag in ago], covered, now)
+            return " ".join(p["tag"] for p in left)
+        self.assertEqual(order([("20990104.2", "llama.cpp", rows)]), "t b1 a")
+        self.assertEqual(order([]), "b1 a t")
+        self.assertEqual(order([], t=15), "t b1 a")                              # it waited long enough
+        self.assertEqual(order([], t=0), "t b1 a")                               # it was never measured
+        said = []
+        with mock.patch.object(dashboard_job, "log", said.append), mock.patch.object(b, "week_order", side_effect=OSError("no shelf")):
+            self.assertEqual(order([]), "b1 t a")                                # a fault: the week's own order
+        self.assertEqual(said, ["WARN the week's parts of iphone18pro keep their order: OSError: no shelf"])
+        with mock.patch.object(b, "week_order", side_effect=AssertionError("asked")):
+            self.assertEqual(dashboard_job.parts_in_order(schedule, "iphone18pro", {**dev, "beside": None}, [parts["t"]], {"t": []}, now), [parts["t"]])
 
     def test_the_day_is_posted_before_another_version_runs(self):
         did = []

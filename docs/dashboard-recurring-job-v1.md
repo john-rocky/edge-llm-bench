@@ -584,7 +584,8 @@ Since 2026-12-23 part b is two parts, `matrices/dashboard-text-v1-ios-b1.cells` 
 `matrices/dashboard-text-v1-ios-b2.cells` (Qwen3 4B on every arm). Part b took 3.2 h on 2026-12-18, longer than
 the 2.5 h from 05:30 to 08:00, so no night could start it and the parts behind it waited. In that run Gemma
 4 E2B took 2.0 h and Qwen3 4B 1.6 h, each with an anchor phase. The week's order is t, b1, b2, a, then the
-tracked models. The text below is the plan of 2026-11-04.
+tracked models; the shortest part has another place while an iPhone measures another version of an engine
+(docs/dashboard-cells-v1.md, "Two apps on the iPhone"). The text below is the plan of 2026-11-04.
 
 Since 2026-11-04 the iPhone 18 Pro gives its hold back by 08:00 (`release_by`, §11). That day
 the 05:30 sitting of the whole set gave it back at 09:38:58. The whole set does not fit between the 05:30

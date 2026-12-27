@@ -64,7 +64,8 @@ RUN_S, LOAD_S = 8, 40  # one run, and the start of a launch with the copy of its
 WARM_S = 20           # a launch that counts for nothing
 SWAP_S = 30           # an install with its first launch: 10 s on 2026-12-23
 BACK_S = 150          # the way back with a second try
-SAID = ("litert-lm", "llama.cpp", "mlx-swift", "mlx-swift-lm")
+ENGINES = ("litert-lm", "llama.cpp", "mlx-swift")
+SAID = (*ENGINES, "mlx-swift-lm")
 ARM_OF = {"litert-lm": "litert-lm-cpu", "llama.cpp": "llama.cpp-cpu"}   # the name the app's records have for a row with backend=cpu
 
 
@@ -183,6 +184,11 @@ def fitting(rows, seconds, home):
         if rest_s([*chosen, row], 0, home) <= seconds:
             chosen.append(row)
     return chosen
+
+
+def enough(rows, seconds):
+    """Whether so many seconds are worth a sitting of these rows: two of them fit, or the only one."""
+    return bool(rows) and len(fitting(rows, seconds, True)) >= min(2, len(rows))
 
 
 def on_the_phone(rows, cells, dev, extra=None):
@@ -659,6 +665,25 @@ def left_out(shelf, gone):
                      f"by a person: read BESIDE.txt in results/raw/*-iphone-beside-{runtime}-*" for old, number, runtime, sittings, rows in new)
 
 
+def week_order(dev, key, parts, begins, may_wait, root=ROOT):
+    """`parts`, what is left of an iPhone's week in its order, with the shortest where it serves another version. The phone makes one
+    part a morning, and only a short one leaves the time for another version behind it (morning). While one waits, that part goes
+    first: the version is measured the next morning. While none waits, it goes last, so that a version that comes later in the week still
+    finds it, unless may_wait(part) is False. `begins`: when the phone's firing starts, "HH:MM"."""
+    said, root = dev["beside"], Path(root)
+    cells = root / said["cells"]
+    waiting = [rows for _, _, rows in due(root, iphone_app.Shelf(key, root), cells, said["sittings"])]
+    (hour, minute), (until_h, until_m) = (map(int, text.split(":")) for text in (begins, said["until"]))
+    room = 60 * ((60 * (until_h - hour) + until_m - minute) % 1440)
+    short = [p for p in parts if any(enough(rows, room - 3600 * p["expected_hours"])
+                                     for rows in waiting or [rows_of(cells, runtime) for runtime in ENGINES])]
+    if not short:
+        return parts
+    one = min(short, key=lambda p: p["expected_hours"])
+    others = [p for p in parts if p is not one]
+    return [one, *others] if waiting else [*others, one] if may_wait(one) else parts
+
+
 def idle(shelf, number, begun, mornings):
     """'' or, once, that an app that is due did not begin on any of the last mornings, and there were at least so many of them.
     A run that begins ends the count. The number on the shelf is below 0 from that word on, so that it is not said again."""
@@ -696,7 +721,7 @@ def pairs_of_the_morning(job, schedule, key, root, cells, waiting, now, posts):
     dev = schedule["devices"][key]
     said = dev["beside"]
     left = clock(said["until"]) - now
-    pick = next(((number, runtime) for number, runtime, rows in waiting if len(fitting(rows, left, True)) >= min(2, len(rows))), None)
+    pick = next(((number, runtime) for number, runtime, rows in waiting if enough(rows, left)), None)
     if not waiting:
         return None
     shelf = iphone_app.Shelf(key, root)
