@@ -219,6 +219,7 @@ cells-valid	2	python scripts/test_count_conditions.py	how far conditions that we
 cells-valid	2	python scripts/test_count_sittings_differ.py	how far two sets of runs of one program lie apart, and which runs are left out of that count
 cells-valid	2	python scripts/test_context_length.py	a LiteRT-LM file that runs with a context length of its own, and the orders beside it
 cells-valid	2	python scripts/test_file_bits.py	the stored bits of ExecuTorch, ONNX Runtime and Core AI files: none that the file cannot hold, and every record finds its file
+cells-valid	2	python scripts/test_record_forms.py	in which ways a run may be written down, and that a new way is said before its set of runs is committed (made-up runs)
 cells-valid	1	python scripts/test_public_file_rows.py	every model file that a stored number ran has a line in models/public-files.tsv or an address in models/tracked-models.json
 cells-valid	5	python scripts/test_metal_arm.py	LiteRT-LM on a Mac in two libraries of one release: the released one and the Metal build of its source never share a number, an order or a history
 cells-valid	3	python scripts/test_loaded_memory.py	the memory of a row: which reads count, and the counted runs behind the steady value and the peak

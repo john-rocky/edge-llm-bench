@@ -318,6 +318,7 @@ class MetalArm(unittest.TestCase):
                    "other_repository.py": "combines complete records by campaign before readers select their rows",
                    "track.py": "lists the files of all stored runs",
                    "public_files.py": "the file of every stored run needs a line, including a trial",
+                   "record_forms.py": "the ways in which runs are written down, not their numbers",
                    "renew_lines.py": "copies a folder's rows for the counting scripts, which take theirs through it",
                    "school_maths.py": "asks which model files have ever run",
                    "fastest_forms.py": "its own table; the rows come from its callers", "night_report.py": "asks only whether the file is there",

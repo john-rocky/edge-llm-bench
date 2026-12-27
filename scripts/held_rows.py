@@ -36,7 +36,7 @@ WITHHELD_HEAD = "# Measured in this run and not in this folder's data, one per l
 REPEAT = ("prefill-drop", "failures", "partial", "flagged")
 MODEL_FILE = ("file-unknown", "file-name", "file-label")
 PERSON = MODEL_FILE + ("text-fail", "reply-empty", "reply-loop", "reply-off-task", "prompt-tokens", "prompt-newtag", "gen-budget",
-          "invalid-decode", "model-sha-source", "flagged-text", "engine-stamp", "reply-cut", "reply-count")
+          "invalid-decode", "model-sha-source", "flagged-text", "engine-stamp", "reply-cut", "reply-count", "new-form", "row-unknown")
 # of these, what one row's replies say. It is no word about the speed of the machine, on which a run's admission rests.
 # A token count that does not fit its reply (reply-count) is one: the decode speed comes from it
 REPLY = ("text-fail", "flagged-text", "reply-empty", "reply-loop", "reply-off-task", "reply-cut")
@@ -48,7 +48,7 @@ WORDS = {"prefill-drop": "prompt speed far below its last run", "failures": "a r
          "prompt-tokens": "another prompt length",
          "prompt-newtag": "another prompt length", "gen-budget": "more output than its budget",
          "invalid-decode": "invalid decode lines", "model-sha-source": "the file on the phone was not hashed",
-         "engine-stamp": "another engine build than the one named", "left-out": "left out part way through the run",
+         "engine-stamp": "another engine build than the one named", "new-form": "written in a way that no run before it was", "row-unknown": "does not say which row it belongs to", "left-out": "left out part way through the run",
          "release-down": "its release failed on other rows of this run"}
 # the rules of a record that does not agree with its log, its file or its clock (scripts/record_truth.py)
 TRUTH = MODEL_FILE + ("engine-file", "engine-log", "engine-place", "speed-log", "speed-time", "memory-size",

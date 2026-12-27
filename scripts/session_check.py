@@ -89,6 +89,7 @@ import not_run  # noqa: E402
 import prompt_clock  # noqa: E402
 import record_truth  # noqa: E402
 import record_conditions  # noqa: E402
+import record_forms  # noqa: E402
 from validate_cells import MAC_BESIDE_PROGRAMS  # noqa: E402
 import run_flags  # noqa: E402
 import same_way  # noqa: E402
@@ -975,6 +976,7 @@ class Check:
                                                if os.path.relpath(p, self.path) not in self.incomplete)
         self.notes += self.unknown_flags
         self.check_lost_numbers()
+        self.check_forms()
         # the new release's half of a two-program pair is judged by itself (check_pairs): it is no pinned record,
         # and nothing it does holds the pinned ones
         pairs = [x for x in recs if is_pair_capture(*x)]
@@ -1116,6 +1118,31 @@ class Check:
             if (admitted.get(name, True) and (page["page_campaigns_contain"] in name or row.get("platform") == "windows")
                     and (not phone or plain_arm(row["runtime"]) in CPU_CAP_EXEMPT_ARMS)):
                 yield dict(row, device=phone) if phone else row
+
+    def check_forms(self):
+        """new-form: a run is written down in a way that no run before it was, so nothing that reads the summary was ever
+        tried with one. row-unknown: a run does not say which row it belongs to (both: scripts/record_forms.py). Without a list
+        in the checkout nothing is asked."""
+        try:
+            known = record_forms.listed(self.repo.top) if self.repo.top else None
+        except ValueError as error:     # no fault of the dir
+            return self.mark("new-form", str(error))
+        if known is None:
+            return
+
+        def say(detail, runs=(), stops=True, rule="new-form"):
+            if stops and record_forms.HOLDS:
+                self.add(rule, detail, [(r["source"], r) for r in runs])
+            else:
+                self.mark(rule, detail)
+        try:
+            rows = record_forms.folder_rows([self.path])[self.path]
+        except Exception as error:      # noqa: BLE001: said here, and the other rules still read the dir
+            say(f"the summary's reader cannot take its runs ({type(error).__name__}: {short(str(error), 120)})")
+            return
+        for way, runs in record_forms.unlisted(rows, known).items():
+            say(f"{record_forms.sentence(way)} ({len(runs)} run{'s' * (len(runs) != 1)})", runs, record_forms.stops(way),
+                "row-unknown" if record_forms.never(way) else "new-form")
 
     def check_stopped(self):
         if STOPPED_RE.search(self.name):

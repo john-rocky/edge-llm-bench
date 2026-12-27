@@ -125,6 +125,7 @@ import beside_log  # noqa: E402
 import held_rows as held  # noqa: E402
 import list_copy  # noqa: E402
 import night_plan  # noqa: E402
+import record_forms  # noqa: E402
 import other_repository as other
 import renew_lines
 import switches  # noqa: E402
@@ -151,7 +152,7 @@ SUMMARY_CSV = "results/summary/device-runs.csv"
 SWITCH_KEYS = ("push_bench", "push_page", "publish")
 IN_NOW, HELD_NOW = "in now, held before: ", "held back: "    # the ledger note of rows a post let in, and of those it held back
 LOOK_MAX_S = 120        # the second look begins with no other sitting after this time: the post's lock is held, and a firing waits 300 s for it
-WAITS = {"reference-uncommitted", "pair-incomplete", "unknown-flag"}     # a sitting held for these alone waits for another dir or a line
+WAITS = {"reference-uncommitted", "pair-incomplete", "unknown-flag", "new-form"}     # a sitting held for these alone waits for another dir or a line
 ROWS_KEY = "held_rows"          # off: a sitting with a finding is held whole, and the ledger says what rows would do
 PUSH_BRANCH = "main"
 LEDGER_COLS = ("started", "ended", "dirs", "check", "bench_commit", "summary_lines", "page",
@@ -239,6 +240,9 @@ ACTION = {
     "left-out": "a release beside the pinned one was left out part way: nothing, its next run is judged by itself",
     "flagged": "LEVEL: a targeted retake; DEGENERATE: a reply of broken characters, never quote the rate (job doc §5)",
     "text-fail": "read the stored text of the failing runs before the numbers enter the record (fairness-rules §12)",
+    "new-form": "the first runs of their kind: build ./bench page with them and read its numbers, orders and colours, then "
+                "python3 scripts/record_forms.py DIR --allow --new-kind, commit the list, post again",
+    "row-unknown": "a column that says which row the run belongs to is empty: repair the program that measured it, and measure again",
     "unknown-flag": "say in TABLE of scripts/run_flags.py whether the flag ends the run (read the run's log), commit that line, post again",
     "engine-stamp": "the records stamp an engine off the pin registry: a pin bump (a person decides) or a stale registry",
     "pin-drift": "an older LiteRT-LM release than another platform's pin that day: bump this platform's pin (a person decides) and re-measure; never allow-listed",
@@ -3615,7 +3619,7 @@ def needs_of(results):
 def looked_mark(top, entry):
     """What can end a whole sitting's hold, as HEAD has it: the allow-list, the rules, the registries, and whether the
     dirs it waits for are there. The same mark = nothing changed since the last look."""
-    paths = [ALLOW_REL, "scripts/session_check.py", "scripts/held_rows.py", "scripts/dashboard_post.py", "scripts/run_flags.py", "environment.lock.json",
+    paths = [ALLOW_REL, "scripts/session_check.py", "scripts/held_rows.py", "scripts/dashboard_post.py", "scripts/run_flags.py", "scripts/record_forms.py", record_forms.LIST_REL, "environment.lock.json",
              "android/engine-pins.json", "ops/beside-pins.json"] + [f"results/raw/{os.path.basename(n)}" for n in entry.get("needs") or []]
     if entry.get("details") or any(rule in held.MODEL_FILE for rule in entry.get("rules", ())):
         paths += ["scripts/record_truth.py", "models/file-bits.json", "models/tracked-models.json", "models/ortgenai-recipes.json"]

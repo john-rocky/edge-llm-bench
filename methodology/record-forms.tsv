@@ -1,0 +1,691 @@
+# The ways in which a run may be written down. scripts/record_forms.py reads and writes this list; since = the day of the first set of runs written that way, or the day it was tried before.
+number	2
+columns	backend_registered battery_state bench_pass beside beside_cores beside_gpu_pct beside_host_cores beside_read campaign cold_run context_tokens counted_pass cpu_cap_drop_pct cpu_cap_start_drop_pct cpu_capped cpu_library cpu_mask cpu_max_freq cpu_threads decode_tps decode_tps_before decode_tps_counted decode_tps_mean decode_tps_wall device energy_j_per_tok engine_artifact engine_cache engine_cache_from engine_stamped engine_version first_ever first_step_in_reply_ms first_step_max_ms first_step_ms first_step_warm_ms gen_tokens gen_tokens_from gpu_mem_counter gpu_mem_not_resident_mb gpu_mem_peak_mb harness_stamp launch_index launch_pass made_again mem_external_median_mb mem_external_peak_mb mem_footprint_median_mb mem_footprint_peak_mb mem_overlap_at_total_peak_mb mem_peak_since_start_mb mem_resident_median_mb mem_resident_peak_mb mem_state mem_total_median_mb mem_total_peak_mb mem_way model_bytes model_disk_mb model_file model_id model_sha256 os_build os_version pass_state platform prefill_tps prefill_tps_counted prefill_tps_mean prompt_tokens prompt_tokens_from prompt_version quantization reply_least_tps reply_most_tps reply_tps run_flags run_settings runtime schema_version security_patch session_rejected source source_record start_to_first_word_ms task text_check thermal_final thermal_initial timestamp ttft_before_ms ttft_clock ttft_engine_ms ttft_how ttft_least_ms ttft_left_out ttft_most_ms ttft_ms
+way	where	what	since
+bits		9	2026-12-25
+bits		9 and 9 bits	2026-12-25
+bits		9 bits by its name, the parts of this file were not read	2026-12-25
+bits		9-bit group 9	2026-12-20
+bits		9-bit palettized ()	2026-10-08
+bits		9bit	2026-12-20
+bits		9bit ()	2026-12-24
+bits		9bit_palettized ()	2026-10-08
+bits		9da9w+emb9 (): int9 dynamic activations x int9 weights, group 9, HQQ scale-only on the Linear layers (); embeddings int9 per-row; fp9 compute and KV cache; text decoder only; own export, ExecuTorch 9.9.9	2026-10-08
+bits		9da9w: int9 dynamic per-token asymmetric activations x int9 symmetric weights, group 9, HQQ scale-only (); embedding int9 per-row (); fp9 compute and KV cache; own export, ExecuTorch 9.9.9	2026-10-08
+bits		9w: int9 symmetric weight-only, group 9, HQQ scale-only (), fp9 activations; embedding int9 per-row (); fp9 compute and KV cache; MLX delegate; own export, ExecuTorch 9.9.9	2026-10-08
+bits		BF9	2026-12-24
+bits		FLOAT9	2026-12-21
+bits		GPTQ int9 () as blockwise-9 int9 on linears, int9 lm_head + embedding; GPU activations fp9	2026-10-20
+bits		INT9	2026-08-18
+bits		INT9 ()	2026-08-17
+bits		INT9 () on every fully connected weight, the embedding and lm_head included; norms, the GatedDeltaNet short-conv weights and the gated-delta constants FP9	2026-11-21
+bits		INT9 block 9	2026-12-21
+bits		INT9 per channel	2026-12-20
+bits		Intel PTL NPU bundle, AOT, context 9 ()	2026-11-05
+bits		Mixed INT9: int9 blockwise-9 on linears, int9 embedding + lm_head, fp9 activations declared	2026-10-22
+bits		Q9	2026-08-17
+bits		Q9 ()	2026-09-11
+bits		Q9_9	2026-09-11
+bits		Q9_K	2026-12-23
+bits		Q9_K_M	2026-08-25
+bits		Q9_K_M ()	2026-09-05
+bits		QAT INT9 ()	2026-12-20
+bits		TorchAO mixed INT9 (), float KV	2026-10-20
+bits		UD-Q9_K_M	2026-12-20
+bits		UD-Q9_K_XL ()	2026-12-25
+bits		as the file name says ()	2026-12-20
+bits		body	2026-12-20
+bits		embedding	2026-12-20
+bits		head	2026-12-21
+bits		i9 ()	2026-09-19
+bits		i9: f9 encoder + dynamic-range int9 decoder ()	2026-09-19
+bits		int9 ()	2026-08-25
+bits		int9 (); manifest: text int9 blockwise-9 OCTAV linears, int9 embedding + lm_head; vision tower int9 [the base variant's manifest line; fixB = vision graphs re-exported with the pooling inside the encoder, weights unchanged ()]	2026-09-24
+bits		int9 + GPU composites ()	2026-11-20
+bits		int9 + int9 mixed MatMulNBits (), block 9, asymmetric uint9 zero points, fp9 scales, accuracy_level 9; int9 block-9 GatherBlockQuantized embedding; fp9 activations and KV ()	2026-10-07
+bits		int9 BOCTAV9 ()	2026-09-01
+bits		int9 blockwise-9 + OCTAV on linears, int9 embedding	2026-10-19
+bits		int9 blockwise-9 + OCTAV on linears, int9 lm_head + embedding	2026-10-19
+bits		int9 blockwise-9 + OCTAV on linears, int9 lm_head + embedding, convs float	2026-10-20
+bits		int9 blockwise-9 + OCTAV, int9 embedding; fp9 activations declared	2026-10-21
+bits		int9 blockwise-9, symmetric, OCTAV; tied embedding/lm_head int9	2026-10-20
+bits		int9 dynamic on linears + embedding ()	2026-10-19
+bits		int9 dynamic on linears + embedding (), fp9 activations declared	2026-10-20
+bits		int9 dynamic on linears + int9 embedding, convs float	2026-11-21
+bits		int9 dynamic weight-only (), rank-9 selective scan, fp9 activations declared	2026-10-19
+bits		int9 dynamic weights, fp9 activations ()	2026-10-19
+bits		int9 weights on linears, the 9 convolutions and the embedding (), float activations	2026-11-21
+bits		int9 with LiteRT GPU composite ops, as the file name says ()	2026-12-19
+bits		int9, as the file name says ()	2026-12-19
+bits		int9, the GPU export, as the file name says ()	2026-12-19
+bits		int9_gpu ()	2026-08-25
+bits		int9hu block9 sym ()	2026-08-26
+bits		manifest: Decoder Qwen9.9-9.9B int9 weights (), input embedding INT9 (); vision encoder + pixel-shuffle + MLP projector int9; integer compute	2026-09-26
+bits		manifest: decoder int9 (); vision encoder int9; adapter int9; int9 externalized embedder	2026-09-26
+bits		manifest: vision encoder + connector int9; decoder int9 (); tied embedding int9 ()	2026-09-24
+bits		mixed 9-bit/9-bit palettized ()	2026-10-08
+bits		mixed int9 / int9, Hadamard 9 (): int9 channelwise on the embedding / lm_head, in_proj, gate_up and qkv weights; int9 channelwise on down_proj, out_proj, o_proj and the 9 x 9 Hadamard matrices	2026-11-21
+bits		mixed int9, KV cache 9,9, as the file name says ()	2026-12-19
+bits		mixed int9, KV cache 9,9, with LiteRT GPU composite ops, as the file name says ()	2026-12-19
+bits		mixed: MLP gate/up INT9 block-9, other fully connected and embedding weights INT9 per channel	2026-12-19
+bits		mlx-affine-9bit-g9	2026-12-24
+bits		mlx-affine-9bit-g9-+9-layer-overrides	2026-12-24
+bits		own export, NPU AOT for SM9: int9 weights () with static-range int9 activations, calibration 9 chat-template items x 9 decode steps, rotary position range widened to the cache; prefill 9, cache 9 ()	2026-11-09
+bits		own export, NPU AOT for SM9: int9 weights () with static-range int9 activations, calibration 9 prompts x 9 decode steps; prefill 9, cache 9 ()	2026-10-08
+bits		ple	2026-12-24
+bits		q9 ()	2026-09-10
+bits		talker blockwise-9 int9 (); mtp folded into one graph (): int9 per-channel weights on 9 tensors () + 9 fp9 constants [9, 9] (); codec split: part A fp9, part B fp9 weights run with XNNPACK FORCE_FP9; host tables fp9/fp9 ()	2026-09-29
+bits		talker blockwise-9 int9 (); mtp fp9; codec decoder fp9; host tables fp9/fp9 ()	2026-09-24
+bits		unrecorded ()	2026-09-05
+bits		wNa9o9 ()	2026-08-17
+bits		wNa9o9 () — Google's mobile schema ()	2026-09-24
+bits		wi9b9_wi9_afp9	2026-08-25
+bits		wi9b9_wi9_afp9 ()	2026-08-24
+field	android	backend_registered	2026-10-08
+field	android	battery_state	2026-08-25
+field	android	bench_pass	2026-10-06
+field	android	cold_run	2026-08-25
+field	android	context_tokens	2026-08-25
+field	android	counted_pass	2026-12-24
+field	android	cpu_cap_drop_pct	2026-10-08
+field	android	cpu_cap_start_drop_pct	2026-10-08
+field	android	cpu_capped	2026-10-08
+field	android	cpu_library	2026-08-25
+field	android	cpu_mask	2026-08-25
+field	android	cpu_max_freq	2026-10-08
+field	android	cpu_threads	2026-09-20
+field	android	decode_tps	2026-08-25
+field	android	decode_tps_before	2026-10-06
+field	android	decode_tps_mean	2026-10-06
+field	android	decode_tps_wall	2026-09-01
+field	android	engine_artifact	2026-08-25
+field	android	engine_cache	2026-08-25
+field	android	first_ever	2026-08-25
+field	android	first_step_in_reply_ms	2026-12-19
+field	android	first_step_ms	2026-12-19
+field	android	first_step_warm_ms	2026-12-19
+field	android	gen_tokens	2026-08-25
+field	android	gen_tokens_from	2026-08-25
+field	android	harness_stamp	2026-08-25
+field	android	launch_index	2026-09-20
+field	android	launch_pass	2026-12-24
+field	android	made_again	2026-09-11
+field	android	mem_peak_since_start_mb	2026-09-01
+field	android	mem_resident_median_mb	2026-08-25
+field	android	mem_resident_peak_mb	2026-09-01
+field	android	mem_state	2026-08-25
+field	android	mem_way	2026-08-25
+field	android	model_bytes	2026-09-10
+field	android	model_disk_mb	2026-09-10
+field	android	model_sha256	2026-08-25
+field	android	prefill_tps	2026-08-25
+field	android	prefill_tps_mean	2026-10-06
+field	android	prompt_tokens	2026-08-25
+field	android	prompt_tokens_from	2026-08-25
+field	android	prompt_version	2026-10-20
+field	android	reply_least_tps	2026-08-25
+field	android	reply_most_tps	2026-08-25
+field	android	reply_tps	2026-08-25
+field	android	run_flags	2026-08-25
+field	android	run_settings	2026-08-25
+field	android	schema_version	2026-08-25
+field	android	security_patch	2026-08-25
+field	android	session_rejected	2026-09-27
+field	android	start_to_first_word_ms	2026-12-24
+field	android	text_check	2026-09-05
+field	android	thermal_final	2026-08-25
+field	android	thermal_initial	2026-08-25
+field	android	ttft_before_ms	2026-09-13
+field	android	ttft_engine_ms	2026-08-25
+field	android	ttft_how	2026-08-25
+field	android	ttft_least_ms	2026-08-25
+field	android	ttft_most_ms	2026-08-25
+field	android	ttft_ms	2026-08-25
+field	ios	battery_state	2026-08-19
+field	ios	cold_run	2026-08-19
+field	ios	context_tokens	2026-08-19
+field	ios	cpu_library	2026-09-25
+field	ios	decode_tps	2026-08-19
+field	ios	decode_tps_wall	2026-08-19
+field	ios	engine_artifact	2026-08-19
+field	ios	first_ever	2026-10-07
+field	ios	first_step_max_ms	2026-08-19
+field	ios	gen_tokens	2026-08-19
+field	ios	harness_stamp	2026-08-19
+field	ios	launch_index	2026-10-07
+field	ios	made_again	2026-09-04
+field	ios	mem_footprint_median_mb	2026-08-19
+field	ios	mem_footprint_peak_mb	2026-08-19
+field	ios	mem_peak_since_start_mb	2026-09-25
+field	ios	mem_resident_median_mb	2026-08-19
+field	ios	mem_resident_peak_mb	2026-08-19
+field	ios	mem_way	2026-08-19
+field	ios	model_disk_mb	2026-08-19
+field	ios	model_sha256	2026-09-25
+field	ios	pass_state	2026-12-23
+field	ios	prefill_tps	2026-08-19
+field	ios	prompt_tokens	2026-08-19
+field	ios	prompt_version	2026-11-06
+field	ios	reply_least_tps	2026-08-19
+field	ios	reply_most_tps	2026-08-19
+field	ios	reply_tps	2026-08-19
+field	ios	run_flags	2026-08-19
+field	ios	run_settings	2026-09-14
+field	ios	schema_version	2026-08-19
+field	ios	text_check	2026-08-26
+field	ios	thermal_final	2026-08-19
+field	ios	thermal_initial	2026-08-19
+field	ios	ttft_clock	2026-08-19
+field	ios	ttft_engine_ms	2026-10-07
+field	ios	ttft_how	2026-08-19
+field	ios	ttft_least_ms	2026-10-07
+field	ios	ttft_left_out	2026-08-19
+field	ios	ttft_most_ms	2026-10-07
+field	ios	ttft_ms	2026-08-19
+field	linux	beside_cores	2026-12-27
+field	linux	beside_read	2026-12-27
+field	linux	cold_run	2026-12-27
+field	linux	context_tokens	2026-12-27
+field	linux	cpu_library	2026-12-27
+field	linux	cpu_threads	2026-12-27
+field	linux	decode_tps	2026-12-27
+field	linux	engine_artifact	2026-12-27
+field	linux	first_ever	2026-12-27
+field	linux	first_step_max_ms	2026-12-27
+field	linux	gen_tokens	2026-12-27
+field	linux	harness_stamp	2026-12-27
+field	linux	model_bytes	2026-12-27
+field	linux	model_sha256	2026-12-27
+field	linux	prefill_tps	2026-12-27
+field	linux	prompt_tokens	2026-12-27
+field	linux	reply_least_tps	2026-12-27
+field	linux	reply_most_tps	2026-12-27
+field	linux	reply_tps	2026-12-27
+field	linux	run_settings	2026-12-27
+field	linux	schema_version	2026-12-27
+field	linux	text_check	2026-12-27
+field	linux	ttft_engine_ms	2026-12-27
+field	linux	ttft_how	2026-12-27
+field	linux	ttft_least_ms	2026-12-27
+field	linux	ttft_most_ms	2026-12-27
+field	linux	ttft_ms	2026-12-27
+field	mac	backend_registered	2026-10-23
+field	mac	battery_state	2026-08-17
+field	mac	beside	2026-12-26
+field	mac	beside_cores	2026-09-19
+field	mac	beside_gpu_pct	2026-12-25
+field	mac	beside_host_cores	2026-12-25
+field	mac	beside_read	2026-09-19
+field	mac	cold_run	2026-08-17
+field	mac	context_tokens	2026-08-17
+field	mac	cpu_library	2026-09-18
+field	mac	cpu_threads	2026-10-07
+field	mac	decode_tps	2026-08-17
+field	mac	decode_tps_wall	2026-08-17
+field	mac	engine_artifact	2026-08-17
+field	mac	first_ever	2026-10-06
+field	mac	first_step_max_ms	2026-08-17
+field	mac	gen_tokens	2026-08-17
+field	mac	harness_stamp	2026-08-17
+field	mac	launch_index	2026-10-06
+field	mac	made_again	2026-08-27
+field	mac	mem_external_median_mb	2026-11-25
+field	mac	mem_external_peak_mb	2026-11-25
+field	mac	mem_footprint_median_mb	2026-08-17
+field	mac	mem_footprint_peak_mb	2026-08-17
+field	mac	mem_overlap_at_total_peak_mb	2026-11-25
+field	mac	mem_peak_since_start_mb	2026-09-19
+field	mac	mem_resident_median_mb	2026-08-17
+field	mac	mem_resident_peak_mb	2026-08-17
+field	mac	mem_total_median_mb	2026-11-25
+field	mac	mem_total_peak_mb	2026-11-25
+field	mac	mem_way	2026-08-17
+field	mac	model_bytes	2026-10-07
+field	mac	model_disk_mb	2026-08-17
+field	mac	model_sha256	2026-09-19
+field	mac	pass_state	2026-12-24
+field	mac	prefill_tps	2026-08-17
+field	mac	prompt_tokens	2026-08-17
+field	mac	prompt_version	2026-11-08
+field	mac	reply_least_tps	2026-08-17
+field	mac	reply_most_tps	2026-08-17
+field	mac	reply_tps	2026-08-17
+field	mac	run_flags	2026-08-17
+field	mac	run_settings	2026-09-19
+field	mac	schema_version	2026-08-17
+field	mac	text_check	2026-09-10
+field	mac	thermal_final	2026-08-17
+field	mac	thermal_initial	2026-08-17
+field	mac	ttft_clock	2026-08-17
+field	mac	ttft_engine_ms	2026-10-06
+field	mac	ttft_how	2026-08-17
+field	mac	ttft_least_ms	2026-10-06
+field	mac	ttft_left_out	2026-08-27
+field	mac	ttft_most_ms	2026-10-06
+field	mac	ttft_ms	2026-08-17
+field	windows	backend_registered	2026-11-05
+field	windows	battery_state	2026-11-05
+field	windows	bench_pass	2026-12-23
+field	windows	beside_cores	2026-11-10
+field	windows	beside_read	2026-11-10
+field	windows	cold_run	2026-11-05
+field	windows	context_tokens	2026-11-05
+field	windows	counted_pass	2026-12-23
+field	windows	cpu_library	2026-11-05
+field	windows	cpu_threads	2026-11-05
+field	windows	decode_tps	2026-11-05
+field	windows	decode_tps_before	2026-12-23
+field	windows	decode_tps_counted	2026-12-23
+field	windows	decode_tps_mean	2026-12-23
+field	windows	engine_artifact	2026-11-05
+field	windows	first_ever	2026-11-05
+field	windows	first_step_in_reply_ms	2026-12-23
+field	windows	first_step_max_ms	2026-12-24
+field	windows	first_step_ms	2026-12-23
+field	windows	first_step_warm_ms	2026-12-23
+field	windows	gen_tokens	2026-11-05
+field	windows	gen_tokens_from	2026-11-05
+field	windows	harness_stamp	2026-11-05
+field	windows	launch_pass	2026-12-23
+field	windows	mem_peak_since_start_mb	2026-11-05
+field	windows	mem_resident_peak_mb	2026-11-05
+field	windows	model_bytes	2026-11-05
+field	windows	model_sha256	2026-12-23
+field	windows	prefill_tps	2026-11-05
+field	windows	prefill_tps_counted	2026-12-23
+field	windows	prefill_tps_mean	2026-12-23
+field	windows	prompt_tokens	2026-11-05
+field	windows	prompt_tokens_from	2026-11-05
+field	windows	reply_least_tps	2026-11-05
+field	windows	reply_most_tps	2026-11-05
+field	windows	reply_tps	2026-11-05
+field	windows	run_flags	2026-11-07
+field	windows	run_settings	2026-11-05
+field	windows	schema_version	2026-11-05
+field	windows	start_to_first_word_ms	2026-12-23
+field	windows	text_check	2026-11-05
+field	windows	ttft_clock	2026-12-24
+field	windows	ttft_engine_ms	2026-11-05
+field	windows	ttft_how	2026-11-05
+field	windows	ttft_least_ms	2026-11-05
+field	windows	ttft_most_ms	2026-11-05
+field	windows	ttft_ms	2026-11-05
+flag		battery-low-at-start-9	2026-08-19
+flag		began-hot	2026-09-05
+flag		benchmark-iteration-count-9-expected-9	2026-10-12
+flag		clock-not-back-at-start	2026-12-24
+flag		cloud-week-incomplete	2026-12-24
+flag		cpu-capped	2026-10-08
+flag		cpu-capped-at-start	2026-10-15
+flag		decode-token-count-mismatch	2026-12-24
+flag		endurance-crash	2026-09-01
+flag		engine-exit-9	2026-09-11
+flag		left-to-cool	2026-12-23
+flag		login-while-running	2026-11-07
+flag		prompt-clock-early	2026-09-05
+flag		reply-broken	2026-08-26
+flag		reply-does-not-fit-its-input	2026-09-19
+flag		reply-in-chinese	2026-12-19
+flag		reply-in-portuguese	2026-10-16
+flag		reply-not-an-answer	2026-10-19
+flag		reply-not-checked	2026-10-06
+flag		reply-not-kept-whole	2026-08-17
+flag		reply-off-task	2026-09-05
+flag		reply-over-9-of-9	2026-08-25
+flag		reply-repeats-itself	2026-10-06
+flag		reply-stopped-9-of-9	2026-08-25
+flag		reply-without-its-prompt	2026-10-15
+flag		second-program-clock-9-percent-lower	2026-12-24
+flag		stop-error	2026-09-01
+flag		text-empty-or-degenerate	2026-10-12
+flag		text-off-task-screen	2026-10-06
+flag		text-repetition-loop	2026-12-23
+flag		warm-start	2026-12-24
+kind	android executorch-xnnpack chat		2026-10-08
+kind	android executorch-xnnpack text		2026-10-08
+kind	android litert-cpu tts-rtf-libri1272-2sent		2026-09-27
+kind	android litert-lm-cpu asr-rtf-librispeech-82s		2026-09-19
+kind	android litert-lm-cpu chat		2026-08-25
+kind	android litert-lm-cpu counted tokens		2026-10-06
+kind	android litert-lm-cpu text		2026-09-20
+kind	android litert-lm-cpu vl-describe-catcouch-gen64		2026-09-26
+kind	android litert-lm-cpu-xnnpack counted tokens		2026-12-21
+kind	android litert-lm-cpu-xnnpack text		2026-12-23
+kind	android litert-lm-cpu-ynnpack counted tokens		2026-10-20
+kind	android litert-lm-cpu-ynnpack text		2026-10-20
+kind	android litert-lm-gpu asr-rtf-librispeech-82s		2026-09-19
+kind	android litert-lm-gpu chat		2026-08-25
+kind	android litert-lm-gpu counted tokens		2026-09-13
+kind	android litert-lm-gpu endurance-chat-30m		2026-09-01
+kind	android litert-lm-gpu text		2026-09-20
+kind	android litert-lm-gpu vl-describe-catcouch-gen64		2026-09-26
+kind	android litert-lm-npu chat		2026-10-08
+kind	android litert-lm-npu counted tokens		2026-11-09
+kind	android llama.cpp chat		2026-08-25
+kind	android llama.cpp counted tokens		2026-10-06
+kind	android llama.cpp text		2026-09-20
+kind	android llama.cpp-gpu chat		2026-10-08
+kind	android llama.cpp-gpu counted tokens		2026-10-08
+kind	android llama.cpp-gpu text		2026-10-08
+kind	android llama.cpp-npu chat		2026-10-08
+kind	android llama.cpp-npu counted tokens		2026-10-08
+kind	android llama.cpp-npu text		2026-10-08
+kind	android onnxruntime-genai-cpu chat		2026-10-08
+kind	android onnxruntime-genai-cpu counted tokens		2026-11-09
+kind	android onnxruntime-genai-cpu text		2026-10-08
+kind	ios core-ai chat		2026-08-26
+kind	ios core-ai-ane counted tokens		2026-10-08
+kind	ios core-ai-ane text		2026-10-08
+kind	ios executorch-xnnpack chat		2026-10-08
+kind	ios executorch-xnnpack text		2026-10-08
+kind	ios litert-lm chat		2026-08-19
+kind	ios litert-lm counted tokens		2026-10-07
+kind	ios litert-lm endurance-chat-2m		2026-09-04
+kind	ios litert-lm endurance-chat-30m		2026-09-04
+kind	ios litert-lm text		2026-08-19
+kind	ios litert-lm-cpu asr-rtf-librispeech-82s		2026-09-25
+kind	ios litert-lm-cpu chat		2026-10-16
+kind	ios litert-lm-cpu counted tokens		2026-12-23
+kind	ios litert-lm-cpu text		2026-10-17
+kind	ios litert-lm-gpu asr-rtf-librispeech-82s		2026-09-25
+kind	ios llama.cpp chat		2026-09-05
+kind	ios llama.cpp counted tokens		2026-12-04
+kind	ios llama.cpp text		2026-10-06
+kind	ios llama.cpp-cpu counted tokens		2026-12-04
+kind	ios mlx-swift chat		2026-08-19
+kind	ios mlx-swift counted tokens		2026-12-03
+kind	ios mlx-swift text		2026-10-06
+kind	ios onnxruntime-genai-cpu chat		2026-10-08
+kind	ios onnxruntime-genai-cpu text		2026-10-08
+kind	linux litert-lm-cpu chat		2026-12-27
+kind	linux litert-lm-cpu counted tokens		2026-12-27
+kind	linux llama.cpp chat		2026-12-27
+kind	linux llama.cpp counted tokens		2026-12-27
+kind	mac core-ai chat		2026-09-08
+kind	mac core-ai counted tokens		2026-12-24
+kind	mac core-ai text		2026-12-24
+kind	mac core-ai-ane counted tokens		2026-10-08
+kind	mac core-ai-ane text		2026-10-08
+kind	mac executorch-mlx chat		2026-10-08
+kind	mac executorch-mlx text		2026-10-08
+kind	mac executorch-xnnpack chat		2026-10-08
+kind	mac executorch-xnnpack text		2026-10-08
+kind	mac litert-cpu tts-rtf-libri1272-2sent		2026-09-24
+kind	mac litert-lm chat		2026-08-17
+kind	mac litert-lm counted tokens		2026-10-06
+kind	mac litert-lm endurance-chat-30m		2026-09-01
+kind	mac litert-lm text		2026-08-17
+kind	mac litert-lm-cpu asr-rtf-librispeech-82s		2026-09-19
+kind	mac litert-lm-cpu chat		2026-10-19
+kind	mac litert-lm-cpu counted tokens		2026-10-20
+kind	mac litert-lm-cpu text		2026-09-18
+kind	mac litert-lm-cpu vl-describe-catcouch-gen64		2026-09-24
+kind	mac litert-lm-cpu-ynnpack counted tokens		2026-10-23
+kind	mac litert-lm-gpu asr-rtf-librispeech-82s		2026-09-19
+kind	mac litert-lm-gpu counted tokens		2026-11-21
+kind	mac litert-lm-gpu vl-describe-catcouch-gen64		2026-09-24
+kind	mac litert-lm-npu chat		2026-12-24
+kind	mac litert-lm-npu counted tokens		2026-12-20
+kind	mac litert-lm-npu text		2026-12-20
+kind	mac llama.cpp chat		2026-09-05
+kind	mac llama.cpp counted tokens		2026-12-05
+kind	mac llama.cpp text		2026-09-11
+kind	mac mlx-lm chat		2026-12-24
+kind	mac mlx-lm counted tokens		2026-12-24
+kind	mac mlx-lm text		2026-12-24
+kind	mac mlx-swift chat		2026-08-17
+kind	mac mlx-swift counted tokens		2026-11-09
+kind	mac mlx-swift text		2026-09-10
+kind	mac onnxruntime-genai-cpu chat		2026-10-07
+kind	mac onnxruntime-genai-cpu text		2026-10-08
+kind	mac onnxruntime-genai-webgpu chat		2026-10-08
+kind	mac onnxruntime-genai-webgpu text		2026-10-08
+kind	windows litert-lm-cpu chat		2026-11-05
+kind	windows litert-lm-cpu counted tokens		2026-12-23
+kind	windows litert-lm-cpu-threads16 counted tokens		2026-12-23
+kind	windows litert-lm-cpu-threads8 counted tokens		2026-12-23
+kind	windows litert-lm-gpu chat		2026-11-05
+kind	windows litert-lm-gpu counted tokens		2026-12-23
+kind	windows litert-lm-gpu-igpu chat		2026-11-07
+kind	windows litert-lm-gpu-igpu counted tokens		2026-12-23
+kind	windows litert-lm-npu chat		2026-11-05
+kind	windows llama.cpp chat		2026-11-05
+kind	windows llama.cpp counted tokens		2026-12-23
+kind	windows llama.cpp-cuda chat		2026-11-06
+kind	windows llama.cpp-cuda counted tokens		2026-12-23
+kind	windows llama.cpp-gpu chat		2026-11-05
+kind	windows llama.cpp-gpu counted tokens		2026-12-23
+setting		CPU weight cache	2026-12-24
+setting		app	2026-09-14
+setting		drafting	2026-12-24
+setting		flash	2026-10-08
+setting		gpu library	2026-08-25
+setting		poll	2026-10-08
+setting		program	2026-08-25
+setting		qos	2026-11-10
+setting		rest	2026-10-08
+setting		sampler	2026-08-25
+setting		thinking	2026-08-25
+setting		threads	2026-09-20
+setting		ubatch	2026-10-08
+setting		ynnpack	2026-12-20
+two at once	android	llama.cpp	2026-12-25
+two at once	linux	llama.cpp	2026-12-27
+two at once	mac	executorch-mlx	2026-12-20
+two at once	mac	executorch-xnnpack	2026-12-20
+two at once	mac	llama.cpp	2026-12-27
+two at once	mac	mlx-swift	2026-12-27
+version	core-ai	9.9.9	2026-12-24
+version	core-ai	9.9.9+static-inputs-patch	2026-08-26
+version	core-ai	9.9.9-9-gcommit	2026-10-19
+version	core-ai-ane	9.9.9	2026-12-24
+version	core-ai-ane	9.9.9-9-gcommit	2026-10-08
+version	executorch-mlx	v9.9.9	2026-10-08
+version	executorch-xnnpack	v9.9.9	2026-10-08
+version	litert-cpu	ai-edge-litert () 9.9.9 + qwen9-tts-sample@9dcb9a9	2026-09-29
+version	litert-cpu	ai-edge-litert () 9.9.9 + qwen9-tts-sample@a9f9edf	2026-09-27
+version	litert-cpu	ai-edge-litert 9.9.9 + qwen9-tts-sample@a9f9edf	2026-09-24
+version	litert-lm	v9.9.9	2026-08-17
+version	litert-lm-cpu	head-lm9ef9baeb-rtd9ea9-xnn9f9d9c-ynn-cpuonly	2026-10-20
+version	litert-lm-cpu	head-lm9ef9baeb-rtd9ea9-xnn9f9d9c-ynn-cpuonly-slinkytf	2026-10-22
+version	litert-lm-cpu	litertlm-android:9.9.9	2026-09-10
+version	litert-lm-cpu	main-commit	2026-10-23
+version	litert-lm-cpu	main-commit-pregpu	2026-10-24
+version	litert-lm-cpu	main@commit	2026-09-24
+version	litert-lm-cpu	main@commit ()	2026-09-19
+version	litert-lm-cpu	v9.9.9	2026-08-25
+version	litert-lm-cpu-threads16	v9.9.9	2026-12-23
+version	litert-lm-cpu-threads8	v9.9.9	2026-12-23
+version	litert-lm-cpu-xnnpack	v9.9.9	2026-12-21
+version	litert-lm-cpu-ynnpack	head-lm9ef9baeb-rtd9ea9-xnn9f9d9c-ynn-cpuonly	2026-10-20
+version	litert-lm-cpu-ynnpack	head-lm9ef9baeb-rtd9ea9-xnn9f9d9c-ynn-cpuonly-slinkytf	2026-10-22
+version	litert-lm-cpu-ynnpack	v9.9.9	2026-12-21
+version	litert-lm-gpu	main-commit	2026-10-16
+version	litert-lm-gpu	main-commit-pregpu	2026-10-24
+version	litert-lm-gpu	main@commit	2026-09-24
+version	litert-lm-gpu	main@commit ()	2026-09-19
+version	litert-lm-gpu	public-9.9.9-9	2026-11-04
+version	litert-lm-gpu	v9.9.9	2026-08-25
+version	litert-lm-gpu-igpu	v9.9.9	2026-11-07
+version	litert-lm-npu	9.9.9	2026-12-20
+version	litert-lm-npu	main-commit-selfbuilt	2026-10-08
+version	litert-lm-npu	v9.9.9	2026-11-05
+version	litert-lm-npu	v9.9.9-qnn9	2026-11-09
+version	llama.cpp	b9	2026-08-25
+version	llama.cpp	b9-snapdragon	2026-12-24
+version	llama.cpp	b9-win-cpu-x9	2026-11-05
+version	llama.cpp-cpu	b9	2026-12-04
+version	llama.cpp-cuda	b9-win-cuda-9.9-x9	2026-11-06
+version	llama.cpp-gpu	b9-snapdragon	2026-10-08
+version	llama.cpp-gpu	b9-win-vulkan-x9	2026-11-05
+version	llama.cpp-npu	b9-snapdragon	2026-10-08
+version	mlx-lm	9.9.9	2026-12-24
+version	mlx-swift	9.9.9	2026-12-27
+version	mlx-swift	commit	2026-08-17
+version	onnxruntime-genai-cpu	onnxruntime-genai 9.9.9 ()	2026-10-08
+version	onnxruntime-genai-cpu	onnxruntime-genai 9.9.9 () + onnxruntime-android 9.9.9 ()	2026-10-08
+version	onnxruntime-genai-cpu	onnxruntime-genai 9.9.9 + onnxruntime 9.9.9	2026-10-07
+version	onnxruntime-genai-webgpu	onnxruntime-genai 9.9.9 + onnxruntime 9.9.9 + onnxruntime-ep-webgpu 9.9.9	2026-10-08
+word	backend_registered	true	2026-10-08
+word	battery_state	ac	2026-11-05
+word	battery_state	charging	2026-08-19
+word	battery_state	full	2026-08-25
+word	battery_state	unknown	2026-08-17
+word	battery_state	unplugged	2026-08-19
+word	beside	two-samplers	2026-12-26
+word	beside_read	before and after	2026-11-10
+word	beside_read	before the start	2026-09-19
+word	beside_read	counted passes	2026-12-04
+word	cpu_mask	f0	2026-08-25
+word	cpu_mask	none	2026-08-25
+word	engine_cache	built	2026-08-25
+word	engine_cache	not said	2026-09-10
+word	engine_cache	read back	2026-08-25
+word	engine_cache	read back in part	2026-11-04
+word	gen_tokens_from	counted from the stored reply	2026-08-25
+word	gen_tokens_from	the run's log	2026-10-08
+word	made_again	again	2026-08-27
+word	made_again	first	2026-08-27
+word	mem_state	cache	2026-08-25
+word	mem_state	compiled	2026-08-25
+word	mem_state	partly	2026-11-04
+word	mem_way	middle	2026-08-17
+word	pass_state	after a full pass	2026-12-23
+word	pass_state	after a start-up run	2026-12-24
+word	pass_state	first pass	2026-12-23
+word	prompt_tokens_from	counted later	2026-08-25
+word	prompt_tokens_from	the run's log	2026-10-08
+word	prompt_version	noref-2026-10-12	2026-12-26
+word	prompt_version	noref-2026-10-19	2026-10-20
+word	schema_version	1	2026-08-17
+word	thermal_final	critical	2026-10-06
+word	thermal_final	fair	2026-08-19
+word	thermal_final	light	2026-08-25
+word	thermal_final	moderate	2026-09-01
+word	thermal_final	nominal	2026-08-17
+word	thermal_final	serious	2026-08-19
+word	thermal_final	severe	2026-08-25
+word	thermal_initial	fair	2026-08-19
+word	thermal_initial	light	2026-08-25
+word	thermal_initial	moderate	2026-08-25
+word	thermal_initial	nominal	2026-08-17
+word	thermal_initial	serious	2026-08-19
+word	thermal_initial	severe	2026-10-06
+word	ttft_clock	call to first text	2026-08-17
+word	ttft_clock	prompt pass and first pick	2026-10-07
+word	ttft_how	estimate	2026-08-25
+word	ttft_how	timed	2026-08-17
+always	android executorch-xnnpack chat	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
+always	android executorch-xnnpack text	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
+always	android litert-cpu tts-rtf-libri1272-2sent	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256	
+always	android litert-lm-cpu asr-rtf-librispeech-82s	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
+always	android litert-lm-cpu chat	decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-cpu counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-cpu text	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-cpu vl-describe-catcouch-gen64	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
+always	android litert-lm-cpu-xnnpack counted tokens	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-cpu-xnnpack text	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens prompt_version reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-cpu-ynnpack counted tokens	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-cpu-ynnpack text	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens prompt_version reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-gpu asr-rtf-librispeech-82s	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
+always	android litert-lm-gpu chat	decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-gpu counted tokens	context_tokens engine_artifact model_file run_settings	
+always	android litert-lm-gpu endurance-chat-30m	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
+always	android litert-lm-gpu text	context_tokens cpu_threads engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
+always	android litert-lm-gpu vl-describe-catcouch-gen64	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
+always	android litert-lm-npu chat	cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-npu counted tokens	cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	android llama.cpp chat	context_tokens engine_artifact harness_stamp model_file model_sha256 run_settings	
+always	android llama.cpp counted tokens	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens	
+always	android llama.cpp text	context_tokens cpu_threads decode_tps engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps reply_tps run_settings	
+always	android llama.cpp-gpu chat	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings	
+always	android llama.cpp-gpu counted tokens	cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings	
+always	android llama.cpp-gpu text	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings	
+always	android llama.cpp-npu chat	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings	
+always	android llama.cpp-npu counted tokens	cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings	
+always	android llama.cpp-npu text	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings	
+always	android onnxruntime-genai-cpu chat	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	android onnxruntime-genai-cpu counted tokens	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	android onnxruntime-genai-cpu text	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	ios core-ai chat	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios core-ai-ane counted tokens	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios core-ai-ane text	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios executorch-xnnpack chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios executorch-xnnpack text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios litert-lm chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps	
+always	ios litert-lm counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	ios litert-lm endurance-chat-2m	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios litert-lm endurance-chat-30m	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios litert-lm text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios litert-lm-cpu asr-rtf-librispeech-82s	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
+always	ios litert-lm-cpu chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios litert-lm-cpu counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	ios litert-lm-cpu text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios litert-lm-gpu asr-rtf-librispeech-82s	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
+always	ios llama.cpp chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios llama.cpp counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios llama.cpp text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios llama.cpp-cpu counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios mlx-swift chat	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios mlx-swift counted tokens	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios mlx-swift text	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios onnxruntime-genai-cpu chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios onnxruntime-genai-cpu text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	linux litert-lm-cpu chat	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	linux litert-lm-cpu counted tokens	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	linux llama.cpp chat	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
+always	linux llama.cpp counted tokens	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
+always	mac core-ai chat	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac core-ai counted tokens	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb model_sha256 pass_state prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac core-ai text	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_sha256 prefill_tps prompt_tokens prompt_version reply_tps ttft_how ttft_ms	
+always	mac core-ai-ane counted tokens	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac core-ai-ane text	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac executorch-mlx chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
+always	mac executorch-mlx text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
+always	mac executorch-xnnpack chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
+always	mac executorch-xnnpack text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
+always	mac litert-cpu tts-rtf-libri1272-2sent	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256	
+always	mac litert-lm chat	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps	
+always	mac litert-lm counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp model_file prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	mac litert-lm endurance-chat-30m	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac litert-lm text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac litert-lm-cpu asr-rtf-librispeech-82s	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
+always	mac litert-lm-cpu chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac litert-lm-cpu counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp model_file prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	mac litert-lm-cpu text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac litert-lm-cpu vl-describe-catcouch-gen64	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
+always	mac litert-lm-cpu-ynnpack counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	mac litert-lm-gpu asr-rtf-librispeech-82s	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
+always	mac litert-lm-gpu counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	mac litert-lm-gpu vl-describe-catcouch-gen64	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
+always	mac litert-lm-npu chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 pass_state prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
+always	mac litert-lm-npu counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	mac litert-lm-npu text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 prefill_tps prompt_tokens prompt_version reply_tps run_settings ttft_how ttft_ms	
+always	mac llama.cpp chat	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac llama.cpp counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac llama.cpp text	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac mlx-lm chat	decode_tps engine_artifact gen_tokens harness_stamp model_file pass_state prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
+always	mac mlx-lm counted tokens	decode_tps engine_artifact gen_tokens harness_stamp model_file pass_state prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac mlx-lm text	decode_tps engine_artifact gen_tokens harness_stamp model_file pass_state prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
+always	mac mlx-swift chat	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac mlx-swift counted tokens	decode_tps gen_tokens harness_stamp prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac mlx-swift text	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac onnxruntime-genai-cpu chat	context_tokens cpu_threads decode_tps engine_artifact gen_tokens mem_footprint_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
+always	mac onnxruntime-genai-cpu text	context_tokens cpu_threads decode_tps engine_artifact gen_tokens mem_footprint_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
+always	mac onnxruntime-genai-webgpu chat	context_tokens engine_artifact model_file model_sha256 run_settings	
+always	mac onnxruntime-genai-webgpu text	context_tokens engine_artifact model_file model_sha256 run_settings	
+always	windows litert-lm-cpu chat	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
+always	windows litert-lm-cpu counted tokens	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	windows litert-lm-cpu-threads16 counted tokens	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	windows litert-lm-cpu-threads8 counted tokens	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	windows litert-lm-gpu chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	windows litert-lm-gpu counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	windows litert-lm-gpu-igpu chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	windows litert-lm-gpu-igpu counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	windows litert-lm-npu chat	decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
+always	windows llama.cpp chat	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings	
+always	windows llama.cpp counted tokens	context_tokens cpu_threads engine_artifact harness_stamp mem_resident_peak_mb model_file run_settings	
+always	windows llama.cpp-cuda chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings	
+always	windows llama.cpp-cuda counted tokens	context_tokens engine_artifact harness_stamp mem_resident_peak_mb model_file run_settings	
+always	windows llama.cpp-gpu chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings	
+always	windows llama.cpp-gpu counted tokens	context_tokens engine_artifact harness_stamp mem_resident_peak_mb model_file run_settings	

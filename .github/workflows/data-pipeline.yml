@@ -158,6 +158,9 @@ jobs:
       - name: "the stored bits of ExecuTorch, ONNX Runtime and Core AI files: none that the file cannot hold, and every record finds its file"
         if: ${{ !cancelled() }}
         run: python scripts/test_file_bits.py
+      - name: in which ways a run may be written down, and that a new way is said before its set of runs is committed (made-up runs)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_record_forms.py
       - name: every model file that a stored number ran has a line in models/public-files.tsv or an address in models/tracked-models.json
         if: ${{ !cancelled() }}
         run: python scripts/test_public_file_rows.py
