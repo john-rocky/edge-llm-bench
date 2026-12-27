@@ -22,6 +22,7 @@ A new model or a release named like the ones before needs no new line. A new way
   two at once  two releases of one runtime in one set of runs, on a platform where that never was
   two files    two files of one model, on the same device, runtime, release and task in a set
   one address  files of different models under one model_id
+  relation     a relation between measurements that every earlier run of the kind and first-token clock held
 
 A column that the table got after the list was written is no way of a run: who adds one runs --columns in the same commit.
 
@@ -40,6 +41,8 @@ import datetime
 import fnmatch
 import functools
 import io
+import json
+import math
 import os
 import re
 import shutil
@@ -70,7 +73,9 @@ HEAD = "# The ways in which a run may be written down. scripts/record_forms.py r
 # a commit: after main- or main@ in any length, after -g from 4 signs on, after @ from 7 on, and wherever 7 or more signs of a hash with a digit and a letter among them end a word
 COMMIT = re.compile(r"(?<=\bmain[-@])[0-9a-f]{3,}|(?<=-g)[0-9a-f]{4,}\b|(?<=@)[0-9a-f]{7,}\b|(?<![0-9a-f])(?!b\d+(?![0-9a-f]))(?=[a-f]*\d)(?=\d*[a-f])[0-9a-f]{7,64}(?![0-9A-Za-z])")
 WAYS = ("kind", "field", "empty", "word", "version", "bits", "flag", "setting", "two at once", "two files", "one address")
-Known = collections.namedtuple("Known", "number columns ways always wanted addresses rules", defaults=(None, None, None))
+Known = collections.namedtuple("Known", "number columns ways always wanted addresses relations rules", defaults=(None, None, None, None))
+RELATIONS = ("ttft_ms = ttft_engine_ms", "both speeds or none", "first_step_max_ms <= 1000 / decode_tps * 3")
+MIN_RUNS = 10
 
 
 def shape(text):
@@ -188,6 +193,45 @@ def always(rows, columns=SHOWN):
     return out
 
 
+def relation_group(row):
+    how = " ".join((row.get("ttft_how") or "").split()) or "-"
+    return f"{kind_of(row)} {how}"
+
+
+def holds_of(row):
+    def number(column):
+        try:
+            return float(row.get(column) or "nan")
+        except ValueError:
+            return math.nan
+
+    ttft, engine, step, speed = map(number, ("ttft_ms", "ttft_engine_ms", "first_step_max_ms", "decode_tps"))
+    # The summary rounds to .001 ms and Android's LiteRT-LM console prints hundredths of a second.
+    rounding = 5.000500001 if row["platform"] == "android" and row["runtime"].startswith("litert-lm") else .000500001
+    holds = (math.isfinite(ttft) and math.isfinite(engine) and math.isclose(ttft, engine, rel_tol=.01, abs_tol=rounding),
+             bool(row.get("decode_tps")) == bool(row.get("prefill_tps")),
+             math.isfinite(step) and math.isfinite(speed) and speed > 0 and step <= 3000 / speed + .000500001)
+    return {relation for relation, held in zip(RELATIONS, holds) if held}
+
+
+def relation_history(known, rows):
+    """Keep up to ten distinct runs per group and the relations they all held."""
+    out = dict(known or {})
+    for row in that_count(rows):
+        where = relation_group(row)
+        samples, holds = out.get(where, (set(), set(RELATIONS)))
+        if holds:
+            holds = holds & holds_of(row)
+            if samples is not None and holds:
+                source = row.get("source_record") or os.path.basename(row["source"].replace("\\", "/"))
+                sample = (source, row.get("timestamp") or "", row.get("launch_pass") or "")
+                samples = samples | {sample}
+                if len(samples) == MIN_RUNS:
+                    samples = None
+        out[where] = (samples if holds else None, holds)
+    return out
+
+
 def damaged(path):
     return ValueError(f"{os.path.basename(path)} is damaged: take it from git again")
 
@@ -237,9 +281,9 @@ def read(path, top=ROOT):
             lines = [ln.rstrip("\n").split("\t") for ln in fh if ln.strip() and not ln.startswith("#")]
         number, columns, _, *lines = lines
         for name, where, what, since in lines:
-            if name not in ("always", "wanted", "address", *WAYS) or not (where or what) or name in ("always", "wanted", "kind") and len(where.split()) < 3:
+            if name not in ("always", "wanted", "address", "holds", "samples", *WAYS) or not (where or what) or name in ("always", "wanted", "kind") and len(where.split()) < 3:
                 raise ValueError
-        shown, wanted, addresses = {}, {}, {}
+        shown, wanted, addresses, samples, holds = {}, {}, {}, {}, collections.defaultdict(set)
         for name, where, what, since in lines:
             if name == "always":
                 fields = set(what.split())
@@ -252,13 +296,29 @@ def read(path, top=ROOT):
                 if not where or not what:
                     raise ValueError
                 addresses[where] = (what, since)
+            elif name == "holds":
+                if since or what not in RELATIONS or len(where.split()) < 4:
+                    raise ValueError
+                holds[where].add(what)
+            elif name == "samples":
+                if since or len(where.split()) < 4:
+                    raise ValueError
+                if what == "*":
+                    samples[where] = None
+                else:
+                    keys = json.loads(what)
+                    if not isinstance(keys, list) or not 0 < len(keys) < MIN_RUNS or any(
+                            not isinstance(key, list) or len(key) != 3 or not all(isinstance(item, str) for item in key) for key in keys):
+                        raise ValueError
+                    samples[where] = {tuple(key) for key in keys}
+        relations = {where: (samples.get(where), holds[where]) for where in holds.keys() | samples.keys()}
         ways = {tuple(x[:3]): x[3] for x in lines if x[0] in WAYS}
         number = int(number[1])
     except FileNotFoundError:
         return None
     except (OSError, ValueError, IndexError):
         raise damaged(path) from None
-    return Known(number, set(columns[1].split()), ways, shown, wanted, addresses, read_kinds(top))
+    return Known(number, set(columns[1].split()), ways, shown, wanted, addresses, relations, read_kinds(top))
 
 
 def unlisted(rows, known):
@@ -285,6 +345,11 @@ def unlisted(rows, known):
                     missing.add(k)
         for k in missing:          # a column that the table lost is no news about a run
             out.setdefault(("empty", kind, k), []).append(r)
+        where = relation_group(r)
+        samples, holds = (known.relations or {}).get(where, (None, ()))
+        if samples is None and holds:
+            for relation in holds - holds_of(r):
+                out.setdefault(("relation", where, relation), []).append(r)
     return dict(sorted(out.items()))
 
 
@@ -304,7 +369,8 @@ def stops(way, known=None):
 REASON = {"kind": "the first runs of their kind", "field": "a value that no run on this platform had", "empty": "a value is missing that every such run had",
           "word": "a condition in words that no run had", "version": "a release named in another form", "bits": "bits described in another form",
           "flag": "a mark that no run had", "setting": "a setting that no run had", "two at once": "two releases side by side for the first time here",
-          "two files": "two files of one model in the same set", "one address": "different models under one model ID"}
+          "two files": "two files of one model in the same set", "one address": "different models under one model ID",
+          "relation": "a relation between measurements no earlier run broke"}
 
 
 def sentence(way, known=None):
@@ -321,11 +387,12 @@ def sentence(way, known=None):
             "setting": f"a setting that no run named: {what}",
             "two at once": f"two releases of {what} side by side, for the first time on {where}",
             "two files": f"{where} {what}: two files of one model ran on the same device and release in one set",
-            "one address": f"{what}: files under this model ID belong to different models"}[name]
+            "one address": f"{what}: files under this model ID belong to different models",
+            "relation": f"{where}: a run breaks a relation that every earlier run held ({what})"}[name]
 
 
 def joined(known, rows):
-    """The list with the ways of these runs, tried today at the latest. A list never loses a way."""
+    """The list with the ways of these runs, tried today at the latest, and the relations that still hold."""
     first_days, must, wanted, today = dict(known.ways), dict(known.always), dict(known.wanted or {}), str(datetime.date.today())
     addresses, shared = address_history(rows, known.addresses or {})
     ordinary = {way: min(map(day_of, runs)) for way, runs in ways(rows).items() if way[0] != "one address"}
@@ -337,7 +404,8 @@ def joined(known, rows):
         for kind, columns in always(rows, KEY_OF_KIND).items():
             optional = {k for k in columns if kind_rule(known.rules, k, tuple(kind.split(" ", 2)))[0] == "wanted"}
             wanted[kind] = wanted.get(kind, set() if kind in known.always else optional) & optional
-    return Known(known.number, known.columns.union(*rows[:1]), first_days, must, {k: v for k, v in wanted.items() if v}, addresses, known.rules)
+    return Known(known.number, known.columns.union(*rows[:1]), first_days, must, {k: v for k, v in wanted.items() if v}, addresses,
+                 relation_history(known.relations, rows), known.rules)
 
 
 def write(path, new):
@@ -347,6 +415,11 @@ def write(path, new):
     lines = sorted((*way, day) for way, day in new.ways.items()) + [("always", kind, " ".join(sorted(columns)), "") for kind, columns in sorted(new.always.items())]
     lines += [("address", address, model, day) for address, (model, day) in sorted((new.addresses or {}).items())]
     lines += [("wanted", kind, " ".join(sorted(columns)), "") for kind, columns in sorted((new.wanted or {}).items()) if columns]
+    for where, (samples, holds) in sorted((new.relations or {}).items()):
+        if samples is not None or not holds:
+            keys = json.dumps(sorted(samples), separators=(",", ":")) if samples is not None else "*"
+            lines.append(("samples", where, keys, ""))
+        lines.extend(("holds", where, relation, "") for relation in sorted(holds))
     with open(path + ".new", "w", encoding="utf-8") as fh:
         fh.write("\n".join([HEAD, f"number\t{number}", "columns\t" + " ".join(sorted(new.columns)), "way\twhere\twhat\tsince", *("\t".join(x) for x in lines)]) + "\n")
     os.replace(path + ".new", path)         # whole or not at all
@@ -445,9 +518,11 @@ def main(argv=None):
         print(f"{sentence(way, known)} ({names[0]}{f' and {len(names) - 1} more' if len(names) > 1 else ''})")
     if not new:
         print(f"every way of {sum(map(len, sets.values()))} runs is in the list")
-    if not new or not args.allow:
+    if not args.allow:
         return 1 if new else 0
     with_these, out = allow(sets, known, args.new_kind)
+    if not new and with_these == known:
+        return 0
     for way in out:
         print(f"NOT ADDED: {sentence(way, known)}")
     print(f"{name}: number {write(args.list, with_these)[0]}, {len(set(with_these.ways) - set(known.ways))} ways added")

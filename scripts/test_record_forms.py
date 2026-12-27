@@ -198,7 +198,7 @@ class ListTest(unittest.TestCase):
         rows = run(), run(campaign="results/raw/2026-12-01-b-mac", run_flags="began-hot")
         self.assertEqual([self.write(rows[0]), self.write(rows[0]), self.write(*rows), self.write(*rows), self.write(rows[0])], [1, 1, 2, 2, 2])       # it loses nothing
         got = forms.listed(self.top)
-        self.assertEqual(got, forms.Known(2, set(run()), forms.days(rows), forms.always(rows), {}, forms.address_history(rows, {})[0]))
+        self.assertEqual(got, forms.Known(2, set(run()), forms.days(rows), forms.always(rows), {}, forms.address_history(rows, {})[0], forms.relation_history({}, rows)))
         self.assertEqual(got.ways["flag", "", "began-hot"], "2026-12-01")
         self.assertEqual(got.ways["kind", "mac litert-lm chat", ""], "2026-11-02")       # the first day of a way
 
@@ -225,6 +225,26 @@ class ListTest(unittest.TestCase):
         self.assertEqual(forms.allow({"a": [run(engine_version="", run_flags="began-hot")]}, had, new_kind=True), (had, [("empty", "mac litert-lm chat", "engine_version")]))
         got, out = forms.allow({"a": [run(decode_tps="")]}, had)
         self.assertEqual((out, "decode_tps" in got.always["mac litert-lm chat"]), ([], False))       # from now on it may be empty
+
+    def test_relations_need_ten_distinct_runs_on_the_same_clock_and_drop_when_allowed(self):
+        measured = [run(source_record=str(i), ttft_how="estimate", ttft_ms="100.5", ttft_engine_ms="100",
+                        prefill_tps="500", first_step_max_ms="20") for i in range(10)]
+        broken = dict(measured[-1], source_record="later", ttft_ms="103", prefill_tps="", first_step_max_ms="80")
+        expected = {("relation", "mac litert-lm chat estimate", relation): [broken] for relation in forms.RELATIONS}
+        self.write(*measured[:-1])
+        had = forms.read(self.path)
+        _, refused = forms.allow({"again": measured[:-1]}, had)
+        self.assertEqual(refused, [])
+        self.assertFalse(any(way[0] == "relation" for way in forms.unlisted([broken], forms.joined(had, measured[:-1]))))
+        self.write(measured[-1])
+        had = forms.read(self.path)
+        got = forms.unlisted([measured[0], broken, dict(broken, ttft_how="timed")], had)
+        self.assertEqual({way: rows for way, rows in got.items() if way[0] == "relation"}, expected)
+        self.assertTrue(all(not forms.stops(way) for way in expected))
+        new, refused = forms.allow({"later": [broken]}, had)
+        self.assertEqual(refused, [])
+        forms.write(self.path, forms.joined(new, measured))
+        self.assertFalse(any(way[0] == "relation" for way in forms.unlisted([broken], forms.read(self.path))))
 
     def test_the_list_of_this_repository_knows_every_column_of_the_summary(self):
         with open(os.path.join(forms.ROOT, forms.SUMMARY_REL), encoding="utf-8") as fh:

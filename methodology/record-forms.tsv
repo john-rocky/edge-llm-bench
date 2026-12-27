@@ -1,5 +1,5 @@
 # The ways in which a run may be written down. scripts/record_forms.py reads and writes this list; since = the day of the first set of runs written that way, or the day it was tried before.
-number	6
+number	7
 columns	backend_registered battery_state bench_pass beside beside_cores beside_gpu_pct beside_host_cores beside_read campaign cold_run context_tokens counted_pass cpu_cap_drop_pct cpu_cap_start_drop_pct cpu_capped cpu_library cpu_mask cpu_max_freq cpu_threads decode_tps decode_tps_before decode_tps_counted decode_tps_mean decode_tps_wall device energy_j_per_tok engine_artifact engine_cache engine_cache_from engine_stamped engine_version first_ever first_step_in_reply_ms first_step_max_ms first_step_ms first_step_warm_ms gen_tokens gen_tokens_from gpu_mem_counter gpu_mem_not_resident_mb gpu_mem_peak_mb harness_stamp launch_index launch_pass made_again mem_external_median_mb mem_external_peak_mb mem_footprint_median_mb mem_footprint_peak_mb mem_overlap_at_total_peak_mb mem_peak_since_start_mb mem_resident_median_mb mem_resident_peak_mb mem_state mem_total_median_mb mem_total_peak_mb mem_way model_bytes model_disk_mb model_file model_id model_sha256 os_build os_version pass_state platform prefill_tps prefill_tps_counted prefill_tps_mean prompt_tokens prompt_tokens_from prompt_version quantization reply_least_tps reply_most_tps reply_tps run_flags run_settings runtime schema_version security_patch session_rejected source source_record start_to_first_word_ms task text_check thermal_final thermal_initial timestamp ttft_before_ms ttft_clock ttft_engine_ms ttft_how ttft_least_ms ttft_left_out ttft_most_ms ttft_ms
 way	where	what	since
 bits		9	2026-12-25
@@ -1023,3 +1023,181 @@ address	unsloth/gemma-4-E4B-it-GGUF/Q4_K_M	Gemma 4 E4B	2026-09-05
 address	unsloth/gemma-4-E4B-it-qat-GGUF	Gemma 4 E4B	2026-12-24
 address	unsloth/gemma-4-E4B-it-qat-GGUF/UD-Q4_K_XL	Gemma 4 E4B	2026-12-24
 address	unsloth/gemma-4-E4B-it-qat-mobile-GGUF/UD-Q2_K_XL	Gemma 4 E4B	2026-12-25
+samples	android executorch-xnnpack chat estimate	[["executorch-xnnpack_own-export_gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_short-chat_2026-10-07T19-20-39.191061_run1.json","2026-10-07T19:20:39Z",""],["executorch-xnnpack_own-export_gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_short-chat_2026-10-07T19-25-51.186557_run1.json","2026-10-07T19:25:51Z",""],["executorch-xnnpack_own-export_gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_short-chat_2026-10-07T19-31-03.677769_run1.json","2026-10-07T19:31:03Z",""]]	
+holds	android executorch-xnnpack chat estimate	both speeds or none	
+holds	android executorch-xnnpack chat estimate	ttft_ms = ttft_engine_ms	
+samples	android executorch-xnnpack chat timed	[["executorch-xnnpack_own-export_Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_short-chat_2026-10-07T18-45-34.092806_run1.json","2026-10-07T18:45:34Z",""],["executorch-xnnpack_own-export_Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_short-chat_2026-10-07T18-47-38.052617_run1.json","2026-10-07T18:47:38Z",""],["executorch-xnnpack_own-export_Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_short-chat_2026-10-07T18-49-41.557506_run1.json","2026-10-07T18:49:41Z",""],["executorch-xnnpack_own-export_Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_short-chat_2026-10-07T19-00-30.300486_run1.json","2026-10-07T19:00:30Z",""],["executorch-xnnpack_own-export_Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_short-chat_2026-10-07T19-02-36.825899_run1.json","2026-10-07T19:02:36Z",""],["executorch-xnnpack_own-export_Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_short-chat_2026-10-07T19-04-48.266109_run1.json","2026-10-07T19:04:48Z",""]]	
+holds	android executorch-xnnpack chat timed	both speeds or none	
+samples	android executorch-xnnpack text estimate	[["executorch-xnnpack_own-export_gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_long-context-1024-gen256__ctx2048_file175682b18253c6668f5f46f8560a9ec5da2464acdb7588d5f5605961b9a0317d_2026-10-08T01-53-05.139353_run1.json","2026-10-08T01:53:05Z",""],["executorch-xnnpack_own-export_gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_long-context-1024-gen256__ctx2048_file175682b18253c6668f5f46f8560a9ec5da2464acdb7588d5f5605961b9a0317d_2026-10-08T01-59-29.467078_run1.json","2026-10-08T01:59:29Z",""],["executorch-xnnpack_own-export_gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_long-context-1024-gen256__ctx2048_file175682b18253c6668f5f46f8560a9ec5da2464acdb7588d5f5605961b9a0317d_2026-10-08T02-06-02.631240_run1.json","2026-10-08T02:06:02Z",""]]	
+holds	android executorch-xnnpack text estimate	both speeds or none	
+holds	android executorch-xnnpack text estimate	ttft_ms = ttft_engine_ms	
+samples	android executorch-xnnpack text timed	[["executorch-xnnpack_own-export_Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_long-context-1024-gen256__ctx2048_file486af05e7e580cb270143d89e0d3eb2bdcc573ab699be52b31526b41d1350a8c_2026-10-07T18-51-55.312067_run1.json","2026-10-07T18:51:55Z",""],["executorch-xnnpack_own-export_Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_long-context-1024-gen256__ctx2048_file486af05e7e580cb270143d89e0d3eb2bdcc573ab699be52b31526b41d1350a8c_2026-10-07T18-54-08.098173_run1.json","2026-10-07T18:54:08Z",""],["executorch-xnnpack_own-export_Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_long-context-1024-gen256__ctx2048_file486af05e7e580cb270143d89e0d3eb2bdcc573ab699be52b31526b41d1350a8c_2026-10-07T18-56-32.279547_run1.json","2026-10-07T18:56:32Z",""],["executorch-xnnpack_own-export_Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_long-context-1024-gen256__ctx2048_file5e2968478353737ca2c7ac4513ffa5b329285ee62d614ded17b8a938efbb13b6_2026-10-07T19-07-11.078973_run1.json","2026-10-07T19:07:11Z",""],["executorch-xnnpack_own-export_Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_long-context-1024-gen256__ctx2048_file5e2968478353737ca2c7ac4513ffa5b329285ee62d614ded17b8a938efbb13b6_2026-10-07T19-09-40.720625_run1.json","2026-10-07T19:09:40Z",""],["executorch-xnnpack_own-export_Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_long-context-1024-gen256__ctx2048_file5e2968478353737ca2c7ac4513ffa5b329285ee62d614ded17b8a938efbb13b6_2026-10-07T19-12-14.495934_run1.json","2026-10-07T19:12:14Z",""]]	
+holds	android executorch-xnnpack text timed	both speeds or none	
+samples	android litert-cpu tts-rtf-libri1272-2sent -	[["3544F450-352F-4119-9150-F0E9BDCEDE0A","2026-09-28T17:24:48Z",""],["35E705F6-C34B-4613-A733-308F74A4C3CA","2026-09-28T17:12:38Z",""],["42FB1E87-B4C8-48AF-B677-7F14FF6D4B9B","2026-09-28T17:20:31Z",""],["6C7403B1-172D-4DF6-BF7F-2987CF6750BF","2026-09-27T03:16:19Z",""],["7AF98364-44BE-4800-9CD7-E8F985769047","2026-09-27T03:12:53Z",""],["B2F5E113-2729-4964-B9E7-9476457CFB58","2026-09-27T03:09:30Z",""],["B552EF97-5939-4F05-B1D5-BDB3D897C7CC","2026-09-28T17:30:42Z",""],["D33B7A2C-4B6D-49B9-842F-BCC70ADCC671","2026-09-28T17:17:07Z",""],["F2208DF0-4877-4A39-9971-428CAE07D27D","2026-09-28T17:27:10Z",""]]	
+holds	android litert-cpu tts-rtf-libri1272-2sent -	both speeds or none	
+holds	android litert-lm-cpu asr-rtf-librispeech-82s -	both speeds or none	
+holds	android litert-lm-cpu chat estimate	both speeds or none	
+holds	android litert-lm-cpu chat timed	both speeds or none	
+holds	android litert-lm-cpu counted tokens estimate	both speeds or none	
+holds	android litert-lm-cpu counted tokens timed	both speeds or none	
+holds	android litert-lm-cpu text estimate	both speeds or none	
+holds	android litert-lm-cpu text timed	both speeds or none	
+holds	android litert-lm-cpu vl-describe-catcouch-gen64 -	both speeds or none	
+holds	android litert-lm-cpu-xnnpack counted tokens timed	both speeds or none	
+holds	android litert-lm-cpu-xnnpack counted tokens timed	ttft_ms = ttft_engine_ms	
+holds	android litert-lm-cpu-xnnpack text timed	both speeds or none	
+holds	android litert-lm-cpu-ynnpack counted tokens estimate	both speeds or none	
+samples	android litert-lm-cpu-ynnpack counted tokens timed	[["litert-lm-cpu-ynnpack_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-20T16-30-44.706373_run1.json","2026-12-20T16:30:44Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-20T16-45-46.490940_run1.json","2026-12-20T16:45:46Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-20T17-00-49.028291_run1.json","2026-12-20T17:00:49Z",""]]	
+holds	android litert-lm-cpu-ynnpack counted tokens timed	both speeds or none	
+holds	android litert-lm-cpu-ynnpack counted tokens timed	ttft_ms = ttft_engine_ms	
+samples	android litert-lm-cpu-ynnpack text estimate	[["litert-lm-cpu-ynnpack_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_long-context-1024-gen256__ctx2048_filec2934482a8158ab4c20ec1edd704ef4bf9a88d9383d9971933910dc6ded78147_2026-10-20T13-20-56.389768_run1_iter1.json","2026-10-20T13:20:56Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_long-context-1024-gen256__ctx2048_filec2934482a8158ab4c20ec1edd704ef4bf9a88d9383d9971933910dc6ded78147_2026-10-20T13-20-56.389768_run1_iter2.json","2026-10-20T13:20:56Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_long-context-1024-gen256__ctx2048_filec2934482a8158ab4c20ec1edd704ef4bf9a88d9383d9971933910dc6ded78147_2026-10-20T13-31-05.270042_run1_iter1.json","2026-10-20T13:31:05Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_long-context-1024-gen256__ctx2048_filec2934482a8158ab4c20ec1edd704ef4bf9a88d9383d9971933910dc6ded78147_2026-10-20T13-31-05.270042_run1_iter2.json","2026-10-20T13:31:05Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_long-context-1024-gen256__ctx2048_filec2934482a8158ab4c20ec1edd704ef4bf9a88d9383d9971933910dc6ded78147_2026-10-20T13-41-29.814864_run1_iter1.json","2026-10-20T13:41:29Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_long-context-1024-gen256__ctx2048_filec2934482a8158ab4c20ec1edd704ef4bf9a88d9383d9971933910dc6ded78147_2026-10-20T13-41-29.814864_run1_iter2.json","2026-10-20T13:41:29Z",""]]	
+holds	android litert-lm-cpu-ynnpack text estimate	both speeds or none	
+holds	android litert-lm-cpu-ynnpack text estimate	ttft_ms = ttft_engine_ms	
+holds	android litert-lm-gpu asr-rtf-librispeech-82s -	both speeds or none	
+holds	android litert-lm-gpu chat estimate	both speeds or none	
+holds	android litert-lm-gpu chat timed	both speeds or none	
+holds	android litert-lm-gpu counted tokens estimate	both speeds or none	
+holds	android litert-lm-gpu counted tokens timed	both speeds or none	
+samples	android litert-lm-gpu endurance-chat-30m timed	[["litert-lm-gpu_litert-community_gemma-4-E2B-it-litert-lm_endurance-chat-30m_2026-09-01T14-12-38.529251_run1.json","2026-09-01T14:12:38Z",""],["litert-lm-gpu_litert-community_granite-4.2-3b_endurance-chat-30m_2026-09-01T14-47-44.055585_run1.json","2026-09-01T14:47:44Z",""]]	
+holds	android litert-lm-gpu endurance-chat-30m timed	both speeds or none	
+samples	android litert-lm-gpu text -	[["litert-lm-gpu_litert-community_gemma-4-E4B-it-litert-lm_long-context-2048-gen256-noref__ctx4096_filecb88dbeb35e5074022aa826f5cd4906132bbce8f214cb274028f52b699ca9c37_2026-10-11T23-48-18.180425_run1_iter1.json","2026-10-11T23:48:18Z",""],["litert-lm-gpu_litert-community_gemma-4-E4B-it-litert-lm_long-context-2048-gen256-noref__ctx4096_filecb88dbeb35e5074022aa826f5cd4906132bbce8f214cb274028f52b699ca9c37_2026-10-11T23-48-18.180425_run1_iter2.json","2026-10-11T23:48:18Z",""]]	
+holds	android litert-lm-gpu text -	both speeds or none	
+holds	android litert-lm-gpu text estimate	both speeds or none	
+holds	android litert-lm-gpu text timed	both speeds or none	
+holds	android litert-lm-gpu vl-describe-catcouch-gen64 -	both speeds or none	
+samples	android litert-lm-npu chat estimate	[["litert-lm-npu_Qwen_Qwen3-0.6B_short-chat_2026-10-08T01-40-33.745114_run1.json","2026-10-08T01:40:33Z",""],["litert-lm-npu_Qwen_Qwen3-0.6B_short-chat_2026-10-08T01-42-40.416052_run1.json","2026-10-08T01:42:40Z",""],["litert-lm-npu_Qwen_Qwen3-0.6B_short-chat_2026-10-08T01-44-46.462787_run1.json","2026-10-08T01:44:46Z",""]]	
+holds	android litert-lm-npu chat estimate	both speeds or none	
+holds	android litert-lm-npu chat estimate	ttft_ms = ttft_engine_ms	
+holds	android litert-lm-npu counted tokens estimate	both speeds or none	
+holds	android litert-lm-npu counted tokens estimate	ttft_ms = ttft_engine_ms	
+holds	android llama.cpp chat -	both speeds or none	
+holds	android llama.cpp chat timed	both speeds or none	
+samples	android llama.cpp counted tokens -	*	
+holds	android llama.cpp text -	both speeds or none	
+holds	android llama.cpp text timed	both speeds or none	
+holds	android llama.cpp-gpu chat -	both speeds or none	
+holds	android llama.cpp-gpu counted tokens -	both speeds or none	
+holds	android llama.cpp-gpu text -	both speeds or none	
+holds	android llama.cpp-gpu text timed	both speeds or none	
+holds	android llama.cpp-npu chat -	both speeds or none	
+holds	android llama.cpp-npu counted tokens -	both speeds or none	
+holds	android llama.cpp-npu text -	both speeds or none	
+holds	android onnxruntime-genai-cpu chat timed	both speeds or none	
+samples	android onnxruntime-genai-cpu counted tokens estimate	[["onnxruntime-genai-cpu_onnx-community_Qwen3-0.6B-ONNX_native-benchmark-1024x256_2026-11-08T19-27-59.715676_run1.json","2026-11-08T19:27:59Z",""],["onnxruntime-genai-cpu_onnx-community_Qwen3-0.6B-ONNX_native-benchmark-1024x256_2026-11-08T19-30-36.528378_run1.json","2026-11-08T19:30:36Z",""],["onnxruntime-genai-cpu_onnx-community_Qwen3-0.6B-ONNX_native-benchmark-1024x256_2026-11-08T19-33-15.221084_run1.json","2026-11-08T19:33:15Z",""]]	
+holds	android onnxruntime-genai-cpu counted tokens estimate	both speeds or none	
+holds	android onnxruntime-genai-cpu counted tokens estimate	ttft_ms = ttft_engine_ms	
+samples	android onnxruntime-genai-cpu text timed	[["onnxruntime-genai-cpu_onnx-community_Qwen3-0.6B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-10-08T02-23-17.012596_run1.json","2026-10-08T02:23:17Z",""],["onnxruntime-genai-cpu_onnx-community_Qwen3-0.6B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-10-08T02-28-19.473578_run1.json","2026-10-08T02:28:19Z",""],["onnxruntime-genai-cpu_onnx-community_Qwen3-0.6B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-10-08T02-33-36.185641_run1.json","2026-10-08T02:33:36Z",""],["onnxruntime-genai-cpu_onnx-community_Qwen3-1.7B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-10-08T02-41-58.523093_run1.json","2026-10-08T02:41:58Z",""],["onnxruntime-genai-cpu_onnx-community_Qwen3-1.7B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-10-08T02-47-22.193252_run1.json","2026-10-08T02:47:22Z",""],["onnxruntime-genai-cpu_onnx-community_Qwen3-1.7B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-10-08T02-52-47.132593_run1.json","2026-10-08T02:52:47Z",""],["onnxruntime-genai-cpu_onnx-community_Qwen3-4B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-10-08T03-28-54.193482_run1.json","2026-10-08T03:28:54Z",""],["onnxruntime-genai-cpu_onnx-community_Qwen3-4B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-10-08T03-37-16.816601_run1.json","2026-10-08T03:37:16Z",""],["onnxruntime-genai-cpu_onnx-community_Qwen3-4B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-10-08T03-45-22.120290_run1.json","2026-10-08T03:45:22Z",""]]	
+holds	android onnxruntime-genai-cpu text timed	both speeds or none	
+holds	android onnxruntime-genai-cpu text timed	ttft_ms = ttft_engine_ms	
+holds	ios core-ai chat timed	both speeds or none	
+holds	ios core-ai-ane counted tokens timed	both speeds or none	
+holds	ios core-ai-ane text timed	both speeds or none	
+holds	ios executorch-xnnpack chat timed	both speeds or none	
+holds	ios executorch-xnnpack text timed	both speeds or none	
+holds	ios litert-lm chat -	both speeds or none	
+holds	ios litert-lm chat timed	both speeds or none	
+holds	ios litert-lm counted tokens estimate	both speeds or none	
+samples	ios litert-lm endurance-chat-2m timed	[["litert-lm_litert-community_gemma-4-E2B-it-litert-lm_endurance-chat-2m_2026-09-03T16-55-02Z.json","2026-09-03T16:55:02Z",""],["litert-lm_litert-community_gemma-4-E2B-it-litert-lm_endurance-chat-2m_2026-09-03T17-01-09Z.json","2026-09-03T17:01:09Z",""]]	
+holds	ios litert-lm endurance-chat-2m timed	both speeds or none	
+samples	ios litert-lm endurance-chat-30m timed	[["litert-lm_litert-community_gemma-4-E2B-it-litert-lm_endurance-chat-30m_2026-09-04T00-56-31Z.json","2026-09-04T00:56:31Z",""]]	
+holds	ios litert-lm endurance-chat-30m timed	both speeds or none	
+holds	ios litert-lm text timed	both speeds or none	
+holds	ios litert-lm-cpu asr-rtf-librispeech-82s -	both speeds or none	
+holds	ios litert-lm-cpu chat timed	both speeds or none	
+samples	ios litert-lm-cpu counted tokens estimate	[["litert-lm-cpu_litert-community_LFM3-1.7B-LiteRT_mixed_int4_gpu_ekv2048_native-benchmark-1024x256_2026-12-23T05-52-48.343Z.json","2026-12-23T05:52:48Z",""],["litert-lm-cpu_litert-community_LFM3-1.7B-LiteRT_mixed_int4_gpu_ekv2048_native-benchmark-1024x256_2026-12-23T05-52-57.155Z.json","2026-12-23T05:52:57Z",""],["litert-lm-cpu_litert-community_LFM3-1.7B-LiteRT_mixed_int4_gpu_ekv2048_native-benchmark-1024x256_2026-12-23T05-53-06.368Z.json","2026-12-23T05:53:06Z",""],["litert-lm-cpu_litert-community_LFM3-1.7B-LiteRT_mixed_int4_gpu_ekv2048_native-benchmark-1024x256_2026-12-23T05-53-16.105Z.json","2026-12-23T05:53:16Z",""]]	
+holds	ios litert-lm-cpu counted tokens estimate	both speeds or none	
+holds	ios litert-lm-cpu counted tokens estimate	ttft_ms = ttft_engine_ms	
+holds	ios litert-lm-cpu text timed	both speeds or none	
+holds	ios litert-lm-gpu asr-rtf-librispeech-82s -	both speeds or none	
+holds	ios llama.cpp chat timed	both speeds or none	
+holds	ios llama.cpp counted tokens timed	both speeds or none	
+holds	ios llama.cpp text timed	both speeds or none	
+holds	ios llama.cpp-cpu counted tokens timed	both speeds or none	
+holds	ios mlx-swift chat timed	both speeds or none	
+holds	ios mlx-swift counted tokens timed	both speeds or none	
+holds	ios mlx-swift text timed	both speeds or none	
+holds	ios onnxruntime-genai-cpu chat timed	both speeds or none	
+holds	ios onnxruntime-genai-cpu text timed	both speeds or none	
+holds	linux litert-lm-cpu chat estimate	both speeds or none	
+holds	linux litert-lm-cpu chat estimate	ttft_ms = ttft_engine_ms	
+holds	linux litert-lm-cpu counted tokens estimate	both speeds or none	
+holds	linux llama.cpp chat timed	both speeds or none	
+holds	linux llama.cpp counted tokens timed	both speeds or none	
+holds	mac core-ai chat timed	both speeds or none	
+holds	mac core-ai counted tokens timed	both speeds or none	
+holds	mac core-ai text timed	both speeds or none	
+holds	mac core-ai-ane counted tokens timed	both speeds or none	
+holds	mac core-ai-ane text timed	both speeds or none	
+holds	mac executorch-mlx chat timed	both speeds or none	
+holds	mac executorch-mlx text timed	both speeds or none	
+holds	mac executorch-xnnpack chat timed	both speeds or none	
+holds	mac executorch-xnnpack text timed	both speeds or none	
+samples	mac litert-cpu tts-rtf-libri1272-2sent -	[["35F20349-F695-490E-8D10-B180C9754E32","2026-09-24T05:04:27Z",""],["D3CFA525-03DD-4179-8E60-006ED0ACD9A4","2026-09-24T05:03:57Z",""],["E0387210-02E2-4010-A7ED-96DAC7A4525E","2026-09-24T05:04:56Z",""]]	
+holds	mac litert-cpu tts-rtf-libri1272-2sent -	both speeds or none	
+holds	mac litert-lm chat -	both speeds or none	
+holds	mac litert-lm chat timed	both speeds or none	
+holds	mac litert-lm counted tokens estimate	both speeds or none	
+samples	mac litert-lm endurance-chat-30m timed	[["183FD3E6-9ABF-489E-9DE2-A2772034F902","2026-09-01T10:21:22Z",""],["2129FE54-B2BF-4242-966D-249F207DF562","2026-09-01T10:56:26Z",""],["23B462C2-29D5-45F8-A2A4-431CC24875FF","2026-10-07T05:50:40Z",""],["38F6DB11-996E-4900-AA37-EF72D35CA823","2026-09-01T09:46:21Z",""],["EBC62ACE-92D8-4517-A498-96BD998F8099","2026-10-07T17:14:21Z",""]]	
+holds	mac litert-lm endurance-chat-30m timed	both speeds or none	
+holds	mac litert-lm text timed	both speeds or none	
+holds	mac litert-lm-cpu asr-rtf-librispeech-82s -	both speeds or none	
+holds	mac litert-lm-cpu chat timed	both speeds or none	
+holds	mac litert-lm-cpu counted tokens estimate	both speeds or none	
+holds	mac litert-lm-cpu text timed	both speeds or none	
+holds	mac litert-lm-cpu vl-describe-catcouch-gen64 -	both speeds or none	
+holds	mac litert-lm-cpu-ynnpack counted tokens estimate	both speeds or none	
+holds	mac litert-lm-cpu-ynnpack counted tokens estimate	ttft_ms = ttft_engine_ms	
+holds	mac litert-lm-gpu asr-rtf-librispeech-82s -	both speeds or none	
+samples	mac litert-lm-gpu counted tokens estimate	[["litert-lm-gpu_litert-community_Qwen3.8-27B_wi4b32_32k_native-benchmark-1024x256_2026-11-21T09-22-09Z.json","2026-11-21T09:22:09Z",""],["litert-lm-gpu_litert-community_Qwen3.8-27B_wi4b32_32k_native-benchmark-1024x256_2026-11-21T09-27-41Z.json","2026-11-21T09:27:41Z",""],["litert-lm-gpu_litert-community_Qwen3.8-27B_wi4b32_32k_native-benchmark-1024x256_2026-11-21T09-33-14Z.json","2026-11-21T09:33:14Z",""]]	
+holds	mac litert-lm-gpu counted tokens estimate	both speeds or none	
+holds	mac litert-lm-gpu counted tokens estimate	ttft_ms = ttft_engine_ms	
+holds	mac litert-lm-gpu vl-describe-catcouch-gen64 -	both speeds or none	
+holds	mac litert-lm-npu chat timed	both speeds or none	
+holds	mac litert-lm-npu counted tokens estimate	both speeds or none	
+samples	mac litert-lm-npu text timed	[["2769ca0d-62a3-40f2-85ab-157e3c314649","2026-12-20T21:28:31.994238+00:00",""],["32a60ffc-a98e-4fcf-b346-bd879aeb0830","2026-12-20T21:28:37.007561+00:00",""],["37a2135d-43f5-4244-ae18-3b9bc117994a","2026-12-19T23:55:27.081048+00:00",""],["44b1069f-07a1-4aec-bea4-573b5d40b9f2","2026-12-19T23:55:22.140000+00:00",""],["588d9e2e-aaeb-4add-ac67-7370913478eb","2026-12-19T23:55:09.799407+00:00",""],["5dc0117c-48d2-4921-ad09-299b149a66d7","2026-12-20T21:28:19.106506+00:00",""],["9cda8857-81da-4c82-bdc5-32979f63876f","2026-12-20T21:28:27.012702+00:00",""],["d218f798-0f18-48da-b555-4e050fadada1","2026-12-19T23:55:17.208806+00:00",""]]	
+holds	mac litert-lm-npu text timed	both speeds or none	
+holds	mac llama.cpp chat timed	both speeds or none	
+holds	mac llama.cpp counted tokens timed	both speeds or none	
+holds	mac llama.cpp text timed	both speeds or none	
+holds	mac mlx-lm chat timed	both speeds or none	
+holds	mac mlx-lm counted tokens timed	both speeds or none	
+holds	mac mlx-lm text timed	both speeds or none	
+holds	mac mlx-swift chat timed	both speeds or none	
+holds	mac mlx-swift counted tokens timed	both speeds or none	
+holds	mac mlx-swift text timed	both speeds or none	
+holds	mac onnxruntime-genai-cpu chat timed	both speeds or none	
+holds	mac onnxruntime-genai-cpu text timed	both speeds or none	
+samples	mac onnxruntime-genai-webgpu chat -	[["aae69da4-6566-4f32-9e6f-aa2952bd530e","2026-10-08T14:56:54.178893+00:00",""]]	
+holds	mac onnxruntime-genai-webgpu chat -	both speeds or none	
+holds	mac onnxruntime-genai-webgpu chat timed	both speeds or none	
+samples	mac onnxruntime-genai-webgpu text -	[["9dcd0f7e-42f8-4135-8f6c-e874e3ad2f9e","2026-10-08T15:07:47.101432+00:00",""]]	
+holds	mac onnxruntime-genai-webgpu text -	both speeds or none	
+holds	mac onnxruntime-genai-webgpu text timed	both speeds or none	
+holds	windows litert-lm-cpu chat estimate	both speeds or none	
+holds	windows litert-lm-cpu chat timed	both speeds or none	
+holds	windows litert-lm-cpu counted tokens estimate	both speeds or none	
+holds	windows litert-lm-cpu counted tokens timed	both speeds or none	
+samples	windows litert-lm-cpu-threads16 counted tokens timed	[["4072ca98-fc5d-5dae-af70-ee4fffbe2903","2026-12-23T07:24:28Z",""],["53606d7b-47ef-512c-b19d-9db3a7830314","2026-12-23T07:23:33Z",""],["6f616120-2923-526d-9c0d-92f1f7bbb509","2026-12-23T07:25:22Z",""]]	
+holds	windows litert-lm-cpu-threads16 counted tokens timed	both speeds or none	
+holds	windows litert-lm-cpu-threads16 counted tokens timed	ttft_ms = ttft_engine_ms	
+samples	windows litert-lm-cpu-threads8 counted tokens timed	[["150694ea-27ff-5b61-8785-e2bc97adba00","2026-12-23T07:20:57Z",""],["ba29262b-fe20-55a8-81e4-6bc345874130","2026-12-23T07:22:38Z",""],["f0916f59-fee4-5cd1-82d2-608f4ddd7dbc","2026-12-23T07:21:48Z",""]]	
+holds	windows litert-lm-cpu-threads8 counted tokens timed	both speeds or none	
+holds	windows litert-lm-cpu-threads8 counted tokens timed	ttft_ms = ttft_engine_ms	
+holds	windows litert-lm-gpu chat estimate	both speeds or none	
+holds	windows litert-lm-gpu chat timed	both speeds or none	
+holds	windows litert-lm-gpu counted tokens timed	both speeds or none	
+holds	windows litert-lm-gpu-igpu chat estimate	both speeds or none	
+holds	windows litert-lm-gpu-igpu chat timed	both speeds or none	
+holds	windows litert-lm-gpu-igpu counted tokens timed	both speeds or none	
+holds	windows litert-lm-npu chat estimate	both speeds or none	
+samples	windows litert-lm-npu chat timed	[["2ab39373-10fd-53c4-ad50-cc720f7ff6f9","2026-12-23T00:45:39Z",""],["32af886b-1602-54fc-9f7d-eea4f9a8f68d","2026-12-23T00:46:28Z",""],["397699fc-5536-577c-969f-491421979e7c","2026-12-23T00:45:39Z",""],["739da2c6-56ad-5a48-abd3-f2ee7c29a8c9","2026-12-23T00:44:46Z",""],["8ead11be-cd86-5d26-93e5-b5bc89b883d5","2026-12-23T00:46:28Z",""],["d45900df-345c-5771-9ce8-e0b8ed998ad1","2026-12-23T00:44:46Z",""]]	
+holds	windows litert-lm-npu chat timed	both speeds or none	
+holds	windows llama.cpp chat -	both speeds or none	
+holds	windows llama.cpp chat timed	both speeds or none	
+samples	windows llama.cpp counted tokens -	*	
+holds	windows llama.cpp-cuda chat -	both speeds or none	
+holds	windows llama.cpp-cuda chat timed	both speeds or none	
+samples	windows llama.cpp-cuda counted tokens -	*	
+holds	windows llama.cpp-gpu chat -	both speeds or none	
+holds	windows llama.cpp-gpu chat timed	both speeds or none	
+samples	windows llama.cpp-gpu counted tokens -	*	
