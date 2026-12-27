@@ -5455,6 +5455,9 @@ def long_context_answer(speed_rows, answer_rows):
             words = "the only answer is from " + other.format(", ".join(sorted({a.get(key) or "?" for a in same})))
         same = left
     if same:
+        # of a row that was made again the check reads the replies of the second try: the first try's, unread, ask for nothing then
+        read = {(a.get("source") or "") + ".attempt1" for a in same if a.get("text_check")}
+        same = [a for a in same if a.get("text_check") or (a.get("source") or "") not in read]
         # every run's text counts here, the first ever too: it says what was answered, not how fast
         same = latest_session([dict(a, first_ever="") for a in same])[0]
         verdicts = [a.get("text_check") or "" for a in same]

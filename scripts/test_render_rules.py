@@ -1057,6 +1057,12 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(open_(self.long_answer() + self.long_answer(run_flags="engine-exit-139")),
                          (True, "its answer run ended badly: engine-exit-139", True))
         self.assertEqual(open_(self.long_answer(run_flags="cpu-capped")), (True, "answer passed", False))
+        # a row that was made again: the replies of the second try are read, and an unread first try asks for nothing then; one that was read counts
+        def tries(first, second):
+            return [dict(a, source="cell.jsonl.attempt1") for a in self.long_answer(text=first)] + [dict(a, source="cell.jsonl") for a in self.long_answer(text=second)]
+        self.assertEqual(open_(tries("", "PASS")), (True, "answer passed", False))
+        self.assertEqual(open_(tries("", "")), (True, "its answer was not checked", True))
+        self.assertEqual([open_(tries(*t))[0] for t in (("", OFF), (OFF, "PASS"))], [False, False])
         # an answer from another device than the row's speaks for nothing
         self.assertEqual(open_([dict(a, backend_registered="false") for a in self.long_answer()]),
                          (True, "its answer run ended badly: backend-not-registered", True))

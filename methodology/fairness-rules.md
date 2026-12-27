@@ -1846,7 +1846,8 @@ A page that shows these lists has to follow this section.
   device, arm, model file, engine version and context. Where it failed, the speed is not shown and has no order
   (`text-check-rule`). Example: on the Galaxy S26 GPU LiteRT-LM v0.16.0 answered Qwen3 1.7B (4-bit) with blank lines after
   a 2K prompt, at a normal-looking rate (§12). Where the answer is missing, comes from another file, context or version, was not checked, or
-  its run ended badly (`run-ended-rule`) or on another device, the speed is shown with these words. A page may colour it like the
+  its run ended badly (`run-ended-rule`) or on another device, the speed is shown with these words. Where a text row was made again,
+  the replies of the second try are the ones that are read, and they speak for the speed. A page may colour it like the
   numbers beside it, and no order is read from it.
   On Android the runner checks the text of every engine these lists run, llama.cpp's on the CPU included.
 - **Who is faster is not decided here.** `render_leaderboard.long_context_answer` says what is open about the answer, as an
