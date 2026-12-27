@@ -1118,6 +1118,13 @@ def held_cases(tmp):
         rc, out, calls = w.run(FAKE_SSH="slow")
     ok(rc == 1 and "no answer in 1 s" in w.rows()[-1]["note"], "no answer in time: held")
     w.set_keys(w.keys)
+    with tempfile.NamedTemporaryFile() as big:
+        big.truncate(6_000_000)
+        ok(pj.copy_limit(big.name) == 120 + 200, "a file of 6 MB has 320 s to reach the host")
+    with patch.object(pj, "COPY_LIMIT_S", 0), patch.object(pj, "SLOW_LINE", 1):         # all the time comes from the size
+        w.sitting("slow-line")
+        w.run()
+    ok("did not reach the page host" not in w.rows()[-1]["note"], f"the page goes out with the time of its size ({w.rows()[-1]['note']})")
 
     last = w.sitting("no-list")
     sh(w.page, "git", "pull", "-q", "--ff-only", "origin", "main")

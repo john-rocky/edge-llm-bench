@@ -76,7 +76,8 @@ DAY_S = 86400
 POLL_S = 1.0                    # between two looks at the timing run's file
 HOST_SCRIPT = "tools/host_build.sh"
 HOST_WAITS_S = 6300             # beside the build itself: an hour in line there, half an hour of waits for the load, and some more
-COPY_LIMIT_S = 120              # for one copy to or from the host
+COPY_LIMIT_S = 120              # for one copy to or from the host; one that is sent has more by its size (copy_limit):
+SLOW_LINE = 30_000              # the time it takes at so many bytes a second. The phones' records go out over the same line
 RECORD_PATHS = ("--", ".", ":(top,exclude)README.md", ":(top,exclude)FOLDERS.txt")
 SSH = ("ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", "-o", "ServerAliveInterval=30",
        "-o", "ServerAliveCountMax=4", "-o", "ControlPath=none")
@@ -93,6 +94,11 @@ HOST_BUSY = (73, 74, 75)        # nothing was built: too little disk, not free a
 
 class Committing(Exception):
     """The next start will look again."""
+
+
+def copy_limit(path):
+    """The seconds that this file has to reach the host."""
+    return COPY_LIMIT_S + os.path.getsize(path) // SLOW_LINE
 
 
 class Held(Exception):
@@ -400,13 +406,14 @@ class Job:
                 raise Held(f"page_records archive files: {len(missing)} missing, {extra} extra; check export-ignore")
 
     def send_records(self, there, earlier=None):
-        with open(os.path.join(self.work, "records.tar.gz"), "rb") as archive:
+        path = os.path.join(self.work, "records.tar.gz")
+        with open(path, "rb") as archive:
             self.step("send records")
             if earlier and not earlier.still_current(self):
                 raise Held("today's inputs moved before the earlier build")
             part = f"{there}/records.part"
             rc, _, _ = self.ssh(f"umask 077 && mkdir {part} && tar -xzf - -C {part} && mv {part} {there}/records",
-                                COPY_LIMIT_S, stdin=archive)
+                                copy_limit(path), stdin=archive)
         if rc != 0:
             raise Held("the records did not reach the page host; the next start tries again")
 
@@ -426,7 +433,7 @@ class Job:
         self.git(self.clone, "archive", "--format=tar.gz", "-o", archive, page, what="git archive of the page repo failed")
         with open(archive, "rb") as fh:
             rc, _, err = self.ssh(f"umask 077 && mkdir -p {base}/builds && mkdir {there} {there}/tree && "
-                                  f"tar -xzf - -C {there}/tree", COPY_LIMIT_S, stdin=fh)
+                                  f"tar -xzf - -C {there}/tree", copy_limit(archive), stdin=fh)
         if rc != 0:
             raise Held(f"the page did not reach the page host (exit {rc}" + (f": {err}" if err else "") + ")")
         if records:
