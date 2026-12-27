@@ -1820,21 +1820,18 @@ class Road:
                     raise Held(f"{name} is not the file the patch was made from")
             self.beside_only(rel, tip, tree, set(blobs), over=request["beside"].get("over"))
             phones = [p["display"] for k, p in request["beside"]["phones"].items() if p["lines"] and k not in self.dp.other.keys(self.top)]
-            # the same sentences for every release; STATE.json lists the checks
+            # the same sentences for every release; REQUEST.json counts the lines and the files, and lists the checks
             message = (f"Weekly lists: {rel.runtime} {rel.version} beside the pinned {request['pinned']}\n\n"
-                       f"Lines: {request['beside']['twins']}. Files: {len(request['beside']['files'])}.\n"
                        + "".join(f"Phone: {phone}\n" for phone in phones)
-                       + "".join(f"Out of the lists in their place: {rel.runtime} {tag}. Its lines: {n}.\n"
-                                 for tag, n in request["beside"].get("over", {}).get("lines", {}).items()) +
+                       + "".join(f"Out of the lists in their place: {rel.runtime} {tag}.\n" for tag in request["beside"].get("over", {}).get("lines", {})) +
                        f"The {rel.runtime} {rel.version} lines run in the same session as the pinned lines before them. The pins, the pinned\n"
                        "lines and their numbers do not change. This takes the lines out again:\n"
                        f"python3 scripts/release_road.py drop {rel.release}\n"
-                       f"Checks on this change: {checks['passed']} passed, all: {checks['total']}.\n"
-                       + (f"{rel.state['checked']['earlier']['checks']} of the longer ones ran with these lines on an earlier commit, "
-                          f"{rel.state['checked']['earlier']['on'][:9]}.\n" if (rel.state.get("checked") or {}).get("earlier") else "")
+                       "The checks ran with these lines, and none fails because of them.\n"
+                       + ("Some of the longer ones ran on an earlier commit.\n" if (rel.state.get("checked") or {}).get("earlier") else "")
                        + ("CI runs those that need another computer.\n" if checks.get("not_here") else "")
                        + ("Some are not steady, with the lines or without.\n" if reds(checks)[0] else "")
-                       + ("The others fail without it too.\n" if any(reds(checks)[1:]) else ""))
+                       + ("Some fail without them too.\n" if any(reds(checks)[1:]) else ""))
             return self.commit(tip, index, message, tmp)
 
     def builds_to_drop(self, rel, tip, files):
@@ -2146,7 +2143,7 @@ class Road:
                 commit = self.changed(tip, files, (
                     f"Weekly lists: {rel.runtime} {rel.version} " + (f"leaves the {platform} lists" if platform else "no longer runs beside the pin")
                     + f"\n\nThe reason ({rel.runtime}): {self.reason(why, by)}.\n"
-                    f"Lines: {lines}. Files: {len(found)}. The pinned lines and the records do not change.\n"
+                    "The pinned lines and the records do not change.\n"
                     + (f"Its builds go too, no record names them: {', '.join(gone)}.\n" if gone else "")), tmp)
             self.beside_only(rel, commit, tip, {*files})        # read backwards it is lines beside the pin again, and nothing else
             if self.send(rel, commit, tip, "dropped", by=by, why=why, lines=lines):

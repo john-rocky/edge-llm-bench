@@ -343,7 +343,10 @@ def word(w):
     assert w.state["steps"]["landed"]["by"] == "Somebody" and w.state["person"] is None
     message = git(w.origin, "log", "-1", "--format=%B", "main")
     assert message.startswith(f"Weekly lists: litert-lm {NEW} beside the pinned {OLD}"), message
-    assert "Checks on this change: 2 passed, all: 3.\nThe others fail without it too." in message, message
+    assert "The checks ran with these lines, and none fails because of them.\nSome fail without them too." in message, message
+    # nothing in it counts: the words of the next landing are these again
+    said = " ".join(x for x in message.replace(NEW, "").replace(OLD, "").replace("python3", "").split("\n") if not x.startswith("Phone: "))
+    assert not re.search(r"\d", said), message
     tip = w.tip
     assert "as before" in w.tick() and w.tip == tip
 
@@ -473,7 +476,7 @@ def by_hand_alone(w):
     w.road("drop", NAME, "--platform", "android", "--why", "the phones get too hot")
     message = git(w.origin, "log", "-1", "--format=%B", "main")
     assert (w.beside(), mac()) == (0, 2) and message.startswith(f"Weekly lists: litert-lm {NEW} leaves the android lists\n\nThe reason (litert-lm): "
-                                                              "the phones get too hot.\nLines: 3. Files: "), message
+                                                              "the phones get too hot.\nThe pinned lines and the records do not change."), message
     assert w.state["closed"] == "its android lines were taken out: the phones get too hot"
     tip = w.tip
     said = w.tick()                 # the Mac's lines stay and are followed; the phones' do not come back
@@ -729,7 +732,7 @@ def landed_with_a_mac(w):
     assert f"by the switch beside_auto, 3 of 4 checks passed, 1 cannot run on this computer: {MAC_STEP}; `python3" in said, said
     assert "passed: " not in said and w.beside() == 3
     text = git(w.origin, "log", "-1", "--format=%B", "main")
-    assert "Checks on this change: 3 passed, all: 4.\nCI runs those that need another computer." in text and MAC_STEP not in text, text
+    assert "none fails because of them.\nCI runs those that need another computer." in text and MAC_STEP not in text, text
     return run, w.tip, before
 
 
@@ -773,7 +776,7 @@ def github_red(w):
     said = w.tick()                                                     # and it is not forgotten
     assert "went out of the lists" in said and "is red, twice: the later mac: a step; mac: the tests of a Mac" in said and w.beside() == 0, said
     # the words of the commit are the same whatever the step and the sha, and its job is the first one in the workflow
-    assert "\n\nThe reason (litert-lm): GitHub's own run is red: mac.\nLines: 3." in git(w.origin, "log", "-1", "--format=%B", "main")
+    assert "\n\nThe reason (litert-lm): GitHub's own run is red: mac.\nThe pinned lines" in git(w.origin, "log", "-1", "--format=%B", "main")
     assert w.state["closed"].startswith("taken out: GitHub's own run of ") and w.state["steps"]["dropped"]["by"] == "GitHub's own run"
     told = calls(w)
     assert len(told) == 1 and "mac: the tests of a Mac" in told[0]["why"] and commit[:9] in told[0]["why"] and f"retry {NAME}" in told[0]["step"], told
@@ -1053,7 +1056,7 @@ def chance_switch(w):
     put(w.folder, "request/REQUEST.json", request)
     said = w.tick()
     assert w.beside() == 3 and "2 of 3 checks passed" in said, said
-    assert "2 passed, all: 3.\nSome are not steady, with the lines or without." in git(w.origin, "log", "-1", "--format=%B", "main")
+    assert "none fails because of them.\nSome are not steady, with the lines or without." in git(w.origin, "log", "-1", "--format=%B", "main")
 
 
 @case()
@@ -1455,7 +1458,7 @@ def waiting_drop(w):
     prepared(w, folder, sheet, {"environment.lock.json": w.on_main("environment.lock.json").replace("v1.5.1", "v1.6.0")}, form="json")
     assert "went out of the lists" in w.road("drop", NAME) and w.beside() == 0
     # without --why the words are fixed
-    assert "\n\nThe reason (litert-lm): taken out with the drop command.\nLines: 3." in git(w.origin, "log", "-1", "--format=%B", "main")
+    assert "\n\nThe reason (litert-lm): taken out with the drop command.\nThe pinned lines" in git(w.origin, "log", "-1", "--format=%B", "main")
 
 
 @case()
@@ -1529,7 +1532,7 @@ def drop(w):
     assert git(w.origin, "diff", "--name-only", tip, "main").split() == [rr.PINS, CELLS] and w.on_main(rr.PINS) == pins
     message = git(w.origin, "log", "-1", "--format=%B", "main")
     assert message.startswith(f"Weekly lists: litert-lm {NEW} no longer runs beside the pin"), message
-    assert "The reason (litert-lm): it answers nonsense.\nLines: 3. Files: " in message, message
+    assert "The reason (litert-lm): it answers nonsense.\nThe pinned lines and the records do not change.\n" in message, message
     assert f"Its builds go too, no record names them: {NEW}, {NEW}-pregpu." in message
     assert git(w.top, "rev-parse", "HEAD") == w.tip and w.state["closed"] == "taken out: it answers nonsense"
     tip = w.tip
@@ -2375,7 +2378,7 @@ def newer(w):
     assert f"litert-lm-{NEXT}: 3 lines that run it beside the pin went onto main" in said and (w.beside(), there()) == (0, 3), said
     assert git(w.origin, "rev-list", "--count", f"{tip}..main") == "1" and NEW not in w.on_main(CELLS)
     message = git(w.origin, "log", "-1", "--format=%B", "main")
-    assert f"Lines: 3. Files: 1.\n" in message and f"Out of the lists in their place: litert-lm {NEW}. Its lines: 3.\n" in message, message
+    assert f"Out of the lists in their place: litert-lm {NEW}.\n" in message, message
     request = w.folder.with_name(f"litert-lm-{NEXT}") / "request"
     assert read(request / "REQUEST.json")["beside"]["over"] == dict(platforms=["android"], lines={NEW: 3}, files=[CELLS])
     assert f"In their place the 3 lines beside={NEW} go out of the android lists" in (request / "SUMMARY.md").read_text()
@@ -3845,7 +3848,7 @@ def long_ones_once(w):
     assert [checked["beside"][key] for key in ("passed", "failed", "total")] == [whole[key] for key in ("passed", "failed", "total")], checked
     assert checked["earlier"]["on"] == first and checked["earlier"]["checks"] == 1 and "left_out" not in checked["beside"], checked
     assert f"{whole['passed']} of {whole['total']} checks passed (1 of the longer ones on {first[:9]}, before main moved)" in said, said
-    assert f"1 of the longer ones ran with these lines on an earlier commit, {first[:9]}." in words, words
+    assert "\nSome of the longer ones ran on an earlier commit." in words and first[:9] not in words, words
     # red with the lines on GitHub alone, twice: they go out, as for a check that could not run where the others ran
     commit = w.tip
     run(moved[0], ("linux", "success", ()))
