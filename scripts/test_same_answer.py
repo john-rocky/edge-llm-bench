@@ -94,7 +94,7 @@ def tables(module, draw):
 def page(results):
     out = {}
     for rows in news.compute(records.read(results))["tables"].values():
-        for row in rows:
+        for row in filter(None, map(standings.now, rows)):
             points = [dict(p, a={k: v for k, v in p["a"].items() if k not in WHICH_FILE}) for p in standings.settled(row).values() if p["decode_tps"]]
             for one, other in itertools.combinations(sorted(points, key=lambda p: number(p["arm"], p["a"])), 2):
                 for metric in standings.SPEEDS:
@@ -130,7 +130,7 @@ def cards(results, lines):
     [the pairs where the two say the opposite])."""
     orders, worded, apart = 0, 0, []
     for (_, device, _, task), rows in news.compute(records.read(results))["tables"].items():
-        for row in (r for front in rows for r in (front, *front.get("fold", ()))):
+        for row in filter(None, (standings.now(r) for front in rows for r in (front, *front.get("fold", ())))):      # with the releases that stand in it
             points = standings.settled(row)
             for rt, metric in itertools.product(standings.named(row)[1:], standings.SPEEDS):
                 two = {_on_page(points[name]): name for name in (row["against"], rt)}
