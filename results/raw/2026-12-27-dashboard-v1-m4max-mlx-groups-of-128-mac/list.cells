@@ -1,0 +1,19 @@
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-1024-gen256 runs=4 context-tokens=2048 turns=q06-text
+mac mlx-swift Qwen/Qwen3-0.6B-MLX-4bit long-context-1024-gen256 runs=4 context-tokens=2048 turns=q06-text
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat runs=4 context-tokens=2048 turns=q06-chat
+mac mlx-swift Qwen/Qwen3-0.6B-MLX-4bit short-chat runs=4 context-tokens=2048 turns=q06-chat
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q06-fixed
+mac mlx-swift Qwen/Qwen3-0.6B-MLX-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q06-fixed
+mac mlx-swift mlx-community/Qwen3-1.7B-4bit long-context-1024-gen256 runs=4 context-tokens=2048 turns=q17-text
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit long-context-1024-gen256 runs=4 context-tokens=2048 turns=q17-text
+mac mlx-swift mlx-community/Qwen3-1.7B-4bit short-chat runs=4 context-tokens=2048 turns=q17-chat
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit short-chat runs=4 context-tokens=2048 turns=q17-chat
+mac mlx-swift mlx-community/Qwen3-1.7B-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q17-fixed
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q17-fixed
+mac mlx-swift mlx-community/Qwen3-4B-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=q4-text
+mac mlx-swift Qwen/Qwen3-4B-MLX-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=q4-text
+mac mlx-swift mlx-community/Qwen3-4B-4bit short-chat runs=4 cooldown=60 context-tokens=2048 turns=q4-chat
+mac mlx-swift Qwen/Qwen3-4B-MLX-4bit short-chat runs=4 cooldown=60 context-tokens=2048 turns=q4-chat
+mac mlx-swift mlx-community/Qwen3-4B-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=q4-fixed
+mac mlx-swift Qwen/Qwen3-4B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=q4-fixed
