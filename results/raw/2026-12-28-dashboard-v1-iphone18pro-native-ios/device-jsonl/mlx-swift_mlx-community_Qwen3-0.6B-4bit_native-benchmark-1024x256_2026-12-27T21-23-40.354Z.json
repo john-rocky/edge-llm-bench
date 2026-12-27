@@ -1,0 +1,67 @@
+{
+  "conditions": {
+    "instrument": "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass": "MLXLLM.Qwen3Model",
+    "mlxPrefillSplit": "512+511+1",
+    "passState": "first pass",
+    "run": 1,
+    "runs": 4
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "3B31747E-EB61-40EB-A8E7-AB95E7A30BEC",
+  "metrics": {
+    "coldRun": true,
+    "contextTokensConfigured": 1056,
+    "decodeTokensPerSecond": 144.36548469593205,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 156.11696243286133,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0.6266460418701172,
+    "memoryMedianMB": 730.2524642944336,
+    "memoryMedianResidentMB": 621.984375,
+    "memoryPeakDuringDecodeMB": 840.4087142944336,
+    "memoryPeakResidentMB": 622.0625,
+    "memoryPostTeardownFootprintMB": 713.0024642944336,
+    "memorySampleCount": 19,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 6559.18475508627,
+    "wallSeconds": 1.9328649044036865
+  },
+  "model": {
+    "displayName": "Qwen3-0.6B (4-bit)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "mlx-community/Qwen3-0.6B-4bit",
+    "id": "mlx-community/Qwen3-0.6B-4bit",
+    "onDiskSizeMB": 350,
+    "parameterCountB": 0.6,
+    "primaryFile": "",
+    "quantization": "Q4",
+    "sha256": "ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00"
+  },
+  "modelRevision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-27T21:23:40Z"
+}

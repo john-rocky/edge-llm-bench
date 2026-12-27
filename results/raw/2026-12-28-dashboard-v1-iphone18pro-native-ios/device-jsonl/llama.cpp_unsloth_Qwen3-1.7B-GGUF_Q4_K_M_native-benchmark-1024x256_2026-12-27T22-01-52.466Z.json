@@ -1,0 +1,67 @@
+{
+  "conditions": {
+    "contextTokensAllocated": 2048,
+    "instrument": "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "passState": "after a full pass",
+    "run": 3,
+    "runs": 4
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "C446004C-C236-4318-AE88-62BE078C3786",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 79.2067648680766,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 481.7129373550415,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 369.0031051635742,
+    "memoryMedianResidentMB": 1499.359375,
+    "memoryPeakDuringDecodeMB": 369.0031051635742,
+    "memoryPeakResidentMB": 1499.359375,
+    "memoryPostTeardownFootprintMB": 369.0031051635742,
+    "memorySampleCount": 36,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 2125.7473499103294,
+    "wallSeconds": 3.705332040786743
+  },
+  "model": {
+    "displayName": "Qwen3-1.7B Q4_K_M (GGUF)",
+    "hfFilePatterns": [
+      "Qwen3-1.7B-Q4_K_M.gguf"
+    ],
+    "hfRepoId": "unsloth/Qwen3-1.7B-GGUF",
+    "id": "unsloth/Qwen3-1.7B-GGUF/Q4_K_M",
+    "onDiskSizeMB": 1107,
+    "parameterCountB": 1.7,
+    "primaryFile": "Qwen3-1.7B-Q4_K_M.gguf",
+    "quantization": "Q4_K_M",
+    "sha256": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897"
+  },
+  "modelRevision": "d7f544eead698dbd1f15126ef60b45a1e1933222",
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-27T22:01:52Z"
+}
