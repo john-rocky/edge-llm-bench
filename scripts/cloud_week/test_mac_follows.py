@@ -278,6 +278,19 @@ class Follows(unittest.TestCase):
         self.assertEqual(len(self.night("0003")), 1)
         self.assertEqual(self.doc["engines"]["litert-lm"], ["v9.2.0"])
 
+    def test_a_pair_has_its_rest_before_the_first_launch(self):
+        """For a pair the runner makes no pass that writes the weight cache, and does not rest before the first launch."""
+        sleep = self.top / "quiet/sleep"
+        sleep.write_text('#!/bin/sh\necho "slept $1" >&2\n')
+        sleep.chmod(0o755)
+        self.cells.write_text(ROW.replace(" runs=4", " runs=4 cooldown=60") + "\n")
+        self.assertEqual([line["state"] for line in self.night()], ["measured", "measured"], self.log)
+        self.assertEqual(self.mac.waits, [60])
+        before, first, *others = (self.folder / "runner.log").read_text().split("=== CELL ")
+        self.assertNotIn("slept 60", before)
+        self.assertNotIn("=== weight cache of ", before)
+        self.assertIn("=== cooldown 60s ===\nslept 60\n", first)
+
     def test_a_pair_does_not_begin_too_late_and_keeps_its_choice(self):
         self.assertFalse(self.night(end_by="01:01"))
         self.assertFalse(self.calls())

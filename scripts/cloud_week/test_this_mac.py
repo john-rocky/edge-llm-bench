@@ -351,6 +351,7 @@ class WeekTest(unittest.TestCase):
         self.assertEqual(len(list(folder.glob("*.attempt1"))), 1)
         self.assertIn("(retry kept; ⚠ downstream)", (folder / "FLAGGED.txt").read_text())
         self.assertIn(this_mac.GATE_REST, self.mac.waits)
+        self.assertEqual(launch["seconds"], 20 + quiet_mac.WINDOW + 20 + this_mac.GATE_REST)
 
     def test_a_model_with_an_unexplained_row_is_still_open(self):
         item = SimpleNamespace(base="model")
@@ -420,6 +421,32 @@ class WeekTest(unittest.TestCase):
         self.assertEqual((result["state"], self.session(folder)["admitted"]), ("partial", False))
         self.assertEqual(len(list(folder.glob("*.jsonl"))), 1)      # the anchor
         self.assertEqual(len(list(folder.glob("*.jsonl.cut"))), 1)  # the one row that was measured
+
+    def test_each_launch_rests_once(self):
+        """Before LiteRT-LM's launch the runner writes the weight cache in a pass of its own, and rests after it. So only the look for
+        quiet comes before that pass, and the row's rest does not come twice."""
+        sleep = self.top / "quiet/sleep"        # the runner's own rest stands in its log, and takes no time here
+        sleep.write_text('#!/bin/sh\necho "slept $1" >&2\n')
+        sleep.chmod(0o755)
+        self.cells.write_text(CELLS.replace(" runs=4", " runs=4 cooldown=60"))
+        rest, look = this_mac.REST, quiet_mac.WINDOW
+        _, folder = self.go()
+        self.assertEqual(self.mac.waits, [rest, look, 60, look, 60])
+        self.assertEqual([line.get("seconds") for job in self.session(folder)["jobs"] for line in job["launches"]],
+                         [20 + look, 80, None, 20 + look, 80])
+        passes = (folder / "runner.log").read_text().split("=== weight cache of ")[1:]
+        self.assertEqual(len(passes), 2)
+        for part in passes:
+            self.assertRegex(part.split("=== CELL ")[0], r"=== cooldown 60s ===\nslept 60\n")
+        self.mac.waits.clear()
+        with patch.dict(os.environ, {"BENCH_LITERT_CACHE_KEEP": "1"}):      # then the runner makes no such pass, and does not rest
+            _, folder = self.go(run="0002")
+        self.assertEqual(self.mac.waits, [rest, 60, 60, 60, 60])
+        self.assertNotIn("slept 60", (folder / "runner.log").read_text())
+        row, llama = CELLS.splitlines()[1:3]
+        self.assertTrue(this_mac.runner_rests(row, ""))
+        for other, twin in ((row, row + " beside=v9"), (row + " backend=npu", ""), (llama, ""), (row.replace("short-chat", "vl-short"), "")):
+            self.assertFalse(this_mac.runner_rests(other, twin), other)
 
     def test_a_signal_ends_the_engine_and_keeps_what_is_whole(self):
         (self.fake / "llama.cpp").write_text("ok\nhang\n")

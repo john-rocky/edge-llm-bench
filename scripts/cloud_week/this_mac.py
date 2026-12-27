@@ -503,6 +503,15 @@ def runner_env(folder, models, catalog):
     return env
 
 
+def runner_rests(row, twin):
+    """Does the runner rest by itself before it measures this row? It does after the pass that writes LiteRT-LM's weight cache, which
+    it makes for a row without a second program (bench_matrix_mac.sh, weight_cache_ours). A rest before that pass, too, gave these
+    rows two."""
+    _, runtime, _, task, *_ = row.split()
+    return (runtime == "litert-lm" and not twin and options(row).get("backend") != "npu"
+            and not task.startswith(("asr-rtf-", "vl-", "tts-rtf-")) and os.environ.get("BENCH_LITERT_CACHE_KEEP") != "1")
+
+
 # ---------------------------------------------------------------- a session
 class Session:
     """One run of the list into one campaign folder."""
@@ -692,7 +701,9 @@ class Session:
         """Wait for quiet, run the unit and check the first capture as for an ordinary row."""
         _, runtime, mid, task, *_ = row.split()
         opts = options(row)
-        rest, disturbed, first_gate, tries = int(opts.get("cooldown", REST)), [], "", 0
+        rest, disturbed, first_gate, tries, spent = int(opts.get("cooldown", REST)), [], "", 0, 0
+        if runner_rests(row, twin):
+            rest = min(rest, quiet_mac.WINDOW)
         while True:
             start, seen = quiet_mac.wait(self.mac, self.limits, rest, need, self.until, self.say, self.tell)
             if twin and self.mac.clock() + seconds > self.until:
@@ -702,6 +713,7 @@ class Session:
             tries, logged = tries + 1, log.stat().st_size if log.exists() else 0
             self.say(f"{runtime} {mid} {task}" + (f" (launch {tries})" if tries > 1 else ""))
             end = self.run_rows(row, twin, env)
+            spent += round(end.awake - start.awake) + rest
             fresh = sorted(self.captures() - before)
             torn = [f for f in fresh if not whole(f)]
             why, told = (quiet_mac.disturbed(start, end, self.limits, named=named) for named in (False, True))
@@ -770,7 +782,7 @@ class Session:
             if seen.cores > quiet_mac.RULES["start_cpu_cores"]:     # also where the settings allow more
                 done["beside_cores"] = round(seen.cores, 1)
                 done["note"] = "; ".join(filter(None, (done.get("note"), f"other programs used {seen.cores:.1f} processor cores beside it")))
-            done["seconds"] = round(end.awake - start.awake) + int(opts.get("cooldown", REST))
+            done["seconds"] = spent
             return {**done, "state": "measured"}, fresh[0]
 
     def trial(self, row, env, need):
