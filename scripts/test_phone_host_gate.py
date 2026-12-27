@@ -351,6 +351,34 @@ class PhoneHostGateTest(unittest.TestCase):
                 job.note_posts("pc", [(["results/raw/c"], [])])
             self.assertEqual([dirs for dirs, _, _ in noted()], [["results/raw/b"]])
 
+    def test_a_post_waits_while_main_is_kept_still(self):
+        """In the hours of no_push a list keeps its note and no try is counted; after them, and without hours that can be read, it is posted."""
+        job, now = dashboard_job, REAL_DATETIME.now()
+        at = lambda hours: (now + datetime.timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M")
+        with tempfile.TemporaryDirectory() as logs, tempfile.TemporaryDirectory() as root:
+            paths, mine = Path(logs, "local-paths.json"), (["results/raw/a"], ["--x"])
+            noted = lambda: [(o["dirs"], o["extra"], o["tries"]) for o in json.loads((Path(logs) / "pc-post.json").read_text())]
+            self.repository(root, "results/raw/a")
+            with patch.multiple(job, ROOT=root, LOG_DIR=logs, LOCAL_PATHS=str(paths), _LOG=None, _LOCKS={}, NO_POST=False), \
+                    patch.object(job, "post_sitting") as sent, patch.object(job, "say_unlooked"), patch.object(job, "ledger"), \
+                    patch.object(job, "log") as said, patch.object(gate.datetime, "datetime", REAL_DATETIME):      # the clock of this class stands
+                paths.write_text(json.dumps({"no_push": [[at(-1), at(1)]]}))
+                job.post_owed("pc", *mine)          # its own list, noted by nobody yet
+                self.assertEqual(noted(), [(*mine, 0)])
+                job.post_owed("pc")
+                job.post_noted("pc", *mine)
+                self.assertEqual((sent.call_count, noted()), (0, [(*mine, 0)]))
+                self.assertEqual([c for c in map(str, said.call_args_list) if "nothing goes onto main until then" not in c], [])
+                for settings in ({"no_push": [[at(-3), at(-1)]]}, {}, {"no_push": "Sunday"}, []):
+                    paths.write_text(json.dumps(settings))
+                    sent.reset_mock()
+                    job.post_noted("pc", *mine)
+                    self.assertEqual(sent.call_count, 1, settings)
+                paths.unlink()
+                job.post_noted("pc", *mine)
+                self.assertEqual(sent.call_count, 2)
+                job._unlock(".post.lock.pc")
+
     def test_the_windows_weeks_last_steps_wait(self):
         import windows_week
         session = dict(admitted=True, cells_with_records=1, cells_expected=1, repeated_runs=0, gate_deferred=[])

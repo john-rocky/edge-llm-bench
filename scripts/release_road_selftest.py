@@ -23,6 +23,7 @@ from unittest import mock
 
 import beside_failures  # noqa: E402
 import published_devices  # noqa: E402
+import push_hours  # noqa: E402
 import release_road as rr
 import version_trigger_selftest as vts
 from version_trigger_selftest import CPU, GPU, commit, git, put, read
@@ -1405,14 +1406,14 @@ def no_push(w):
     midday = now.replace(hour=12, minute=0, second=0, microsecond=0)
     today = midday.weekday()
     with mock.patch.object(rr, "now", return_value=midday):
-        w.paths(no_push=[f"{rr.DAYS[today]} 00:00-23:59"])
+        w.paths(no_push=[f"{push_hours.DAYS[today]} 00:00-23:59"])
         try:
             rr.Road(str(w.top)).quiet_hours()
         except rr.Waits as e:
             assert "held: nothing is pushed from " in str(e), e
         else:
             raise AssertionError("the weekly hours did not hold")
-        w.paths(no_push=[f"{day} 00:00-23:59" for n, day in enumerate(rr.DAYS) if n != today])
+        w.paths(no_push=[f"{day} 00:00-23:59" for n, day in enumerate(push_hours.DAYS) if n != today])
         rr.Road(str(w.top)).quiet_hours()
     w.paths(no_push=[[at(-3), at(-1)], [at(1), at(2)]])
     w.road("retry", NAME)

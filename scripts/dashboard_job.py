@@ -181,6 +181,7 @@ import mac_program  # noqa: E402
 import measured_files  # noqa: E402
 import not_run  # noqa: E402
 import published_devices  # noqa: E402
+import push_hours  # noqa: E402
 import dashboard_plan  # noqa: E402
 from dashboard_plan import (for_now_moment, for_now_until, tagged_lists, week_before, for_now_waits, for_now_rests,  # noqa: E402,F401
                             has_row, lists_with_rows, schedule_at, standing_or_changed, run_tag)
@@ -6450,11 +6451,28 @@ def owe_post(key, args, code, dirs):
         note_posts(key, sitting_posts(args, code, dirs), dirs)
 
 
+def posts_wait(dirs=()):
+    """Whether a post waits now: main is kept still for a change whose checks run on it (push_hours.py), and results would make them
+    run again. Its note stays, and the next firing takes it up. Settings that cannot be read hold nothing back."""
+    try:
+        with open(LOCAL_PATHS, encoding="utf-8") as fh:
+            hours = push_hours.held(push_hours.read(json.load(fh)), datetime.datetime.now())
+    except (OSError, ValueError, AttributeError):
+        return False
+    if hours:
+        log(f"no post before {hours[1]:%H:%M}: nothing goes onto main until then (no_push in ops/local-paths.json); the next firing after it posts "
+            + (" ".join(dirs) or "what is owed"))
+    return bool(hours)
+
+
 def post_owed(key, dirs=(), extra=(), *, gate=None):
     """The post of this firing's own dirs, then of each list an earlier firing still owes, one post for each: a list that is
     held holds no other."""
     dirs = list(dirs)
     own = [{"dirs": dirs, "extra": list(extra), "tries": 0}] if dirs else []
+    if not NO_POST and posts_wait(dirs):
+        note_posts(key, [(dirs, list(extra))] if dirs else [], dirs)
+        return
     for owed in own + [o for o in owed_posts(key) if o["dirs"] != dirs and o["tries"] < POST_TRIES and not NO_POST]:
         if not NO_POST:
             _write_owed(key, [dict(o, tries=o["tries"] + (o["dirs"] == owed["dirs"])) for o in owed_posts(key)])
@@ -6492,6 +6510,8 @@ def post_noted(key, dirs, extra=()):
     """The post of a sitting that owe_post noted. The try is counted before it starts; the last one that leaves no commit
     gives the sitting to a person, in a line of its own, once. So does one that sent it out and in which nobody looked for a drop
     in speed; it is not posted again for that: what is on main is owed no more, whatever the post's exit code."""
+    if posts_wait(dirs):
+        return
     t0, started = time.time(), time.strftime("%F %T")
     _write_owed(key, [dict(o, tries=o["tries"] + (o["dirs"] == list(dirs))) for o in owed_posts(key)])
     post_sitting(EXIT_OK, dirs, False, extra)

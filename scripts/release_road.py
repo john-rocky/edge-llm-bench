@@ -124,7 +124,6 @@ FOUND = "found on main"             # not by this script's push: it never takes 
 PROGRAM_PINS = {"windows": "windows/engine-pins.json", "linux": "ops/linux-engines.json", "mac": MAC_PINS}
 SWITCH_BUILDS = (PINS, *PROGRAM_PINS.values())    # where the switch may add the new release's own builds, beside its lines
 NOTHING_TO_RUN = 11             # version_trigger.py run: a release was found, and no line would run beside its pin
-DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")      # of no_push, whatever this computer's language
 WISH = "DROP.json"              # in a release's folder: `drop`, typed while a tick worked
 LOG_CHARS = 200000              # of a failed preparation's log that are kept
 BY_COMMAND = "taken out with the drop command"
@@ -1066,17 +1065,11 @@ class Road:
         out["checks_at_once"] = doc.get("checks_at_once", 1)
         if type(out["checks_at_once"]) is not int or not 1 <= out["checks_at_once"] <= 64:
             raise Held("checks_at_once in ops/local-paths.json is no number from 1 to 64", person=True)
+        import push_hours       # here: a preparation runs as one copied file, without the others beside it
         try:
-            out["no_push"] = []
-            for hours in doc.get("no_push", []):
-                week = re.fullmatch(rf"({'|'.join(DAYS)}) (\d\d:\d\d)-(\d\d:\d\d)", hours) if isinstance(hours, str) else None
-                begins, ends = (datetime.datetime.strptime(at, "%H:%M" if week else "%Y-%m-%d %H:%M") for at in (week.groups()[1:] if week else hours))
-                if begins >= ends:
-                    raise ValueError
-                out["no_push"].append((week and DAYS.index(week[1]), begins, ends))
-        except (TypeError, ValueError):
-            raise Held('no_push in ops/local-paths.json is no list of "Sunday 10:00-12:00" or ["YYYY-MM-DD HH:MM", "YYYY-MM-DD HH:MM"], '
-                       "the first before the second", person=True) from None
+            out["no_push"] = push_hours.read(doc)
+        except ValueError as e:
+            raise Held(str(e), person=True) from None
         folder = r"(?:~|/[A-Za-z0-9._-]+)(?:/[A-Za-z0-9._-]+)+"
         name, file = r"[A-Za-z0-9][A-Za-z0-9._@-]*", r"(?:/[A-Za-z0-9._-]+)+"
         road = doc.keys() & {"road_host", "road_host_dir", "road_host_quiet"}
@@ -1944,14 +1937,11 @@ class Road:
         return None
 
     def quiet_hours(self):
-        for day, begins, ends in self.paths["no_push"]:
-            if day is not None:         # every week on that day
-                if now().weekday() != day:
-                    continue
-                begins, ends = (datetime.datetime.combine(now().date(), at.time()) for at in (begins, ends))
-            if begins <= now() < ends:
-                raise Waits(f"held: nothing is pushed from {begins:%m-%d %H:%M} to {ends:%m-%d %H:%M} (no_push in ops/local-paths.json); "
-                            "tried again at the first tick after it")
+        import push_hours
+        hours = push_hours.held(self.paths["no_push"], now())
+        if hours:
+            raise Waits(f"held: nothing is pushed from {hours[0]:%m-%d %H:%M} to {hours[1]:%m-%d %H:%M} (no_push in ops/local-paths.json); "
+                        "tried again at the first tick after it")
 
     def hold_landing(self, rel, tip):
         """No line goes onto main between an evening step and the last firing of its night, nor in hours without a push, nor while
