@@ -163,11 +163,16 @@ class Plan(Repository):
         rows = [ft.cell_of(x) for x in self.cells("cpu-snapdragon-forms")]
         self.assertEqual(len({c.model for c in rows}), 2)
         self.assertEqual({(c.opts.get("engine-build"), c.opts.get("beside")) for c in rows}, {(None, None), ("b100-snapdragon", "b100-snapdragon")})
+        fixed = [c.opts.get("engine-build") for c in rows if c.task == "native-benchmark-1024x256"]      # this row of the lists runs the new build already
+        self.assertEqual(fixed, [None, "b100-snapdragon"])
 
     def test_another_file(self):
         """The new form is the one that `shows` describes, wherever it stands in the column."""
         self.plan("cpu-file")
-        self.assertEqual([ft.cell_of(x).opts["file"] for x in self.cells("cpu-file-forms")], ["Tiny-1B-Q4_K_M.gguf", "Tiny/Tiny-1B-Q4_0.gguf"])
+        rows = [ft.cell_of(x) for x in self.cells("cpu-file-forms")]
+        self.assertEqual([(c.model, c.opts["file"], c.opts.get("engine-build")) for c in rows], [      # the short chat, and the other two weekly rows of the model
+            pair for build in (None, None, "b100-snapdragon") for pair in (("org/Tiny-1B-GGUF", "Tiny-1B-Q4_K_M.gguf", build), ("other/files", "Tiny/Tiny-1B-Q4_0.gguf", build))])
+        self.assertEqual({c.task for c in rows}, set(ft.TASKS))
         self.due = {"cpu": [Due("2026-12-02", "hub:org/Mid-2B-GGUF", "Mid-2B-Q4_0.gguf", "file", "-", "-")]}
         self.plan()
         self.assertEqual({(c.model, c.opts["file"]) for c in map(ft.cell_of, self.cells("cpu-Mid-2B-Q4_0.gguf"))},
@@ -258,10 +263,52 @@ class Settings(Repository):
         self.write([line("cpu"), line("six", status="open", form="6 threads", since="-", release="-", proof="not measured", trial=rows)])
         self.assertEqual(self.plan("six")[:2], (["six-forms"], {}))
         cells = [ft.cell_of(x) for x in self.cells("six-forms")]
-        self.assertEqual(([c.opts.get("set") for c in cells], len({c.model for c in cells})), ([None, "threads:6"] * 4, 2))
+        self.assertEqual([c.opts.get("set") for c in cells], [None, "threads:6"] * 5)
+        chat, text, fixed = "short-chat", "long-context-1024-gen256", "native-benchmark-1024x256"
+        self.assertEqual({(c.model, c.task) for c in cells}, {("org/Tiny-1B-GGUF", t) for t in (chat, text, fixed)} | {("org/Mid-2B-GGUF", t) for t in (chat, text)})
         self.assertEqual(self.plan("six", lab="lab-1")[1], {"six": "the driver of the rented phones takes no set= yet"})
         trial = ft.trials(self.root)["six-forms"]
         self.assertEqual(ft.list_patch(self.root, line("cpu"), trial), ("", ["every row of the place gets its settings from android/bench/run_cell.py: enter threads:6 there"]))
+
+    def test_the_longest_prompt_and_a_task_that_knows_no_such_setting(self):
+        long = "".join(f"android llama.cpp org/{m}-GGUF {task} file={m}-Q4_K_M.gguf context-tokens=8192\n" for m in ("Tiny-1B", "Big-9B")
+                       for task in ("native-benchmark-3072x256", "long-context-8192-gen256"))
+        (self.root / "matrices/dashboard-longinput-v1-android-phone-8k-two.cells").write_text(long)
+        (self.root / "matrices/dashboard-longinput-v1-android-other-8k-mid.cells").write_text(long.replace("Tiny-1B", "Mid-2B"))      # another phone's
+        rows = " | ".join(self.ROW.format(task="short-chat", more=more) for more in ("", " set=checkpoints:0"))
+        self.write([line("cpu"), line("none", status="open", form="no checkpoints", since="-", release="-", proof="not measured", trial=rows)])
+        self.plan("none")
+        cells = [ft.cell_of(x) for x in self.cells("none-forms")]
+        self.assertEqual({(c.model, c.task) for c in cells}, {("org/Tiny-1B-GGUF", "long-context-8192-gen256"),
+                         *((f"org/{m}-GGUF", t) for m in ("Tiny-1B", "Mid-2B") for t in ("short-chat", "long-context-1024-gen256"))})
+
+    def test_the_longest_prompt_with_a_file(self):
+        """The weekly ladder of lengths counts as the monthly lists do. The present file of the trial stands on one side at every length, also where the long
+        list runs a third file or the new one."""
+        a_cells, ladder = self.root / "matrices/a.cells", "android llama.cpp org/Tiny-1B-GGUF native-benchmark-31744x256 {more} context-tokens=32768\n"
+        pair = " | ".join(f"android llama.cpp {repo} short-chat file={file}" for repo, file in (("org/Tiny-1B-GGUF", "Tiny-1B-Q4_K_M.gguf"), ("other/files", "Tiny-1B-Q4_0.gguf")))
+        for text in (ladder.format(more="file=Tiny-1B-Q8_0.gguf"), ladder.replace("org/Tiny-1B-GGUF", "other/files").format(more="file=Tiny-1B-Q4_0.gguf")):
+            a_cells.write_text(LISTS["matrices/a.cells"] + text)
+            shutil.rmtree(self.root / "trials", ignore_errors=True)
+            self.write([line("cpu"), line("q4", status="open", form="a lighter file", since="-", release="-", proof="not measured", shows="model_file~Q4_0", trial=pair)])
+            with patch.object(ft, "model_name", lambda cell: "Tiny" if "Tiny" in cell.model + cell.opts.get("file", "") else cell.model):
+                self.plan("q4")
+            rows = [ft.cell_of(x) for x in self.cells("q4-forms")]
+            self.assertEqual([(c.model, c.opts["file"]) for c in rows if c.task == "native-benchmark-31744x256"],
+                             [("org/Tiny-1B-GGUF", "Tiny-1B-Q4_K_M.gguf"), ("other/files", "Tiny-1B-Q4_0.gguf")])
+            self.assertEqual(len(rows), 8)      # three weekly tasks and the ladder
+
+    def test_a_file_of_a_shared_upload_has_the_name_of_its_model(self):
+        names = [ft.model_name(ft.cell_of(f"android llama.cpp {model} short-chat file={file}")) for model, file in (
+            ("mlboydaisuke/edge-llm-bench-files", "Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf"), ("unsloth/Qwen3-1.7B-GGUF", "Qwen3-1.7B-Q4_K_M.gguf"))]
+        self.assertEqual(names, ["Qwen 3 1.7B"] * 2)
+
+    def test_a_setting_that_the_engine_does_not_know(self):
+        rows = " | ".join(f"android litert-lm org/Tiny-1B short-chat file=Tiny-1B.litertlm{more}" for more in ("", " set=threads:6"))
+        a_cells = self.root / "matrices/a.cells"
+        a_cells.write_text(a_cells.read_text() + rows.split(" | ")[0] + "\n")
+        self.write([line("lm", runtime="litert-lm"), line("six", runtime="litert-lm", status="open", form="6 threads", since="-", release="-", proof="not measured", trial=rows)])
+        self.assertEqual(self.plan("six")[1], {"six": "litert-lm knows no set=threads:6 in the lists"})
 
     def test_the_command(self):
         import run_cell
@@ -529,7 +576,7 @@ class Pieces(Repository):
                 for a in (pairs[i] for i in trial["pieces"][n]["pairs"]):
                     more = dict(model=ft.model_name(a), task=a.task, day=f"2026-12-0{n + 3}", night=str(n), device="no such device", out="")
                     found += launches("present", **more) + launches("new", prefill=200.0, decode=20.0, **more)
-            with patch.object(ft, "launches_of", lambda *a: found), patch.object(ft.changed, "place_limit", lambda *a: 5.0):
+            with patch.object(ft, "launches_of", lambda *a: found):
                 return ft.judge(self.root, "cpu-b200")
         answer, reason, _, _, place = judged([0])
         self.assertEqual(answer, ft.OPEN)
@@ -558,7 +605,7 @@ class Judge(Repository):
                      pairs=[[present, f"{present} engine-build={what} beside={what}"]] if pairs == () else pairs)
         trial.update(more)
         given.write_text(json.dumps({"form_trial": trial, "launches": found}))
-        with patch.object(ft.changed, "place_limit", lambda *a: 5.0), patch.object(ft, "model_name", lambda cell: cell.model.removeprefix("org/").split("-")[0]):
+        with patch.object(ft, "model_name", lambda cell: cell.model.removeprefix("org/").split("-")[0]):
             out = ft.judge(self.root, given=str(given))      # the launches name a model as the pages do, "Tiny" for org/Tiny-1B-GGUF
         self.place = out[4]
         return out
@@ -568,16 +615,18 @@ class Judge(Repository):
         subprocess.run(["git", "apply", str(self.place / patch_file)], cwd=self.root, check=True)
         return self.read()
 
-    def two(self, first, second, **more):
-        """Two models: how many times as fast the new form is with each."""
-        return [x for model, f in (("Tiny", first), ("Mid", second)) for x in
-                launches("present", model, **more) + launches("new", model, prefill=100 * f, decode=10 * f, **more)]
+    EVERY = {"Tiny": ft.TASKS, "Mid": ft.TASKS[:2]}      # the weekly tasks of the two models on the phone's CPU (LISTS)
+
+    def two(self, first, second, tasks=None, **more):
+        """Two models: how many times as fast the new form is with each, in the short chat or in the `tasks` of each."""
+        return [x for model, f in (("Tiny", first), ("Mid", second)) for task in (tasks or {}).get(model, ["short-chat"]) for x in
+                launches("present", model, task, **more) + launches("new", model, task, prefill=100 * f, decode=10 * f, **more)]
 
     def test_the_mac_and_phone_use_the_same_margin_and_table(self):
         import forms
         self.assertFalse(forms.forms.faster(fastest_forms.saved_seconds_pct(100, 95)))
         self.assertTrue(forms.forms.faster(fastest_forms.saved_seconds_pct(100, 94)))
-        row = ft.Judged("Tiny", "short-chat", 10, {"sign": 1}, {"prefill_tps": 1.04, "decode_tps": 1.12}, (3, 3))
+        row = ft.Judged("Tiny", "short-chat", 10, ft.NOT_SLOWER, {"prefill_tps": 1.04, "decode_tps": 1.12}, (3, 3))
         self.assertEqual(ft.times_text([row]), forms.forms.gains(row.model, row.task, row.times))
         self.assertEqual(ft.times_text([row]), "Tiny @ short-chat: prefill_tps 1.04 decode_tps 1.12")
 
@@ -593,7 +642,8 @@ class Judge(Repository):
         self.assertEqual(new.get("tried_release", TRIED), TRIED)      # a table may have no such column
         records = (self.root / new["source"] / "launches.tsv").read_text().splitlines()      # the launches come with the patch
         self.assertEqual(records[0], "# a trial; no row of the page")
-        self.assertEqual([len(records), records[3].split("\t")[:3], records[4].split("\t")[:3]], [16, ["side", "model", "task"], ["present", "Tiny", "short-chat"]])
+        self.assertEqual(records[3:5], ["# Tiny, short-chat: not slower; 33.3 % shorter; counted launches 3 and 3", "# Mid, short-chat: not slower; 20.0 % shorter; counted launches 3 and 3"])
+        self.assertEqual([len(records), records[5].split("\t")[:3], records[6].split("\t")[:3]], [18, ["side", "model", "task"], ["present", "Tiny", "short-chat"]])
         self.assertTrue(any("move the pin" in text for text in left))      # the rows of the lists name no build
         fastest_forms.load(str(self.table))
 
@@ -617,9 +667,10 @@ class Judge(Repository):
     def test_one_model_decides_no_release(self):
         one = launches("present") + launches("new", prefill=200.0, decode=20.0)
         answer, reason, *_ = self.judge(one, pairs=None, runtime="llama.cpp")
-        self.assertEqual((answer, reason), (ft.OPEN, f"only Tiny was measured, and {ft.TWO}"))
-        self.assertEqual(list(self.place.iterdir()), [])
-        self.assertEqual(self.judge(one)[0], ft.OPEN)      # also where the trial has a list of its own
+        self.assertEqual(answer, ft.NOT_FASTER)
+        self.assertIn("for 2 models", reason)
+        self.assertEqual(self.judge(one)[0], ft.NOT_FASTER)      # also where the trial has a list of its own
+        self.assertEqual(self.judge(self.two(2.0, 1.01))[0], ft.NOT_FASTER)
 
     def test_a_task_of_the_trial_without_a_record(self):
         """Both models have one task; the other task was planned and left nothing."""
@@ -630,11 +681,11 @@ class Judge(Repository):
 
     def test_one_file_is_decided_with_its_one_model(self):
         present = "android llama.cpp org/Tiny-1B-GGUF short-chat file=Tiny-1B-Q4_K_M.gguf"
-        one = launches("present") + launches("new", prefill=200.0, decode=20.0)
+        one = [x for task in ft.TASKS for x in launches("present", task=task) + launches("new", task=task, prefill=200.0, decode=20.0)]
         self.assertEqual(self.judge(one, kind="file", what="Tiny-1B-Q4_0.gguf", pairs=[[present, present.replace("Q4_K_M", "Q4_0")]])[0], ft.FASTER)
         self.assertIn("file Tiny-1B-Q4_0.gguf", self.apply()["cpu"]["form"])
 
-    def test_a_model_that_may_be_slower_keeps_the_answer_open(self):
+    def test_a_model_that_stays_open_keeps_the_present_form(self):
         """Two nights, one model twice as fast; the other one is a fifth slower in the middle on both, and the ranges touch."""
         found = []
         for day in ("2026-12-03", "2026-12-05"):
@@ -643,9 +694,9 @@ class Judge(Repository):
                 x.update(prefill_tps=100.0 * f, decode_tps=10.0 * f)
             found += launches("present", "Tiny", day=day) + launches("new", "Tiny", day=day, prefill=200.0, decode=20.0) + launches("present", "Mid", day=day) + slow
         answer, reason, *_ = self.judge(found)
-        self.assertEqual(answer, ft.OPEN)
-        self.assertRegex(reason, r"may be longer with Mid in short-chat \(\d+ % longer\): the ranges touch")
-        self.assertEqual(list(self.place.iterdir()), [])
+        self.assertEqual(answer, ft.NOT_FASTER)
+        self.assertIn("still open after at least 6 starts a side with Mid in short-chat", reason)
+        self.assertIn(reason, self.apply()["cpu"]["found"])
 
     def test_the_two_columns_of_a_newer_table(self):
         """`against`: the phone and the release that the sizes were measured against. `name`: the form in a few words."""
@@ -658,7 +709,7 @@ class Judge(Repository):
                 self.judge(self.two(1.5, 1.25))
                 new = self.apply()["cpu"]
                 self.assertEqual((new["against"], new["name"]), ("Phone: b100", "the general file, b200"))
-                self.judge(self.two(1.0, 1.0), "own", "forms", "an own build", None, runtime="llama.cpp", name="own")
+                self.judge(self.two(1.0, 1.0, self.EVERY), "own", "forms", "an own build", None, runtime="llama.cpp", name="own")
                 new = self.apply()["own"]
                 self.assertEqual((new["status"], new["against"], new["name"], new["times"]), ("not taken", "-", "-", "-"))
 
@@ -674,6 +725,11 @@ class Judge(Repository):
         self.assertEqual(answer, ft.NOT_FASTER)
         self.assertLess(rows[0].shorter, 1)
 
+    def test_the_whole_task_has_the_reply_that_the_task_asks_for(self):
+        x = dict(prompt_tokens=100, prefill_tps=100.0, decode_tps=64.0)
+        for task, seconds in (("short-chat", 3), ("long-context-1024-gen256", 5), ("native-benchmark-1024x128", 3)):
+            self.assertAlmostEqual(ft.whole(dict(x, task=task)), seconds, msg=task)
+
     def test_a_reply_of_another_length_is_no_gain(self):
         a, b = launches("present"), launches("new")
         for x in b:
@@ -688,25 +744,85 @@ class Judge(Repository):
         self.assertIn("Tiny, short-chat: 2 and 3", reason)
         self.assertEqual(list(self.place.iterdir()), [])
 
-    def test_one_night_that_does_not_decide(self):
-        """The runs of the two sides overlap: another night, and after that the change is not shown."""
+    def test_open_needs_three_more_starts_only_once(self):
         def night(day):
-            found = []
-            for model in ("Tiny", "Mid"):
-                new = launches("new", model, day=day, prefill=108.0, decode=10.8)
-                new[0].update(prefill_tps=100.0, decode_tps=10.0)
-                found += launches("present", model, day=day) + new
-            return found
-        answer, reason, *_ = self.judge(night("2026-12-03"))
-        self.assertEqual(answer, ft.OPEN)
-        self.assertIn("another night", reason)
-        self.assertEqual(self.judge(night("2026-12-03") + night("2026-12-05"))[0], ft.NOT_FASTER)
+            new = launches("new", day=day)
+            for x, f in zip(new, (1.01, .94, .92)):
+                x.update(prefill_tps=100 * f, decode_tps=10 * f)
+            return launches("present", day=day) + new
+
+        first = night("2026-12-03")
+        answer, reason, rows, *_ = self.judge(first)
+        self.assertEqual((answer, rows[0].verdict, rows[0].counted), (ft.OPEN, ft.OVERLAP, (3, 3)))
+        self.assertIn("once more with 3 more starts a side", reason)
+        # Another session on the same day also counts.
+        second = [dict(x, night="repeat") for x in first]
+        answer, reason, rows, *_ = self.judge(first + second)
+        self.assertEqual((answer, rows[0].verdict, rows[0].counted), (ft.NOT_FASTER, ft.OVERLAP, (6, 6)))
+        self.assertIn("The present form stays", reason)
+
+    def test_one_start_with_four_passes(self):
+        def side(name, seconds):
+            found = launches(name, n=4)       # the passes of a phone's launch share the time of its start
+            return [dict(x, start=found[0]["start"], cold=i == 0, out="first pass" if i == 0 else "", prefill_tps=100 / seconds[i],
+                         decode_tps=1e9) for i, x in enumerate(found)]
+
+        answer, _, rows, *_ = self.judge(side("present", [10, 4, 1, 2]) + side("new", [10, 1, 1, 1]))
+        self.assertEqual((answer, rows[0].counted), (ft.OPEN, (1, 1)))
+        launches_by_night = [dict(x, night=str(n)) for n in range(3)
+                             for x in side("present", [10, 4, 1, 2]) + side("new", [10, 1, 1, 1])]
+        _, _, rows, *_ = self.judge(launches_by_night)
+        self.assertEqual(rows[0].counted, (3, 3))
+        self.assertAlmostEqual(rows[0].shorter, 50, places=4)
+
+    def test_what_makes_one_start(self):
+        """A phone's fixed-length record holds only the warm pass; its text record holds both passes at one time; the passes of an app and of a
+        Linux computer differ in time."""
+        def passes(platform, *marks):
+            return [len(s) for s in ft.start_passes([dict(night="one", start=start, cold=cold) for start, cold in marks], platform)]
+
+        self.assertEqual(passes("android", ("10:00", False), ("10:05", False), ("10:10", False)), [1, 1, 1])
+        self.assertEqual(passes("android", ("10:00", True), ("10:00", False), ("10:05", False), ("10:05", True)), [2, 2])
+        for platform in ("mac", "iphone", "linux"):
+            self.assertEqual(passes(platform, ("10:00", True), ("10:01", False), ("10:02", False), ("10:05", True), ("10:06", False)), [3, 2], platform)
+
+    def test_not_slower_margins_and_touching_ranges(self):
+        for old, new in ((1.0, 1.02), (.1, .105)):
+            with self.subTest(old=old):
+                self.assertEqual(ft.speed_verdict([old] * 3, [new] * 3), ft.NOT_SLOWER)
+                self.assertEqual(ft.speed_verdict([old] * 3, [new + .00001] * 3), ft.SLOWER)
+        self.assertEqual(ft.speed_verdict([1, 1, 1.1], [1.1, 1.2, 1.2]), ft.OVERLAP)
+
+    def test_the_tasks_that_the_rule_asks_for(self):
+        """A setting that ran in the short chat alone has no answer yet, however fast it was there; a release and a slower form have one."""
+        (self.root / "matrices/dashboard-longinput-v1-android-phone-8k-tiny-1b.cells").write_text("".join(
+            f"android llama.cpp org/Tiny-1B-GGUF {task} file=Tiny-1B-Q4_K_M.gguf context-tokens=8192\n" for task in ("native-benchmark-7168x256", "long-context-8192-gen256")))
+        setting = dict(row="cpu-threads", kind="forms", what="6 threads", pairs=None, runtime="llama.cpp")
+        answer, reason, *_ = self.judge(self.two(1.5, 1.5), **setting)
+        self.assertEqual((answer, reason), (ft.OPEN, "not measured yet: Tiny in long-context-1024-gen256, Tiny in native-benchmark-1024x256, "
+                                            "Tiny in long-context-8192-gen256, Mid in long-context-1024-gen256"))
+        self.assertEqual(list(self.place.iterdir()), [])
+        self.assertEqual(self.judge(self.two(1.5, 0.5), **setting)[0], ft.SLOWER)
+        every = dict(self.EVERY, Tiny=(*ft.TASKS, "long-context-8192-gen256"))
+        self.assertEqual(self.judge(self.two(1.5, 1.5, every), **setting)[0], ft.FASTER)
+        self.assertEqual(self.judge(self.two(1.5, 1.5))[0], ft.FASTER)      # a release
+        repos = {"Tiny": "org/Tiny-1B-GGUF", "Mid": "org/Mid-2B-GGUF"}      # another program names the repositories
+        with patch.object(ft.render_dashboard, "model_row", lambda name: name.removeprefix("org/").split("-")[0]):
+            answer, reason, *_ = self.judge([dict(x, model=repos[x["model"]]) for x in self.two(1.5, 1.5)], **setting)
+        self.assertEqual((answer, reason.count(" in ")), (ft.OPEN, 4))
+        answer, reason, *_ = self.judge(self.two(1.5, 1.5), "cpu-snapdragon", "forms", "the Snapdragon file of b100", None, display="Another phone", runtime="llama.cpp")
+        self.assertEqual(answer, ft.FASTER)
+        self.assertIn("No schedule names Another phone, so nobody looked whether a weekly task is missing", reason)
+        elsewhere = [dict(x, model="Nobody") if x["model"] == "Mid" else x for x in self.two(1.5, 1.5, every)]
+        answer, reason, *_ = self.judge(elsewhere, "cpu-snapdragon", "forms", "the Snapdragon file of b100", None, runtime="llama.cpp")
+        self.assertEqual(answer, ft.FASTER)
+        self.assertIn("No weekly list of this place has Nobody, so nobody looked whether a task is missing", reason)
 
     def test_an_open_row_that_is_taken(self):
         """The `fastest` row of the place gets the form, the open one goes, and the lists get the build."""
         present = "android llama.cpp org/Tiny-1B-GGUF short-chat file=Tiny-1B-Q4_K_M.gguf"
         build = "engine-build=b100-snapdragon beside=b100-snapdragon"
-        found = self.judge(self.two(1.5, 1.5), "cpu-snapdragon", "forms", "the Snapdragon file of b100", [[present, f"{present} {build}"]])
+        found = self.judge(self.two(1.5, 1.5, self.EVERY), "cpu-snapdragon", "forms", "the Snapdragon file of b100", [[present, f"{present} {build}"]])
         self.assertEqual((found[0], found[3]), (ft.FASTER, []))
         rows = self.apply()
         self.assertNotIn("cpu-snapdragon", rows)
@@ -719,7 +835,7 @@ class Judge(Repository):
 
     def test_an_open_row_that_is_not_taken(self):
         present = "android llama.cpp org/Tiny-1B-GGUF short-chat file=Tiny-1B-Q4_K_M.gguf"
-        self.judge(self.two(1.0, 1.0), "cpu-snapdragon", "forms", "x", [[present, f"{present} engine-build=b100-snapdragon beside=b100-snapdragon"]])
+        self.judge(self.two(1.0, 1.0, self.EVERY), "cpu-snapdragon", "forms", "x", [[present, f"{present} engine-build=b100-snapdragon beside=b100-snapdragon"]])
         rows = self.apply()
         self.assertEqual((rows["cpu-snapdragon"]["status"], rows["cpu-snapdragon"]["joins"], rows["cpu"]["form"]), ("not taken", "-", "the general file of b100"))
         self.assertFalse((self.place / "lists.patch").exists())

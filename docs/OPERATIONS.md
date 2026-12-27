@@ -575,6 +575,9 @@ After `./bench setup`, run `./bench forms --plan` to see the downloads, time and
 any missing packages. The plan lists more models you can choose with `--models NAME`.
 Close other programs and run `./bench forms --publish`.
 It checks the files, keeps 25 GB free and runs each group forwards and backwards.
+That is two starts of each form, a first choice for a new Mac. A form that later
+replaces a line needs the three starts of rule 16.8 in
+[the fairness rules](../methodology/fairness-rules.md).
 Repeat the command after a stop. For an existing set of runs, use
 `./bench forms --read FOLDER --publish`. Review any hand-written lines beside
 the measurements before adding `--replace`. Without `--publish` the choices

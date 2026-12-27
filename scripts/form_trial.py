@@ -11,10 +11,11 @@
   ./bench form-trial judge --given FILE        the same for launches that another program made
   ./bench form-trial list                      the trials that have no answer yet
 
-A trial is a list of rows: two models in two tasks, each once in the present form and once in the new one, three counted launches
+A trial is a list of rows: two models, each task once in the present form and once in the new one, three counted launches
 of each (A B, B A, A B). A model file belongs to one model, so its trial has that model alone. The new form can be another
 release, another build of the same release, another file of the model, or on an attached Android phone another setting of the engine
-(set= in a list). `plan` measures nothing. It says how long the trial takes and what it costs, and names every row that gets none, with
+(set= in a list). A release is tried in two tasks. The other forms are tried in every weekly task that the model has at the place,
+and in its longest prompt of the long-context report (methodology/fairness-rules.md 16.8). `plan` measures nothing. It says how long the trial takes and what it costs, and names every row that gets none, with
 the reason.
 A trial that by this estimate would hold an attached phone for more than 90 minutes is cut into pieces of at most that, which can run on
 different days. The estimate counts the anchor rows that every sitting on a phone runs first, and no wait for the phone. The two
@@ -24,12 +25,15 @@ forms of a model and task stay in one piece, in turns, also where the anchor row
 A release of llama.cpp that is not in android/engine-pins.json yet is fetched and entered there first. That needs a checkout of
 its own: on the branch main, `run` refuses.
 
-`judge` counts the time of the whole task, the prompt and a reply of the task's length. scripts/changed.py says for each model and
-task whether the new form is faster or slower there. The new form is taken when the middle one of the gains is above 5 percent
-and no model is slower. A model whose middle is more than 5 percent worse keeps the answer open, also where the ranges of the two
-forms touch. A release, a build or a setting is decided with two models. Where one night cannot decide, the same trial runs once more
-on another night. The answer is written
-as table.patch and lists.patch in the trial's folder. table.patch also brings the launches, as results/trials/<day>-<trial>/launches.tsv.
+`judge` counts one whole-task time per launch, the middle of its counted passes. With three launches a side, each model and task
+is not slower (at most 2 percent or 5 ms longer), slower (longer than that, and every new launch takes longer than every present
+launch), or open. With fewer launches there is no answer. The launches of --given have to be in turns: the judge does not look.
+One slower answer keeps the present form. An open answer calls for three more launches a side once, counting all launches together.
+If it is still open, the present form stays. When every answer is not slower, the new form is taken if the whole task is more than
+5 percent shorter in at least one task for each of two models (one for a model file). It is not taken while a weekly task or a
+longest prompt that rule 16.8 asks for is missing: the judge names the task, unless a slower answer has decided already. The right
+answers of the new form are not looked at here.
+The answer is written as table.patch in the trial's folder, and as lists.patch where the lists change. table.patch also brings the launches, as results/trials/<day>-<trial>/launches.tsv.
 A trial with a piece that has not run gets no answer. Nothing is applied, and no pin moves.
 
 A trial's folder lies in logs/form-trials/, or where BENCH_FORM_TRIALS says.
@@ -54,11 +58,11 @@ import tempfile
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "android" / "ddp"), str(ROOT / "android" / "bench")]
-import changed  # noqa: E402
 import fastest_forms  # noqa: E402
 import model_files  # noqa: E402
 import render_dashboard  # noqa: E402
 import render_leaderboard  # noqa: E402
+import stored_reply  # noqa: E402
 import turns  # noqa: E402
 import validate_cells  # noqa: E402
 import version_trigger  # noqa: E402
@@ -71,6 +75,7 @@ REST, LAB_REST = 120, 30      # seconds between two launches
 PRESENT, NEW = "present", "new"
 TWO = "a release, a build or a setting is decided with two models"
 FASTER, NOT_FASTER, SLOWER, OPEN = "faster", "not faster", "slower", "not decided"
+NOT_SLOWER, OVERLAP, FEW = "not slower", "open", "too few starts"
 FORMATS = {"litert-lm": ".litertlm", "llama.cpp": ".gguf", "executorch": ".pte"}
 PLATFORM_OF = {"iphone": "ios"}      # schedule.json's word -> the lists'
 
@@ -109,7 +114,7 @@ def arm(cell):
 
 def model_name(cell):
     """The model as the tables name it: two files of one model have one name."""
-    return render_dashboard.model_row(cell.model)
+    return render_leaderboard.form_model(cell.model, cell.opts.get("file", ""))
 
 
 def at_place(cell, line):
@@ -172,6 +177,60 @@ def four(cells, sizes):
     return [cell for rows in best for cell in rows]
 
 
+def longest(root, device, line):
+    """The row with the longest prompt that each model of the place has in the lists of the long-context report on this device: weekly ones, and
+    the monthly ones of scripts/long_inputs.py."""
+    kind = "mac" if line["platform"] == "mac" else f"{line['platform']}-{device}"
+    monthly = sorted(f"matrices/{f.name}" for f in (root / "matrices").glob(f"dashboard-longinput-v1-{kind}-*.cells"))
+    best = {}
+    for _, cell in [*weekly(root, device, line), *(weekly(root, device, line, monthly) if monthly else ())]:
+        tokens = int((re.match(render_leaderboard.LONG_INPUT_TASK_PATTERN, cell.task) or (0, 0))[1])
+        if tokens >= render_leaderboard.LONG_CONTEXT_TOKENS and tokens > best.get(model_name(cell), (0, None))[0]:
+            best[model_name(cell)] = tokens, with_opts(cell, **{"exclude-on": None})
+    return [cell for _, cell in best.values()]
+
+
+def every_task(picked, cells, long=()):
+    """Rule 16.8: the rows of the picked models in every weekly task that they have in `cells`, and in the longest prompt."""
+    rows = {}
+    for cell in [*picked, *(c for c in cells if c.task in TASKS), *long]:
+        rows.setdefault((model_name(cell), cell.task), cell)
+    return [cell for name in dict.fromkeys(map(model_name, picked)) for (mine, _), cell in rows.items() if mine == name]
+
+
+ASIDE = {"cooldown", "runs", "battery-max", "context-tokens", "exclude-on", "turns", validate_cells.CONTEXT_WAS}      # options that make no other form
+
+
+def changes(old, new):
+    """{option: (its value in the present form, in the new one)}, and "model" where the new file lies in another repository."""
+    out = {k: (old.opts.get(k), new.opts.get(k)) for k in sorted((old.opts.keys() | new.opts.keys()) - ASIDE) if old.opts.get(k) != new.opts.get(k)}
+    return {**out, "model": (old.model, new.model)} if old.model != new.model else out
+
+
+def is_new(cell, change):
+    """Does this row run the new form already?"""
+    return all((cell.model if k == "model" else cell.opts.get(k)) == new for k, (_, new) in change.items() if k != "beside")
+
+
+def two_forms(cell, change):
+    """A row of the lists in the present form and in the new one. A file is compared with the present file at every length, whatever file the
+    row runs. For a build or a setting the row as it stands is the present form, unless it runs the new one already."""
+    old, new = (with_opts(cell, **{k: v[side] for k, v in change.items() if k != "model"}) for side in (0, 1))
+    if "model" in change:
+        old, new = old._replace(model=change["model"][0]), new._replace(model=change["model"][1])
+    return (old if {"file", "model"} & set(change) or is_new(cell, change) else cell), new
+
+
+def knows(cell, change):
+    """Does the engine know the new setting in this task?"""
+    if change.get("set", (None, None))[1]:
+        try:
+            validate_cells.settings_of(cell.platform, runtime=cell.runtime, task=cell.task, text=change["set"][1])
+        except ValueError:
+            return False
+    return True
+
+
 # ---------------------------------------------------------------- the new form of a row
 
 def label(registry, runtime, what):
@@ -202,7 +261,7 @@ def new_release(cell, tag, root):
                   cell.platform, f"the {cell.platform} runner takes no second release of {cell.runtime}"))
 
 
-def file_pairs(line, repo, file, cells, sizes):
+def file_pairs(line, repo, file, cells, sizes, long=()):
     """[(present, new)] for another file of a model."""
     if not file.endswith(FORMATS.get(line["runtime"], "\0")):
         raise No(f"{file} is no file that {line['runtime']} opens")
@@ -218,10 +277,12 @@ def file_pairs(line, repo, file, cells, sizes):
         raise No(f"a {line['platform']} row names no file: the new one needs an entry in the runner's catalog first")
     mine = [c for c in mine if c.opts["file"] != file]
     name = model_name(mine[0])
-    return [(c, with_opts(c, file=file, revision=None)) for c in four([c for c in mine if model_name(c) == name and c.opts["file"] == mine[0].opts["file"]], sizes)]
+    mine = [c for c in mine if model_name(c) == name and c.opts["file"] == mine[0].opts["file"]]
+    change = {"model": (repo, repo), "file": (mine[0].opts["file"], file), "revision": (mine[0].opts.get("revision"), None)}
+    return [two_forms(c, change) for c in every_task(four(mine, sizes), mine, long)]
 
 
-def trial_pairs(line, root, cells, sizes):
+def trial_pairs(line, root, cells, sizes, long=()):
     """[(present, new)] for the two forms that a line names in its column `trial`."""
     own = [cell_of(text) for text in fastest_forms.cells_of(line["trial"])]
     if not own:
@@ -249,22 +310,30 @@ def trial_pairs(line, root, cells, sizes):
             change["beside"] = change["engine-build"].removesuffix("-pregpu") if line["runtime"] == "litert-lm" else change["engine-build"]
         if "set" in differ and "engine-build" not in differ:
             change = {"set": change["set"]}
-        rows = four([c for c in cells if any(c.opts.get(k) != v for k, v in change.items() if k != "beside")], sizes) or [a for a, _ in pairs]
-        return [(c, with_opts(c, **change)) for c in rows]
-    return [(with_opts(a, runs=None), with_opts(b, runs=None)) for a, b in pairs]
+        change = {k: (pairs[0][0].opts.get(k), v) for k, v in change.items()}
+        cells, long, own = ([c for c in rows if knows(c, change)] for rows in (cells, long, [a for a, _ in pairs]))
+        picked = four([c for c in cells if not is_new(c, change)], sizes) or own
+        if not picked:
+            raise No(f"{line['runtime']} knows no set={change['set'][1]} in the lists")
+        return [two_forms(c, change) for c in every_task(picked, cells, long)]
+    out = {(model_name(a), a.task): (with_opts(a, runs=None), with_opts(b, runs=None)) for a, b in pairs}
+    for a, b in list(out.values()):
+        for c in every_task([a], cells, long):
+            out.setdefault((model_name(c), c.task), two_forms(c, changes(a, b)))
+    return list(out.values())
 
 
 def pairs_of(line, due, root, device):
     sizes, cells = file_sizes(root), [with_opts(c, **{"exclude-on": None}) for _, c in weekly(root, device, line)]
     if due is None:
-        return trial_pairs(line, root, cells, sizes)
+        return trial_pairs(line, root, cells, sizes, longest(root, device, line))
     if due.kind == "release":      # a runtime without weekly rows may have a list that is run by hand
         rows = four(cells or [c for _, c in weekly(root, device, line, sorted(f"matrices/{f.name}" for f in (root / "matrices").glob("*.cells")))], sizes)
         if not rows:
             raise No(f"no list has a row of its place that runs on {device}")
         return [(c, with_opts(c, **new_release(c, due.what, root))) for c in rows]
     if due.kind == "file":
-        return file_pairs(line, due.place.removeprefix("hub:").partition("@")[0], due.what, cells, sizes)
+        return file_pairs(line, due.place.removeprefix("hub:").partition("@")[0], due.what, cells, sizes, longest(root, device, line))
     raise No(f"a person first: {due.next}")
 
 
@@ -628,60 +697,91 @@ def launches_of(root, trial, folders):
 
 
 def whole(x):
-    """The seconds of the whole task: the prompt, and a reply of the length that the task asks for, whatever this one had."""
-    return x["prompt_tokens"] / x["prefill_tps"] + turns.token_counts(x["task"])[1] / x["decode_tps"]
+    """The seconds of the whole task: the prompt, and a reply of the length that the task asks for (prompts/text/budgets.tsv), whatever this one had."""
+    reply = stored_reply.task_budgets().get(x["task"]) or turns.token_counts(x["task"])[1]
+    return x["prompt_tokens"] / x["prefill_tps"] + reply / x["decode_tps"]
 
 
-def side_of(xs):
-    rates = [1 / whole(x) for x in xs]
-    return dict(median=1 / statistics.median(1 / r for r in rates), low=min(rates), high=max(rates), n=len(rates)) if rates else None
+def start_passes(entries, platform):
+    """The passes of each start, including excluded passes that mark its beginning. On an iPhone, a Mac and a Linux computer every pass
+    has a time of its own, and a start begins with its cold pass. On an Android phone and a Windows computer the passes of a start
+    share their time, and some records hold only the warm pass: there another time is another start."""
+    by_cold = platform in ("ios", "iphone", "mac", "linux")
+    nights = collections.defaultdict(list)
+    for x in entries:
+        nights[x["night"]].append(x)
+    for night in nights.values():
+        passes = []
+        for x in sorted(night, key=lambda x: (x["start"], not x.get("cold"))):
+            if passes and ("cold" not in x or (x["cold"] if by_cold else x["start"] != passes[-1]["start"])):
+                yield passes
+                passes = []
+            passes.append(x)
+            if "cold" not in x:      # supplied without pass information: a start by itself
+                yield passes
+                passes = []
+        if passes:
+            yield passes
+
+
+def speed_verdict(old, new):
+    """Rule 16.8's answer from the whole-task seconds of each start."""
+    if min(len(old), len(new)) < RUNS:
+        return FEW
+    middle = statistics.median(old)
+    if statistics.median(new) <= middle + max(middle * .02, .005):
+        return NOT_SLOWER
+    return SLOWER if min(new) > max(old) else OVERLAP
 
 
 Judged = collections.namedtuple("Judged", "model task shorter verdict times counted")
 
 
 def judge_rows(launches, platform, runtime):
-    """One Judged for each model and task. A launch names its device as the summary does: scripts/changed.py knows the devices by that name.
-    shorter: percent of the whole task's time that the new form saves (below 0: it takes longer);
-    times: {speed: how many times faster}; counted: the counted launches of the two sides."""
+    """One Judged per model and task: percent of time saved, verdict, rate factors, and start counts."""
+    groups = collections.defaultdict(list)
+    for x in launches:
+        groups[x["model"], x["task"]].append(x)
     out = []
-    for model, task in dict.fromkeys((x["model"], x["task"]) for x in launches):
-        mine = [x for x in launches if (x["model"], x["task"]) == (model, task)]
-        good = [x for x in mine if not x["out"] and x["prefill_tps"] and x["decode_tps"] and x["prompt_tokens"]]
-        nights = []
-        for night in dict.fromkeys(x["night"] for x in good):
-            here = [x for x in good if x["night"] == night]
-            nights.append((min(x["start"] for x in here), *(side_of([x for x in here if x["side"] == s]) for s in (PRESENT, NEW))))
-        found = changed.whole_task(nights, mine[0]["device"], changed.processor(platform, runtime), changed.runtime(runtime), task)
-        saved = [fastest_forms.saved_seconds_pct(1 / old["median"], 1 / new["median"]) for _, old, new in nights if changed.tells(old, new)]
+    for (model, task), mine in groups.items():
+        sides = []
+        for side in (PRESENT, NEW):
+            starts = [[x for x in passes if not x["out"] and x["prefill_tps"] and x["decode_tps"] and x["prompt_tokens"]]
+                      for passes in start_passes((x for x in mine if x["side"] == side), platform)]
+            sides.append([passes for passes in starts if passes])
+        old, new = [[statistics.median(map(whole, passes)) for passes in starts] for starts in sides]
+        verdict = speed_verdict(old, new)
+        saved = fastest_forms.saved_seconds_pct(statistics.median(old), statistics.median(new)) if verdict != FEW else None
         times = {}
-        for metric in ("prefill_tps", "decode_tps"):
-            a, b = ([x[metric] for x in good if x["side"] == s] for s in (PRESENT, NEW))
-            if a and b:
-                times[metric] = statistics.median(b) / statistics.median(a)
-        out.append(Judged(model, task, statistics.median(saved) if saved else None, found, times,
-                          tuple(sum(x["side"] == s for x in good) for s in (PRESENT, NEW))))
+        if old and new:
+            for metric in ("prefill_tps", "decode_tps"):
+                a, b = [statistics.median(statistics.median(x[metric] for x in passes) for passes in starts) for starts in sides]
+                times[metric] = b / a
+        out.append(Judged(model, task, saved, verdict, times, (len(old), len(new))))
     return out
 
 
-def decide(rows):
-    """(the answer, the reason in words) by the rule for a new form: the middle gain above LEAST percent of the whole task, and no model slower."""
-    if not rows or any(r.verdict["few"] for r in rows):
-        few = [f"{r.model}, {r.task}: {r.counted[0]} and {r.counted[1]}" for r in rows if r.verdict["few"]]
-        return OPEN, f"fewer than {changed.MIN_RUNS} counted launches a side ({'; '.join(few) or 'no record at all'})"
-    middle = statistics.median(r.shorter for r in rows)
-    lost = [r for r in rows if r.verdict["sign"] < 0]
+def decide(rows, models_needed=MODELS, missing=()):
+    """The trial's answer and reason, after judging each model and task."""
+    lost = [f"{r.model} in {r.task}" for r in rows if r.verdict == SLOWER]
     if lost:
-        return SLOWER, f"the whole task takes longer with {', '.join(f'{r.model} in {r.task}' for r in lost)}"
-    unsure = [r for r in rows if abs(r.shorter) > LEAST and not r.verdict["sign"]]
-    if unsure and min(r.verdict["nights"] for r in rows) < 2:
-        return OPEN, f"one night does not decide {', '.join(f'{r.model} in {r.task}' for r in unsure)}: the same trial once more, on another night"
-    if fastest_forms.faster(middle) and any(r.verdict["sign"] > 0 for r in rows):
-        worse = [f"{r.model} in {r.task} ({-r.shorter:.0f} % longer)" for r in rows if r.shorter < -LEAST]
-        if worse:
-            return OPEN, f"the whole task is {middle:.0f} % shorter in the middle of {len(rows)}, but may be longer with {', '.join(worse)}: the ranges touch"
-        return FASTER, f"the whole task is {middle:.0f} % shorter in the middle of {len(rows)}, and with no model more than {LEAST:.0f} % longer"
-    return NOT_FASTER, f"the whole task is not more than {LEAST:.0f} % shorter in the middle of {len(rows)}"
+        return SLOWER, f"the whole task takes longer with {', '.join(lost)}"
+    still_open = [f"{r.model} in {r.task}" for r in rows if r.verdict == OVERLAP and min(r.counted) >= 2 * RUNS]
+    if still_open:
+        return NOT_FASTER, f"still open after at least {2 * RUNS} starts a side with {', '.join(still_open)}. The present form stays"
+    if missing:
+        return OPEN, f"not measured yet: {', '.join(missing)}"
+    if not rows or any(r.verdict == FEW for r in rows):
+        few = [f"{r.model}, {r.task}: {r.counted[0]} and {r.counted[1]}" for r in rows if r.verdict == FEW]
+        return OPEN, f"fewer than {RUNS} counted launches a side ({'; '.join(few) or 'no record at all'})"
+    unsure = [f"{r.model} in {r.task}" for r in rows if r.verdict == OVERLAP]
+    if unsure:
+        return OPEN, f"open with {', '.join(unsure)}. Run the same trial once more with {RUNS} more starts a side"
+    faster = {r.model for r in rows if fastest_forms.faster(r.shorter)}
+    needed = f"{models_needed} {'models' if models_needed != 1 else 'model'}"
+    if len(faster) >= models_needed:
+        return FASTER, f"the whole task is more than {LEAST:g} % shorter for {len(faster)} {'models' if len(faster) != 1 else 'model'}, and every comparison is not slower"
+    return NOT_FASTER, f"the whole task is not more than {LEAST:g} % shorter for {needed}"
 
 
 def for_every_model(trial):
@@ -691,7 +791,7 @@ def for_every_model(trial):
 
 
 def times_text(rows):
-    return "; ".join(filter(None, (fastest_forms.gains(r.model, r.task, r.times) for r in rows if r.verdict["sign"] > 0))) or "-"
+    return "; ".join(filter(None, (fastest_forms.gains(r.model, r.task, r.times) for r in rows if r.shorter is not None and fastest_forms.faster(r.shorter)))) or "-"
 
 
 def new_line(raw, first, trial, answer, reason, rows, sources, day):
@@ -718,7 +818,7 @@ def new_line(raw, first, trial, answer, reason, rows, sources, day):
         return {first["id"]: {**first, **told, **tried, "trial": raw["trial"], "form": raw["form"], "shows": raw["shows"], "joins": "replaces", "since": "not yet",
                               **called(raw.get("name", "-"))}, raw["id"]: None}
     if answer != FASTER:
-        return {raw["id"]: {**raw, "checked_on": day, **tried, "found": f"{raw['found'].rstrip('. ')}. {trial['what']}: {answer}, {counted}"}}
+        return {raw["id"]: {**raw, "checked_on": day, **tried, "found": f"{raw['found'].rstrip('. ')}. {trial['what']}: {answer}, {counted}. {reason}"}}
     old = trial.get("old") or raw["release"].partition("=")[0]
     return {raw["id"]: {**raw, **base, **tried, **against, "times": times_text(rows), "since": "not yet", "found": f"{trial['what']}: {reason}; {counted}",
                         **({"release": trial.get("release") or trial["what"], "form": raw["form"].replace(old, trial["what"]),
@@ -752,12 +852,16 @@ def diff(path, old, new):
                                            "/dev/null" if old is None else f"a/{path}", f"b/{path}")))
 
 
-def launches_text(trial, launches):
-    columns = ("side", "model", "task", "start", "prompt_tokens", "prefill_tps", "decode_tps", "out")
+def launches_text(trial, launches, rows=()):
+    columns = ("side", "model", "task", "start", "prompt_tokens", "prefill_tps", "decode_tps", "out", "night", "cold")
     head = ["# a trial; no row of the page",
             f"# {trial['row']}: {trial['what']} ({NEW}) and the form of the row before ({PRESENT}), on the {trial['display']}, in turns.",
-            "# prefill_tps, decode_tps: tokens a second of the prompt and of the reply. out: why a launch does not count, - when it does."]
-    return "\n".join([*head, "\t".join(columns), *("\t".join(str(x.get(c) or "-") for c in columns) for x in launches)]) + "\n"
+            "# prefill_tps, decode_tps: tokens a second of the prompt and of the reply. out: why a launch does not count, - when it does.",
+            *(f"# {verdict_text(r)}" for r in rows)]
+    nights = {night: i for i, night in enumerate(dict.fromkeys(x["night"] for x in launches if "night" in x), 1)}
+    records = [dict(x, night=nights[x["night"]]) if "night" in x else x for x in launches]
+    return "\n".join([*head, "\t".join(columns),
+                      *("\t".join(str(x[c]) if c in x and x[c] != "" else "-" for c in columns) for x in records)]) + "\n"
 
 
 def list_patch(root, line, trial):
@@ -814,13 +918,32 @@ def not_run(trial, rows):
     return [f"{model_name(a)} in {a.task}" for a in (cell_of(pair[0]) for pair in trial["pairs"]) if (model_name(a), a.task) not in seen]
 
 
+def not_tried(root, line, trial, rows):
+    """(what rule 16.8 asks of a setting, a build or a file and this trial does not hold, what could not be looked up). Asked for: every weekly
+    task that a model of the trial has at the place, and its longest prompt. A release follows 16.9, which names no tasks."""
+    device = trial.get("device") or next((key for key, dev in schedule(root).items() if dev["display"] == trial["display"]), None)
+    if trial["kind"] == "release":
+        return [], ""
+    if device not in schedule(root):
+        return [], f"No schedule names {trial['display']}, so nobody looked whether a weekly task is missing"
+    pairs = [(cell_of(a), cell_of(b)) for a, b in trial.get("pairs") or ()]
+    change = changes(*pairs[0]) if pairs else {}
+    seen = {(r.model, r.task) for r in rows} | {(model_name(a), a.task) for a, _ in pairs}
+    cells = [c for c in [*(c for _, c in weekly(root, device, line) if c.task in TASKS), *longest(root, device, line)] if knows(c, change)]
+    models = list(dict.fromkeys(r.model for r in rows))
+    alone = [m for m in models if m not in set(map(model_name, cells))]
+    return (list(dict.fromkeys(f"{m} in {c.task}" for m in models for c in cells if model_name(c) == m and (m, c.task) not in seen)),
+            f"No weekly list of this place has {', '.join(alone)}, so nobody looked whether a task is missing" if alone else "")
+
+
 def judge(root, name=None, folders=(), given=None):
     """-> (the answer, its reason, the rows, the folder of the answer)."""
     if given:
         with open(given, encoding="utf-8") as fh:
             data = json.load(fh)
         trial = data["form_trial"]
-        launches = [{"night": x["start"][:10], "device": trial["identifier"], "out": "", **x} for x in data["launches"]]
+        launches = [{"night": x["start"][:10], "device": trial["identifier"], "out": "", **x, "model": render_dashboard.model_row(x["model"])}
+                    for x in data["launches"]]      # another program may name the repository
         name = f"{max(x['start'] for x in launches)[:10]}-{trial['name']}"
     else:
         if name not in trials(root):
@@ -843,13 +966,12 @@ def judge(root, name=None, folders=(), given=None):
         raise No(f"{fastest_forms.TABLE} has no row {trial['row']}")
     cell = cell_of(trial["pairs"][0][0]) if trial.get("pairs") else None
     rows = judge_rows(launches, line["platform"], arm(cell) if cell else trial["runtime"])
-    answer, reason = decide(rows)
-    models = {r.model for r in rows}
-    if for_every_model(trial) and len(models) < 2 and answer != OPEN:
-        answer, reason = OPEN, f"only {', '.join(models)} was measured, and {TWO}"
-    missing = not_run(trial, rows) if trial.get("pairs") else []
-    if missing:
-        answer, reason = OPEN, f"not measured yet: {', '.join(missing)}"
+    asked, unknown = not_tried(root, line, trial, rows)
+    missing = [*(not_run(trial, rows) if trial.get("pairs") else []), *asked]
+    one_file = trial["kind"] == "file" or trial.get("pairs") and not for_every_model(trial)
+    answer, reason = decide(rows, 1 if one_file and len({r.model for r in rows}) == 1 else MODELS, missing)
+    if answer == FASTER and unknown:
+        reason += f". {unknown}"
     place = folder(root) / name
     place.mkdir(parents=True, exist_ok=True)
     left = []
@@ -867,7 +989,7 @@ def judge(root, name=None, folders=(), given=None):
         fastest_forms.load(str(checked))
         checked.unlink()
         # the launches come with the patch: the row's source has to be there for everybody
-        records = diff(f"{source}/launches.tsv", None, launches_text(trial, launches))
+        records = diff(f"{source}/launches.tsv", None, launches_text(trial, launches, rows))
         (place / "table.patch").write_text(records + diff(fastest_forms.TABLE, text, after), encoding="utf-8")
         if answer == FASTER and trial.get("pairs"):
             patch, left = list_patch(root, line, trial)
@@ -877,12 +999,17 @@ def judge(root, name=None, folders=(), given=None):
     return answer, reason, rows, left, place
 
 
+def verdict_text(r):
+    change = "too few counted launches" if r.shorter is None else f"{abs(r.shorter):.1f} % {'shorter' if r.shorter >= 0 else 'longer'}"
+    return f"{r.model}, {r.task}: {r.verdict}; {change}; counted launches {r.counted[0]} and {r.counted[1]}"
+
+
 def told(answer, reason, rows, left, place):
     print(f"{answer}: {reason}")
+    if answer == FASTER:
+        print("  not looked at here: the right answers of the new form, and its memory (methodology/fairness-rules.md 16.8)")
     for r in rows:
-        change = "too few counted launches" if r.shorter is None else f"{abs(r.shorter):.1f} % {'shorter' if r.shorter >= 0 else 'longer'}"
-        sign = {1: "faster", -1: "slower", 0: "not called"}[r.verdict["sign"]]
-        print(f"  {r.model}, {r.task}: {change}, {sign}; counted launches {r.counted[0]} and {r.counted[1]}")
+        print(f"  {verdict_text(r)}")
     for file in ("table.patch", "lists.patch"):
         if (place / file).is_file():
             print(f"  git apply {place / file}")

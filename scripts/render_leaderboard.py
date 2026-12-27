@@ -3874,11 +3874,16 @@ def question_cell(plat, task, arm, a):
             "reply_past_limit": bool(a["gen_tokens_most"]) and a["gen_tokens_most"] > _budgets().get(task, math.inf)}
 
 
+def form_model(model_id, file):
+    """The model by its id, and where that names a collection of files (mlboydaisuke/edge-llm-bench-files) by the file."""
+    whole = f"{model_id}/{file}"
+    named = [logical_model(x) for x in (model_id, whole)]
+    return (named[1] if named[0] == model_id and named[1] != whole else named[0]).split(" (")[0]
+
+
 def _form_model(a):
-    """The model of a number: by its id, and where that names a collection of files (mlboydaisuke/edge-llm-bench-files) by the file."""
-    whole = f"{a['model_id']}/{a['model_file']}"
-    named = [logical_model(x) for x in (a["model_id"], whole)]
-    return (named[1] if named[0] == a["model_id"] and named[1] != whole else named[0]).split(" (")[0]
+    """The model of a number."""
+    return form_model(a["model_id"], a["model_file"])
 
 
 def _engine_build(a):
