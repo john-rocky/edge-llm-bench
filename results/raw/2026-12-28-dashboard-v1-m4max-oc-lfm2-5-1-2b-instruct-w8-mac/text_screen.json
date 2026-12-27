@@ -1,0 +1,68 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-28T01:50:58+09:00",
+ "written_by": "scripts/session_check.py c974f1255",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Certainly! Here are 25 distinct things on-device AI enables a phone to do that a cloud model cannot: 1. **Real-time voice recognition** – The phone can instant…",
+   "run_rules": {
+    "50DB8969-2531-47C1-8CEB-AEAD7749F8FD": [],
+    "8B04D3C0-6E45-4031-A3D3-916393453C2B": [],
+    "A2835B49-0194-4F9C-9F86-80B47C845282": [],
+    "AC70208E-5F73-437C-BEDB-BD1F0CE9F5A0": []
+   }
+  },
+  "llama.cpp LiquidAI/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Certainly! Here are 25 distinct things on-device AI enables a phone to do that a cloud model cannot: 1. **Real-time voice recognition** – The phone can instant…",
+   "run_rules": {
+    "376AA48C-21E3-40D4-922B-3CD98516CB62": [],
+    "5CB2D03A-FF9B-4099-AD2F-76BEABEB3B9B": [],
+    "72DC0905-3E81-4DFB-A60D-BF33032497F2": [],
+    "CE7A2E3E-8C84-4E3A-A8B6-F2773DA5BF69": []
+   }
+  },
+  "mlx-swift LiquidAI/LFM2.5-1.2B-Instruct-MLX-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Certainly! Here are 25 distinct things on-device AI enables a phone to do that a cloud model cannot: 1. **Real-time voice recognition** – The phone can instant…",
+   "run_rules": {
+    "1696C780-60B4-433C-83A5-CA8C229F1EAE": [],
+    "2C2F5F91-276D-41CD-98CE-EC91F5D908D2": [],
+    "B3855D5A-DC63-45DC-BE7E-28DD4E57EE4B": [],
+    "CAFB6FE1-04C4-4409-A407-379F18D8B750": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "21F064B5-AB61-4348-900D-569B8A94A5A1": [],
+    "601274E5-D7F8-49F5-A6EC-5BC16315FE83": [],
+    "7BA45063-F9D6-4FF1-9A2D-32C2EA913674": []
+   }
+  }
+ }
+}
