@@ -1,0 +1,645 @@
+WARNING: Logging before InitGoogle() is written to STDERR
+W0000 00:00:1798318802.157426 3193898 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798318802.157438 3193898 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798318802.157447 3193898 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798318802.157449 3193898 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798318802.157465 3193904 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798318802.157477 3193904 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798318802.157482 3193904 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x3859a900, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x39487790, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=654, num_signatures=3
+INFO: [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=1190, num_inputs=76, num_outputs=73, num_ops=556
+INFO: [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=1190, num_inputs=76, num_outputs=73, num_ops=556
+INFO: [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=1148, num_inputs=76, num_outputs=73, num_ops=518
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=2048, signature_prefix=null
+INFO: [magic_number_utils.cc:850] 686 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 686 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 686 tensors of signature decode have been updated for magic numbers
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+VERBOSE: Replacing 2684 out of 2902 node(s) with delegate (YNNPackDelegate) node, yielding 364 partitions for subgraph 0 (prefill_128).
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+VERBOSE: Replacing 2684 out of 2902 node(s) with delegate (YNNPackDelegate) node, yielding 364 partitions for subgraph 1 (prefill_1024).
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+VERBOSE: Replacing 2465 out of 2683 node(s) with delegate (YNNPackDelegate) node, yielding 364 partitions for subgraph 2 (decode).
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache build for '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache' started.
+VERBOSE: Replacing 145 out of 400 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 290 partitions for subgraph 0 (prefill_128).
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '~/.cache/edge-llm-bench/cpu-weights/a236fbca7eb977fc9fbc57e46bcd9ceb766b91a5a5dbe4a39edccf0b37a9f62f/qwen3_4b_mixed_int4.litertlm_1798010318_2272935936.xnnpack_cache'.
+VERBOSE: Replacing 145 out of 400 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 290 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 145 out of 400 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 290 partitions for subgraph 2 (decode).
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x3b308610, name=GPU WebGPU
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBuffer
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBufferFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuTexture
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuTextureFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuImageBuffer
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuImageBufferFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBufferPacked
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x3b6bd0d0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x3b882190, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798318814.468753 3193898 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798318814.468762 3193898 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798318814.468765 3193898 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798318814.468766 3193898 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1798318814.468866 3193898 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+I0000 00:00:1798318831.473141 3194307 llm_litert_compiled_model_executor.cc:2359] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+LITERTLM_RUN {"init_time_in_second": 12.311585302, "time_to_first_token_in_second": 17.002808862000002, "last_prefill_token_count": 1024, "last_prefill_tokens_per_second": 60.5062911108333, "last_decode_token_count": 256, "last_decode_tokens_per_second": 12.666427344978382, "init_to_first_token_time_in_second": 29.316066533, "engineSettings": {"backend": "cpu", "thread_count": 6, "prefill_tokens": 1024, "decode_tokens": 256, "max_num_tokens": 2048, "cache_dir": "directory", "speculative_decoding_config.mode": "OFF"}, "seconds": 37.136136222979985, "after_open_in_second": 3.1760428100824356e-06}
+I0000 00:00:1798318851.605061 3193898 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+LITERTLM_RUN {"init_time_in_second": 12.311585302, "time_to_first_token_in_second": 16.963793281, "last_prefill_token_count": 1024, "last_prefill_tokens_per_second": 60.64605113479164, "last_decode_token_count": 256, "last_decode_tokens_per_second": 12.668707752194821, "init_to_first_token_time_in_second": 66.410979761, "engineSettings": {"backend": "cpu", "thread_count": 6, "prefill_tokens": 1024, "decode_tokens": 256, "max_num_tokens": 2048, "cache_dir": "directory", "speculative_decoding_config.mode": "OFF"}, "seconds": 37.09243696194608, "after_open_in_second": 37.13620589405764}
+I0000 00:00:1798318888.697547 3193898 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+LITERTLM_RUN {"init_time_in_second": 12.311585302, "time_to_first_token_in_second": 16.94341008875, "last_prefill_token_count": 1024, "last_prefill_tokens_per_second": 60.71982728119895, "last_decode_token_count": 256, "last_decode_tokens_per_second": 12.647502618293403, "init_to_first_token_time_in_second": 103.48290589, "engineSettings": {"backend": "cpu", "thread_count": 6, "prefill_tokens": 1024, "decode_tokens": 256, "max_num_tokens": 2048, "cache_dir": "directory", "speculative_decoding_config.mode": "OFF"}, "seconds": 37.10580325697083, "after_open_in_second": 74.22869244904723}
+I0000 00:00:1798318925.803400 3193898 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+LITERTLM_RUN {"init_time_in_second": 12.311585302, "time_to_first_token_in_second": 16.947070816500002, "last_prefill_token_count": 1024, "last_prefill_tokens_per_second": 60.706370733740854, "last_decode_token_count": 256, "last_decode_tokens_per_second": 12.659915859835353, "init_to_first_token_time_in_second": 140.593469436, "engineSettings": {"backend": "cpu", "thread_count": 6, "prefill_tokens": 1024, "decode_tokens": 256, "max_num_tokens": 2048, "cache_dir": "directory", "speculative_decoding_config.mode": "OFF"}, "seconds": 37.08967748901341, "after_open_in_second": 111.33454472897574}
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x39487790, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x3859a900, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x3b882190, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x3b6bd0d0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x3b308610, name=GPU WebGPU

@@ -1,0 +1,35 @@
+{
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1",
+ "campaign": "results/raw/2026-12-27-dashboard-v1-linux-cpu-0530-linux",
+ "phase": "payload",
+ "cells": "matrices/dashboard-linux-v1.cells",
+ "device_key": "linux-cpu",
+ "device_display": "Ryzen 7 5800X (Linux)",
+ "device_identifier": "AMD Ryzen 7 5800X 8-Core Processor",
+ "platform": "linux",
+ "attempt": 1,
+ "started": "2026-12-27 05:45:02",
+ "ended": "2026-12-27 06:55:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "ok",
+ "anchor": null,
+ "own_anchor": "at most 0.25 cores of other work on average beside the prefill and the decode of any run; the first rows again at the end, of their start: llama.cpp Qwen3-0.6B-GGUF prefill 0.991 decode 1.001, litert-lm-cpu Qwen3-0.6B prefill 1.007 decode 1.005",
+ "runner_exit": 0,
+ "cells_expected": 23,
+ "cells_with_records": 23,
+ "new_release_cells": 13,
+ "new_release_failures": [],
+ "harness_stamp": "2026-12-linux-alone-v4+cpu-weight-cache",
+ "system_build": "#155-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 12:32:28 UTC 2026",
+ "releases": {
+  "llama.cpp": [
+   "b13368",
+   "b13642"
+  ],
+  "litert-lm": [
+   "v0.21.0"
+  ]
+ }
+}
