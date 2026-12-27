@@ -13,11 +13,13 @@ ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 # --- Qwen3-4B ---
 ios mlx-swift mlx-community/Qwen3-4B-4bit short-chat cooldown=300 context-tokens=2048
 ios litert-lm litert-community/Qwen3-4B short-chat cooldown=300 context-tokens=2048
-ios llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat cooldown=300 context-tokens=2048
+ios llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat cooldown=300 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf short-chat cooldown=300 context-tokens=2048
 ios core-ai core-ai/qwen3-4b-gpu short-chat cooldown=300 exclude=core-ai-bundle-not-on-the-iphone
 ios mlx-swift mlx-community/Qwen3-4B-4bit long-context-1024-gen256 cooldown=300
 ios litert-lm litert-community/Qwen3-4B long-context-1024-gen256 cooldown=300 context-tokens=2048
-ios llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M long-context-1024-gen256 cooldown=300 context-tokens=2048
+ios llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M long-context-1024-gen256 cooldown=300 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-1024-gen256 cooldown=300 context-tokens=2048
 
 # --- ONNX Runtime GenAI ---
 ios onnxruntime-genai onnx-community/Qwen3-4B-ONNX short-chat backend=cpu cooldown=300 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048

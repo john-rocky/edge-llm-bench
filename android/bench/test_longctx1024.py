@@ -165,7 +165,8 @@ class CellsContract(unittest.TestCase):
         # that the Mac runs beside the older one. Then LiteRT-LM and llama.cpp on the Mac's CPU: three rows of Qwen3 1.7B, two of 4B.
         # Then MLX's Python package and llama.cpp's Q4_0 file on the Mac's GPU, for three sizes of Qwen3.
         # Then llama.cpp's Q4_0 file on the Galaxy S26, for two models, and there LiteRT-LM's newer GPU file of LFM3 1.7B.
-        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 4) + 1 + 3 + 2 + 2 * 3 + 2 + 1)
+        # Then the files that llama.cpp runs on the iPhone in place of the older ones, for five models.
+        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 4) + 1 + 3 + 2 + 2 * 3 + 2 + 1 + 5)
 
     def test_weekly_rows_are_the_1024_set(self):
         def alone(row):       # as a row that runs in no turns

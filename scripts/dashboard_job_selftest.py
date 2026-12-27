@@ -11813,8 +11813,20 @@ def iphone_list_cases(tmp, dj):
         return {t for f, t in w.tags.items() if any(i.name in w.iphone.beyond for i in w.items[f])}
 
     def week(name, first="k", free=60):
-        """A week in which `first` comes before the other parts (it alone was missed the week before). None = a part with no such model."""
+        """A week in which `first` comes before the other parts (it alone was missed the week before). None = a part with no such model:
+        the app's build names all models of part a here, whatever the lists run today."""
         w = IPhoneWeek(tmp, dj, "ipl-" + name, free=free)
+        built = {i.name for f, t in w.tags.items() if t == "a" for i in w.items[f]}
+        with open(os.path.join(ROOT, "models", "extra-catalog.json"), encoding="utf-8") as fh:
+            rest = {r: m if r[0] == "_" else [x for x in m if f"{r} {x['id']}" not in built] for r, m in json.load(fh).items()}
+        models = os.path.join(w.base, "models")
+        os.remove(models)
+        os.mkdir(models)
+        for entry in set(os.listdir(os.path.join(ROOT, "models"))) - {"extra-catalog.json"}:
+            os.symlink(os.path.join(ROOT, "models", entry), os.path.join(models, entry))
+        with open(os.path.join(models, "extra-catalog.json"), "w", encoding="utf-8") as fh:
+            json.dump(rest, fh)
+        w.iphone.beyond = w.iphone.names(rest)
         first = first or next(t for f, t in w.tags.items() if t not in needing(w))
         w.done.update({f"results/raw/2098-12-{29 + n % 3}-dashboard-v1-iphone18pro-{t}-ios": (f, D(2098, 12, 29 + n % 3, 7, n))
                        for n, (f, t) in enumerate(w.tags.items()) if t != first})
@@ -11822,7 +11834,8 @@ def iphone_list_cases(tmp, dj):
     evening, morning = D(2099, 1, 4, 20, 30), D(2099, 1, 5, 5, 30)
 
     w, k = week("sent")
-    new = [i for i in w.items[k] if i.name in w.iphone.beyond]
+    others = {i.name for f, t in w.tags.items() if t != "k" for i in w.items[f]}     # these came with the parts that have run
+    new = [i for i in w.items[k] if i.name in w.iphone.beyond - others]
     code, said = w.an_evening(evening)
     ok(len(new) >= 10 and code == dj.EXIT_OK and all(w.has(i) for i in w.items[k]) and w.iphone.lists == 1
        and said[0].endswith("tomorrow: k"),
