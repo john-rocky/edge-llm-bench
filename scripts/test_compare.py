@@ -4192,7 +4192,10 @@ class CompareTest(unittest.TestCase):
         self.assertTrue(output.endswith(f"Everything the programs printed is in {directory / 'compare.log'}\nAll checks passed. " + self.TWICE), output)
         log = (directory / "compare.log").read_text()
         self.assertIn("run_linux_cpu.py", log)
-        self.assertNotIn("mlx-swift", log.split("Cells")[1])
+        # Only the list's lines: a path in the lines around them can name any engine.
+        cells = [line for line in log.split("Cells")[1].splitlines() if line.startswith("linux-cpu ")]
+        self.assertTrue(cells)
+        self.assertNotIn("mlx-swift", "\n".join(cells))
         self.assertFalse((directory / "text_screen.json").exists())
         records = [r for _, r, _ in run_mac_matrix.campaign_records(directory)]
         self.assertEqual(len(records), 28)
