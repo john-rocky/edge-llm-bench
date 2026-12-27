@@ -2473,6 +2473,36 @@ class SameState(unittest.TestCase):
         with patch.object(board, "_repairs", lambda path: [{"name": "cap", "moved": "yes"}]), patch.object(board, "before_repair", lambda r: "cap"):
             self.assertEqual(read(20, 80), None)
 
+    def test_a_number_from_a_labs_phone_takes_no_order_from_the_count_on_our_own(self):
+        """The changes in CONDITIONS_TSV were counted on our own phones. They say nothing about a phone in a device lab, whichever side it is on."""
+        ours, lab, bare, first_runs = "SM-S942Q", "SM-S942U1 (DDP m1q-36)", "SM-S942U1", "results/raw/2026-09-10-ddp-m1q-36"
+        arms, sets = ("litert-lm-gpu", "llama.cpp-gpu"), ("results/raw/2026-12-23-fixture-one", "results/raw/2026-12-24-fixture-two")
+        def side(n, device, speed=None, campaign=None):
+            there = campaign or sets[n]
+            return cell("android", arms[n], [speed or (20, 80)[n]] * 3, NATIVE, cold=False, device=device, campaign=there, timestamp=f"2026-12-2{3 + sets.index(there)}T01:00:00Z" if there in sets else "2026-09-10T01:00:00Z")
+        every = set()
+        for pair in ((ours, ours), (ours, lab), (lab, ours), (lab, lab)):       # whatever is not alike stands in the table, so that only the phone decides
+            every |= {board.condition_name(w) for w in board._blocked("android", NATIVE, side(0, pair[0]), side(1, pair[1]), "decode_tps")}
+        table = {("Galaxy S26", "GPU", NATIVE, "decode_tps"): (1.1, frozenset(every))}
+        with patch.object(board, "_conditions", lambda path: table), patch.object(board, "_sittings_differ", lambda: {}):
+            for devices, want in (((ours, ours), True), ((ours, lab), False), ((lab, ours), False), ((lab, lab), False), ((bare, bare), True), ((ours, (bare, first_runs)), False), (((bare, first_runs), ours), False)):
+                pair = [side(n, d) if isinstance(d, str) else side(n, d[0], campaign=d[1]) for n, d in enumerate(devices)]
+                self.assertEqual(board.order("android", NATIVE, *pair) is not None, want, devices)
+                self.assertEqual(board.beyond_conditions("android", NATIVE, *pair) is not None, want, devices)
+                if not want:
+                    with patch.object(board, "_conditions", side_effect=AssertionError("the table was read for a lab's phone")):
+                        self.assertIsNone(board.beyond_conditions("android", NATIVE, *pair), devices)
+            # a set of runs on the one phone that is read in place of the number shown from the other
+            for shown, read in ((ours, lab), (lab, ours), (ours, ours)):
+                arm, a = side(0, shown)
+                rows = [row("android", arm, NATIVE, i == 0, 20, i, device=read, campaign=sets[1]) for i in range(3)]
+                there = board._in_set(dict(a, set_rows={}, other_sets={sets[1]: (rows, False)}), sets[1])
+                self.assertEqual(board.beyond_conditions("android", NATIVE, (arm, there), side(1, ours, campaign=sets[0])) is not None, shown == read, (shown, read))
+            # two runtimes in one session of the lab have the ordinary order, and two sessions of the lab the words "by the numbers", as before
+            self.assertIsNotNone(board.order("android", NATIVE, *(cell("android", arm, [v] * 3, NATIVE, cold=False, device=lab) for arm, v in zip(arms, (20, 80)))))
+            self.assertEqual(board.by_numbers("android", NATIVE, side(0, lab), side(1, lab), "decode_tps")[:3], ("by the numbers", 1, False))
+        self.assertFalse(any(board.own_device(d, board.shared_devices()) for d in ("SM-S938U1", "SM-S938U1 (DDP pa3q-35)")), "in this repository's records, though no table has a line for it")
+
     def test_a_start_that_no_record_describes_takes_what_a_warm_one_was_measured_to_cost(self):
         """On a phone's CPU, not measured in turns, where the clock or the heat at the start is not on record: the lead is larger than the loss after the warmest starts, or no order."""
         clock, state = "the processor's clock at the start was not recorded (clock at the start not recorded / )", "a launch did not start at the heat state nominal (heat at the start: not recorded / )"
@@ -3478,7 +3508,7 @@ class SameState(unittest.TestCase):
         self.assertEqual(mixed["prefill"], 110)
         for other in (side(100, early), side(100)):
             self.assertIsNone(board.order("mac", LONG, side(200, early), other, "prefill_tps"))
-    @patch.object(board, "_conditions", lambda path: {})     # once a line was counted on both phones, a lead beyond it has an order
+
     def test_a_lab_phone_is_another_phone(self):
         ours, lab = "SM-S942Q", "SM-S942U1 (DDP m1q-36)"
         for arms in (("litert-lm-gpu", "llama.cpp-gpu"), ("litert-lm-npu", "llama.cpp-npu")):

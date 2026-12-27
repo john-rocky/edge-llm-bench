@@ -52,6 +52,33 @@ class Conditions(unittest.TestCase):
             self.assertIsNone(self.times(sets(20, 21, **one) + sets(40, 41, first=2, **other)))
         self.assertEqual(self.times(sets(20, 21, context_tokens="") + sets(40, 41, first=2))[:2], (2.05, 6), "a length that is not on record may be the same")
 
+    def test_only_our_own_phone_is_counted(self):
+        """A lab's phone replied half as fast as our own of the same name. That is no change of a row on one phone."""
+        phone, on = {"plat": "android", "arm": "litert-lm-cpu"}, {"place": "CPU", "device": "FIXTURE-ANDROID"}
+        ours, lab = sets(20, 21, 22, 23, **phone), {**phone, "device": "FIXTURE-ANDROID (DDP a-1)"}
+        self.assertEqual(self.times(ours + sets(10, 11, first=4, **lab), **on), (1.15, 6, 1), "the six pairs of our own phone")
+        self.assertEqual(self.times(sets(20, 21, 22, 23, 10, 11, **phone), **on), (2.3, 15, 1), "the same six sets, all on our own phone")
+        self.assertEqual(of(sets(20, 21, 22, 23, 40, **lab)), {}, "ten pairs of a lab's phone alone")
+        self.assertEqual(self.times(ours + sets(10, first=24, **lab), **on), (1.15, 6, 1), "a session that the lab adds later")
+
+    def test_two_phones_of_one_name_are_no_pair(self):
+        phone = {"plat": "android", "arm": "litert-lm-gpu"}
+        both = sets(20, 21, 22, 23, **phone, device="TWIN-1") + sets(10, 11, first=4, **phone, device="TWIN-2")
+        with mock.patch.object(board, "shown_device", lambda device: "TWIN"):
+            self.assertEqual(self.times(both, device="TWIN"), (1.15, 7, 1), "six pairs of the one and one of the other")
+
+    def test_a_session_in_the_lab_is_known_by_where_it_ran(self):
+        """The device column of the lab's first runs does not name the unit. Anybody's own phone of that model is counted."""
+        phone, on = {"plat": "android", "arm": "litert-lm-gpu", "device": "SM-S942U1"}, {"place": "GPU", "device": "Galaxy S26"}
+        lab = [dict(r, campaign="results/raw/2026-09-10-ddp-m1q-36") for r in sets(10, first=4, **phone)]
+        self.assertEqual([(board.from_a_lab(r), board.on_lab_phone(r)) for r in lab], [(True, False)] * len(lab))
+        self.assertEqual(self.times(sets(20, 21, 22, 23, **phone) + lab, **on), (1.15, 6, 1), "six pairs of the phone of somebody's own")
+        self.assertEqual(self.times(sets(20, 21, 22, 23, 10, **phone), **on), (2.3, 10, 1), "the same five sets without the lab")
+        there = lambda speeds, folder, **kw: [dict(r, campaign=folder) for r in sets(*speeds, plat="android", arm="llama.cpp", device="SM-S942U1", **kw)]
+        ours, first = sets(20, 21, 22, 23, plat="android", arm="llama.cpp", device="SM-S942U1"), "results/raw/2026-09-10-ddp-m1q-36"
+        self.assertEqual(count.collapsed(ours + there([200], first, first=4)), {}, "a fast reply in the lab makes none of ours a collapsed one")
+        self.assertEqual([k[0] for k in count.collapsed(ours + there([200, 20], first, first=4))], ["2026-09-10-ddp-m1q-36"], "the lab's own collapsed reply is still told")
+
     def test_fixed_prompts_are_named_and_never_paired_across_kinds(self):
         task = "native-benchmark-1024x256"
         fill = sets(20, 21, 22, 23, task=task)

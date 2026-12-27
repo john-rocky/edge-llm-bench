@@ -6,20 +6,23 @@ and beside it devices/collapsed-replies.tsv, the sets in which a reply collapsed
     scripts/count_conditions.py --write      write the table; exit 3 where a line became more than a tenth wider: somebody has to look at that pair
     scripts/count_conditions.py --check      exit 1 where the records make a line more than a tenth wider than the stored table has it, or a line or a collapsed reply is not in it
 
-A row = device by the name a page shows (a lab's phone and our own of one name are one device), place, runtime, release, model id, model file, task and kind of prompt. A set = its
-runs in one folder, on one device, with one context length; its number is the one a page would show for that set alone (render_leaderboard.cell_row). Two sets of one
-row are a pair, whatever was not alike between them. No pair: two known context lengths that differ, two checksums under one file name, Google's
-package for Windows and our own build of its release (render_leaderboard.of_package), which are never one set either, and two known states of the
-engine (render_leaderboard.state_line has what those are worth, and an order allows for it before it reads this table).
+A row = device by the name a page shows, place, runtime, release, model id, model file, task and kind of prompt. A set = its runs in one folder, on one device, with one
+context length; its number is the one a page would show for that set alone (render_leaderboard.cell_row). Two sets of one row are a pair, whatever was not alike between
+them. Paired sets must have the same recorded device identifier. No pair: two known context lengths that differ, two checksums under one file name, Google's package for Windows and our own build of its
+release (render_leaderboard.of_package), which are never one set either, and two known states of the engine (render_leaderboard.state_line has what those are worth, and
+an order allows for it before it reads this table).
+
+The conditions count excludes runs with a DDP device marker and runs from the first unmarked lab folder (render_leaderboard.from_a_lab). The table supplies no fallback orders
+for either.
 
 A line of the table = a device, place, task and number with FEWEST pairs or more. `times` = the largest ratio of the two numbers of a pair. The lines "every chat task"
 and "every long task" hold all tasks of that kind, for a task with fewer pairs. `conditions` = what was not alike in those pairs (render_leaderboard.unlike), each with
-its number of pairs and of rows. An order of two rows that were not measured alike takes a lead larger than this by render_leaderboard.CONDITION_ROOM, and conditions
-that stand here with two rows or more (render_leaderboard.beyond_conditions).
+its number of pairs and of rows. An order of two rows that were not measured alike takes a lead larger than this by render_leaderboard.CONDITION_ROOM. Each difference
+handled by the table must appear in at least two rows. Warm starts and heavy models have separate allowances (render_leaderboard.beyond_conditions).
 
 An estimated time to the first token counts here as LiteRT-LM's own sum (prompt_clock.as_reported).
 
-Left out of the count: runs that failed the text check or count nowhere, sets of runs in devices/disturbed-runs.tsv, runs from before a repair that moved the number itself
+Also left out of the count: runs that failed the text check or count nowhere, sets of runs in devices/disturbed-runs.tsv, runs from before a repair that moved the number itself
 (`moved` in devices/repairs.tsv), the sets in devices/conditions-left-out.tsv with their reasons, and on an Android phone's CPU the sets of llama.cpp in which a
 reply collapsed: a run below 0.15 of the best reply speed of that phone, release and file."""
 import argparse
@@ -44,14 +47,15 @@ Pair = collections.namedtuple("Pair", "times row a b conditions")
 
 def collapsed(rows):
     """{(folder, device, runtime, release, model id, model file, task): (lowest, best)} of the sets of llama.cpp on an Android phone's CPU in which a reply collapsed:
-    the lowest reply speed of the set and the best of that phone, release and file."""
+    the lowest reply speed of the set and the best of that phone, release and file. A lab's phone is another one, also where its device column does not say so."""
     best, sets = collections.defaultdict(float), collections.defaultdict(list)
     for r in rows:
         if r["platform"] == "android" and r["runtime"].startswith("llama.cpp") and board.place("android", r["runtime"]) == "CPU" and (speed := board.fnum(r["decode_tps"])):
             file = r["device"], r["runtime"], r["engine_version"], r["model_id"], os.path.basename(r["model_file"].rstrip("/"))
-            best[file] = max(best[file], speed)
-            sets[(os.path.basename(r["campaign"].rstrip("/")), *file, r["task"])].append(speed)
-    return {key: (f"{min(speeds):.6g}", f"{best[key[1:-1]]:.6g}") for key, speeds in sets.items() if min(speeds) < COLLAPSED * best[key[1:-1]]}
+            phone = board.from_a_lab(r), *file
+            best[phone] = max(best[phone], speed)
+            sets[(os.path.basename(r["campaign"].rstrip("/")), *file, r["task"]), phone].append(speed)
+    return {key: (f"{min(speeds):.6g}", f"{best[phone]:.6g}") for (key, phone), speeds in sets.items() if min(speeds) < COLLAPSED * best[phone]}
 
 
 def numbers(rows, out=frozenset()):
@@ -60,7 +64,7 @@ def numbers(rows, out=frozenset()):
     sets = collections.defaultdict(list)
     for r in rows:
         name, where = os.path.basename(r["campaign"].rstrip("/")), board.place(r["platform"], r["runtime"])
-        if (name, where) not in disturbed and board.before_repair(r) not in moved and not {(name, r["runtime"], "all"), (name, "*", "all")} & out:
+        if not board.from_a_lab(r) and (name, where) not in disturbed and board.before_repair(r) not in moved and not {(name, r["runtime"], "all"), (name, "*", "all")} & out:
             row = Row(board.shown_device(r["device"]), where, r["runtime"], r["engine_version"], r["model_id"], os.path.basename(r["model_file"].rstrip("/")), r["task"], prompt_words(r))
             sets[row, (name, r["device"], r["context_tokens"], board.of_package(r))].append(r)
     found, fell = collections.defaultdict(dict), collapsed(rows)       # the whole set of a collapsed reply gives its row no number
@@ -83,7 +87,7 @@ def pairs(found):
     for (row, metric), some in found.items():
         for (one, x), (other, y) in itertools.combinations(sorted(some.items(), key=lambda s: (s[1][3], s[0])), 2):
             lengths = [board.fnum(s[2]) for s in (one, other)]
-            if None not in lengths and lengths[0] != lengths[1] or len(x[2]) == len(y[2]) == 1 and x[2] != y[2] or one[3] != other[3]:
+            if one[1] != other[1] or None not in lengths and lengths[0] != lengths[1] or len(x[2]) == len(y[2]) == 1 and x[2] != y[2] or one[3] != other[3]:
                 continue
             states = [board.headline_state(s[1]["platform"], row.task, s[1]) for s in (x, y)]
             if all(states) and states[0] != states[1]:

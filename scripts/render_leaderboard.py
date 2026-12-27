@@ -1783,7 +1783,7 @@ def _order_lines(path):
 
 
 def shared_devices():
-    """Device identifiers and displayed names with measured lines in this checkout."""
+    """Device identifiers and display names used to route comparison tables."""
     import memory_moves
     devices = {k[0] for k in _conditions(CONDITIONS_TSV)}
     devices.update(k[0] for k in _sittings_differ())
@@ -1794,6 +1794,7 @@ def shared_devices():
     devices.update(k[0] for k in widths.prompt_lines())
     for row in widths.lines().values():
         devices.update(row["measured_on"].split(", "))
+    devices.add("SM-S938U1")     # a lab's phone in this repository's records; the count of conditions, its only lines, holds no lab any more
     return devices
 
 
@@ -2603,7 +2604,7 @@ def condition_name(words):
 
 
 def shown_device(device):
-    """The name a page shows: a phone of a lab and our own of one name are one device."""
+    """Return the device display name without its DDP suffix."""
     return device_name(device).split(" (DDP")[0]
 
 
@@ -2644,7 +2645,10 @@ def beyond_conditions(plat, task, one, other, metric="decode_tps", digits=2, why
 def _beyond(plat, task, one, other, metric, digits, way, why=None):
     """The order of two rows that were not measured alike, where nobody knows what that is worth: (0 or 1, its kind, the words for it, the largest change), None = none.
     The lead, each side at the far end of what is asked about it, is larger by CONDITION_ROOM than the largest change of one row between two of its
-    sets of runs on this device, whatever was not alike between them, and all that is not alike here was not alike there either (CONDITIONS_TSV). way: one of _ways_to_hold."""
+    sets of runs on this device, whatever was not alike between them, and all that is not alike here was not alike there either (CONDITIONS_TSV). None for a number
+    from a lab's phone, also where only the number shown or only the one read in its place is one: the changes were counted on our own phones. way: one of _ways_to_hold."""
+    if any(x[1].get("from_a_lab") for x in (one, other)):
+        return None
     (ends, held), where = way, place(plat, one[0])
     blocked, (_, *asked) = _blocked(plat, task, one, other, metric), _needs(plat, task, one, other, metric)
     unknown, apart, gap = math.inf in asked, *(0 if x == math.inf else x for x in asked)
@@ -2691,7 +2695,9 @@ def _in_set(a, campaign):
     if campaign not in a["set_rows"]:       # a set is read once, whatever the number of pairs
         rows, capped = a["other_sets"][campaign]
         a["set_rows"][campaign] = arm_row(rows, capped)
-    return {**a["set_rows"][campaign], **{k: a[k] for k in ("open", "older_export", "every_reply", "other_file", "replaced", "ignore_prompt_cost") if k in a}}
+    there = a["set_rows"][campaign]
+    return {**there, "from_a_lab": a["from_a_lab"] or there["from_a_lab"],
+            **{k: a[k] for k in ("open", "older_export", "every_reply", "other_file", "replaced", "ignore_prompt_cost") if k in a}}
 
 
 def read_from(plat, task, one, other, metric="decode_tps", digits=2):
@@ -4167,11 +4173,17 @@ is_android_long_context = is_android_long_input
 
 
 def on_lab_phone(r):
-    """A phone of a shared lab: the summary's device column names the unit, "SM-S942U1 (DDP m1q-36)". Such a phone holds
-    its CPU clock below the maximum from the start of every run, so the line of CPU_CAP_MAX_DROP_PCT would leave its CPU
-    without a number for good. A surface that shows the mark counts its capped runs:
+    """Recognize the "(DDP <unit>)" marker used by callers to enable include_cpu_capped:
     arm_row(rows, include_cpu_capped=on_lab_phone(rows[0]))."""
     return " (DDP " in (r.get("device") or "")
+
+
+UNMARKED_LAB_SETS = ("2026-09-10-ddp-m1q-36",)     # the lab's first runs, whose device column does not name the unit
+
+
+def from_a_lab(r):
+    """Identify a device-lab run by its DDP marker or the first unmarked lab folder, for the count of conditions and its orders."""
+    return on_lab_phone(r) or os.path.basename((r.get("campaign") or "").rstrip("/")) in UNMARKED_LAB_SETS
 
 
 def shallow_cap(r, arm=None, include_cpu_capped=False):
@@ -4786,6 +4798,7 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         "launch_records": {m: _launch_records(p_launched, m, clock) for m in SPEEDS},
         "records": sorted({(p.get("source") or "", p.get("source_record") or "") for r in p_launched for p in r.get(COUNTED_PASSES) or [r]}),
         "lab_phone": any(map(on_lab_phone, p_runs)),
+        "from_a_lab": any(map(from_a_lab, p_runs)),
         # how the bench started them on a phone's cores (build_summary.cpu_setup_of); .get: summaries built before 2026-12-23
         "cpu_masks": sorted({r.get("cpu_mask") or "" for r in p_runs}),
         "cpu_threads": sorted({r.get("cpu_threads") or "" for r in p_runs}),

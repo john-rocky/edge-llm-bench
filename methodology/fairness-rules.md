@@ -535,10 +535,9 @@ the thermal status stays at 0. The ceiling can recover before the next check. Sa
   be excluded by the 15 % line and marks them with a warning and the deepest fall.
 - Phones of a shared lab (2026-12-23): the page of `./bench page` counts every capped CPU
   run of a phone whose device name carries its lab unit (`(DDP <unit>)`,
-  `render_leaderboard.on_lab_phone`). Such a
-  phone holds its clock below the maximum from the start of every run (28 % on the Galaxy S26
-  unit of 2026-12-23), so past the line its CPU would never have a number. The dashboard and
-  the leaderboard keep the line.
+  `render_leaderboard.on_lab_phone`). In all 963 marked Galaxy S26 lab runs on record on
+  27 December 2026, the CPU clock ceiling started at least 28 % below its maximum. The dashboard
+  and the leaderboard keep the line.
 - In the comparison tables of `./bench page`, ※ beside a number refers to a note below the table. If the CPU clock limit
   fell more than 15 % from its starting level in a counted launch (`render_leaderboard._ceiling_fell`), the note names
   the model, runtime and largest fall. The accelerator arms above are exempt. When most rows of a table with several
@@ -1265,9 +1264,11 @@ One runtime is called faster only when all of these hold:
    between two sessions of one and the same row (a change of 1.30 times asks for a lead of more than 1.56 times). Two unlike
    states of the engine are no such condition: they have a line of their own or no order (no. 3). That change is counted for the
    device, the kind of processor, the task and the kind of number, over five pairs of sessions or more, whatever was not alike
-   between them; there is no size for each condition alone. A task with fewer pairs takes the count of all tasks of its kind.
-   Every difference between the two sides has to be among those that were seen there in two rows or more
-   (`devices/conditions-differ.tsv`, written by `scripts/count_conditions.py`). Only the kinds of difference are compared, not how large each one is, so a
+   between them; there is no size for each condition alone. Sessions on a phone in a device lab are no part of this count, because
+   that is another phone (16.2). So a number from there has no order of this kind, on either side, also where it is only read in
+   place of the number shown. Ordinary same-session orders still follow the same rules. A task with fewer pairs uses the count for its kind.
+   Each difference handled by the table (`devices/conditions-differ.tsv`, written by `scripts/count_conditions.py`) must appear in at least two rows.
+   Warm starts and heavy models have separate allowances. Only the kinds of difference are compared, not how large each one is, so a
    difference larger than any on record is not covered by this count. Where no record says how warm an Android phone was, or how
    high its clock stood, when a launch on its CPU began, the lead also has to be larger by a tenth than what the warmest starts
    were measured to cost on that phone (9 of 10 rows lost no more, `devices/warm-start.tsv`); on a phone without that count, and
@@ -1276,10 +1277,10 @@ One runtime is called faster only when all of these hold:
    disturbed, sessions from before a repair that moved the number, LiteRT-LM's sessions with the GPU library linked into the
    engine (these and others stand with their reasons in `devices/conditions-left-out.tsv`), and on a phone's CPU the sessions of
    llama.cpp in which a run fell below 0.15 of the best reply speed of that phone, release and file
-   (`devices/collapsed-replies.tsv`). A number from a session that this count leaves out has no order of this kind either. Held
-   against itself in this way, one and the same file got an order in about 1 of 10,000 pairs of its own sessions (25 December
-   2026). These were in 3 of 1,502 rows, all on the CPU of the Galaxy S26. The order says what was not
-   alike and how large that change was. It is never given past a reply that repeats itself, ended early, ran longer or drew its
+   (`devices/collapsed-replies.tsv`). A number from a session that this count leaves out has no order of this kind either. Each
+   row was also held against itself in this way. With `results/raw/` in the checkout and each row left out of its own reference count,
+   5 of 82,164 metric pairs with a usable line received an order (27 December 2026). These were in 2 of 675 rows, all on the CPU of the
+   Galaxy S26, where 12,783 of the pairs were held. The order says what was not alike and how large that change was. It is never given past a reply that repeats itself, ended early, ran longer or drew its
    tokens at random against the task, another number of threads, another context length, a number timed in another way, or a build of our own
    that lacks something. A heavy model that was not measured in turn has to pass its own cost too. A file or a build that may be
    faster by nobody knows how much is no such condition: it takes no order away. It is said beside the number and behind the
