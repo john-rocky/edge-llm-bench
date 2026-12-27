@@ -1,0 +1,39 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-28T03:00:09+09:00",
+ "written_by": "scripts/session_check.py c974f1255",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "Okay, the user wants an explanation of on-device AI in simple terms. Let me start by understanding what on-device AI is. From what I remember, AI is a big topi…",
+   "run_rules": {
+    "276AFEB2-B446-4A7B-BC93-64FFC8162A22": [],
+    "940890F9-6E5E-446F-A262-312CF4E600D2": [],
+    "C838C6D2-6F26-4939-B723-BBA0EF9957F5": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "81AFF812-859E-4524-B31A-395630F61EDB": [],
+    "AAAEE542-30C3-408A-B6A9-A3B56CCEE976": [],
+    "BF2A20B4-C78A-43BF-81D2-FA91651029C1": []
+   }
+  }
+ }
+}

@@ -1,0 +1,8 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-28-dashboard-v1-m4max-oc-ornith-1-5-9b-w8-mac	litert-lm_litert-community_Ornith-1_5-9B_Ornith-1_5-9B_int8_gpu_composite_v0200_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-27T17:44:41Z	2026-12-27T17:45:04Z	3	24	24	1.59	2.75
+2026-12-28-dashboard-v1-m4max-oc-ornith-1-5-9b-w8-mac	litert-lm_litert-community_Ornith-1_5-9B_Ornith-1_5-9B_int8_gpu_composite_v0200_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-27T17:53:33Z	2026-12-27T17:53:53Z	3	21	21	1.24	3.29
+2026-12-28-dashboard-v1-m4max-oc-ornith-1-5-9b-w8-mac	llama_cpp_ornith-ai_Ornith-1_5-9B-GGUF_Ornith-1_5-9B-Q8_0_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-27T17:47:24Z	2026-12-27T17:47:45Z	3	22	22	0.75	2.07
+2026-12-28-dashboard-v1-m4max-oc-ornith-1-5-9b-w8-mac	llama_cpp_ornith-ai_Ornith-1_5-9B-GGUF_Ornith-1_5-9B-Q8_0_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-27T17:56:11Z	2026-12-27T17:56:30Z	3	20	20	0.84	2.74
+2026-12-28-dashboard-v1-m4max-oc-ornith-1-5-9b-w8-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-27T17:41:49Z	2026-12-27T17:41:50Z	2	2	3	1.95	3.95
+2026-12-28-dashboard-v1-m4max-oc-ornith-1-5-9b-w8-mac	mlx-swift_ornith-ai_Ornith-1_5-9B-MLX-8bit_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-27T17:50:35Z	2026-12-27T17:50:55Z	3	21	21	0.67	1.74
+2026-12-28-dashboard-v1-m4max-oc-ornith-1-5-9b-w8-mac	mlx-swift_ornith-ai_Ornith-1_5-9B-MLX-8bit_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-27T17:59:19Z	2026-12-27T17:59:37Z	3	19	19	0.55	2.48
