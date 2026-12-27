@@ -1,0 +1,68 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-28T02:02:23+09:00",
+ "written_by": "scripts/session_check.py c974f1255",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical filler text \"Lorem ipsum...\". The user says: \"The number…",
+   "run_rules": {
+    "070CD8F9-76D0-4C2A-BDAD-D64CC065FC8C": [],
+    "35252E69-E5C0-4E2A-BE99-9674E830BEBC": [],
+    "7FFE47A3-6E0F-416E-8A77-2F813D454210": [],
+    "F0AD957A-E4AF-42AE-A2D5-3D597175AD59": []
+   }
+  },
+  "llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to answer: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 dis…",
+   "run_rules": {
+    "407E1B86-D047-4B9D-A2E6-7D796BBB8850": [],
+    "88D00656-98FD-4323-8A76-37C2E409C85C": [],
+    "9444CC56-7536-4E93-A5ED-11045A002649": [],
+    "B9D60F24-71DA-43B4-9CC7-C22B30F8174D": []
+   }
+  },
+  "mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to answer: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 dis…",
+   "run_rules": {
+    "1B462763-2522-46D3-8DBC-0F8B61443E0C": [],
+    "368B0D82-4853-49AB-ACD2-5D92C0D59E02": [],
+    "71D0CB58-A90B-4593-9538-5EC28D2D2CD5": [],
+    "EFA56C75-B021-45AA-A6D9-C6782E88EDA0": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "35C13410-ECB1-4F71-B8D5-6508DC56963F": [],
+    "7CE2F072-447B-4065-8622-638DFBED9806": [],
+    "A9F66577-8950-4C08-B34D-A894CB9A763B": []
+   }
+  }
+ }
+}

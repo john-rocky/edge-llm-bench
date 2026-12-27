@@ -1,0 +1,8 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-28-dashboard-v1-m4max-oc-lfm3-1-7b-w8-mac	litert-lm_litert-community_LFM3-1_7B-LiteRT_LFM3-1_7B_int8_ekv2048_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-27T16:56:54Z	2026-12-27T16:57:01Z	3	8	8	0.31	0.79
+2026-12-28-dashboard-v1-m4max-oc-lfm3-1-7b-w8-mac	litert-lm_litert-community_LFM3-1_7B-LiteRT_LFM3-1_7B_int8_ekv2048_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-27T16:59:53Z	2026-12-27T16:59:59Z	3	7	7	0.42	0.54
+2026-12-28-dashboard-v1-m4max-oc-lfm3-1-7b-w8-mac	llama_cpp_LiquidAI_LFM3-1_7B-GGUF_LFM3-1_7B-Q8_0_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-27T16:57:55Z	2026-12-27T16:58:01Z	3	7	7	0.32	0.70
+2026-12-28-dashboard-v1-m4max-oc-lfm3-1-7b-w8-mac	llama_cpp_LiquidAI_LFM3-1_7B-GGUF_LFM3-1_7B-Q8_0_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-27T17:00:50Z	2026-12-27T17:00:55Z	3	6	6	1.58	3.24
+2026-12-28-dashboard-v1-m4max-oc-lfm3-1-7b-w8-mac	mlx-swift_LiquidAI_LFM3-1_7B-MLX-8bit_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-27T16:58:52Z	2026-12-27T16:58:58Z	3	7	7	0.59	1.04
+2026-12-28-dashboard-v1-m4max-oc-lfm3-1-7b-w8-mac	mlx-swift_LiquidAI_LFM3-1_7B-MLX-8bit_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-27T17:01:45Z	2026-12-27T17:01:50Z	3	6	6	1.18	2.10
+2026-12-28-dashboard-v1-m4max-oc-lfm3-1-7b-w8-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-27T16:55:57Z	2026-12-27T16:55:58Z	2	2	3	1.84	2.17
