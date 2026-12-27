@@ -3846,8 +3846,9 @@ def _shown_devices():
 
 @functools.cache
 def measured_regularly(device):
-    """Does this bench measure a machine again and again? The schedule names it, and does not leave it to runs by hand ("auto": false)."""
-    return any(d["identifier"] == device and d.get("auto") is not False for d in _scheduled())
+    """Does this bench measure a machine again and again? The schedule names it, and does not leave it to runs by hand ("auto": false), or says that it runs
+    rounds of its own ("own_rounds": true)."""
+    return any(d["identifier"] == device and (d.get("auto") is not False or d.get("own_rounds") is True) for d in _scheduled())
 
 
 @functools.cache

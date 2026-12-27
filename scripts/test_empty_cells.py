@@ -177,6 +177,7 @@ class TheGrid(unittest.TestCase):
             schedule = put("schedule.json", json.dumps({"cells": cells, "devices": {
                 "night": {"platform": "android", "identifier": "Night", "display": "Night phone"},
                 "lab": {"platform": "ddp", "identifier": "Lab", "display": "Lab phone", "cells": put("lab.cells", small)},
+                "own": {"platform": "android", "identifier": "Own", "display": "Own phone", "auto": False, "own_rounds": True},
                 "hand": {"platform": "iphone", "identifier": "Hand", "display": "Hand phone", "auto": False}}}))
             summary = os.path.join(folder, "device-runs.csv")
             with open(summary, "w", newline="", encoding="utf-8") as fh:
@@ -191,7 +192,8 @@ class TheGrid(unittest.TestCase):
             self.assertEqual(got["Lab", "litert-community/Qwen3-0.6B"], ("measured", ""))
             self.assertEqual(got["Lab", "Qwen/Qwen3-0.6B-GGUF"], ("missing", "not-in-this-devices-list"))
             self.assertEqual(got["Hand", "litert-community/Qwen3-0.6B"], ("missing", "phone-measured-only-when-free"))
-            self.assertEqual({c["device"] for c in dash.on_grid(out)}, {"Night", "Lab", "Hand"})
+            self.assertEqual(got["Own", "litert-community/Qwen3-0.6B"], ("missing", ""))
+            self.assertEqual({c["device"] for c in dash.on_grid(out)}, {"Night", "Lab", "Own", "Hand"})
             self.assertEqual([(c["device"], c["status"]) for c in dash.measured_once(out)], [("Once", "measured")])
             for text in (dash.render_md(out, cells, 30, datetime.date(2026, 12, 6)),
                          render_dashboard_html.render(out, {}, "2026-12-06T00:00:00", 30, [], False, "")):

@@ -491,7 +491,9 @@ def held_rows(schedule, dev):
 def no_row_reason(devs, held, c):
     """Why cell `c` has no record on a device, as far as the schedule says it: devs = the schedule entries of the
     device, held = their held_rows. A list a person starts, a list that starts by itself and no list are told apart;
-    "" = the schedule does not know the device or one of its lists cannot be read."""
+    "" = the schedule does not know the device or one of its lists cannot be read, or the device runs lists of its own."""
+    if devs and any(d.get("own_rounds") is True for d in devs):
+        return ""
     if devs and all(d.get("auto") is False for d in devs):
         return "phone-measured-only-when-free"
     key = list_key(c)

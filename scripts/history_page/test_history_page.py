@@ -8507,6 +8507,9 @@ class HistoryPage(unittest.TestCase):
                              ("Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)", True), ("AMD Ryzen 7 5800X 8-Core Processor", True),
                              ("iPhone18,1", False), ("SM-S942U1", False), ("a phone that nobody named", False)):
             self.assertEqual(judge.measured_regularly(device), want, device)
+        hand = {"identifier": "by hand", "auto": False}
+        with unittest.mock.patch.object(judge, "_scheduled", return_value=[hand, dict(hand, identifier="its own rounds", own_rounds=True)]):
+            self.assertEqual([judge.measured_regularly.__wrapped__(device) for device in ("by hand", "its own rounds")], [False, True])
 
     def test_a_faster_file_of_an_older_release_waits_for_a_run_where_a_machine_has_rounds(self):
         repo = FILES["litert-lm"][0]

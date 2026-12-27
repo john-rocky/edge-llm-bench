@@ -448,6 +448,8 @@ def turn(row, key, entry, today, lists):
         return f"in the standing schedule from {lists.until:%d %B %H:%M}. {nights}"
     if entry.get("temporary"):
         return f"on the temporary schedule until {lists.until:%d %B %H:%M}. {nights}"
+    if dev.get("own_rounds") is True:
+        return "no date here: this device runs rounds of its own (`./bench cloud-week` on it)."
     if dev.get("auto") is False:
         return f"no date: this device is measured by hand only (`./bench dashboard-job {key}` runs its list)."
     if entry.get("by_hand"):

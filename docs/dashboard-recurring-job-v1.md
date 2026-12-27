@@ -211,6 +211,10 @@ devices and their per-device conditions are `devices` in the same file.
    `auto: false` is never a candidate (its report line reads `by-hand`): it
    is measured only by `./bench dashboard-job <key>`, by hand. The iPhone 17
    Pro is that entry since 2026-10-18 (the bench iPhone is the 18 Pro).
+   With `own_rounds: true` beside it the machine runs rounds of its own, such
+   as `./bench cloud-week` on a second Mac, whose finished folders
+   `scripts/mac_week_import.py` brings in: it then counts among the machines
+   that are measured regularly.
 3. **Oldest first.** Among the available pending devices, the one whose last
    admitted session is oldest; a device never measured is oldest of all;
    ties fall to `schedule.json` order (m4max, s26, pixel8a, iphone18pro;

@@ -566,6 +566,8 @@ outputs under `automation/sessions/`).
 Give the new Mac its own device ID and a name that includes the chip.
 Use that name in the schedule and in `DEVICE_DISPLAY`. Keep the old records
 under their old name. Two Macs never share an order or a line of history.
+A Mac that runs `./bench cloud-week` itself, outside this computer's weekly job,
+gets `"auto": false` and `"own_rounds": true` in the schedule.
 
 Show measurements under the new name right away. For each runtime and processor
 without a trial here, say “not tried on this Mac”. Leave off speed factors and

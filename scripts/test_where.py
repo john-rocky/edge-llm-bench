@@ -40,6 +40,7 @@ SCHEDULE = {
         "desk": {"platform": "mac", "display": "Desk", "identifier": "D-1", "queue": {"lane": "desk", "mem_gb": 1}, "env": {"BENCH_EXTRA_CATALOG": "models/x.json"},
                  "parts": [{"cells": "matrices/desk.cells"}], "monthly": [{"cells": "matrices/long-desk.cells"}]},
         "hand": {"platform": "iphone", "display": "Phone Two", "identifier": "P-2", "auto": False},
+        "away": {"platform": "iphone", "display": "Phone Three", "identifier": "P-3", "auto": False, "own_rounds": True},
         "lab": {"platform": "ddp", "display": "Phone One (DDP p1-36)", "identifier": "P-1U (DDP p1-36)",
                 "cells": "matrices/lab.cells", "interval_days": 6}}}
 ANCHOR = "android llama.cpp acme/Base-1B-GGUF short-chat anchor=1 runs=3 file=Base-1B-Q4_K_M.gguf\n"
@@ -277,6 +278,7 @@ class Where(unittest.TestCase):
         self.measured("2027-01-17-lab", "2027-01-17", [20, 21], device="P-1U (DDP p1-36)")
         self.assertIn("from Saturday 23 January on, every 6 days, where the switch ddp_weekly is on", self.line("Next", "Tiny-1B", "DDP"))
         self.assertIn("by hand only (`./bench dashboard-job hand` runs its list)", self.line("Next", "Tiny-1B", "Phone Two"))
+        self.assertIn("this device runs rounds of its own (`./bench cloud-week` on it)", self.line("Next", "Tiny-1B", "Phone Three"))
 
     def test_a_row_the_list_leaves_out(self):
         words = ("Tiny-1B", "one", "litert-lm-gpu")

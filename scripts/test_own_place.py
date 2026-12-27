@@ -237,7 +237,7 @@ class OwnPlace(unittest.TestCase):
         said = collections.Counter(re.split(r"[.:]", found.cell(c))[0] for c in missing)
         self.assertEqual(set(said), {"not measured yet"}, said)
         self.assertEqual(len(missing), sum(said.values()))
-        by_hand = {dev["identifier"] for dev in found.lists.devices.values() if dev.get("auto") is False}
+        by_hand = {dev["identifier"] for dev in found.lists.devices.values() if dev.get("auto") is False and not dev.get("own_rounds")}
         for cell in missing:
             why = found.cell(cell)
             self.assertEqual("by hand only" in why, cell["device"] in by_hand and "no schedule runs it" not in why, (cell["device"], why))
