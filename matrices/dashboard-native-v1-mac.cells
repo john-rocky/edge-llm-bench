@@ -5,8 +5,11 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 
 # --- Gemma-4-E2B ---
 mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+# beside twins (2026-12-27): each line with beside=0.33.1 runs the 0.33.1 release in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "A newer release beside the pinned row"); the pinned line stays on 0.33.0.
 mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=0.33.1
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=0.33.1
 # beside twins (2026-12-27): each line with beside=b13683 runs the b13683 release in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "A newer release beside the pinned row"); the pinned line stays on b13368.
 mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=b13683
@@ -14,37 +17,45 @@ mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=
 # --- Gemma-4-E4B ---
 mac litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced
 mac mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced
+mac mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced beside=0.33.1
 mac mlx-swift mlx-community/gemma-4-e4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced
+mac mlx-swift mlx-community/gemma-4-e4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced beside=0.33.1
 mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced
 mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced beside=b13683
 
 # --- LFM3-1.7B: LiteRT-LM and MLX with 4 bits in body and embedding; llama.cpp with the maker's own Q4_K_M ---
 mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=0.33.1
 mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=b13683
 
 # --- MiniCPM5-2B: the file its card names for this GPU; the next two store the same bits, the last is the maker's own ---
 mac litert-lm litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=0.33.1
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=b13683
 mac mlx-swift openbmb/MiniCPM5-2B-MLX native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift openbmb/MiniCPM5-2B-MLX native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=0.33.1
 
 # --- Qwen3-4B ---
 mac litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/Qwen3-4B-4bit native-benchmark-1024x256 runs=4 cooldown=60
+mac mlx-swift mlx-community/Qwen3-4B-4bit native-benchmark-1024x256 runs=4 cooldown=60 beside=0.33.1
 mac llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=b13683
 
 # --- Gemma-4-26B-A4B ---
 mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 native-prompt=text
 mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 beside=0.33.1
 mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=b13683
 
 # --- Qwen3.8-27B ---
 mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/Qwen3.8-27B-4bit native-benchmark-1024x256 runs=4 cooldown=60
+mac mlx-swift mlx-community/Qwen3.8-27B-4bit native-benchmark-1024x256 runs=4 cooldown=60 beside=0.33.1
 mac llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=b13683

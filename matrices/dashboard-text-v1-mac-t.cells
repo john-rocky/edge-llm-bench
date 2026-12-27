@@ -9,23 +9,28 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 # The 1K text of LiteRT-LM, llama.cpp and MLX runs in turns (turns=, two launches a row): on this GPU two launches
 # of one row lie up to 10 % apart in the prompt speed, and most of these pairs lie closer together than that.
 # --- Qwen3.5-0.8B ---
+# beside twins (2026-12-27): each line with beside=0.33.1 runs the 0.33.1 release in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "A newer release beside the pinned row"); the pinned line stays on 0.33.0.
 mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit short-chat context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit short-chat context-tokens=2048 beside=0.33.1
 mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 short-chat context-tokens=2048
 # beside twins (2026-12-27): each line with beside=b13683 runs the b13683 release in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "A newer release beside the pinned row"); the pinned line stays on b13368.
 mac llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M short-chat context-tokens=2048
 mac llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M short-chat context-tokens=2048 beside=b13683
 mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 turns=qwen3.5-0.8b-1k
+mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 turns=qwen3.5-0.8b-1k beside=0.33.1
 mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 long-context-1024-gen256 context-tokens=2048 turns=qwen3.5-0.8b-1k
 mac llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 turns=qwen3.5-0.8b-1k
 mac llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 turns=qwen3.5-0.8b-1k beside=b13683
 
 # --- LFM3-1.7B ---
 mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit short-chat context-tokens=2048
+mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit short-chat context-tokens=2048 beside=0.33.1
 mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 short-chat context-tokens=2048
 mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 short-chat context-tokens=2048
 mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M short-chat context-tokens=2048
 mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M short-chat context-tokens=2048 beside=b13683
 mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 turns=lfm3-1.7b-1k
+mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 turns=lfm3-1.7b-1k beside=0.33.1
 mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048 turns=lfm3-1.7b-1k
 mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048 turns=lfm3-1.7b-1k
 mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 turns=lfm3-1.7b-1k

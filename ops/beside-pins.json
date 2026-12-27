@@ -57,5 +57,25 @@
       },
       "built": "2026-12-27"
     }
+  },
+  "mlx-swift": {
+    "0.33.1": {
+      "engine_version": "0.33.1",
+      "recipe": "python3 scripts/build_mac_beside.py 0.33.1",
+      "mlx_swift_revision": "4838dd67987ffb10bfa75005cdf5f8766171d3e8",
+      "mlx_swift_lm_revision": "ca661dc6885f8603e911746838b60d312439a368",
+      "commit": "2610b0cc36531049562ab048ba9b18b5b403c8f7",
+      "program_sha256": "9ed3eb3add5f7fa78a3d10b20013430ce3cece4d431485159261588a22484b44",
+      "code": "c11f80107365d53c94b1682d59057fbf6bcb1a53c94786ba1326eff388fc370a",
+      "xcode": "27A266a",
+      "sdk": "26A425",
+      "pinned": {
+        "engine_version": "0.33.0",
+        "mlx_swift_lm_revision": "ca661dc6885f8603e911746838b60d312439a368",
+        "commit": "2610b0cc36531049562ab048ba9b18b5b403c8f7",
+        "program_sha256": "ce567345c74b85fb3a7f2491fbb8482fa64ca464ca7ff58c29bb8feebc25d7a8"
+      },
+      "built": "2026-12-27"
+    }
   }
 }
