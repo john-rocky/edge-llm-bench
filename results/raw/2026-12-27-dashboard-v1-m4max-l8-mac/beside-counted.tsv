@@ -1,0 +1,14 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-27-dashboard-v1-m4max-l8-mac	litert-lm_litert-community_Qwen3-1_7B_long-context-8192-gen256_gpu_ctx8192.jsonl	1	2026-12-27T09:20:29Z	2026-12-27T09:20:44Z	3	16	16	1.44	2.65
+2026-12-27-dashboard-v1-m4max-l8-mac	litert-lm_litert-community_Qwen3-1_7B_native-benchmark-7168x256_gpu_ctx8192.jsonl	1	2026-12-27T09:27:25Z	2026-12-27T09:27:38Z	3	14	14	1.60	2.94
+2026-12-27-dashboard-v1-m4max-l8-mac	litert-lm_litert-community_Qwen3_5-0_8B_Qwen3_5-0_8B_dynamic_wi8_afp32_long-context-8192-gen256_gpu_ctx8192.jsonl	1	2026-12-27T09:07:27Z	2026-12-27T09:07:34Z	3	8	8	0.43	1.53
+2026-12-27-dashboard-v1-m4max-l8-mac	litert-lm_litert-community_Qwen3_5-0_8B_Qwen3_5-0_8B_dynamic_wi8_afp32_native-benchmark-7168x256_gpu_ctx8192.jsonl	1	2026-12-27T09:13:58Z	2026-12-27T09:14:03Z	3	6	6	1.07	1.83
+2026-12-27-dashboard-v1-m4max-l8-mac	llama_cpp_ggml-org_Qwen3_5-0_8B-GGUF_Qwen3_5-0_8B-Q8_0_long-context-8192-gen256_ctx8192.jsonl	1	2026-12-27T09:09:40Z	2026-12-27T09:09:46Z	3	7	7	2.65	4.19
+2026-12-27-dashboard-v1-m4max-l8-mac	llama_cpp_ggml-org_Qwen3_5-0_8B-GGUF_Qwen3_5-0_8B-Q8_0_native-benchmark-7168x256_ctx8192.jsonl	1	2026-12-27T09:16:06Z	2026-12-27T09:16:12Z	3	7	7	0.82	1.21
+2026-12-27-dashboard-v1-m4max-l8-mac	llama_cpp_mlboydaisuke_edge-llm-bench-files_Qwen3-1_7B_Qwen3-1_7B-Q4_0-pure_gguf_long-context-8192-gen256_ctx8192.jsonl	1	2026-12-27T09:22:50Z	2026-12-27T09:23:03Z	3	14	14	0.77	1.75
+2026-12-27-dashboard-v1-m4max-l8-mac	llama_cpp_mlboydaisuke_edge-llm-bench-files_Qwen3-1_7B_Qwen3-1_7B-Q4_0-pure_gguf_native-benchmark-7168x256_ctx8192.jsonl	1	2026-12-27T09:29:40Z	2026-12-27T09:29:51Z	3	12	12	1.02	2.62
+2026-12-27-dashboard-v1-m4max-l8-mac	mlx-swift_Qwen_Qwen3-1_7B-MLX-4bit_long-context-8192-gen256_ctx8192.jsonl	1	2026-12-27T09:25:05Z	2026-12-27T09:25:17Z	3	13	13	0.88	2.05
+2026-12-27-dashboard-v1-m4max-l8-mac	mlx-swift_Qwen_Qwen3-1_7B-MLX-4bit_native-benchmark-7168x256_ctx8192.jsonl	1	2026-12-27T09:31:52Z	2026-12-27T09:32:03Z	3	12	12	0.98	2.41
+2026-12-27-dashboard-v1-m4max-l8-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-27T09:05:23Z	2026-12-27T09:05:24Z	2	2	3	0.39	0.77
+2026-12-27-dashboard-v1-m4max-l8-mac	mlx-swift_mlx-community_Qwen3_5-0_8B-8bit_long-context-8192-gen256_ctx8192.jsonl	1	2026-12-27T09:11:49Z	2026-12-27T09:11:55Z	3	7	7	1.03	1.76
+2026-12-27-dashboard-v1-m4max-l8-mac	mlx-swift_mlx-community_Qwen3_5-0_8B-8bit_native-benchmark-7168x256_ctx8192.jsonl	1	2026-12-27T09:18:13Z	2026-12-27T09:18:18Z	3	6	6	0.74	1.73
