@@ -533,7 +533,8 @@ class RealRecords(unittest.TestCase):
         nights = object.__new__(run_lines.Nights)
         nights.job, nights.night = job, night
         session = json.loads((ROOT / "results/raw" / name / "SESSION.json").read_text())
-        self.assertEqual(len(nights.numbers(name, session)), 18)
+        # the list as it stands today: three rows of that night are left out on this phone since their faster files took their place
+        self.assertEqual(len(nights.numbers(name, session)), 15)
         self.assertEqual(nights.numbers(name, dict(session, admitted=False)), set())
 
 

@@ -143,8 +143,9 @@ class CellsContract(unittest.TestCase):
             if task != "short-chat":
                 continue
             # one arm = runtime + backend (Android litert cpu and gpu share the model id)
+            # and one file: a phone can run another file of the model than its neighbours (exclude-on=)
             matches = [t for t in twins if t[1:4] == (plat, rt, mid)
-                       and t[5].get("backend") == opts.get("backend")]
+                       and all(t[5].get(key) == opts.get(key) for key in ("backend", "file"))]
             if rt not in self.TWIN_RUNTIMES or opts.get("turns") == self.CHAT_ALONE and rt in ("litert-lm", "llama.cpp"):
                 self.assertEqual(matches, [], f"no 1024 row for {rt}: {line}")
                 continue
@@ -163,7 +164,8 @@ class CellsContract(unittest.TestCase):
         # The original 69 pairs, three arms per added model, including excluded MLX pairs, and the second GPU file of LFM3-1.7B
         # that the Mac runs beside the older one. Then LiteRT-LM and llama.cpp on the Mac's CPU: three rows of Qwen3 1.7B, two of 4B.
         # Then MLX's Python package and llama.cpp's Q4_0 file on the Mac's GPU, for three sizes of Qwen3.
-        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 4) + 1 + 3 + 2 + 2 * 3)
+        # Then llama.cpp's Q4_0 file on the Galaxy S26, for two models, and there LiteRT-LM's newer GPU file of LFM3 1.7B.
+        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 4) + 1 + 3 + 2 + 2 * 3 + 2 + 1)
 
     def test_weekly_rows_are_the_1024_set(self):
         def alone(row):       # as a row that runs in no turns
@@ -175,7 +177,7 @@ class CellsContract(unittest.TestCase):
             return row.replace("cooldown=300", "cooldown=60") if row.startswith("mac ") else row
         defined = {now(r[0])
                    for path in ONLY_1024 for r in rows(path) if r[4] == TASK}
-        for part, count in (("android-t", 6), ("ios-t", 6), ("mac-t", 7), ("mac-u", 6)):
+        for part, count in (("android-t", 7), ("ios-t", 6), ("mac-t", 7), ("mac-u", 6)):
             platform, part = part.split("-")[0], ROOT / f"matrices/dashboard-text-v1-{part}.cells"
             added = [alone(r[0]) for r in pinned_rows(part) if r[1] == platform and r[4] == TASK]
             self.assertEqual(len(added), count)
@@ -213,7 +215,8 @@ class AndroidLaunchContract(unittest.TestCase):
     def test_litert_rows_run_the_two_iteration_path_with_the_256_budget(self):
         cells = [c for c in self.android_1024() if c["runtime"] == "litert-lm"]
         # a row beside a pinned one (beside=<tag>) launches as it does, on its own build
-        self.assertEqual(len([c for c in cells if not c["opts"].get("beside")]), 14)
+        # 15 pinned rows: LFM3 1.7B has two files for the GPU, one for the Galaxy S26 and one for the other phones
+        self.assertEqual(len([c for c in cells if not c["opts"].get("beside")]), 15)
         for c in cells:
             o = c["opts"]
             tag = o.get("beside")
@@ -249,8 +252,9 @@ class AndroidLaunchContract(unittest.TestCase):
 
     def test_llama_rows_allocate_2048_and_write_one_record(self):
         cells = [c for c in self.android_1024() if c["runtime"] == "llama.cpp"]
-        # 7 pinned rows; each may have its beside=<tag> twin (the same launch on a newer release)
-        self.assertEqual(len([c for c in cells if not c["opts"].get("beside")]), 7)
+        # 9 pinned rows: one a model, and for two models one with the file that the Galaxy S26 runs in its place;
+        # each may have its beside=<tag> twin (the same launch on a newer release)
+        self.assertEqual(len([c for c in cells if not c["opts"].get("beside")]), 9)
         for c in cells:
             model = f"{cell.DEV_DIR}/models/{c['model_id'].replace('/', '_')}_{c['opts']['file']}"
             prompt = f"{cell.DEV_DIR}/prompts/{TASK}.txt"
@@ -323,7 +327,7 @@ class AndroidLaunchContract(unittest.TestCase):
             self.assertEqual(campaign.main(), 0)
         plan = [json.loads(line) for line in output.getvalue().splitlines()]
         long = [p for p in plan if TASK in p.get("cell", "") and "beside=" not in p["cell"] and not p["cell"].startswith("executorch")]
-        self.assertEqual(len(long), 3)
+        self.assertEqual(len(long), 4)      # the plan without a phone names the rows of every phone
         # a row beside a pinned one (beside=<tag>) runs right after it, or after the row of another release beside it, in every round; the
         # anchor's own one runs in the rounds, next to the row it is compared with, because the anchor runs before them
         anchor = "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat "

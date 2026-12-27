@@ -5,7 +5,7 @@
 # launches on one unit, at most 8 jobs a session).
 #
 # Rows: every `android litert-lm` row of matrices/dashboard-text-v1.cells, byte for byte and in its order
-# (the storage halves matrices/dashboard-text-v1-android-{t,a,b1,b2}.cells carry the same 28 rows byte for
+# (the storage halves matrices/dashboard-text-v1-android-{t,a,b1,b2}.cells carry the same rows byte for
 # byte); a change to one of those rows is made here too. Left out, as the DDP route reads them:
 # - the session anchor rows (matrices/anchors.cells, and the weekly set's llama.cpp anchor=1 row): DDP has
 #   no session anchor (run_ddp skips anchor=1 rows: no-session-anchor-on-ddp); a DDP sitting is admitted on
@@ -23,7 +23,7 @@
 # v0.19.0). A flat GPU row on a lab unit logs the source-built accelerator and fails scripts/session_check.py
 # gpu-accelerator-static. run_ddp wires a row's engine-build only under its all-runtimes switch: the dashboard job's
 # s26-ddp sitting sets it (ops/dashboard-v1/schedule.json s26-ddp env BENCH_DDP_ALL_RUNTIMES=1, handed to the plan
-# and the run alike; the sessions still run one after another), so the weekly sitting runs all 28 rows. A by-hand
+# and the run alike; the sessions still run one after another), so the weekly sitting runs every row that its exclude-on= does not leave out. A by-hand
 # `./bench matrix <this file> --ddp m1q-36` without it skips the GPU rows as side-build-not-wired-on-ddp.
 # The weekly GPU rows use the pinned release's GPU side build.
 
@@ -40,9 +40,11 @@ android litert-lm litert-community/Qwen3-1.7B short-chat backend=gpu engine-buil
 android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=cpu file=Qwen3_1.7B.litertlm context-tokens=2048
 android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
 android litert-lm litert-community/LFM3-1.7B-LiteRT short-chat backend=cpu file=LFM3-1.7B_mixed_int4_ekv2048.litertlm
-android litert-lm litert-community/LFM3-1.7B-LiteRT short-chat backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm
+android litert-lm litert-community/LFM3-1.7B-LiteRT short-chat backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm exclude-on=s26:a-faster-public-file-runs-on-this-phone
+android litert-lm litert-community/LFM3-1.7B-LiteRT short-chat backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_int4_gpu_ekv2048.litertlm exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone
 android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=cpu file=LFM3-1.7B_mixed_int4_ekv2048.litertlm context-tokens=2048
-android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm context-tokens=2048
+android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm context-tokens=2048 exclude-on=s26:a-faster-public-file-runs-on-this-phone
+android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_int4_gpu_ekv2048.litertlm context-tokens=2048 exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone
 android litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=cpu cooldown=300 file=gemma-4-E2B-it.litertlm exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E2B-it.litertlm exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=cpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json

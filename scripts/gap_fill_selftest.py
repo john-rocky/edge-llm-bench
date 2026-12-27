@@ -185,7 +185,8 @@ def case_classes(tmp):
     def pick(rows, *words, task=gf.TEXT_TASK):
         return next(r for k, r in rows.items() if k[0] == "android" and k[3] == task and all(w in " ".join(k) for w in words))
     q17, q4 = pick(ort, "Qwen3-1.7B"), pick(ort, "Qwen3-4B")
-    weekly = gf.rows_of("matrices/dashboard-text-v1-android-qwen17.cells")
+    # a row that the Galaxy S26 runs: two rows of the list are one model, and each phone leaves one of them out
+    weekly = {k: r for k, r in gf.rows_of("matrices/dashboard-text-v1-android-qwen17.cells").items() if "s26" not in (r.cells["exclude_on"] or {})}
     week = pick(weekly, "llama.cpp", "Qwen3-1.7B")
     e4b = pick(npu, "llama.cpp-gpu", "E4B")
     text2k = next(r for k, r in long.items() if k[1] == "litert-lm-gpu" and "Qwen3-1.7B" in k[2] and k[4] == "2304")

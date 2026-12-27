@@ -225,11 +225,13 @@ def check_plan(tmp, bin_dir, models):
            and all(k == key for _, k in keyed),
            f"{dev}: skips = {rt} llama.cpp rows + {on} exclude-on rows with key {key} "
            f"(got {reasons.count('runtime-not-wired-on-ddp')} + {len(keyed)}: {sorted({k for _, k in keyed})})")
-    # a newer release beside the pinned rows (beside=<tag>) runs side builds too: not one of these 14
+    # a newer release beside the pinned rows (beside=<tag>) runs side builds too: not one of these rows
     sides = {dev: sum(r == "side-build-not-wired-on-ddp" and "beside" not in c["opts"] for c, r, _ in plans[dev]["skips"])
              for dev in want}
-    ok(all(n == 14 for n in sides.values()),
-       f"with --litert-only the 14 LiteRT-LM GPU rows on the side build skip as "
+    with open(DASHBOARD) as f:
+        side_rows = sum(x.startswith("android litert-lm ") and "engine-build=" in x and "beside=" not in x for x in f)
+    ok(side_rows and all(n == side_rows for n in sides.values()),
+       f"with --litert-only the {side_rows} LiteRT-LM GPU rows on the side build skip as "
        f"side-build-not-wired-on-ddp ({sides})")
     check_weekly_slot(tmp, bin_dir, fake_model)
     unk = [r for _, r, _ in plans["caiman-35"]["skips"] if r == "ddp-device-key-unknown"]
@@ -352,9 +354,10 @@ def check_weekly_slot(tmp, bin_dir, fake_model):
                             for cells in run_campaign.parse_cells(DASHBOARD)[:2])
     ok([c["row"] for c in rows] == [c["row"] for c in w_payload if c["runtime"] == "litert-lm"],
        "the weekly DDP file mirrors every pinned Android LiteRT-LM payload row in order")
+    # one phone can run another file of a model than its neighbours: this unit is an S26 and leaves out the rows whose exclude-on= names it
+    run = [c for c in w_anchors + w_payload if c["runtime"] == "litert-lm" and not left_out_on(" " + c["row"], "s26")]
     weekly_gpu = sorted((c["model_id"], c["task"], c["opts"].get("engine-build"))
-                        for c in w_anchors + w_payload
-                        if c["runtime"] == "litert-lm" and c["opts"].get("backend") == "gpu")
+                        for c in run if c["opts"].get("backend") == "gpu")
     pins = run_cell.load_pins()
     temp_pins = copy.deepcopy(pins)
     slot_bin = os.path.join(tmp, "weekly-slot-bin")
@@ -405,11 +408,11 @@ def check_weekly_slot(tmp, bin_dir, fake_model):
                and "--max_num_tokens" not in j["command"] for j in chats),
        "weekly flat and side short-chat plans: one capped advanced_main launch with the real prompt")
     got_gpu = sorted((j["modelId"], j["task"], j["engineBuild"]) for j in gpu)
-    ok(env.get("BENCH_DDP_ALL_RUNTIMES") == "1" and not p["skips"] and len(p["jobs"]) == len(rows)
-       and got_gpu == weekly_gpu and len(cpu) == len(rows) - len(gpu) and not bad
-       and len(p["sessions"]) == -(-len(rows) // 8),
+    ok(env.get("BENCH_DDP_ALL_RUNTIMES") == "1" and [k for _, _, k in p["skips"]] == ["s26"] * (len(rows) - len(run))
+       and len(p["jobs"]) == len(run) and got_gpu == weekly_gpu and len(cpu) == len(run) - len(gpu) and not bad
+       and len(p["sessions"]) == -(-len(run) // 8),
        f"the weekly slot (schedule.json s26-ddp: {sched['cells']}, env {env}) on {sched['ddp_id']}: {len(p['jobs'])} jobs "
-       f"in {len(p['sessions'])} sessions, none skipped; its {len(gpu)} GPU jobs = the weekly set's LiteRT-LM GPU rows, "
+       f"in {len(p['sessions'])} sessions, {len(p['skips'])} skipped for exclude-on; its {len(gpu)} GPU jobs = the weekly set's LiteRT-LM GPU rows, "
        f"each on its engine-build ({sorted({b for _, _, b in got_gpu})}) pushed to {run_cell.ENGINES_DIR}/<tag>/ with "
        f"LD_LIBRARY_PATH there; its {len(cpu)} CPU jobs on the pinned {TAG} (off: {bad[:2]})")
     skipped = [c for c, r, _ in p0["skips"] if r == "side-build-not-wired-on-ddp"]

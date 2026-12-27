@@ -31,7 +31,7 @@ The long task sets `context-tokens=2048` on LiteRT-LM and llama.cpp. Android GPU
 | Model | LiteRT-LM | llama.cpp | MLX |
 |---|---|---|---|
 | Qwen3.5-0.8B | `litert-community/Qwen3.5-0.8B` GPU `Qwen3.5-0.8B_mixed48_h1024.litertlm`, Android CPU the same file | `bartowski/Qwen_Qwen3.5-0.8B-GGUF` · `Qwen_Qwen3.5-0.8B-Q4_K_M.gguf` | `mlx-community/Qwen3.5-0.8B-MLX-4bit` |
-| LFM3-1.7B | `litert-community/LFM3-1.7B-LiteRT` GPU `LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm`, on the Mac `LFM3-1.7B_int4_gpu_ekv2048.litertlm`, Android CPU `LFM3-1.7B_mixed_int4_ekv2048.litertlm` | `LiquidAI/LFM3-1.7B-GGUF` · `LFM3-1.7B-Q4_K_M.gguf` | `LiquidAI/LFM3-1.7B-MLX-4bit` |
+| LFM3-1.7B | `litert-community/LFM3-1.7B-LiteRT` GPU `LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm`, on the Mac and the Galaxy S26 `LFM3-1.7B_int4_gpu_ekv2048.litertlm`, Android CPU `LFM3-1.7B_mixed_int4_ekv2048.litertlm` | `LiquidAI/LFM3-1.7B-GGUF` · `LFM3-1.7B-Q4_K_M.gguf` | `LiquidAI/LFM3-1.7B-MLX-4bit` |
 | Qwen3.8-27B | `litert-community/Qwen3.8-27B/wi4b32_32k` | `unsloth/Qwen3.8-27B-GGUF` · `Qwen3.8-27B-UD-Q4_K_M.gguf` | `mlx-community/Qwen3.8-27B-4bit` |
 | Gemma 4 26B-A4B | `litert-community/gemma-4-26B-A4B-it-litert-lm` · `gemma-4-26B-A4B-it.litertlm` | `unsloth/gemma-4-26B-A4B-it-GGUF` · `gemma-4-26B-A4B-it-UD-Q4_K_M.gguf` | `mlx-community/gemma-4-26b-a4b-it-4bit` |
 
@@ -75,11 +75,13 @@ verified 2026-07-18, catalog comment).
 
 | Model | LiteRT-LM file (cpu / gpu) | llama.cpp GGUF |
 |---|---|---|
-| Qwen3 0.6B | `Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm` (both; `qwen3_0_6b_mixed_int4.litertlm` until 2026-10-19, section "Qwen3 0.6B LiteRT-LM file (2026-10-19)") | `Qwen3-0.6B-Q4_K_M.gguf` (session anchor) |
-| Qwen3 1.7B | `Qwen3_1.7B.litertlm` (INT8) / `Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm` | `Qwen3-1.7B-Q4_K_M.gguf` |
+| Qwen3 0.6B | `Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm` (both; `qwen3_0_6b_mixed_int4.litertlm` until 2026-10-19, section "Qwen3 0.6B LiteRT-LM file (2026-10-19)") | `Qwen3-0.6B-Q4_K_M.gguf` (session anchor), on the CPU of the Galaxy S26 `Qwen3-0.6B-Q4_0.gguf` |
+| Qwen3 1.7B | `Qwen3_1.7B.litertlm` (INT8) / `Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm` | `Qwen3-1.7B-Q4_K_M.gguf`, on the CPU of the Galaxy S26 `Qwen3-1.7B-Q4_0-pure.gguf` |
 | Gemma 4 E2B | `gemma-4-E2B-it.litertlm` (both) | `gemma-4-E2B-it-Q4_K_M.gguf` |
 | Qwen3 4B | `qwen3_4b_mixed_int4.litertlm` (both) | `Qwen3-4B-Q4_K_M.gguf` |
 | Gemma 4 E4B | `gemma-4-E4B-it.litertlm` (both) | `gemma-4-E4B-it-Q4_K_M.gguf` |
+
+The Q4_0 files come from `ggml-org/Qwen3-0.6B-GGUF` and `mlboydaisuke/edge-llm-bench-files`. They were the faster ones when both files of a model ran there in turns. The other phones keep the Q4_K_M files.
 
 ### iPhone 17 Pro and Mac M4 Max (same ids on both; LiteRT and llama.cpp on Metal, MLX on Metal; Core AI on the GPU engine since v2)
 

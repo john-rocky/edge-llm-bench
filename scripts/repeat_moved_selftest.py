@@ -1170,9 +1170,10 @@ def week_cases(tmp, key, order=False):
         ok(weekly(on) == weekly(off) and on.low >= dj.free_floor_gb(on.dev), f"week: {key}: every weekly run at its minute with repeats and without them")
     minutes = [round((e - s).total_seconds() / 60) for s, e, *_ in on.repeats]
     anchor = on.need[on.schedule["anchors"]] / 60
-    # a phone whose nights are full measures nothing again before the week's next run, and says each time how much time was missing
-    full = key == "s26"
-    if full and not order:
+    # a phone whose nights are full measures nothing again before the week's next run, and says each time how much time was missing;
+    # a longer or a shorter list can leave a night of the S26 with room for a repeat, and then the rule of the other phones holds
+    full = key == "s26" and not on.repeats
+    if key == "s26" and not order:
         room_after_the_week(tmp, tree)
     ok((not on.repeats and full_nights(on.said_of(), landed) if full else on.repeats) and not off.repeats and all(f"{e:%H:%M}" <= "08:00" and gate == "0" and not cut and not lacks for _, e, gate, cut, lacks in on.repeats)
        and not on.over_firing and max(minutes, default=0) + anchor <= 60 and len({s.date() for s, *_ in on.repeats}) == len(on.repeats),
