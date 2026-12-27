@@ -193,14 +193,13 @@ class OneAnswer(unittest.TestCase):
             newest = {row["campaign"] for row in rows}
             load, root = board.load, board.ROOT
             with patch.object(board, "load", lambda name: rows if name == "device-runs.csv" else load(name)):
-                said = {"leaderboard": tables(board, board.generate)}
+                said = {"leaderboard": tables(board, board.generate), "bench compare": {}}
+                for name in map(os.path.basename, newest):      # in here: whether a long prompt was answered is read from the same runs in both
+                    said["bench compare"].update(report(RAW / name))
             said["dashboard"] = tables(render_dashboard, lambda: render_dashboard.build(
                 os.path.join(root, render_dashboard.DEFAULT_CELLS), os.path.join(root, render_dashboard.DEFAULT_SCHEDULE), 10, datetime.date.today(),
                 summary_csv=os.path.join(tmp, "device-runs.csv")))
             said["bench page"] = page(tmp)
-        said["bench compare"] = {}
-        for name in map(os.path.basename, newest):
-            said["bench compare"].update(report(RAW / name))
         shared, apart = collections.Counter(), []
         for pair in set().union(*said.values()):
             found = {place: answer[pair] for place, answer in said.items() if pair in answer}
