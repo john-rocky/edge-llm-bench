@@ -1,0 +1,7 @@
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 short-chat runs=4 context-tokens=2048
