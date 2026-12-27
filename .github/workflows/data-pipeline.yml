@@ -610,6 +610,9 @@ jobs:
         with:
           python-version: "3.11"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: first-token estimates against first steps timed in the runs of this repository
+        if: ${{ !cancelled() }}
+        run: python scripts/test_first_token_check.py
       - name: the iPhones of the weekly cloud run (a stand-in phone and a fake cloud; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week/test_iphone.py
