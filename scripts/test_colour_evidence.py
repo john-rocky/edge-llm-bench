@@ -50,17 +50,26 @@ class ColourEvidence(unittest.TestCase):
             ("D both", (100, 100, 100), {"C": [effect(90, 110)]}, {}),
             ("E", (110, 100), {"A": [effect(107, 110)], "B": [effect(100, 103)]}, {"A": "best"}),
             ("F", (110, 100, 100), {"B": [effect(100, 110)]}, {"A": "best"}),
-            ("G", (115, 110, 100), {"B": [effect(99, 110)]}, {"A": "best", "C": "worst"}),
+            ("G", (115, 110, 100), {"B": [effect(99, 110)]}, {"A": "best"}),
         ):
             with self.subTest(example=label):
                 self.assertEqual(keep(numbers, changes), kept)
-        self.assertEqual(keep((110, 100, 100), {"B": [effect(110)]}), {"A": "best", "C": "worst"})
+        self.assertEqual(keep((110, 100, 100), {"B": [effect(110)]}), {"A": "best"})
         self.assertEqual(keep((400, 400, 398), {"A": [effect(400, 440)]}, TIME), {"B": "best", "C": "best"})
+
+    def test_only_a_moving_green_changes_the_marks(self):
+        for case, numbers, changes, expected in (
+            ("ordinary numbers move", (130, 100, 90), {"C": [effect(90, 103)]}, {"A": "best"}),
+            ("green moves", (130, 100, 90), {"C": [effect(90, 140)]}, {}),
+            ("all within the width", (104, 102, 100), {"C": [effect(100, 105)]}, dict.fromkeys(KEYS, "best")),
+        ):
+            with self.subTest(case=case):
+                self.assertEqual(keep(numbers, changes), expected)
 
     def test_two_values_in_the_same_state_move_together(self):
         warm = "state", "after a full pass"
         self.assertEqual(keep((110, 100), {"A": [effect(99, target=warm)], "B": [effect(90, target=warm)]}),
-                         {"A": "best", "B": "worst"})
+                         {"A": "best"})
         self.assertEqual(keep((110, 100), {"A": [effect(107, target=warm)], "B": [effect(103, target=warm)]}),
                          {"A": "best"})
 
@@ -69,7 +78,7 @@ class ColourEvidence(unittest.TestCase):
         self.assertEqual(keep((100, 100), {"A": [effect(90, 100)]}), {"B": "best"})
         self.assertEqual(keep((100, 100), {"A": [effect(90, 100)]}, TIME), {"A": "best"})
         self.assertEqual(keep((100, 100), {"A": [effect(100, 110)]}, TIME), {"B": "best"})
-        self.assertEqual(keep((111, 100), {"B": [effect(100, 103), effect(100, 104)]}), {"A": "best", "B": "worst"})
+        self.assertEqual(keep((111, 100), {"B": [effect(100, 103), effect(100, 104)]}), {"A": "best"})
 
     def test_exact_rule_matches_present_colours_at_every_attainable_value(self):
         points = list(map(Fraction, (80, 90, 100, 105, 110, 120)))
@@ -108,19 +117,19 @@ class ColourEvidence(unittest.TestCase):
                 ends = evidence._clock_range(board, point, metric, Fraction(100), Fraction(120))
                 self.assertEqual(ends, (90, 120))
 
-    def test_open_clock_takes_green_and_red_away_but_can_leave_both(self):
+    def test_open_clock_can_take_green_away_or_leave_it(self):
         board = row_colours.board
         open_time = evidence._clock_range(board, {"ttft_open": (90, None)}, TIME, Fraction(100), Fraction(100))
         self.assertEqual(open_time, (90, float("inf")))
         timing = evidence.Effect("clock ends", *open_time, "", "a run that times the first word", "")
         self.assertEqual(keep((100, 120), {"A": [timing]}, TIME), {})
-        self.assertEqual(keep((100, 80), {"A": [timing]}, TIME), {"A": "worst", "B": "best"})
+        self.assertEqual(keep((100, 80), {"A": [timing]}, TIME), {"B": "best"})
         source, witness_effect, witness = evidence.loss_witness(
-            "A", "best", dict(A=Fraction(100), B=Fraction(120)), {"A": [timing]}, TIME, 5)
+            "A", dict(A=Fraction(100), B=Fraction(120)), {"A": [timing]}, TIME, 5)
         self.assertEqual((source, witness_effect), ("A", timing))
         self.assertGreater(witness["A"], 126)
         self.assertIn("Time the first word.",
-                      evidence.loss_note("A", "best", source, TIME, 0, witness["A"], timing)[0])
+                      evidence.loss_note("A", source, TIME, 0, witness["A"], timing)[0])
         rate = evidence._project_first_token(timing, 9)
         self.assertEqual((rate.low, rate.high), (0, 100))
         self.assertEqual(keep((100, 80), {"A": [rate]}, "prefill_tps"), {})
@@ -169,12 +178,11 @@ class ColourEvidence(unittest.TestCase):
         self.assertFalse(evidence._within_reply_budget(board, "native-benchmark-1024x256", 257))
 
     def test_note_uses_the_value_that_turns_the_comparison(self):
-        values = dict(A=Fraction(90), B=Fraction(98), C=Fraction(106))
-        moving = effect(86, 106)
-        # C can be green and close to A only between 98/1.05 and 90*1.05.
-        source, _, witness = evidence.loss_witness("A", "worst", values, {"C": [moving]}, SPEED, 5)
-        self.assertEqual((source, witness), ("C", dict(values, C=Fraction("94.5"))))
-        self.assertNotEqual(displayed(witness.values()).get("A"), "worst")
+        values = dict(A=Fraction(106), B=Fraction(98), C=Fraction(90))
+        moving = effect(90, 112)
+        source, witness_effect, witness = evidence.loss_witness("A", values, {"C": [moving]}, SPEED, 5)
+        self.assertEqual((source, witness_effect, witness), ("C", moving, dict(values, C=Fraction(112))))
+        self.assertEqual(displayed(witness.values()), {"C": "best"})
 
     def test_first_token_and_prompt_speed_are_the_same_reading(self):
         same_context = ("context", "672")
@@ -213,7 +221,7 @@ class ColourEvidence(unittest.TestCase):
     def test_combination_only_note_names_the_largest_change(self):
         shown = dict(A=Fraction(110), B=Fraction(100))
         changes = {"A": [effect(103)], "B": [effect(109)]}
-        source, _, witness = evidence.loss_witness("A", "best", shown, changes, SPEED, 5)
+        source, _, witness = evidence.loss_witness("A", shown, changes, SPEED, 5)
         self.assertEqual((source, witness), ("B", {"A": 103, "B": 109}))
         self.assertEqual(displayed((103, 100)).get("A"), "best")
         self.assertEqual(displayed((110, 109)).get("A"), "best")

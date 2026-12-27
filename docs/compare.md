@@ -551,17 +551,17 @@ Where a runtime has a faster public form than the one that runs here, the plan a
 where somebody measured it ([what the numbers mean](what-the-numbers-mean.md#before-you-call-one-faster)).
 
 With three runtimes or more on one processor, two lines about all of them follow, for example `On the GPU, all 3 together:` and
-`prompt: A is the fastest, B the slowest`. Between the CPU and the GPU nothing is said: a phone's table can have both.
+`prompt: A is the fastest`. Between the CPU and the GPU nothing is said: a phone's table can have both.
 
 - An engine is called the fastest only if it beats every other engine or shares first place with engines that beat all the rest.
-  The same rule applies to the slowest. When only some engines can be compared, the report names the ones it leaves out.
+  When only some engines can be compared, the report names the ones it leaves out.
 - Two speeds can count as about the same when they are at most 5 % apart. On an Android phone the same run moves more, and it is 10 % on the
   CPU, and on the GPU and the NPU 20 % for the reply and 30 % for the prompt. These are the lines for `text` in
   [widths.tsv](../methodology/widths.tsv); a comparison runs no short chat.
 - A ※ points to a note below. Beside a name it is about that number, beside `prompt` or `reply` it is about all of them, for example
   that they were not measured the same way.
 - Where the first word of one runtime was not timed, its prompt speed is a range. It has an order only with a number that lies outside
-  the whole range. If it has none with one of the others, none is called the fastest or the slowest at the prompt.
+  the whole range. If it has none with one of the others, none is called the fastest at the prompt.
 - A number that is known to be wrong, or whose reply is no answer at all, is not compared.
   A broken reply takes away the order on its own task. The report names the file and task.
   If the clocks disagree, the report also leaves that engine and file out of the order on its other tasks.

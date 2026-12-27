@@ -1,4 +1,4 @@
-"""The colours of a row: green, red, grey and the sign ※, for every surface that marks a number (the tables, ./bench compare, the page). This is the one
+"""The colours of a row: green, grey and the sign ※, for every surface that marks a number (the tables, ./bench compare, the page). This is the one
 place that decides them. render_leaderboard.py says which of two numbers is ahead and how well that is known; here is only what is painted.
 How far apart two numbers may be and still have one colour stands in methodology/widths.tsv (widths.py)."""
 import collections
@@ -18,7 +18,7 @@ UNTIMED, NOT_TIMED = "estimated: the first word was not timed in this run", "fir
 OTHER_RUNS = "estimated from other runs, so it can be off: the first word was not timed in this run"       # nobody knows how much longer it may have taken
 ONE_STEP = "the first word was not timed in this run"       # the same where only an average reply step is known: the number is the sure end
 PROMPT_WORDS = "LiteRT-LM's repeated token"      # beside another runtime's number that has no colour for it
-PROMPT_COLOUR = "LiteRT-LM read one repeated token here, and with a text this number could have another colour"
+PROMPT_COLOUR = "LiteRT-LM read one repeated token here, and with a text this number might gain or lose green"
 # A few words for a note below a table: the beginning of a reason (not_ranked, undecided) and what the note says of it
 NOTE_WORDS = (
     ("one side read the prompt in a step that our program set", "different MLX prompt step"),
@@ -161,6 +161,11 @@ BUILT_CACHE = "each of the launches of one side also built the engine's file cac
 SAID_OF_ONE = ("a reply repeats itself", "one reply went", "the clock's ceiling fell", "older version")
 MANY = {"decode_tps": "reply speeds", "prefill_tps": "prompt speeds", "ttft_ms": "times to the first word"}
 FILE_COLOURS = "the colours depend on the file"
+GREEN_LEGEND = ("Green and bold: the fastest number of the row, and every number too close to it to call. "
+                "How close depends on the machine and the task.")
+COLOUR_NOTES = ("A row with one number has no green. The colours read one build per runtime and processor. "
+                "Green stays only if it holds for every value the measurements here allow. "
+                "A ※ leads to the reason below the table. Grey means the number is out of the comparison.")
 
 
 class RowMarks(collections.namedtuple("RowMarks", "marks why notes note pairs wide uncompared reasons days", defaults=((), (), None))):
@@ -210,27 +215,8 @@ def width(plat, where, metric, task="", device=""):
 
 
 def row_legend(task="", device=""):
-    """The words below a table that has these colours, with the widths of the file; task: "short-chat" for a table of short chats."""
-    def span(plats, places):
-        some = [percent for plat in plats for at in places for m in NUMBERS if (percent := width(plat, at, m, task, device)) is not None]
-        if not some:
-            return "no comparison"
-        return " to ".join(dict.fromkeys(f"{float(x):g}" for x in (min(some), max(some)))) + " %"
-    others = [plat for plat in widths.KIND if plat != "android"]
-    if widths.task_kind(task) == widths.CHAT:
-        same = (f"About the same in the short chat: within {span(others, ('CPU', 'GPU', 'NPU'))} "
-                f"(Android phones: {span(['android'], ('CPU', 'GPU', 'NPU'))}), because the same file varies between runs. ")
-        cpu = [f"{float(percent):g} % for {what}" for metric, what in zip(NUMBERS, ("replies", "prompts", "the first token"))
-               if (percent := width("android", "CPU", metric, task, device)) is not None]
-        if cpu:
-            same += "Android CPU: " + ", ".join(cpu) + ". "
-    else:
-        same = (f"About the same: within {span(others, ('CPU', 'GPU'))} (Android phones: {span(['android'], ['CPU'])} on the CPU, {span(['android'], ['GPU'])} on the GPU, where "
-                "the same run differs that much from launch to launch). ")
-    return (same + "The colours read one build per runtime and processor. Green and bold means nobody is clearly faster. "
-            "Red means nobody is clearly slower and every green number is clearly faster. "
-            "A colour stays only if it holds for every value the measurements here allow. "
-            "A ※ leads to the reason below the table. Grey means the number is out of the comparison.")
+    """The words that explain the green, grey and the mark beside a number."""
+    return f"{GREEN_LEGEND} {COLOUR_NOTES}"
 
 
 # The page gives these builds a column of their own. An integrated GPU is a different processor.
@@ -280,11 +266,11 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
     row shows for this metric. estimate: {key: value}, the one number by which a prompt speed is painted whose first word was not timed and which the
     table prints as a range; without it such a number goes by ordered_number, never by its upper end.
     -> RowMarks(marks, why, notes, note, pairs, wide, uncompared, reasons, days).
-    marks: {key: "best" (green), "worst" (red) or "grey"}. Green: no other number is better by more than the line (width), so numbers that are alike
-    are all green, and so is a whole row of them. Red: not green, no other number is worse by more than the line, and every green one is better by
-    more than the line: near a green number the red gives way, and the green stays. One number alone has no colour, and memory has none.
-    A number that LiteRT-LM read from its repeated token may have gained from it (_without_the_gain). A colour of the row stands only where it is the same
-    whatever it gained, from nothing up to that. Else the number of LiteRT-LM is grey, and another runtime's number has no colour but a ※.
+    marks: {key: "best" (green) or "grey"}. Green: no other number is better by more than the width. A whole row within the width is green.
+    One number alone has no colour, and memory has none.
+    A number that LiteRT-LM read from its repeated token may have gained from it (_without_the_gain). Green stands only where it holds
+    whatever it gained, from nothing up to that. Where green depends on the gain, the number of LiteRT-LM is grey, and another runtime's
+    number has no colour but a ※. A number that could never be green stays ordinary.
     why: {key: reason} of each grey number: _wrong_itself, or `outside`: {key: why}, what a caller knows. It takes no colour from the others.
     A colour that order() and about_the_same() do not carry stays, and a ※ says so, with (a few words for below the table, the whole reason for the end
     of the page). notes: {key: [such pairs]}, the ※ beside a number, for what concerns that number alone: other bits, other programs, a file that nobody
@@ -328,12 +314,12 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
                     del own[k]
                 else:
                     own[k].append((PROMPT_WORDS, PROMPT_COLOUR))
-            # Keep the existing grey decisions and the comparisons used for order notes.
+            # Exclude other builds from green after checking the repeated-token readings.
             read = [k for k in keys if k not in forms]
             if any(k in forms for k in keys):
                 sure = (_sure_colours(read, value, {k: v for k, v in without.items() if k in read}, metric, percent)
                         if len(read) > 1 else {})
-            colours = {k: colour for k, colour in sure.items() if colour and k in read}
+            colours = {k: "best" for k in read if sure.get(k) == "best"}
             note_colours = set(colours)
             if evidence and colours and len(read) > 1:
                 row_values = {k: value[k] for k in read}
@@ -341,12 +327,12 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
                                                           {k: colour_evidence.exact(shown[k]) for k in read}, metric, spans or {})
                 measured = colour_evidence.rounded_effects(measured, precision)
                 kept = colour_evidence.surviving(colours, row_values, measured, metric, percent)
-                for k, colour in colours.items():
+                for k in colours:
                     if k in kept:
                         continue
-                    source, effect, point = colour_evidence.loss_witness(k, colour, row_values, measured, metric, percent)
+                    source, effect, point = colour_evidence.loss_witness(k, row_values, measured, metric, percent)
                     joint = sum(point[column] != v for column, v in row_values.items()) > 1
-                    own[k].append(colour_evidence.loss_note(column_name(k, judged), colour, column_name(source, judged),
+                    own[k].append(colour_evidence.loss_note(column_name(k, judged), column_name(source, judged),
                                                             metric, precision, point[source], effect, joint, row_values[source]))
                 colours = kept
             marks.update(colours)
@@ -379,10 +365,10 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
                     left.append(w)
             (of_row if coloured else others).update(list(dict.fromkeys(left)))
         row_words = {note_words(words) for words in of_row}
-        for k in keys:
+        for k, words_in_record in doubts.items():
             if k not in marks:
                 continue
-            for words in dict.fromkeys(doubts.get(k, ())):
+            for words in dict.fromkeys(words_in_record):
                 few = note_words(words)
                 already = {existing for existing, _ in own[k]}
                 if few in already or few in row_words:
@@ -409,7 +395,7 @@ def table_note(rows, covered=None):
     If given, covered collects the row names each sentence covers, by reason, so a shorter note can omit those names."""
     sentences = list(dict.fromkeys(itertools.chain(*(got.uncompared for got in rows.values()))))
     all_rows = rows
-    rows = {name: got for name, got in rows.items() if not got.uncompared or {"best", "worst"} & set(got.marks.values())}
+    rows = {name: got for name, got in rows.items() if not got.uncompared or "best" in got.marks.values()}
     said = {name: [pair[0] for pair in (got.note, got.wide, got.days) if pair] for name, got in rows.items()}
     for words in dict.fromkeys(itertools.chain(*said.values())):
         others = [name for name, got in rows.items() if words not in (*said[name], *got.reasons)]
@@ -439,23 +425,15 @@ def _without_the_gain(plat, task, judged, keys, value, metric):
 
 
 def _sure_colours(keys, value, without, metric, percent):
-    """{key: "best", "worst" or None = none} for each number whose colour is the same whatever LiteRT-LM gained from its repeated token: each number of `without`
-    stands anywhere between value and without, and each one for itself. A key that is missing here could have two colours. So no other runtime turns green
-    because a number that is ahead of it or level with it is in doubt."""
+    """{key: "best" or None} where the green claim holds or fails for every possible repeated-token gain.
+    A missing key can be green at one reading and ordinary at another. Each reading varies independently."""
     line, colours = 1 + percent / 100, {}
     fast, slow = ({k: 1 / v if metric.endswith("_tps") else v for k, v in some.items()} for some in ({k: value[k] for k in keys}, {k: without.get(k, value[k]) for k in keys}))
-    edge = line * min(slow.values())        # no number above it is ever green, every other one is at some gain
-    green = max(min(slow[k], edge) for k in keys if fast[k] <= edge)        # the slowest that a green number can be
+    edge = line * min(slow.values())        # at or below this time a number can be green
     for k in keys:
-        others = [(fast[o], slow[o]) for o in keys if o != k]
-        near = line * min(least for least, _ in others)
-        if slow[k] <= near:
+        if slow[k] <= line * min(fast[o] for o in keys if o != k):
             colours[k] = "best"
-        elif fast[k] <= edge:
-            continue
-        elif fast[k] > line * green and all(most <= line * fast[k] for _, most in others):
-            colours[k] = "worst"
-        elif not all(least <= line * slow[k] and (line * least < slow[k] or most > near) for least, most in others):       # never red either
+        elif fast[k] > edge:
             colours[k] = None
     return colours
 

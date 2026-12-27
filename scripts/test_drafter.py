@@ -274,7 +274,7 @@ class Logs(unittest.TestCase):
 
 class Apart(Fixture):
     """Made-up runs of one session: LiteRT-LM on the GPU as ever, the two halves of a pair, the one with a helper 1.6 times as fast, and
-    two others on the GPU, one of them in the same state and with the same file, so that the plain rows have a best and a worst."""
+    two others on the GPU, one of them in the same state and with the same file, so that the plain rows have a proven fastest number."""
 
     def setUp(self):
         super().setUp()
@@ -315,7 +315,7 @@ class Apart(Fixture):
 
     def test_the_plain_rows_keep_their_rank(self):
         line = {arm: (arm, a) for arm, a in self.arms.items() if arm != "llama.cpp-gpu"}      # its start-up run is another state: no order
-        self.assertEqual(judge.ranks("android", TEXT, line), {"litert-lm-gpu": "best", "litert-lm-webgpu": "worst"})
+        self.assertEqual(judge.ranks("android", TEXT, line), {"litert-lm-gpu": "best"})
 
     def test_the_tables_show_the_pair_by_itself(self):
         def tables(rows):

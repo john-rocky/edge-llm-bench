@@ -3,6 +3,7 @@
 Only changed.py says "slower" or "faster", of two versions that ran side by side. Every other number is "lower" or "higher", also one
 that fell from run to run with the same version, with what is missing."""
 import collections
+import itertools
 
 import cpu_library
 import render_leaderboard as judge
@@ -266,7 +267,9 @@ def headline(data):
 def _count_cases(data, rows, subject, task, who):
     places = {m: [place(row, m) for row in rows] for m in S.SPEEDS}
     if not any(filter(None, places["decode_tps"] + places["prefill_tps"])):
-        some = any(S.ranking(row, m) for row in rows for m in S.SPEEDS)     # two of three may have an order, and still nobody is the fastest
+        # Two numbers can have a proven order even when the row has no proven fastest number.
+        some = any(S.order(one, other, metric)[0] in ("ahead", "behind")
+                   for row in rows for one, other in itertools.combinations(S.equals(row).values(), 2) for metric in S.SPEEDS)
         nobody = (" the runtimes cannot be ranked" if not some else f", {subject} cannot be ranked against the fastest other runtime" if subject else
                   ", no runtime can be called the fastest")
         return (f"With {task}{nobody} in any of {plural(len(rows), 'case')} (model and processor), "

@@ -138,7 +138,7 @@ class PromptClock(unittest.TestCase):
     def test_no_first_step_at_all(self):
         rival = number("android", "llama.cpp-gpu", [1000] * 3)
         words = "LiteRT-LM's first output token was not timed, and nothing on record says how long it took: its prompt speed is an estimate, {} tok/s or less".format
-        for rate, who, why, order in ((2000, None, [words("2,000.0")], {}), (500, 1, [], {"a": "worst", "b": "best"})):        # ahead by its own clock: that may be too fast. Behind by it: surely behind
+        for rate, who, why, order in ((2000, None, [words("2,000.0")], {}), (500, 1, [], {"b": "best"})):        # ahead by its own clock: that may be too fast. Behind by it: surely behind
             ours = number("android", "litert-lm-gpu", [rate] * 3)
             self.assertEqual(self.judged("android", ours, rival), (who, why))
             self.assertEqual(board.ranks("android", NATIVE, {"a": ours, "b": rival}, "prefill_tps"), order)
@@ -323,7 +323,7 @@ class PromptClock(unittest.TestCase):
         pair = {arm: number("ios", arm, [rate] * 3, ttft_ms=ms, **text)[1] for arm, rate, ms in (("onnxruntime-genai-cpu", 366, "5000"), ("litert-lm-cpu", 255, "4000"))}
         self.assertEqual({arm: (a["prefill_printed"], a["first_step"]) for arm, a in pair.items()}, {"onnxruntime-genai-cpu": (200, prompt_clock.ONE_CLOCK), "litert-lm-cpu": (250, prompt_clock.ONE_CLOCK)})
         got = row_colours.row_marks("ios", SHORT, {arm: (arm, a) for arm, a in pair.items()}, "prefill_tps", 0)
-        self.assertEqual(got.marks, {"litert-lm-cpu": "best", "onnxruntime-genai-cpu": "worst"})
+        self.assertEqual(got.marks, {"litert-lm-cpu": "best"})
         self.assertNotIn(row_colours.UNTIMED, [few for some in got.notes.values() for few, _ in some])
 
     @patch.object(board.widths, "prompt_lines", return_value={})       # what a repeated token gains is another test's (test_same_state)
@@ -451,7 +451,7 @@ class FirstToken(unittest.TestCase):
                 self.assertIn("LiteRT-LM, time to the first word: no green, because nobody timed LiteRT-LM's first word, so it may be slower than shown. Time the first word."
                               .replace("time to the first word:", f"{row_colours.colour_evidence._METRIC_WORDS[metric]}:"), [few for few, _ in marks.notes["LiteRT-LM"]])
                 marks = board.row_marks("android", NATIVE, {"LiteRT-LM": one, "llama.cpp": faster}, metric)
-                self.assertEqual(marks.marks, {"LiteRT-LM": "worst", "llama.cpp": "best"})
+                self.assertEqual(marks.marks, {"llama.cpp": "best"})
                 (few, whole), = [note for note in marks.notes["LiteRT-LM"] if note[0] == row_colours.ONE_STEP]
                 self.assertIn(words, whole)
                 self.assertLessEqual(len(whole.split()), 25)

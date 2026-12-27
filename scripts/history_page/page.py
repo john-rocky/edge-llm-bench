@@ -32,6 +32,7 @@ from cloud_week.settings import NOT_MEASURED
 from news import CALLED, FIRST_ANSWERS
 import same_way
 from regression_rule import SPREAD_FLAG, unconfirmed
+from row_colours import COLOUR_NOTES, GREEN_LEGEND
 from words import (ANSWERS, METRIC, SHORT_RULE, change_words, day, days, few_runs, how_measured, listing, lower, not_decided_yet, number, recovered,
                    pass_words, plural, processor_of, rule_sentences, sentence, size_of, speed_name, standing_words, task_name, task_words,
                    why_no_order, with_version, cut_name, who)
@@ -44,6 +45,7 @@ SYSTEMS = {"android": "Android", "ios": "iOS", "mac": "macOS", "linux": "Linux"}
 SHORT_QUESTIONS, MATHS = "Short questions", "School maths"
 MARKED = None   # the runtime whose columns and lines stand out (--subject); None = none does
 REPOSITORY = "https://github.com/john-rocky/edge-llm-bench"
+WIDTHS_PAGE = REPOSITORY + "/blob/main/methodology/widths.tsv"
 MEMORY_PAGE = REPOSITORY + "/blob/main/methodology/memory.md#peak-memory"   # what each program's memory number counts
 WORDS_PAGE = REPOSITORY + "/blob/main/docs/what-the-numbers-mean.md"
 BUILD_WORDS = "android-s26-cpu-llama.cpp"      # the trial named in methodology/fastest-forms.tsv
@@ -459,7 +461,7 @@ def form_note(point, form):
 
 
 class Colours:
-    """The colours of one table and the notes under it (standings.marks): green for the fastest numbers, red for the slowest, grey for one that
+    """The colours of one table and the notes under it (standings.marks): green for the fastest numbers, grey for one that
     does not count. A mark ※ stands beside the number, or beside the model's name where it concerns the whole row, and its few words stand
     under the table with the models they belong to."""
 
@@ -483,7 +485,7 @@ class Colours:
         self.grey, self.written = {}, {}      # (runtime, reason) -> its numbers; runtime -> all its numbers in this table
         places = {judge.place(line["current"]["platform"], line["arm"]) for row in rows for rt, line in row["cells"].items() if rt in runtimes}
         if "integrated GPU" in places and len(places) > 1:
-            self.sentences["The integrated GPU's numbers are held only against each other, so the slowest of a row may have no red."] = None
+            self.sentences["The integrated GPU's numbers are held only against each other."] = None
         by_reason = {}
         for metric in metrics:
             found = {row["id"]: self.of[row["id"], metric] for row in rows}
@@ -630,13 +632,13 @@ class Colours:
         return rank, MARK if notes or timing or fall else ""
 
     def rank_word(self, row, rt, metric, rank):
-        """For who hears the page: the colour itself, and "among the fastest" or "among the slowest" only where the rank is proven."""
-        if rank in ("best", "worst"):
+        """For who hears the page: say "among the fastest" where that rank is proven, else say the colour."""
+        if rank == "best":
             key = row["id"], metric
             if key not in self.ranks:
                 self.ranks[key] = S.ranking(row, metric)
             if self.ranks[key].get(rt) != rank:
-                return f'<span class="sr"> {"green" if rank == "best" else "red"}</span>'
+                return '<span class="sr"> green</span>'
         return f'<span class="sr"> {RANK_WORDS[rank]}</span>' if rank else ""
 
     def answer(self, row, runtime):
@@ -664,7 +666,7 @@ class Colours:
     def html(self):
         """The notes under the table, after all its numbers were written."""
         def marked_note(few, rows):
-            if ": no green, because " in few or ": no red, because " in few:
+            if S.LOST_COLOUR.search(few):
                 return f'※ <span class="withheld-colour">{esc(few)}</span> <small>{esc(rows)}</small>'
             return f"※ {esc(few)}: {esc(rows)}"
 
@@ -808,10 +810,9 @@ def counted_files(data):
 def top(data, trials=False):
     """The title and one short line. Everything else that is not a number stands in the last section."""
     out = [f"<h1>{esc(title(data))}</h1>"]
+    key = f' {esc(GREEN_LEGEND)} See the <a href="{WIDTHS_PAGE}">table of widths</a>.'
     if not data["lines"]:
-        return "\n".join(out + [f"<p>{esc(empty_reason(data))}</p>", less_words(data)])
-    key = (' <span class="best">&nbsp;Green&nbsp;</span> is the fastest in the row, with all that are about '
-           'the same; <span class="worst">&nbsp;red&nbsp;</span> the slowest.' if coloured(data) else "")
+        return "\n".join(out + [f"<p>{esc(empty_reason(data))}{key}</p>", less_words(data)])
     if trials:
         key += f' See <a href="#tried">{TRIAL_LINK}</a>.'
     out[0] = f'<div class="title">{out[0]}<p>Tokens per second, higher is faster.{key}</p></div>'
@@ -822,15 +823,6 @@ def top(data, trials=False):
         if count := digest.numbers(items):
             out.append(f'<p><a href="#changed">{plural(count, "number")} {"is" if count == 1 else "are"} {words}</a>.</p>')
     return "\n".join(filter(None, out))
-
-
-def coloured(data):
-    """Has any of the first tables a colour?"""
-    for place in {key[:3] for key in data["tables"]}:
-        rows = data["tables"].get((*place, S.head_task(data["tables"], *place)), [])
-        if S.side_by_side(rows) and any(S.marks(row, metric, runtimes_of(rows, first_table=True)).marks for row in rows for metric in S.SPEEDS):
-            return True
-    return False
 
 
 def fallen_line(data):
@@ -947,8 +939,7 @@ def meaning(data):
     """The last section: what the words, the colours and the marks mean, and every reason."""
     if not data["lines"]:
         return ""
-    rows = [row for found in (data["tables"] or data["pairs"]).values() for row in found]
-    out = ['<section id="meaning">', "<h2>About these tables</h2>", measured_line(data), programs_line(data), stand_legend(rows)]
+    out = ['<section id="meaning">', "<h2>About these tables</h2>", measured_line(data), programs_line(data), stand_legend()]
     if END.reasons:
         out.append("<h3>※ and grey: the whole reasons</h3>" + (f"<p>A place without a test in brackets is the test of the first tables: {esc(task_words(S.HEAD_TASK)[0])}.</p>"
                                                                 if any(where.endswith(")") for places in END.reasons.values() for where in places) else "") + "<ul>" + "".join(
@@ -1123,20 +1114,9 @@ def task_anchor(device, processor, task):
     return slug(device, processor, task)
 
 
-def stand_legend(rows):
-    """How to read the colours and the mark, at the end of the page: a short chat has widths of its own."""
-    groups = {}
-    for row in sorted(rows, key=lambda row: row["task"] != S.HEAD_TASK):
-        local = judge.widths.local_phone(row["platform"], row["device"])
-        groups.setdefault((judge.widths.task_kind(row["task"]), local), row)
-    lines = []
-    has_local = any(local for _, local in groups)
-    for (_, local), row in groups.items():
-        text = judge.row_legend(row["task"], row["device"])
-        if has_local:
-            text = ("Local phone widths. " if local else "Public widths. ") + text
-        lines.append(text.split(" Green and bold:")[0] if lines else text)
-    said = "".join(f"<p>{esc(text)}</p>" for text in lines)
+def stand_legend():
+    """How to read the colours and the mark at the end of the page."""
+    said = f"<p>{esc(COLOUR_NOTES)}</p>"
     said += ("<p>The numbers of one row come from one set of runs, measured in turns, where one has them all. Where none has, it is the newest set with LiteRT-LM and the fastest other "
              "runtime by reply speed, for this page asks where LiteRT-LM stands against it. A set with these two also goes before "
              "an older one with every runtime where other programs ran beside that one and no record says so of the newer one. "
@@ -1553,7 +1533,7 @@ def gaps(counts):
             if asked.comparable(records[one], records[two])]
 
 
-RANK_WORDS = {"best": "among the fastest", "worst": "among the slowest", "grey": "does not count"}
+RANK_WORDS = {"best": "among the fastest", "grey": "does not count"}
 
 
 # ---------------------------------------------------------------- what changed

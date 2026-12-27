@@ -11,7 +11,7 @@ The remaining tables follow by device (listed devices in order, then others by n
 
 Each device, processor and task has one row per model. The first screen counts each listed model once
 at each place, even when it has no runs yet. Each runtime shows one file across all sizes.
-Where another public file of a runtime is faster in one speed and would change a colour there, that speed of the row has no green and no red,
+Where another eligible public file would change which runtimes are green for a speed, that speed of the row has no green,
 and the ※ at the model's name leads to the files and their numbers.
 The prompt speed, reply speed, first token, memory and [right answers](right-answers.md) come from the front file.
 Open the model's entry to see the file names and bits, and the context length where a model was measured with more than one. Open **Other files of these models** under
@@ -111,8 +111,9 @@ speed or time above.
 
 ## Reading the colors on the page
 
-The page compares the numbers in each row using the [width for the device, processor, metric and task](../methodology/widths.tsv).
-Two numbers within that width count as about the same for color. A width over 100 % gives no green or red.
+Green and bold: the fastest number of the row, and every number too close to it to call. How close depends on the machine and the task.
+A row with one number has no green.
+See the [table of widths](../methodology/widths.tsv) for each device, processor, metric and task. A width over 100 % gives no green.
 A note explains why a colored number may still leave the order of the runtimes uncertain.
 
 In short chats on the published Android phones the widths for reply speed, prompt speed and time to the first token are

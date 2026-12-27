@@ -4,7 +4,7 @@ Nothing here decides which sitting or run counts or which number is ahead. That 
   render_leaderboard.latest_session       which sitting stands behind a number, of all with one version of the runtime
   render_leaderboard.front_file, one_set  which file stands for a runtime in a row, and which sitting gives all numbers of the row
   render_leaderboard.arm_row              which runs of a sitting count, their medians and their ranges
-  render_leaderboard.order, ranks         which of two numbers is better, which of a row is the fastest and the slowest
+  render_leaderboard.order, ranks         which of two numbers is better, which number of a row is the fastest
   render_leaderboard.fastest              whether a sentence may call the first one of a row the fastest
   render_leaderboard.not_ranked           why two numbers have no order
   row_colours.row_marks, painted          which colour a number has, and which number has it
@@ -521,7 +521,7 @@ def equals(row):
 
 
 def ranking(row, metric, colours=False):
-    """{runtime: 'best' or 'worst'} of the numbers of one row (render_leaderboard.ranks). Memory has no order here: the
+    """{runtime: 'best'} of the numbers of one row (render_leaderboard.ranks). Memory has no order here: the
     programs do not hold their files in the same kind of memory (methodology/memory.md)."""
     return _of_the_line(judge.ranks, row, metric, colours) or {}
 
@@ -613,7 +613,7 @@ def visible_marks(row, metric, runtimes=None):
         notes = {rt: rest for rt, values in notes.items() if (rest := [pair for pair in values if not LOST_COLOUR.search(pair[0])])}
     if metric in judge.SPEEDS:
         for rt, rank in found.marks.items():
-            if rank in ("best", "worst"):
+            if rank == "best":
                 point = row["cells"][rt]["current"]
                 existing = notes.get(rt, [])
                 said = " ".join(itertools.chain(*existing))
@@ -948,7 +948,7 @@ def _with_number(row):
 
 
 def file_colours(row, metric, columns=None):
-    """{processor: why the colours of this speed depend on the file there}. columns: the ones that a table shows, None = all: the colours of a table that leaves one out
+    """{processor: why the green numbers for this speed depend on the file there}. columns: the ones that a table shows, None = all: the colours of a table that leaves one out
     are asked for the others alone. A copy of the row with other_files=None keeps every colour, as in the tables of all files."""
     if not row.get("other_files"):
         return {}
@@ -992,7 +992,7 @@ def _file_colours(row, others, since):
                 name = re.sub(r"\.(?:gguf|litertlm|pte|onnx|zip)$", "", file_title(line).rstrip("/").split("/")[-1])
                 files.append(f"{rt} with {name}, {number(metric, printed(point, metric)[0])} {METRIC[metric][2]}")
             where = f" on the {processor}" if mixed else ""
-            note = f"no colours for {speed}{where}: they change with another public file ({'; '.join(files)})"
+            note = f"no green for {speed}{where}: another public file changes which numbers are green ({'; '.join(files)})"
             out.setdefault(metric, {})[processor] = dict(faster=faster, swaps=result.swaps, before=result.before, note=note)
     return out
 

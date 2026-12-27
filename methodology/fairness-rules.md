@@ -403,7 +403,7 @@ that passed every timing check.
   | has a word of the subject, but fewer than two of the question, and is the filler text again or has hardly a small word such as "the" (checked on Linux only, by `./bench compare`) | `reply-in-other-words` | the number, "the reply uses almost no word of the question" beside it, in no order |
   | is coherent, but in Chinese or Portuguese to an English question | `reply-in-chinese`, `reply-in-portuguese` | the number, "the reply is in Portuguese, to an English question" beside it; its order stays |
 
-  "In no order": never the fastest or the slowest, no sentence and no count that says faster, and below the others in
+  "In no order": never the fastest, no sentence and no count that says faster, and below the others in
   the leaderboard. It holds where only one engine ran the row too. Where several engines ran the model and the same reason
   stands beside every one, the model does it: the order stands and the rows say so (`render_leaderboard.settled`).
   Beside a number in no order, for this reason or another, no sentence and no count calls a lower one the fastest
@@ -1537,10 +1537,11 @@ Not yet, our tools still add:
   other models we run both prompts in turns and take 1.5 times the largest gain from repetition for each device, processor,
   program, task and number, counting at least the wider spread of the two sets of passes unless the text was faster, when we
   count zero (`two prompts` in [widths.tsv](widths.tsv)). An order or a tie of a prompt speed or a time to the first token that
-  comes from the repeated token holds only where it does with that percentage taken off too. A colour of a row stands only where
-  it is the same whatever the token gained, from nothing up to that percentage. Else the number of LiteRT-LM is grey, and another
-  runtime's number has no colour; a note below the table says why. The reply speed is left alone. Without such a line for the
-  device nothing is taken off. The gain is read from LiteRT-LM's own prompt time. The first token in a table also holds an
+  comes from the repeated token holds only where it does with that percentage taken off too. From no gain to the full measured
+  gain, a LiteRT-LM number is grey if it can be green at one reading and ordinary at another, ordinary if it can never be green,
+  and green if it is green at every reading. If another runtime's green depends on the gain, its number is ordinary and a note
+  below the table says why. The reply speed is left alone. Without such a line for the device nothing is taken off. The gain
+  is read from LiteRT-LM's own prompt time. The first token in a table also holds an
   upper bound of the first step, and that bound counts the time in which the message is made into tokens: 2 to 3 ms more with
   the text on the GPU of the Mac Studio (M4 Max). There, with LiteRT-LM v0.21.0 and 1,024 / 256, the prompt itself took the
   same time within 0.4 % for Gemma 4 E2B and E4B, Qwen3 0.6B, 1.7B and 4B and LFM3 1.7B.
@@ -1666,10 +1667,9 @@ which counter sees what.
 ### 16.11 How our tables read these rules
 
 - One place says which of two numbers is better: `scripts/render_leaderboard.py`. `order` names the better one and the kind of
-  the order (16.7, no. 4), `not_ranked` the reasons why neither runtime may be called faster, `ranks` the best and the worst
-  number of a line. Every table and report of this repository that names one asks there; `scripts/compare.py` prints the answer
-  under each ratio, and `scripts/pair_orders.py` writes every pair with its order, or the reasons why it has none, as one line
-  of JSON. The tables and dashboards that our scripts write name none. They put `≠` and a number's own part (`≠ first pass`) on
+  the order (16.7, no. 4). `not_ranked` gives the reasons why neither runtime may be called faster. `ranks` gives the best number
+  of a line. `scripts/compare.py` prints the order under each ratio, and `scripts/pair_orders.py` writes every pair with its order,
+  or the reasons why it has none, as one line of JSON. The dashboards put `≠` and a number's own part (`≠ first pass`) on
   every number of a line that was not timed like another one of it (`unlike_marks`).
 - `pass_state` reads from a row of the summary what the engine had done in the process before the counted pass:
 
@@ -1758,7 +1758,7 @@ which counter sees what.
   compared, the main column supplies them. The other build's note names the one used.
   An integrated GPU is a processor of its own. The colors go by the numbers. Two numbers within the width for that
   kind of device, processor, task and number count as about the same. Every runtime in the row uses the same width.
-  A width over 100 % gives no green or red.
+  A width over 100 % gives no green.
   The public widths and counts are in `methodology/widths.tsv`. An NPU of a published phone without a line there uses the GPU line.
   For Android phones listed in `devices/unpublished.tsv` the widths come from `methodology/widths-local.tsv` in your own checkout.
   If the table or line is missing, Android phones use 10 % on the CPU. On the GPU and NPU they use 20 % for replies
@@ -1777,12 +1777,13 @@ which counter sees what.
   On the results page a speed of a row has colours only where they do not depend on the file. A runtime can have another public file that is faster in one speed
   than its file in front, as printed, and that could stand in front itself, by the same rules for the file, its answers, its release and the week's runs.
   The colours are read for every combination of the files in front and the fastest such file of each runtime, with its number from a set of runs of the row
-  where there is one, else from its newest set. If one combination changes one colour, that speed of the row has no green and no red. Grey stays, and a ※ at the
-  model's name leads to the files and their numbers. The files in front, their numbers and the orders stay as they are, and folded rows keep their colours. A table that
-  leaves a runtime out is read for the others alone.
-  - Green and bold means nobody in the row is faster beyond the width. Red means nobody is slower
-    beyond the width and every green number is faster beyond it.
-  - A colour stays only if it holds for every combination of values the measurements here allow.
+  where there is one, else from its newest set. If one combination changes which runtimes would be green, that speed of the row has no green.
+  Grey stays, and a ※ at the model's name leads to the files and their numbers. Folded rows use their own files.
+  A table that leaves a runtime out is read for the others alone.
+  - Green and bold: the fastest number of the row, and every number too close to it to call. How close depends on the machine and the task.
+    A row with one number has no green.
+    See the [table of widths](widths.tsv).
+  - A green stays only if it holds for every combination of values the measurements here allow.
     The evidence is for the same machine, processor, task and speed. A value is the middle of a whole
     set of runs: one pass or one launch is no value of its own, because the width covers how far they
     lie apart. A form trial uses the same content
@@ -1794,10 +1795,10 @@ which counter sees what.
     changes both readings together. A reply count above the task budget supplies no reply-clock range.
     A measured setting supplies one measured value. Separate corrections reach only as far
     as the furthest one measured. If a fault can only slow a number down, the correction can only make it faster.
-  - A withheld colour leaves its number in ordinary type with a ※. The note below the table gives
-    the runtime, speed and value that can change the colour, and what run would settle it.
+  - A number stays in ordinary type with a ※ if a reading can take its green away. The note below the table gives
+    the runtime, speed and value that can take the green away, and what run would settle it.
     Where several readings must change together, it names the one farthest from the displayed value.
-    A doubt with no size measured here also gets a ※.
+    A doubt with no size measured here also gets a ※ when the number has a colour.
   - A mark beside the model applies to the whole row. A mark beside a number applies to that number.
     The note below the table names the models it belongs to. A reason shared by more than half the rows
     may be stated once with its exceptions. A difference in file bits alone adds no mark to a front row.
@@ -1811,12 +1812,12 @@ which counter sees what.
     first step of the same file was timed in other launches on the same phone, it uses their median, and the page says "first
     step from another run".
   - Where a faster public form of a runtime has been measured, the row shows the number of that form and is colored by it.
-  - A row with one valid number has no color. Memory has none between two runtimes. Nothing is counted from colors.
+  - Memory has no color between two runtimes. Nothing is counted from colors.
 - A number that was typed in from a report, for every runtime alike: where nobody can download the report's file, a stored
   record with a public file takes its place. A record of an older version takes it only when it is faster. A typed number that
   stays says "its file is not public" where that is so.
 - In the Markdown tables, `ranks` calls a number the best of its row when it has an order ahead of every other number of
-  the same place of compute, and the worst when it is behind every one of them. An order that is read from an older session, or
+  the same place of compute. An order that is read from an older session, or
   that holds only by the counted size of 16.7, no. 6, gives no color there. A number whose reply fails the check of §12 is left
   out first, and so is a second file of the same runtime. No note beside the number says which ones were left out.
 - A program can hand over open questions in a file (`read_questions` has the format, `question_cell` the words for a cell). A

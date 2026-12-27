@@ -8,6 +8,7 @@ import collections
 import csv
 import datetime
 import functools
+import itertools
 import json
 import math
 import contextlib
@@ -334,49 +335,51 @@ class SameState(unittest.TestCase):
 
         def painted(metric, *sides):
             some = row_colours.row_marks("mac", NATIVE, dict(zip("abc", sides)), metric)
-            return "".join({"best": "g", "worst": "r", "grey": "-"}.get(some.marks.get(k), ".") for k in "abc"[:len(sides)]), some.why.get("a", "")
+            letters = {"best": "g", "grey": "-"}
+            return "".join(letters[some.marks[k]] if k in some.marks else "." for k in "abc"[:len(sides)]), some.why.get("a", "")
 
         rival, far = side("mlx-swift", 100), side("llama.cpp", 70)
         for metric in ("prefill_tps", "ttft_ms"):
             pair = "mac", NATIVE, side("litert-lm", 98), rival, metric
             with gain(0):
                 self.assertTrue(board.about_the_same(*pair))
-                self.assertEqual(painted(metric, *pair[2:4], far), ("ggr", ""))
+                self.assertEqual(painted(metric, *pair[2:4], far), ("gg.", ""))
             with gain(9):                                                   # level, and behind without the gain
                 self.assertFalse(board.about_the_same(*pair))
                 self.assertEqual((board.order(*pair), board.not_ranked(*pair), board.by_numbers(*pair)[0]), (None, [board.PROMPT_COST], "open"))
-                self.assertEqual(painted(metric, *pair[2:4], far), ("-gr", board.PROMPT_COST))
+                self.assertEqual(painted(metric, *pair[2:4], far), ("-g.", board.PROMPT_COST))
                 self.assertEqual(painted(metric, *pair[2:4]), ("-g", board.PROMPT_COST))     # level or behind: the other one is in front either way
-                self.assertEqual(painted(metric, side("litert-lm", 98, True), rival, far), ("ggr", ""))
-                self.assertEqual(painted(metric, side("litert-lm", 110), rival, far), ("g.r", ""))      # ahead, and level without it: the other one's green is in doubt
+                self.assertEqual(painted(metric, side("litert-lm", 98, True), rival, far), ("gg.", ""))
+                self.assertEqual(painted(metric, side("litert-lm", 110), rival, far), ("g..", ""))      # ahead, and level without it: the other one's green is in doubt
                 self.assertEqual(painted(metric, side("litert-lm", 110), rival), ("g.", ""))
-                self.assertEqual(painted(metric, side("litert-lm", 130), rival, far), ("g.r", ""))
-                self.assertEqual(painted(metric, side("litert-lm", 60), rival, far), ("rg.", ""))      # the slowest with and without it
-                self.assertEqual(painted(metric, side("litert-lm", 78), rival, far), ("-gr", board.PROMPT_COST))      # neither, and red without it
-                self.assertEqual(painted("decode_tps", side("litert-lm", 98), rival, far), ("ggr", ""))
+                self.assertEqual(painted(metric, side("litert-lm", 130), rival, far), ("g..", ""))
+                self.assertEqual(painted(metric, side("litert-lm", 60), rival, far), (".g.", ""))      # always outside the green width
+                self.assertEqual(painted(metric, side("litert-lm", 78), rival, far), (".g.", ""))      # the gain cannot bring it within the width
+                self.assertEqual(painted("decode_tps", side("litert-lm", 98), rival, far), ("gg.", ""))
             with gain(2):                                                   # level with and without the gain
                 self.assertTrue(board.about_the_same(*pair))
-                self.assertEqual(painted(metric, *pair[2:4], far), ("ggr", ""))
+                self.assertEqual(painted(metric, *pair[2:4], far), ("gg.", ""))
             fast, slow = side("mlx-swift", 150), side("llama.cpp", 100)
-            with gain(9):                                                   # level with the slowest, and behind it without the gain: red either way
-                self.assertEqual(painted(metric, side("litert-lm", 98), fast, slow), ("rg.", ""))
-            with gain(25):                                                  # in the middle, and level with the slowest without the gain
-                self.assertEqual(painted(metric, side("litert-lm", 120), fast, slow), ("-gr", board.PROMPT_COST))
+            with gain(9):                                                   # outside the green width at every reading
+                self.assertEqual(painted(metric, side("litert-lm", 98), fast, slow), (".g.", ""))
+            with gain(25):                                                  # the middle reading stays outside the green width
+                self.assertEqual(painted(metric, side("litert-lm", 120), fast, slow), (".g.", ""))
             with gain(9):                                                   # no number of the row has a sure colour, and a speed below the digits of the table is a speed
                 self.assertEqual(painted(metric, side("litert-lm", 100), side("litert-lm", 100)), ("--", board.PROMPT_COST))
-                self.assertEqual(painted(metric, side("litert-lm", 0.004), side("mlx-swift", 0.001)), ("gr", ""))
-            with gain(14):                                                  # two files: the first is in front whatever each of them gained
+                self.assertEqual(painted(metric, side("litert-lm", 0.004), side("mlx-swift", 0.001)), ("g.", ""))
+            with gain(14):                                                  # the first file is always green, the second may be green
                 two = side("litert-lm", 142), side("litert-lm", 128), side("mlx-swift", 120), side("llama.cpp", 80)
-                self.assertEqual(row_colours.row_marks("mac", NATIVE, dict(zip("abcd", two)), metric).marks, {"a": "best", "b": "grey", "d": "worst"})
+                marks = row_colours.row_marks("mac", NATIVE, dict(zip("abcd", two)), metric)
+                self.assertEqual((marks.marks, marks.why), ({"a": "best", "b": "grey"}, {"b": board.PROMPT_COST}))
         with gain(9):                                                       # the other runtime's number that has no colour for it says why
             some = row_colours.row_marks("mac", NATIVE, dict(a=side("litert-lm", 110), b=rival, c=far), "prefill_tps")
             self.assertEqual((some.why, some.notes["b"]), ({}, [(row_colours.PROMPT_WORDS, row_colours.PROMPT_COLOUR)]))
 
     def test_a_colour_of_a_row_holds_for_every_gain_between_nothing_and_the_line(self):
-        """Not at the two ends only: 1,000 / 1,048 / 1,101 ms is green, green, red, at a gain of 0.1 % green, green, none, and at 0.4 % green, red, red."""
+        """Check green claims for independently varying readings, including at the exact width."""
         def colours(times, line):
             green = [t for t in times if t <= line * min(times)]
-            return ["best" if t in green else "worst" if line * t >= max(times) and t > line * max(green) else None for t in times]
+            return ["best" if t in green else None for t in times]
 
         def swept(fast, slow, line):
             """The colours that stay at every place that makes a difference: where a number in doubt is one line away from another one, and between two such places."""
@@ -400,7 +403,16 @@ class SameState(unittest.TestCase):
         def sure(fast, slow, percent, metric="ttft_ms"):
             return row_colours._sure_colours(range(len(fast)), dict(enumerate(fast)), dict(enumerate(slow)), metric, percent)
 
-        self.assertEqual(sure([1000, 1048, 1101], [1000, 1048 * Fraction("1.004"), 1101], Fraction(5)), {0: "best"})
+        fast = [1000, 1048, 1101]
+        slow = [1000, 1048 * Fraction("1.004"), 1101]
+        self.assertEqual(sure(fast, slow, Fraction(5)), {0: "best", 2: None})
+        metric = "ttft_ms"
+        line = {i: cell("mac", arm, [v] * 3, NATIVE, metric=metric)
+                for i, (arm, v) in enumerate(zip(("mlx-swift", "litert-lm", "llama.cpp"), fast))}
+        gains = {("FIXTURE-MAC", "GPU", "LiteRT-LM", board.widths.NUMBER[metric], NATIVE): 0.4}
+        with patch.object(board.widths, "prompt_lines", return_value=gains):
+            got = board.row_marks("mac", NATIVE, line, metric, estimate=dict(enumerate(fast)))
+        self.assertEqual((got.marks, got.why), ({0: "best", 1: "grey"}, {1: board.PROMPT_COST}))
         dice = random.Random(26)
         for turn in range(1500):
             fast = [Fraction(dice.randint(80, 130)) for _ in range(dice.randint(2, 5))]
@@ -628,8 +640,8 @@ class SameState(unittest.TestCase):
                 self.assertEqual("the side that drew its tokens" in words, who is None, words)
                 self.assertEqual(board.by_numbers("mac", LONG, *pair)[0], "open" if who is None else "order")
             marked = board.row_marks("mac", LONG, {"file": one, "other": other})
-            self.assertTrue(any("cost for this number is unknown" in whole for _, whole in marked.notes["file"]))
-            self.assertEqual(marked.marks["file"], "best" if ours > theirs else "worst")
+            self.assertEqual(any("cost for this number is unknown" in whole for _, whole in marked.notes.get("file", ())), ours > theirs)
+            self.assertEqual(marked.marks.get("file"), "best" if ours > theirs else None)
             self.assertIn(note.capitalize() + ".", board.row_notes("mac", LONG, one))
             self.assertNotIn(note, board._with_file_note("mac", *one, str(ours), "—")[0])
             if ours > theirs:
@@ -947,8 +959,7 @@ class SameState(unittest.TestCase):
             ("mlx-swift", 90), ("llama.cpp", 80), ("onnxruntime-genai-cpu", 30), ("llama.cpp-cpu", 20), ("core-ai-ane", 50))}
         for _, a in line.values():
             a["launches"] = ["first", "second"]
-        self.assertEqual(board.ranks("mac", NATIVE, line), {"mlx-swift": "best", "llama.cpp": "worst",
-                                                            "onnxruntime-genai-cpu": "best", "llama.cpp-cpu": "worst"})
+        self.assertEqual(board.ranks("mac", NATIVE, line), {"mlx-swift": "best", "onnxruntime-genai-cpu": "best"})
 
     def test_an_order_is_of_one_of_two_kinds(self):
         side = lambda arm, values, file: cell("android", arm, values, NATIVE, cold=False, **file)  # noqa: E731
@@ -964,7 +975,7 @@ class SameState(unittest.TestCase):
             self.assertEqual(board.order("android", NATIVE, rival, slow), (0, kind))
             self.assertEqual(board.order_words("android", NATIVE, slow, rival), words)
             # the second kind names no best number unless the switch says so, and never lets a sentence be written
-            won = {"a": "worst", "b": "best"}
+            won = {"b": "best"}
             self.assertEqual(board.ranks("android", NATIVE, {"a": slow, "b": rival}), won if kind == board.SAME_BITS else {})
             with patch.object(board, "RANK_AS_PUBLISHED", True):
                 self.assertEqual(board.ranks("android", NATIVE, {"a": slow, "b": rival}), won)
@@ -1354,7 +1365,7 @@ class SameState(unittest.TestCase):
                                                                                      for a in ("mlx-swift", "core-ai")])))
         # two launches a side are enough here
         self.assertEqual(board.ranks("android", NATIVE, {"a": side("litert-lm-cpu", INT4, (0, 10), values=(40, 41)),
-                                                         "b": side("onnxruntime-genai-cpu", INT4)}), {"a": "best", "b": "worst"})
+                                                         "b": side("onnxruntime-genai-cpu", INT4)}), {"a": "best"})
 
     def test_two_versions_start_under_the_same_clock(self):
         def same(a, b, arm="litert-lm-cpu", plat="android", lab=False, sittings=("s", "s")):
@@ -1956,8 +1967,8 @@ class SameState(unittest.TestCase):
         return "".join({"best": "g", "worst": "r", "grey": "x", None: "-"}[got.marks.get(key)] for key in "abcd"[:len(values)])
 
     def test_the_colours_of_a_row(self):
-        for values, marks in (((200, 201, 202), "ggg"), ((300, 200, 100), "g-r"), ((200, 198, 100, 98), "ggrr"), ((100, 84, 71, 60), "gg-r"),
-                              ((200, 100), "gr"), ((200, 199), "gg"), ((200,), "-")):
+        for values, marks in (((200, 201, 202), "ggg"), ((300, 200, 100), "g--"), ((200, 198, 100, 98), "gg--"), ((100, 84, 71, 60), "gg--"),
+                              ((200, 100), "g-"), ((200, 199), "gg"), ((200,), "-")):
             got = self.colours(values)
             self.assertEqual((self.letters(values), got.why, got.notes, got.note), (marks, {}, {}, None), values)     # the order function carries every one of them
         got = self.colours((200, 198, 100))
@@ -1966,16 +1977,16 @@ class SameState(unittest.TestCase):
         one = cell("android", "litert-lm-gpu", (199.9, 200, 200.1), NATIVE, cold=False, metric="prefill_tps")
         self.assertEqual([row_colours.painted("android", NATIVE, one, "prefill_tps", *more) for more in ((), (None,), (150,))], [one[1]["prefill_ordered"]] * 2 + [150])
         # a time is better low; memory has no colours
-        self.assertEqual(self.letters((400, 900), "ttft_ms"), "gr")
+        self.assertEqual(self.letters((400, 900), "ttft_ms"), "g-")
         self.assertEqual(board.row_marks("mac", NATIVE, {"a": cell("mac", "mlx-swift", [1] * 3, NATIVE)}, "mem_peak_mb"), ({}, {}, {}, None, {}, None, (), (), None))
 
-    def test_a_green_number_stays_and_only_a_red_one_gives_way(self):
+    def test_green_includes_the_width_from_the_fastest(self):
         with patch.object(row_colours, "width", return_value=row_colours.Fraction(5)):
-            for values, marks in (((100, 96, 92, 88), "gg-r"), ((4350, 4330, 4140), "gg-"), ((4350, 4330, 4100), "ggr"), ((100, 96, 91.5), "gg-"), ((100, 95), "gr")):
+            for values, marks in (((100, 96, 92, 88), "gg--"), ((4350, 4330, 4140), "gg-"), ((4350, 4330, 4100), "gg-"), ((100, 96, 91.5), "gg-"), ((100, 95), "g-")):
                 self.assertEqual(self.letters(values), marks, values)
             # the border itself is "about the same", and it is reckoned exactly
             for one, other in ((105, 100), (21, 20), (8.4, 8), (1.05, 1), (72.45, 69)):
-                for metric, times, apart in (("decode_tps", 1, "gr"), ("ttft_ms", 100, "rg")):
+                for metric, times, apart in (("decode_tps", 1, "g-"), ("ttft_ms", 100, "-g")):
                     border, past = (self.letters((round(v * times, 2), other * times), metric) for v in (one, one + .02))
                     self.assertEqual((border, past), ("gg", apart), (one, metric))
 
@@ -1984,14 +1995,15 @@ class SameState(unittest.TestCase):
                                                   ("android", "CPU", "prefill_tps"), ("android", "GPU", "decode_tps"), ("android", "GPU", "prefill_tps"), ("android", "GPU", "ttft_ms"),
                                                   ("android", "NPU", "decode_tps"), ("windows", "integrated GPU", "decode_tps"), ("mac", "NPU", "ttft_ms"))]
         self.assertEqual(within, [5, 5, 5, 5, 10, 20, 30, 30, 20, 5, 5])
-        self.assertTrue(board.row_legend().startswith("About the same: within 5 % (Android phones: 10 % on the CPU, 20 to 30 % on the GPU, where"))
+        self.assertTrue(board.row_legend().startswith("Green and bold: the fastest number of the row, and every number too close to it to call. "
+                                                     "How close depends on the machine and the task."))
         self.assertEqual({row_colours.width(plat, where, m) for plat in ("mac", "ios", "windows", "linux") for where in ("CPU", "GPU") for m in row_colours.NUMBERS}, {5})
         # another day does not widen the line, it is said beside the row
         line = {"a": cell("mac", "mlx-swift", (99.9, 100, 100.1), NATIVE), "b": cell("mac", "llama.cpp", (91.9, 92, 92.1), NATIVE, campaign="results/raw/another")}
         got = board.row_marks("mac", NATIVE, line)
-        self.assertEqual((got.marks, got.notes, got.note[0], got.pairs["b", "a"]), ({"a": "best", "b": "worst"}, {}, "measured in different sets of runs", "numbers"))
+        self.assertEqual((got.marks, got.notes, got.note[0], got.pairs["b", "a"]), ({"a": "best"}, {}, "measured in different sets of runs", "numbers"))
         # two green numbers more than 5 % apart have a reason of their own
-        for values, marks, wide in (((115, 100, 50), "ggr", True), ((105, 100, 50), "ggr", False), ((104, 100, 50), "ggr", False), ((200, 115, 100), "grr", False)):
+        for values, marks, wide in (((115, 100, 50), "gg-", True), ((105, 100, 50), "gg-", False), ((104, 100, 50), "gg-", False), ((200, 115, 100), "g--", False)):
             got = self.colours(values)
             self.assertEqual((self.letters(values), got.wide and got.wide[0]), (marks, row_colours.WIDE if wide else None), values)
 
@@ -2003,7 +2015,7 @@ class SameState(unittest.TestCase):
             ("decode_tps", 20, (120, 95, 80, 87), (150, 95, 80, 102), (3,)),
             ("ttft_ms", 30, (130, 100, 200), (65, 100, 200), (0,)),
             ("decode_tps", 5, (104, 100, 70), (106, 100, 70), (0,)),
-            ("decode_tps", 5, (110, 86, 80, 80), (110, 86, 84, 84), (2, 3)),
+            ("decode_tps", 5, (110, 86, 80, 80), (110, 86, 84, 84), ()),
         )
 
         def points(values):
@@ -2016,19 +2028,25 @@ class SameState(unittest.TestCase):
             return board.row_marks("android", SHORT, {i: (p["arm"], p["a"]) for i, p in shown.items()}, metric,
                                    estimate={i: p[metric] for i, p in shown.items()})
 
-        for metric, width, values, faster, swaps in examples:
+        for (metric, width, values, faster, swaps), front_green in zip(examples, ((0,), (0,), (0,), (0, 1), (0, 1), (0,))):
             for runtimes in (arms, (arms[1], arms[0], *arms[2:])):
                 with self.subTest(metric=metric, front=values, runtimes=runtimes), patch.object(row_colours, "width", return_value=width):
                     front, other = points(values), points(faster)
                     picked = {i: [(p, [p])] for i, p in other.items() if p[metric] != front[i][metric]}
                     before = colours(metric, {}).marks
-                    self.assertIn("worst", before.values())
+                    self.assertEqual(before, dict.fromkeys(front_green, "best"))
                     if faster == (120, 110, 70):
                         self.assertEqual(colours(metric, {i: (0, other[i]) for i in picked}).marks, before)
                     got = board.file_colours("android", SHORT, front, picked, [metric], lambda p, m: p[m], colours)
-                    self.assertEqual(list(got), [metric])
-                    self.assertEqual(got[metric]["GPU"].before, before)
-                    self.assertEqual(got[metric]["GPU"].swaps, [swaps])
+                    if swaps:
+                        self.assertEqual(list(got), [metric])
+                        self.assertEqual(got[metric]["GPU"].before, before)
+                        self.assertEqual(got[metric]["GPU"].swaps, [swaps])
+                    else:
+                        self.assertEqual(got, {})
+                        for size in range(1, len(picked) + 1):
+                            for choice in itertools.combinations(picked, size):
+                                self.assertEqual(colours(metric, {i: (0, other[i]) for i in choice}).marks, before)
 
     def test_a_word_in_a_models_reply_names_no_phone(self):
         """A model wrote of the pixels of a picture, and the check of the stored files took its record for a phone's."""
@@ -2057,7 +2075,9 @@ class SameState(unittest.TestCase):
         def compare(device):
             pair = [cell("android", arm, [v] * 3, minutes=minutes, device=device, cpu_cap_start_drop_pct="0")
                     for arm, v, minutes in (("litert-lm-cpu", 112, (1, 4, 5)), ("onnxruntime-genai-cpu", 100, (2, 3, 6)))]
-            return board.row_marks("android", SHORT, dict(enumerate(pair))), board.order("android", SHORT, *pair)
+            excluded = cell("android", "llama.cpp", [150] * 3, device=device, cpu_cap_start_drop_pct="0")
+            marks = board.row_marks("android", SHORT, dict(enumerate([*pair, excluded])), outside={2: "reply failed"})
+            return marks, board.order("android", SHORT, *pair)
 
         with tempfile.TemporaryDirectory() as folder, patch.object(board, "set_line", SET_LINE), chat_widths():
             local = pathlib.Path(folder) / "widths-local.tsv"
@@ -2066,7 +2086,7 @@ class SameState(unittest.TestCase):
                 for place, expected in (("CPU", [10, 10, 10]), ("GPU", [20, 30, 30]), ("NPU", [20, 30, 30])):
                     self.assertEqual([row_colours.width("android", place, m, SHORT, phone) for m in widths.NUMBER], expected)
                 public = compare(reference)
-                self.assertEqual(public[0].marks, {0: "best", 1: "worst"})
+                self.assertEqual(public[0].marks, {0: "best", 2: "grey"})
                 self.assertEqual(public[1], (0, board.SAME_BITS))
                 self.assertEqual(compare(phone), public)
                 state = "litert-lm-cpu", "decode_tps", LONG, FIRST, FULL
@@ -2084,32 +2104,34 @@ class SameState(unittest.TestCase):
                 self.assertEqual(widths.width("android", "GPU", "decode_tps", SHORT, phone), 35)
                 self.assertEqual(row_colours.width("android", "NPU", "decode_tps", SHORT, phone), 20)
                 self.assertEqual(widths.width("android", "GPU", "prefill_tps", SHORT, phone), 30)
-                self.assertIn("25 % for replies", board.row_legend(SHORT, phone))
+                self.assertEqual(row_colours.width("android", "CPU", "decode_tps", SHORT, phone), 25)
+                self.assertEqual(board.row_legend(SHORT, phone), board.row_legend())
                 spread = dict(task=SHORT, shown_ranges={"decode_tps": [100, 112, 3]})
                 self.assertEqual(board.runs_apart("android", "CPU", dict(spread, device=phone)), ())
                 self.assertEqual(board.runs_apart("android", "CPU", dict(spread, device=reference)), (100, 112))
                 marks, order = compare(phone)
-                self.assertEqual(marks.marks, {0: "best", 1: "best"})
+                self.assertEqual(marks.marks, {0: "best", 1: "best", 2: "grey"})
                 self.assertIsNotNone(marks.wide)
                 self.assertIsNone(order)
                 self.assertEqual(compare(reference), public)
 
     def test_the_short_chat_has_widths_of_its_own(self):
         def marks(task, metric="decode_tps"):
-            values = {"a": 300, "b": 240, "c": 100}
-            line = {k: cell("android", arm, (v - .1, v, v + .1), NATIVE, cold=False, metric=metric) for (k, v), arm in zip(values.items(), ("litert-lm-gpu", "llama.cpp-gpu", "mlx-swift-gpu"))}
-            got = board.row_marks("android", task, line, metric, estimate=values)       # the values as they are: the test is about the width
+            values = {"a": 300, "b": 240, "c": 100, "d": 200}
+            arms = "litert-lm-gpu", "llama.cpp-gpu", "mlx-swift-gpu", "executorch-vulkan"
+            line = {k: cell("android", arm, (v - .1, v, v + .1), NATIVE, cold=False, metric=metric) for (k, v), arm in zip(values.items(), arms)}
+            got = board.row_marks("android", task, line, metric, estimate=values, outside={"d": "reply failed"})
             return got.marks, bool(got.wide)
         with patch.object(row_colours.widths, "line", lambda plat, place, metric, task="", device="": None if place == "NPU" else {"width_percent": "50" if task == "short-chat" else "5"}):
-            self.assertEqual([marks("short-chat"), marks(NATIVE)], [({"a": "best", "b": "best", "c": "worst"}, True), ({"a": "best", "c": "worst"}, False)])
-            self.assertEqual(marks("short-chat", "ttft_ms"), ({"a": "worst", "b": "worst", "c": "best"}, False))
+            self.assertEqual([marks("short-chat"), marks(NATIVE)],
+                             [({"a": "best", "b": "best", "d": "grey"}, True), ({"a": "best", "d": "grey"}, False)])
+            self.assertEqual(marks("short-chat", "ttft_ms"), ({"c": "best", "d": "grey"}, False))
             self.assertEqual([row_colours.width("android", "NPU", "decode_tps", task) for task in ("short-chat", NATIVE)], [50, 5])       # the GPU's
         with patch.object(row_colours.widths, "line", return_value=None):
             self.assertEqual(row_colours.width("a new system", "GPU", "decode_tps"), 5)
         with chat_widths():
-            legend = board.row_legend(SHORT)
-            self.assertIn("within 5 to 25 % (Android phones: 5 to 80 %)", legend)
-            self.assertIn("Android CPU: 5 % for replies, 80 % for prompts, 40 % for the first token.", legend)
+            self.assertEqual([row_colours.width("android", "CPU", metric, SHORT) for metric in row_colours.NUMBERS], [5, 80, 40])
+            self.assertEqual(board.row_legend(SHORT), board.row_legend())
 
     def test_short_words_for_the_reasons_in_the_tables(self):
         """Read the producers, independently of NOTE_WORDS. Keep formatted reasons together, including both arms of a choice."""
@@ -2207,15 +2229,16 @@ class SameState(unittest.TestCase):
         self.assertEqual({board.place("android", arm) for arm in arms}, {"CPU"})
         with chat_widths():
             self.assertEqual([row_colours.width("android", "CPU", metric, "short-chat") for metric in ("prefill_tps", "ttft_ms")], [80, 40])
-            for metric, values, letters, wide in (("prefill_tps", (181, 181, 100), "ggr", False), ("prefill_tps", (180, 180, 100), "ggg", True), ("prefill_tps", (179, 179, 100), "ggg", True), ("prefill_tps", (181, 104, 100), "gg.", True),
-                                                  ("ttft_ms", (100, 100, 141), "ggr", False), ("ttft_ms", (100, 100, 140), "ggg", True), ("ttft_ms", (100, 100, 139), "ggg", True)):
+            for metric, values, letters, wide in (("prefill_tps", (181, 181, 100), "gg.", False), ("prefill_tps", (180, 180, 100), "ggg", True), ("prefill_tps", (179, 179, 100), "ggg", True), ("prefill_tps", (181, 104, 100), "gg.", True),
+                                                  ("ttft_ms", (100, 100, 141), "gg.", False), ("ttft_ms", (100, 100, 140), "ggg", True), ("ttft_ms", (100, 100, 139), "ggg", True)):
                 line = {arm: cell("android", arm, (v - .1, v, v + .1), NATIVE, cold=False, metric=metric) for arm, v in zip(arms, values)}
                 got = board.row_marks("android", "short-chat", line, metric, estimate=dict(zip(arms, values)))      # the values as they are: the test is about the width
                 with self.subTest(metric=metric, values=values):
                     self.assertEqual("".join({"best": "g", "worst": "r"}.get(got.marks.get(arm), ".") for arm in arms), letters)
                     self.assertEqual(bool(got.wide), wide)
                     self.assertNotIn("not compared", board.table_note({"A": got, "B": got})[0])
-                    self.assertIn("worst", board.row_marks("android", NATIVE, line, metric, estimate=dict(zip(arms, values))).marks.values())       # a long text has the small width
+                    long_text = board.row_marks("android", NATIVE, line, metric, estimate=dict(zip(arms, values)))
+                    self.assertEqual(long_text.marks, {arm: "best" for arm in (arms[:2] if metric == "ttft_ms" or values[0] == values[1] else arms[:1])})       # a long text has the small width
 
     def test_where_one_file_moves_by_more_than_twice_nothing_is_compared(self):
         def row_of(arms, metric, task="short-chat", change=None):
@@ -2240,17 +2263,17 @@ class SameState(unittest.TestCase):
                     broken = row_of(cpu, metric, change={"llama.cpp": {"cold_told": run_flags.SAID[run_flags.BROKEN], "warm_told": run_flags.SAID[run_flags.BROKEN]}})
                     self.assertEqual((broken.marks, broken.uncompared), ({"llama.cpp": "grey"}, (sentence,)))
                     both = board.row_marks("android", "short-chat", {arm: cell("android", arm, (v - .1, v, v + .1), NATIVE, cold=False, metric=metric) for arm, v in zip(cpu[:2] + gpu[:2], (300, 100) * 2)}, metric)
-                    self.assertEqual((set(both.marks), both.uncompared), (set(gpu[:2]), (sentence,)))
-                    self.assertEqual((set(row_of(cpu, metric, NATIVE).marks.values()), row_of(cpu, metric, NATIVE).uncompared), ({"best", "worst"}, ()))
-                self.assertEqual((set(row_of(cpu, "decode_tps").marks.values()), row_of(cpu, "decode_tps").uncompared), ({"best", "worst"}, ()))
-                self.assertNotRegex(board.row_legend("short-chat"), r"\b1\d\d %")
+                    self.assertEqual((set(both.marks), both.uncompared), ({gpu[0]} if metric == "prefill_tps" else {gpu[1]}, (sentence,)))
+                    self.assertEqual((tuple(row_of(cpu, metric, NATIVE).marks.values()), row_of(cpu, metric, NATIVE).uncompared), (("best",), ()))
+                self.assertEqual((row_of(cpu, "decode_tps").marks, row_of(cpu, "decode_tps").uncompared), ({cpu[0]: "best"}, ()))
+                self.assertEqual(board.row_legend("short-chat"), board.row_legend())
         # a place without a line never has another place's; an NPU alone has the GPU's until it has its own
         with patch.object(row_colours.widths, "line", lambda plat, at, metric, task="", device="": {"width_percent": "20"} if at == "GPU" else None):
             self.assertEqual([row_colours.width("android", at, "prefill_tps", "short-chat") == 20 for at in ("GPU", "NPU", "CPU")], [True, True, False])
 
     def test_a_number_that_is_out_is_grey_and_takes_no_colour(self):
         said = lambda code: lambda a: dict(a, cold_told=run_flags.SAID[code], warm_told=run_flags.SAID[code])  # noqa: E731
-        rows = (((300, 200, 100), 0, "xgr"), ((195, 200, 100), 0, "xgr"), ((300, 200, 100), 2, "grx"), ((300, 200), 0, "x-"))
+        rows = (((300, 200, 100), 0, "xg-"), ((195, 200, 100), 0, "xg-"), ((300, 200, 100), 2, "g-x"), ((300, 200), 0, "x-"))
         for values, at, marks in rows:
             for code in (run_flags.BROKEN, run_flags.NO_PROMPT, run_flags.OFF_TASK):
                 got = self.colours(values, change={at: said(code)})
@@ -2258,29 +2281,29 @@ class SameState(unittest.TestCase):
             got = self.colours(values, outside={"abc"[at]: "ran on the CPU"})
             self.assertEqual((self.letters(values, outside={"abc"[at]: "ran on the CPU"}), got.why), (marks, {"abc"[at]: "ran on the CPU"}))
         self.assertEqual(self.colours((300, 200, 100), "prefill_tps", {0: lambda a: dict(a, prompt_clock_early_n=3)})[:2],
-                         ({"a": "grey", "b": "best", "c": "worst"}, {"a": board.WRONG_CLOCK}))
+                         ({"a": "grey", "b": "best"}, {"a": board.WRONG_CLOCK}))
         # a reply that can be read keeps its colour, and the ※ says what is odd; where every engine's is like that, the model does it
         for code in (run_flags.REPEATS, run_flags.NO_ANSWER, run_flags.OTHER_WORDS):
             got = self.colours((300, 200, 100), change={0: said(code)})
-            self.assertEqual((got.marks, got.why, {k: len(v) for k, v in got.notes.items()}, got.note), ({"a": "best", "c": "worst"}, {}, {"a": 1}, None), code)
+            self.assertEqual((got.marks, got.why, {k: len(v) for k, v in got.notes.items()}, got.note), ({"a": "best"}, {}, {"a": 1}, None), code)
         got = self.colours((300, 200, 100), change=dict.fromkeys(range(3), said(run_flags.REPEATS)))
-        self.assertEqual((got.marks, got.notes), ({"a": "best", "c": "worst"}, {}))
+        self.assertEqual((got.marks, got.notes), ({"a": "best"}, {}))
 
     def test_a_prompt_speed_whose_first_word_was_not_timed(self):
         few = lambda got: {k: [words for words, _ in v] for k, v in got.notes.items()}  # noqa: E731
-        for value, marks in ((150, "-gr"), (250, "ggr"), (300, "g-r"), (110, "rgr")):       # it is painted by the one number that the caller hands over
+        for value, marks in ((150, "-g-"), (250, "gg-"), (300, "g--"), (110, "-g-")):       # it is painted by the one number that the caller hands over
             got = self.colours((300, 200, 100), "prefill_tps", estimate={"a": value, "b": None})
             self.assertEqual((self.letters((300, 200, 100), "prefill_tps", estimate={"a": value}), few(got)["a"], "b" in got.notes), (marks, [row_colours.UNTIMED], False), value)
             self.assertEqual((got.pairs["a", "b"], got.pairs["c", "a"]), ("numbers", "numbers"))      # no order was read from it
         # without one it goes by the number its orders are read from, and has a colour too
         untimed = {0: lambda a: dict(a, prompt_words=["LiteRT-LM's first output token was not timed: its prompt speed is an estimate"])}
         got = self.colours((300, 200, 100), "prefill_tps", untimed)
-        self.assertEqual((got.marks, few(got)["a"], "b" in got.notes), ({"a": "best", "c": "worst"}, [row_colours.UNTIMED], False))
+        self.assertEqual((got.marks, few(got)["a"], "b" in got.notes), ({"a": "best"}, [row_colours.UNTIMED], False))
         self.assertEqual(row_colours.UNTIMED, "estimated: the first word was not timed in this run")      # ./bench compare knows such a number by it
 
     def test_a_colour_that_no_order_carries_keeps_a_mark(self):
         def few(got):
-            self.assertEqual(got.marks, {"a": "best", "c": "worst"})
+            self.assertEqual(got.marks, {"a": "best"})
             return {k: [words for words, _ in v] for k, v in got.notes.items()}, got.note and got.note[0]
         # beside the number that it concerns, once
         self.assertEqual(few(self.colours((300, 200, 100), change={2: EIGHT})), ({"c": ["other bits"]}, None))
@@ -2298,7 +2321,7 @@ class SameState(unittest.TestCase):
         self.assertEqual((got.pairs["a", "b"], got.pairs["b", "c"]), ("numbers", "order"))
         # files of two kinds in a row of two: it concerns the row
         got = self.colours((300, 100), change={1: EIGHT})
-        self.assertEqual((got.marks, got.notes, got.note[0]), ({"a": "best", "b": "worst"}, {}, "files of different bits"))
+        self.assertEqual((got.marks, got.notes, got.note[0]), ({"a": "best"}, {}, "files of different bits"))
         for why in (board.OVERLAP, board.SCATTER, board.NEAR_FIRST, "the model file of one side is not published"):
             self.assertNotIn(board.note_words(why), (board.note_words("a reason that nobody has a word for"), "files of different bits"))
 
@@ -2327,14 +2350,14 @@ class SameState(unittest.TestCase):
         line = {k: cell("mac", arm, (v - .1, v, v + .1), NATIVE) for k, arm, v in (("a", "mlx-swift", 400), ("b", "llama.cpp", 300), ("c", "litert-lm", 200), ("d", "mlx-swift", 100))}
         with patch.object(row_colours, "_known_of", lambda plat, task, one, other, *_: ("order", []) if "mlx-swift" in (one[0], other[0]) else ("numbers", [apart])):
             got = board.row_marks("mac", NATIVE, line)
-        self.assertEqual((got.marks, got.note, got.pairs["b", "c"], got.reasons), ({"a": "best", "d": "worst"}, None, "numbers", (sets,)))
-        self.assertEqual(got.notes, {k: [(state, "not timed in the same state")] for k in ("a", "d")})
+        self.assertEqual((got.marks, got.note, got.pairs["b", "c"], got.reasons), ({"a": "best"}, None, "numbers", (sets,)))
+        self.assertEqual(got.notes, {"a": [(state, "not timed in the same state")]})
         self.assertEqual(board.table_note({"A": row_(sets), "B": got}), ("The numbers in this table were measured in different sets of runs.", {}))
 
     def test_each_processor_has_its_own_colours(self):
         arms = ("litert-lm-gpu", "llama.cpp-gpu", "litert-lm-cpu", "llama.cpp")
-        self.assertEqual((self.letters((300, 200, 40, 20), arms=arms), ("a", "c") in self.colours((300, 200, 40, 20), arms=arms).pairs), ("grgr", False))
-        self.assertEqual(self.letters((300, 200, 40), arms=arms), "gr-")
+        self.assertEqual((self.letters((300, 200, 40, 20), arms=arms), ("a", "c") in self.colours((300, 200, 40, 20), arms=arms).pairs), ("g-g-", False))
+        self.assertEqual(self.letters((300, 200, 40), arms=arms), "g--")
 
     def test_a_prompt_of_one_token_has_no_order_with_a_mixture_of_experts(self):
         """LiteRT-LM's own benchmark repeats one token. A model without experts reads that like any other prompt, and a text task has a text."""
@@ -2391,7 +2414,7 @@ class SameState(unittest.TestCase):
             said = [board.known_wrong("android", task, *one, metric) for metric in ("decode_tps", "prefill_tps", "ttft_ms", "mem_peak_mb")]
             self.assertEqual(said, ["too low, more threads than cores (9 on 4)" if known else ""] * 2 + ["", ""], (file, task))
             got = board.row_marks("android", task, {"a": one, "b": cell("android", "litert-lm-cpu", [20] * 3, task), "c": cell("android", "llama.cpp", [10] * 3, task)})
-            self.assertEqual((got.marks, got.why), ({"a": "grey", "b": "best", "c": "worst"}, {"a": said[0]}) if known else ({"a": "best", "c": "worst"}, {}))
+            self.assertEqual((got.marks, got.why), ({"a": "grey", "b": "best"}, {"a": said[0]}) if known else ({"a": "best"}, {}))
         # one version on one day, before and after our runner began to delete the weight cache
         with patch.object(board, "CACHE_DELETED_SINCE", "2026-12-19T01:30"):
             for minutes, wrong in ((range(3), ""), (range(40, 43), "too high, the launch built its weight cache")):
@@ -4174,19 +4197,19 @@ class SameState(unittest.TestCase):
         judge = lambda got: (board.ranks("android", NATIVE, got),  # noqa: E731
                              board.not_ranked("android", NATIVE, got["ours"], got["llama.cpp"]))
         got = line([60, 61], [30, 31])
-        self.assertEqual(judge(got), ({"ours": "best", "llama.cpp": "worst"}, []))
+        self.assertEqual(judge(got), ({"ours": "best"}, []))
         self.assertTrue(board.order_words("android", NATIVE, got["ours"], got["llama.cpp"]).endswith("; " + board.UNTRIED_FILE))
         self.assertEqual([board.beside_mark("android", *x) for x in got.values()], ["", board.UNTRIED_MARK])
         self.assertEqual([board.UNTRIED_FILE + ", so it takes no order away." in [n[0].lower() + n[1:] for n in board.row_notes("android", NATIVE, x)] for x in got.values()], [False, True])
         self.assertNotIn("Q4_0", board.order_words("android", NATIVE, *line([30, 31], [60, 61]).values()))        # it is ahead with this file already
-        self.assertEqual(judge(line([30, 31], [60, 61])), ({"llama.cpp": "best", "ours": "worst"}, []))
+        self.assertEqual(judge(line([30, 31], [60, 61])), ({"llama.cpp": "best"}, []))
         # the caller's file knows how much
         asked = {"decode_tps": {"times": 1.5, "words": ["its other file"], "llama_file": True}}
-        self.assertEqual(judge(line([60, 61], [30, 31], asked)), ({"ours": "best", "llama.cpp": "worst"}, []))
+        self.assertEqual(judge(line([60, 61], [30, 31], asked)), ({"ours": "best"}, []))
         self.assertEqual(judge(line([60, 61], [42, 43], asked)), ({}, ["its other file"]))
         self.assertEqual(board.beside_mark("android", *line([60, 61], [42, 43], asked)["llama.cpp"]), "")
         # another question of the caller's counts by itself, one that shuts the number out too, and the sentence stays
-        for times, want in ((1.5, ({"ours": "best", "llama.cpp": "worst"}, [])), (2.5, ({}, ["a newer build"])), (None, ({}, ["a newer build"]))):
+        for times, want in ((1.5, ({"ours": "best"}, [])), (2.5, ({}, ["a newer build"])), (None, ({}, ["a newer build"]))):
             got = line([60, 61], [30, 31], {"decode_tps": {"times": times, "words": ["a newer build"]}})
             self.assertEqual(judge(got), want, times)
             self.assertEqual(board.beside_mark("android", *got["llama.cpp"]), board.UNTRIED_MARK)
@@ -4261,21 +4284,21 @@ class SameState(unittest.TestCase):
             arm = "llama.cpp-gpu" if metric == "ttft_ms" else "litert-lm-gpu"      # LiteRT-LM's forced passes do not time it
             line = {k: cell("android", arm, v, NATIVE, cold=False, metric=metric) for k, v in (("a", a), ("b", b))}
             return board.ranks("android", NATIVE, line, metric)
-        self.assertEqual(got([30, 31, 32], [20, 21, 22]), {"a": "best", "b": "worst"})
-        self.assertEqual(got([30, 31, 32], [20, 21, 22], "prefill_tps"), {"a": "best", "b": "worst"})
-        self.assertEqual(got([40, 41, 42], [20, 21, 22], "ttft_ms"), {"a": "worst", "b": "best"})
+        self.assertEqual(got([30, 31, 32], [20, 21, 22]), {"a": "best"})
+        self.assertEqual(got([30, 31, 32], [20, 21, 22], "prefill_tps"), {"a": "best"})
+        self.assertEqual(got([40, 41, 42], [20, 21, 22], "ttft_ms"), {"b": "best"})
         self.assertEqual(got([30, 31, 32], [20, 21]), {})             # three passes a side
         self.assertEqual(got([20, 30, 30], [25, 26, 26]), {})         # the ranges overlap
-        self.assertEqual(got([34, 50, 60], [31, 32, 33]), {"a": "best", "b": "worst"})  # the runs' own scatter is no condition
+        self.assertEqual(got([34, 50, 60], [31, 32, 33]), {"a": "best"})  # the runs' own scatter is no condition
         self.assertEqual(got([21] * 3, [20] * 3), {})                 # the medians have to be more than 5 % apart
-        self.assertEqual(got([21.1] * 3, [20] * 3), {"a": "best", "b": "worst"})
+        self.assertEqual(got([21.1] * 3, [20] * 3), {"a": "best"})
         self.assertEqual(got([0.012] * 3, [0.011] * 3), {})           # the same number as shown
         self.assertEqual(got([20] * 3, [30] * 3, "ttft_ms"), {})      # the first token: more than 10 ms besides
-        self.assertEqual(got([20] * 3, [31] * 3, "ttft_ms"), {"a": "best", "b": "worst"})
+        self.assertEqual(got([20] * 3, [31] * 3, "ttft_ms"), {"a": "best"})
         # three in a line: no best while the first two are not told apart
         line = {k: cell("android", "litert-lm-gpu", v, NATIVE, cold=False) for k, v in
                 (("a", [30, 31, 32]), ("b", [31, 32, 33]), ("c", [10, 10, 11]))}
-        self.assertEqual(board.ranks("android", NATIVE, line), {"c": "worst"})
+        self.assertEqual(board.ranks("android", NATIVE, line), {})
         # an unlike number takes no rank and leaves none; the two others are still told apart by order
         line = {"a": line["a"], "b": cell("android", "llama.cpp-gpu", [50, 51, 52], NATIVE, cold=True), "c": line["c"]}
         self.assertEqual(board.ranks("android", NATIVE, line), {})
@@ -4287,7 +4310,7 @@ class SameState(unittest.TestCase):
         two = {"b": side("llama.cpp-gpu", 30), "c": side("llama.cpp-gpu", 20)}
         for value, above in ((40, {"a": ["the reply repeats itself"]}), (30, {"a": ["the reply repeats itself"]}), (29, {})):
             line = {"a": side("litert-lm-gpu", value, run_flags="reply-repeats-itself"), **two}
-            self.assertEqual(board.ranks("android", NATIVE, line), {"b": "best", "c": "worst"})
+            self.assertEqual(board.ranks("android", NATIVE, line), {"b": "best"})
             self.assertEqual(board.fastest("android", NATIVE, line), ("b", above), value)
         # the same number as the page shows it, without decimals
         line = {"a": side("litert-lm-gpu", 299.8, run_flags="reply-repeats-itself"), "b": side("llama.cpp-gpu", 300.2), "c": two["c"]}
@@ -4301,10 +4324,10 @@ class SameState(unittest.TestCase):
     def test_the_order_takes_its_prompt_speed_from_one_place(self):
         numbers = lambda: {k: cell("android", "litert-lm-gpu", v, NATIVE, cold=False, metric="prefill_tps")  # noqa: E731
                            for k, v in (("a", [300, 310, 320]), ("b", [200, 210, 220]))}
-        self.assertEqual(board.ranks("android", NATIVE, numbers(), "prefill_tps"), {"a": "best", "b": "worst"})
+        self.assertEqual(board.ranks("android", NATIVE, numbers(), "prefill_tps"), {"a": "best"})
         with patch.object(board, "prompt_speed", lambda r: prompt_clock.Speed(*[1e5 / float(r["prefill_tps"])] * 4)):
             line = numbers()
-        self.assertEqual(board.ranks("android", NATIVE, line, "prefill_tps"), {"a": "worst", "b": "best"})
+        self.assertEqual(board.ranks("android", NATIVE, line, "prefill_tps"), {"b": "best"})
         self.assertEqual([a["prefill"] for _, a in line.values()], [310, 210])   # what the tables show stays
         # no order is read from a prompt rate the tables leave out
         early = [board.prompt_speed(row("mac", "llama.cpp", NATIVE, False, run_flags=f)) for f in ("", "cpu-capped", "prompt-clock-early")]
@@ -4314,17 +4337,17 @@ class SameState(unittest.TestCase):
         # [low, shown, high] of each number, a rate unless said; what an open question may turn out to be
         for name, spans, want, metric in (
                 ("1a", ([80, 100, 100], [90] * 3), {}, "decode_tps"),
-                ("1b", ([80, 100, 100], [70] * 3), {0: "best", 1: "worst"}, "decode_tps"),
+                ("1b", ([80, 100, 100], [70] * 3), {0: "best"}, "decode_tps"),
                 ("2a", ([100] * 3, [90, 90, 153]), {}, "decode_tps"),
-                ("2b", ([100] * 3, [50, 50, 85]), {0: "best", 1: "worst"}, "decode_tps"),
+                ("2b", ([100] * 3, [50, 50, 85]), {0: "best"}, "decode_tps"),
                 ("2c", ([100] * 3, [50, 50, math.inf]), {}, "decode_tps"),
-                ("2c above", ([100] * 3, [120, 120, math.inf]), {1: "best", 0: "worst"}, "decode_tps"),
+                ("2c above", ([100] * 3, [120, 120, math.inf]), {1: "best"}, "decode_tps"),
                 ("3a", ([80, 100, 170], [90] * 3), {}, "decode_tps"),
-                ("3b", ([80, 100, 170], [75] * 3), {0: "best", 1: "worst"}, "decode_tps"),
-                ("3c", ([80, 100, 170], [200] * 3), {1: "best", 0: "worst"}, "decode_tps"),
+                ("3b", ([80, 100, 170], [75] * 3), {0: "best"}, "decode_tps"),
+                ("3c", ([80, 100, 170], [200] * 3), {1: "best"}, "decode_tps"),
                 ("4a", ([80, 100, 100], [70, 70, 119]), {}, "decode_tps"),
                 ("4b", ([80, 100, 120], [70, 90, 110]), {}, "decode_tps"),
-                ("5", ([80, 100, 100], [90] * 3, [40] * 3), {2: "worst"}, "decode_tps"),
+                ("5", ([80, 100, 100], [90] * 3, [40] * 3), {}, "decode_tps"),
                 ("6", ([130, 100, 100], [120] * 3), {}, "ttft_ms"),
                 ("6 best", ([100, 100, 50], [80] * 3), {}, "ttft_ms")):
             line = {}
@@ -4646,10 +4669,12 @@ class SameState(unittest.TestCase):
         other = cell("mac", "llama.cpp", [100] * 3, LONG, **PURE)
         for engine in ("", "1.0.0-10-gbd3c539", "nightly", "v1.2.0-tag-only", "0.21.0.dev123", "main-abcdef123",
                        "head-deadbeef", "own-next-12345678", "60bd0d7880c82980f9481f8be78862e9b63c58a3"):
-            for speed, colour in ((40, "worst"), (200, "best")):
+            excluded = cell("mac", "mlx-swift", [300] * 3, LONG, engine_version=engine)
+            for speed, winner in ((40, 1), (200, 0)):
                 one = cell("mac", "litert-lm", [speed] * 3, LONG, engine_version=engine)
-                marks = board.row_marks("mac", LONG, {0: one, 1: other})
-                self.assertEqual(marks.marks[0], colour)
+                marks = board.row_marks("mac", LONG, {0: one, 1: other, 2: excluded}, outside={2: "reply failed"})
+                self.assertEqual(marks.marks, {winner: "best", 2: "grey"})
+                self.assertEqual(board.release_mark(excluded[1]), "*", engine)
                 self.assertEqual(marks.pairs[0, 1], "numbers")
                 self.assertEqual(board.release_mark(one[1]), "*", engine)
                 self.assertIn(board.NO_RELEASE, board.why_none("mac", LONG, one, other))
@@ -4664,7 +4689,7 @@ class SameState(unittest.TestCase):
     def test_two_releases_keep_their_order_beside_a_nightly(self):
         line = {0: cell("mac", "litert-lm", [100] * 3, LONG), 1: cell("mac", "llama.cpp", [50] * 3, LONG, **PURE),
                 2: cell("mac", "core-ai", [200] * 3, LONG, engine_version="nightly", **PURE)}
-        self.assertEqual(board.ranks("mac", LONG, line), {0: "best", 1: "worst"})
+        self.assertEqual(board.ranks("mac", LONG, line), {0: "best"})
         self.assertEqual(board.fastest("mac", LONG, line), (0, {}))
 
     def test_star_under_each_dashboard_table(self):

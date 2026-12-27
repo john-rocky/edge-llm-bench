@@ -586,7 +586,7 @@ class Stored(unittest.TestCase):
             return arm_row(made + [dict(made[0], cold_run="True", timestamp=f"2026-12-23T05:0{t}:00Z") for t in range(2)])
         line = {"a": ("mlx-swift", arm("mlx-swift", 40.0, thinks)), "b": ("litert-lm", arm("litert-lm", 30.0, thinks))}
         self.assertEqual([board.headline_reply("mac", task, one) for _, one in line.values()], [noted] * 2)
-        self.assertEqual(board.ranks("mac", task, line), {"a": "best", "b": "worst"})
+        self.assertEqual(board.ranks("mac", task, line), {"a": "best"})
         self.assertEqual(arm("mlx-swift", 40.0, greets)["warm"], None)
 
     def row(self, minute, made=256, tokens=1355, decode=20.0, campaign="results/raw/2026-12-23-x-mac", **over):
@@ -696,7 +696,7 @@ class Stored(unittest.TestCase):
         build_summary.mark_the_models_word(fast + slow)
         line = {"a": ("mlx-swift", arm_row(fast)), "b": ("litert-lm", arm_row(slow))}
         self.assertEqual([board.headline_reply(plat, task, one) for _, one in line.values()], ["the model itself repeats this word"] * 2)
-        self.assertEqual(board.ranks(plat, task, line), {"a": "best", "b": "worst"})
+        self.assertEqual(board.ranks(plat, task, line), {"a": "best"})
         self.assertFalse(any(board.unlike_marks(plat, task, line).values()))
 
     TOLD = "a reply repeats itself or does not address the question"
@@ -717,9 +717,9 @@ class Stored(unittest.TestCase):
                 self.assertIsNone(board.order(plat, task, one, two, metric))
         self.assertIn(self.TOLD, " ".join(board.not_ranked(plat, task, stuck, slow)))
         self.assertIn(self.TOLD, board.order_words(plat, task, stuck, slow))
-        # it is neither the fastest nor the slowest of its line, and the others keep their order
-        self.assertEqual(board.ranks(plat, task, {"a": fast, "b": slow}), {"a": "best", "b": "worst"})      # the control
-        self.assertEqual(board.ranks(plat, task, {"a": fast, "b": slow, "c": stuck}), {"a": "best", "b": "worst"})
+        # it has no rank, and the other readings keep their order
+        self.assertEqual(board.ranks(plat, task, {"a": fast, "b": slow}), {"a": "best"})      # the control
+        self.assertEqual(board.ranks(plat, task, {"a": fast, "b": slow, "c": stuck}), {"a": "best"})
         self.assertEqual(board.ranks(plat, task, {"a": fast, "c": stuck}), {})
         self.assertEqual(board.unlike_marks(plat, task, {"a": stuck, "b": slow})["a"], f"≠ {words}")
 
@@ -728,20 +728,20 @@ class Stored(unittest.TestCase):
         fast, slow = self.told_arm("mlx-swift", 40.0, PORTUGUESE), self.told_arm("llama.cpp", 20.0, GOOD)
         self.assertEqual((board.headline_reply(plat, task, fast[1]), board.headline_reply(plat, task, fast[1], "told")), (words, ""))
         self.assertEqual(board.order(plat, task, fast, slow)[0], 0)
-        self.assertEqual(board.ranks(plat, task, {"a": fast, "b": slow}), {"a": "best", "b": "worst"})
+        self.assertEqual(board.ranks(plat, task, {"a": fast, "b": slow}), {"a": "best"})
         self.assertFalse(any(board.unlike_marks(plat, task, {"a": fast, "b": slow}).values()))
         # both loop, one of them in Chinese: one reason, so the order stands
         circles = "1. 手机可以实时查看视频通话，无需等待。\n" * 20
         chinese, english = self.told_arm("mlx-swift", 40.0, circles), self.told_arm("litert-lm", 30.0, STUCK_LIST)
         self.assertEqual(board.headline_reply(plat, task, chinese[1]), "the reply is in Chinese and repeats itself; the question was in English")
-        self.assertEqual(board.ranks(plat, task, {"a": chinese, "b": english}), {"a": "best", "b": "worst"})
+        self.assertEqual(board.ranks(plat, task, {"a": chinese, "b": english}), {"a": "best"})
 
     def test_when_every_engine_repeats_itself_the_order_stands(self):
         plat, task = "mac", "long-context-1024-gen256"
         stuck, both = self.told_arm("mlx-swift", 40.0, STUCK_LIST), self.told_arm("litert-lm", 30.0, STUCK_LIST)
         line = board.settled(plat, task, {"a": stuck, "b": both})
         self.assertEqual(board.order(plat, task, line["a"], line["b"])[0], 0)
-        self.assertEqual(board.ranks(plat, task, {"a": stuck, "b": both}), {"a": "best", "b": "worst"})
+        self.assertEqual(board.ranks(plat, task, {"a": stuck, "b": both}), {"a": "best"})
         self.assertFalse(any(board.unlike_marks(plat, task, {"a": stuck, "b": both}).values()))
         self.assertEqual([board.headline_reply(plat, task, a) for _, a in line.values()], ["the reply repeats itself"] * 2)     # the rows say so
         # not every one: another reply in the line, another reason, or one engine with two of its settings

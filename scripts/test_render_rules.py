@@ -1155,11 +1155,11 @@ class Dashboard(unittest.TestCase):
                          [("litert-lm-gpu", 7168, 42.0, None, None, "answer passed"), ("llama.cpp-gpu", 7168, 21.0, 300.0, 9000.0, "answer passed")])
         self.assertEqual(render_leaderboard.order(one["platform"], one["task"], one["number"], other["number"], digits=1), (0, render_leaderboard.SAME_BITS))
         # LiteRT-LM's prompt speed and first token have one sure end here: its first token was not timed, nothing says how long it took
-        self.assertEqual((one["rank"], other["rank"]), ({"decode_tps": "best"}, {"decode_tps": "worst"}))
+        self.assertEqual((one["rank"], other["rank"]), ({"decode_tps": "best"}, {}))
         text = "\n".join(render_leaderboard.long_input_lines(rows))
         self.assertIn("| 600.0 or less, first token not timed (engine reports 600.0) | 42.0 fastest ⚠spread 10% | 11,947 or more, first token not timed | answer passed |", text)
         self.assertIn("| 300.0 (no order because LiteRT-LM's first output token was not timed, and nothing on record says how long it took: its prompt speed is an "
-                      "estimate, 600.0 tok/s or less) | 21.0 slowest ⚠spread 10% | 9000.0 | answer passed |", text)
+                      "estimate, 600.0 tok/s or less) | 21.0 ⚠spread 10% | 9000.0 | answer passed |", text)
         # files that are not known to have the same bits: no runtime is called faster
         self.assertEqual([r["rank"] for r in render_leaderboard.long_input_rows([dict(r, model_sha256="") for r in rows])], [{}, {}])
 
@@ -1222,7 +1222,7 @@ class Dashboard(unittest.TestCase):
             for runtime in ("litert-lm-gpu", "llama.cpp-gpu"):
                 with patch.object(render_leaderboard, "cell_row", lambda rs, *x: {**read(rs, *x), "spread": 0, **(more if rs[0]["runtime"] == runtime else {})}):
                     found = [x.split(" | ")[9] for x in render_leaderboard.long_input_lines(rows) if x.startswith("| FIXTURE") and word in x]
-                self.assertEqual(found, ["42.0 fastest" + word if runtime == "litert-lm-gpu" else "21.0 slowest" + word])
+                self.assertEqual(found, ["42.0 fastest" + word if runtime == "litert-lm-gpu" else "21.0" + word])
 
     def test_long_input_table_has_every_length_of_the_lists_and_no_shorter_one(self):
         import long_inputs

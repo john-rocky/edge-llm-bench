@@ -16,7 +16,10 @@ A neutral, reproducible benchmark harness for local LLM engines on real devices.
 | Can my own Android phone measure by itself every week? | [Yes, over USB from a Mac or Linux computer](docs/weekly-on-your-phone.md), with no cloud account |
 | Can it measure by itself, and how do I see that it ran? | Schedule a week on [your Mac](docs/weekly-on-your-mac.md) or [cloud phones](docs/cloud-week.md). The [nightly job](docs/OPERATIONS.md#runbook-the-dashboard-recurring-job-each-device-once-a-week-first-free-device-first) runs on the repository owner's computer. See [the log](https://github.com/john-rocky/edge-llm-bench/tree/heartbeat) and [GitHub's watch](https://github.com/john-rocky/edge-llm-bench/actions/workflows/still-measuring.yml). |
 
-`page` and `dashboard` work in the clone that the six lines make, and say why a number is missing. `dashboard` ranks nothing: each runtime there runs its own model file and settings.
+`page` and `dashboard` work in the clone that the six lines make, and say why a number is missing. `dashboard` shows each runtime with its own model file and settings.
+
+Green and bold: the fastest number of the row, and every number too close to it to call. How close depends on the machine and the task.
+See the [table of widths](methodology/widths.tsv).
 
 ## Compare one model on your own machine
 

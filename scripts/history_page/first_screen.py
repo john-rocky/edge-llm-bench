@@ -117,7 +117,7 @@ def ran(data, row, who):
 
 def shown(row, metric):
     """(what the table of one row says of the runtime it is read from: 'fastest', 'level' or 'behind', None = its number is out of the colours; does a ※ there
-    say that an order is not proven). The colours decide. A number between the green ones and the red ones is behind. A row can also depend on the file."""
+    say that an order is not proven). A compared number is behind if another number is green and it is ordinary. A row can also depend on the file."""
     who = row["against"]
     best, marked = digest.green(row, metric, who)
     if S.file_colours_at(row, metric, who, digest.releases(row)):

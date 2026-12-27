@@ -365,7 +365,7 @@ class OwnFile(unittest.TestCase):
     def test_best_and_worst_leave_the_second_file_out(self):
         line = {"plain": number("mlx-swift", 196, PLAIN), "second": number("mlx-swift", 150, SECOND), "ours": number("litert-lm", 154, OURS)}
         with patch.object(board, "RANK_AS_PUBLISHED", True), patch.object(board, "_last_runs", lambda summary: NO_RUNS):
-            self.assertEqual(board.ranks("mac", LONG, line), {"plain": "best", "ours": "worst"})
+            self.assertEqual(board.ranks("mac", LONG, line), {"plain": "best"})
 
     def test_the_leaderboard_says_it(self):
         rows = [row("mac", arm, SHORT, False, v, i, **file) for arm, v, file in (("mlx-swift", 196, PLAIN), ("mlx-swift", 165, SECOND), ("litert-lm", 154, OURS)) for i in range(3)]

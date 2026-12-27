@@ -714,23 +714,25 @@ class HistoryPage(unittest.TestCase):
             self.assertIn(outside, ("https://github.com/john-rocky/edge-llm-bench",
                                     "https://github.com/john-rocky/edge-llm-bench/blob/main/methodology/memory.md#peak-memory",
                                     "https://github.com/john-rocky/edge-llm-bench/blob/main/docs/what-the-numbers-mean.md",
-                                    page_module.BUILD_PAGE))
+                                    page_module.BUILD_PAGE, page_module.WIDTHS_PAGE))
         self.assertTrue(text.startswith("<!DOCTYPE html>") and text.endswith("</html>\n"))
         return text
 
     def ranked(self, page):
-        """(the numbers called the fastest, the ones called the slowest) in the first tables for decode. Whether a prompt speed has an
-        order is the judge's matter: test_a_pair_has_the_answer_of_the_judge."""
-        out = {"best": [], "worst": []}
+        """The green and ordinary reply speeds in the first tables."""
+        out = {"best": [], "plain": []}
         for table in re.findall(r'<table class="lead">.*?</table>', page, re.S):
             if 'class="metric">Decode' not in table:
                 continue
             many = table.count('class="rt"') // table.count('class="metric"')
             for row in re.findall(r"<tr>.*?</tr>", table.split("<tbody>")[1], re.S):
                 for cell in re.findall(r"<td.*?</td>", row, re.S)[:many]:
-                    if found := re.match(r'<td class="(?:first )?(best|worst)">([\d,.]+)', cell):
-                        out[found[1]].append(found[2])
-        return out["best"], out["worst"]
+                    if found := re.match(r'<td(?: class="([^"]*)")?>([\d,.]+)', cell):
+                        classes = (found[1] or "").split()
+                        self.assertNotIn("worst", classes)
+                        if "grey" not in classes:
+                            out["best" if "best" in classes else "plain"].append(found[2])
+        return out["best"], out["plain"]
 
     # ---------------------------------------------------------------- a version against another
 
@@ -4824,14 +4826,16 @@ class HistoryPage(unittest.TestCase):
         second["runtime"] = first["runtime"]
         self.assertEqual(page_module.clock_fall(point), "by up to 55 %")
 
-    def test_the_colours_are_explained_above_the_tables_only_where_one_occurs(self):
+    def test_the_same_legend_is_shown_with_a_tie_and_with_one_number(self):
         """Two numbers that are about the same are both green; a number alone has no colour."""
-        for rows, explained in (([("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 100, 1000)], True), ([("litert-lm-gpu", "v0.21.0", 100, 1000)], False)):
+        for rows, tied in (([("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 100, 1000)], True), ([("litert-lm-gpu", "v0.21.0", 100, 1000)], False)):
             self.fresh()
             self.results.session("2026-12-23", rows, run="0001")
             page = self.page()
-            self.assertEqual(('<table class="lead">' in page, "is the fastest in the row" in page), (explained, explained))
-            self.assertEqual("<p>Tokens per second, higher is faster.</p>" in page, not explained)
+            self.assertEqual('<table class="lead">' in page, tied)
+            self.assertEqual(self.ranked(page), (["100", "100"] if tied else [], []))
+            self.assertEqual(page.count(page_module.GREEN_LEGEND), 1)
+            self.assertIn(f'<a href="{page_module.WIDTHS_PAGE}">table of widths</a>', page)
 
     def test_every_head_names_its_runtimes_and_stays_in_sight(self):
         self.results.session("2026-12-23", [self.ours, self.theirs], run="0001")
@@ -4846,9 +4850,13 @@ class HistoryPage(unittest.TestCase):
     def test_above_the_first_table_stand_the_title_and_one_line(self):
         self.results.session("2026-12-23", [self.ours, self.theirs], run="0001")
         page = self.page()
-        above = html.unescape(re.sub("<[^>]+>", " ", page[page.index("<h1>"):page.index('<table class="lead">')])).replace("\u00a0", " ")
-        self.assertEqual(" ".join(above.split()), "LiteRT-LM beside other runtimes: speed on real devices Tokens per second, higher is faster. Green is the fastest "
-                                                  "in the row, with all that are about the same; red the slowest.")
+        above = page[page.index("<h1>"):page.index('<table class="lead">')]
+        above = re.sub(r"</?a\b[^>]*>", "", above)
+        above = html.unescape(re.sub("<[^>]+>", " ", above)).replace("\u00a0", " ")
+        self.assertEqual(" ".join(above.split()), "LiteRT-LM beside other runtimes: speed on real devices Tokens per second, higher is faster. "
+                         "Green and bold: the fastest number of the row, and every number too close to it to call. "
+                         "How close depends on the machine and the task. See the table of widths.")
+        self.assertIn(f'<a href="{page_module.WIDTHS_PAGE}">table of widths</a>', page)
 
     def test_runs_two_fold_apart_stand_beside_their_number(self):
         stalled = {"each": [(0.5, 100.0), (0.9, 101.0), (0.4, 99.0)]}
@@ -4889,7 +4897,7 @@ class HistoryPage(unittest.TestCase):
         local = os.path.join(self.results.path, "widths-local.tsv")
         with unittest.mock.patch.object(judge.widths, "LOCAL_TSV", local):
             self.assertIn("more than 20 % for replies and 30 % for the first token", self.page())
-            self.assertEqual(self.marks()[0], {"LiteRT-LM": "g", "llama.cpp": "r"})
+            self.assertEqual(self.marks()[0], {"LiteRT-LM": "g", "llama.cpp": "-"})
             with open(local, "w", encoding="utf-8", newline="") as fh:
                 judge.widths.write(fh, [dict(judge.widths.line("android", "GPU", "decode_tps", "short-chat"), width_percent="35")])
             self.assertIn("more than 35 % for replies and 30 % for the first token", self.page())
@@ -5045,7 +5053,7 @@ class HistoryPage(unittest.TestCase):
     def test_mac_week_ranks_each_runtime_with_its_own_file(self):
         self.mac_pair(0, 1, 2)
         self.assertIn("LiteRT-LM is ahead of llama.cpp and behind MLX (Swift package)", self.digest()[0])
-        self.assertEqual(self.ranked(self.page()), (["299"], ["50.0"]))
+        self.assertEqual(self.ranked(self.page()), (["299"], ["100", "50.0"]))
 
     def mac_pair(self, *indices, day="23", run=None):
         rows = [("litert-lm", "v0.21.0", 100, 1000, {"way": judge.prompt_clock.ONE_ENGINE}),
@@ -5146,7 +5154,7 @@ class HistoryPage(unittest.TestCase):
         line = {x["arm"]: (x["arm"], x["current"]["a"]) for x in found}
         self.assertFalse(judge.same_bits(*(a for _, a in line.values())))
         task = found[0]["task"]
-        self.assertEqual(judge.ranks("mac", task, line), {"mlx-swift": "best", "litert-lm": "worst"})
+        self.assertEqual(judge.ranks("mac", task, line), {"mlx-swift": "best"})
         apart = {arm: (arm, dict(a, campaign=f"{arm} of another day")) for arm, (_, a) in line.items()}
         self.assertEqual(judge.ranks("mac", task, apart), {})
 
@@ -5169,7 +5177,7 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800),
                                             ("executorch-vulkan", "v1.5.1", 200, 400)], run="0001")
         page = self.page()
-        self.assertEqual(self.ranked(page), (["200"], ["80.0"]))    # green is the highest number that is shown; the 200 of a file with a label only has its ※
+        self.assertEqual(self.ranked(page), (["200"], ["100", "80.0"]))    # green is the highest number that is shown; the 200 of a file with a label only has its ※
         self.assertIn('<span class="note">※</span>', page)
         self.assertRegex(page, "LiteRT-LM and ExecuTorch have no certain order for decode( and prompt speed)?: [^<]*the files are not known to have the same bits[.;]")
         self.assertRegex(self.digest()[0], r"decode LiteRT-LM 100, ExecuTorch 200 and llama\.cpp 80\.0.*ExecuTorch not ranked: the files are not known to have the same bits")
@@ -5481,14 +5489,14 @@ class HistoryPage(unittest.TestCase):
         return news.compute(records.read(self.results.path))
 
     def test_a_trial_of_a_setting_is_no_column(self):
-        """The slowest reply of a trial takes the red from no program, and the fold has both speeds of it, the time of the whole task and its day."""
+        """The reply of a trial leaves the green in the main row. Its fold has both speeds, the time of the whole task and its day."""
         for base, other, name, flag in (("litert-lm-cpu", ("llama.cpp", "b13500", 88.2, 900), "LiteRT-LM", "--num_cpu_threads="), ("llama.cpp", ("litert-lm-cpu", "v0.21.0", 88.2, 900), "llama.cpp", "-t "),
                                         ("litert-lm-gpu", ("llama.cpp-gpu", "b13500", 88.2, 900), "LiteRT-LM", "--num_cpu_threads=")):
             with self.subTest(base):
                 data = self.tried((16, 22.3, 332.3), (8, 30.2, 257.9), base=base, other=other, flag=flag)
                 (row,), = data["tables"].values()
                 self.assertEqual(set(row["cells"]), {"LiteRT-LM", "llama.cpp"})
-                self.assertEqual(standings.marks(row, "decode_tps").marks, {name: "worst", ({"LiteRT-LM", "llama.cpp"} - {name}).pop(): "best"})
+                self.assertEqual(standings.marks(row, "decode_tps").marks, {({"LiteRT-LM", "llama.cpp"} - {name}).pop(): "best"})
                 self.assertFalse(row["fold"])
                 page = page_module.render(data)
                 self.assertNotIn("-threads8)", page)
@@ -5686,10 +5694,10 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("※ CPU clock at the start not recorded: Qwen3-0.6B (LiteRT-LM)</li>", note)
 
     def test_a_row_has_the_colours_of_the_one_painting_function(self):
-        """Numbers that are about the same are all green, on a phone's GPU up to 20 % in decode, and one between green and red has no colour."""
+        """Numbers within the width of the fastest one are green, up to 20 % in decode on this phone's GPU."""
         three = "LiteRT-LM", "llama.cpp", "ONNX Runtime"
-        for speeds, letters, counted in (((100, 99, 98), "ggg", "level with the fastest in 1 row"), ((100, 70, 50), "g-r", "the fastest in 1 row"),
-                                         ((100, 95, 50), "ggr", "level with the fastest in 1 row"), ((50, 100, 99), "rgg", "behind in 1 row"), ((100,), "-", None)):
+        for speeds, letters, counted in (((100, 99, 98), "ggg", "level with the fastest in 1 row"), ((100, 70, 50), "g--", "the fastest in 1 row"),
+                                         ((100, 95, 50), "gg-", "level with the fastest in 1 row"), ((50, 100, 99), "-gg", "behind in 1 row"), ((100,), "-", None)):
             self.fresh()
             self.results.session("2026-12-23", [(*one[:2], speed, 1000) for one, speed in zip((self.ours, self.theirs, self.third), speeds)], run="0001")
             said, found, row = self.marks()
@@ -5703,7 +5711,7 @@ class HistoryPage(unittest.TestCase):
         self.fresh()
         self.results.session("2026-12-23", [self.ours, (*self.theirs[:2], 70, 1000), self.third], run="0001")
         self.assertEqual([self.marks(runtimes=some)[0] for some in (None, three[:2], three[1:])],
-                         [dict(zip(three, letters)) for letters in ("g-r", "gr-", "-gr")])
+                         [dict(zip(three, letters)) for letters in ("g--", "g--", "-g-")])
 
     def test_the_count_of_the_colours_of_several_rows(self):
         rows = []
@@ -5729,7 +5737,7 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-23", [self.ours, ("llama.cpp", "b13600", 40, 400), ("litert-lm-gpu", "own-head-12345678", 300, 3000),
                                             ("executorch-vulkan", "1.5.1-10-gbd3c539", 200, 2000)], run="0002")
         said, found, row = self.marks()
-        self.assertEqual(said, {"LiteRT-LM": "-", "llama.cpp": "r", "LiteRT-LM (own build head)": "g", "ExecuTorch": "-"})
+        self.assertEqual(said, {"LiteRT-LM": "-", "llama.cpp": "-", "LiteRT-LM (own build head)": "g", "ExecuTorch": "-"})
         self.assertEqual([found.notes[rt][0] for rt in ("llama.cpp", "ExecuTorch")], [("older version b13500",) * 2, (judge.NO_RELEASE,) * 2])
         self.assertEqual((found.why, "LiteRT-LM" in found.notes), ({}, False))
         self.assertEqual(found.pairs["LiteRT-LM", "ExecuTorch"], "numbers")
@@ -5765,11 +5773,11 @@ class HistoryPage(unittest.TestCase):
                 text = self.digest()[0]
             self.assertEqual((round(got), rounded(ends), rounded(times)), (value, span, time))
             # 1,295 is within 30 % of the engine's own 1,000, and not of the number up to the first output token
-            self.assertEqual(said, {"LiteRT-LM": "-" if span else "r", "llama.cpp": "g"})
+            self.assertEqual(said, {"LiteRT-LM": "-", "llama.cpp": "g"})
             words = [few for few, _ in found.notes.get("LiteRT-LM", [])]
             if span:
                 self.assertIn(judge.OTHER_RUNS if span[0] is None else judge.UNTIMED, words)
-                self.assertIn("LiteRT-LM, prompt speed: no red, because LiteRT-LM could be at 1,000 tok/s (clock estimate). Time the first word.", words)
+                self.assertFalse(any(page_module.S.LOST_COLOUR.search(note) for note in words), words)
             else:
                 self.assertFalse(words)
             self.assertRegex(text, rf"prompt speed (\(|LiteRT-LM ){'about ' * bool(span)}{value} (to|and llama.cpp) 1,295")
@@ -6265,7 +6273,7 @@ class HistoryPage(unittest.TestCase):
         self.run_command("page")
         with open(os.path.join(self.results.path, "page", "index.html")) as fh:
             page = fh.read()
-        self.assertEqual(self.ranked(page), (["120"], ["40.0"]))
+        self.assertEqual(self.ranked(page), (["120"], ["20.0", "40.0"]))
         self.assertIn("the colours read LiteRT-LM (XNNPACK)", page)
         # told from one side, its second setting is not another runtime
         self.subject = ("--subject", "litert-lm")
@@ -6956,7 +6964,8 @@ class HistoryPage(unittest.TestCase):
                 self.assertEqual(words in page, bool(mine or theirs))
                 self.assertNotIn(words + ".", page)
                 alike = bool(mine) == bool(theirs)       # where every runtime repeats itself the model does it, and the order stands
-                self.assertEqual(sorted(re.findall(r"class=\"[^\"]*(best|worst)\"", first)), ["best", "worst"])
+                self.assertEqual(re.findall(r'class="[^"]*\b(best|worst)"', first), ["best"])
+                self.assertRegex(first, r'<td(?: class="first")?>20\.0(?:<|※)')
                 self.assertEqual("a reply repeats itself or does not address the question" in page, not alike)
 
     def test_record_doubts_follow_the_measurements_and_keep_existing_notes(self):
@@ -8205,7 +8214,7 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(self.to_run(data), [("LiteRT-LM", "llama.cpp", standings.NO_COMMON_SET)])
         self.assertIsNone(standings.stands(row, "llama.cpp", "decode_tps")[0])
         found = standings.visible_marks(row, "decode_tps")
-        self.assertEqual(found.marks, {"LiteRT-LM": "worst", "llama.cpp": "best"})
+        self.assertEqual(found.marks, {"llama.cpp": "best"})
         self.assertIn("measured on different days", {pair[0] for pair in (found.note, found.days) if pair})
         # another reason for the whole row does not hide the days
         noted = found._replace(note=("not timed in the same state", "not timed in the same state"))
@@ -8803,11 +8812,11 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(row["cells"]["LiteRT-LM"]["current"][metric], 100)
         front = dict(row, other_files=None)
         before = standings.visible_marks(front, metric)
-        self.assertEqual(before.marks, {"LiteRT-LM": "worst", "llama.cpp": "best"})
+        self.assertEqual(before.marks, {"llama.cpp": "best"})
         got = standings.visible_marks(row, metric)
         self.assertEqual((got.marks, got.notes, got.pairs), ({}, before.notes, before.pairs))
         self.assertEqual(got.files, ("the colours depend on the file",
-                                    "no colours for the reply speed: they change with another public file (LiteRT-LM with fast_int4, 160 tok/s)"))
+                                    "no green for the reply speed: another public file changes which numbers are green (LiteRT-LM with fast_int4, 160 tok/s)"))
         for folded in row["fold"]:
             self.assertIsNone(standings.visible_marks(standings.now(folded), metric).files)
         ours, theirs = dict(row, against="LiteRT-LM"), dict(front, against="LiteRT-LM")
@@ -8824,6 +8833,30 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("the colours depend on the file", html)
         self.assertIn("LiteRT-LM with fast_int4, 160 tok/s", html)
 
+    def test_green_across_public_file_choices(self):
+        metric = "decode_tps"
+        for case, alternate, rivals, front, wanted in (
+            ("ordinary numbers move", 160, (300, 140), {"llama.cpp": "best"}, {"llama.cpp": "best"}),
+            ("green moves", 160, (130, 90), {"llama.cpp": "best"}, {}),
+            ("all within the width", 110, (108, 105), dict.fromkeys(("LiteRT-LM", "llama.cpp", "ExecuTorch"), "best"),
+             dict.fromkeys(("LiteRT-LM", "llama.cpp", "ExecuTorch"), "best")),
+        ):
+            with self.subTest(case=case):
+                self.fresh()
+                fast, early = self.TWO_FILES
+                self.results.session("2026-12-23", [(fast[0], fast[1], alternate, *fast[3:]), early,
+                                                    ("llama.cpp-gpu", "b13368", rivals[0], 1200),
+                                                    ("executorch-vulkan", "v1.5.1", rivals[1], 800)], run="0001")
+                row, = next(iter(news.compute(records.read(self.results.path))["tables"].values()))
+                self.assertEqual(row["cells"]["LiteRT-LM"]["current"][metric], 100)
+                self.assertEqual(standings.marks(dict(row, other_files=None), metric, evidence=False).marks, front)
+                found = standings.marks(row, metric, evidence=False)
+                self.assertEqual(found.marks, wanted)
+                if wanted:
+                    self.assertIsNone(found.files)
+                else:
+                    self.assertIn("LiteRT-LM with fast_int4, 160 tok/s", found.files[1])
+
     def test_a_table_that_leaves_a_column_out_asks_for_the_others_alone(self):
         self.results.session("2026-12-23", [*self.TWO_FILES, ("llama.cpp-gpu", "b13368", 130, 1200), ("executorch-vulkan", "v1.5.1", 90, 800)], run="0001")
         row, = next(iter(news.compute(records.read(self.results.path))["tables"].values()))
@@ -8835,7 +8868,7 @@ class HistoryPage(unittest.TestCase):
         read = standings.now(dict(row, cells={rt: dict(line, stands={k: v for k, v in line.items() if k != "stands"}) for rt, line in row["cells"].items()}))
         self.assertNotIn("stands", read["cells"]["llama.cpp"])
         for got in (standings.marks(row, metric, two), standings.marks(without, metric), standings.marks(read, metric, two), standings.marks(standings.now(read), metric, two)):
-            self.assertEqual((got.marks, got.files), ({"llama.cpp": "best", "ExecuTorch": "worst"}, None))
+            self.assertEqual((got.marks, got.files), ({"llama.cpp": "best"}, None))
 
     def test_a_file_that_moves_the_colour_to_another_build_of_the_runtime_takes_none_away(self):
         """MLX's two packages are one runtime in the colours. With another file its other package is the faster one and carries the green: MLX is the fastest
@@ -8845,9 +8878,9 @@ class HistoryPage(unittest.TestCase):
             ("MLX (Python package)", "mlx-lm", 103), ("MLX (Swift package)", "mlx-swift", 100), ("LiteRT-LM", "litert-lm", 80))}
         point = dict(front["MLX (Swift package)"], prefill_tps=104)
         others = {"MLX (Swift package)": [(point, [point])]}
-        for after, want in (({"MLX (Swift package)": "best", "LiteRT-LM": "worst"}, {}), ({"LiteRT-LM": "best"}, {"prefill_tps"})):
+        for after, want in (({"MLX (Swift package)": "best"}, {}), ({"LiteRT-LM": "best"}, {"prefill_tps"})):
             def colours(metric, swaps):
-                return judge.RowMarks(after if swaps else {"MLX (Python package)": "best", "LiteRT-LM": "worst"}, (), {}, None, {}, None)
+                return judge.RowMarks(after if swaps else {"MLX (Python package)": "best"}, (), {}, None, {}, None)
             with self.subTest(after=after), unittest.mock.patch.object(judge, "one_set", side_effect=lambda plat, task, line, since: unittest.mock.Mock(
                     points={k: found[0] for k, found in line.items()})), unittest.mock.patch.object(judge, "_wrong_itself", return_value=False):
                 found = judge.file_colours("mac", "long-context-1024-gen256", front, others, ("prefill_tps",), lambda p, m: p[m], colours)
@@ -8902,7 +8935,7 @@ class HistoryPage(unittest.TestCase):
                         with unittest.mock.patch.object(judge, "may_lead", side_effect=lambda plat, task, lines, *args: [line["stands"] or line for line in lines]):
                             self.assertTrue(standings.file_colours(row(), "decode_tps"))
                 self.assertFalse(standings.file_colours(held, "decode_tps"))
-                self.assertEqual(standings.marks(held, "decode_tps").marks, {"LiteRT-LM": "worst", "llama.cpp": "best"})
+                self.assertEqual(standings.marks(held, "decode_tps").marks, {"llama.cpp": "best"})
                 self.assertIn("fast_int4.litertlm", [standings.file_title(line) for line in held["older"]])
 
     def test_a_grey_number_stays_grey_and_another_processor_keeps_its_colours(self):
@@ -8920,17 +8953,17 @@ class HistoryPage(unittest.TestCase):
             gpu, cpu = rows["GPU"], rows["CPU"]
             self.assertFalse(standings.file_colours(cpu, metric))
             cpu_marks = standings.marks(cpu, metric)
-            self.assertEqual(cpu_marks.marks, {"LiteRT-LM": "best", "llama.cpp": "worst"})
+            self.assertEqual(cpu_marks.marks, {"LiteRT-LM": "best"})
             front = dict(gpu, cells={**gpu["cells"], **{f"{rt} CPU": line for rt, line in cpu["cells"].items()}}, other_files=None)
             self.assertTrue(standings.file_colours(gpu, metric))
             alternative, _ = standings.file_colours(gpu, metric)["GPU"]["faster"]["LiteRT-LM"]
             mixed = dict(front, other_files=({"LiteRT-LM": [alternative]}, "", frozenset(front["cells"]), {}))
             self.assertEqual(list(standings.file_colours(mixed, metric)), ["GPU"])
             before = standings.marks(front, metric)
-            self.assertEqual(before.marks, {"LiteRT-LM": "worst", "llama.cpp": "best", "ExecuTorch": "grey",
-                                            "LiteRT-LM CPU": "best", "llama.cpp CPU": "worst"})
+            self.assertEqual(before.marks, {"llama.cpp": "best", "ExecuTorch": "grey",
+                                            "LiteRT-LM CPU": "best"})
             got = standings.marks(mixed, metric)
-            self.assertEqual(got.marks, {"ExecuTorch": "grey", "LiteRT-LM CPU": "best", "llama.cpp CPU": "worst"})
+            self.assertEqual(got.marks, {"ExecuTorch": "grey", "LiteRT-LM CPU": "best"})
             self.assertEqual(got.why, {"ExecuTorch": "a wrong number"})
             for who, said in (("ExecuTorch", None), ("llama.cpp", "depends on the file"), ("LiteRT-LM", "depends on the file")):      # a grey number is left out either way
                 self.assertEqual(first_screen.shown(dict(gpu, against=who), metric)[0], said)
@@ -9091,9 +9124,9 @@ class HistoryPage(unittest.TestCase):
     def test_the_first_line_asks_the_function_that_colours_the_tables(self):
         self.results.session("2026-12-21", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13368", 40, 400)], run="0001")
         pairs = dict.fromkeys((("LiteRT-LM", "llama.cpp"), ("llama.cpp", "LiteRT-LM")), "numbers")
-        for colours, note, held, want in (({"LiteRT-LM": "best", "llama.cpp": "worst"}, None, pairs, "fastest"),
+        for colours, note, held, want in (({"LiteRT-LM": "best"}, None, pairs, "fastest"),
                                           ({"LiteRT-LM": "best", "llama.cpp": "best"}, ("few words", "a reason"), pairs, "level with the fastest"),
-                                          ({"LiteRT-LM": "worst", "llama.cpp": "best"}, None, pairs, "behind"), ({"llama.cpp": "best"}, None, pairs, "behind"),
+                                          ({"llama.cpp": "best"}, None, pairs, "behind"), ({"llama.cpp": "best"}, None, pairs, "behind"),
                                           ({"LiteRT-LM": "grey"}, None, {}, "left out of the colours")):
             said = judge.RowMarks(colours, {}, {}, note, held, None)
             with unittest.mock.patch.object(standings, "marks", lambda row, metric, runtimes=None, said=said: said):
@@ -9376,7 +9409,8 @@ class ShortQuestions(unittest.TestCase):
         self.assertEqual(text.count('<table class="lead">'), 2)
         separate, own = re.findall(r'<table class="lead">.*?</table>', text, re.S)
         self.assertNotIn("integrated GPU", separate)
-        self.assertIn('class="worst">50.0', separate)
+        self.assertIn('<td>50.0', separate)
+        self.assertNotIn("worst", separate)
         self.assertIn(' · built-in GPU<small>', own)
         self.assertIn('>20.0<', own)
         self.assertIn(' · built-in GPU: 1 model with a number of one runtime only</summary>', text)

@@ -2678,8 +2678,8 @@ def print_orders(platform, task, one, another, passes="runs", regime="warm", dou
 
 
 def print_whole_table(platform, task, shown):
-    """Under a table with three speeds of one kind or more from one place of compute (CPU, GPU, NPU): which one is the fastest of them, and which
-    one the slowest, by the pairs in render_leaderboard.row_marks. Numbers that are about the same share the word only when each has an order
+    """Under a table with three speeds of one kind or more from one place of compute (CPU, GPU, NPU): which one is the fastest of them, by the
+    pairs in render_leaderboard.row_marks. Numbers that are about the same share the word only when each has an order
     with everyone else. A sign points to the reason below when a comparison is missing. Two numbers have their own lines
     (print_orders), and between two places nothing is said. shown: [(runtime, regime, prompt speed, reply speed, arm_row result, what speaks
     against its numbers (doubts))], as the table has them. -> the sentences for the last line, only from numbers that have an order."""
@@ -2751,11 +2751,9 @@ def marked_words(row, names, speeds, claim, untimed=()):
     if untimed:
         said = [f"{signed[key]} has no order" + ("" if len(others) == len(valid) - 1 else f" with {compare_screen.listing([names[other] for other in others])}")
                 for key, others in untimed.items()]
-        return "; ".join([f"{compare_screen.listing(said)}, so none is called the fastest or the slowest", *apart])
+        return "; ".join([f"{compare_screen.listing(said)}, so none is called the fastest", *apart])
 
     first, behind, whole = claim or ((), (), False)
-    last = ordered_end(row, speeds, min)
-    slow = last[0] if last and last[2] and last[1] else ()
     said = []
     if first and not behind:
         said.append(f"{who(signed, first)} about the same")
@@ -2763,9 +2761,6 @@ def marked_words(row, names, speeds, claim, untimed=()):
         said.append(f"{who(signed, first)} the fastest{ALIKE if len(first) > 1 else ''}")
     elif first:
         said.append(f"{who(signed, first)} faster than {who(signed, behind, '', '')}")
-    if slow:
-        words = f"{who(signed, slow, *(('', '') if said else ()))} the slowest{ALIKE if len(slow) > 1 else ''}"
-        said = [", ".join([*said, words])]
     left = [key for key in valid if key not in (*first, *behind)]
     if left and first:
         said[0] += f" ({who(signed, left, '', '')} left out)"
@@ -2774,7 +2769,7 @@ def marked_words(row, names, speeds, claim, untimed=()):
         said.append("no order" + (f" for {compare_screen.listing(marked)}" if marked else ""))
 
     # Two neighbours can each be close to a third without being close to each other.
-    rest = [key for key in valid if key not in (*first, *slow)]
+    rest = [key for key in valid if key not in first]
     level = {key: [other for other in valid if row.pairs.get((key, other)) == "same"] for key in rest}
     told = set()
     for key in sorted(rest, key=lambda key: -len(level[key])):

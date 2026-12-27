@@ -428,9 +428,9 @@ RESERVED_SAME = 1.02     # a speed within 2 % at both lengths does not depend on
 LENGTH_COST, LENGTH_COST_CPU = 1.0, 1.4      # Galaxy S26's CPU, Qwen3 0.6B: 29.8, 12.5 and 5.5 tokens per second with 2,048, 4,096 and 8,192 tokens reserved
 LENGTH_ROOM = 1.1       # times what a longer length was measured to cost: the pairs were of other models and releases too
 SAME_BITS, AS_PUBLISHED = "same bits", "with each runtime's own file"  # the two kinds of an order (order)
-RANK_AS_PUBLISHED = False  # does the second kind name a best and a worst number too?
+RANK_AS_PUBLISHED = False  # does the second kind name a best number too?
 # What has to stand above a table that names a best number by the second kind; the bits of each file stand in its row
-# (bits_words). Best and worst are then the fastest and the slowest number for that model, not a word on the runtimes.
+# (bits_words). The best number is the fastest for that model with the files shown.
 AS_PUBLISHED_NOTE = "With each runtime's own file."
 SPEEDS = ("decode_tps", "prefill_tps", "ttft_ms")  # what is judged; memory is not
 WRONG_CLOCK = "llama.cpp's clock in the test app was wrong until 5 December 2026"
@@ -1084,10 +1084,10 @@ FileColours = collections.namedtuple("FileColours", "faster swaps before")
 
 
 def file_colours(plat, task, front, others, metrics, number, colours, since=""):
-    """Speeds and processors whose colours depend on the public files in front.
+    """Speeds and processors whose green numbers depend on the public files in front.
     front: {column: point}, with the numbers already chosen for the row. others: {column: [(newest point, all points)]} of eligible files.
     number(point, metric) reads the figure at printed precision. colours(metric, swaps) reads RowMarks with {column: (index in others, point)} in place.
-    Each result gives the fastest alternatives, the smallest sets of swaps that change a colour, and the front colours."""
+    Each result gives the fastest alternatives, the smallest sets of swaps that change a green, and the front colours."""
     places = collections.defaultdict(list)
     for k, point in front.items():
         places[place(plat, point["arm"])].append(k)
@@ -1115,16 +1115,18 @@ def file_colours(plat, task, front, others, metrics, number, colours, since=""):
                         faster[k], best = (index, point), direction * other
             if not faster:
                 continue
-            def by_runtime(marks):      # one build of a runtime carries its colour (colour_forms): which one of them is no change
-                names = {k: runtime_name(front[k]["arm"]) for k in keys}
-                return {name: next((marks[k] for k in keys if names[k] == name and marks.get(k)), None) for name in names.values()}
+            def green_runtimes(marks):
+                # One build carries the runtime's green (colour_forms).
+                return {runtime_name(front[k]["arm"]) for k in keys if marks.get(k) == "best"}
+
             original = colours(metric, {}).marks
             before = {k: original[k] for k in keys if k in original}
+            green = green_runtimes(before)
             changed = []
             for size in range(1, len(faster) + 1):
                 for swap in itertools.combinations(faster, size):
                     after = colours(metric, {k: faster[k] for k in swap}).marks
-                    if by_runtime(before) != by_runtime(after) and not any(set(smaller).issubset(swap) for smaller in changed):
+                    if green != green_runtimes(after) and not any(set(smaller).issubset(swap) for smaller in changed):
                         changed.append(swap)
             if changed:
                 out.setdefault(metric, {})[processor] = FileColours(faster, changed, before)
@@ -3649,9 +3651,9 @@ def order_words(plat, task, one, other, metric="decode_tps", digits=2, names=())
 
 
 def ranks(plat, task, line, metric="decode_tps", digits=2):
-    """line: {key: (arm, arm_row result)}, the numbers of one comparison -> {key: "best" or "worst"}: ahead of every other
-    number of the same place (CPU, GPU, NPU), or behind every other one there (order). By an order of the second kind none is
-    called either (RANK_AS_PUBLISHED). A number that is in no order for its reply (settled) does not stand in the way of the
+    """line: {key: (arm, arm_row result)}, the numbers of one comparison -> {key: "best"}: ahead of every other
+    number of the same place (CPU, GPU, NPU). An order of the second kind can count when RANK_AS_PUBLISHED is set.
+    A number that is in no order for its reply (settled) does not stand in the way of the
     others: they are ranked without it, and without a second file of one of them (read_files)."""
     line = {k: one for k, one in line.items() if not release_mark(one[1]) and _not_public(one[1]) != public_files.TEST_FILE}
     line = {k: one for k, one in read_files(plat, task, settled(plat, task, line)).items() if _ends(plat, task, one, metric) and not one[1].get("other_file")
@@ -3667,8 +3669,6 @@ def ranks(plat, task, line, metric="decode_tps", digits=2):
                 and drafter_of(line[k][0]) == drafter_of(line[key][0])]
         if rest and all(leads(key, k) for k in rest):
             out[key] = "best"
-        elif rest and all(leads(k, key) for k in rest):
-            out[key] = "worst"
     return out
 
 
@@ -5803,7 +5803,7 @@ def long_input_rows(device_rows):
     Prompt speed and first token are the ones the order is read from: up to the first output token for every runtime (prompt_clock), not the
     rate and the time LiteRT-LM reports, which leave its first step out. None too where nobody timed that step: then `between` has
     {metric: (low, high)}, the bounds used by the order. `why` {metric: words} says why a number is None or
-    has fewer runs. `rank` is {metric: "best" or "worst"} by the one function that orders (ranks), `mark` what stands beside the row's
+    has fewer runs. `rank` is {metric: "best"} by the one function that orders (ranks), `mark` what stands beside the row's
     numbers, `note` what beside its reply speed, as in the other tables. `number` is (runtime, arm_row result with the open questions), as
     order() and order_words() take it."""
     from render_dashboard import cap_fields, cap_mark, is_beside_capture    # here: render_dashboard imports this module
@@ -5872,7 +5872,7 @@ def long_input_lines(device_rows):
     out = ["## Long inputs", "",
            f"Prompts of {LONG_CONTEXT_TOKENS:,} tokens and more, with 256 tokens of reply. Such a run forces its token counts and prints no text, so "
            "each speed stands with what the same file, engine and context answered to a real text of that length (long-context-rule). Where the answer "
-           "failed, no speed is shown; where it says anything but \"answer passed\", the speed is held against nothing. `fastest` and `slowest` stand "
+           "failed, no speed is shown; where it says anything but \"answer passed\", the speed is held against nothing. `fastest` stands "
            "only where the difference is certain and the model files have the same bits (same-state-rule); the rows are in alphabetical order. "
            "Prompt speed and first token count up to the first output token for every runtime, as the order does, so LiteRT-LM's prompt speed is lower here than the "
            "rate it reports. A range gives the two bounds the order has to hold over, and \"or more\" or \"or less\" the one that is known.", "",
@@ -5880,7 +5880,7 @@ def long_input_lines(device_rows):
            "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         prompt, reply, first = ((range_text(*r["between"][k])
-                                 if k in r["between"] else fmt(r[k])) + {"best": " fastest", "worst": " slowest", None: ""}[r["rank"].get(k)]
+                                 if k in r["between"] else fmt(r[k])) + (" fastest" if r["rank"].get(k) == "best" else "")
                                 + (", first token not timed" if k in r["between"] else "") + note_beside(r["why"].get(k, ""))
                                 for k in ("prefill_tps", "decode_tps", "ttft_ms"))
         engine = r["number"][1]["prefill"]

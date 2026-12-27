@@ -1,4 +1,4 @@
-"""Measurements that can change a colour on the page or in bench compare."""
+"""Measurements that can change which readings are green on the page or in bench compare."""
 from __future__ import annotations
 
 import collections
@@ -61,34 +61,17 @@ def _reciprocal(value):
 
 
 def possible_colours(colours, support, metric, percent):
-    """Return the existing colours that hold on the product of the given supports."""
+    """Keep a green only if every rival is within the width of its slowest reading."""
+    if len(support) < 2:
+        return {}
     line = 1 + exact(percent) / 100
     quality = support if metric.endswith("_tps") else {
         k: tuple((_reciprocal(high), _reciprocal(low)) for low, high in pieces) for k, pieces in support.items()
     }
     low = {k: min(a for a, _ in pieces) for k, pieces in quality.items()}
     high = {k: max(b for _, b in pieces) for k, pieces in quality.items()}
-    kept = {}
-    for k, colour in colours.items():
-        others = [o for o in quality if o != k]
-        if not others:
-            continue
-        if colour == "best":
-            if all(high[o] <= line * low[k] for o in others):
-                kept[k] = colour
-            continue
-        if any(high[k] > line * low[o] for o in others):
-            continue
-        # The easiest time for k to become green, or for a green rival to come
-        # within the width, is with k at its best and the other rivals at their worst.
-        best = max(high[k], *low.values())
-        if best <= line * high[k]:
-            continue
-        if any(max(a, best / line) <= min(b, line * high[k])
-               for o in others for a, b in quality[o]):
-            continue
-        kept[k] = colour
-    return kept
+    return {k: "best" for k, colour in colours.items() if colour == "best"
+            and all(high[o] <= line * low[k] for o in quality if o != k)}
 
 
 def scenarios(values, effects):
@@ -123,8 +106,8 @@ def _finite_witness(domain, percent):
             for k, pieces in domain.items()}
 
 
-def _losing_values(column, colour, scenario, metric, percent):
-    """Produce a point of the scenario with the claimed colour absent."""
+def _losing_values(column, scenario, metric, percent):
+    """Give a reading of the scenario where a rival is beyond the green width."""
     scenario = _finite_witness(scenario, percent)
     tps = metric.endswith("_tps")
     line = 1 + exact(percent) / 100
@@ -133,25 +116,10 @@ def _losing_values(column, colour, scenario, metric, percent):
     }
     low = {k: min(a for a, _ in pieces) for k, pieces in quality.items()}
     high = {k: max(b for _, b in pieces) for k, pieces in quality.items()}
-    if colour == "best":
-        rival = max((k for k in low if k != column), key=high.get)
-        if high[rival] <= line * low[column]:
-            return None
-        point = {**low, rival: high[rival]}
-    else:
-        own = high[column]
-        point = {**low, column: own}
-        if not any(own > line * low[k] for k in low if k != column) and max(point.values()) > line * own:
-            # A rival can be green and too close to the red number only inside its range.
-            for k, pieces in quality.items():
-                if k == column:
-                    continue
-                for a, b in pieces:
-                    end = min(b, line * own)
-                    if end >= max(a, max(point.values()) / line):
-                        point[k] = end
-                        return point if tps else {key: 1 / value for key, value in point.items()}
-            return None
+    rival = max((k for k in low if k != column), key=high.get)
+    if high[rival] <= line * low[column]:
+        return None
+    point = {**low, rival: high[rival]}
     return point if tps else {k: 1 / value for k, value in point.items()}
 
 
@@ -159,11 +127,11 @@ def _contains(pieces, value):
     return any(lo <= value <= hi for lo, hi in pieces)
 
 
-def loss_witness(column, colour, values, effects, metric, percent):
+def loss_witness(column, values, effects, metric, percent):
     """Prefer one change with all other printed readings fixed, then a proven combination."""
     single, joint = [], []
     for condition, domain in scenarios(values, effects):
-        if possible_colours({column: colour}, domain, metric, percent):
+        if possible_colours({column: "best"}, domain, metric, percent):
             continue
         for source, shown in values.items():
             applicable = [e for e in effects.get(source, ()) if e.condition == condition or not e.condition]
@@ -174,9 +142,9 @@ def loss_witness(column, colour, values, effects, metric, percent):
                     if pieces:
                         pinned = {k: ((v, v),) for k, v in values.items()}
                         pinned[source] = pieces
-                        if point := _losing_values(column, colour, pinned, metric, percent):
+                        if point := _losing_values(column, pinned, metric, percent):
                             single.append((source, effect, point))
-        point = _losing_values(column, colour, domain, metric, percent)
+        point = _losing_values(column, domain, metric, percent)
         if point:
             for source, end in point.items():
                 if end != values[source]:
@@ -216,16 +184,15 @@ _NOTE_WORDS = {
 }
 
 
-LOSS = re.compile(r": no (green|red), because ")
+LOSS = re.compile(r": no green, because ")
 
 
-def loss_note(column, colour, source, metric, digits, end, effect, joint=False, shown=None):
+def loss_note(column, source, metric, digits, end, effect, joint=False, shown=None):
     reason, settle = _NOTE_WORDS[effect.kind]
-    hue = "green" if colour == "best" else "red"
     late = effect.kind == "late clock"
     if (late or settle == FIRST_WORD) and shown is not None and (effect.high == inf and end > shown or effect.low == 0 and end < shown):     # nobody knows this end: no number names it
         why = f"the clock of {source} started late" if late else f"nobody timed {source}'s first word"
-        headline = (f"{column}, {_METRIC_WORDS[metric]}: no {hue}, because {why}, "
+        headline = (f"{column}, {_METRIC_WORDS[metric]}: no green, because {why}, "
                     f"so {'with other readings ' * joint}it may be slower than shown. {settle}")
         return headline, headline
     if settle != FIRST_WORD and (effect.high == inf or effect.low == 0):
@@ -251,7 +218,7 @@ def loss_note(column, colour, source, metric, digits, end, effect, joint=False, 
     if exact(number.replace(",", "")) != end:
         number = f"{float(end):,.6f}".rstrip("0").rstrip(".")
     together = " with other readings" if joint else ""
-    headline = (f"{column}, {_METRIC_WORDS[metric]}: no {hue}, because "
+    headline = (f"{column}, {_METRIC_WORDS[metric]}: no green, because "
                 f"{source} could be at {number} {unit}{together} ({reason}). {settle}")
     detail = f"{headline} Records: {effect.records}." if effect.records else headline
     return headline, detail

@@ -3,14 +3,14 @@
   --page: #f9f9f9; --card: #ffffff; --ink: #191919; --soft: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
   --edge: rgba(11, 11, 11, .10); --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2;
   --bad: #dc3c3d; --good: #0aac23; --ours: #1b64be; --mark: #8a5a00;
-  --best: #cdebd7; --worst: #f6d0cd; --bad-tint: #fdecec; --code: #f3f3f3;
+  --best: #cdebd7; --bad-tint: #fdecec; --code: #f3f3f3;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --page: #0b0b0b; --card: #191919; --ink: #efefef; --soft: #9c9c9c; --grid: #303030; --axis: #474747;
     --edge: rgba(255, 255, 255, .10); --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef;
     --bad: #e5595a; --good: #0aac23; --ours: #84b9f3; --mark: #e0a94a;
-    --best: #17401f; --worst: #4d2021; --bad-tint: #331a1b; --code: #242424;
+    --best: #17401f; --bad-tint: #331a1b; --code: #242424;
   }
 }
 * { box-sizing: border-box; }
@@ -63,7 +63,6 @@ td small, th small { display: block; font-weight: 400; }
 .wide { width: 100%; }
 .grey { color: var(--soft); }
 .best { background: var(--best); font-weight: 750; }
-.worst { background: var(--worst); }
 .bad { background: var(--bad-tint); }
 .icon-bad { color: var(--bad); }
 .icon-good { color: var(--good); }
@@ -180,9 +179,8 @@ td a, thead a { overflow-wrap: normal; }
 .lead td a, .narrow td a { text-decoration: none; }
 .lead td a:hover, .narrow td a:hover { text-decoration: underline; }
 .lead tbody tr:last-child > * { border-bottom: 1px solid var(--grid); }
-td.best, td.worst { background: linear-gradient(var(--tint), var(--tint)) center / calc(100% - 8px) calc(100% - 6px) no-repeat; }
+td.best { background: linear-gradient(var(--tint), var(--tint)) center / calc(100% - 8px) calc(100% - 6px) no-repeat; }
 .lead tbody td.best, .narrow td.best { --tint: var(--best); font-weight: 750; }
-td.worst { --tint: var(--worst); }
 .note { font-size: 11px; font-weight: 400; margin-left: 2px; color: var(--mark); }
 td .note { position: absolute; }
 .under, p.notes { list-style: none; margin: 6px 0 24px; padding: 0 4px; font-size: 12.5px; color: var(--soft); }
