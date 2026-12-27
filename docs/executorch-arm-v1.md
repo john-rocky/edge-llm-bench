@@ -121,13 +121,16 @@ beside the maker's program, from the same objects, options and libraries
 | `et1.5.1-xnnpack-8da4w-g32-emb4` | `llama_main` | 8da4w: int8 dynamic per-token asymmetric activations x int4 symmetric weights, group 32, HQQ scale-only (every Linear incl. lm_head); embedding int4, group 32; fp32 compute and KV cache; own export, ExecuTorch 1.5.1 |
 | `et1.5.1-gemma4-xnnpack-8da4w-g128-emb8` | `gemma4_e2e_runner` | 8da4w+emb8 (export_gemma4.py): int8 dynamic activations x int4 weights, group 128, HQQ scale-only on the Linear layers (a Linear whose input width is not a multiple of 128 stays unquantized); embeddings int8 per-row; fp32 compute and KV cache; text decoder only; own export, ExecuTorch 1.5.1 |
 | `et1.5.1-mlx-4w-g128-emb8` | `llama_main` (MLX build) | 4w: int4 symmetric weight-only, group 128, HQQ scale-only (every Linear incl. lm_head), fp32 activations; embedding int8 per-row (embedding_byte, outside the delegate); fp32 compute and KV cache; MLX delegate; own export, ExecuTorch 1.5.1 |
+| `et1.5.1-mlx-4w-g64-bf16` | `llama_main` (MLX build) | 4w: int4 symmetric weight-only, group 64, HQQ scale-only (every Linear incl. lm_head); embedding bf16, not quantized, inside the delegate; bf16 compute and KV cache; MLX delegate; own export with ExecuTorch's LFM2 recipe (lfm2_mlx_4w.yaml) used on Qwen 3, ExecuTorch 1.5.1 |
 | `et1.5.1-vulkan-8da4w-g128-emb8` | `llama_main` (Vulkan build) | 8da4w: int8 dynamic per-token asymmetric activations x int4 symmetric weights, group 128, HQQ scale-only (every Linear incl. lm_head); embedding int8 per-row (embedding_byte, outside the delegate); fp32 compute and KV cache; Vulkan delegate; own export, ExecuTorch 1.5.1 |
 
 The labels state what the export code and its recipe.json establish (`parsers.EXECUTORCH_RECIPES`
 lists the recipe.json facts each label is checked against). Qwen 3: the yaml sets no
 `group_size`, and v1.5.1 `quantize.py` uses 128 for `8da4w` when none is given (export log
-`block_size=(1, 128)`). Gemma 4: `quant_utils.apply_linear_quantization` passes group 128 and
-`skip_incompatible_shapes` to `extension/llm/export/quantize.py`, whose `8da4w` is torchao's
+`block_size=(1, 128)`). For Qwen3 on MLX, v1.5.1 uses the BF16 settings from
+`examples/models/lfm2/config/lfm2_mlx_4w.yaml`. The export sets Qwen3's
+`get_bos_id` and `get_eos_ids` and a context of 2048. Gemma 4: `quant_utils.apply_linear_quantization` passes
+group 128 and `skip_incompatible_shapes` to `extension/llm/export/quantize.py`, whose `8da4w` is torchao's
 `Int8DynamicActivationIntxWeightConfig` with `hqq_scale_only`. The KV cache is allocated at
 export for 2048 tokens on every run (`max_context_length` = 2048; Gemma 4 `--max_seq_len 2048`).
 

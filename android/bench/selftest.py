@@ -3894,6 +3894,30 @@ def check_side_builds():
        f"BENCH_EXTRA_RECIPES adds an alias (label {got_extra['label']!r}); refuses a compiled alias and an "
        f"entry without a label ({[r[:60] for r in refusals]}); unset, the alias is unknown ({unset})")
 
+    # Check the BF16 MLX recipe's YAML settings and its delegate.
+    mlx_alias, mlx_yaml = "et1.5.1-mlx-4w-g64-bf16", (
+        "model:\n  use_kv_cache: true\n  dtype_override: bf16\nquantization:\n  qmode: 4w\n  group_size: 64\n"
+        "backend:\n  mlx:\n    enabled: true\nexport:\n  max_context_length: 2048\n")
+    mlx_recipe = {"executorch": "1.5.1", "model_class": "qwen3_0_6b",
+                  "config_yaml_path": "examples/models/lfm2/config/lfm2_mlx_4w.yaml",
+                  "resolved_config_yaml": mlx_yaml,
+                  "export_args": {"export.max_seq_length": 2048, "export.max_context_length": 2048}}
+    taken = parsers.executorch_recipe_problems(mlx_alias, mlx_recipe)
+    changed = {new: parsers.executorch_recipe_problems(
+                   mlx_alias, {**mlx_recipe, "resolved_config_yaml": mlx_yaml.replace(old, new)})
+               for old, new in (("dtype_override: bf16", "dtype_override: fp32"), ("group_size: 64", "group_size: 128"),
+                                ("qmode: 4w", "qmode: 8da4w"), ("  mlx:", "  xnnpack:"),
+                                ("group_size: 64", "group_size: 64\n  embedding_quantize: 8,0"))}
+    ok(taken == [] and all(len(p) == 1 for p in changed.values())
+       and "does not enable the mlx backend" in changed["  xnnpack:"][0],
+       f"recipe {mlx_alias}: its own export is taken ({taken}), each changed fact is refused by itself "
+       f"({[p[0][:60] if p else 'taken' for p in changed.values()]})")
+    crossed = {"the CPU export under the MLX alias": parsers.executorch_recipe_problems(mlx_alias, recipe),
+               "the MLX export under the CPU alias": parsers.executorch_recipe_problems(alias, mlx_recipe),
+               "the MLX export under the fp32 MLX alias": parsers.executorch_recipe_problems(
+                   "et1.5.1-mlx-4w-g128-emb8", mlx_recipe)}
+    ok(all(crossed.values()), f"no recipe takes another one's export ({ {k: len(v) for k, v in crossed.items()} } problems)")
+
     # the start temperature (BENCH_COOL_START_C) and the rest between two passes (BENCH_WARM_REST): in a list of several
     # engines every CPU launch waits and says so in its record, whatever the engine and outside round mode too, and no GPU
     # launch does. The stand-in phone's battery always reads 31.6 C.

@@ -1750,6 +1750,18 @@ EXECUTORCH_RECIPES = {
                  "quantization.qmode": "4w", "quantization.group_size": 128,
                  "quantization.embedding_quantize": None, "model.dtype_override": None},
     },
+    # The LFM2 MLX example uses bf16 and groups of 64. The Qwen3 export sets
+    # its own BOS and EOS IDs and a context of 2048. The token table stays bf16 in MLX.
+    "et1.5.1-mlx-4w-g64-bf16": {
+        "runner": "llama_main", "executorch": "1.5.1",
+        "label": ("4w: int4 symmetric weight-only, group 64, HQQ scale-only (every Linear incl. "
+                  "lm_head); embedding bf16, not quantized, inside the delegate; bf16 compute and KV "
+                  "cache; MLX delegate; own export with ExecuTorch's LFM2 recipe (lfm2_mlx_4w.yaml) "
+                  "used on Qwen 3, ExecuTorch 1.5.1"),
+        "backend": "mlx",
+        "yaml": {"qmode": "4w", "embedding_quantize": None, "group_size": "64",
+                 "dtype_override": "bf16"},
+    },
     # Vulkan takes the yaml's 8da4w as it is (et_vk.linear_dq8ca_q4gsw in the export log)
     "et1.5.1-vulkan-8da4w-g128-emb8": {
         "runner": "llama_main", "executorch": "1.5.1",
@@ -1767,11 +1779,9 @@ EXECUTORCH_RECIPES = {
 def executorch_recipes():
     """EXECUTORCH_RECIPES plus the aliases of BENCH_EXTRA_RECIPES, read at lookup time.
 
-    BENCH_EXTRA_RECIPES names a JSON file {alias: {runner, executorch, label, yaml|args|defaults}}
-    (the layout above): recipes another harness's exporter writes, whose aliases its own cells
-    name, stay out of this file (as BENCH_EXTRA_PINS keeps its builds out of
-    android/engine-pins.json; android/bench/run_cell.load_pins). It may only add aliases: one
-    already defined here refuses, as does an entry without runner / executorch / label."""
+    BENCH_EXTRA_RECIPES names a JSON file {alias: {runner, executorch, label, yaml|args|defaults}}.
+    A YAML recipe checks the backend it names and defaults to xnnpack. The file only adds
+    aliases. Each entry needs a runner, an executorch version and a label."""
     path = os.environ.get("BENCH_EXTRA_RECIPES")
     if not path:
         return EXECUTORCH_RECIPES
@@ -1859,8 +1869,9 @@ def executorch_recipe_problems(alias, recipe):
         for key, value in want["yaml"].items():
             if _yaml_value(cfg, key) != value:
                 problems.append(f"recipe.json {key} {_yaml_value(cfg, key)!r} != {value!r}")
-        if not re.search(r"^\s*xnnpack:\s*\n\s*enabled:\s*[Tt]rue", cfg, re.M):
-            problems.append("recipe.json config does not enable the xnnpack backend")
+        backend = want.get("backend", "xnnpack")
+        if not re.search(rf"^\s*{backend}:\s*\n\s*enabled:\s*[Tt]rue", cfg, re.M):
+            problems.append(f"recipe.json config does not enable the {backend} backend")
     for section in ("args", "defaults"):
         got = recipe.get("export_args" if section == "args" else "exporter_defaults_in_effect") or {}
         for key, value in want.get(section, {}).items():
