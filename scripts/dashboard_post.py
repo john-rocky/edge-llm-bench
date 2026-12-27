@@ -395,10 +395,11 @@ def reason_lines(out):
 
 def puts_in_order(text, path=""):
     """Whether TEXT (a paragraph, a table's line, a row) says which runtime is faster."""
-    # The final field describes conditions (including battery percentages). A campaign
-    # in the preceding fields can name another runtime. Check both parts separately.
-    if path == "devices/conditions-differ.tsv" and text.count("\t") == 16:
-        return any(puts_in_order(part) for part in text.rsplit("\t", 1))
+    # A program writes these rows. A session's name in one cell can hold a runtime, and another cell a percentage, of the battery for
+    # example: each cell is read by itself, however many there are. "place" is the processor here.
+    if path in renew_lines.TABLES and path.endswith(".tsv"):
+        row = text.split("\t")
+        return bool({c.strip(" *`").lower() for c in row} & (ORDER_COLUMN - {"place"})) or any(map(puts_in_order, row))
     names = {m.lastgroup for m in RUNTIMES.finditer(text)}
     cells = [c.strip(" *`").lower() for c in re.split(r"[|,\t]", text)]
     if path == "devices/sittings-differ.json" and text.strip().startswith('"_doc":'):

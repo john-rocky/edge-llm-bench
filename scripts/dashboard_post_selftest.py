@@ -2041,6 +2041,13 @@ def no_ranking_cases(tmp, tools):
              "runtime,tok_s,**winner**", "# Leaderboard", "## Runtimes ranked by speed"]
     wrong = [t for t in passes if dp.puts_in_order(t)] + [t for t in stops if not dp.puts_in_order(t)]
     ok(not wrong, f"ranking: {len(passes)} plain texts pass and {len(stops)} that order runtimes do not ({wrong or 'all as they should'})")
+    head = "device\tplace\ttask\tnumber\truntime\tset_a\tset_b\tconditions\tprompt"
+    row = "Phone\tGPU\tevery long task\tdecode_tps\tlitert-lm\ta-coreai-ios\tb-ios\ta run started with less than 20 % of the battery (2 pairs, 1 rows)\t"
+    note = "Mac\tGPU\tLiteRT-LM, llama.cpp\ttwo sets lie 25 % and more apart, each by one launch of its four"
+    said = [[t for t in lines if dp.puts_in_order(t, f)] for f in ("devices/conditions-differ.tsv", "methodology/widths.tsv")
+            for lines in ([head, row, note], [head + "\twinner", row + "LiteRT-LM is faster than Core AI"])]
+    ok([len(s) for s in said] == [0, 2, 0, 2] and dp.puts_in_order(row) and dp.puts_in_order(row, "results/raw/x/a.tsv"),
+       f"ranking: a row of the tables made anew each day is read cell by cell, whatever columns it has; other tables as a whole ({said})")
     ok(dp.paragraphs(["LiteRT-LM is", "faster", "", "| a |", "than llama.cpp", "- one", "more"]) == ["LiteRT-LM is faster", "| a |", "than llama.cpp", "- one more"],
        "ranking: a sentence over two lines is read as one, a table's line and a list item stand alone")
 
