@@ -5,5 +5,5 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat anchor=1 runs=3
 mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-15360x256 backend=gpu runs=4 cooldown=100 context-tokens=16384
 mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-15360x256 backend=cpu runs=4 cooldown=100 context-tokens=16384
-mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-15360x256 runs=4 cooldown=100 context-tokens=16384
+mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 native-benchmark-15360x256 runs=4 cooldown=100 context-tokens=16384
 mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-15360x256 runs=4 cooldown=100 context-tokens=16384

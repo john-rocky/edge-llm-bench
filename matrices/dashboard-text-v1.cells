@@ -380,23 +380,27 @@ mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-to
 mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 turns=lfm3-1.7b-1k beside=b13683
 
 # --- Gemma 4 E2B ---
-mac litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat cooldown=60 context-tokens=2048 context-was=672
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat cooldown=60 context-tokens=2048 context-was=672 exclude=another-public-file-of-this-model-runs-here
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu short-chat cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit short-chat cooldown=60 context-tokens=2048 context-was=672
 mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit short-chat cooldown=60 context-tokens=2048 beside=0.33.1
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit short-chat cooldown=60 context-tokens=2048 context-was=672
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit short-chat cooldown=60 context-tokens=2048 beside=0.33.1
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat cooldown=60 context-tokens=2048 context-was=672
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat cooldown=60 context-tokens=2048 beside=b13683
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat cooldown=60 context-tokens=2048 context-was=672 exclude=another-public-file-of-this-model-runs-here
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL short-chat cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL short-chat cooldown=60 context-tokens=2048 beside=b13683
 mac core-ai core-ai/gemma4-e2b-gpu short-chat cooldown=60 exclude=ple-bundle-needs-engine-patch
 mac executorch own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-xnnpack-8da4w-g128-emb8 cooldown=60 exclude=gemma4-runner-has-no-warm-regime
 mac executorch own-export/gemma-4-E2B-it-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=gemma-4-E2B-it-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-mlx-4w-g128-emb8 exclude=gemma4-exporter-has-no-mlx-path
-mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e2b-1k
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e2b-1k exclude=another-public-file-of-this-model-runs-here
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e2b-1k
 mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=60 turns=gemma-4-e2b-1k
 mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=60 turns=gemma-4-e2b-1k beside=0.33.1
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 cooldown=60 turns=gemma-4-e2b-1k
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 cooldown=60 turns=gemma-4-e2b-1k beside=0.33.1
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e2b-1k
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e2b-1k beside=b13683
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e2b-1k exclude=another-public-file-of-this-model-runs-here
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e2b-1k
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e2b-1k beside=b13683
 mac executorch own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-xnnpack-8da4w-g128-emb8 cooldown=60 context-tokens=2048 exclude=gemma4-runner-has-no-warm-regime
 mac executorch own-export/gemma-4-E2B-it-ET1.5.1-mlx-4w-emb8-ctx2048 long-context-1024-gen256 backend=mlx local=1 file=gemma-4-E2B-it-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-mlx-4w-g128-emb8 context-tokens=2048 exclude=gemma4-exporter-has-no-mlx-path
 
@@ -432,23 +436,27 @@ mac executorch own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-conte
 mac executorch own-export/Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048 long-context-1024-gen256 backend=mlx local=1 file=Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8 cooldown=60 context-tokens=2048
 
 # --- Gemma 4 E4B ---
-mac litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat cooldown=60 context-tokens=2048 context-was=672
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat cooldown=60 context-tokens=2048 context-was=672 exclude=another-public-file-of-this-model-runs-here
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu short-chat cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit short-chat cooldown=60 context-tokens=2048 context-was=672
 mac mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit short-chat cooldown=60 context-tokens=2048 beside=0.33.1
 mac mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat cooldown=60 context-tokens=2048 context-was=672
 mac mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat cooldown=60 context-tokens=2048 beside=0.33.1
-mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat cooldown=60 context-tokens=2048 context-was=672
-mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat cooldown=60 context-tokens=2048 beside=b13683
+mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat cooldown=60 context-tokens=2048 context-was=672 exclude=another-public-file-of-this-model-runs-here
+mac llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL short-chat cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL short-chat cooldown=60 context-tokens=2048 beside=b13683
 mac core-ai core-ai/gemma4-e4b-gpu short-chat cooldown=60 exclude=ple-bundle-needs-engine-patch
 mac executorch own-export/gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-xnnpack-8da4w-g128-emb8 cooldown=60 exclude=gemma4-runner-has-no-warm-regime
 mac executorch own-export/gemma-4-E4B-it-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=gemma-4-E4B-it-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-mlx-4w-g128-emb8 cooldown=60 exclude=gemma4-exporter-has-no-mlx-path
-mac litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-1k
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-1k exclude=another-public-file-of-this-model-runs-here
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-1k
 mac mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=60 turns=gemma-4-e4b-1k
 mac mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=60 turns=gemma-4-e4b-1k beside=0.33.1
 mac mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 cooldown=60 turns=gemma-4-e4b-1k
 mac mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 cooldown=60 turns=gemma-4-e4b-1k beside=0.33.1
-mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-1k
-mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-1k beside=b13683
+mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-1k exclude=another-public-file-of-this-model-runs-here
+mac llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-1k
+mac llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-1k beside=b13683
 mac executorch own-export/gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-xnnpack-8da4w-g128-emb8 cooldown=60 context-tokens=2048 exclude=gemma4-runner-has-no-warm-regime
 mac executorch own-export/gemma-4-E4B-it-ET1.5.1-mlx-4w-emb8-ctx2048 long-context-1024-gen256 backend=mlx local=1 file=gemma-4-E4B-it-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-mlx-4w-g128-emb8 cooldown=60 context-tokens=2048 exclude=gemma4-exporter-has-no-mlx-path
 
@@ -469,14 +477,18 @@ mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit short-chat cooldown=60
 mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit short-chat cooldown=60 beside=0.33.1
 # context-tokens=2048 on the LiteRT-LM Gemma 4 26B short-chat row: the file reads its prompt in one block that does not fit
 # the short task's own context (672 tokens, RESOURCE_EXHAUSTED at the first launch, 2026-12-19).
-mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm short-chat cooldown=60 context-tokens=2048
-mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M short-chat cooldown=60
-mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M short-chat cooldown=60 beside=b13683
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm short-chat cooldown=60 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu short-chat cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M short-chat cooldown=60 exclude=another-public-file-of-this-model-runs-here
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf short-chat cooldown=60
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf short-chat cooldown=60 beside=b13683
 mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 cooldown=60
 mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 cooldown=60 beside=0.33.1
-mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-1024-gen256 cooldown=60 context-tokens=2048
-mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048
-mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 beside=b13683
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-1024-gen256 cooldown=60 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu long-context-1024-gen256 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-1024-gen256 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-1024-gen256 cooldown=60 context-tokens=2048 beside=b13683
 
 # --- ONNX Runtime GenAI (arm onnxruntime-genai-{cpu,webgpu}; weekly since 2026-10-09): the
 # published onnx-community Qwen3 folders at the engine default (docs/ortgenai-arm-v1.md; recipes in

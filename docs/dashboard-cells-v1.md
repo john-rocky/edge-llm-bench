@@ -33,10 +33,10 @@ The long task sets `context-tokens=2048` on LiteRT-LM and llama.cpp. Android GPU
 | Qwen3.5-0.8B | `litert-community/Qwen3.5-0.8B` GPU `Qwen3.5-0.8B_mixed48_h1024.litertlm`, Android CPU the same file | `bartowski/Qwen_Qwen3.5-0.8B-GGUF` · `Qwen_Qwen3.5-0.8B-Q4_K_M.gguf` | `mlx-community/Qwen3.5-0.8B-MLX-4bit` |
 | LFM3-1.7B | `litert-community/LFM3-1.7B-LiteRT` GPU `LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm`, on the Mac and the Galaxy S26 `LFM3-1.7B_int4_gpu_ekv2048.litertlm`, Android CPU `LFM3-1.7B_mixed_int4_ekv2048.litertlm` | `LiquidAI/LFM3-1.7B-GGUF` · `LFM3-1.7B-Q4_K_M.gguf` | `LiquidAI/LFM3-1.7B-MLX-4bit` |
 | Qwen3.8-27B | `litert-community/Qwen3.8-27B/wi4b32_32k` | `unsloth/Qwen3.8-27B-GGUF` · `Qwen3.8-27B-UD-Q4_K_M.gguf` | `mlx-community/Qwen3.8-27B-4bit` |
-| Gemma 4 26B-A4B | `litert-community/gemma-4-26B-A4B-it-litert-lm` · `gemma-4-26B-A4B-it.litertlm` | `unsloth/gemma-4-26B-A4B-it-GGUF` · `gemma-4-26B-A4B-it-UD-Q4_K_M.gguf` | `mlx-community/gemma-4-26b-a4b-it-4bit` |
+| Gemma 4 26B-A4B | `litert-community/gemma-4-26B-A4B-it-litert-lm` · `gemma-4-26B-A4B-it-gpu.litertlm` | `mlboydaisuke/edge-llm-bench-files` · `gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf` | `mlx-community/gemma-4-26b-a4b-it-4bit` |
 
 The last two models have Mac rows only, with a 60 s cooldown. Their LiteRT-LM files
-contain 15,169,077,248 and 16,906,960,896 bytes respectively. Each exceeds
+contain 15,169,077,248 and 16,655,429,236 bytes respectively. Each exceeds
 the iPhone 18 Pro RAM (11,555 MB) and the MemTotal of the Galaxy S26 (11,389,756 kB). Reserve space for the OS and runtime as well.
 
 ## Original model set
@@ -99,11 +99,12 @@ this id keep their recorded values and are read with this note.
 |---|---|---|---|---|
 | Qwen3 0.6B | `litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32` (`litert-community/Qwen3-0.6B` until 2026-10-19 and for the LiteRT-LM session anchor, section "Qwen3 0.6B LiteRT-LM file (2026-10-19)") | `mlx-community/Qwen3-0.6B-4bit` (session anchor) | `ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0` | `core-ai/qwen3-0.6b-4bit-gpu` — INT4 dynamic, macOS-27-era export (the 26-era one decodes garbage; below) |
 | Qwen3 1.7B | `litert-community/Qwen3-1.7B` (new catalog entry) | `mlx-community/Qwen3-1.7B-4bit` | `mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf` | `core-ai/qwen3-1.7b-gpu` — INT4 dynamic |
-| Gemma 4 E2B | `litert-community/gemma-4-E2B-it-litert-lm` | `mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit` | `unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL` | `core-ai/gemma4-e2b-gpu` — `exclude=ple-bundle-needs-engine-patch` |
+| Gemma 4 E2B | `litert-community/gemma-4-E2B-it-litert-lm`, on the GPU of the Mac `litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu` | `mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit` | `unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL` | `core-ai/gemma4-e2b-gpu` — `exclude=ple-bundle-needs-engine-patch` |
 | Qwen3 4B | `litert-community/Qwen3-4B` | `mlx-community/Qwen3-4B-4bit` | `mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf` | `core-ai/qwen3-4b-gpu` — INT4 dynamic |
-| Gemma 4 E4B | `litert-community/gemma-4-E4B-it-litert-lm` | `mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit` | `unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL` | `core-ai/gemma4-e4b-gpu` — `exclude=ple-bundle-needs-engine-patch` |
+| Gemma 4 E4B | `litert-community/gemma-4-E4B-it-litert-lm`, on the GPU of the Mac `litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu` | `mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit` | `unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL` | `core-ai/gemma4-e4b-gpu` — `exclude=ple-bundle-needs-engine-patch` |
 
-Until 2026-12-27 llama.cpp ran unsloth's Q4_K_M files here. Their rows stay in the lists as `exclude=` rows and keep their last number.
+Until 2026-12-27 llama.cpp ran unsloth's Q4_K_M files here, and LiteRT-LM on the Mac the first files of Gemma 4. Their rows stay in the lists as `exclude=` rows and keep their last number.
+On the Mac the text lists still run both files of Qwen3 in turns.
 
 The first run of a cell is its gate: one that fails stays in the table as an `exclude=` row with the reason
 (`failed-runs-stay`). What is measured by now: [`results/summary/README.md`](../results/summary/README.md#which-runtime-is-measured-on-which-device).

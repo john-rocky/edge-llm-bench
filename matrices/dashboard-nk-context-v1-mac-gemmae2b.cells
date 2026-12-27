@@ -16,33 +16,47 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat anchor=1 runs=3
 
 # ---- answer check ----
-mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-3072-gen256 backend=gpu runs=1 context-tokens=4096
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-3072-gen256 backend=gpu runs=1 context-tokens=4096 exclude=another-public-file-of-this-model-runs-here
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu long-context-3072-gen256 backend=gpu runs=1 context-tokens=4096
 mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-3072-gen256 backend=cpu runs=1 context-tokens=4096
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-3072-gen256 runs=1 context-tokens=4096
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-3072-gen256 runs=1 context-tokens=4096 exclude=another-public-file-of-this-model-runs-here
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL long-context-3072-gen256 runs=1 context-tokens=4096
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-3072-gen256 runs=1 context-tokens=4096
-mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-31744-gen256 backend=gpu runs=1 context-tokens=32768
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-31744-gen256 backend=gpu runs=1 context-tokens=32768 exclude=another-public-file-of-this-model-runs-here
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu long-context-31744-gen256 backend=gpu runs=1 context-tokens=32768
 mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-31744-gen256 backend=cpu runs=1 context-tokens=32768
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-31744-gen256 runs=1 context-tokens=32768
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-31744-gen256 runs=1 context-tokens=32768 exclude=another-public-file-of-this-model-runs-here
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL long-context-31744-gen256 runs=1 context-tokens=32768
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-31744-gen256 runs=1 context-tokens=32768
 
 # ---- native counts ----
-mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu runs=4 cooldown=300 context-tokens=2048
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu runs=4 cooldown=300 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu native-benchmark-1024x256 backend=gpu runs=4 cooldown=300 context-tokens=2048
 mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=cpu runs=4 cooldown=300 context-tokens=2048
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
-mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-3072x256 backend=gpu runs=4 cooldown=300 context-tokens=4096
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-3072x256 backend=gpu runs=4 cooldown=300 context-tokens=4096 exclude=another-public-file-of-this-model-runs-here
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu native-benchmark-3072x256 backend=gpu runs=4 cooldown=300 context-tokens=4096
 mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-3072x256 backend=cpu runs=4 cooldown=300 context-tokens=4096
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-3072x256 runs=4 cooldown=300 context-tokens=4096
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-3072x256 runs=4 cooldown=300 context-tokens=4096 exclude=another-public-file-of-this-model-runs-here
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL native-benchmark-3072x256 runs=4 cooldown=300 context-tokens=4096
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-3072x256 runs=4 cooldown=300 context-tokens=4096
-mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-7168x256 backend=gpu runs=4 cooldown=300 context-tokens=8192
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-7168x256 backend=gpu runs=4 cooldown=300 context-tokens=8192 exclude=another-public-file-of-this-model-runs-here
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu native-benchmark-7168x256 backend=gpu runs=4 cooldown=300 context-tokens=8192
 mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-7168x256 backend=cpu runs=4 cooldown=300 context-tokens=8192
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-7168x256 runs=4 cooldown=300 context-tokens=8192
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-7168x256 runs=4 cooldown=300 context-tokens=8192 exclude=another-public-file-of-this-model-runs-here
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL native-benchmark-7168x256 runs=4 cooldown=300 context-tokens=8192
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-7168x256 runs=4 cooldown=300 context-tokens=8192
-mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-15360x256 backend=gpu runs=4 cooldown=300 context-tokens=16384
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-15360x256 backend=gpu runs=4 cooldown=300 context-tokens=16384 exclude=another-public-file-of-this-model-runs-here
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu native-benchmark-15360x256 backend=gpu runs=4 cooldown=300 context-tokens=16384
 mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-15360x256 backend=cpu runs=4 cooldown=300 context-tokens=16384
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-15360x256 runs=4 cooldown=300 context-tokens=16384
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-15360x256 runs=4 cooldown=300 context-tokens=16384 exclude=another-public-file-of-this-model-runs-here
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL native-benchmark-15360x256 runs=4 cooldown=300 context-tokens=16384
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-15360x256 runs=4 cooldown=300 context-tokens=16384
-mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-31744x256 backend=gpu runs=4 cooldown=300 context-tokens=32768
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-31744x256 backend=gpu runs=4 cooldown=300 context-tokens=32768 exclude=another-public-file-of-this-model-runs-here
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu native-benchmark-31744x256 backend=gpu runs=4 cooldown=300 context-tokens=32768
 mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-31744x256 backend=cpu runs=4 cooldown=300 context-tokens=32768
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-31744x256 runs=4 cooldown=300 context-tokens=32768
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-31744x256 runs=4 cooldown=300 context-tokens=32768 exclude=another-public-file-of-this-model-runs-here
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL native-benchmark-31744x256 runs=4 cooldown=300 context-tokens=32768
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-31744x256 runs=4 cooldown=300 context-tokens=32768

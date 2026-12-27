@@ -166,7 +166,8 @@ class CellsContract(unittest.TestCase):
         # Then MLX's Python package and llama.cpp's Q4_0 file on the Mac's GPU, for three sizes of Qwen3.
         # Then llama.cpp's Q4_0 file on the Galaxy S26, for two models, and there LiteRT-LM's newer GPU file of LFM3 1.7B.
         # Then the files that llama.cpp runs on the iPhone in place of the older ones, for five models.
-        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 4) + 1 + 3 + 2 + 2 * 3 + 2 + 1 + 5)
+        # Then the files that LiteRT-LM and llama.cpp run on the Mac's GPU in place of the older ones, for three sizes of Gemma 4.
+        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 4) + 1 + 3 + 2 + 2 * 3 + 2 + 1 + 5 + 2 * 3)
 
     def test_weekly_rows_are_the_1024_set(self):
         def alone(row):       # as a row that runs in no turns
@@ -178,7 +179,7 @@ class CellsContract(unittest.TestCase):
             return row.replace("cooldown=300", "cooldown=60") if row.startswith("mac ") else row
         defined = {now(r[0])
                    for path in ONLY_1024 for r in rows(path) if r[4] == TASK}
-        for part, count in (("android-t", 7), ("ios-t", 6), ("mac-t", 7), ("mac-u", 6)):
+        for part, count in (("android-t", 7), ("ios-t", 6), ("mac-t", 7), ("mac-u", 8)):
             platform, part = part.split("-")[0], ROOT / f"matrices/dashboard-text-v1-{part}.cells"
             added = [alone(r[0]) for r in pinned_rows(part) if r[1] == platform and r[4] == TASK]
             self.assertEqual(len(added), count)
