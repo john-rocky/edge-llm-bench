@@ -5057,6 +5057,19 @@ def ios_gate_cases(tmp, dj):
        f"history: part a's run {whole / 60:.0f} min, its cells apart from its eight re-runs {rounds / 60:.0f} min "
        f"(the start test's length; 2026-11-07: 2h33m and 1h33m)")
 
+    # a part with more rows than its last run had takes longer by their share, up to its expected_hours, and never less than it took
+    def by_rows(had, hours):
+        lengths = dict(hist, cells={key: [had]})
+        st = hold_eta.plan_stages([("matrix", IOS_PART_A, "a")], {"parts": [{"cells": IOS_PART_A, "expected_hours": hours}]},
+                                  "iphone18pro", lengths, platform_token="ios")[0]
+        s = hold_eta.Sitting([st], lengths)
+        return round(s.start_length(st)), round(sum(s.stage_split(st, datetime.datetime.now(), {})[:2]))
+    n, took = hold_eta._rows(os.path.join(dj.ROOT, IOS_PART_A), "ios", "iphone18pro"), (round(rounds), round(whole))
+    ok(n > 10 and hist["cells"][key] == [26] and by_rows(n, 9.0) == took and by_rows(n + 3, 9.0) == took
+       and by_rows(n / 2, 9.0) == (round(2 * rounds), round(2 * whole)) and by_rows(n / 2, 2.0) == (7200, round(whole))
+       and by_rows(n / 2, 1.0) == took and by_rows(0, 9.0) == took,
+       f"part a took {took} s; with half of its {n} rows on record it counts twice, up to its hours ({by_rows(n / 2, 9.0)}, {by_rows(n / 2, 2.0)})")
+
     # the hold's estimate of a running part a: the cells, then its re-runs bounded by the gate deadline, said so
     stages = hold_eta.plan_stages([("matrix", "matrices/anchors.cells", "anchor"), ("matrix", IOS_PART_A, "a")],
                                   {}, "iphone18pro", hist, platform_token="ios", budget_s=7200)

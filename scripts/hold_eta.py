@@ -232,6 +232,7 @@ class Stage:
         self.ios_label = None       # the cell of the newest CELL line
         self.ios_cool = self.ios_pause = 0   # the cooldown and pause lines since the newest CELL line
         self.ios_anchors = None     # the cells file's anchor rows ("<runtime> <model-id> <task>"): never deferred
+        self.listed = self.hours = None     # of a part of the week: the rows of its file now, the seconds the schedule gives it
 
     @property
     def key(self):
@@ -742,8 +743,17 @@ class Sitting:
         return (f"no launch of this phone on record: the lengths are guesses, {DEFAULT_LAUNCH_S:.0f} s a launch and more where it "
                 "rests longer")
 
+    def _for_rows(self, st, what):
+        """The lengths on record of the run's file (`what`: "stages" or "rounds"), newest first. An iPhone run is counted whole: one
+        that had fewer rows than the file has now is taken as longer by their share, up to the hours the schedule gives the part."""
+        had, rows = ((self.hist.get(name) or {}).get(st.key) or [] for name in (what, "cells"))
+        if not st.listed or not st.hours:
+            return had
+        return [max(s, min(s * st.listed / n, st.hours)) if n and n < st.listed else s
+                for s, n in itertools.zip_longest(had, rows[:len(had)])]
+
     def _whole(self, st):
-        v = self.hist["stages"].get(st.key)
+        v = self._for_rows(st, "stages")
         return _median(v[:3]) if v else st.expected
 
     def _lead(self, st):
@@ -823,7 +833,7 @@ class Sitting:
         return max(left, 0.0), max(gate, 0.0), words, gate_open
 
     def _rounds_of(self, st):
-        v = (self.hist.get("rounds") or {}).get(st.key)
+        v = self._for_rows(st, "rounds")
         return _median(v[:3]) if v else None
 
     def _ios_split(self, st, now, whole):
@@ -880,7 +890,7 @@ class Sitting:
         own = self.own_lengths() if own is None else own
         counted = self.stage_split(st, datetime.datetime.now(), own)[0] if st.start is None else 0.0
         rounds = self.hist.get("rounds")
-        found = list((rounds.get(st.key) if rounds is not None else self.hist["stages"].get(st.key)) or ())
+        found = list(self._for_rows(st, "rounds" if rounds is not None else "stages"))
         made = [collections.Counter({(k.rsplit("|", 1)[0], int(k.rsplit("|", 1)[1])): n for k, n in had.items()})
                 for had in (self.hist.get("made") or {}).get(st.key) or ()]
         passes = (self.hist.get("passes") or {}).get(st.key) or []
@@ -999,7 +1009,7 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
     launches of that run, {"<kind>|<cells>": [{"<label>|<runs>": n}, ...]}, beside each of them; "replies" and "passes": how
     often a launch replied, beside each of "launches" and of "stages": 1 where its line does not say, 0 for a run whose log
     has no launch; "rests": the rest at the end of each of "launches", which ends where the next one starts, None when the list
-    of that run no longer says it), each without the
+    of that run no longer says it; "cells": how many rows an iPhone run had, beside each of its "stages"), each without the
     time the phone waited for this host (HOST_WAIT). Only runs
     that exited 0 count ("stopped", {"<kind>|<cells>": n}: how often the clock has stopped the file's run, exit 124, since
     the newest of them; "limit": the seconds the newest of those runs was given, "ended": the day of its log; "stopped_alone": how
@@ -1012,7 +1022,7 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
            "made": collections.defaultdict(list), "stopped": collections.Counter(),
            "stopped_alone": collections.Counter(), "limit": {}, "ended": {},
            "replies": collections.defaultdict(list),
-           "passes": collections.defaultdict(list), "rests": collections.defaultdict(list)}
+           "passes": collections.defaultdict(list), "rests": collections.defaultdict(list), "cells": collections.defaultdict(list)}
     paths = sorted(glob.glob(os.path.join(log_dir, f"*-{key}.log")), reverse=True)
     if before:
         paths = [p for p in paths if os.path.basename(p)[:10] < before]
@@ -1047,6 +1057,7 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
                 # an iPhone run: its cells without the gate's re-runs of its payload rows (each re-run follows
                 # its cell at once, bench_matrix_iphone.sh), which BENCH_GATE_DEADLINE bounds
                 out["rounds"][st.key].append(max(worked - st.ios_rerun_s, 0.0))
+                out["cells"][st.key].append(st.ios_cells)
                 continue
             # to the end of the last round: the first re-run after it began GATE_COOLDOWN_S before its launch
             tail = next((l for l in st.launches if l.tail), None)
@@ -1267,6 +1278,9 @@ def plan_stages(runs, dev, key, lengths, root=ROOT, platform_token="android", bu
                           if e.get("cells") == cells), None)
             st.expected = float(hours) * 3600 if hours else None
         st.ios = platform_token == "ios" and kind == "matrix"
+        part = next((p for p in dev.get("parts") or () if p["cells"] == cells and p.get("expected_hours")), None) if st.ios else None
+        if part:
+            st.listed, st.hours = _rows(os.path.join(root, cells), platform_token, key), float(part["expected_hours"]) * 3600
         stages.append(st)
     profiles = [x for k, v in lengths["stages"].items() if k.startswith("profile|") for x in v[:HISTORY_KEEP]]
     whole = [s for s in stages if s.rows is None]
