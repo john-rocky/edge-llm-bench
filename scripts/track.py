@@ -37,9 +37,11 @@ import os
 import platform
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 from pathlib import Path
@@ -55,6 +57,7 @@ import model_bits  # noqa: E402
 import model_files  # noqa: E402
 import model_list  # noqa: E402
 import prefetch_models  # noqa: E402
+import program_names  # noqa: E402
 import validate_cells  # noqa: E402
 from cloud_week.settings import DEFAULTS, NOT_MEASURED  # noqa: E402
 from pin_bump import PUBLIC_INDEX  # noqa: E402
@@ -66,6 +69,10 @@ SPARE_BYTES = 10_000_000_000   # what a download leaves free on the disk
 MLX = ("mlx-lm==0.32.2", "mlx[cpu]")   # what the stored records of MLX files on Linux were made with
 TRIES = 2                      # files of one runtime that are asked for one set before a person looks
 FASTER = 1.2                   # so many times as fast is a difference; less is within what four short replies vary from run to run
+QUIET = {"left": 1200}         # seconds that one command gives the machine to become quiet, for all its comparisons of files together: the lists wait behind them
+LONGEST = 1800                 # seconds that one start of a comparison may take
+OWN_THREADS = 4                # the threads of LiteRT-LM's engine where nobody names a number
+NOT_COMPARED, BUSY, BROKE = "not compared: ", "the machine was busy", "it broke off"      # how the reason in the list begins, and two reasons
 BITS_WORD = re.compile(r"(?<![a-z0-9])(?:int|wi|w|q)([248])(?!\d)", re.I)    # int8, wi4, q8 in a file's name or on its card
 MEASURED = {"android": DEFAULTS["models"]["android"], "ios": DEFAULTS["models"]["iphone"]}    # how many models of the list a cloud week measures unless its settings say otherwise
 WEEKS = {"android": "cloud Android phones", "ios": "cloud iPhones", "mac": "a Mac's own week"}
@@ -432,22 +439,32 @@ def engine(runtime: str, folder: Path) -> tuple[list[str], dict, list[str]]:
     return [sys.executable], linux_engines.engine_env(runtime, program), more
 
 
-def ask(f: dict, threads: int) -> str:
+def ask(f: dict, threads: int, longest: int | None = None) -> str:
     """Fetch the file, ask it the questions, keep the record under results/answer-check, delete the file -> the verdict line."""
     WORK.mkdir(parents=True, exist_ok=True)
     if shutil.disk_usage(WORK).free < f["bytes"] + SPARE_BYTES:
         raise Stop(f"{WORK} has no room for {f['bytes'] / 1e9:.1f} GB more")
-    out = ROOT / "results" / "answer-check" / datetime.date.today().isoformat()
     with tempfile.TemporaryDirectory(dir=WORK) as scratch:
         (Path(scratch) / "model").mkdir()
-        path = download(f, Path(scratch) / "model")
-        python, env, more = engine(f["runtime"], Path(scratch))
-        done = subprocess.run([*python, str(ROOT / "scripts" / "answer_check.py"), f["runtime"], str(path), "--ref",
-                               model_list.ref_of(f), "--out", str(out), "--threads", str(threads), *more],
-                              env=env, capture_output=True, text=True)
-    line = (done.stdout.strip().splitlines() or [""])[-1]
+        return answer(f, download(f, Path(scratch) / "model"), engine(f["runtime"], Path(scratch)), threads, longest=longest)
+
+
+def answer(f: dict, path: Path, start: tuple[list[str], dict, list[str]], threads: int, out: Path | None = None, longest: int | None = None) -> str:
+    """Ask the file at `path` with what engine() gave, and keep the record (under results/answer-check, or in `out`) -> the verdict line."""
+    python, env, more = start
+    out = out or ROOT / "results" / "answer-check" / datetime.date.today().isoformat()
+    check = subprocess.Popen([*python, str(ROOT / "scripts" / "answer_check.py"), f["runtime"], str(path), "--ref",
+                              model_list.ref_of(f), "--out", str(out), "--threads", str(threads), *more],
+                             env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    try:
+        said, errors = check.communicate(timeout=longest)
+    except BaseException:       # too long, or Ctrl-C: the engine that the check started ends with it
+        os.killpg(check.pid, signal.SIGKILL)
+        check.communicate()
+        raise
+    line = (said.strip().splitlines() or [""])[-1]
     if not re.match(r"(pass|fail|not loaded) ", line):     # no record: the check itself broke, which says nothing of the file
-        raise Stop(f"the answer check of {model_list.ref_of(f)} did not run: {(done.stderr.strip().splitlines() or ['no output'])[-1]}")
+        raise Stop(f"the answer check of {model_list.ref_of(f)} did not run: {(errors.strip().splitlines() or ['no output'])[-1]}")
     return line
 
 
@@ -568,54 +585,156 @@ def gpu_files(m: dict, known: dict) -> list[dict]:
     return out
 
 
-def speed_of(f: dict) -> float | None:
-    """The speed that the file's record of this machine's CPU shows."""
-    answer = f["answers"].get("cpu")
-    return answer_check.speed(json.loads((ROOT / answer["record"]).read_text(encoding="utf-8"))) if answer else None
+def others_share(threads: int, before: tuple) -> float:
+    """How many cores other programs used since `before` = usage(), over what they may use on a quiet machine (run_linux_cpu.gate)."""
+    import run_linux_cpu as linux
+    (began, busy, own), (now, busy_now, own_now) = before, usage()
+    return ((busy_now - busy) - (own_now - own)) / max(now - began, 0.001) / (threads * linux.OTHERS_PERCENT / 100)
 
 
-def faster_files(m: dict, threads: int, known: dict) -> tuple[list[dict], list[str]]:
+def usage() -> tuple[float, float, float]:
+    """(when, the seconds for which the machine's cores were busy, those of this program and of what it started and has seen end)."""
+    import run_linux_cpu as linux
+    return time.monotonic(), linux.busy_ticks() / os.sysconf("SC_CLK_TCK"), sum(os.times()[:4])
+
+
+def two_rounds(files: list[dict], threads: int) -> tuple[dict[str, list[float]], str]:
+    """({file: its tokens a second in each round}, why there is no comparison or ""). Every file is asked anew twice, the second time the other way
+    round, by the same engine with the same threads and questions. A start counts only on a quiet machine, before it and while it runs, as for
+    ./bench compare on Linux. The machine gets what is left of QUIET to become quiet; with nothing left it is looked at once. The records stay out of
+    results/answer-check: what the list says of a file's answers does not come from here."""
+    import run_linux_cpu as linux
+    speeds: dict[str, list[float]] = {model_list.ref_of(f): [] for f in files}
+    right = {model_list.ref_of(f): model_list.all_right(f) for f in files}
+    if files[0]["runtime"] == "litert-lm":
+        threads = OWN_THREADS     # answer_check.py leaves the number to this engine
+    try:
+        WORK.mkdir(parents=True, exist_ok=True)
+        if shutil.disk_usage(WORK).free < sum(f["bytes"] for f in files) + SPARE_BYTES:
+            return speeds, "the disk has no room for the files side by side"
+        program_names.log_beside(WORK)      # what kept the machine busy, by name, for the person at this machine alone
+        with tempfile.TemporaryDirectory(dir=WORK) as scratch:
+            paths = {}
+            for n, f in enumerate(files):
+                (Path(scratch) / f"model-{n}").mkdir()
+                paths[model_list.ref_of(f)] = download(f, Path(scratch) / f"model-{n}")
+            start, first = engine(files[0]["runtime"], Path(scratch)), True
+            for turn, f in [(1, f) for f in files] + [(2, f) for f in reversed(files)]:
+                ref = model_list.ref_of(f)
+                while True:
+                    began = time.monotonic()
+                    try:
+                        linux.gate(max(QUIET["left"], 0), cores=threads, first=first)
+                    except ValueError as e:
+                        print(f"    {e}", flush=True)
+                        return speeds, BUSY
+                    finally:
+                        QUIET["left"] -= time.monotonic() - began
+                    first = False
+                    out, before, began = Path(tempfile.mkdtemp(dir=scratch)), usage(), time.monotonic()
+                    answer(f, paths[ref], start, threads, out, LONGEST)
+                    if others_share(threads, before) <= 1:
+                        break
+                    print(f"    round {turn}, {ref}: not counted, other programs used the processor beside it", flush=True)
+                    QUIET["left"] -= time.monotonic() - began
+                    if QUIET["left"] <= 0:
+                        return speeds, BUSY
+                try:
+                    record = json.loads("".join(p.read_text(encoding="utf-8") for p in out.glob("*.json")))
+                except ValueError:
+                    raise Stop(f"the answer check of {ref} left no record that can be read") from None
+                if not (speed := answer_check.speed(record)):
+                    return speeds, f"{ref} gave no speed in round {turn}"
+                if right[ref] and answer_check.wrong(record):
+                    return speeds, f"{ref} had every answer right before, and not in round {turn}"
+                speeds[ref].append(speed)
+                print(f"    round {turn}, asked anew: {ref} {speed:g} tokens a second", flush=True)
+    except (Stop, OSError, http.client.HTTPException, subprocess.SubprocessError) as e:     # the answers are there, so the model does not wait for this
+        print(f"    the comparison broke off: {e}", flush=True)
+        return speeds, BROKE
+    return speeds, ""
+
+
+def judged(files: list[dict], speeds: dict[str, list[float]]) -> tuple[dict, str]:
+    """(the file that runs, why the rounds do not say or ""); files[0] runs unless another one is faster in both rounds by a difference that counts."""
+    of = lambda f: speeds[model_list.ref_of(f)]  # noqa: E731
+    if loose := [f for f in files if max(of(f)) > round(FASTER * min(of(f)), 6)]:
+        return files[0], f"the two rounds of {model_list.ref_of(loose[0])} are too far apart"
+    wins = {model_list.ref_of(f): [a >= round(FASTER * b, 6) for a, b in zip(of(f), of(files[0]))] for f in files[1:]}
+    if clear := [f for f in files[1:] if all(wins[model_list.ref_of(f)])]:
+        return max(clear, key=lambda f: min(of(f))), ""
+    return files[0], "only one of the two rounds shows a difference that counts" if any(map(any, wins.values())) else ""
+
+
+def not_compared(m: dict) -> set[tuple[str, str]]:
+    """{(set, runtime)} whose files wait for a comparison on a quiet machine."""
+    return {(x["set"], x["runtime"]) for x in m.get("by_processor", []) if x["on"] == "cpu" and x["why"].startswith(NOT_COMPARED)}
+
+
+def faster_files(m: dict, threads: int, known: dict, only: set[tuple[str, str]] | None = None) -> tuple[list[dict], list[str]]:
     """(by_processor for the CPU rows, what a person has to settle). Where a runtime has several files at the bits of a set that has rows, each is
-    asked the same questions on this machine, and the faster one runs. A difference counts when both are asked again, the other way round, and show
-    it a second time: other programs may slow down one of the two. Files whose answers contradict each other are left to a person."""
+    asked the same questions on this machine, and the faster one runs: the one that is faster in both of two_rounds(). Without two rounds that agree
+    the first file stays, the list says "not compared" with the reason, and a later run of the command looks again: at those sets alone (`only`).
+    Files whose answers contradict each other are left to a person."""
     out, waits, machine = [], [], f"{platform.system()} {platform.machine()}"
     for s in model_files.SETS:
         for runtime in ("litert-lm", linux_engines.LLAMA):
+            if only is not None and (s, runtime) not in only:
+                continue
             first = model_list.pick(m, s, runtime, "cpu", "android")
             files, notes = [f for f in model_list.members(m, s, runtime) if not model_list.MADE_FOR_AN_ENGINE.search(f["file"])], {}
             for f in list(files) if runtime == "litert-lm" else ():    # the file for GPUs, too, where only padding keeps it out of the set
-                if (made := model_list.file_for_gpus(m, f)) and made["set"] is None and (note := bits_note(made, f, known))[1]:
+                if (made := model_list.file_for_gpus(m, f)) and made not in files and made["set"] is None and (note := bits_note(made, f, known))[1]:
                     files.append(made)
                     notes[model_list.ref_of(made)] = note[0]
-            if first is None or len(files) < 2 or speed_of(first) is None:      # no row, one file, or asked before the records kept times
+            if first is None or len(files) < 2:      # no row, or one file
                 continue
+            broke = False
             for f in [f for f in files if not f["answers"]]:
                 print(f"  asking {model_list.ref_of(f)} too ({f['bytes'] / 1e9:.1f} GB): of files at the same bits the faster one runs on a CPU", flush=True)
-                print(f"    {ask(f, threads)}", flush=True)
+                try:
+                    print(f"    {ask(f, threads, LONGEST)}", flush=True)
+                except (Stop, OSError, http.client.HTTPException, subprocess.SubprocessError) as e:
+                    print(f"    {e}", flush=True)
+                    broke = True
             refresh({"models": [m]})
-            files = [f for f in files if model_list.passed(f) and speed_of(f)]
+            first = model_list.pick(m, s, runtime, "cpu", "android")        # as the lists have it now
+            if first not in files:      # a form made for one engine version, all right where the others are not
+                continue
+            if broke:
+                out.append({"set": s, "runtime": runtime, "on": "cpu", "ref": model_list.ref_of(first), "why": NOT_COMPARED + BROKE, "machine": machine,
+                            **({"bits": notes[model_list.ref_of(first)]} if model_list.ref_of(first) in notes else {})})
+                continue
+            files = [f for f in files if model_list.passed(f)]
             if len(files) < 2:
                 continue
-            first = min(files, key=lambda f: (not model_list.all_right(f), f is not first))      # the others' answers are known now
-            speeds, best = {model_list.ref_of(f): speed_of(f) for f in files}, max(files, key=speed_of)
-            if better := speed_of(best) >= FASTER * speed_of(first):
-                print(f"  asking {model_list.ref_of(best)} and {model_list.ref_of(first)} once more: the first one was faster, and a second round has to show it too", flush=True)
-                for f in (best, first):
-                    print(f"    {ask(f, threads)}", flush=True)
-                refresh({"models": [m]})
-                again = [speed_of(f) or 0 for f in (best, first)]
-                better = again[0] >= FASTER * again[1]
-                speeds.update({model_list.ref_of(f): max(speeds[model_list.ref_of(f)], v) for f, v in zip((best, first), again)})
-            told = ", ".join(f"{ref} {v:g}" for ref, v in speeds.items())
-            if better and model_list.all_right(first) and not model_list.all_right(best):
-                waits.append(f"a person to say which file runs on a CPU: {model_list.ref_of(best)} is the faster one ({told} tokens a second here), and only "
-                             f"{model_list.ref_of(first)} has every answer right. Until then the lists run that one")
+            files.sort(key=lambda f: (not model_list.all_right(f), f is not first))      # the others' answers are known now
+            print(f"  asking {len(files)} files twice more, the second time the other way round, for their speeds: "
+                  + ", ".join(map(model_list.ref_of, files)), flush=True)
+            speeds, why = two_rounds(files, threads)
+            runs = files[0]
+            if not why:
+                runs, why = judged(files, speeds)
+            if model_list.all_right(files[0]) and not model_list.all_right(runs):
+                waits.append(f"a person to say which file runs on a CPU: {model_list.ref_of(runs)} is the faster one ({in_rounds(speeds)}), and only "
+                             f"{model_list.ref_of(files[0])} has every answer right. Until then the lists run that one")
                 continue
-            takes = model_list.ref_of(best if better else first)
+            takes = model_list.ref_of(runs)
             out.append({"set": s, "runtime": runtime, "on": "cpu", "ref": takes,
-                        "why": "the faster one in the answer check" if better else "no other file is faster by a difference that counts",
+                        "why": NOT_COMPARED + why if why else "the faster one in the answer check" if runs is not files[0] else
+                        "no other file is faster by a difference that counts",
                         **({"bits": notes[takes]} if takes in notes else {}), "speeds": speeds, "machine": machine})
     return out, waits
+
+
+def in_rounds(speeds: dict[str, list[float]]) -> str:
+    """The speeds in the order in which the files were asked."""
+    refs = [ref for ref in speeds if speeds[ref]]
+    if not refs:
+        return "no speed was counted"
+    rounds = [[f"{ref} {speeds[ref][n]:g}" for ref in order if len(speeds[ref]) > n] for n, order in enumerate((refs, refs[::-1]))]
+    return "tokens a second here, each file asked anew, in this order: " + "; ".join(
+        f"round {n}: {', '.join(x)}" for n, x in enumerate(rounds, 1) if x)
 
 
 # ---------------------------------------------------------------- the files on the computer that measures
@@ -805,6 +924,11 @@ def look_again(d: dict, m: dict, known: dict, asks: bool = True) -> None:
                   "them: `choose` in models/tracked-models.json, docs/model-list.md", flush=True)
 
 
+def asks_here(a) -> bool:
+    """May this command ask files, and can this machine do it?"""
+    return not (a.dry_run or a.no_answers) and (platform.system(), platform.machine()) == ("Linux", "x86_64")
+
+
 def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
     """Take one model in -> the lines that say what still waits for a person."""
     base = find(name, d)
@@ -825,7 +949,7 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
         for r in model_files.RUNTIMES:
             print(f"  {model_list.RUNTIME_NAMES[r]}: {sum(f['runtime'] == r for f in m['files'])} files")
     else:
-        look_again(d, m, known, not (a.dry_run or a.no_answers) and (platform.system(), platform.machine()) == ("Linux", "x86_64"))
+        look_again(d, m, known, asks_here(a))
     if a.licence_read:
         m["licence"].update(read=datetime.date.today().isoformat(), note=a.licence_read)
     if not back:    # a stopped model comes back to the runs it had
@@ -841,7 +965,7 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
     if not model_list.licence_ok(m):
         waits.append(f"a person to read the licence, https://huggingface.co/{m['base']}, and to say what it allows: "
                      f"./bench track {m['base']} --licence-read \"...\"")
-    asks = not (a.dry_run or a.no_answers) and (platform.system(), platform.machine()) == ("Linux", "x86_64")
+    asks = asks_here(a)
     if left := files_to_ask(d, m):
         size = f"{len(left)} files, {sum(f['bytes'] for f in left) / 1e9:.1f} GB"
         if asks:
@@ -852,13 +976,14 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
             ask_all(d, m, a.threads)
         else:
             waits.append(f"the answer check of {size}: ./bench track {m['base']} on a Linux x86-64 computer")
-    if asks and unasked:      # also when a start was cut off after the last answer, so that none is left to ask
-        timed, more = faster_files(m, a.threads, known)
-        m["by_processor"] += timed
+    again = not_compared(m)
+    if asks and (unasked or again):      # also when a start was cut off after the last answer, so that none is left to ask
+        timed, more = faster_files(m, a.threads, known, None if unasked else again)
+        m["by_processor"] = [x for x in m["by_processor"] if x["on"] != "cpu" or (x["set"], x["runtime"]) not in again] + timed
         waits += more
         for x in timed:
-            print(f"  {model_list.RUNTIME_NAMES[x['runtime']]} on a CPU: {x['ref']}: {x['why']}; tokens a second here: "
-                  + ", ".join(f"{ref} {v:g}" for ref, v in x["speeds"].items()), flush=True)
+            print(f"  {model_list.RUNTIME_NAMES[x['runtime']]} on a CPU: {x['ref']}: {x['why']}; {in_rounds(x.get('speeds', {}))}"
+                  + "; the next ./bench track on a quiet machine looks again" * x["why"].startswith(NOT_COMPARED), flush=True)
     if asks and (left := files_to_ask(d, m)):
         waits.append(f"files that failed the answer check, see results/answer-check: "
                      + ", ".join(sorted({f['runtime'] for f in left})))
@@ -1112,6 +1237,9 @@ def main(argv=None) -> int:
                 print(f"{name}: stays out. {left_on(m)}")
             elif m is None or not m["weekly_round"] or files_to_ask(d, m):
                 asked.append((name, place))
+        if asks_here(a):
+            taken_up = {m["id"] for name, _ in asked if (m := listed(d, name))}
+            asked += [(m["base"], None) for m in d["models"] if not m.get("retired") and m["weekly_round"] and m["id"] not in taken_up and not_compared(m)]
         if not asked:
             print(f"every other model of {WANTED.relative_to(ROOT)} is followed" if any((listed(d, x) or {}).get("retired") for x, _ in wanted())
                   else f"every model of {WANTED.relative_to(ROOT)} is followed")

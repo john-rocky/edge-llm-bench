@@ -6,9 +6,11 @@ import contextlib
 import copy
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import urllib.error
 from pathlib import Path
@@ -21,6 +23,7 @@ import hold_eta  # noqa: E402
 import model_files  # noqa: E402
 import model_list
 import newer_files  # noqa: E402
+import run_linux_cpu  # noqa: E402
 import track  # noqa: E402
 
 PASS = {"cpu": {"result": "pass", "usable": True, "right": 4}}
@@ -213,11 +216,9 @@ class Answers(Case):
 
     def test_a_broken_check_is_no_verdict_on_the_file(self):
         f = self.m["files"][0]
-        done = mock.Mock(stdout="", stderr="Traceback\nOSError: no engine\n")
         with tempfile.TemporaryDirectory() as t, mock.patch.multiple(track, WORK=Path(t), SPARE_BYTES=-1 << 60), \
                 mock.patch.object(track, "download", lambda f, folder: folder / "x"), \
-                mock.patch.object(track, "engine", lambda runtime, folder: (["python"], {}, [])), \
-                mock.patch.object(track.subprocess, "run", return_value=done), \
+                mock.patch.object(track, "engine", lambda runtime, folder: ([sys.executable, "-c", "raise OSError('no engine')"], dict(os.environ), [])), \
                 self.assertRaisesRegex(track.Stop, "did not run: OSError: no engine"):
             track.ask(f, 1)
 
@@ -368,42 +369,73 @@ class Processors(Case):
         self.m["files"].append({**self.plain, "file": "New_int4.litertlm", "set": "w4", "sha256": "4" * 64})
         self.assertIsNone(model_list.file_for_gpus(self.m, self.plain))
 
-    def timed(self, plain: float, made: float, wrong: str = "", again: tuple[float, float] | None = None) -> tuple[list[dict], list[str]]:
-        """faster_files() where the plain file was asked and the other one was not yet; `again`: what a second round shows, else the same."""
-        with tempfile.TemporaryDirectory() as t:
-            got, plain_name, made_name = {}, "New_int8.litertlm", "New_int8_gpu.litertlm"
-            for turn, name, rate in ((1, plain_name, plain), (1, made_name, made), (2, plain_name, (again or (plain, made))[0]), (2, made_name, (again or (plain, made))[1])):
-                texts = ["Paris.", "50" if name == wrong else "42", "Tuesday", "H2O"]
-                r = {"runtime": "litert-lm", "answers": [{"question": q, "text": x, "tokens": 6, "seconds": 6 / rate, "hit_the_limit": False}
-                                                         for (q, _), x in zip(answer_check.QUESTIONS, texts)]}
-                path = Path(t) / f"{turn}-{name}"
-                path.write_text(json.dumps(r))
-                got[turn, name] = {"cpu": {"result": answer_check.verdict(r), "right": answer_check.right(r), "usable": answer_check.usable(r), "record": str(path)}}
-            self.plain["answers"], self.made["answers"] = got[1, plain_name], {}
-            asked = []
+    def timed(self, plain, made, wrong: str = "", busy: tuple = (), beside: tuple = (), only=None, breaks: str = "", quiet: float = 1200, slips: bool = False) -> tuple[list[dict], list[str]]:
+        """faster_files() where the plain file was asked and the other one was not yet; plain, made: tokens a second in the two rounds, or one number for
+        both. busy: the starts, from 1, before which the machine does not become quiet; beside: those that another program runs beside."""
+        rates = {"New_int8.litertlm": plain, "New_int8_gpu.litertlm": made}
+        self.asked, self.gates, kept = [], [], set()
 
-            def ask(f, threads):
-                asked.append(f["file"])
-                f["answers"] = got[1 if len(asked) == 1 else 2, f["file"]]
+        with tempfile.TemporaryDirectory() as t:
+            def record(f, rate, out=Path(t), wrong=wrong) -> None:
+                texts = ["Paris.", "50" if f["file"] == wrong else "42", "Tuesday", "H2O"]
+                r = {"ref": model_list.ref_of(f), "runtime": "litert-lm", "answers": [{"question": q, "text": x, "tokens": 6, "seconds": 6 / rate if rate else 0, "hit_the_limit": False}
+                                                         for (q, _), x in zip(answer_check.QUESTIONS, texts)]}
+                path = out / f"{len(kept)}.json"
+                path.write_text(json.dumps(r))
+                kept.add(path)
+                f["answers"] = {"cpu": {"result": answer_check.verdict(r), "right": answer_check.right(r), "usable": answer_check.usable(r), "record": str(path)}}
+
+            def ask(f, threads, longest):        # the answer check itself, whose times choose nothing
+                self.assertEqual(longest, track.LONGEST)
+                if breaks == "all":
+                    raise track.Stop("no room")
+                record(f, 1000 if f is self.made else 1)
                 return "pass"
-            with mock.patch.multiple(track, ask=ask, refresh=lambda d: None), contextlib.redirect_stdout(io.StringIO()):
-                out = track.faster_files(self.m, 1, KNOWN)
-            second = made >= 1.2 * plain and wrong != plain_name        # where the plain one is wrong the other one is the first choice already
-            self.assertEqual(asked, [made_name, *([made_name, plain_name] if second else [])], "llama.cpp has one file, so nothing of it is asked")
+
+            def answer(f, path, start, threads, out, longest):
+                self.assertEqual(longest, track.LONGEST)
+                if f["file"] == breaks:
+                    raise track.Stop("the answer check did not run in /home/somebody")
+                its, before = rates[f["file"]], sum(x == f["file"] for x in self.asked)
+                if its is None:
+                    return "pass"      # and left no record
+                self.asked.append(f["file"])
+                kept_before = f["answers"]
+                record(f, its if isinstance(its, (int, float)) else its[before], out, "New_int8.litertlm" if before and slips else wrong)
+                f["answers"] = kept_before
+                return "pass"
+
+            def gate(max_wait, cores, first):
+                self.gates.append((max_wait, cores, first))
+                if len(self.gates) in busy:
+                    raise ValueError("the machine stayed busy")
+            record(self.plain, 1)
+            self.made["answers"] = {}
+            with mock.patch.dict(track.QUIET, left=quiet), mock.patch.multiple(track, ask=ask, answer=answer, refresh=lambda d: None, WORK=Path(t), usage=lambda: (0, 0, 0),
+                                     others_share=lambda n, _: self.assertEqual(n, 4) or 2 if len(self.gates) in beside else 0, download=lambda f, folder: folder, engine=lambda *_: ([], {}, [])), \
+                    mock.patch.object(track.program_names, "log_beside"), \
+                    mock.patch.object(run_linux_cpu, "gate", gate), contextlib.redirect_stdout(io.StringIO()) as said:
+                out = track.faster_files(self.m, 8, KNOWN, only)
+            self.said = said.getvalue()
         return out
 
     def test_of_two_files_at_the_same_bits_the_faster_one_runs_on_the_cpu(self):
         plain, made = (model_list.ref_of(f) for f in (self.plain, self.made))
-        for rates, takes in (((10, 90), made), ((90, 10), plain), ((10, 11), plain)):
+        none = "no other file is faster by a difference that counts"
+        for rates, takes, why in (((10, 90), made, "the faster one in the answer check"), ((90, 10), plain, none), ((10, 11), plain, none), ((11.5, 13.8), made, "the faster one in the answer check")):
             (one,), waits = self.timed(*rates)
-            self.assertEqual((one["ref"], one["on"], one["speeds"], waits), (takes, "cpu", {plain: rates[0], made: rates[1]}, []))
-        (one,), _ = self.timed(10, 90, again=(95, 90))
-        self.assertEqual((one["ref"], one["why"]), (plain, "no other file is faster by a difference that counts"), "something else slowed the first one down")
-        self.assertEqual(one["speeds"], {plain: 95, made: 90})
+            self.assertEqual((one["ref"], one["on"], one["why"], one["speeds"], waits),
+                             (takes, "cpu", why, {plain: [rates[0]] * 2, made: [rates[1]] * 2}, []))
+            self.assertEqual(self.asked, ["New_int8.litertlm", "New_int8_gpu.litertlm", "New_int8_gpu.litertlm", "New_int8.litertlm"],
+                             "both anew, the other way round; llama.cpp has one file, so nothing of it is asked")
+        self.assertEqual([(cores, first) for _, cores, first in self.gates], [(4, True), (4, False), (4, False), (4, False)], "LiteRT-LM runs its own four threads, whatever the command names")
+        self.assertEqual(track.in_rounds({plain: [10, 11], made: [90, 91]}), "tokens a second here, each file asked anew, in this order: "
+                         f"round 1: {plain} 10, {made} 90; round 2: {made} 91, {plain} 11")
         self.made["set"] = None         # padding keeps it out of the set, and its card says the same bits
         (one,), _ = self.timed(10, 90)
         self.assertEqual((one["ref"], one["bits"][:7]), (made, "8 bits "))
         self.m["by_processor"] = [one]
+        self.assertEqual(model_list.by_processor_errors(self.m), [])
         self.made["answers"] = self.plain["answers"] = PASS
         self.assertEqual(self.files("android")["cpu"], {"gpu"})
         out, (words,) = self.timed(10, 90, "New_int8_gpu.litertlm")
@@ -412,7 +444,89 @@ class Processors(Case):
         for rate in (10, 90):
             (one,), waits = self.timed(10, rate, "New_int8.litertlm")
             self.assertEqual((one["ref"], waits), (made, []), "the one with every answer right goes first, and nobody has to say so")
+
+    def test_without_two_quiet_rounds_that_agree_the_first_file_stays(self):
+        plain, made = (model_list.ref_of(f) for f in (self.plain, self.made))
+        for rates, more, why, speeds in (
+                ((10, 90), {"busy": (1,)}, track.BUSY, {plain: [], made: []}),
+                ((10, 90), {"busy": (4,)}, track.BUSY, {plain: [10], made: [90, 90]}),
+                (((10, 95), (90, 90)), {}, f"the two rounds of {plain} are too far apart", {plain: [10, 95], made: [90, 90]}),
+                (((10, 11), (12.5, 12)), {}, "only one of the two rounds shows a difference that counts", {plain: [10, 11], made: [12.5, 12]}),
+                ((0, 0), {}, f"{plain} gave no speed in round 1", {plain: [], made: []}),
+                ((10, 90), {"breaks": "New_int8_gpu.litertlm"}, "it broke off", {plain: [10], made: []}),
+                ((10, None), {}, "it broke off", {plain: [10], made: []}),
+                ((10, 90), {"slips": True}, f"{plain} had every answer right before, and not in round 2", {plain: [10], made: [90, 90]})):
+            with self.subTest(why=why):
+                (one,), waits = self.timed(*rates, **more)
+                self.assertEqual((one["ref"], one["why"], one["speeds"], waits), (plain, "not compared: " + why, speeds, []))
+                self.m["by_processor"] = [one]
+                self.assertEqual((track.not_compared(self.m), model_list.by_processor_errors(self.m)), ({("w8", "litert-lm")}, []))
+                del self.m["by_processor"]
+        (one,), _ = self.timed((12, 14.4), 90)
+        self.assertEqual(one["ref"], made, "two rounds of one file may differ by as much as the line, not more")
+        (one,), _ = self.timed(10, (500, 90, 90), beside=(2,))
+        self.assertEqual((one["ref"], one["speeds"], len(self.asked)), (made, {plain: [10, 10], made: [90, 90]}, 5), "a start beside another program is made again")
+        self.assertEqual(self.said.count("not counted, other programs used the processor beside it"), 1)
+        (one,), _ = self.timed(10, 90, beside=(1, 2, 3), quiet=0)
+        self.assertEqual((one["why"], len(self.asked)), ("not compared: the machine was busy", 1), "it does not go on for ever")
+        (one,), _ = self.timed(10, 90, quiet=-5)
+        self.assertEqual((one["ref"], self.gates[0][0]), (made, 0), "a quiet machine needs no wait")
+        with mock.patch.object(track, "SPARE_BYTES", 1e18):
+            (one,), _ = self.timed(10, 90)
+        self.assertEqual((one["why"], self.asked), ("not compared: the disk has no room for the files side by side", []))
+        self.assertEqual(self.timed(10, 90, only={("w4", "litert-lm")}), ([], []))
+        (one,), _ = self.timed(10, 90, breaks="all")
+        self.assertEqual((one["ref"], one["why"], self.asked), (plain, "not compared: it broke off", []), "one file more does not keep the model out")
+        self.m["by_processor"] = [one]
+        self.assertEqual(model_list.by_processor_errors(self.m), [])
+        del self.m["by_processor"]
+        twin = {**self.plain, "file": "New2_int8.litertlm", "sha256": "2" * 64}
+        self.assertEqual([track.model_list.ref_of(track.judged([self.plain, self.made, twin], {plain: [10, 10], made: [11, 11], model_list.ref_of(twin): x})[0]) for x in ([13, 14], [13, 11])],
+                         [model_list.ref_of(twin), plain])
         self.assertIsNone(answer_check.speed({"answers": [{"text": "Paris."}] * 4}), "a record from before the times")
+
+    def test_what_other_programs_use(self):
+        """4 threads: a quiet machine gives others 0.4 cores. In 10 s the machine was busy for 42 s, the engine for 40, then for 30."""
+        for own, share in ((40, 0.5), (30, 3.0)):
+            with mock.patch.object(track, "usage", lambda: (110, 542, 200 + own)):
+                self.assertAlmostEqual(track.others_share(4, (100, 500, 200)), share)
+        with mock.patch.object(run_linux_cpu, "busy_ticks", lambda: 7 * os.sysconf("SC_CLK_TCK")):
+            before = track.usage()
+            subprocess.run([sys.executable, "-c", "import time\nwhile time.process_time() < 0.5: pass"], check=True)
+            after = track.usage()
+        self.assertEqual(before[1], 7)
+        self.assertGreater(after[2] - before[2], 0.45, "the time of a program that this one started counts as its own")
+
+    def test_a_check_that_takes_too_long_ends_with_its_engine(self):
+        with tempfile.TemporaryDirectory() as t:
+            mark, code = Path(t) / "alive", "import subprocess, sys, time; subprocess.Popen(['sh', '-c', 'sleep 2; echo > ' + sys.argv[0]]); time.sleep(60)"
+            code = code.replace("sys.argv[0]", repr(str(mark)))
+            with self.assertRaises(subprocess.TimeoutExpired):
+                track.answer(self.plain, Path(t), ([sys.executable, "-c", code], dict(os.environ), []), 1, Path(t), 1)
+            time.sleep(2)
+            self.assertFalse(mark.exists())
+
+    def test_a_later_run_compares_what_was_not_compared(self):
+        ref = model_list.ref_of(self.plain)
+        entry = lambda on, runtime, why: {"set": "w8", "runtime": runtime, "on": on, "ref": ref, "why": why, "speeds": {}, "machine": "x"}  # noqa: E731
+        kept = [entry("gpu", "litert-lm", "made for GPUs"), entry("cpu", "llama.cpp", "the faster one in the answer check")]
+        for f in self.m["files"]:
+            f["answers"] = PASS
+        now = entry("cpu", "litert-lm", "the faster one in the answer check")
+        for system, words, looks in (("Linux", [], True), ("Linux", ["LFM3-1.7B"], True), ("Linux", ["--no-answers", "LFM3-1.7B"], False),
+                                     ("Darwin", ["LFM3-1.7B"], False), ("Darwin", [], False)):
+            self.m["by_processor"] = [*kept, entry("cpu", "litert-lm", "not compared: the machine was busy")]
+            before, look, written = copy.deepcopy(self.m["by_processor"]), mock.Mock(return_value=([now], [])), []
+            with self.subTest(system=system, words=words), mock.patch.object(track.platform, "system", return_value=system), hub([]), \
+                    mock.patch.object(track.platform, "machine", return_value="x86_64"), mock.patch.multiple(track, wanted=lambda: [], new_on_hub=lambda m: [],
+                        faster_files=look, refresh=lambda d: None, files_to_ask=lambda d, m: [], about=lambda d, name: ([], ""), standing=lambda *_: ([], "")), \
+                    mock.patch.object(model_list, "load", lambda: self.d), mock.patch.object(model_list, "write", lambda d, known: written.append(1)), \
+                    mock.patch.object(model_list, "validate", return_value=[]), mock.patch.object(model_list, "check", return_value=[]), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                track.main(words)
+                self.assertEqual([x.args[3] for x in look.call_args_list], [{("w8", "litert-lm")}] * looks)
+                self.assertEqual(self.m["by_processor"], [*kept, now] if looks else before)
+                self.assertEqual(bool(written), bool(looks or words), "a Mac does not write the lists for a comparison it cannot make")
 
     def test_a_new_model_gets_both_and_a_listed_one_keeps_its_rows(self):
         args = track.argparse.Namespace(licence_read=None, dry_run=False, no_answers=False, again=False, threads=1)
@@ -427,7 +541,7 @@ class Processors(Case):
             d = {**self.d, "models": [m for m in self.d["models"] if not new or m is not self.m]}
             with mock.patch.object(model_list, "add", lambda *_, **__: self.m), mock.patch.object(model_list, "litert_cards", lambda _: {}), \
                     mock.patch.object(track, "find", return_value=self.m["base"]), mock.patch.multiple(track, refresh=refresh, ask_all=lambda d, m, threads: [f.update(answers=PASS) for f in m["files"]],
-                                     faster_files=lambda m, threads, known: ([dict(timed)], [])), hub([]), \
+                                     faster_files=lambda m, threads, known, only: ([dict(timed)], [])), hub([]), \
                     mock.patch.object(track.platform, "system", lambda: "Linux"), mock.patch.object(track.platform, "machine", lambda: "x86_64"), \
                     contextlib.redirect_stdout(io.StringIO()):
                 track.follow(d, "LFM3-1.7B", None, {}, args)
