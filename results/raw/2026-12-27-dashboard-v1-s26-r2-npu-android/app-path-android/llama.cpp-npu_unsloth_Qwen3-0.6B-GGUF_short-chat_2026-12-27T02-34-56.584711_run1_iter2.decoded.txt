@@ -1,0 +1,5 @@
+Okay, the user wants to know what on-device AI means in simple terms. Let me start by breaking down the term. On-device AI refers to AI models that run on the user's device rather than the cloud. So, it's about deploying machine learning models directly on the device.
+
+First, I should explain that traditional AI models are stored in the cloud. When a user interacts with a device, like a smartphone or tablet, the AI model is accessed and processed locally. That's different from cloud-based models that need internet access.
+
+I need to mention the key points: local processing, no need for internet, and the

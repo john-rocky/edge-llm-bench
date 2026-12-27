@@ -1,0 +1,7 @@
+[thought] We need to produce a list of 25 distinct things on-device AI lets a phone do that a cloud model cannot. For each, we need to number them and give two full sentences of explanation. We must not stop early. The user gave filler text, but we ignore it. We need to output the list. Ensure we have 25 items, each with two sentences. We need to be careful to make sure we don't summarize or evaluate the filler. Just provide the list. Let's think of 25 distinct things: on-device AI capabilities like real-time translation without internet, face recognition without sending data, voice assistants without cloud, augmented reality without cloud, etc. We need to make sure each is distinct. We'll number them 1 to 25. For each, two sentences. We'll make sure the sentences are full and explanatory. We'll not stop early. Let's craft the response.
+[/thought]
+
+
+1. On-device AI allows a phone to recognize faces instantly without sending them to the cloud. This capability protects personal privacy by keeping biometric data local.  
+2. Real-time language translation can be performed locally without an internet connection. Users can communicate in multiple languages without relying on remote servers.  
+3. Voice assistants can understand speech in

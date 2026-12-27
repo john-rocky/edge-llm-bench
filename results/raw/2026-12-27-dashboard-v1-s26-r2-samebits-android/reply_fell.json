@@ -1,0 +1,8 @@
+{
+ "schema": "reply-fell.v1",
+ "written_by": "scripts/session_check.py c974f1255",
+ "about": "record id -> the reply's percentage of what the same file does on the same phone (cell_gate.fell); the runs count, marked",
+ "runs": {
+  "25b3ac53-3ee2-4e6d-a074-e93cde67f373": 22
+ }
+}

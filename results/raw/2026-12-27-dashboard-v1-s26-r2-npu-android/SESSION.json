@@ -1,0 +1,117 @@
+{
+ "campaign": "results/raw/2026-12-27-dashboard-v1-s26-r2-npu-android",
+ "phase": "payload",
+ "cells": "matrices/dashboard-npu-v1-android-s26-short.cells",
+ "device_key": "s26",
+ "device_display": "Galaxy S26",
+ "device_identifier": "SM-S942Q",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-27 08:05:12",
+ "ended": "2026-12-27 13:10:15",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 0.989 vs reference (b13368-snapdragon)",
+ "verdict": "COMPLETED",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 108.11270962799011,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b13368-snapdragon",
+    "reference": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-r2-samebits-android",
+     "median": 109.30551407588212,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-r2-samebits-android",
+     "median": 109.30551407588212,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-r2-samebits-android",
+     "median": 109.30551407588212,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "ratio": 0.9890874265769983
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-r2-anchor-android",
+     "median": 108.35,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-r2-anchor-android",
+     "median": 108.35,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-r2-anchor-android",
+     "median": 108.35,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-27-dashboard-v1-s26-r2-anchor-android",
+ "runner_exit": 0,
+ "cells_expected": 9,
+ "cells_with_records": 9,
+ "release_by": "2026-12-27 15:05",
+ "skipped": [
+  "CELL_SKIP llama.cpp-npu unsloth/gemma-4-E4B-it-GGUF short-chat exclude-on=s26 reason=file-over-this-device-limit-models-tracked-models-json",
+  "CELL_SKIP llama.cpp-gpu unsloth/gemma-4-E4B-it-GGUF short-chat exclude-on=s26 reason=file-over-this-device-limit-models-tracked-models-json"
+ ],
+ "thermal_gate": [
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-27T02-28-45.979887_run1: policy6 min 3974.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-27T02-30-48.573839_run2: policy6 min 4262.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-27T02-32-51.184161_run3: policy6 min 4339.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp-npu_unsloth_gemma-4-E2B-it-GGUF_short-chat_2026-12-27T02-46-37.176246_run1: policy6 min 4262.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp-npu_unsloth_Qwen3-4B-GGUF_short-chat_2026-12-27T03-18-30.046422_run1: policy6 min 4512/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp-npu_unsloth_Qwen3-4B-GGUF_short-chat_2026-12-27T04-04-45.919901_run1: policy6 min 4608/4742.4 MHz (cpus 6-7)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1",
+ "pins": {
+  "commit": "fe59f63fcefa8a1ed76f26496e9bb5492185a7f9",
+  "on_main_at": "2026-12-27T00:58:01+09:00"
+ }
+}

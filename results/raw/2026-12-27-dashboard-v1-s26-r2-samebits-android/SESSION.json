@@ -1,0 +1,121 @@
+{
+ "campaign": "results/raw/2026-12-27-dashboard-v1-s26-r2-samebits-android",
+ "phase": "payload",
+ "cells": "matrices/dashboard-samebits-v1-android.cells",
+ "device_key": "s26",
+ "device_display": "Galaxy S26",
+ "device_identifier": "SM-S942Q",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-27 08:05:12",
+ "ended": "2026-12-27 11:28:11",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 0.994 vs reference (b13368-snapdragon)",
+ "verdict": "COMPLETED",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 109.30551407588212,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b13368-snapdragon",
+    "reference": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-r2-native-cpu-android",
+     "median": 109.98908769681117,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-r2-native-cpu-android",
+     "median": 109.98908769681117,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-r2-native-cpu-android",
+     "median": 109.98908769681117,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "ratio": 0.99378507781778
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-r2-anchor-android",
+     "median": 108.35,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-r2-anchor-android",
+     "median": 108.35,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-r2-anchor-android",
+     "median": 108.35,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-27-dashboard-v1-s26-r2-anchor-android",
+ "runner_exit": 0,
+ "cells_expected": 4,
+ "cells_with_records": 4,
+ "release_by": "2026-12-27 15:05",
+ "thermal_gate": [
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-27T01-04-57.893282_run1: policy6 min 4262.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-27T01-07-00.457392_run2: policy6 min 4339.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-27T01-09-03.204830_run3: policy6 min 4396.8/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_MiniCPM5-2B_long-context-1024-gen256__ctx2048_file2a101c6d949734cac997675ed273474dbdc33a2d08a2de26a2ea47f702e47268_2026-12-27T01-14-40.343795_run1: policy0 min 3513.6/3628.8 MHz (cpus 0-5); policy6 min 3974.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_MiniCPM5-2B_long-context-1024-gen256__ctx2048_file2a101c6d949734cac997675ed273474dbdc33a2d08a2de26a2ea47f702e47268_2026-12-27T01-20-13.029156_run2: policy0 min 2899.2/3628.8 MHz (cpus 0-5); policy6 min 2880/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-cpu_litert-community_MiniCPM5-2B_long-context-1024-gen256__ctx2048_file267807ab55e11974e73e57ce7f6cae164d15da7c6e25cfa611f5774347ec35b2_2026-12-27T01-28-09.374468_run1: policy0 min 2227.2/3628.8 MHz (cpus 0-5); policy6 min 2227.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-cpu_litert-community_MiniCPM5-2B_long-context-1024-gen256__ctx2048_file267807ab55e11974e73e57ce7f6cae164d15da7c6e25cfa611f5774347ec35b2_2026-12-27T01-36-01.016322_run2: policy0 min 2227.2/3628.8 MHz (cpus 0-5); policy6 min 2227.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_openbmb_MiniCPM5-2B-GGUF_long-context-1024-gen256__ctx2048_filee8a21619e5080599786b8168fe82717be9ed752565e5d92b87e20d2b08b1d3c7_2026-12-27T01-44-27.632976_run1: policy0 min 1996.8/3628.8 MHz (cpus 0-5); policy6 min 1977.6/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_openbmb_MiniCPM5-2B-GGUF_long-context-1024-gen256__ctx2048_filee8a21619e5080599786b8168fe82717be9ed752565e5d92b87e20d2b08b1d3c7_2026-12-27T01-52-20.359613_run1: policy0 min 1996.8/3628.8 MHz (cpus 0-5); policy6 min 1977.6/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-cpu_litert-community_MiniCPM5-2B_long-context-1024-gen256__ctx2048_file267807ab55e11974e73e57ce7f6cae164d15da7c6e25cfa611f5774347ec35b2_2026-12-27T02-00-14.279675_run1: policy0 min 2112/3628.8 MHz (cpus 0-5); policy6 min 2112/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_MiniCPM5-2B_long-context-1024-gen256__ctx2048_file2a101c6d949734cac997675ed273474dbdc33a2d08a2de26a2ea47f702e47268_2026-12-27T02-05-48.861898_run1: policy0 min 3187.2/3628.8 MHz (cpus 0-5); policy6 min 3398.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_MiniCPM5-2B_long-context-1024-gen256__ctx2048_file2a101c6d949734cac997675ed273474dbdc33a2d08a2de26a2ea47f702e47268_2026-12-27T02-11-22.904144_run1: policy0 min 3187.2/3628.8 MHz (cpus 0-5); policy6 min 3129.6/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-cpu_litert-community_MiniCPM5-2B_long-context-1024-gen256__ctx2048_file267807ab55e11974e73e57ce7f6cae164d15da7c6e25cfa611f5774347ec35b2_2026-12-27T02-19-17.094723_run1: policy0 min 2112/3628.8 MHz (cpus 0-5); policy6 min 2112/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_openbmb_MiniCPM5-2B-GGUF_long-context-1024-gen256__ctx2048_filee8a21619e5080599786b8168fe82717be9ed752565e5d92b87e20d2b08b1d3c7_2026-12-27T02-28-04.382270_run1: policy0 min 2112/3628.8 MHz (cpus 0-5); policy6 min 2112/4742.4 MHz (cpus 6-7)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1",
+ "pins": {
+  "commit": "fe59f63fcefa8a1ed76f26496e9bb5492185a7f9",
+  "on_main_at": "2026-12-27T00:58:01+09:00"
+ }
+}

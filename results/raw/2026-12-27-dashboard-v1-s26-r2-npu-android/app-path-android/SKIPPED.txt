@@ -1,0 +1,2 @@
+CELL_SKIP llama.cpp-npu unsloth/gemma-4-E4B-it-GGUF short-chat exclude-on=s26 reason=file-over-this-device-limit-models-tracked-models-json
+CELL_SKIP llama.cpp-gpu unsloth/gemma-4-E4B-it-GGUF short-chat exclude-on=s26 reason=file-over-this-device-limit-models-tracked-models-json
