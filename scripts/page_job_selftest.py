@@ -530,6 +530,8 @@ exit "${FAKE_LOOK:-0}"
             return read(status).split()[2] == "Z"
         except FileNotFoundError:
             return False
+        except ProcessLookupError:      # it ended between the open and the read
+            return True
 
     try:
         ok(rc == 1 and "exit 124" in out and "ran out of time" in read(output) and until(gone, 1),
