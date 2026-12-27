@@ -798,6 +798,9 @@ jobs:
       - name: ./bench on Python 3.9, the one macOS brings (the tracked files read for what 3.9 does not have; every command started, nothing measured)
         if: ${{ !cancelled() }}
         run: python scripts/test_python39.py
+      - name: file-only exclusions and comparisons across model repositories (made-up rows)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_file_left_out.py
       # end of the tests
 
   macos-selftest:

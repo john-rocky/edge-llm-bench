@@ -29,6 +29,7 @@ import statistics
 import sys
 
 from bench_common import text_prompt
+from reasons import FILE_ONLY
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -408,8 +409,9 @@ def new_pair_sittings(tables, pairs, judge, standings, lists, minutes, excluded)
     out = []
     for device, processor, model in sorted(held - have):
         gpu = "-gpu" if processor == "GPU" else ""
-        # a model that one list keeps off a device stays off it
-        if any(excluded({**c, "opts": {}}, device) for (name, _), found in by_model.items() if name == model for c in found):
+        # a file left out on its own does not keep the model off the device
+        if any(excluded({**c, "opts": {}, "exclude_on": {k: why for k, why in c["exclude_on"].items() if why not in FILE_ONLY}}, device)
+               for (name, _), found in by_model.items() if name == model for c in found):
             continue
         ours = [c for c in by_model[model, "litert-lm-gpu" if gpu else "litert-lm-cpu"] if not excluded(c, device)]
         theirs = [c for c in by_model[model, "llama.cpp" + gpu] if not excluded(c, device)

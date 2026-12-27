@@ -78,6 +78,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "history_page"))
 from bench_common import (matches_prompt, prompt_key, text_prompt, DEVICE_DISPLAY, GET_ALL_RECORDS, in_cells, METAL_ARM, engine_words, share_of_rows, artifact_entry, atomic_write, bandwidth_beside, bandwidth_ceiling,  # noqa: E402
                           bandwidth_utilization, fmt_bw, left_out_records, logical_model, plain_arm, KNOWN_WRONG, KNOWN_WRONG_HEAD, release_of_stamp)
 # REGIME, PROTOCOL_TASK_PREFIX and headline_regime live in render_leaderboard since 2026-11-06
@@ -89,7 +90,7 @@ from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # no
                                 counts_at_any_fall, headline_regime, rising_reason, run_ended_reason, first_full_pass, prompt_fields, prompt_text, ttft_note, long_answers, long_answer,
                                 would_pool)
 import set_aside  # noqa: E402
-from reasons import LIST_ONLY, reason_text  # noqa: E402
+from reasons import FILE_ONLY, LIST_ONLY, reason_text  # noqa: E402
 from validate_cells import (MAC_BESIDE_PROGRAMS, METAL_BUILD, MAC_BESIDE_RUNTIMES, KEEPS_LAST_NUMBER, is_release, parse_exclude_on,  # noqa: E402
                             parse_line, sampler_of)
 import fastest_forms  # noqa: E402
@@ -398,15 +399,22 @@ def admission(rows, raw_dirs=None):
 def load_schedule(path):
     if not os.path.exists(path):
         return {}
-    return json.load(open(path))
+    with open(path) as fh:
+        return json.load(fh)
+
+
+def exclusion_device_keys(schedule, root):
+    """Schedule key -> the key the runner reads in exclude-on=."""
+    devices = schedule.get("devices", {})
+    catalog = load_schedule(os.path.join(root, "android", "ddp", "devices.json")) if any(d.get("ddp_id") for d in devices.values()) else {}
+    return {key: catalog.get(dev.get("ddp_id"), {}).get("scheduleKey") or key for key, dev in devices.items()}
 
 
 def device_keys(schedule):
-    """device identifier (the rows' device column) -> the schedule.json device
-    keys that carry it; exclude-on= names devices by key."""
+    """Device identifier -> the device keys read by exclude-on=."""
     out = {}
-    for key, dev in schedule.get("devices", {}).items():
-        out.setdefault(dev.get("identifier"), set()).add(key)
+    for key, on in exclusion_device_keys(schedule, ROOT).items():
+        out.setdefault(schedule["devices"][key].get("identifier"), set()).add(on)
     return out
 
 
@@ -697,7 +705,12 @@ def last_measured(c):
 
 def page_model(c):
     """The model of a row whatever its file: two files of one model are two rows of one model."""
-    return logical_model(c["model_id"])
+    model_id = c["model_id"]
+    name = logical_model(model_id)
+    if name != model_id:
+        return name
+    from names import model_name
+    return model_name(model_id, c["file"])
 
 
 def grid_text(c, notes=None):
@@ -802,7 +815,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
             continue
         for ident, display in devices_for(plat, schedule, rows):
             for c in plat_cells:
-                why = None if ident in c.get("runs", ()) else exclusion(c, keys_of.get(ident, ()))
+                why = None if ident in c.get("runs", ()) else (c.get("skips", {}).get(ident) or exclusion(c, keys_of.get(ident, ())))
                 context = c["context_on"].get(ident, c["context_tokens"])
                 # on the Mac the capture's name says it (is_beside_capture): the pin can move to a release that a
                 # beside= line still names
@@ -909,7 +922,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     if regime == "warm" and (c["task"].startswith(PROTOCOL_TASK_PREFIX) or plat in SECOND_PASS_PLATFORMS):
                         rec.update(cold_tps=a["cold_median"], cold_prefill_tps=a["cold_prefill"], cold_ttft_ms=a["cold_ttft"])
                     if dec:
-                        rec.update(sampler=a["sampler"])
+                        rec.update(sampler=a["sampler"], reason=why if why in FILE_ONLY else "")
                         rec["pass_state"] = headline_state(plat, c["task"], a)
                         rec["reply_note"], rec["text_left_out"] = headline_reply(plat, c["task"], a), text_fail_reason(a)
                         if answer:
@@ -992,11 +1005,13 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
     beside = {}
     for i, rec in enumerate(out_cells):
         if rec["status"] == "measured":
-            beside.setdefault((rec["platform"], rec["device"], rec["model"], rec["task"], bool(rec.get("more"))), {})[i] = read[i]
-    for (plat, device, _, task, _), line in beside.items():
+            key = (rec["platform"], rec["device"], page_model(rec), rec["task"], rec.get("native_prompt"), bool(rec.get("more")))
+            beside.setdefault(key, {})[i] = read[i]
+    for (plat, device, _, task, _, _), line in beside.items():
         line = read_files(plat, task, line, failed.get((plat, device), ()))
         for i, one in line.items():
-            out_cells[i]["file_note"] = file_note(plat, *one)
+            rec = out_cells[i]
+            rec["file_note"] = "; ".join(filter(None, (file_note(plat, *one), reason_text(rec["reason"]))))
         for i, mark in unlike_marks(plat, task, line).items():
             out_cells[i]["state_mark"] = " ".join(filter(None, (mark, beside_mark(plat, *line[i]))))
     forms = fastest_forms.Notes()

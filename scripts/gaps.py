@@ -21,7 +21,7 @@ import not_run  # noqa: E402
 import where_row as where  # noqa: E402
 from reasons import reason_text  # noqa: E402
 from bench_common import prompt_key
-from render_dashboard import arm_of, ctx_key, load_cells  # noqa: E402
+from render_dashboard import arm_of, ctx_key, exclusion, exclusion_device_keys, load_cells  # noqa: E402
 from validate_cells import canonical_cell_line, parse_line  # noqa: E402
 
 ONCHANGE = "matrices/dashboard-tracked-onchange-v1-{}.cells"
@@ -62,6 +62,7 @@ class Gaps:
 
     def __init__(self, root, today):
         self.root, self.today, self.lists = root, today, where.Lists(root)
+        self.exclusion_keys = exclusion_device_keys(self.lists.schedule, root)
         self.of_arm, self.of_column = collections.defaultdict(list), collections.defaultdict(list)
         for row in where.load(root, self.lists):
             self.of_arm[row.device, row.arm, row.model_id, row.task].append(row)
@@ -91,14 +92,15 @@ class Gaps:
         def add(path, keys, more):
             named, _ = headings(path)
             for cell in load_cells(path, rows):
-                known = found.setdefault(key_of(cell), {**cell, "asked": set(), "runs": set(), "more": more,
+                known = found.setdefault(key_of(cell), {**cell, "asked": set(), "runs": set(), "skips": {}, "more": more,
                                                         "model": named.get(cell["line"]) or self.label(cell)})
                 known["asked"] |= {devices[key]["identifier"] for key in keys}
                 for key in keys:
-                    if where.left_out(key, cell["opts"]):
-                        known["exclude_on"] = {**known["exclude_on"], key: cell["exclude"] or cell["exclude_on"][key]}
+                    ident = devices[key]["identifier"]
+                    if why := exclusion(cell, (self.exclusion_keys[key],)):
+                        known["skips"][ident] = why
                     else:
-                        known["runs"].add(devices[key]["identifier"])
+                        known["runs"].add(ident)
 
         add(standing, [], False)        # first, in its own order; the devices that run it follow with their lists
         for key in devices:
@@ -178,12 +180,13 @@ class Gaps:
 
     def next_turn(self, row):
         """When a row has its next turn, or why it never has one."""
-        run = [x for x in row.lists if not where.left_out(x[0], x[3])]
+        keys = self.exclusion_keys if self.lists else {}
+        run = [x for x in row.lists if not where.left_out(keys.get(x[0], x[0]), x[3])]
         if days := [day for key, _, _, opts in run if (day := self.program_too_old(key, row, opts))]:
             return (f"not measured yet: on {max(days):%-d %B} the program on this device did not know an option of the row "
                     "(native-prompt=text). A newer program measures it")
         for key, entry, _, opts in run or row.lists:
-            if why := where.left_out(key, opts):
+            if why := where.left_out(keys.get(key, key), opts):
                 return f"the list leaves it out on this device: {reason_text(why)}"
             return f"not measured yet. Next: {where.turn(row, key, entry, self.today, self.lists)}"
         if (row.platform, row.arm, row.model_id, row.task) in self.changes:
@@ -222,7 +225,8 @@ class Gaps:
 
     def place(self, device, processor, model, task, column, neighbours):
         """Why the page has no number of a runtime in a row; None where it was measured: then the page itself knows more."""
-        rows = self.of_column.get((device, processor, model, task, column), ())
+        models = dict.fromkeys([model, *(names.model_name(mid, file) for mid, file in neighbours)])
+        rows = list(dict.fromkeys(row for name in models for row in self.of_column.get((device, processor, name, task, column), ())))
         if any(row.runs for row in rows):
             return None
         if rows:

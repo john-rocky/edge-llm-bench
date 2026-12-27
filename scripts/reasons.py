@@ -44,6 +44,9 @@ REASONS = {     # any other one is shown as it is written, without its hyphens
     "new-release-not-measured-on-this-phone": "the newer release is not measured on this phone",
     "file-over-this-device-limit-models-tracked-models-json": "not measured any more: the model file is larger than the largest one that this phone loads",
 }
+# These leave out one file of a model on a phone.
+FILE_ONLY = {"a-faster-public-file-runs-on-this-phone", "another-file-of-this-model-runs-on-this-phone"}
+
 # Reasons that say what a list runs and nothing of the device: they are no remark beside a number that the row has from before.
 LIST_ONLY = {"not-measured-by-this-list", "this-row-is-in-a-list-of-its-own", "the-list-would-take-longer-than-a-night",
              "core-ai-bundle-not-on-the-iphone"}
