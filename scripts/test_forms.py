@@ -349,12 +349,13 @@ class Trials(unittest.TestCase):
         with patch.object(forms, "TABLE", table), patch("builtins.print") as said:
             trials, _ = self.trial(device="Mac16,9")
             before = table.read_bytes()
+            measured = len([x for x in forms.forms.load(table) if x.get("trials")])
             forms.save(trials, publish=True)
             self.assertEqual(before, table.read_bytes())
             self.assertIn("Written by hand", str(said.call_args_list))
             forms.save(trials, publish=True, replace=True)
             forms.save(trials, publish=True)
-            self.assertEqual(len([x for x in forms.forms.load(table) if x.get("trials")]), 1)
+            self.assertEqual(len([x for x in forms.forms.load(table) if x.get("trials")]), measured + 1)
 
     def test_launches(self):
         for order in ("ABB", "AABB", "ABAB"):
