@@ -1757,9 +1757,20 @@ def _disturbed_runs(path):
         return {(r["campaign"], r["place"]): r["why"] for r in csv.DictReader(fh, delimiter="\t")}
 
 
+# A look at the programs beside a run misses those that live only a moment: from then on up to 14 of a Mac's 16 cores were busy where it saw less than one
+LOAD_SINCE, LOAD_READ = "2026-12-22T13:00", "whole machine"
+
+
+def _load_unread(r):
+    """Does a run on a Mac's CPU, since LOAD_SINCE, say of the work beside it only what a look at the programs saw (beside_read)? A report of `./bench compare` stays as it is."""
+    return (r.get("platform") == "mac" and place("mac", r["runtime"]) == "CPU" and (r.get("timestamp") or "") >= LOAD_SINCE
+            and (r.get("beside_read") or LOAD_READ) != LOAD_READ and "-compare-" not in os.path.basename(r.get("campaign") or ""))
+
+
 def _disturbed(plat, arm, a):
-    """Why the set of runs of a number is in DISTURBED_RUNS_TSV, "" = it is not."""
-    return _disturbed_runs(DISTURBED_RUNS_TSV).get((os.path.basename(a["campaign"]), place(plat, arm)), "")
+    """Why the numbers of a set of runs have no order: its line in DISTURBED_RUNS_TSV, or that nothing says how busy the whole computer was; "" = neither."""
+    return (_disturbed_runs(DISTURBED_RUNS_TSV).get((os.path.basename(a["campaign"]), place(plat, arm)), "")
+            or ("how busy the computer was is not known" if a.get("load_unread") else ""))
 
 
 @functools.cache
@@ -4779,6 +4790,7 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         "beside_gpu": max((v for r in p_runs if (v := fnum(r.get("beside_gpu_pct"))) is not None), default=None),
         # on average over them, where a log has the counted passes of every one; None = it has not
         "beside_mean": statistics.mean(fnum(r["beside_cores"]) for r in p_runs) if p_runs and all(r.get("beside_read") == "counted passes" for r in p_runs) else None,
+        "load_unread": any(map(_load_unread, p_runs)),
         "few_beside": few,      # {metric: _few_beside}
         # each pass records the heat it started at, and a launch started at that of its first pass; where none is marked as the
         # first, that of the runs behind the number

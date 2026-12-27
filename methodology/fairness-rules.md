@@ -791,8 +791,8 @@ Not yet, these rows are measured the older way:
   named in `devices/disturbed-runs.tsv`, with the place of compute and the reason. Its numbers of that place stay and say so,
   and they have no order until they are measured again.
 - On the Mac's CPU a row measured since the evening of 22 December 2026 has no order unless its record says how busy the whole
-  machine was. Its number stays and says that the load is not known. Not yet: no program of ours writes down how busy the whole
-  machine was, so today no such row can have an order. The summary holds none.
+  machine was. Its number stays and says that the load is not known. Not yet: newer records hold that load
+  (`beside_host_cores` in the summary), but no order reads it, so today no such row can have an order.
 - A run with the system's Low Power Mode on is in no number (`low-power-mode`, §14): the mode holds the processors down.
 - A Windows launch counts also when somebody logged in over the network while it ran, and the number says so (§14). A login
   starts programs of its own for some seconds. What they cost is read like any other work beside a launch.

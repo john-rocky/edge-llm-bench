@@ -2285,20 +2285,26 @@ class SameState(unittest.TestCase):
         with patch.object(board, "_blocked", lambda *x: ["not the same prompt"]):
             self.assertEqual(same(pair(20, 20)), "")
 
-    def test_a_mac_cpu_number_says_how_busy_the_whole_machine_was_or_is_named(self):
+    def test_a_mac_cpu_number_says_how_busy_the_whole_machine_was_or_has_no_order(self):
         """A look at the programs misses those that live only a moment: from the evening of 2026-12-22 on up to 14 of 16 cores were busy where it saw less than one. A stored set
-        of runs on a Mac's CPU from then on has the load of the whole machine on record (beside_read), or its numbers have no order (DISTURBED_RUNS_TSV,
-        or they fill no cell)."""
-        def missing(rows, named):
-            return sorted({os.path.basename(r["campaign"]) for r in rows if r["platform"] == "mac" and board.place("mac", r["runtime"]) == "CPU"
-                           and r["timestamp"] >= "2026-12-22T13:00" and r.get("beside_read") != "whole machine"} - named)
-        made = [{"platform": "mac", "runtime": arm, "timestamp": f"2026-12-{when}:00Z", "campaign": f"results/raw/{name}", "beside_read": read}
-                for name, arm, when, read in (("before", "litert-lm-cpu", "22T12:59", ""), ("look", "litert-lm-cpu", "22T13:00", "before the start"), ("log", "executorch-xnnpack", "25T09:00", "counted passes"),
-                                              ("known", "llama.cpp-cpu", "25T09:00", "whole machine"), ("gpu", "litert-lm", "25T09:00", ""))]
-        self.assertEqual((missing(made, set()), missing(made, {"look"})), (["log", "look"], ["log"]))
+        of runs on a Mac's CPU from then on has the load of the whole machine on record (beside_read), or its numbers have no order, without a line in a table."""
+        why, cpu, gpu = "how busy the computer was is not known", ("litert-lm-cpu", "llama.cpp-cpu"), ("litert-lm", "llama.cpp")
+        for arms, day, name, read, stands in ((cpu, "2026-12-22", "dashboard-v1-x", "before the start", True), (cpu, "2026-12-23", "dashboard-v1-x", "before the start", False),
+                                              (cpu, "2026-12-25", "cloud-week-x", "counted passes", False),
+                                              (cpu, "2026-12-25", "dashboard-v1-x", "whole machine", True), (gpu, "2026-12-25", "dashboard-v1-x", "counted passes", True),
+                                              (cpu, "2026-12-25", "compare-x", "before the start", True)):
+            with self.subTest(arms=arms, day=day, name=name, read=read):
+                pair = [cell("mac", arm, (v - .1, v, v + .1), SHORT, day=day, campaign=f"results/raw/{day}-{name}-mac", beside_cores="0.1", beside_read=read) for arm, v in zip(arms, (21, 42))]
+                pair = [(arm, {**a, "launches": a["launches"] * 2}) for arm, a in pair]
+                self.assertEqual((board.order("mac", SHORT, *pair) or [None])[0], 1 if stands else None)
+                self.assertEqual(board.not_ranked("mac", SHORT, *pair), [] if stands else [why])
+                self.assertEqual(board.beside_mark("mac", *pair[0]), "" if stands else f"⚠ {why}; no order until it is measured again")
+        self.assertEqual([board._load_unread({"platform": "mac", "runtime": "litert-lm-cpu", "timestamp": f"2026-12-22T{at}:00Z", "beside_read": "before the start"}) for at in ("12:59", "13:00")], [False, True])
         with open(os.path.join(board.ROOT, "results", "summary", "device-runs.csv"), encoding="utf-8", newline="") as fh:
-            self.assertEqual(missing(board.in_cells(csv.DictReader(fh)), {name for name, where in board._disturbed_runs(board.DISTURBED_RUNS_TSV) if where == "CPU"}), [],
-                             "name these sets of runs in devices/disturbed-runs.tsv (place CPU, why: how busy the computer was is not known)")
+            unsaid = {os.path.basename(r["campaign"]) for r in board.in_cells(csv.DictReader(fh)) if r["platform"] == "mac" and board.place("mac", r["runtime"]) == "CPU"
+                      and r["timestamp"] >= board.LOAD_SINCE and not r["beside_read"]}
+        self.assertEqual(sorted(unsaid - {name for name, where in board._disturbed_runs(board.DISTURBED_RUNS_TSV) if where == "CPU"}), [],
+                         "the records of these sets of runs say nothing of the work beside them: name them in devices/disturbed-runs.tsv (place CPU)")
 
     def test_a_side_from_before_a_repair_is_held_to_the_wider_line(self):
         """Two sets of runs of one row differ by less today than while the bench still had a fault. A number from that time has no order by the line of today."""
@@ -2582,7 +2588,7 @@ class SameState(unittest.TestCase):
 
         def pair(lead, slow="0.6", fast="", top=.1, threads="", task=LONG, **more):
             out = [cell("mac", arm, (v - .1, v, v + up), task, **{"ttft_ms": str(first), "harness_stamp": "2026-07-30-protocol-r4", "device": "Mac16,9", "cpu_threads": threads, "beside_cores": c,
-                                                                  "beside_read": c and "counted passes", **more})
+                                                                  "beside_read": c and "whole machine", **more})
                    for arm, v, first, c, up in (("litert-lm-cpu", 21, 1000 + 10 * lead, slow, top), ("llama.cpp-cpu", 21 * (1 + lead / 100), 1000, fast, .1))]
             return [(arm, {**a, "launches": a["launches"] * 2}) for arm, a in out]
         with patch.object(board, "_beside_costs", lambda path: costs):
@@ -4403,7 +4409,7 @@ class SameState(unittest.TestCase):
         low = "a release that reads a long prompt too slowly"
         with patch.object(board, "known_low", lambda *x: low):
             for cores, more in (("", ""), ("0.2", ""), ("1.2", "(1.2 cores); never called the slower one")):
-                mark = board.beside_mark("mac", *cell("mac", "litert-lm-cpu", (20, 20.1, 20.2), SHORT, beside_cores=cores, beside_read=cores and "counted passes"))
+                mark = board.beside_mark("mac", *cell("mac", "litert-lm-cpu", (20, 20.1, 20.2), SHORT, beside_cores=cores, beside_read=cores and "whole machine"))
                 self.assertTrue(mark.startswith(f"⚠ {low}; never called the slower one"), mark)
                 self.assertEqual((mark.count("⚠"), mark.endswith(more)), (2 if more else 1, True), mark)
 

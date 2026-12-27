@@ -170,6 +170,12 @@ class OtherPrograms(unittest.TestCase):
     """mac_busy_recorded: from half a core on beside a CPU row, from one core on beside a GPU or NPU row. The rule for the order is
     held_back's (test_same_state.py); here is what a Mac record says and what stands at the number."""
 
+    def setUp(self):
+        """What a Mac's processor row is worth without the load of the whole machine is asked in test_same_state.py; here that rule is off."""
+        off = patch.object(board, "LOAD_SINCE", "9999")
+        off.start()
+        self.addCleanup(off.stop)
+
     @patch.object(board, "_beside_costs", lambda path: [])      # what they are known to cost: test_same_state.py
     def test_from_half_a_core_on_a_cpu_row_and_one_core_on_the_others(self):
         for arm, busy, mark in (("litert-lm-cpu", ["a:49%"], ""), ("litert-lm-cpu", ["a:50%"], MARK.format("0.5")), ("executorch-xnnpack", ["a:25%", "b:25%"], MARK.format("0.5")),
