@@ -567,7 +567,7 @@ jobs:
   page-job-selftest:
     name: the page job and the morning report
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
@@ -586,6 +586,9 @@ jobs:
       - name: page job (temp git repos, stub ssh and stub host; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/page_job_selftest.py
+      - name: earlier page job (local Git repos and a stub page host)
+        if: ${{ !cancelled() }}
+        run: python scripts/page_night_selftest.py
       - name: a weekly phone folder or archive into results/raw (test folders made from shipped records, temp git checkouts; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week_import_selftest.py

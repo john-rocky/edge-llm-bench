@@ -84,6 +84,8 @@ SSH = ("ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", "-o", "Ser
        "-o", "ServerAliveCountMax=4", "-o", "ControlPath=none")
 END = re.compile(r"host-build end (\S+) rc=(\d+) page=([0-9a-f]{40}) bench=([0-9a-f]{40}) list=([0-9a-f]{64})")
 STEP = re.compile(r"rc (\S+) (\d+) ([0-9.]+)(?: (.+))?")
+CUTOFF_NOTICE = re.compile(rb"This page holds the measurements that were in the benchmark by "
+                           rb"[A-Za-z]+ [0-9]{1,2}, [0-9]{4}, [0-9]{2}:[0-9]{2} UTC\.")
 HOST_EXIT = {124: "the build ran out of time there", 137: "the build was killed there",
              255: "ssh to the page host failed or was cut"}
 LOOK_LIMIT_S = 600
@@ -135,6 +137,7 @@ class Job:
         self.clone = host["clone"] if host else ""
         self.work = self.clone + ".work"            # emptied before a fresh build
         self.began, self.waited, self.away, self.queued = time.monotonic(), 0.0, 0.0, 0
+        self.failed_run = None
         self.row, self.built, self.whole = {"started": dp.now_text()}, False, None
         try:
             with open(os.path.join(top, dp.LOG_REL, STATE_NAME), encoding="utf-8") as fh:
@@ -263,7 +266,7 @@ class Job:
         except (OSError, subprocess.TimeoutExpired):
             raise Held("cannot read the records; check page_records and its checkout")
 
-    def read_records(self):
+    def read_records(self, selected=None):
         """Select one committed tree, even if somebody commits again while the page is built."""
         if not self.host["records"]:
             return None
@@ -290,6 +293,8 @@ class Job:
         if head.returncode:
             raise Held(missing)
         records = head.stdout.decode().strip()
+        if selected:
+            records = selected
         tree = self.records_git("ls-tree", "-rltz", records)
         if tree.returncode:
             raise Held("cannot read the tree in page_records")
@@ -328,7 +333,9 @@ class Job:
         log = self.git(self.clone, "log", "--format=%s", page, "--", "dist", what="cannot read the page's history")
         named = next((m[1] for subject in log.splitlines() if (m := NAMES_BENCH.match(subject))), None)
         shown, first = dp.rev(self.top, f"{named}^{{commit}}") if named else None, "the first page of this job"
-        if named and not self.is_in(self.top, shown, bench):        # by hand, from a commit that was never pushed
+        if named == "0" * 40:
+            first = "the published page was built from an earlier state"
+        elif named and not self.is_in(self.top, shown, bench):        # by hand, from a commit that was never pushed
             first = f"the published page names the bench commit {named}, which is not on the bench's origin/main"
         # built since: the published page, and the last good build when no other page came after it
         since = [(shown, newest)]
@@ -394,16 +401,18 @@ class Job:
             if missing or extra:
                 raise Held(f"page_records archive files: {len(missing)} missing, {extra} extra; check export-ignore")
 
-    def send_records(self, there):
+    def send_records(self, there, earlier=None):
         with open(os.path.join(self.work, "records.tar.gz"), "rb") as archive:
             self.step("send records")
+            if earlier and not earlier.still_current(self):
+                raise Held("today's inputs moved before the earlier build")
             part = f"{there}/records.part"
             rc, _, _ = self.ssh(f"umask 077 && mkdir {part} && tar -xzf - -C {part} && mv {part} {there}/records",
                                 COPY_LIMIT_S, stdin=archive)
         if rc != 0:
             raise Held("the records did not reach the page host; the next start tries again")
 
-    def build(self, bench, page, records):
+    def build(self, bench, page, records, earlier=None):
         """Send, build, bring back, compare -> {file: sha256} of the build in <work>/build/dist."""
         tree = os.path.join(self.work, "page")
         self.unpack(page, tree, "tools")
@@ -423,7 +432,16 @@ class Job:
         if rc != 0:
             raise Held(f"the page did not reach the page host (exit {rc}" + (f": {err}" if err else "") + ")")
         if records:
-            self.send_records(there)
+            if earlier:
+                self.send_records(there, earlier)
+            else:
+                self.send_records(there)
+
+        if earlier:
+            if not earlier.still_current(self, records_only=True):
+                raise Held("today's inputs moved before the earlier build")
+            if not earlier.send(self, there):
+                raise Held("the earlier state did not reach the page host")
 
         for c, why in skipped:
             dp.log(f"page check {os.path.splitext(os.path.basename(c))[0]} not run" + (f": {why}" if not self.sensitive() else ""))
@@ -466,6 +484,8 @@ class Job:
         self.row["page"] = self.row.get("page", "").rstrip("; ") + dp.skip_text(skipped)
         self.built = bool(results) or code in (124, 137)        # the same two commits would give the same again
         end = END.fullmatch(lines[-1]) if lines else None
+        if earlier and (not out.endswith("\n") or sum(bool(END.fullmatch(line)) for line in lines) != 1):
+            end = None
         if not end or (end[1], end[3], end[4]) != (run, page, bench):
             said = next((ln for ln in reversed(lines) if ln.startswith("host-build error: ")), "").removeprefix("host-build error: ")
             if said.startswith("held_rows:"):
@@ -489,6 +509,7 @@ class Job:
             mark = f"log {name} | "
             first = (f" ({dp.first_wrong(ln.removeprefix(mark) for ln in lines if ln.startswith(mark))})"
                      if name in failed and not self.sensitive() else "")
+            self.failed_run = run
             raise Held(f"failed on the page host: {', '.join(failed)}{first}")
         if code != 0 or end[2] != "0":
             raise Held(f"the page host's run ended with exit {code}, rc={end[2]}")
@@ -682,7 +703,7 @@ class Job:
         return [path for path in tracked.split("\0") if path.startswith("dist/") and path[5:] not in listed
                 and (generated is None or path_id(path[5:]) in generated)]
 
-    def commit(self, bench, page, listed, words):
+    def commit(self, bench, page, listed, words, earlier=False):
         """The listed files over `page`'s own -> the new commit, or None when the page repo has them already."""
         index, build = os.path.join(self.work, "index"), os.path.join(self.work, "build")
         what = "cannot make the page commit"
@@ -704,9 +725,14 @@ class Job:
         msg = (f"dist: the page from the bench at {bench[:8]} — {words}; `cells.csv` {len(after - before)} rows added, "
                f"{len(before - after)} removed ({len(after)} rows)" + (f"; {numbers}" if numbers else "")
                + f"; checks: {', '.join(self.checks)} PASS\n")
+        if earlier:
+            # The null object leaves the ordinary job without a complete-page baseline.
+            # Keep the actual source in the subject and in the recorded build.
+            detail = self.clean(msg.partition(" — ")[2])
+            msg = f"dist: earlier page at bench {bench} (refresh from the bench at {'0' * 40}) — {detail}"
         msg_file = os.path.join(self.work, "message.txt")
         with open(msg_file, "w") as fh:
-            fh.write(self.clean(msg))
+            fh.write(msg if earlier else self.clean(msg))
         sha, why = dp.make_index_commit(self.clone, index, page, msg_file)
         if not sha:
             raise Held(what + (f": {why}" if not self.sensitive() else ""))
@@ -769,11 +795,16 @@ class Job:
         shutil.rmtree(self.work, ignore_errors=True)
         os.makedirs(self.work, mode=0o700)
 
-    def run(self, again):
+    def run(self, again, earlier=None):
         """-> what was done, in a few words."""
-        records = self.read_records()
-        self.step("fetch")
-        bench, page = self.fetch()
+        if earlier:
+            bench, page, records = earlier.current
+            if records:
+                self.read_records(records)
+        else:
+            records = self.read_records()
+            self.step("fetch")
+            bench, page = self.fetch()
         newest = self.newest(page)
         pushing = self.state.get("pushing")
         if pushing and pushing["commit"] == newest:
@@ -814,12 +845,19 @@ class Job:
             current = self.newest(page)
             if newest != current:
                 newest, good = current, {}
+        if earlier:
+            if not earlier.matches(bench, page, records):
+                raise Held("today's inputs moved before the earlier build")
+            bench, records = earlier.bench, self.read_records(earlier.records)
+            retry = False  # the previous upload used the newest records archive
         inputs = {"bench": bench, "page": page}
         if records:
             inputs["records"] = records
         if not self.sw["push_page"] and local and local["page"] == page and not stale:
             good = local
         words = self.news(bench, page, newest, records, good, stale)
+        if earlier and not words:
+            words = "an earlier state selected by the page host"
         if not words and unreviewed and self.sw["publish"]:
             words = "a last look before publication"
         if not words:
@@ -850,13 +888,29 @@ class Job:
             dp.log(f"building: {words} (bench {bench[:8]}, page {page[:8]})")
             self.step("send")
         try:
-            listed = kept or self.build(bench, page, records)
+            if earlier:
+                if not earlier.still_current(self):
+                    raise Held("today's inputs moved before the earlier build")
+                listed = self.build(bench, page, records, earlier)
+            else:
+                listed = kept or self.build(bench, page, records)
+            with open(os.path.join(self.work, "build", "dist", "index.html"), "rb") as index:
+                notices = CUTOFF_NOTICE.findall(index.read())
+            if notices != ([earlier.notice().encode()] if earlier else []):
+                raise Held("the page does not have the expected cutoff notice")
             if not kept:
                 self.whole = {"id": self.build_id(listed), "checks": self.checks}
             looked = self.last_look(listed) if self.host.get("last_look") else None
             self.step("commit")
-            sha = self.commit(bench, page, listed, words)
+            if earlier:
+                sha = self.commit(bench, page, listed, words, earlier=True)
+            else:
+                sha = self.commit(bench, page, listed, words)
             build = {**inputs, "commit": sha}
+            if earlier:
+                # The dist commit carries the page source in its history. Do not
+                # present this partial page as a completed build for news().
+                build.update(page=None, commit=sha or newest)
             if looked:
                 build["looked"] = looked
             if records:
@@ -866,6 +920,8 @@ class Job:
                 if self.sw["push_page"]:
                     self.save(pushing=dict(build, publish=self.sw["publish"]))
                 self.step("push")
+                if earlier:
+                    dp.log(f"pushing earlier page {sha}")
                 self.row["push_page"] = dp.push(self.clone, sha, {sha}, self.sw["push_page"], "page")
                 if self.sw["push_page"] and not self.row["push_page"].startswith("pushed"):
                     if self.sensitive():
@@ -874,8 +930,13 @@ class Job:
                     raise Held(self.row["push_page"])       # another commit on the page repo: the next start builds on it
                 dp.log(self.clean(self.row["push_page"]))
         except Held as e:
+            if earlier:
+                self.whole = None  # An ordinary retry must render without the cutoff.
             if self.built or kept:
-                self.save(held={**inputs, "at": time.time(), "why": self.clean(str(e)), "whole": self.whole})
+                held = {**inputs, "at": time.time(), "why": self.clean(str(e)), "whole": self.whole}
+                if self.failed_run and not earlier:
+                    held["run"] = self.failed_run
+                self.save(held=held)
             raise
         if sha and self.sw["push_page"]:
             self.pushed(self.state["pushing"])
@@ -899,15 +960,19 @@ class Job:
         if sha or self.state.get("trouble"):
             self.ledger(note=note + ("" if sha else "; unchanged: the page repo has this build already"))
         self.save(trouble=None)
+        if earlier and sha and self.row.get("publish", "").startswith("published "):
+            dp.log("the earlier page was published")
         return note
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
+    ap.add_argument("--earlier", metavar="FILE", help="use --earlier search < failed.log to find a selection, or --earlier FILE to build it")
     ap.add_argument("--switch", help=f"the switch file (default: <checkout>/{dp.SWITCH_REL})")
     ap.add_argument("--again", action="store_true", help="by hand: do not wait the hour after a build that failed, nor for the gap between two builds")
     ap.add_argument("--checkout", default=ROOT, help="the bench checkout whose keys, switch and logs are used (default: this one)")
     args = ap.parse_args(argv)
+    earlier_requested = args.earlier is not None
     top = os.path.realpath(args.checkout)
     try:
         sw = dp.load_switch(args.switch or os.path.join(top, dp.SWITCH_REL))
@@ -915,6 +980,9 @@ def main(argv=None):
         print(f"page_job: {e}", file=sys.stderr)
         return 2
     host, why = dp.page_host(top)
+    if earlier_requested and (not host or not sw["page_repo"] or not sw["push_page"] or not sw["publish"]):
+        print("page held: the earlier build needs the page host, push and publication enabled", file=sys.stderr)
+        return 1
     if not host and not why:
         dp.log(f"page job: no page host in {dp.LOCAL_PATHS_REL}, a post builds the page itself")
         return 0
@@ -924,18 +992,36 @@ def main(argv=None):
         Job(top, host, sw).say(why)
         return 1
     try:
-        os.makedirs(os.path.dirname(host["clone"]), exist_ok=True)
-        lock = open(host["clone"] + ".lock", "a+")
+        if earlier_requested:
+            lock = open(host["clone"] + ".lock", "r+")
+        else:
+            os.makedirs(os.path.dirname(host["clone"]), exist_ok=True)
+            lock = open(host["clone"] + ".lock", "a+")
     except OSError:
+        if earlier_requested:
+            print("page held: cannot use the page job lock", file=sys.stderr)
+            return 1
         return lock_held(Job(top, host, sw))
     with lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
+            if earlier_requested:
+                print("page held: another page job runs", file=sys.stderr)
+                return 1
             dp.log("page job: another one runs")
             return 0
         except OSError:
+            if earlier_requested:
+                print("page held: cannot use the page job lock", file=sys.stderr)
+                return 1
             return lock_held(Job(top, host, sw))
+        if earlier_requested:
+            import page_night
+
+            job = Job(top, host, sw)
+            earlier = page_night.prepare(job, args.earlier)
+            return earlier if isinstance(earlier, int) else run_locked(job, args.again, earlier)
         return run_locked(Job(top, host, sw), args.again)
 
 
@@ -946,11 +1032,14 @@ def lock_held(job):
     return 1
 
 
-def run_locked(job, again):
+def run_locked(job, again, earlier=None):
     if job.state.get("step"):
         job.say(f"the page job before this one was cut off at: {job.state['step']}; it starts again")
     try:
-        dp.log("page job: " + job.run(again))
+        if earlier:
+            dp.log("page job: " + job.run(again, earlier))
+        else:
+            dp.log("page job: " + job.run(again))
         code = 0
     except Committing:
         code = 0
