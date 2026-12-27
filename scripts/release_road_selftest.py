@@ -3733,9 +3733,27 @@ def long_checks(w):
     with mock.patch.object(rr, "HOST_LIMIT_S", 0):
         assert rr.main(["--root", str(w.top), "tick"]) == 1
     assert "no end of the preparation on this computer after 0 h, at work: base: : it waits" in w.ledger()[-1]["reason"]
-    # a drop that is typed while the tick waits ends the wait, not the checks
     look = rr.Here.look
 
+    # another release on its way does not wait behind them: the tick ends soon, and the next one begins with that release's step
+    def ticked(state, looks):
+        def seen(self, run):
+            looks.append(run)
+            put(w.top / "logs/releases/llama.cpp-b9", "STATE.json", dict(schema=1, runtime="llama.cpp", version="b9", **state))
+            assert len(looks) < 9, "it still waits"
+            return look(self, run)
+        try:
+            with mock.patch.object(rr, "OTHERS_S", 0), mock.patch.object(rr.Here, "look", seen):
+                return rr.main(["--root", str(w.top), "tick"]), w.state["next"], len(looks)
+        finally:
+            shutil.rmtree(w.top / "logs/releases/llama.cpp-b9")
+    code, said, looks = ticked(dict(steps={}, stop=dict(why="held", count=1, person=False)), [])
+    assert code == 0 and "the checks go on on this computer" in said and looks < 9 and w.runs() == 1, (code, said, looks)
+    for state in (dict(steps={}, closed="b10 is out"), dict(steps=dict(landed=dict(at=time.strftime("%F %T"))))):      # these want nothing of the next tick
+        code, said, looks = ticked(state, [])
+        assert code == 1 and "it still waits" in w.state["stop"]["why"], (state, code, said, looks)
+
+    # a drop that is typed while the tick waits ends the wait, not the checks
     def typed(self, run):
         if not (w.folder / rr.WISH).exists():
             put(w.folder, rr.WISH, dict(why="it answers nonsense", platform=None))

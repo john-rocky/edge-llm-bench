@@ -69,7 +69,8 @@ first, the main host after it: has it the memory and the disk for them (checks_f
 something measured there (quiet_mark), or has somebody booked it for an hour that they would reach (quiet_hours)? The first that is
 free gets them, and they book their time there. When neither is they wait, the firing's line says for what, and the morning sheet says
 it once. A measurement goes before them at any time: they end at once, and begin again on the main host. Checks that take longer
-than one tick go on at the commit that they were begun at, whatever comes onto main meanwhile (made_at).
+than one tick go on at the commit that they were begun at, whatever comes onto main meanwhile (made_at). A tick waits for them, but
+not for long while another release is on its way (patience).
 
 Keys of ops/local-paths.json it reads: road_host, road_host_dir, road_host_quiet (in place of the three page keys),
 page_host, page_host_dir, page_host_quiet, quiet_hours, quiet_mark, checks_host,
@@ -150,6 +151,7 @@ NOT_YET_DAYS = 7                # so long something may stand against moving the
 NO_ROOM_SAID = "no room for it and its weight caches"       # the evening step's words for a build that it did not send (dashboard_job.py)
 NO_ROOM_NIGHTS = 3              # nights in a row without room on a phone for a release's lines, before it is said
 TICK_S = 3 * 3600               # one tick waits this long for a preparation; it goes on there, and the next tick finds it
+OTHERS_S = 20 * 60              # and only this long while another release is on its way: that one has its next step with the next tick
 HOST_LIMIT_S = 15 * 3600        # one preparation there: a step that hangs takes its time limit in the three trees, and once more in each
 START_LIMIT_S = 3600            # a host that is not free, or a timing run here, is waited for this long
 NO_ANSWER = "it does not answer"
@@ -1512,7 +1514,7 @@ class Road:
 
         def was_read():
             rel.save(run={key: value for key, value in rel.state["run"].items() if key != "main"})
-        limit = time.monotonic() + TICK_S
+        began = time.monotonic()
         while True:
             found = place.look(run)
             if isinstance(found, dict) and found.get("kind") == GAVE_WAY:
@@ -1534,7 +1536,7 @@ class Road:
             if any(os.path.exists(os.path.join(r.folder, WISH)) for r in self.releases()):
                 raise Waits(f"the preparation goes on on {place.words}; first a person takes a release out")
             late = time.time() - rel.state["run"]["since"] > HOST_LIMIT_S
-            if late or time.monotonic() > limit:
+            if late or time.monotonic() - began > self.patience(rel):
                 steps = at_work(place.log(run))
                 words = f": {', '.join(steps[:3])}" if steps else ""
                 if late:
@@ -1561,6 +1563,12 @@ class Road:
             raise Held(f"the request came back damaged: {', '.join(sorted(wrong)[:3])}")
         was_read()
         return found, back
+
+    def patience(self, rel):
+        """How long this tick waits for the checks of REL. Another release that is not on main yet, or was held on its way there, is
+        not kept waiting for hours by them: they go on without this script."""
+        others = [r for r in self.releases() if r.name != rel.name and not r.state.get("closed") and not r.step("landed")]
+        return min(OTHERS_S, TICK_S) if others else TICK_S
 
     def prepare(self, rel, tip, index, upstream):
         t0, idle = time.monotonic(), rel.state.get("idle")
