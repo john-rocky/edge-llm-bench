@@ -6,7 +6,7 @@ for querying, regression tracking, and leaderboard export — regenerate any
 time with `python3 scripts/build_summary.py`.
 
 - `quality.csv` — 0 GSM8K report rows (all historical schema variants normalized)
-- `device-runs.csv` — 25352 per-run device records (speed / memory / energy cells)
+- `device-runs.csv` — 25636 per-run device records (speed / memory / energy cells)
 - `own-past.json` — for 1293 cells, which of a runtime's own runs may be compared with each other, and why the others may not
 - `beside-failures.csv` (omitted with `--raw-dir`) — 0 rows of a newer release that failed beside a pinned run that counts
   (`scripts/beside_failures.py`; what a phone's campaign says of it, in fixed words)
@@ -35,7 +35,7 @@ there. A device without a line has no stored run that counts. "Newest run" is th
 | iPhone 18 Pro | CPU 4, GPU 7 | CPU 7, GPU 11 | GPU 7 | – | CPU 3 | CPU 3 | GPU 3, NPU 4 | 2026-12-26 |
 | Mac Studio (M4 Max) | CPU 6, GPU 32, NPU 1 | GPU 23 | GPU 24 | GPU 10 | CPU 3, GPU 3 | CPU 3, GPU 3 | GPU 3, NPU 5 | 2026-12-27 |
 | Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop) | CPU 5, GPU 5, integrated GPU 5, NPU 1 | CPU 5, GPU 5 | – | – | – | – | – | 2026-12-24 |
-| AMD Ryzen 7 5800X 8-Core Processor | CPU 5 | CPU 5 | – | – | – | – | – | 2026-12-26 |
+| AMD Ryzen 7 5800X 8-Core Processor | CPU 5 | CPU 5 | – | – | – | – | – | 2026-12-27 |
 
 ### Other tasks
 

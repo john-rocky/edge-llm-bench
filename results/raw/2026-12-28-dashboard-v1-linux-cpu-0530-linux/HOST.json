@@ -1,0 +1,113 @@
+{
+ "cpu": "AMD Ryzen 7 5800X 8-Core Processor",
+ "sockets": 1,
+ "physicalCores": 8,
+ "hardwareThreads": 16,
+ "kernel": "6.8.0-155-generic",
+ "systemBuild": "#155-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 12:32:28 UTC 2026",
+ "distribution": "Ubuntu 24.04.5 LTS",
+ "harnessStamp": "2026-12-linux-alone-v4+cpu-weight-cache",
+ "numaNodes": 1,
+ "pinnedTo": "0,1,2,3,4,5,6,7",
+ "threads": 8,
+ "vector": [
+  "avx",
+  "avx2",
+  "f16c",
+  "fma"
+ ],
+ "governor": "schedutil",
+ "clockDriver": "acpi-cpufreq",
+ "maxMHz": 4851,
+ "boost": true,
+ "memoryGiB": 126,
+ "started": "2026-12-27T20:54:14+00:00",
+ "ended": "2026-12-27T22:11:32+00:00",
+ "state": "complete",
+ "reason": "",
+ "engines": {
+  "llama.cpp": [
+   {
+    "tag": "b13368",
+    "sha256": "20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83"
+   },
+   {
+    "tag": "b13683",
+    "sha256": "1281913e3e54566a8bb2f2bea9303f9554cabe8139c88d84626abd00757f29c3"
+   },
+   {
+    "tag": "b13642",
+    "sha256": "2facaca94bc20f10f734bfdc1d27b031cb1f9b1f7d07b996392d109edcd4e36a"
+   }
+  ],
+  "litert-lm": [
+   {
+    "tag": "v0.21.0",
+    "sha256": "abd1741a9236016f6d43d0ee64a5bc9e40752181021a314eaac48e2879656709"
+   }
+  ]
+ },
+ "othersLimitCores": 0.25,
+ "anchors": [
+  {
+   "runtime": "llama.cpp",
+   "model": "unsloth/Qwen3-0.6B-GGUF",
+   "task": "native-benchmark-1024x256",
+   "start": {
+    "promptTokensPerSecond": 806.4433564109491,
+    "decodeTokensPerSecond": 54.0276443565689
+   },
+   "end": {
+    "promptTokensPerSecond": 811.497267932782,
+    "decodeTokensPerSecond": 53.88803208091912
+   },
+   "ratio": {
+    "promptTokensPerSecond": 1.0063,
+    "decodeTokensPerSecond": 0.9974
+   }
+  },
+  {
+   "runtime": "litert-lm-cpu",
+   "model": "litert-community/Qwen3-0.6B",
+   "task": "native-benchmark-1024x256",
+   "start": {
+    "promptTokensPerSecond": 397.0580717352612,
+    "decodeTokensPerSecond": 49.56481312846563
+   },
+   "end": {
+    "promptTokensPerSecond": 399.65059953104645,
+    "decodeTokensPerSecond": 49.57167945693485
+   },
+   "ratio": {
+    "promptTokensPerSecond": 1.0065,
+    "decodeTokensPerSecond": 1.0001
+   }
+  }
+ ],
+ "retriedLaunches": [],
+ "newReleaseFailures": [
+  "FAIL llama.cpp ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 beside=b13683: left out: the pinned rows need the time that is left"
+ ],
+ "setAside": [
+  "litert-lm-cpu_litert-community_Qwen3-1.7B_short-chat.jsonl.quarantine-busy-host-1",
+  "litert-lm-cpu_litert-community_Qwen3-1.7B_short-chat.log.quarantine-busy-host-1",
+  "litert-lm-cpu_litert-community_gemma-4-E4B-it-litert-lm_short-chat__turn2.jsonl.quarantine-busy-host-1",
+  "litert-lm-cpu_litert-community_gemma-4-E4B-it-litert-lm_short-chat__turn2.log.quarantine-busy-host-1",
+  "llama.cpp_ggml-org_Qwen3-0.6B-GGUF_native-benchmark-1024x256__besideb13642.jsonl.quarantine-busy-host-1",
+  "llama.cpp_ggml-org_Qwen3-0.6B-GGUF_native-benchmark-1024x256__besideb13642.log.quarantine-busy-host-1",
+  "llama.cpp_ggml-org_Qwen3-0.6B-GGUF_native-benchmark-1024x256__turn2.jsonl.quarantine-busy-host-1",
+  "llama.cpp_ggml-org_Qwen3-0.6B-GGUF_native-benchmark-1024x256__turn2.log.quarantine-busy-host-1",
+  "llama.cpp_unsloth_Qwen3-0.6B-GGUF_native-benchmark-1024x256__turn2.jsonl.quarantine-busy-host-1",
+  "llama.cpp_unsloth_Qwen3-0.6B-GGUF_native-benchmark-1024x256__turn2.log.quarantine-busy-host-1",
+  "llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat__besideb13642.jsonl.quarantine-busy-host-1",
+  "llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat__besideb13642.log.quarantine-busy-host-1",
+  "llama.cpp_unsloth_Qwen3-1.7B-GGUF_short-chat__besideb13642.jsonl.quarantine-busy-host-1",
+  "llama.cpp_unsloth_Qwen3-1.7B-GGUF_short-chat__besideb13642.log.quarantine-busy-host-1",
+  "llama.cpp_unsloth_Qwen3-4B-GGUF_short-chat.jsonl.quarantine-busy-host-1",
+  "llama.cpp_unsloth_Qwen3-4B-GGUF_short-chat.log.quarantine-busy-host-1",
+  "llama.cpp_unsloth_Qwen3-4B-GGUF_short-chat__besideb13642.jsonl.quarantine-busy-host-1",
+  "llama.cpp_unsloth_Qwen3-4B-GGUF_short-chat__besideb13642.log.quarantine-busy-host-1",
+  "llama.cpp_unsloth_gemma-4-E2B-it-GGUF_native-benchmark-1024x256__besideb13683.jsonl.quarantine-busy-host-1",
+  "llama.cpp_unsloth_gemma-4-E2B-it-GGUF_native-benchmark-1024x256__besideb13683.log.quarantine-busy-host-1"
+ ]
+}
