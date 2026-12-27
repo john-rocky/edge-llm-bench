@@ -1,5 +1,5 @@
 # The ways in which a run may be written down. scripts/record_forms.py reads and writes this list; since = the day of the first set of runs written that way, or the day it was tried before.
-number	3
+number	5
 columns	backend_registered battery_state bench_pass beside beside_cores beside_gpu_pct beside_host_cores beside_read campaign cold_run context_tokens counted_pass cpu_cap_drop_pct cpu_cap_start_drop_pct cpu_capped cpu_library cpu_mask cpu_max_freq cpu_threads decode_tps decode_tps_before decode_tps_counted decode_tps_mean decode_tps_wall device energy_j_per_tok engine_artifact engine_cache engine_cache_from engine_stamped engine_version first_ever first_step_in_reply_ms first_step_max_ms first_step_ms first_step_warm_ms gen_tokens gen_tokens_from gpu_mem_counter gpu_mem_not_resident_mb gpu_mem_peak_mb harness_stamp launch_index launch_pass made_again mem_external_median_mb mem_external_peak_mb mem_footprint_median_mb mem_footprint_peak_mb mem_overlap_at_total_peak_mb mem_peak_since_start_mb mem_resident_median_mb mem_resident_peak_mb mem_state mem_total_median_mb mem_total_peak_mb mem_way model_bytes model_disk_mb model_file model_id model_sha256 os_build os_version pass_state platform prefill_tps prefill_tps_counted prefill_tps_mean prompt_tokens prompt_tokens_from prompt_version quantization reply_least_tps reply_most_tps reply_tps run_flags run_settings runtime schema_version security_patch session_rejected source source_record start_to_first_word_ms task text_check thermal_final thermal_initial timestamp ttft_before_ms ttft_clock ttft_engine_ms ttft_how ttft_least_ms ttft_left_out ttft_most_ms ttft_ms
 way	where	what	since
 bits		9	2026-12-25
@@ -530,6 +530,7 @@ word	battery_state	charging	2026-08-19
 word	battery_state	full	2026-08-25
 word	battery_state	unknown	2026-08-17
 word	battery_state	unplugged	2026-08-19
+word	beside	two-prompts	2026-12-26
 word	beside	two-samplers	2026-12-26
 word	beside_read	before and after	2026-11-10
 word	beside_read	before the start	2026-09-19
@@ -573,117 +574,117 @@ word	ttft_clock	call to first text	2026-08-17
 word	ttft_clock	prompt pass and first pick	2026-10-07
 word	ttft_how	estimate	2026-08-25
 word	ttft_how	timed	2026-08-17
-always	android executorch-xnnpack chat	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
-always	android executorch-xnnpack text	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
-always	android litert-cpu tts-rtf-libri1272-2sent	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256	
-always	android litert-lm-cpu asr-rtf-librispeech-82s	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
-always	android litert-lm-cpu chat	decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	android litert-lm-cpu counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	android litert-lm-cpu text	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	android litert-lm-cpu vl-describe-catcouch-gen64	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
-always	android litert-lm-cpu-xnnpack counted tokens	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	android litert-lm-cpu-xnnpack text	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens prompt_version reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	android litert-lm-cpu-ynnpack counted tokens	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	android litert-lm-cpu-ynnpack text	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens prompt_version reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	android litert-lm-gpu asr-rtf-librispeech-82s	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
-always	android litert-lm-gpu chat	decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	android litert-lm-gpu counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	android litert-lm-gpu endurance-chat-30m	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
-always	android litert-lm-gpu text	context_tokens cpu_threads engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
-always	android litert-lm-gpu vl-describe-catcouch-gen64	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
-always	android litert-lm-npu chat	cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	android litert-lm-npu counted tokens	cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	android llama.cpp chat	context_tokens engine_artifact harness_stamp model_file model_sha256 run_settings	
-always	android llama.cpp counted tokens	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens	
-always	android llama.cpp text	context_tokens cpu_threads decode_tps engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps reply_tps run_settings	
-always	android llama.cpp-gpu chat	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings	
-always	android llama.cpp-gpu counted tokens	cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings	
-always	android llama.cpp-gpu text	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings	
-always	android llama.cpp-npu chat	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings	
-always	android llama.cpp-npu counted tokens	cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings	
-always	android llama.cpp-npu text	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings	
-always	android onnxruntime-genai-cpu chat	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	android onnxruntime-genai-cpu counted tokens	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	android onnxruntime-genai-cpu text	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	ios core-ai chat	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	ios core-ai-ane counted tokens	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	ios core-ai-ane text	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	ios executorch-xnnpack chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	ios executorch-xnnpack text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	ios litert-lm chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps	
-always	ios litert-lm counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
-always	ios litert-lm endurance-chat-2m	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	ios litert-lm endurance-chat-30m	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	ios litert-lm text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	ios litert-lm-cpu asr-rtf-librispeech-82s	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
-always	ios litert-lm-cpu chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	ios litert-lm-cpu counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
-always	ios litert-lm-cpu text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	ios litert-lm-gpu asr-rtf-librispeech-82s	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
-always	ios llama.cpp chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	ios llama.cpp counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	ios llama.cpp text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	ios llama.cpp-cpu counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	ios mlx-swift chat	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	ios mlx-swift counted tokens	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	ios mlx-swift text	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	ios onnxruntime-genai-cpu chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	ios onnxruntime-genai-cpu text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	linux litert-lm-cpu chat	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	linux litert-lm-cpu counted tokens	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	linux llama.cpp chat	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
-always	linux llama.cpp counted tokens	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
-always	mac core-ai chat	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	mac core-ai counted tokens	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb model_sha256 pass_state prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	mac core-ai text	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_sha256 prefill_tps prompt_tokens prompt_version reply_tps ttft_how ttft_ms	
-always	mac core-ai-ane counted tokens	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	mac core-ai-ane text	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	mac executorch-mlx chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
-always	mac executorch-mlx text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
-always	mac executorch-xnnpack chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
-always	mac executorch-xnnpack text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
-always	mac litert-cpu tts-rtf-libri1272-2sent	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256	
-always	mac litert-lm chat	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps	
-always	mac litert-lm counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp model_file prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
-always	mac litert-lm endurance-chat-30m	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	mac litert-lm text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	mac litert-lm-cpu asr-rtf-librispeech-82s	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
-always	mac litert-lm-cpu chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	mac litert-lm-cpu counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp model_file prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
-always	mac litert-lm-cpu text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	mac litert-lm-cpu vl-describe-catcouch-gen64	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
-always	mac litert-lm-cpu-ynnpack counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	mac litert-lm-gpu asr-rtf-librispeech-82s	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
-always	mac litert-lm-gpu counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	mac litert-lm-gpu vl-describe-catcouch-gen64	engine_artifact harness_stamp mem_resident_peak_mb model_file model_sha256 run_settings	
-always	mac litert-lm-npu chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 pass_state prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
-always	mac litert-lm-npu counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	mac litert-lm-npu text	context_tokens decode_tps engine_artifact gen_tokens harness_stamp model_file model_sha256 prefill_tps prompt_tokens prompt_version reply_tps run_settings ttft_how ttft_ms	
-always	mac llama.cpp chat	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	mac llama.cpp counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	mac llama.cpp text	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	mac mlx-lm chat	decode_tps engine_artifact gen_tokens harness_stamp model_file pass_state prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
-always	mac mlx-lm counted tokens	decode_tps engine_artifact gen_tokens harness_stamp model_file pass_state prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	mac mlx-lm text	decode_tps engine_artifact gen_tokens harness_stamp model_file pass_state prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
-always	mac mlx-swift chat	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	mac mlx-swift counted tokens	decode_tps gen_tokens harness_stamp prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	mac mlx-swift text	context_tokens decode_tps gen_tokens harness_stamp mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
-always	mac onnxruntime-genai-cpu chat	context_tokens cpu_threads decode_tps engine_artifact gen_tokens mem_footprint_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
-always	mac onnxruntime-genai-cpu text	context_tokens cpu_threads decode_tps engine_artifact gen_tokens mem_footprint_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
-always	mac onnxruntime-genai-webgpu chat	context_tokens engine_artifact model_file model_sha256 run_settings	
-always	mac onnxruntime-genai-webgpu text	context_tokens engine_artifact model_file model_sha256 run_settings	
-always	windows litert-lm-cpu chat	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings ttft_how ttft_ms	
-always	windows litert-lm-cpu counted tokens	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	windows litert-lm-cpu-threads16 counted tokens	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	windows litert-lm-cpu-threads8 counted tokens	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file model_sha256 prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	windows litert-lm-gpu chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	windows litert-lm-gpu counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	windows litert-lm-gpu-igpu chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	windows litert-lm-gpu-igpu counted tokens	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	windows litert-lm-npu chat	decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings ttft_engine_ms ttft_how ttft_ms	
-always	windows llama.cpp chat	context_tokens cpu_threads decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings	
-always	windows llama.cpp counted tokens	context_tokens cpu_threads engine_artifact harness_stamp mem_resident_peak_mb model_file run_settings	
-always	windows llama.cpp-cuda chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings	
-always	windows llama.cpp-cuda counted tokens	context_tokens engine_artifact harness_stamp mem_resident_peak_mb model_file run_settings	
-always	windows llama.cpp-gpu chat	context_tokens decode_tps engine_artifact gen_tokens harness_stamp mem_resident_peak_mb model_file prefill_tps prompt_tokens reply_tps run_settings	
-always	windows llama.cpp-gpu counted tokens	context_tokens engine_artifact harness_stamp mem_resident_peak_mb model_file run_settings	
+always	android executorch-xnnpack chat	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	android executorch-xnnpack text	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	android litert-cpu tts-rtf-libri1272-2sent	mem_resident_peak_mb	
+always	android litert-lm-cpu asr-rtf-librispeech-82s	mem_resident_peak_mb	
+always	android litert-lm-cpu chat	decode_tps gen_tokens prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-cpu counted tokens	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-cpu text	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-cpu vl-describe-catcouch-gen64	mem_resident_peak_mb	
+always	android litert-lm-cpu-xnnpack counted tokens	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-cpu-xnnpack text	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens prompt_version reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-cpu-ynnpack counted tokens	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-cpu-ynnpack text	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens prompt_version reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-gpu asr-rtf-librispeech-82s	mem_resident_peak_mb	
+always	android litert-lm-gpu chat	decode_tps gen_tokens prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-gpu counted tokens	decode_tps gen_tokens prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-gpu endurance-chat-30m	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	android litert-lm-gpu text	mem_resident_peak_mb	
+always	android litert-lm-gpu vl-describe-catcouch-gen64	mem_resident_peak_mb	
+always	android litert-lm-npu chat	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	android litert-lm-npu counted tokens	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	android llama.cpp chat		
+always	android llama.cpp counted tokens	mem_resident_peak_mb prefill_tps prompt_tokens	
+always	android llama.cpp text	decode_tps mem_resident_peak_mb prefill_tps reply_tps	
+always	android llama.cpp-gpu chat	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps	
+always	android llama.cpp-gpu counted tokens	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps	
+always	android llama.cpp-gpu text	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps	
+always	android llama.cpp-npu chat	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps	
+always	android llama.cpp-npu counted tokens	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps	
+always	android llama.cpp-npu text	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps	
+always	android onnxruntime-genai-cpu chat	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	android onnxruntime-genai-cpu counted tokens	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	android onnxruntime-genai-cpu text	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	ios core-ai chat	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios core-ai-ane counted tokens	decode_tps gen_tokens mem_footprint_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios core-ai-ane text	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios executorch-xnnpack chat	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios executorch-xnnpack text	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios litert-lm chat	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps	
+always	ios litert-lm counted tokens	decode_tps gen_tokens mem_footprint_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	ios litert-lm endurance-chat-2m	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios litert-lm endurance-chat-30m	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios litert-lm text	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios litert-lm-cpu asr-rtf-librispeech-82s	mem_resident_peak_mb	
+always	ios litert-lm-cpu chat	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios litert-lm-cpu counted tokens	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	ios litert-lm-cpu text	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios litert-lm-gpu asr-rtf-librispeech-82s	mem_resident_peak_mb	
+always	ios llama.cpp chat	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios llama.cpp counted tokens	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios llama.cpp text	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios llama.cpp-cpu counted tokens	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios mlx-swift chat	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios mlx-swift counted tokens	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios mlx-swift text	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios onnxruntime-genai-cpu chat	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	ios onnxruntime-genai-cpu text	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	linux litert-lm-cpu chat	decode_tps gen_tokens prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	linux litert-lm-cpu counted tokens	decode_tps gen_tokens prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	linux llama.cpp chat	decode_tps gen_tokens prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	linux llama.cpp counted tokens	decode_tps gen_tokens prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac core-ai chat	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac core-ai counted tokens	decode_tps gen_tokens mem_footprint_peak_mb pass_state prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac core-ai text	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens prompt_version reply_tps ttft_how ttft_ms	
+always	mac core-ai-ane counted tokens	decode_tps gen_tokens mem_footprint_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac core-ai-ane text	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac executorch-mlx chat	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac executorch-mlx text	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac executorch-xnnpack chat	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac executorch-xnnpack text	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac litert-cpu tts-rtf-libri1272-2sent	mem_resident_peak_mb	
+always	mac litert-lm chat	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps	
+always	mac litert-lm counted tokens	decode_tps gen_tokens prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	mac litert-lm endurance-chat-30m	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac litert-lm text	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac litert-lm-cpu asr-rtf-librispeech-82s	mem_resident_peak_mb	
+always	mac litert-lm-cpu chat	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac litert-lm-cpu counted tokens	decode_tps gen_tokens prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	mac litert-lm-cpu text	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac litert-lm-cpu vl-describe-catcouch-gen64	mem_resident_peak_mb	
+always	mac litert-lm-cpu-ynnpack counted tokens	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	mac litert-lm-gpu asr-rtf-librispeech-82s	mem_resident_peak_mb	
+always	mac litert-lm-gpu counted tokens	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	mac litert-lm-gpu vl-describe-catcouch-gen64	mem_resident_peak_mb	
+always	mac litert-lm-npu chat	decode_tps gen_tokens pass_state prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac litert-lm-npu counted tokens	decode_tps gen_tokens prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	mac litert-lm-npu text	decode_tps gen_tokens prefill_tps prompt_tokens prompt_version reply_tps ttft_how ttft_ms	
+always	mac llama.cpp chat	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac llama.cpp counted tokens	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac llama.cpp text	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac mlx-lm chat	decode_tps gen_tokens pass_state prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac mlx-lm counted tokens	decode_tps gen_tokens pass_state prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac mlx-lm text	decode_tps gen_tokens pass_state prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac mlx-swift chat	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac mlx-swift counted tokens	decode_tps gen_tokens prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac mlx-swift text	decode_tps gen_tokens mem_footprint_peak_mb mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac onnxruntime-genai-cpu chat	decode_tps gen_tokens mem_footprint_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac onnxruntime-genai-cpu text	decode_tps gen_tokens mem_footprint_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	mac onnxruntime-genai-webgpu chat		
+always	mac onnxruntime-genai-webgpu text		
+always	windows litert-lm-cpu chat	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_how ttft_ms	
+always	windows litert-lm-cpu counted tokens	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	windows litert-lm-cpu-threads16 counted tokens	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	windows litert-lm-cpu-threads8 counted tokens	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	windows litert-lm-gpu chat	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	windows litert-lm-gpu counted tokens	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	windows litert-lm-gpu-igpu chat	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	windows litert-lm-gpu-igpu counted tokens	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	windows litert-lm-npu chat	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps ttft_engine_ms ttft_how ttft_ms	
+always	windows llama.cpp chat	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps	
+always	windows llama.cpp counted tokens	mem_resident_peak_mb	
+always	windows llama.cpp-cuda chat	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps	
+always	windows llama.cpp-cuda counted tokens	mem_resident_peak_mb	
+always	windows llama.cpp-gpu chat	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps	
+always	windows llama.cpp-gpu counted tokens	mem_resident_peak_mb	

@@ -116,6 +116,32 @@ class WaysTest(unittest.TestCase):
         self.assertEqual(self.new(run(quantization="body INT4 block 32, FLOAT16 / INT8 per channel; embedding INT4 block 32"), had=had), [])
         self.assertEqual(self.new(run(quantization="body INT4 block 32; embedding INT8 per channel; head NF4"), had=had), [("bits", "", "NF9"), ("bits", "", "head")])
 
+    def test_every_listed_kind_has_a_word_for_every_field(self):
+        for name, kind, _ in forms.listed().ways:
+            if name == "kind":
+                for column in forms.KEY_OF_KIND:
+                    with self.subTest(kind=kind, column=column):
+                        self.assertIn(forms.word_for(column, *kind.split(" ", 2)), ("needed", "none", "wanted"))
+
+    def test_needed_starts_on_the_measured_day_and_wanted_is_only_said(self):
+        rules = (("model_file", "*", "litert-*", "chat", "needed", "2026-12-01", ""),
+                 ("model_file", "*", "*", "*", "none", "", "no separate file"),
+                 ("context_tokens", "*", "*", "*", "wanted", "", "engine default"),
+                 ("run_settings", "*", "*", "*", "none", "", "no override"))
+        had = forms.joined(forms.Known(1, set(), {}, {}, rules=rules), [run()])
+        row = run(model_file="", context_tokens="", run_settings="")
+        missing_file = ("empty", "mac litert-lm chat", "model_file")
+        missing_context = ("empty", "mac litert-lm chat", "context_tokens")
+        now = dict(row, timestamp="2026-12-01T00:00:00Z")
+        self.assertEqual(list(forms.unlisted([row], had)), [missing_context])
+        self.assertEqual(list(forms.unlisted([now], had)), [missing_context, missing_file])
+        self.assertTrue(forms.never(missing_file, had))
+        self.assertFalse(forms.never(missing_context, had))
+        new, refused = forms.allow({"a": [row], "b": [run()]}, had)
+        self.assertEqual(refused, [])
+        self.assertEqual(forms.unlisted([row], new), {})
+        self.assertEqual(forms.unlisted([now], had._replace(rules=None)), {})
+
     def test_a_column_that_the_table_got_or_lost_after_the_list_says_nothing_about_the_runs(self):
         had = known(run())
         self.assertEqual(forms.unlisted([run(power_w="9.5"), {k: v for k, v in run().items() if k != "decode_tps"}], had), {})
@@ -144,7 +170,7 @@ class ListTest(unittest.TestCase):
         rows = run(), run(campaign="results/raw/2026-12-01-b-mac", run_flags="began-hot")
         self.assertEqual([self.write(rows[0]), self.write(rows[0]), self.write(*rows), self.write(*rows), self.write(rows[0])], [1, 1, 2, 2, 2])       # it loses nothing
         got = forms.listed(self.top)
-        self.assertEqual(got, forms.Known(2, set(run()), forms.days(rows), forms.always(rows)))
+        self.assertEqual(got, forms.Known(2, set(run()), forms.days(rows), forms.always(rows), {}))
         self.assertEqual(got.ways["flag", "", "began-hot"], "2026-12-01")
         self.assertEqual(got.ways["kind", "mac litert-lm chat", ""], "2026-11-02")       # the first day of a way
 
@@ -168,7 +194,7 @@ class ListTest(unittest.TestCase):
         self.assertIn(("word", "prompt_version", "noref-2027-01-01"), got.ways)          # the other set is an example all the same
         self.assertNotIn(("field", "linux", "decode_tps"), got.ways)
         self.assertEqual(forms.allow({"a": [kind]}, had, new_kind=True)[1], [])
-        self.assertEqual(forms.allow({"a": [run(model_file="", run_flags="began-hot")]}, had, new_kind=True), (had, [("empty", "mac litert-lm chat", "model_file")]))
+        self.assertEqual(forms.allow({"a": [run(engine_version="", run_flags="began-hot")]}, had, new_kind=True), (had, [("empty", "mac litert-lm chat", "engine_version")]))
         got, out = forms.allow({"a": [run(decode_tps="")]}, had)
         self.assertEqual((out, "decode_tps" in got.always["mac litert-lm chat"]), ([], False))       # from now on it may be empty
 
@@ -244,6 +270,14 @@ class SetTest(unittest.TestCase):
             said = self.check()
         self.assertEqual(([m["detail"] for m in said.marks], said.findings), (["record-forms.tsv is damaged: take it from git again"], []))
 
+    def test_a_damaged_kind_table_is_said_and_holds_nothing(self):
+        self.write(self.rows)
+        with open(os.path.join(self.top, forms.KINDS_REL), "w", encoding="utf-8") as fh:
+            fh.write("# Field rules\ncolumn\tplatform\truntime\ttask\tword\tsince\twhy\nmodel_file\t*\t*\t*\tneeded\tyesterday\t\n")
+        with patch.object(forms, "HOLDS", True):
+            said = self.check()
+        self.assertEqual(([m["detail"] for m in said.marks], said.findings), (["record-kinds.tsv is damaged: take it from git again"], []))
+
     def test_a_set_that_cannot_be_read_is_said_and_does_not_end_the_check(self):
         self.write(self.rows)
         with patch.object(forms, "folder_rows", side_effect=KeyError("metrics")):
@@ -274,8 +308,13 @@ class SetTest(unittest.TestCase):
         self.assertEqual(command()[0], 1)
         code, said = command("--allow")
         self.assertEqual((code, "NOT ADDED: the first runs of their kind: mac llama.cpp chat" in said), (1, True))
-        self.assertEqual(command("--allow", "--new-kind")[0], 0)
-        self.assertEqual(command(), (0, f"every way of {len(self.rows)} runs is in the list\n"))
+        with patch.object(forms, "read_kinds", return_value=()):
+            code, said = command("--allow", "--new-kind")
+        self.assertEqual(code, 1)
+        self.assertIn("mac llama.cpp chat: record-kinds.tsv has no word for model_file", said)
+        with patch.object(forms, "read_kinds", return_value=None):
+            self.assertEqual(command("--allow", "--new-kind")[0], 0)
+            self.assertEqual(command(), (0, f"every way of {len(self.rows)} runs is in the list\n"))
         self.assertLess(forms.listed(self.top).ways["kind", "mac llama.cpp chat", ""], "2099")      # tried before a real one came
 
 

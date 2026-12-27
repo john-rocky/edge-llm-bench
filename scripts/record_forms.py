@@ -13,7 +13,7 @@ A new model, another file of a model and a release whose name is written like th
 
   kind         a platform and runtime with a kind of task that they never ran
   field        a column that no run on this platform ever filled
-  empty        no value where every run of this kind had one until now (in the list: "always"): what says which row it belongs to, or a number that is shown
+  empty        no value where every run of this kind had one until now (in the list: "always"): a number that is shown, or a field named in record-kinds.tsv
   word         a word that never stood in a column with a few fixed words
   version      a release written in another form (v0.21.0, b13368, 0.33.0 and a commit are four); what stands in brackets does not count
   bits         a description of a file's bits in other words, part by part; what stands in brackets does not count
@@ -26,8 +26,8 @@ A column that the table got after the list was written is no way of a run: who a
 Allow a way only after `./bench page` was built with such runs, they were counted in it, and its numbers, orders and colours
 were right; runs made up for that are as good. A program with a list of its own leaves out the runs that
 unlisted() names, right after it has read the table, and says so (REASON). Two things stop at the door instead (stops()): the
-first runs of a kind, and a run without one of the columns that say which row it belongs to (KEY, and those of KEY_OF_KIND that
-every run of its kind has). The second is never allowed: repair the program that measured it. scripts/session_check.py asks for
+first runs of a kind, and a run without one of the columns that say which row it belongs to (KEY and the needed fields in
+methodology/record-kinds.tsv). The second is never allowed: repair the program that measured it. scripts/session_check.py asks for
 every set of runs before it is committed (rule new-form).
 """
 import argparse
@@ -35,6 +35,8 @@ import collections
 import contextlib
 import csv
 import datetime
+import fnmatch
+import functools
 import io
 import os
 import re
@@ -46,9 +48,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from run_flags import INCOMPLETE  # noqa: E402
 LIST_REL, SUMMARY_REL = os.path.join("methodology", "record-forms.tsv"), os.path.join("results", "summary", "device-runs.csv")
+KINDS_REL = os.path.join("methodology", "record-kinds.tsv")
 HOLDS = False       # True: session_check.py keeps back the rows with a way that stops(); False: it only says every new way
 
-# what says which row a run belongs to: every run of a set from KEY_SINCE on has these, and those of a kind that all its runs have
+# what says which row a run belongs to: KEY from KEY_SINCE on, and the fields required by record-kinds.tsv
 KEY = ("source", "campaign", "platform", "timestamp", "runtime", "engine_version", "model_id", "quantization", "task", "device", "os_version")
 KEY_SINCE = "2026-10-08"
 KEY_OF_KIND = ("engine_artifact", "model_file", "model_sha256", "harness_stamp", "context_tokens", "cpu_threads", "run_settings")
@@ -65,7 +68,7 @@ HEAD = "# The ways in which a run may be written down. scripts/record_forms.py r
 # a commit: after main- or main@ in any length, after -g from 4 signs on, after @ from 7 on, and wherever 7 or more signs of a hash with a digit and a letter among them end a word
 COMMIT = re.compile(r"(?<=\bmain[-@])[0-9a-f]{3,}|(?<=-g)[0-9a-f]{4,}\b|(?<=@)[0-9a-f]{7,}\b|(?<![0-9a-f])(?!b\d+(?![0-9a-f]))(?=[a-f]*\d)(?=\d*[a-f])[0-9a-f]{7,64}(?![0-9A-Za-z])")
 WAYS = ("kind", "field", "empty", "word", "version", "bits", "flag", "setting", "two at once")
-Known = collections.namedtuple("Known", "number columns ways always")      # the list: its number, the table's columns, {way: the first day}, {kind: the columns that all its runs have}
+Known = collections.namedtuple("Known", "number columns ways always wanted rules", defaults=(None, None))
 
 
 def shape(text):
@@ -131,34 +134,83 @@ def days(rows):
     return {way: min(map(day_of, runs)) for way, runs in ways(rows).items()}
 
 
-def always(rows):
-    """{kind: the columns that every run of the kind has, of those that say which row it belongs to and of SHOWN}."""
+def always(rows, columns=SHOWN):
+    """{kind: the columns that every run of the kind has}."""
     out = {}
     for r in that_count(rows):
-        has = {k for k in KEY_OF_KIND + SHOWN if r.get(k)}
-        out[kind_of(r)] = out.get(kind_of(r), has) & has
+        has = {k for k in columns if r.get(k)}
+        kind = kind_of(r)
+        out[kind] = out.get(kind, has) & has
     return out
+
+
+def damaged(path):
+    return ValueError(f"{os.path.basename(path)} is damaged: take it from git again")
+
+
+def read_kinds(top=ROOT):
+    path = os.path.join(top, KINDS_REL)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            if not fh.readline().startswith("#") or fh.readline().rstrip("\n") != "column\tplatform\truntime\ttask\tword\tsince\twhy":
+                raise ValueError
+            lines = tuple(tuple(ln.rstrip("\n").split("\t")) for ln in fh if ln.strip() and not ln.startswith("#"))
+        for column, platform, runtime, task, word, since, why in lines:
+            if column not in KEY_OF_KIND or not all(part.strip() for part in (platform, runtime, task)):
+                raise ValueError
+            if word == "needed":
+                if str(datetime.date.fromisoformat(since)) != since or since < KEY_SINCE:
+                    raise ValueError
+            elif word not in ("none", "wanted") or since or not why.strip():
+                raise ValueError
+        return lines
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        raise damaged(path) from None
+
+
+@functools.lru_cache(maxsize=2048)
+def kind_rule(rules, column, kind):
+    return next(((word, since) for name, p, r, t, word, since, _ in rules or ()
+                 if name == column and all(fnmatch.fnmatchcase(value, pattern) for value, pattern in zip(kind, (p, r, t)))), ("", ""))
+
+
+def word_for(column, platform, runtime, task):
+    """The word for this column and kind, or an empty string where the table gives none."""
+    return kind_rule(read_kinds(), column, (platform, runtime, task))[0]
 
 
 def listed(top=ROOT):
     """The list of a checkout (Known), None without one."""
-    return read(os.path.join(top, LIST_REL))
+    return read(os.path.join(top, LIST_REL), top)
 
 
-def read(path):
+def read(path, top=ROOT):
     """A list (Known), None where there is none. ValueError: it cannot be read, or a line of it is broken."""
     try:
         with open(path, encoding="utf-8") as fh:
             lines = [ln.rstrip("\n").split("\t") for ln in fh if ln.strip() and not ln.startswith("#")]
         number, columns, _, *lines = lines
         for name, where, what, since in lines:
-            if name not in ("always", *WAYS) or not (where or what) or name in ("always", "kind") and len(where.split()) < 3:
+            if name not in ("always", "wanted", *WAYS) or not (where or what) or name in ("always", "wanted", "kind") and len(where.split()) < 3:
                 raise ValueError
-        return Known(int(number[1]), set(columns[1].split()), {tuple(x[:3]): x[3] for x in lines if x[0] != "always"}, {x[1]: set(x[2].split()) for x in lines if x[0] == "always"})
+        shown, wanted = {}, {}
+        for name, where, what, _ in lines:
+            if name == "always":
+                fields = set(what.split())
+                shown[where] = fields.intersection(SHOWN)
+                if legacy := fields.intersection(KEY_OF_KIND):
+                    wanted[where] = legacy
+            elif name == "wanted":
+                wanted[where] = set(what.split())
+        ways = {tuple(x[:3]): x[3] for x in lines if x[0] in WAYS}
+        number = int(number[1])
     except FileNotFoundError:
         return None
     except (OSError, ValueError, IndexError):
-        raise ValueError(f"{os.path.basename(path)} is damaged: take it from git again") from None
+        raise damaged(path) from None
+    return Known(number, set(columns[1].split()), ways, shown, wanted, read_kinds(top))
 
 
 def unlisted(rows, known):
@@ -174,20 +226,30 @@ def unlisted(rows, known):
         return where in known.columns if name == "word" else what in known.columns and where in platforms if name == "field" else True
     out = {way: runs for way, runs in ways(rows).items() if way not in known.ways and tells(way)}
     for r in that_count(rows):
-        for k in {*(KEY if day_of(r) >= KEY_SINCE else ()), *known.always.get(kind_of(r), ())}:
-            if r.get(k) == "":          # a column that the table lost is no news about a run
-                out.setdefault(("empty", kind_of(r), k), []).append(r)
+        kind = kind_of(r)
+        columns = (*KEY, *known.always.get(kind, ())) if day_of(r) >= KEY_SINCE else known.always.get(kind, ())
+        measured = (r.get("timestamp") or day_of(r))[:10]
+        missing = {k for k in columns if r.get(k) == ""}
+        for k in KEY_OF_KIND:
+            if r.get(k) == "":
+                word, since = kind_rule(known.rules, k, tuple(kind.split(" ", 2)))
+                if word == "needed" and measured >= since or word == "wanted" and k in (known.wanted or {}).get(kind, ()):
+                    missing.add(k)
+        for k in missing:          # a column that the table lost is no news about a run
+            out.setdefault(("empty", kind, k), []).append(r)
     return dict(sorted(out.items()))
 
 
-def never(way):
+def never(way, known=None):
     """Is this a way that nobody allows: a run that does not say which row it belongs to?"""
-    return way[0] == "empty" and way[2] in KEY + KEY_OF_KIND
+    name, where, what = way
+    return name == "empty" and (what in KEY or what in KEY_OF_KIND
+                                and kind_rule(read_kinds() if known is None else known.rules, what, tuple(where.split(" ", 2)))[0] == "needed")
 
 
-def stops(way):
-    """Does a set of runs with this way wait before the commit? Any other new way goes in, and a program that was not tried with it leaves the runs out."""
-    return never(way) or way[0] == "kind"
+def stops(way, known=None):
+    """Does a set of runs with this way wait before the commit? Any other new way goes in."""
+    return way[0] == "kind" or never(way, known)
 
 
 # the reason in a few fixed words, without a name or a number: for a table that leaves the runs out
@@ -196,12 +258,13 @@ REASON = {"kind": "the first runs of their kind", "field": "a value that no run 
           "flag": "a mark that no run had", "setting": "a setting that no run had", "two at once": "two releases side by side for the first time here"}
 
 
-def sentence(way):
+def sentence(way, known=None):
     """One line for a person."""
     name, where, what = way
-    return {"kind": f"the first runs of their kind: {where}",
+    return {"no word": f"{where}: record-kinds.tsv has no word for {what}",
+            "kind": f"the first runs of their kind: {where}",
             "field": f"no run on {where} had a value in {what} before",
-            "empty": f"{where}: {what} is empty, and " + ("without it nobody knows which row the run belongs to" if never(way) else "every run of this kind had it"),
+            "empty": f"{where}: {what} is empty, and " + ("without it nobody knows which row the run belongs to" if never(way, known) else "every run of this kind had it"),
             "word": f"a new word in {where}: {what}",
             "version": f"{where}: a release named in another form ({what})",
             "bits": f"a file's bits described in another form: {what}",
@@ -212,19 +275,24 @@ def sentence(way):
 
 def joined(known, rows):
     """The list with the ways of these runs, tried today at the latest. A list never loses a way."""
-    first_days, must, today = dict(known.ways), dict(known.always), str(datetime.date.today())
+    first_days, must, wanted, today = dict(known.ways), dict(known.always), dict(known.wanted or {}), str(datetime.date.today())
     for way, day in days(rows).items():
         first_days[way] = min(day, today, first_days.get(way, day))
     for kind, columns in always(rows).items():
         must[kind] = must.get(kind, columns) & columns
-    return Known(known.number, known.columns.union(*rows[:1]), first_days, must)
+    if known.rules is not None:
+        for kind, columns in always(rows, KEY_OF_KIND).items():
+            optional = {k for k in columns if kind_rule(known.rules, k, tuple(kind.split(" ", 2)))[0] == "wanted"}
+            wanted[kind] = wanted.get(kind, set() if kind in known.always else optional) & optional
+    return Known(known.number, known.columns.union(*rows[:1]), first_days, must, {k: v for k, v in wanted.items() if v}, known.rules)
 
 
 def write(path, new):
     """Write the list, its number one higher when a line changed. -> (number, how many lines)"""
     old = read(path)
-    number = old.number + (old[1:] != new[1:]) if old else 1
+    number = old.number + (old[1:-1] != new[1:-1]) if old else 1
     lines = sorted((*way, day) for way, day in new.ways.items()) + [("always", kind, " ".join(sorted(columns)), "") for kind, columns in sorted(new.always.items())]
+    lines += [("wanted", kind, " ".join(sorted(columns)), "") for kind, columns in sorted((new.wanted or {}).items()) if columns]
     with open(path + ".new", "w", encoding="utf-8") as fh:
         fh.write("\n".join([HEAD, f"number\t{number}", "columns\t" + " ".join(sorted(new.columns)), "way\twhere\twhat\tsince", *("\t".join(x) for x in lines)]) + "\n")
     os.replace(path + ".new", path)         # whole or not at all
@@ -269,7 +337,11 @@ def allow(sets, known, new_kind=False):
     """The list with the ways of these sets of runs -> (the list, [the ways that stay out])."""
     out, new = set(), known
     for rows in sets.values():
-        stays = {way for way in unlisted(rows, known) if never(way) or way[0] == "kind" and not new_kind}
+        ways = unlisted(rows, known)
+        stays = {way for way in ways if never(way, known) or way[0] == "kind" and not new_kind}
+        if new_kind and known.rules is not None:
+            stays.update(("no word", kind, k) for name, kind, _ in ways if name == "kind" for k in KEY_OF_KIND
+                         if not kind_rule(known.rules, k, tuple(kind.split(" ", 2)))[0])
         out |= stays
         new = new if stays else joined(new, rows)       # a set with such a run is an example of nothing
     return new, sorted(out)
@@ -293,7 +365,12 @@ def main(argv=None):
         if os.path.exists(args.list):
             ap.error(f"{name} is there: a new way comes in by DIR... --allow, a new column of the table by --columns")
         rows = summary()
-        print(f"{name}: number {{}}, {{}} lines, {len(rows)} runs".format(*write(args.list, joined(Known(0, set(), {}, {}), rows))))
+        try:
+            start = Known(0, set(), {}, {}, rules=read_kinds())
+        except ValueError as error:
+            print(error, file=sys.stderr)
+            return 2
+        print(f"{name}: number {{}}, {{}} lines, {len(rows)} runs".format(*write(args.list, joined(start, rows))))
         return 0
     try:
         known, new = read(args.list), collections.defaultdict(list)
@@ -311,14 +388,14 @@ def main(argv=None):
         for way in unlisted(rows, known):
             new[way].append(os.path.basename(folder.rstrip("/")))
     for way, names in new.items():
-        print(f"{sentence(way)} ({names[0]}{f' and {len(names) - 1} more' if len(names) > 1 else ''})")
+        print(f"{sentence(way, known)} ({names[0]}{f' and {len(names) - 1} more' if len(names) > 1 else ''})")
     if not new:
         print(f"every way of {sum(map(len, sets.values()))} runs is in the list")
     if not new or not args.allow:
         return 1 if new else 0
     with_these, out = allow(sets, known, args.new_kind)
     for way in out:
-        print(f"NOT ADDED: {sentence(way)}")
+        print(f"NOT ADDED: {sentence(way, known)}")
     print(f"{name}: number {write(args.list, with_these)[0]}, {len(set(with_these.ways) - set(known.ways))} ways added")
     return 1 if out else 0
 

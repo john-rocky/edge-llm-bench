@@ -1,0 +1,107 @@
+# These rules say which fields identify a run of each kind and when they are required.
+column	platform	runtime	task	word	since	why
+engine_artifact	*	mlx-swift	*	none		the engine pin records a version only
+engine_artifact	*	core-ai*	*	none		the engine pin records a version only
+engine_artifact	mac	litert-lm	endurance-*	wanted		the app can run without a package pin
+engine_artifact	mac	llama.cpp	*	needed	2026-12-19	
+engine_artifact	linux	*	*	needed	2026-12-26	
+engine_artifact	mac	mlx-lm	*	needed	2026-12-23	
+engine_artifact	*	*	*	needed	2026-10-08	
+model_file	*	mlx-swift	*	none		the model ID opens a weight directory
+model_file	*	core-ai*	*	none		the catalog identifies an export, not a file
+model_file	linux	*	*	needed	2026-12-26	
+model_file	mac	mlx-lm	*	needed	2026-12-23	
+model_file	*	*	*	needed	2026-10-08	
+harness_stamp	mac	onnxruntime-genai-*	*	wanted		the runner stamps the top level and the summary reads metrics
+harness_stamp	linux	*	*	needed	2026-12-26	
+harness_stamp	mac	mlx-lm	*	needed	2026-12-23	
+harness_stamp	*	core-ai*	*	needed	2026-10-08	
+harness_stamp	*	executorch-*	*	needed	2026-10-08	
+harness_stamp	*	litert*	*	needed	2026-10-08	
+harness_stamp	*	llama.cpp*	*	needed	2026-10-08	
+harness_stamp	*	mlx-swift	*	needed	2026-10-08	
+harness_stamp	*	onnxruntime-genai-*	*	needed	2026-10-08	
+model_sha256	mac	mlx-lm	*	none		the runner records a snapshot directory and its weights
+model_sha256	*	core-ai-ane	counted tokens	wanted		only a single opened export yields a digest
+model_sha256	ios	core-ai*	*	wanted		the app records the catalog entry and a digest needs one opened export
+model_sha256	mac	core-ai*	*	needed	2026-12-23	
+model_sha256	ios	executorch-*	*	wanted		older app records carry the model catalog entry
+model_sha256	ios	onnxruntime-genai-*	*	wanted		the app records a catalog entry for the ONNX directory
+model_sha256	ios	llama.cpp*	*	wanted		native import can use a sibling launch with no digest
+model_sha256	ios	mlx-swift	counted tokens	wanted		native imports can identify a snapshot from its model ID
+model_sha256	ios	mlx-swift	*	needed	2026-12-26	
+model_sha256	ios	litert-lm	endurance-*	wanted		the endurance app writes the catalog entry
+model_sha256	ios	litert-lm-cpu	counted tokens	wanted		native import can use a sibling launch with no digest
+model_sha256	ios	litert-lm	*	needed	2026-12-25	
+model_sha256	ios	litert-lm-cpu	asr-*	needed	2026-10-08	
+model_sha256	ios	litert-lm-gpu	asr-*	needed	2026-10-08	
+model_sha256	ios	litert-lm-cpu	*	needed	2026-12-26	
+model_sha256	mac	litert-lm	endurance-*	wanted		the endurance app writes the catalog entry
+model_sha256	mac	litert-lm-cpu	asr-*	needed	2026-10-08	
+model_sha256	mac	litert-lm-cpu	vl-*	needed	2026-10-08	
+model_sha256	mac	litert-lm-cpu	*	needed	2026-12-25	
+model_sha256	mac	litert-lm	*	needed	2026-12-26	
+model_sha256	mac	llama.cpp	*	needed	2026-12-26	
+model_sha256	mac	mlx-swift	*	needed	2026-12-26	
+model_sha256	mac	*	*	needed	2026-10-08	
+model_sha256	windows	litert-lm-cpu-threads*	*	needed	2026-12-23	
+model_sha256	windows	*	*	wanted		older Windows launches may only report file size
+model_sha256	linux	*	*	needed	2026-12-26	
+model_sha256	android	*	*	needed	2026-10-08	
+context_tokens	*	*	asr-*	none		the recognizer takes audio without a text KV allocation
+context_tokens	*	*	tts-*	none		the speech runner configures a voice and audio output
+context_tokens	*	*	vl-*	wanted		the runner can leave the allocation at the model file's default
+context_tokens	mac	mlx-lm	*	none		the runner configures generation and chunks without a fixed KV size
+context_tokens	mac	litert-lm-npu	*	needed	2026-12-19	
+context_tokens	*	litert-lm-npu	*	wanted		some NPU model files use the export's allocation without a numeric value
+context_tokens	android	litert-lm-[cg]pu	chat	needed	2026-12-24	
+context_tokens	android	llama.cpp*	counted tokens	needed	2026-12-22	
+context_tokens	mac	mlx-swift	counted tokens	needed	2026-12-04	
+context_tokens	linux	*	*	needed	2026-12-26	
+context_tokens	*	*	*	needed	2026-10-08	
+cpu_threads	ios	*	*	none		the summary has no iOS CPU thread setting
+cpu_threads	mac	executorch-xnnpack	*	wanted		the app supplies no CPU thread count
+cpu_threads	mac	litert-lm-cpu	asr-*	wanted		the recognizer records its own thread field
+cpu_threads	mac	litert-lm-cpu	vl-*	wanted		the app leaves the thread setting in the runtime
+cpu_threads	mac	litert-lm-cpu-ynnpack	*	wanted		thread count is available only when the record states a setting
+cpu_threads	mac	litert-lm-cpu	*	needed	2026-12-25	
+cpu_threads	mac	onnxruntime-genai-cpu	*	needed	2026-10-08	
+cpu_threads	mac	*	*	none		the summary only reads desktop CPU-arm threads
+cpu_threads	windows	*gpu*	*	none		the summary only reads desktop CPU-arm threads
+cpu_threads	windows	*cuda	*	none		the summary only reads desktop CPU-arm threads
+cpu_threads	windows	*npu	*	none		the summary only reads desktop CPU-arm threads
+cpu_threads	windows	*	*	needed	2026-11-05	
+cpu_threads	linux	*	*	needed	2026-12-26	
+cpu_threads	android	*	asr-*	wanted		the recognizer records its own thread field
+cpu_threads	android	*	tts-*	wanted		the speech runner records threads for each graph
+cpu_threads	android	*	vl-*	wanted		the older runner did not record a thread override
+cpu_threads	android	*	endurance-*	wanted		the endurance runner omits the CPU setup form
+cpu_threads	android	litert-lm-cpu	chat	needed	2026-12-16	
+cpu_threads	android	litert-lm-cpu	counted tokens	needed	2026-12-25	
+cpu_threads	android	litert-lm-gpu	chat	needed	2026-11-06	
+cpu_threads	android	litert-lm-gpu	counted tokens	needed	2026-11-06	
+cpu_threads	android	llama.cpp	chat	needed	2026-12-24	
+cpu_threads	android	llama.cpp	counted tokens	needed	2026-12-01	
+cpu_threads	android	*	*	needed	2026-10-08	
+run_settings	*	core-ai*	*	none		the runner records export and pass information without a listed override
+run_settings	*	*	tts-*	wanted		the speech runners use their own defaults
+run_settings	mac	litert-lm	endurance-*	wanted		the app records pass state and prompt but may have no override
+run_settings	ios	litert-lm*	asr-*	needed	2026-10-08	
+run_settings	ios	litert-lm*	*	wanted		native and app runs can use engine defaults without a named setting
+run_settings	ios	llama.cpp	counted tokens	wanted		the native runner need not record an engine override
+run_settings	ios	llama.cpp-cpu	*	wanted		the native runner need not record an engine override
+run_settings	ios	llama.cpp	*	needed	2026-10-19	
+run_settings	ios	onnxruntime-genai-*	*	wanted		the app passes runtime conditions and defaults need no override
+run_settings	ios	executorch-*	*	wanted		the app passes runtime conditions and defaults need no override
+run_settings	*	mlx-swift	*	wanted		the app emits settings only for explicit template and memory choices
+run_settings	mac	mlx-lm	counted tokens	wanted		the forced benchmark has no chat template setting
+run_settings	mac	mlx-lm	*	needed	2026-12-24	
+run_settings	mac	llama.cpp	counted tokens	wanted		the native runner records its instrument and pass without a named override
+run_settings	mac	llama.cpp	*	needed	2026-11-07	
+run_settings	mac	litert-lm	*	needed	2026-12-27	
+run_settings	mac	litert-lm-cpu	asr-*	needed	2026-10-08	
+run_settings	mac	litert-lm-cpu	vl-*	needed	2026-10-08	
+run_settings	mac	litert-lm-cpu	*	needed	2026-12-22	
+run_settings	android	llama.cpp	counted tokens	needed	2026-12-01	
+run_settings	linux	*	*	needed	2026-12-26	
+run_settings	*	*	*	needed	2026-10-08	
