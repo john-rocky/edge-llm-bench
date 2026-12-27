@@ -403,7 +403,7 @@ class FirstSteps:
 def first_steps():
     """The lines of methodology/first-steps.tsv."""
     with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "methodology", "first-steps.tsv"), encoding="utf-8") as fh:
-        return [dict(line) for line in csv.DictReader(fh, delimiter="\t")]
+        return [dict(line) for line in csv.DictReader((line for line in fh if not line.startswith("#")), delimiter="\t")]
 
 
 # How the first step in a speed up to the first output token is known, from the most certain to the least (up_to_first_token)

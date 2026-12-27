@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""The first-step table, from timed passes and the stored limits."""
+import contextlib
+import io
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import first_steps
+import prompt_clock
+from test_first_step import TWO
+
+
+def run(**more):
+    """A first pass on a phone's GPU, with both clocks on record."""
+    return dict({"device": "SM-S942Q", "platform": "android", "runtime": "litert-lm-gpu", "model_id": "a",
+                 "engine_version": "v0.21.0", "task": "native-benchmark-1024x256", "cold_run": "True",
+                 "first_step_ms": "200", "first_step_in_reply_ms": "160", "first_step_warm_ms": "30",
+                 "decode_tps": "100"}, **more)
+
+
+def find(lines, processor, before, task):
+    return next((line for line in lines if not first_steps.bound_only(line) and (line["processor"], line["pass"], line["task"]) == (processor, before, task)), None)
+
+
+class FirstSteps(unittest.TestCase):
+    def test_first_and_later_passes_read_their_own_step(self):
+        rows = [run(), run(cold_run="False", first_step_ms="25", first_step_in_reply_ms="20")]
+        lines = first_steps.table(rows)
+        first = find(lines, "GPU", "first", "native-benchmark-1024x256")
+        later = find(lines, "GPU", "later", "")
+        self.assertEqual((first["whole"], first["in_reply"]), ("200", "160"))
+        self.assertEqual((later["whole"], later["in_reply"]), ("2.50", "2.00"))
+
+    def test_new_engines_and_other_releases_have_their_own_state(self):
+        first = run()
+        later = run(cold_run="False", pass_state=prompt_clock.NEW_ENGINE)
+        other_release = run(engine_version="v0.22.0", first_step_ms="800")
+        self.assertEqual(first_steps.pass_kind(later), "new engine")
+        lines = first_steps.table([first, later, other_release])
+        self.assertIsNone(find(lines, "GPU", "later", ""))
+        self.assertEqual(find(lines, "GPU", "first", first["task"])["whole"], "200")
+
+    def test_one_model_has_one_vote_across_the_phones(self):
+        here = [run(first_step_ms=str(ms)) for ms in (200, 220, 240)]
+        there = run(device="SM-S942U1", model_id="b", first_step_ms="300")
+        unrelated = run(device="another phone", model_id="c", first_step_ms="900")
+        rows = [*here, there, unrelated]
+        both = find(first_steps.table(rows), "GPU", "first", there["task"])
+        one = find(first_steps.table(rows, without=[there]), "GPU", "first", there["task"])
+        self.assertEqual((both["whole"], both["whole_lowest"], both["whole_highest"], both["models"]), ("260", "220", "300", "2"))
+        self.assertIn("4 timed runs", both["measured on"])
+        self.assertEqual((one["whole"], one["models"]), ("220", "1"))
+        self.assertIn("3 timed runs", one["measured on"])
+        self.assertIsNone(find(first_steps.table(rows, without=[*here, there]), "GPU", "first", there["task"]))
+
+    def test_reply_clock_uses_its_own_rate_and_measured_part(self):
+        first = run(runtime="litert-lm-cpu", task=first_steps.LONG, first_step_ms="25", first_step_in_reply_ms="15", decode_tps="200")
+        short = run(**{**first, "first_step_in_reply_ms": "1"})
+        absent = run(**{**first, "first_step_in_reply_ms": ""})
+        line = find(first_steps.table([first, short, absent]), "CPU", "first", "")
+        self.assertEqual((line["whole"], line["in_reply"]), ("5.00", "3.00"))
+        self.assertEqual(find(first_steps.table([short, absent]), "CPU", "first", "")["in_reply"], "")
+
+    def test_first_pass_uses_one_record_or_log_per_launch(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ("here", "there"):
+                (root / f"{name}.log").write_text(TWO, encoding="utf-8")
+            for name, log in (("first", "here"), ("later", "here"), ("warm", "there"), ("again", "there")):
+                record = {"conditions": {"warmupIteration": {"decodeTokensPerSecond": 100}},
+                          "provenance": {"rawLog": f"{log}.log"}}
+                (root / f"{name}.json").write_text(json.dumps(record), encoding="utf-8")
+            first = run(source="results/raw/first.json", first_step_ms="200")
+            later = run(source="results/raw/later.json", cold_run="False", first_step_ms="20")
+            warm = run(source="results/raw/warm.json", cold_run="False", first_step_ms="20", model_id="b")
+            again = dict(warm, source="results/raw/again.json")
+            rows = [later, first, warm, again]
+            count = first_steps.Calibration(rows, raw=root)
+            line = find(count.table(), "GPU", "first", first["task"])
+            self.assertEqual((line["whole"], line["models"]), ("215", "2"))
+            self.assertIn("1 from the summary and 1 from start-up logs", line["measured on"])
+            held = find(count.table(without=[again]), "GPU", "first", first["task"])
+            self.assertEqual((held["whole"], held["models"]), ("200", "1"))
+
+    def test_the_record_can_identify_a_launch_with_no_summary_rows(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            records = root / "session" / "app-path-android"
+            records.mkdir(parents=True)
+            record = {"device": {"systemName": "Android", "modelIdentifier": "SM-S942Q"}, "runtime": "litert-lm-gpu",
+                      "engineVersion": "v0.21.0", "task": "native-benchmark-1024x256", "model": {"id": "a"},
+                      "metrics": {"coldRun": False}, "provenance": {"rawLog": "console.log"}}
+            (records / "litert-lm-gpu_a.json").write_text(json.dumps(record), encoding="utf-8")
+            (records / "console.log").write_text(TWO, encoding="utf-8")
+            line = prompt_clock.first_steps()[0]
+            counted, = first_steps.Calibration([], [line], raw=root).table()
+            self.assertEqual((counted["whole"], counted["models"]), ("230", "1"))
+
+    def test_engine_version_comes_from_the_line(self):
+        original = prompt_clock.first_steps()[0]
+        line = dict(original, **{"measured on": original["measured on"].replace("v0.21.0", "v0.22.0")})
+        counted, = first_steps.Calibration([run(), run(engine_version="v0.22.0", first_step_ms="222")], [line]).table()
+        self.assertEqual(counted["whole"], "222")
+        self.assertIn("v0.22.0", counted["measured on"])
+
+    def test_a_file_that_gives_the_token_with_the_prompt_is_counted_apart(self):
+        rows = [run(), run(model_id="b", model_file="b.litertlm", first_step_ms="0.8"),
+                run(model_id="b", model_file="b.litertlm", first_step_ms="0.2")]
+        line = prompt_clock.first_steps()[0]
+        count = first_steps.Calibration(rows, [line])
+        (_, new, runs, graphs), = count.recount_with_graphs()
+        self.assertEqual((new["whole"], new["models"], runs), ("200", "1", rows[:1]))
+        self.assertEqual(graphs, {"b.litertlm": rows[1:]})
+        (_, new, runs, graphs), = first_steps.Calibration([*rows, dict(rows[-1], first_step_ms="1.0")], [line]).recount_with_graphs()
+        self.assertEqual((len(runs), new["models"], graphs), (4, "2", {}))
+
+    def test_check_reports_new_differences_and_changes_over_a_tenth(self):
+        line = prompt_clock.first_steps()[0]
+        _, expected, _ = first_steps.DIFFERENCES[first_steps.kind(line)]
+        *sizes, models, runs = expected.split()
+        recounted = dict(line, **dict(zip(first_steps.SIZES, sizes)), models=models, **{"measured on": f"{runs} timed runs"})
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertFalse(first_steps.check_line(line, recounted, True))
+            self.assertFalse(first_steps.check_line(line, dict(recounted, whole="261"), True))
+            self.assertTrue(first_steps.check_line(line, dict(recounted, whole="262"), True))
+            self.assertTrue(first_steps.check_line(line, dict(recounted, whole_lowest="189"), True))
+        self.assertIn("whole: 210 -> 262 (expected 238)", out.getvalue())
+        self.assertIn("whole_lowest: 188 -> 189 (expected 188)", out.getvalue())
+
+    def test_the_table_names_the_limits(self):
+        rows = first_steps.summary()
+        lines = first_steps.table(rows)
+        stored = [line for line in prompt_clock.first_steps() if first_steps.bound_only(line)]
+        self.assertEqual(len(stored), 5)
+        self.assertEqual([line for line in lines if first_steps.bound_only(line)], stored)
+        native = find(lines, "GPU", "first", "native-benchmark-1024x256")
+        self.assertIn("timed runs", native["measured on"])
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(first_steps.main(["--check"]), 0)
+        for line in stored:
+            self.assertIn(f"{first_steps.kind_text(line)}. Entered by hand", out.getvalue())
+            self.assertIn("results/raw/", line["measured on"])
+        with TemporaryDirectory() as folder, patch.object(first_steps, "RAW", Path(folder) / "raw"):
+            with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(first_steps.main(["--check"]), 0)
+            self.assertIn("10 timed runs (summary only)", out.getvalue())
+            self.assertEqual(len(err.getvalue().splitlines()), 1)
+            self.assertIn("No results/raw folder.", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

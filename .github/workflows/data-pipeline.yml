@@ -574,6 +574,9 @@ jobs:
         with:
           python-version: "3.11"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: the first-step table counted again from the summary, beside its stored limits
+        if: ${{ !cancelled() }}
+        run: python scripts/test_first_steps.py
       - name: morning check (made-up weeks in a temp dir, the live answers injected; no device, no launchd, no network)
         if: ${{ !cancelled() }}
         run: python scripts/night_report_selftest.py
