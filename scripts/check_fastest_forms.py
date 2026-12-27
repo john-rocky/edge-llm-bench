@@ -19,7 +19,7 @@ small, so the order stays with a note.
 
 The table, one line for each form. status:
   fastest   the fastest public form known, one for each runtime, device and place
-  slower    not taken: tried, and not faster by more than 5 % of the whole task, or slower on a model, or with worse answers; or a form that is in
+  not taken  tried, and not faster by more than 5 % of the whole task, or slower on a model, or with worse answers; or a form that is in
             no released file, which may stand beside the rows and never in their place, however fast it is
   open      known and not decided: not measured, or faster for some models only
   kept      rows that run another form for a reason
@@ -38,7 +38,7 @@ unpaired, faster or same (scripts/form_answers.py). joins: how the factor of a l
   adds                 it goes on top of whatever form runs: its factor multiplies
   adds, another file   the same for another file of the model. Only one file runs at a time, so of these only the largest counts, and it multiplies
   adds?                (also before ", another file") nobody has measured the two together; the product is the bound, and it takes no order away
-  -                    a slower or a kept line, which gives no factor
+  -                    a line that is not taken or kept, which gives no factor
 release: the release the form was found with, with its commit where the records hold that ("3.33.0=ca661dc6885f"). since: the first day on which our rows run the form; "always"; "not yet".
 tried_release, tried_threads, tried_flags, tried_file: how far a `fastest` form was searched, the same four kinds for every runtime: the newest release with its
 builds, the number and place of threads (CPU), the flags that the maker recommends, the form of the model file that the maker publishes for this place. Each has the
@@ -86,8 +86,8 @@ def load(path):
     lines = fastest_forms.load(path)
     for x in lines:
         told = x.get("name") or ""
-        if (told == "-") != (x["status"] in ("slower", "kept")) or not told or len(told) > 70:
-            raise Broken(f"{path}: {x['id']}: name {told!r}: the form in at most 70 letters, \"-\" for a line that is slower or kept")
+        if (told == "-") != (x["status"] in ("not taken", "kept")) or not told or len(told) > 70:
+            raise Broken(f"{path}: {x['id']}: name {told!r}: the form in at most 70 letters, \"-\" for a line that is not taken or kept")
         told = x.get("against") or ""
         if (told == "-") == bool(x["times"] and x["proof"] in form_answers.MEASURED) or told != "-" and not re.fullmatch(r"[^:]+: [^:]+", told):
             raise Broken(f"{path}: {x['id']}: against {told!r}: the devices and the releases that its sizes were measured against, \"-\" for a line without a size measured here")
@@ -223,12 +223,12 @@ def look(lines, root, summary, schedule, pins, lock, windows, linux, upstream=No
     for (device, proc, rt), n in sorted(lone.items()):
         yellow.append((None, f"{device}, {proc}, {rt}: {n} numbers and no line for this device"))
     for x in fastest:
-        first = [y for y in lines if y["status"] in ("open", "slower") and place_of(y) == place_of(x) and cells_of(y["trial"])]
+        first = [y for y in lines if y["status"] in ("open", "not taken") and place_of(y) == place_of(x) and cells_of(y["trial"])]
         pin = pinned(x["platform"], x["runtime"], pins, lock, windows, linux)
         out = (upstream or {}).get(x["runtime"])
         for words, tag in (("pinned", pin), ("out", out if isinstance(out, str) else None)):
             if tag and older(x["release"], tag):
-                tried = [y for y in lines if y["status"] in ("open", "slower") and place_of(y) == place_of(x)
+                tried = [y for y in lines if y["status"] in ("open", "not taken") and place_of(y) == place_of(x)
                          and y["devices"] == x["devices"] and numbers(y["release"]) == numbers(tag)]
                 if tried and all(y["proof"] in form_answers.MEASURED for y in tried):
                     continue

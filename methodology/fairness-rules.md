@@ -1398,15 +1398,32 @@ Not yet, our tables ask for less than this:
 
 - A setting belongs to an engine, a device and a place of compute. It is never chosen for one model or one task, with one
   exception (the variable below). Which of a maker's public release files is used is a setting too.
-- A public flag or a public file replaces the default there when runs in turn show the whole task, prompt and reply
-  together, more than 5 % faster, and no tested model or task slower. The answer must still pass its check. The row names
-  the setting.
+- A public flag or a public file replaces the default there when runs in turn show the whole task, prompt and reply together,
+  taking more than 5 % less time for two tested models or more, each in at least one task, and "not slower" for every tested
+  model and task. The answers must still pass their check for every model. The row names the setting, and its note names what
+  got worse by more than 5 % (the memory or the first token, for example). Where a setting has replaced the default already,
+  the next one is compared with that setting, and "the default" below means it. A newer release follows 16.9. Which public
+  file of one model leads is decided with that model alone (16.7).
+- The models and tasks are written down before the runs. The tasks are those in which the runtime has weekly rows there: the
+  short chat, the 1K text and the fixed 1,024 / 256. For a tested model that this runtime has in the long-context report on
+  that device, the longest prompt there is a task too.
+- Each tested model and task gets one of three answers. They compare the middle of each side's counted starts. A start is one
+  launch of the program: it gives one time, however many passes it makes. Where a benchmark measures the prompt and the reply
+  in two launches, the two are one start. A start that does not count (§14) is named with its reason and made again.
+  - **Not slower:** the whole task takes at most 2 % longer, or at most 5 ms longer.
+  - **Slower:** it takes longer than that, and every start took longer than every start of the default.
+  - **Open:** it takes longer than that, but the starts overlap. Each side then gets three more counted starts, once, and the
+    middle is taken over all of them. If the answer is still open, the default stays.
+
+  The page of a new trial under `results/trials` gives the answer for each model and task. Starts scatter, so a form that is a
+  few percent slower can still pass. A setting that was chosen before with fewer starts or tasks keeps its place until a new
+  trial has decided.
 - A setting that changes what the app gets (for example, how much of the conversation it keeps in memory) leaves the maker's
   default in place. Trials of such settings belong under `results/trials` and change no number in the tables.
-- "In turn", in these rules, means that both sides alternate inside one session, with two starts or more for each side on a
-  phone's CPU and three or more everywhere else. A pair with one start for each side, always in the same order, is read by the
-  line between two sessions (16.7, no. 1).
-- A setting that helps only one model or one task changes nothing. It is an open question on that number (16.7).
+- "In turn", for a setting or a release, means that both sides alternate inside one session (A B, B A, A B), with three starts
+  or more for each side. A pair with one start for each side, always in the same order, is read by the line between two
+  sessions (16.7, no. 1).
+- A setting that helps only one model changes nothing, but for the variable below. It is an open question on that number (16.7).
 - "The fastest public form" is always said together with the range that was tried. The kinds of trial are the same for every
   runtime: the release (16.9); on a CPU the threads and the cores they run on; the flags and start settings that the maker
   recommends; and the file that the maker publishes for this place of compute. When a place of compute is measured again, every
@@ -1476,18 +1493,19 @@ Not yet, our tables ask for less than this:
   runtime, task and number in [widths.tsv](widths.tsv) in place of 5 %. Those runs fill no cell. A lead by the side that drew stands.
 - On Windows, each LiteRT-LM number comes from one program and one weight cache setting.
   Within a release we prefer a full set of runs of Google's package with the weight cache kept, then a full
-  set with it off, then our build. A full set needs three counted launches. The trial in
-  `results/trials/2026-12-24-litert-lm-package-windows-cpu/` ran both programs on the CPU. No trial here compares
-  them on a GPU.
+  set with it off, then our build. A full set needs three counted launches. Two trials ran both programs, one on the CPU
+  (`results/trials/2026-12-24-litert-lm-package-windows-cpu/`) and one on an NVIDIA GPU
+  (`results/trials/2026-12-24-litert-lm-package-windows-gpu/`).
   The `package` column of [fastest-forms.tsv](fastest-forms.tsv) also covers LiteRT-LM on Android
   and ExecuTorch on Android and the Mac.
 - What our own tools add is not a setting. A core mask, a number of threads, a cache size or a sampler of our app is ours
   to repair. What belongs to the same work (16.5) is not a setting either.
 - On a phone's CPU every engine gets the number of threads that its maker names for phones: four for LiteRT-LM (its default),
   llama.cpp (its own Android script and app) and ExecuTorch (its documentation). ONNX Runtime chooses by itself
-  (`android/bench/phone_settings.py`). We set no core mask; an engine that picks its cores itself keeps that. A mask stays on
-  one phone, the same for every engine that does not pick its own cores, only when runs in turn show the whole task more than 5
-  % faster with it.
+  (`android/bench/phone_settings.py`). On the Galaxy S26 ExecuTorch runs with 8 threads: in runs in turn the whole task took
+  less time than with 4 (`results/trials/2026-12-27-executorch-threads-s26-cpu/`). We set no core mask; an engine that picks
+  its cores itself keeps that. A mask stays on one phone, the same for every engine that does not pick its own cores, only
+  when runs in turn show the whole task more than 5 % faster with it.
   The Pixel 8a setting selects the four middle cores (`taskset f0`), as LiteRT-LM's guide
   `docs/getting-started/build-and-run.md` advises for benchmarks on Android.
 - On a phone's CPU llama.cpp runs its maker's file for Snapdragon chips on the Galaxy S26, the Pixel 11 Pro and the Pixel 8a,

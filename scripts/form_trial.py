@@ -407,7 +407,7 @@ def wanted(root, rows, lines):
         import check_again      # it asks the places where new releases and files appear
         report = check_again.look(root)
         due, unknown = report.due, report.unknown
-    order, files = ("fastest", "file", "open", "kept", "slower"), {}
+    order, files = ("fastest", "file", "open", "kept", "not taken"), {}
     for name in rows:
         if name not in by:
             raise SystemExit(f"form_trial: {fastest_forms.TABLE} has no row {name}")
@@ -711,7 +711,7 @@ def new_line(raw, first, trial, answer, reason, rows, sources, day):
     if raw["status"] == "open":
         found = f"{reason[0].upper()}{reason[1:]}; {counted}"
         if answer != FASTER:
-            return {raw["id"]: {**raw, **base, "status": "slower", "joins": "-", "times": "-", "found": found, **({"against": "-"} if against else {}), **called("-")}}
+            return {raw["id"]: {**raw, **base, "status": "not taken", "joins": "-", "times": "-", "found": found, **({"against": "-"} if against else {}), **called("-")}}
         told = {**base, "found": found, "times": times_text(rows), **against}
         if raw["joins"].replace("adds?", "adds") != "replaces" or first is None:
             return {raw["id"]: {**raw, **told}}

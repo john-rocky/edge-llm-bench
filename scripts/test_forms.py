@@ -48,7 +48,7 @@ class Trials(unittest.TestCase):
         a, _ = self.trial(python=True)
         b, _ = self.trial(python=True, speed=80, device="Another Mac")
         self.assertEqual([(x["devices"], x["status"]) for x in forms.lines(a + b)],
-                         [("New Mac", "fastest"), ("Another Mac", "slower")])
+                         [("New Mac", "fastest"), ("Another Mac", "not taken")])
 
     def test_plan(self):
         with patch.dict(os.environ), patch.object(forms_mac.stage_mac, "stage") as stage, \
@@ -259,7 +259,7 @@ class Trials(unittest.TestCase):
         forms.save(a)
         self.assertEqual(len(forms.forms.load(path)), 4)
         place = ("mac", "GPU", "llama.cpp")
-        for device, status in (("Mac16,1", "open"), ("Mac16,2", "slower")):
+        for device, status in (("Mac16,1", "open"), ("Mac16,2", "not taken")):
             row = dict(place=place, shown=device)
             here = forms.forms.for_device(row, forms.forms.table(local=True))
             self.assertEqual([x["status"] for x in here if "q4_0@" in x["id"]], [status])

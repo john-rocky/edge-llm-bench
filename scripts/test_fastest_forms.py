@@ -33,7 +33,7 @@ def line(**x):
             "proof": "measured in turns", "found": "twice as fast", "source": "results", "times": "-", "shows": "-", "joins": {"fastest": "replaces", "open": "adds", "file": "adds, another file"}.get(x.get("status", "fastest"), "-"), "release": "b200", "since": "always",
             "checked_on": "2026-12-01", "watch": "github:ggml-org/llama.cpp", "trial": "-"}
     base.update(dict.fromkeys(forms.TRIED, "not tried" if x.get("status", "fastest") == "fastest" else "-"))
-    base["name"] = "-" if x.get("status") in ("slower", "kept") else "a short name"
+    base["name"] = "-" if x.get("status") in ("not taken", "kept") else "a short name"
     base["package"] = base["most"] = "-"
     base["against"] = "all: any" if x.get("times", "-") != "-" and x.get("proof", "measured in turns") in form_answers.MEASURED else "-"
     if x.get("processor", "CPU") != "CPU":
@@ -79,7 +79,7 @@ class Made(unittest.TestCase):
         for bad in ([line(), line()], [line(), line(id="b")], [line(devices="Phone S"), line(id="b")], [line(proof="heard")], [line(status="best")],
                     [line(times="any: decode_tps 0.9")], [line(times="any: speed 2")], [line(times="decode_tps 2")], [line(shows="engine_version b200")],
                     [line(since="-")], [line(since="not yet")], [line(found="")], [line(), line(id="k", status="kept")], [line(), line(id="o", status="open")],
-                    [line(joins="-")], [line(joins="adds")], [line(tried_flags="yes")], [line(name="-")], [line(against="all: any")], [line(times="any: decode_tps 2", against="-")], [line(times="any: decode_tps 2", against="b200")], [line(name="x" * 71)], [line(), line(id="k", status="slower", name="b1")], [line(tried_threads="-")], [line(processor="GPU", tried_threads="not tried")], [line(), line(id="k", status="slower", tried_file="not tried")], [line(watch="-")], [line(watch="github:llama.cpp")], [line(watch="pypi:mlx-lm, pypi:mlx")], [line(), line(id="k", status="slower", joins="adds")], [line(), line(**{**FILE, "times": "any: decode_tps 2"})],
+                    [line(joins="-")], [line(joins="adds")], [line(tried_flags="yes")], [line(name="-")], [line(against="all: any")], [line(times="any: decode_tps 2", against="-")], [line(times="any: decode_tps 2", against="b200")], [line(name="x" * 71)], [line(), line(id="k", status="not taken", name="b1")], [line(tried_threads="-")], [line(processor="GPU", tried_threads="not tried")], [line(), line(id="k", status="not taken", tried_file="not tried")], [line(watch="-")], [line(watch="github:llama.cpp")], [line(watch="pypi:mlx-lm, pypi:mlx")], [line(), line(id="k", status="not taken", joins="adds")], [line(), line(**{**FILE, "times": "any: decode_tps 2"})],
                     [line(), line(**{**FILE, "form": "the plain file"})], [line(), line(**{**FILE, "shows": "-"})], [line(), line(**FILE), line(**{**FILE, "id": "g"})], [line(), line(id="o", status="open", since="-", times="any: decode_tps 2", trial="by hand: x")], [line(trial="android llama.cpp x")], [line(checked_on="today")]):
             with self.subTest(bad=bad[-1]), self.assertRaises(ValueError):
                 self.table(*bad)
@@ -147,7 +147,7 @@ class Made(unittest.TestCase):
         self.assertEqual(self.look([line(release="b999")])["yellow"], [], "checked with a newer one than the pin")
 
     def test_a_measured_release_needs_no_second_trial(self):
-        tried = line(id="k", status="slower", release="b201")
+        tried = line(id="k", status="not taken", release="b201")
         other = line(id="m", status="open", since="-", release="b201", proof="not measured", trial="by hand: x")
         pins = {"android_pins": {"llama.cpp": "b201"}}
         for extra, asked in (([tried], False), ([dict(tried, proof="not measured")], True),
@@ -210,7 +210,7 @@ class Made(unittest.TestCase):
             return line(**{"id": "o", "status": "open", "since": "-", "shows": "model_file~never", "trial": "by hand: x", "joins": "replaces", **x})
         for want, why, lines, more in (
                 (1, "both ran the fastest form known", [line()], {}),
-                (1, "tried, and not faster", [line(), line(id="k", status="slower")], {}),
+                (1, "tried, and not faster", [line(), line(id="k", status="not taken")], {}),
                 (1, "a flag that nobody says is faster", [line(), open_(proof="not measured")], {}),
                 (2, "measured here, larger than the lead", [form("5.5")], {}),
                 (2, "measured here, and 3 % of the lead would be left", [form("1.85")], {}),

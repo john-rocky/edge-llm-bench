@@ -374,10 +374,10 @@ def lines(trials):
             x.update(form=f"{faster[0].bits} bits: {b[0]}, beside {a[0]}", name=b[0].split("/")[-1],
                      shows="model_id~" + b[0])
         elif status != "fastest":
-            status = "slower" if not wins else "file" if status == "file" and faster else "open"
+            status = "not taken" if not wins else "file" if status == "file" and faster else "open"
         elif all(t.form == name for t in group):
             if not wins and (x["since"] == "not yet" or any(t.verdict == "slower" for t in mine)):
-                status = "slower"
+                status = "not taken"
             elif wins and any(t.verdict == "slower" for t in mine):
                 status = "open"
                 if x["shows"] == "-":
@@ -392,7 +392,7 @@ def lines(trials):
         x.update(devices=device, status=status, times=times, against=f"{device}: {versions}" if times != "-" else "-",
                  proof="measured in turns", source="; ".join(sorted({t.source for t in group})),
                  found=" and ".join(facts) + ".", checked_on=datetime.date.today().isoformat(), most="-", package="-")
-        if status == "slower":
+        if status == "not taken":
             x.update(name="-", joins="-")
         elif x["name"] == "-":
             # The public line may describe a flag that lost on the previous Mac.

@@ -3,7 +3,7 @@ public form that the number was not measured in, None where no line of the table
 weekly page, its digest and ./bench compare all read it here. check_fastest_forms.py describes the columns and holds the lists and the records against them.
 
 A form counts as faster where a published measurement or the maker says so. A line without a measurement ("not measured"),
-a bound ("<1.95" in `times`), a form tried without a gain ("slower") and a newer release alone give a number no note.
+a bound ("<1.95" in `times`), a form tried without a gain ("not taken") and a newer release alone give a number no note.
 Without the table there is none."""
 import collections
 import csv
@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE = os.path.join("methodology", "fastest-forms.tsv")
 COLUMNS = ("id", "platform", "devices", "processor", "runtime", "status", "form", "proof", "found", "source", "times", "joins", "shows",
            "release", "since", "checked_on", "watch", "trial")
-STATUS = ("fastest", "slower", "open", "kept", "file")
+STATUS = ("fastest", "not taken", "open", "kept", "file")
 JOINS = ("replaces", "adds", "adds, another file")      # how a factor meets those of the other lines about the same number (joined)
 PROOFS = ("measured in turns", "measured, not in turns", "measured once", "by its maker's words", "default, nothing else known", "not measured")
 KNOWN = PROOFS[:4]      # the proofs that make a form a faster one; the others leave it open
@@ -120,6 +120,7 @@ def load(path):
     out, seen, fastest, files = [], set(), collections.defaultdict(list), collections.defaultdict(list)
     for n, row in enumerate(rows[1:], 2):
         x = dict(zip(head, row))
+        x["status"] = "not taken" if x.get("status") == "slower" else x.get("status")      # the word of a file that was written before 28 December 2026
         where = f"{path}: line {n} ({x.get('id', '')})"
         if len(row) != len(head) or not all(x[c] and x[c].strip() == x[c] for c in COLUMNS):
             raise Broken(f"{where}: every column needs a word, \"-\" for none")

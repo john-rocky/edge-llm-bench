@@ -71,7 +71,7 @@ ROWS = [
     line("cpu-file", status="open", form="an own file", since="-", release="-", joins="adds, another file", shows="model_file~q4_0", proof="not measured",
          trial="android llama.cpp other/files short-chat file=Tiny/Tiny-1B-Q4_0.gguf | android llama.cpp org/Tiny-1B-GGUF short-chat file=Tiny-1B-Q4_K_M.gguf"),
     line("cpu-threads", status="open", form="6 threads", since="-", release="-", proof="not measured", trial="by hand: 4 and 6 threads in turns"),
-    line("cpu-old", status="slower", form="an old form", since="-", release="-", joins="-", proof="measured in turns", source="results/trials/x"),
+    line("cpu-old", status="not taken", form="an old form", since="-", release="-", joins="-", proof="measured in turns", source="results/trials/x"),
     line("gpu", processor="GPU", form="the Snapdragon file of b100", shows="engine_version~snapdragon"),
     line("litert", processor="GPU", runtime="litert-lm", release="v1.0.0", form="v1.0.0"),
     line("ios", platform="ios", devices="iPhone", processor="GPU"),
@@ -660,7 +660,7 @@ class Judge(Repository):
                 self.assertEqual((new["against"], new["name"]), ("Phone: b100", "the general file, b200"))
                 self.judge(self.two(1.0, 1.0), "own", "forms", "an own build", None, runtime="llama.cpp", name="own")
                 new = self.apply()["own"]
-                self.assertEqual((new["status"], new["against"], new["name"], new["times"]), ("slower", "-", "-", "-"))
+                self.assertEqual((new["status"], new["against"], new["name"], new["times"]), ("not taken", "-", "-", "-"))
 
     def test_one_slower_model_is_enough(self):
         answer, reason, *_ = self.judge(self.two(2.0, 0.5))
@@ -721,7 +721,7 @@ class Judge(Repository):
         present = "android llama.cpp org/Tiny-1B-GGUF short-chat file=Tiny-1B-Q4_K_M.gguf"
         self.judge(self.two(1.0, 1.0), "cpu-snapdragon", "forms", "x", [[present, f"{present} engine-build=b100-snapdragon beside=b100-snapdragon"]])
         rows = self.apply()
-        self.assertEqual((rows["cpu-snapdragon"]["status"], rows["cpu-snapdragon"]["joins"], rows["cpu"]["form"]), ("slower", "-", "the general file of b100"))
+        self.assertEqual((rows["cpu-snapdragon"]["status"], rows["cpu-snapdragon"]["joins"], rows["cpu"]["form"]), ("not taken", "-", "the general file of b100"))
         self.assertFalse((self.place / "lists.patch").exists())
 
     def test_the_entry_of_a_new_build_comes_with_the_lists(self):
