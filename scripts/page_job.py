@@ -63,13 +63,11 @@ from session_check import short  # noqa: E402
 
 STATE_NAME = "page-job.json"
 ROW_NAME = "page job"           # the ledger's dirs column
-# what the page's build and checks read of the bench; the records and the summary are under results/
-READS = ("results", "models", "matrices", "prompts", "devices", "ops/dashboard-v1", "ops/beside-pins.json",
-         "environment.lock.json", "android/engine-pins.json", "windows/engine-pins.json",
-         "scripts/data/version_moves.json",
-         *(f"scripts/{n}.py" for n in ("bench_common", "build_summary", "changed", "model_bits", "model_files", "model_list",
-                                       "regression_rule", "regression_watch", "render_dashboard", "render_dashboard_html",
-                                       "render_leaderboard", "validate_cells")))
+# what the page's build and checks read of the bench; the records and the summary are under results/. Of scripts/ everything counts but
+# the tests: the page imports about twenty of its modules, those import a hundred more, and a list of names is behind with the next one
+READS = ("results", "models", "matrices", "prompts", "devices", "methodology", "ops", "docs/ortgenai-arm-v1.md", "environment.lock.json",
+         "android/engine-pins.json", "windows/engine-pins.json", "scripts", "android/bench")
+NOT_READ = tuple(f":(exclude,glob){top}/**/{name}" for top in ("scripts", "android/bench") for name in ("test_*", "*selftest*", "testdata/**"))
 # the subject of a commit of a built page, by this job, a post or a person
 NAMES_BENCH = re.compile(r"^dist: .*?\bfrom the bench at ([0-9a-f]{7,40})\b")
 BENCH_REF, PAGE_REF = "refs/page-job/main", "refs/remotes/origin/main"      # the job's own ref in the bench checkout
@@ -346,7 +344,7 @@ class Job:
             if not self.is_in(self.top, old_bench, bench) or not self.is_in(self.clone, old_page, page):
                 words = words or first
                 continue
-            n = self.git(self.top, "rev-list", "--count", f"{old_bench}..{bench}", "--", *READS, what="cannot read the bench's history")
+            n = self.git(self.top, "rev-list", "--count", f"{old_bench}..{bench}", "--", *READS, *NOT_READ, what="cannot read the bench's history")
             code = dp.git(self.clone, "diff", "--quiet", old_page, page, "--", ".", ":(exclude)dist")[0]
             if n == "0" and code == 0:
                 words = None

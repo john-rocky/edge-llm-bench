@@ -375,6 +375,16 @@ def new_record_cases(tmp):
        and sh(w.page_remote, "git", "show", "main:dist/index.html").startswith("index.html new"),
        "new code on the page repo with no new record: built and out")
     ok(w.run()[2] == [], "and not again")
+    for name, path in (("a test", "scripts/test_of_a_rule.py"), ("a deeper one", "scripts/why/rule_selftest.py"), ("its data", "scripts/testdata/rule/a.json")):
+        w.sitting(name, path)
+    rc, out, calls = w.run()
+    ok(rc == 0 and not calls, "tests of the bench and their data: no build")
+    for name, path in (("a rule", "scripts/a_rule_of_tomorrow.py"), ("a rule's table", "methodology/a_table_of_tomorrow.tsv")):
+        w.sitting(name, path)
+        rc, out, calls = w.run()
+        ok(rc == 0 and calls == ["send", "run", "fetch"] and "1 bench commit since" in out,
+           f"{name} alone, with no new record, in a file that nothing here names ({path}): built")
+        ok(w.run()[2] == [], "and not again")
     write(os.path.join(w.page, "README.md"), "words\n")
     sh(w.page, "git", "pull", "-q", "--ff-only", "origin", "main")
     commit_paths(w.page, "README", "README.md")
