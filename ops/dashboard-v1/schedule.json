@@ -991,6 +991,27 @@
           "env": {"GATE_RETRY": "0"},
           "own_set": "matrices/dashboard-longinput-v1-android-s26-8k-qwen3-1.7b.cells",
           "expected_hours": 2.3
+        },
+        {
+          "tag": "x2a",
+          "cells": "matrices/dashboard-longctx-v2-android-s26-gemma-gpu.cells",
+          "env": {"ROUNDS": "3", "COOLDOWN": "300", "CACHES_FIRST": "60", "GATE_RETRY": "0"},
+          "own_set": "matrices/dashboard-longctx-v2-android-s26-gemma-gpu.cells",
+          "expected_hours": 3.9
+        },
+        {
+          "tag": "x2b",
+          "cells": "matrices/dashboard-longctx-v2-android-s26-qwen-cpu.cells",
+          "env": {"ROUNDS": "3", "CACHES_FIRST": "60", "GATE_RETRY": "0"},
+          "own_set": "matrices/dashboard-longctx-v2-android-s26-qwen-cpu.cells",
+          "expected_hours": 3.7
+        },
+        {
+          "tag": "x2c",
+          "cells": "matrices/dashboard-longctx-v2-android-s26-gemmae2b-cpu.cells",
+          "env": {"ROUNDS": "3", "COOLDOWN": "300", "CACHES_FIRST": "60", "GATE_RETRY": "0"},
+          "own_set": "matrices/dashboard-longctx-v2-android-s26-gemmae2b-cpu.cells",
+          "expected_hours": 2.9
         }
       ],
       "_monthly_doc": "Since 2026-12-23: long inputs (4K and 8K) of two same-bits models on LiteRT-LM and llama.cpp, GPU and CPU, once a month in hours the week leaves free, one file per sitting. No run of this job reads the key yet: python3 scripts/long_inputs.py prints what is due with its command. The model files are the tracked list's own. expected_hours are estimates (no run has used the files yet), with llama-bench's repetitions cut to the counted ones; with its five they are 1.8, 2.2, 2.1 and 2.9.",
