@@ -150,12 +150,13 @@ while [ "$#" -gt 2 ]; do
     esac
 done
 case "$2" in
+    *"/copy && cat > "* | *"/tree; }"*) kind= ;;      # the pieces of a copy, and the page put together from them: the copy stands in the log
     *host_build.sh*) kind=run ;;
     "tar -czf"*) kind=fetch ;;
     */records.part*) kind=records ;;
     *) kind=send ;;
 esac
-printf '%s\\n' "$kind" >> "$FAKE_HOST/ssh.log"
+[ -z "$kind" ] || printf '%s\\n' "$kind" >> "$FAKE_HOST/ssh.log"
 export HOME="$FAKE_HOST"
 exec /bin/sh -c "$2"
 '''
@@ -618,7 +619,7 @@ def build_guards(w, candidate):
 
     def move_after_records(job, command, *args, **kwargs):
         result = ssh(job, command, *args, **kwargs)
-        if command.endswith("/records"):
+        if "/records.part" in command:
             sh(w.records, "git", "update-ref", "HEAD", w.histories[1]["side"], records)
         return result
 
@@ -727,15 +728,15 @@ def retry_guard(w):
         with tarfile.open(Path(job.work, "records.tar.gz"), "w:gz"):
             pass
 
-    ssh = page_job.Job.ssh
+    send = page_job.Job.send
     sent = []
 
-    def capture_records(job, command, *args, **kwargs):
-        if "/records.part" in command:
-            with tarfile.open(fileobj=kwargs["stdin"]) as pack:
+    def capture_records(job, path, there, after):
+        if "/records.part" in after:
+            with tarfile.open(path) as pack:
                 sent.append({m.name: (m.mode & stat.S_IXUSR, pack.extractfile(m).read()) for m in pack if m.isfile()})
-            return 1, "", ""
-        return ssh(job, command, *args, **kwargs)
+            return 1, ""
+        return send(job, path, there, after)
 
     sh(w.records, "git", "update-ref", "HEAD", records["seed"], records["queued"])
     try:
@@ -754,7 +755,7 @@ def retry_guard(w):
         sh(w.bench_remote, "git", "update-ref", "refs/heads/main", bench["queued"], bench["settled"])
 
         w.change_state(publish={"commit": w.state()["good"]["commit"]})
-        with patch.object(page_job.Job, "publish", poison_after_publish), patch.object(page_job.Job, "ssh", capture_records):
+        with patch.object(page_job.Job, "publish", poison_after_publish), patch.object(page_job.Job, "send", capture_records):
             status, log, _ = w.run("--earlier", str(candidate))
         expected = records_contents(w.records, records_tree(w.records, records["seed"]))
         assert sent == [expected], ("records archive sent after an unchanged-tip retry", expected, sent, log)

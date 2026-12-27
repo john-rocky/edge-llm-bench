@@ -30,7 +30,7 @@ from warm_python import beside  # noqa: E402
 SUMMARY = "results/summary/device-runs.csv"
 # The page host: a folder of this machine (FAKE_HOST, its HOME); FAKE_SSH breaks one thing.
 STUB_SSH = '''#!/usr/bin/env python3
-import hashlib, os, subprocess, sys, time
+import hashlib, os, re, subprocess, sys, time
 a = sys.argv[1:]
 while a[0].startswith("-"):
     a = a[2:] if a[0] == "-o" else a[1:]
@@ -39,17 +39,21 @@ home, case = os.environ["FAKE_HOST"], os.environ.get("FAKE_SSH", "")
 kind = "run" if "host_build.sh" in command else "fetch" if command.startswith("tar -czf") else "send"
 if "/records.part" in command:
     kind = "records"
-with open(os.path.join(home, "ssh.log"), "a") as fh:
-    fh.write(kind + "\\n")
+# the pieces of a copy, and the command that puts the page together, belong to the copy that stands in the log
+part = "cat > " in command or "/tree; }" in command
+if not part:
+    with open(os.path.join(home, "ssh.log"), "a") as fh:
+        fh.write(kind + "\\n")
 if case == "gone":
     print("ssh: connect to host 192.0.2.7 port 22: Operation timed out", file=sys.stderr)
     sys.exit(255)
 if case == "full" and kind == "send":
     sys.exit("tar: tree/dist/index.html: Cannot write: No space left on device")
 if kind == "records" and case == "cut-records":
-    data = sys.stdin.buffer.read()
-    subprocess.run(["/bin/sh", "-c", command], env=dict(os.environ, HOME=home), input=data[:len(data)//2])
-    sys.exit("tar: results/raw/one-other-folder: copy cut")
+    there = re.search(r"cat (\\S+)/copy/", command)[1].replace('"$HOME"', home)
+    os.truncate(os.path.join(there, "copy", "03"), 1)
+    done = subprocess.run(["/bin/sh", "-c", command], env=dict(os.environ, HOME=home), stderr=subprocess.DEVNULL)
+    sys.exit("tar: results/raw/one-other-folder: copy cut" if done.returncode else 0)
 if kind == "run" and case == "held-rows":
     print("host-build error: held_rows: 2 of the listed records are neither in the bench nor in a second folder. The first is one-other-folder")
     sys.exit(4)
@@ -855,7 +859,7 @@ def records_cases(tmp):
 
     def meanwhile(self, command, limit, **kw):
         result = real_ssh(self, command, limit, **kw)
-        if w.calls() == ["send"]:
+        if w.calls() == ["send"] and "tar -xzf" in command:        # the page is there, the records are not
             write(w.lock, "timing")
             pj.time.sleep = release
         return result
@@ -1123,8 +1127,12 @@ def held_cases(tmp):
         ok(pj.copy_limit(big.name) == 120 + 200, "a file of 6 MB has 320 s to reach the host")
     with patch.object(pj, "COPY_LIMIT_S", 0), patch.object(pj, "SLOW_LINE", 1):         # all the time comes from the size
         w.sitting("slow-line")
-        w.run()
-    ok("did not reach the page host" not in w.rows()[-1]["note"], f"the page goes out with the time of its size ({w.rows()[-1]['note']})")
+        pieces = []
+        with patch.object(pj.Job, "ssh", lambda job, command, limit, ssh=pj.Job.ssh, **kw: (
+                pieces.append(len(kw["input"])) if "input" in kw else None, ssh(job, command, max(limit, 60), **kw))[1]):
+            w.run()
+    ok("did not reach the page host" not in w.rows()[-1]["note"] and len(pieces) == pj.COPY_LINES and max(pieces) - min(pieces) < pj.COPY_LINES ** 2,
+       f"the page goes there in {len(pieces)} pieces, with the time of its size ({w.rows()[-1]['note']}, {pieces})")
 
     last = w.sitting("no-list")
     sh(w.page, "git", "pull", "-q", "--ff-only", "origin", "main")

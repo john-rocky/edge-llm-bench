@@ -37,6 +37,7 @@ waits for a new commit or an hour. When no build came about (the host away, busy
 Exit codes: 0 the page is up to date, went out as far as the switches say, or waits for its time; 1 held (the ledger says why); 2 usage.
 """
 import argparse
+import concurrent.futures
 import fcntl
 import getpass
 import hashlib
@@ -78,6 +79,7 @@ HOST_SCRIPT = "tools/host_build.sh"
 HOST_WAITS_S = 6300             # beside the build itself: an hour in line there, half an hour of waits for the load, and some more
 COPY_LIMIT_S = 120              # for one copy to or from the host; one that is sent has more by its size (copy_limit):
 SLOW_LINE = 30_000              # the time it takes at so many bytes a second. The phones' records go out over the same line
+COPY_LINES = 8                  # it goes in so many pieces at once: over a long way one connection stays slow, however free the line is
 RECORD_PATHS = ("--", ".", ":(top,exclude)README.md", ":(top,exclude)FOLDERS.txt")
 SSH = ("ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", "-o", "ServerAliveInterval=30",
        "-o", "ServerAliveCountMax=4", "-o", "ControlPath=none")
@@ -380,14 +382,33 @@ class Job:
 
     def ssh(self, command, limit, **kw):
         """-> (exit or None, stdout, stderr or why)."""
+        if "input" not in kw:
+            kw = {"stdin": subprocess.DEVNULL, **kw}
         try:
             p = subprocess.run([*SSH, self.host["name"], command], timeout=limit,
-                               **{"stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE, **kw})
+                               **{"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, **kw})
         except subprocess.TimeoutExpired as e:
             return None, (e.stdout or b"").decode("utf-8", "replace"), f"no answer in {limit} s"
         except OSError as e:
             return None, "", "ssh did not start" + self.details(str(e), 160)
         return p.returncode, (p.stdout or b"").decode("utf-8", "replace"), short(self.diagnostic(p.stderr.decode("utf-8", "replace")), 160)
+
+    def send(self, path, there, after):
+        """The archive at PATH goes into the folder THERE in COPY_LINES pieces, each over a connection of its own. Then the command AFTER reads
+        it whole from its input -> (exit or None, why). A piece that came short fails the archive's own checksum."""
+        with open(path, "rb") as fh:
+            data = fh.read()
+        limit, size = copy_limit(path), len(data) // COPY_LINES + 1
+
+        def piece(i):
+            return self.ssh(f"umask 077 && mkdir -p {there}/copy && cat > {there}/copy/{i:02}", limit, input=data[i * size:(i + 1) * size])
+
+        with concurrent.futures.ThreadPoolExecutor(COPY_LINES) as lines:
+            for rc, _, err in list(lines.map(piece, range(COPY_LINES))):
+                if rc != 0:
+                    return rc, err
+        rc, _, err = self.ssh(f"umask 077 && cat {there}/copy/* | {{ {after}; }}; s=$?; rm -rf {there}/copy; exit $s", limit)
+        return rc, err
 
     def pack_records(self, records):
         """Check the very archive that will be sent. git archive can silently omit files."""
@@ -406,14 +427,12 @@ class Job:
                 raise Held(f"page_records archive files: {len(missing)} missing, {extra} extra; check export-ignore")
 
     def send_records(self, there, earlier=None):
-        path = os.path.join(self.work, "records.tar.gz")
-        with open(path, "rb") as archive:
-            self.step("send records")
-            if earlier and not earlier.still_current(self):
-                raise Held("today's inputs moved before the earlier build")
-            part = f"{there}/records.part"
-            rc, _, _ = self.ssh(f"umask 077 && mkdir {part} && tar -xzf - -C {part} && mv {part} {there}/records",
-                                copy_limit(path), stdin=archive)
+        self.step("send records")
+        if earlier and not earlier.still_current(self):
+            raise Held("today's inputs moved before the earlier build")
+        part = f"{there}/records.part"
+        rc, _ = self.send(os.path.join(self.work, "records.tar.gz"), there,
+                          f"mkdir {part} && tar -xzf - -C {part} && mv {part} {there}/records")
         if rc != 0:
             raise Held("the records did not reach the page host; the next start tries again")
 
@@ -431,9 +450,9 @@ class Job:
         there = f"{base}/builds/{run}"
         archive = os.path.join(self.work, "tree.tar.gz")
         self.git(self.clone, "archive", "--format=tar.gz", "-o", archive, page, what="git archive of the page repo failed")
-        with open(archive, "rb") as fh:
-            rc, _, err = self.ssh(f"umask 077 && mkdir -p {base}/builds && mkdir {there} {there}/tree && "
-                                  f"tar -xzf - -C {there}/tree", copy_limit(archive), stdin=fh)
+        rc, _, err = self.ssh(f"umask 077 && mkdir -p {base}/builds && mkdir {there} {there}/tree", COPY_LIMIT_S)
+        if rc == 0:
+            rc, err = self.send(archive, there, f"tar -xzf - -C {there}/tree")
         if rc != 0:
             raise Held(f"the page did not reach the page host (exit {rc}" + (f": {err}" if err else "") + ")")
         if records:
