@@ -833,6 +833,8 @@ def _replaced(a):
 def version_key(engine):
     """Sortable form of a release name (v0.21.0, 0.33.0, b13368, b11469-snapdragon); None for any other build."""
     engine = RELEASE_TAGS.get(engine, engine or "")
+    if of_swift_lm := _mlx_swift_lm(engine):
+        return tuple(of_swift_lm)
     match = re.fullmatch(r"v?(\d+(?:\.\d+)+)", engine) or re.fullmatch(r"b(\d+)(?:-[a-z]+)?", engine)
     return tuple(int(x) for x in match.group(1).split(".")) if match else None
 
@@ -3599,10 +3601,18 @@ _VERSION_TAG = re.compile(r"^v?\d+(\.\d+)+$")
 _RELEASE_NAME = re.compile(r"v?(\d+(?:\.\d+)+)$|b(\d+)(?:-snapdragon|-win-(?:cpu|vulkan|cuda-[\d.]+)-x64)?$")
 
 
+def _mlx_swift_lm(version):
+    """The numbers of a release of mlx-swift-lm among those of mlx-swift, None for any other name. The MLX program that a tree pins is named after
+    its mlx-swift-lm, and one with a newer mlx-swift beside it after that package. 3.33.0 is built on mlx-swift 0.33.0, so it comes
+    after 0.33.0 and before 0.33.1."""
+    m = re.fullmatch(r"3\.(\d+)\.(\d+)", version or "")
+    return m and [0, int(m[1]), int(m[2]), 3]
+
+
 def _release_numbers(version):
     """The numbers of a release from its name (v0.21.0, b13368, b11469-snapdragon, b11721-win-cuda-13.4-x64), None for a label or a hash."""
     m = _RELEASE_NAME.match(version or "")
-    return [int(n) for n in (m[1] or m[2]).split(".")] if m else None
+    return _mlx_swift_lm(version) or [int(n) for n in (m[1] or m[2]).split(".")] if m else None
 
 
 def newer_release(one, other):
@@ -3623,7 +3633,8 @@ def _pin(platform, runtime):
 def newer_than_pin(r):
     """Is a run (a row of device-runs.csv) of a newer release than the one pinned for its engine on its platform? The pin is the one in
     this tree, not the one of the run's day: a pin that moves, or goes back, changes the answer for every run by itself."""
-    return newer_release(r.get("engine_version"), _pin(r.get("platform"), r.get("runtime")))
+    pin = _pin(r.get("platform"), r.get("runtime"))
+    return newer_release(r.get("engine_version"), RELEASE_TAGS.get(pin, pin))       # a pin that is a revision goes by its release
 
 
 # The prompt step of MLX's forced benchmark in the usual rows of the Mac and the iPhone since 23 December 2026, as the stamp names it.

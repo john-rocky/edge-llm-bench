@@ -57,6 +57,7 @@ OWN = {"modelIdentifier": "SM-S942Q", "systemName": "Android", "systemVersion": 
 # two files whose bits models/file-bits.json knows, 4 in every group, and one whose bits neither it nor its name tells
 FILES = {"litert-lm": ("litert-community/Qwen3-0.6B", "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", "int4"),
          "llama.cpp": ("ggml-org/Qwen3-0.6B-GGUF", "Qwen3-0.6B-Q4_0.gguf", "Q4_0"),
+         "mlx-swift": ("mlx-community/Qwen3-0.6B-4bit", "", "4bit"),
          "executorch": ("fixture/Qwen3-0.6B-ExecuTorch", "Qwen3-0.6B.pte", "int4"),
          "onnxruntime": ("onnx-community/Qwen3-0.6B-ONNX", "cpu-int4-kld-block-128", "int4 + int8 mixed")}
 
@@ -5761,6 +5762,25 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(folded, "")
         self.assertIn("llama.cpp b13642", text)
         self.assertIn("llama.cpp b13368", text)
+
+    def test_a_newer_mlx_swift_beside_the_pinned_mlx_swift_lm(self):
+        """The records name the pinned program after its revision of mlx-swift-lm (3.33.0, built on mlx-swift 0.33.0), and a newer one beside it after
+        mlx-swift (0.33.1): the newer one takes no place in the first table, and what changed is told from the pinned one to it."""
+        names = ["3.31.4", "0.33.0", "3.33.0", "0.33.1", "3.34.0", "0.34.1"]
+        self.assertEqual(sorted(reversed(names), key=judge.version_key), names)
+        self.assertEqual([judge.newer_release(b, a) for a, b in zip(names, names[1:])], [True] * 5)
+        pin = "5f33" * 10
+        mac = dict(phone={"modelIdentifier": "Mac16,9", "systemName": "macOS", "systemVersion": "27.0 (26A1)", "ddp": None}, platform="mac", device="m4max", device_name="Mac Studio",
+                   device_identifier="Mac16,9")
+        for day in ("2026-12-16", "2026-12-23"):
+            self.results.session(day, [("litert-lm-gpu", "v0.21.0", 60, 900), ("mlx-swift", pin, 30, 200), ("mlx-swift", "0.33.1", 20, 200)], run=day[-2:], runs=4, **mac)
+        with unittest.mock.patch.dict(judge.RELEASE_TAGS, {pin: "3.33.0"}), unittest.mock.patch.object(judge, "_pin", lambda platform, runtime: pin):
+            first, folded = self.standing(self.page())
+            text = re.sub(r"\s+", " ", self.digest("--subject", "mlx-swift")[0].replace("\u00a0", " "))
+        self.assertRegex(first, r"MLX Swift package 3\.33\.0 .* 29\.7 ")       # the newer one has 19.8
+        self.assertNotRegex(first + folded, r"0\.33\.1| 19\.8 ")
+        self.assertIn("0.33.1 is 33 % slower in decode than 3.33.0", text)
+        self.assertIn("MLX (Swift package) 3.33.0 on Mac Studio, 23 December 2026", text)
 
     def test_a_newer_release_stands_alone_where_the_pinned_one_has_no_number(self):
         ours = ("litert-lm-gpu", "v0.21.0", 60, 900)
