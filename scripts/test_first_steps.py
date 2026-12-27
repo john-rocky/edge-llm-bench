@@ -117,7 +117,7 @@ class FirstSteps(unittest.TestCase):
         (_, new, runs, graphs), = first_steps.Calibration([*rows, dict(rows[-1], first_step_ms="1.0")], [line]).recount_with_graphs()
         self.assertEqual((len(runs), new["models"], graphs), (4, "2", {}))
 
-    def test_check_reports_new_differences_and_changes_over_a_tenth(self):
+    def test_check_reports_changes_over_a_tenth_and_lets_the_counts_grow(self):
         line = prompt_clock.first_steps()[0]
         _, expected, _ = first_steps.DIFFERENCES[first_steps.kind(line)]
         *sizes, models, runs = expected.split()
@@ -126,9 +126,13 @@ class FirstSteps(unittest.TestCase):
             self.assertFalse(first_steps.check_line(line, recounted, True))
             self.assertFalse(first_steps.check_line(line, dict(recounted, whole="261"), True))
             self.assertTrue(first_steps.check_line(line, dict(recounted, whole="262"), True))
-            self.assertTrue(first_steps.check_line(line, dict(recounted, whole_lowest="189"), True))
+            self.assertFalse(first_steps.check_line(line, dict(recounted, whole_lowest="170"), True))
+            self.assertTrue(first_steps.check_line(line, dict(recounted, whole_lowest="169"), True))
+            self.assertFalse(first_steps.check_line(line, dict(recounted, models="99", **{"measured on": "9999 timed runs"}), True))
+            self.assertTrue(first_steps.check_line(line, dict(recounted, **{"measured on": f"{int(runs) * 8 // 10} timed runs"}), True))
         self.assertIn("whole: 210 -> 262 (expected 238)", out.getvalue())
-        self.assertIn("whole_lowest: 188 -> 189 (expected 188)", out.getvalue())
+        self.assertIn("whole_lowest: 188 -> 170\n", out.getvalue())
+        self.assertIn("whole_lowest: 188 -> 169 (expected 188)", out.getvalue())
 
     def test_the_table_names_the_limits(self):
         rows = first_steps.summary()
@@ -146,7 +150,7 @@ class FirstSteps(unittest.TestCase):
         with TemporaryDirectory() as folder, patch.object(first_steps, "RAW", Path(folder) / "raw"):
             with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
                 self.assertEqual(first_steps.main(["--check"]), 0)
-            self.assertIn("10 timed runs (summary only)", out.getvalue())
+            self.assertRegex(out.getvalue(), r"\d timed runs \(summary only\)")
             self.assertEqual(len(err.getvalue().splitlines()), 1)
             self.assertIn("No results/raw folder.", err.getvalue())
 

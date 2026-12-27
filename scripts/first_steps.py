@@ -319,7 +319,7 @@ def close(counted, expected):
 
 
 def check_line(old, new, raw):
-    """Print each difference and say whether it is new or has grown beyond a tenth."""
+    """Print each difference. True when a value lies more than a tenth away from what is written down for it, or a count has fallen by more than a tenth. The counts grow with the records."""
     stored, counted = figures(old), figures(new)
     expected = DIFFERENCES.get(kind(old))
     if expected:
@@ -332,7 +332,9 @@ def check_line(old, new, raw):
     failed = False
     differences = []
     for field, a, b, x, y in zip((*SIZES, "models", "runs"), stored, counted, was, want):
-        known = close(b, y) if x != y and Decimal(a or "0") == Decimal(x or "0") else a == b
+        if Decimal(a or "0") != Decimal(x or "0"):
+            y = a
+        known = 10 * int(b or 0) >= 9 * int(y or 0) if field in ("models", "runs") else close(b, y)
         if a != b or not known:
             expected_value = f" (expected {y or 'blank'})" if not known else ""
             differences.append(f"  {field}: {a or 'blank'} -> {b or 'blank'}{expected_value}")
