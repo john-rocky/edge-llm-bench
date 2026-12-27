@@ -471,6 +471,15 @@ class HostTest(Quiet):
         launched = len(self.launched)
         self.assertEqual((self.run_list()[0], len(self.launched)), (2, launched))   # a closed run stays as it is
 
+    def test_a_folder_for_temporary_files_that_names_a_job_is_not_told(self):
+        folder = self.temp / "logs"
+        folder.mkdir()
+        for temp, told in (("/home/user/jobs/job-7/tmp", "$TMPDIR"), (f"{Path.home()}/job-7/tmp", "$TMPDIR"), ("/tmp", "/tmp")):
+            (folder / "a.log").write_text(f"listening on unix://{temp}/x/server.sock, models in {Path.home()}/models\n")
+            with patch.object(week.tempfile, "gettempdir", return_value=temp):
+                week.scrub(folder)
+            self.assertEqual((folder / "a.log").read_text(), f"listening on unix://{told}/x/server.sock, models in ~/models\n")
+
     def test_the_same_run_again_does_what_is_missing(self):
         """The machine went down in the third launch: its log is there, its records are not."""
         self.wrong = {"llama.cpp_org_b": KeyboardInterrupt()}

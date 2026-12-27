@@ -291,10 +291,12 @@ def private_words():
 
 
 def scrub(folder):
-    """Take the host's names, its addresses and the account's folder out of every file."""
+    """Take the host's names, its addresses, the account's folder and a job's own TMPDIR out of every file."""
+    temp = tempfile.gettempdir()
     for path in sorted(p for p in folder.rglob("*") if p.is_file()):
         text = path.read_text(errors="replace")
-        clean = text.replace(str(Path.home()), "~")
+        clean = text if temp == "/tmp" else text.replace(temp, "$TMPDIR")
+        clean = clean.replace(str(Path.home()), "~")
         for word in private_words():
             clean = re.sub(r"(?<![\w.])" + re.escape(word) + r"(?!\w)", "HOST", clean)
         if clean != text:
