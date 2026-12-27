@@ -127,6 +127,7 @@ class OneAnswer(unittest.TestCase):
     @unittest.skipIf(left_out_records(board.ROOT), "this clone has no stored records")
     def test_the_newest_stored_runs(self):
         every = board.load("device-runs.csv")
+        board._first_steps()        # kept from here on: the ends of an estimated first token come from every run on record, as in the summary
         newest = set(sorted({row["campaign"] for row in every if row["campaign"]}, key=os.path.basename)[-SETS:])
         rows = [row for row in every if row["campaign"] in newest]
         with tempfile.TemporaryDirectory(prefix="same-answer-") as tmp:
