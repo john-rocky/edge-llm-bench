@@ -81,7 +81,8 @@ Your Mac starts at the top and leaves out what does not fit:
   a disk with room for the largest model is enough.
 - **Time.** The launches take at most 6 hours (`hours`), without downloads and waiting. The first week uses estimates for
   an M4 Max, every later week the time the launches took on your own Mac. So a slower Mac measures fewer models from its
-  second week on.
+  second week on. A model starts only when it fits into what is left of the night, because one that `end_by` cuts off is
+  measured again from its first row. A shorter one takes its place, and the next night begins with the long one.
 
 A model that is left out does not stop the ones below it. The results name each one with its reason, for example "too
 large for this Mac: 17.7 GB file, 24 GB memory". When a model had numbers the week before and has none now, the setting

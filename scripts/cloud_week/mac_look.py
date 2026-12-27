@@ -125,6 +125,9 @@ class PairSession(this_mac.Session):
                          "disturbed": why, "capture": [str(f.relative_to(self.folder)) for f in files]})
         self.discard.extend(why)
 
+    def too_long(self, item):
+        return ""       # the pairs of a look were chosen to fit, and a cut loses one pair, not a model
+
     def model(self, item, job, anchor, catalog):
         before = self.all_files()
         try:

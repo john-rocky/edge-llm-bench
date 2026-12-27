@@ -70,6 +70,7 @@ FETCHED = "fetched.json"      # in WORK: size and time of the model files that `
 TRIES = 3          # launches of one row that may be disturbed before it stays without a number
 REST = 30          # seconds between two launches; a row's cooldown= replaces it
 GATE_REST = 180    # ... before the one repeat of a launch whose own runs disagree (bench_matrix_mac.sh)
+MARGIN = 0.1       # a model starts when its minutes and this share more fit before end_by
 TORN = "the engine ended while it wrote a record"
 GATE_AGAIN = ("HOT", "SPREAD", "COLLAPSE")
 OVERHEAD = 5       # seconds the runner takes around a launch
@@ -812,6 +813,16 @@ class Session:
         which = "memory" if size > memory else f"free memory ({free / 1e9:.1f} GB)"
         return f"the file ({size / 1e9:.1f} GB) is larger than this Mac's {which}, partly read from disk"
 
+    def too_long(self, item):
+        """Why a model waits for another night, or "". One that the end of the hours cuts off is measured again from its first row, so
+        it starts only when it fits. The first of a night always starts: a model longer than a night would wait for ever."""
+        left = (self.until - self.mac.clock()) / 60
+        if not self.captures() or left <= 0:    # when the hours are over, the next wait ends the session and says so
+            return ""
+        tonight = [("", self.session)] if any(job["state"] == "complete" for job in self.session["jobs"]) else []
+        minutes = item.minutes() * (pace(tonight) if tonight else self.pace)
+        return "" if minutes * (1 + MARGIN) <= left else f"about {minutes:.0f} minutes, and {left:.0f} are left"
+
     def model(self, item, job, anchor, catalog):
         """Every row of one model, from links to its checked files."""
         anchor_files = [item.anchor] if anchor and not self.session["mac"]["anchor"] else []
@@ -1468,6 +1479,10 @@ def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder, chosen, d
                                                       for row in item.rows])
                 job["reason"] = "; ".join(dict.fromkeys(line["reason"] for line in job["launches"]))
                 ctx.log(f"{item.name} is left out: {job['reason']}.")
+                continue
+            if why := live.too_long(item):
+                job.update(state="left", reason=why)
+                ctx.log(f"{item.name} is left for the next time: {why}.")
                 continue
             job["state"] = "running"
             live.save()

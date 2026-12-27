@@ -422,6 +422,29 @@ class WeekTest(unittest.TestCase):
         self.assertEqual(len(list(folder.glob("*.jsonl"))), 1)      # the anchor
         self.assertEqual(len(list(folder.glob("*.jsonl.cut"))), 1)  # the one row that was measured
 
+    def test_a_model_that_does_not_fit_waits(self):
+        """What the end of the hours cuts off is thrown away. So a long model does not start in a night that is nearly over, and a shorter
+        one takes its place. The next night begins with the long one, even when it is longer than the hours."""
+        self.cells.write_text(CELLS + f"mac mlx-swift {ANCHOR} native-benchmark-1024x256 runs=4 context-tokens=2048\n")
+        with patch.dict(mac_list.SECONDS, {"LiquidAI/LFM3-1.7B": 3000}):
+            result, folder = self.go(end_by="01:30")
+            jobs = self.session(folder)["jobs"]
+            self.assertEqual([(j["name"], j["state"], len(j["launches"])) for j in jobs],
+                             [("Qwen3.5 0.8B", "complete", 3), ("LFM3-1.7B", "left", 0), ("Qwen3-0.6B", "complete", 1)])
+            self.assertRegex(jobs[1]["reason"], r"^about \d+ minutes, and \d\d are left$")
+            self.assertFalse(jobs[1].get("held"))
+            self.assertEqual((result["state"], list(folder.glob("*.cut*"))), ("partial", []))
+            self.mac = FakeMac("2026-12-24T01:00:10")
+            result, folder = self.go(end_by="01:30")
+        self.assertEqual(result["state"], "complete", self.log)
+        self.assertEqual([j["name"] for j in self.session(folder)["jobs"]], ["LFM3-1.7B"])
+
+    def test_the_pace_of_this_night_counts(self):
+        """By the estimate the second model fits, and the launches of this night take six times as long."""
+        self.during = [(None, None, lambda: self.mac.pass_time(280))] * 3
+        result, folder = self.go(end_by="01:20")
+        self.assertEqual([j["state"] for j in self.session(folder)["jobs"]], ["complete", "left"], self.log)
+
     def test_each_launch_rests_once(self):
         """Before LiteRT-LM's launch the runner writes the weight cache in a pass of its own, and rests after it. So only the look for
         quiet comes before that pass, and the row's rest does not come twice."""
