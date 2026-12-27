@@ -92,6 +92,34 @@ class WaysTest(unittest.TestCase):
         self.assertEqual(self.new(run(), beside, had=(run(), beside)), [])
         self.assertEqual(self.new(run(), dict(beside, model_id="org/b")), [])       # of two models: no pair
 
+    def test_two_files_are_grouped_by_the_page_model_and_the_exact_task(self):
+        a = run(model_id="unsloth/Qwen3-0.6B-GGUF", model_file="Qwen3-0.6B-Q4.gguf")
+        b = run(model_id="other/Qwen3-0.6B-GGUF", model_file="Qwen3-0.6B-Q8.gguf")
+        way = ("two files", "mac litert-lm", "chat")
+        self.assertEqual(forms.unlisted([a, b], known(a))[way], [a, b])
+        self.assertNotIn(way, forms.unlisted([a, b], known(a, b)))
+        self.assertFalse(forms.stops(way))
+        self.assertIn(way, forms.ways([a, dict(b, model_file="")]))
+        for change in ({"engine_version": "v0.22.0"}, {"device": "Mac17,1"},
+                       {"campaign": "results/raw/2026-11-03-b-mac"}, {"task": "short-chat-longer"}):
+            with self.subTest(change):
+                self.assertNotIn(way, forms.ways([a, dict(b, **change)]))
+
+    def test_one_address_is_new_once_for_several_models(self):
+        address = "mlboydaisuke/edge-llm-bench-files"
+        a = run(model_id=address, model_file="Qwen3-0.6B.gguf")
+        b = run(model_id=address, model_file="Gemma-4-E2B.gguf", runtime="llama.cpp")
+        way = ("one address", "", address)
+        self.assertEqual(forms.unlisted([a, b], known(a))[way], [a, b])
+        self.assertNotIn(way, forms.unlisted([a, b], known(a, b)))
+        later = dict(b, campaign="results/raw/2026-11-03-b-mac")
+        self.assertEqual(forms.unlisted([later], known(a))[way], [later])
+        learned, refused = forms.allow({"later": [later]}, known(a, b))
+        self.assertEqual(refused, [])
+        self.assertNotIn(way, forms.unlisted([later], learned))
+        self.assertEqual(known(a, later).ways[way], "2026-11-03")
+        self.assertFalse(forms.stops(way))
+
     def test_a_run_that_does_not_say_which_row_it_belongs_to(self):
         self.assertEqual(self.new(run(engine_version="")), [("empty", "mac litert-lm chat", "engine_version")])
         old = {"campaign": "results/raw/2026-09-01-a-mac", "engine_version": ""}
@@ -170,7 +198,7 @@ class ListTest(unittest.TestCase):
         rows = run(), run(campaign="results/raw/2026-12-01-b-mac", run_flags="began-hot")
         self.assertEqual([self.write(rows[0]), self.write(rows[0]), self.write(*rows), self.write(*rows), self.write(rows[0])], [1, 1, 2, 2, 2])       # it loses nothing
         got = forms.listed(self.top)
-        self.assertEqual(got, forms.Known(2, set(run()), forms.days(rows), forms.always(rows), {}))
+        self.assertEqual(got, forms.Known(2, set(run()), forms.days(rows), forms.always(rows), {}, forms.address_history(rows, {})[0]))
         self.assertEqual(got.ways["flag", "", "began-hot"], "2026-12-01")
         self.assertEqual(got.ways["kind", "mac litert-lm chat", ""], "2026-11-02")       # the first day of a way
 

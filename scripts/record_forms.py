@@ -9,7 +9,7 @@ may come, before it comes.
   --list FILE                                      another list than methodology/record-forms.tsv, for a program with a list of its own
   python3 scripts/record_forms.py --write          write a list that is not there yet, from the summary
 
-A new model, another file of a model and a release whose name is written like the ones before need no new line. A new way is
+A new model or a release named like the ones before needs no new line. A new way is
 
   kind         a platform and runtime with a kind of task that they never ran
   field        a column that no run on this platform ever filled
@@ -20,6 +20,8 @@ A new model, another file of a model and a release whose name is written like th
   flag         a mark on a run (scripts/run_flags.py) that no run had
   setting      a setting that no run named
   two at once  two releases of one runtime in one set of runs, on a platform where that never was
+  two files    two files of one model, on the same device, runtime, release and task in a set
+  one address  files of different models under one model_id
 
 A column that the table got after the list was written is no way of a run: who adds one runs --columns in the same commit.
 
@@ -67,8 +69,8 @@ OWN = {*KEY, "os_build", "model_file", "source_record", "engine_cache_from", "en
 HEAD = "# The ways in which a run may be written down. scripts/record_forms.py reads and writes this list; since = the day of the first set of runs written that way, or the day it was tried before."
 # a commit: after main- or main@ in any length, after -g from 4 signs on, after @ from 7 on, and wherever 7 or more signs of a hash with a digit and a letter among them end a word
 COMMIT = re.compile(r"(?<=\bmain[-@])[0-9a-f]{3,}|(?<=-g)[0-9a-f]{4,}\b|(?<=@)[0-9a-f]{7,}\b|(?<![0-9a-f])(?!b\d+(?![0-9a-f]))(?=[a-f]*\d)(?=\d*[a-f])[0-9a-f]{7,64}(?![0-9A-Za-z])")
-WAYS = ("kind", "field", "empty", "word", "version", "bits", "flag", "setting", "two at once")
-Known = collections.namedtuple("Known", "number columns ways always wanted rules", defaults=(None, None))
+WAYS = ("kind", "field", "empty", "word", "version", "bits", "flag", "setting", "two at once", "two files", "one address")
+Known = collections.namedtuple("Known", "number columns ways always wanted addresses rules", defaults=(None, None, None))
 
 
 def shape(text):
@@ -115,23 +117,65 @@ def ways_of(row):
     return list(dict.fromkeys(out))
 
 
-def ways(rows):
+@functools.lru_cache(maxsize=2048)
+def model_name(model_id, file):
+    from render_dashboard import page_model
+    return page_model({"model_id": model_id, "file": file})
+
+
+def ways(rows, previous=None):
     """{(way, where, what): the runs written that way}."""
     out, together = collections.defaultdict(list), collections.defaultdict(list)
+    files, addresses = collections.defaultdict(list), collections.defaultdict(list)
     for r in that_count(rows):
         for way in ways_of(r):
             out[way].append(r)
         if r.get("engine_version"):
             together[tuple(r[k] for k in ("campaign", "device", "platform", "runtime", "model_id", "model_file", "task", "context_tokens"))].append(r)
+        if address := r.get("model_id"):
+            file = r.get("model_file") or ""
+            model = model_name(address, file)
+            group = tuple(r[k] for k in ("campaign", "device", "platform", "runtime", "engine_version", "task"))
+            files[(*group, model)].append((file or address, r))
+            addresses[address].append((model, r))
     for (_, _, platform, runtime, *_), runs in together.items():
         if len({r["engine_version"] for r in runs}) > 1:
             out["two at once", platform, runtime] += [r for r in runs if "_beside" in os.path.basename(r["source"])] or runs
+    for (_, _, platform, runtime, _, _, _), runs in files.items():
+        if len({file for file, _ in runs}) > 1:
+            task = kind_of(runs[0][1]).split(" ", 2)[-1]
+            out["two files", f"{platform} {runtime}", task].extend(r for _, r in runs)
+    for address, runs in addresses.items():
+        models = {model for model, _ in runs}
+        if address in (previous or {}):
+            models.add(previous[address][0])
+        if len(models) > 1:
+            out["one address", "", address].extend(r for _, r in runs)
     return out
 
 
 def days(rows):
     """{way: the day of the first set of runs written that way}."""
-    return {way: min(map(day_of, runs)) for way, runs in ways(rows).items()}
+    found = {way: min(map(day_of, runs)) for way, runs in ways(rows).items() if way[0] != "one address"}
+    _, shared = address_history(rows, {})
+    return {**found, **shared}
+
+
+def address_history(rows, previous):
+    first = collections.defaultdict(dict, {address: {model: day} for address, (model, day) in previous.items()})
+    for row in that_count(rows):
+        if address := row.get("model_id"):
+            model = model_name(address, row.get("model_file") or "")
+            day = day_of(row)
+            first[address][model] = min(day, first[address].get(model, day))
+    addresses, shared = {}, {}
+    for address, models in first.items():
+        seen = sorted((day, model) for model, day in models.items())
+        day, model = seen[0]
+        addresses[address] = (model, day)
+        if len(seen) > 1:
+            shared["one address", "", address] = seen[1][0]
+    return addresses, shared
 
 
 def always(rows, columns=SHOWN):
@@ -193,10 +237,10 @@ def read(path, top=ROOT):
             lines = [ln.rstrip("\n").split("\t") for ln in fh if ln.strip() and not ln.startswith("#")]
         number, columns, _, *lines = lines
         for name, where, what, since in lines:
-            if name not in ("always", "wanted", *WAYS) or not (where or what) or name in ("always", "wanted", "kind") and len(where.split()) < 3:
+            if name not in ("always", "wanted", "address", *WAYS) or not (where or what) or name in ("always", "wanted", "kind") and len(where.split()) < 3:
                 raise ValueError
-        shown, wanted = {}, {}
-        for name, where, what, _ in lines:
+        shown, wanted, addresses = {}, {}, {}
+        for name, where, what, since in lines:
             if name == "always":
                 fields = set(what.split())
                 shown[where] = fields.intersection(SHOWN)
@@ -204,13 +248,17 @@ def read(path, top=ROOT):
                     wanted[where] = legacy
             elif name == "wanted":
                 wanted[where] = set(what.split())
+            elif name == "address":
+                if not where or not what:
+                    raise ValueError
+                addresses[where] = (what, since)
         ways = {tuple(x[:3]): x[3] for x in lines if x[0] in WAYS}
         number = int(number[1])
     except FileNotFoundError:
         return None
     except (OSError, ValueError, IndexError):
         raise damaged(path) from None
-    return Known(number, set(columns[1].split()), ways, shown, wanted, read_kinds(top))
+    return Known(number, set(columns[1].split()), ways, shown, wanted, addresses, read_kinds(top))
 
 
 def unlisted(rows, known):
@@ -224,7 +272,7 @@ def unlisted(rows, known):
         """Not of a column that the list does not know, and of the first runs on a platform the kinds say enough: each of their columns is a first there."""
         name, where, what = way
         return where in known.columns if name == "word" else what in known.columns and where in platforms if name == "field" else True
-    out = {way: runs for way, runs in ways(rows).items() if way not in known.ways and tells(way)}
+    out = {way: runs for way, runs in ways(rows, known.addresses).items() if way not in known.ways and tells(way)}
     for r in that_count(rows):
         kind = kind_of(r)
         columns = (*KEY, *known.always.get(kind, ())) if day_of(r) >= KEY_SINCE else known.always.get(kind, ())
@@ -255,7 +303,8 @@ def stops(way, known=None):
 # the reason in a few fixed words, without a name or a number: for a table that leaves the runs out
 REASON = {"kind": "the first runs of their kind", "field": "a value that no run on this platform had", "empty": "a value is missing that every such run had",
           "word": "a condition in words that no run had", "version": "a release named in another form", "bits": "bits described in another form",
-          "flag": "a mark that no run had", "setting": "a setting that no run had", "two at once": "two releases side by side for the first time here"}
+          "flag": "a mark that no run had", "setting": "a setting that no run had", "two at once": "two releases side by side for the first time here",
+          "two files": "two files of one model in the same set", "one address": "different models under one model ID"}
 
 
 def sentence(way, known=None):
@@ -270,13 +319,17 @@ def sentence(way, known=None):
             "bits": f"a file's bits described in another form: {what}",
             "flag": f"a mark that no run had: {what}",
             "setting": f"a setting that no run named: {what}",
-            "two at once": f"two releases of {what} side by side, for the first time on {where}"}[name]
+            "two at once": f"two releases of {what} side by side, for the first time on {where}",
+            "two files": f"{where} {what}: two files of one model ran on the same device and release in one set",
+            "one address": f"{what}: files under this model ID belong to different models"}[name]
 
 
 def joined(known, rows):
     """The list with the ways of these runs, tried today at the latest. A list never loses a way."""
     first_days, must, wanted, today = dict(known.ways), dict(known.always), dict(known.wanted or {}), str(datetime.date.today())
-    for way, day in days(rows).items():
+    addresses, shared = address_history(rows, known.addresses or {})
+    ordinary = {way: min(map(day_of, runs)) for way, runs in ways(rows).items() if way[0] != "one address"}
+    for way, day in {**ordinary, **shared}.items():
         first_days[way] = min(day, today, first_days.get(way, day))
     for kind, columns in always(rows).items():
         must[kind] = must.get(kind, columns) & columns
@@ -284,7 +337,7 @@ def joined(known, rows):
         for kind, columns in always(rows, KEY_OF_KIND).items():
             optional = {k for k in columns if kind_rule(known.rules, k, tuple(kind.split(" ", 2)))[0] == "wanted"}
             wanted[kind] = wanted.get(kind, set() if kind in known.always else optional) & optional
-    return Known(known.number, known.columns.union(*rows[:1]), first_days, must, {k: v for k, v in wanted.items() if v}, known.rules)
+    return Known(known.number, known.columns.union(*rows[:1]), first_days, must, {k: v for k, v in wanted.items() if v}, addresses, known.rules)
 
 
 def write(path, new):
@@ -292,6 +345,7 @@ def write(path, new):
     old = read(path)
     number = old.number + (old[1:-1] != new[1:-1]) if old else 1
     lines = sorted((*way, day) for way, day in new.ways.items()) + [("always", kind, " ".join(sorted(columns)), "") for kind, columns in sorted(new.always.items())]
+    lines += [("address", address, model, day) for address, (model, day) in sorted((new.addresses or {}).items())]
     lines += [("wanted", kind, " ".join(sorted(columns)), "") for kind, columns in sorted((new.wanted or {}).items()) if columns]
     with open(path + ".new", "w", encoding="utf-8") as fh:
         fh.write("\n".join([HEAD, f"number\t{number}", "columns\t" + " ".join(sorted(new.columns)), "way\twhere\twhat\tsince", *("\t".join(x) for x in lines)]) + "\n")

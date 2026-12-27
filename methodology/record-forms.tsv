@@ -1,5 +1,5 @@
 # The ways in which a run may be written down. scripts/record_forms.py reads and writes this list; since = the day of the first set of runs written that way, or the day it was tried before.
-number	5
+number	6
 columns	backend_registered battery_state bench_pass beside beside_cores beside_gpu_pct beside_host_cores beside_read campaign cold_run context_tokens counted_pass cpu_cap_drop_pct cpu_cap_start_drop_pct cpu_capped cpu_library cpu_mask cpu_max_freq cpu_threads decode_tps decode_tps_before decode_tps_counted decode_tps_mean decode_tps_wall device energy_j_per_tok engine_artifact engine_cache engine_cache_from engine_stamped engine_version first_ever first_step_in_reply_ms first_step_max_ms first_step_ms first_step_warm_ms gen_tokens gen_tokens_from gpu_mem_counter gpu_mem_not_resident_mb gpu_mem_peak_mb harness_stamp launch_index launch_pass made_again mem_external_median_mb mem_external_peak_mb mem_footprint_median_mb mem_footprint_peak_mb mem_overlap_at_total_peak_mb mem_peak_since_start_mb mem_resident_median_mb mem_resident_peak_mb mem_state mem_total_median_mb mem_total_peak_mb mem_way model_bytes model_disk_mb model_file model_id model_sha256 os_build os_version pass_state platform prefill_tps prefill_tps_counted prefill_tps_mean prompt_tokens prompt_tokens_from prompt_version quantization reply_least_tps reply_most_tps reply_tps run_flags run_settings runtime schema_version security_patch session_rejected source source_record start_to_first_word_ms task text_check thermal_final thermal_initial timestamp ttft_before_ms ttft_clock ttft_engine_ms ttft_how ttft_least_ms ttft_left_out ttft_most_ms ttft_ms
 way	where	what	since
 bits		9	2026-12-25
@@ -454,6 +454,7 @@ kind	windows llama.cpp-cuda chat		2026-11-06
 kind	windows llama.cpp-cuda counted tokens		2026-12-23
 kind	windows llama.cpp-gpu chat		2026-11-05
 kind	windows llama.cpp-gpu counted tokens		2026-12-23
+one address		mlboydaisuke/edge-llm-bench-files	2026-12-25
 setting		CPU weight cache	2026-12-24
 setting		app	2026-09-14
 setting		drafting	2026-12-24
@@ -474,6 +475,40 @@ two at once	mac	executorch-mlx	2026-12-20
 two at once	mac	executorch-xnnpack	2026-12-20
 two at once	mac	llama.cpp	2026-12-27
 two at once	mac	mlx-swift	2026-12-27
+two files	android litert-lm-cpu	chat	2026-09-11
+two files	android litert-lm-cpu	counted tokens	2026-10-22
+two files	android litert-lm-cpu	text	2026-12-21
+two files	android litert-lm-cpu-ynnpack	counted tokens	2026-10-22
+two files	android litert-lm-gpu	chat	2026-09-11
+two files	android litert-lm-gpu	counted tokens	2026-09-13
+two files	android litert-lm-gpu	text	2026-10-20
+two files	android llama.cpp	chat	2026-09-11
+two files	android llama.cpp	counted tokens	2026-12-24
+two files	android llama.cpp-gpu	counted tokens	2026-12-24
+two files	ios litert-lm	chat	2026-09-14
+two files	ios litert-lm	counted tokens	2026-12-26
+two files	ios litert-lm	text	2026-12-19
+two files	ios litert-lm-cpu	chat	2026-10-19
+two files	ios litert-lm-cpu	text	2026-10-19
+two files	ios llama.cpp	chat	2026-09-14
+two files	ios llama.cpp	counted tokens	2026-12-26
+two files	ios llama.cpp	text	2026-12-26
+two files	ios mlx-swift	chat	2026-09-14
+two files	ios mlx-swift	counted tokens	2026-12-26
+two files	ios mlx-swift	text	2026-12-24
+two files	linux llama.cpp	counted tokens	2026-12-27
+two files	mac litert-lm	chat	2026-09-10
+two files	mac litert-lm	counted tokens	2026-10-19
+two files	mac litert-lm	text	2026-09-10
+two files	mac litert-lm-cpu	chat	2026-10-19
+two files	mac litert-lm-cpu	text	2026-10-19
+two files	mac llama.cpp	chat	2026-09-11
+two files	mac llama.cpp	counted tokens	2026-12-24
+two files	mac llama.cpp	text	2026-09-11
+two files	mac mlx-swift	chat	2026-09-11
+two files	mac mlx-swift	counted tokens	2026-12-27
+two files	mac mlx-swift	text	2026-09-11
+two files	windows llama.cpp	counted tokens	2026-12-25
 version	core-ai	9.9.9	2026-12-24
 version	core-ai	9.9.9+static-inputs-patch	2026-08-26
 version	core-ai	9.9.9-9-gcommit	2026-10-19
@@ -688,3 +723,303 @@ always	windows llama.cpp-cuda chat	decode_tps gen_tokens mem_resident_peak_mb pr
 always	windows llama.cpp-cuda counted tokens	mem_resident_peak_mb	
 always	windows llama.cpp-gpu chat	decode_tps gen_tokens mem_resident_peak_mb prefill_tps prompt_tokens reply_tps	
 always	windows llama.cpp-gpu counted tokens	mem_resident_peak_mb	
+address	LiquidAI/LFM2-2.6B-Exp-GGUF	LFM2-2.6B-Exp	2026-12-01
+address	LiquidAI/LFM2-2.6B-Exp-GGUF/Q4_K_M	LFM2-2.6B-Exp	2026-12-04
+address	LiquidAI/LFM2-2.6B-GGUF	LFM2-2.6B	2026-12-01
+address	LiquidAI/LFM2-2.6B-GGUF/Q4_K_M	LFM2-2.6B	2026-12-04
+address	LiquidAI/LFM2-700M-GGUF	LFM2-700M	2026-12-01
+address	LiquidAI/LFM2-700M-GGUF/LFM2-700M-Q8_0	LFM2-700M	2026-12-26
+address	LiquidAI/LFM2-700M-GGUF/Q4_K_M	LFM2-700M	2026-12-04
+address	LiquidAI/LFM2.5-1.2B-JP-202606-GGUF/LFM2.5-1.2B-JP-202606-Q8_0	LFM2.5-1.2B-JP-202606	2026-12-27
+address	LiquidAI/LFM2.5-1.2B-JP-202606-MLX-8bit	LFM2.5-1.2B-JP-202606	2026-12-27
+address	LiquidAI/LFM2.5-230M-GGUF/LFM2.5-230M-Q8_0	LFM2.5-230M	2026-12-26
+address	LiquidAI/LFM2.5-230M-MLX-8bit	LFM2.5-230M	2026-12-26
+address	LiquidAI/LFM2.5-350M-GGUF	LFM 2.5 350M	2026-12-01
+address	LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0	LFM 2.5 350M	2026-12-25
+address	LiquidAI/LFM2.5-350M-GGUF/Q4_K_M	LFM 2.5 350M	2026-12-04
+address	LiquidAI/LFM2.5-350M-MLX-8bit	LFM 2.5 350M	2026-12-25
+address	LiquidAI/LFM3-1.7B-GGUF	LFM3 1.7B	2026-12-20
+address	LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0	LFM3 1.7B	2026-12-24
+address	LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-QAD-Q4_0	LFM3 1.7B	2026-12-24
+address	LiquidAI/LFM3-1.7B-GGUF/Q4_K_M	LFM3 1.7B	2026-12-19
+address	LiquidAI/LFM3-1.7B-MLX-4bit	LFM3 1.7B	2026-12-19
+address	LiquidAI/LFM3-1.7B-MLX-8bit	LFM3 1.7B	2026-12-24
+address	Qwen/Qwen3-0.6B	Qwen 3 0.6B	2026-10-08
+address	Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0	Qwen 3 0.6B	2026-12-20
+address	Qwen/Qwen3-0.6B-MLX-4bit	Qwen 3 0.6B	2026-12-24
+address	Qwen/Qwen3-0.6B-MLX-8bit	Qwen 3 0.6B	2026-12-20
+address	Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0	Qwen 3 1.7B	2026-12-20
+address	Qwen/Qwen3-1.7B-MLX-4bit	Qwen 3 1.7B	2026-12-25
+address	Qwen/Qwen3-1.7B-MLX-8bit	Qwen 3 1.7B	2026-12-20
+address	Qwen/Qwen3-4B-MLX-4bit	Qwen 3 4B	2026-12-25
+address	bartowski/DeepSeek-R1-Distill-Qwen-1.5B-GGUF	DeepSeek-R1-Distill-Qwen-1.5B	2026-08-25
+address	bartowski/LFM3-1.7B-GGUF	LFM3 1.7B	2026-12-24
+address	bartowski/LFM3-1.7B-GGUF/LFM3-1.7B-Q4_0	LFM3 1.7B	2026-12-26
+address	bartowski/Qwen_Qwen3.5-0.8B-GGUF	Qwen 3.5 0.8B	2026-12-20
+address	bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M	Qwen 3.5 0.8B	2026-12-04
+address	bartowski/ai9stars_G9v3-3B-GGUF	G9v3-3B	2026-12-02
+address	core-ai/gemma4-e2b-stock-ctx2048	Gemma 4 E2B	2026-10-08
+address	core-ai/gemma4-e4b-stock-ctx2048	Gemma 4 E4B	2026-10-08
+address	core-ai/lfm2.5-1.2b-gpu	lfm2.5-1.2b-gpu	2026-08-26
+address	core-ai/minicpm5-1b-gpu	MiniCPM5 1B	2026-08-26
+address	core-ai/qwen3-0.6b-4bit-gpu	Qwen 3 0.6B	2026-09-08
+address	core-ai/qwen3-0.6b-gpu	Qwen 3 0.6B	2026-08-26
+address	core-ai/qwen3-0.6b-macos-4bit	Qwen 3 0.6B	2026-12-24
+address	core-ai/qwen3-0.6b-macos-4bit-own-export-1.0.0	Qwen 3 0.6B	2026-12-24
+address	core-ai/qwen3-0.6b-stock-ctx2048	Qwen 3 0.6B	2026-10-08
+address	core-ai/qwen3-1.7b-gpu	Qwen 3 1.7B	2026-09-08
+address	core-ai/qwen3-1.7b-macos-4bit	Qwen 3 1.7B	2026-12-24
+address	core-ai/qwen3-1.7b-stock-ctx2048	Qwen 3 1.7B	2026-10-08
+address	core-ai/qwen3-4b-gpu	Qwen 3 4B	2026-09-08
+address	core-ai/qwen3-4b-macos-4bit-own-export-1.0.0	Qwen 3 4B	2026-12-24
+address	core-ai/qwen3-4b-stock-ctx2048	Qwen 3 4B	2026-10-08
+address	ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0	NVIDIA Nemotron 3 Nano 4B	2026-12-25
+address	ggml-org/Qwen3-0.6B-GGUF	Qwen 3 0.6B	2026-12-23
+address	ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0	Qwen 3 0.6B	2026-12-24
+address	ggml-org/Qwen3.5-0.8B-GGUF	Qwen 3.5 0.8B	2026-12-24
+address	ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0	Qwen 3.5 0.8B	2026-12-20
+address	ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0	Qwen3.5 4B	2026-12-25
+address	ggml-org/gemma-4-E2B-it-GGUF	Gemma 4 E2B	2026-12-24
+address	ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0	Gemma 4 E2B	2026-12-24
+address	ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0	Gemma 4 E4B	2026-12-25
+address	ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0	Granite 4.0 350M	2026-12-27
+address	ibm-granite/granite-4.0-micro-GGUF	granite-4.0-micro	2026-12-02
+address	litert-community/DeepSeek-R1-Distill-Qwen-1.5B	DeepSeek-R1-Distill-Qwen-1.5B	2026-08-18
+address	litert-community/G9v3-3B	G9v3-3B	2026-10-20
+address	litert-community/Hy-MT3-1.8B	Hy-MT3-1.8B	2026-12-19
+address	litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8	Hy-MT3-1.8B	2026-12-19
+address	litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200	Hy-MT3-1.8B	2026-12-19
+address	litert-community/InternVL3-1B	InternVL3-1B	2026-09-26
+address	litert-community/LFM2-2.6B	LFM2-2.6B	2026-10-20
+address	litert-community/LFM2-2.6B-Exp	LFM2-2.6B-Exp	2026-10-20
+address	litert-community/LFM2-2.6B-Exp/int4	LFM2-2.6B-Exp	2026-11-21
+address	litert-community/LFM2-2.6B-Exp/int4_gpu_composite_v0190	LFM2-2.6B-Exp	2026-11-20
+address	litert-community/LFM2-2.6B-Exp/int4_v0200	LFM2-2.6B-Exp	2026-12-01
+address	litert-community/LFM2-2.6B-Exp/int8	LFM2-2.6B-Exp	2026-11-21
+address	litert-community/LFM2-2.6B/int4	LFM2-2.6B	2026-11-21
+address	litert-community/LFM2-2.6B/int4_gpu_composite_v0190	LFM2-2.6B	2026-11-20
+address	litert-community/LFM2-2.6B/int4_v0200	LFM2-2.6B	2026-12-01
+address	litert-community/LFM2-2.6B/int8	LFM2-2.6B	2026-11-21
+address	litert-community/LFM2-700M	LFM2-700M	2026-10-20
+address	litert-community/LFM2-700M/LFM2-700M_int8_v0200	LFM2-700M	2026-12-26
+address	litert-community/LFM2-700M/int4	LFM2-700M	2026-11-21
+address	litert-community/LFM2-700M/int4_gpu_composite_v0190	LFM2-700M	2026-11-20
+address	litert-community/LFM2-700M/int4_v0200	LFM2-700M	2026-12-01
+address	litert-community/LFM2-700M/int8	LFM2-700M	2026-11-21
+address	litert-community/LFM2.5-1.2B-Instruct	LFM2.5-1.2B-Instruct	2026-08-25
+address	litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200	LFM2.5-1.2B-Instruct	2026-12-25
+address	litert-community/LFM2.5-1.2B-Instruct/int4_v0200	LFM2.5-1.2B-Instruct	2026-12-01
+address	litert-community/LFM2.5-1.2B-JP-202606/LFM2.5-1.2B-JP-202606_int8_ekv2048	LFM2.5-1.2B-JP-202606	2026-12-27
+address	litert-community/LFM2.5-230M	LFM2.5-230M	2026-10-19
+address	litert-community/LFM2.5-230M/LFM2.5-230M_int8_v0200	LFM2.5-230M	2026-12-26
+address	litert-community/LFM2.5-350M	LFM 2.5 350M	2026-10-19
+address	litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200	LFM 2.5 350M	2026-12-25
+address	litert-community/LFM2.5-350M/int4	LFM 2.5 350M	2026-11-21
+address	litert-community/LFM2.5-350M/int4_gpu_composite_v0190	LFM 2.5 350M	2026-11-20
+address	litert-community/LFM2.5-350M/int4_v0200	LFM 2.5 350M	2026-12-01
+address	litert-community/LFM2.5-350M/int8	LFM 2.5 350M	2026-11-21
+address	litert-community/LFM2.5-VL-1.6B	LFM2.5-VL-1.6B	2026-09-24
+address	litert-community/LFM2.5-VL-450M	LFM2.5-VL-450M	2026-09-24
+address	litert-community/LFM3-1.7B-LiteRT	LFM3 1.7B	2026-12-19
+address	litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048	LFM3 1.7B	2026-12-24
+address	litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048	LFM3 1.7B	2026-12-24
+address	litert-community/LFM3-1.7B-LiteRT/mixed_int4_ekv2048	LFM3 1.7B	2026-12-19
+address	litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048	LFM3 1.7B	2026-12-19
+address	litert-community/LFM3-Omni-2B-LiteRT	LFM3-Omni-2B	2026-12-19
+address	litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8	LFM3-Omni-2B	2026-12-19
+address	litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8_gpu	LFM3-Omni-2B	2026-12-19
+address	litert-community/LFM3-VL-2B-LiteRT	LFM3-VL-2B	2026-12-19
+address	litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4	LFM3-VL-2B	2026-12-19
+address	litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210	LFM3-VL-2B	2026-12-19
+address	litert-community/Llama-3.2-3B	Llama-3.2-3B	2026-10-20
+address	litert-community/MiniCPM-OCR-1.0	MiniCPM-OCR-1.0	2026-12-19
+address	litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8	MiniCPM-OCR-1.0	2026-12-19
+address	litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200	MiniCPM-OCR-1.0	2026-12-19
+address	litert-community/MiniCPM-V-4.7-1B	MiniCPM-V-4.7-1B	2026-12-19
+address	litert-community/MiniCPM-V-4.7-1B/MiniCPM-V-4.7-1B-VL_int8	MiniCPM-V-4.7-1B	2026-12-19
+address	litert-community/MiniCPM-V-4.7-1B/MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200	MiniCPM-V-4.7-1B	2026-12-19
+address	litert-community/MiniCPM5-1B	MiniCPM5 1B	2026-08-24
+address	litert-community/MiniCPM5-1B/MiniCPM5-1B_dynamic_wi8_afp32	MiniCPM5 1B	2026-12-21
+address	litert-community/MiniCPM5-2B	MiniCPM5 2B	2026-09-11
+address	litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200	MiniCPM5 2B	2026-12-24
+address	litert-community/MiniCPM5-2B/int4	MiniCPM5 2B	2026-09-11
+address	litert-community/MiniCPM5-2B/int4_v0200	MiniCPM5 2B	2026-12-21
+address	litert-community/MiniCPM5-2B/int8_v0200	MiniCPM5 2B	2026-12-21
+address	litert-community/MiniTranslator-2B	MiniTranslator-2B	2026-12-19
+address	litert-community/MiniTranslator-2B/MiniTranslator-2B_int8	MiniTranslator-2B	2026-12-19
+address	litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_v0200	MiniTranslator-2B	2026-12-19
+address	litert-community/Ministral-3-3B-Instruct-2512	Ministral 3 3B	2026-10-20
+address	litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B/NVIDIA-Nemotron-3.5-Bolt-E4B_int4	Nemotron 3.5 Bolt E4B	2026-12-25
+address	litert-community/Nanbeige4.2-3B	Nanbeige4.2-3B	2026-10-21
+address	litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8	NVIDIA Nemotron 3 Nano 4B	2026-12-25
+address	litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0200	Ornith-1.5-9B	2026-12-25
+address	litert-community/Qwen2-VL-2B	Qwen2-VL-2B	2026-09-26
+address	litert-community/Qwen2.5-1.5B-Instruct	Qwen 2.5 1.5B	2026-09-11
+address	litert-community/Qwen3-0.6B	Qwen 3 0.6B	2026-08-17
+address	litert-community/Qwen3-0.6B/dynamic_int8	Qwen 3 0.6B	2026-10-19
+address	litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32	Qwen 3 0.6B	2026-09-10
+address	litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_ctl_slinkytf	Qwen 3 0.6B	2026-10-22
+address	litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_gpucomposites_e2	Qwen 3 0.6B	2026-10-20
+address	litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_gpucomposites_e2_ctx16384	Qwen 3 0.6B	2026-10-23
+address	litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_gpucomposites_e2_ctx2048	Qwen 3 0.6B	2026-10-23
+address	litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_gpucomposites_e2_ctx32768	Qwen 3 0.6B	2026-10-23
+address	litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_gpucomposites_e2_ctx4096	Qwen 3 0.6B	2026-10-23
+address	litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_gpucomposites_e2_ctx8192	Qwen 3 0.6B	2026-10-23
+address	litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_r0805meta018	Qwen 3 0.6B	2026-10-19
+address	litert-community/Qwen3-1.7B	Qwen 3 1.7B	2026-09-05
+address	litert-community/Qwen3-1.7B/int8	Qwen 3 1.7B	2026-09-18
+address	litert-community/Qwen3-4B	Qwen 3 4B	2026-08-19
+address	litert-community/Qwen3-ASR-0.6B	Qwen3-ASR-0.6B	2026-09-19
+address	litert-community/Qwen3-TTS-12Hz-0.6B-Base	Qwen3-TTS-12Hz-0.6B-Base	2026-09-24
+address	litert-community/Qwen3.5-0.8B	Qwen 3.5 0.8B	2026-10-20
+address	litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32	Qwen 3.5 0.8B	2026-12-20
+address	litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_fast_prefill_gpu_composite_v0200	Qwen 3.5 0.8B	2026-12-25
+address	litert-community/Qwen3.5-0.8B/int8	Qwen 3.5 0.8B	2026-11-21
+address	litert-community/Qwen3.5-0.8B/int8_gpu_composite_v0190	Qwen 3.5 0.8B	2026-11-20
+address	litert-community/Qwen3.5-0.8B/mixed48_h1024	Qwen 3.5 0.8B	2026-11-21
+address	litert-community/Qwen3.5-2B	Qwen 3.5 2B	2026-10-20
+address	litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200	Qwen 3.5 2B	2026-12-26
+address	litert-community/Qwen3.5-4B	Qwen3.5 4B	2026-10-22
+address	litert-community/Qwen3.5-4B-3D-Coder	Qwen3.5-4B-3D-Coder	2026-12-22
+address	litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384	Qwen3.5-4B-3D-Coder	2026-12-19
+address	litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200	Qwen3.5-4B-3D-Coder	2026-12-19
+address	litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768	Qwen3.5-4B-3D-Coder	2026-12-19
+address	litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200	Qwen3.5-4B-3D-Coder	2026-12-19
+address	litert-community/Qwen3.5-4B/Qwen3.5-4B_int8_gpu_composite_v0200	Qwen3.5 4B	2026-12-25
+address	litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200	Qwen3.5 4B	2026-12-26
+address	litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200	Qwen3.5 4B	2026-12-26
+address	litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0200	Qwen 3.5 9B	2026-12-23
+address	litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4	Qwen 3.8 27B	2026-12-21
+address	litert-community/Qwen3.8-27B/wi4b32_32k	Qwen 3.8 27B	2026-11-21
+address	litert-community/SmolVLM2-500M	SmolVLM2-500M	2026-09-24
+address	litert-community/Xiaomi-OCR-0	Xiaomi-OCR-0	2026-12-19
+address	litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8	Xiaomi-OCR-0	2026-12-19
+address	litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1	Xiaomi-OCR-0	2026-12-19
+address	litert-community/gemma-3-270m-it	Gemma 3 270M	2026-09-10
+address	litert-community/gemma-4-12B-it-litert-lm	Gemma 4 12B	2026-10-22
+address	litert-community/gemma-4-26B-A4B-it-litert-lm	Gemma 4 26B-A4B (MoE)	2026-12-20
+address	litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu	Gemma 4 26B-A4B (MoE)	2026-12-25
+address	litert-community/gemma-4-E2B-it-litert-lm	Gemma 4 E2B	2026-08-17
+address	litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu	Gemma 4 E2B	2026-12-24
+address	litert-community/gemma-4-E4B-it-litert-lm	Gemma 4 E4B	2026-09-05
+address	litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu	Gemma 4 E4B	2026-12-24
+address	litert-community/granite-4.0-350m-litert-lm	Granite 4.0 350M	2026-10-19
+address	litert-community/granite-4.0-h-1b	granite-4.0-h-1b	2026-10-19
+address	litert-community/granite-4.0-h-350m	granite-4.0-h-350m	2026-09-11
+address	litert-community/granite-4.0-micro	granite-4.0-micro	2026-10-20
+address	litert-community/granite-4.2-3b	Granite 4.2 3B	2026-09-01
+address	litert-community/moonshine-tiny	moonshine-tiny	2026-09-19
+address	litert-community/parakeet-tdt-0.6b-v3	parakeet-tdt-0.6b-v3	2026-09-19
+address	litert-community/whisper-tiny	whisper-tiny	2026-09-19
+address	litert-local/Qwen3-0.6B-dynamic-wi4b32	Qwen 3 0.6B	2026-09-11
+address	litert-local/Qwen3-1.7B-int8	Qwen 3 1.7B	2026-09-13
+address	litert-local/Qwen3-1.7B-wi4b32-gpuflags-norope	Qwen 3 1.7B	2026-09-14
+address	litert-local/Qwen3-1.7B-wi8-gpuflags-norope	Qwen 3 1.7B	2026-09-14
+address	litert-local/Qwen3.5-0.8B-int8-composites-b1	Qwen 3.5 0.8B	2026-11-05
+address	litert-local/Qwen3.5-0.8B-int8-composites-b2	Qwen 3.5 0.8B	2026-11-05
+address	litert-local/Qwen3.5-0.8B-int8-composites-b6	Qwen 3.5 0.8B	2026-11-05
+address	litert-local/Qwen3.5-0.8B-int8-composites-b7	Qwen 3.5 0.8B	2026-11-05
+address	litert-local/Qwen3.5-0.8B-int8-composites-b8	Qwen 3.5 0.8B	2026-11-05
+address	litert-local/Qwen3.5-0.8B-int8-composites-e1	Qwen 3.5 0.8B	2026-11-05
+address	litert-local/Qwen3.5-0.8B-int8-composites-e2	Qwen 3.5 0.8B	2026-11-05
+address	litert-local/Qwen3.5-0.8B-int8-composites-e3	Qwen 3.5 0.8B	2026-11-05
+address	litert-local/Qwen3.5-0.8B-int8-composites-e4	Qwen 3.5 0.8B	2026-11-05
+address	litert-local/Qwen3.5-0.8B-int8-composites-f1	Qwen 3.5 0.8B	2026-11-05
+address	litert-local/Qwen3.5-0.8B-int8-composites-f2	Qwen 3.5 0.8B	2026-11-05
+address	litert-local/Qwen3.5-0.8B-int8-composites-f3	Qwen 3.5 0.8B	2026-11-05
+address	litert-local/Qwen3.5-0.8B-wi4b32-composites-c1	Qwen 3.5 0.8B	2026-11-05
+address	litert-local/Qwen3.5-0.8B-wi4b32-composites-c6	Qwen 3.5 0.8B	2026-11-05
+address	litert-local/qwen3-0.6b-wi4b32-gpuopt11	Qwen 3 0.6B	2026-09-10
+address	litert-local/qwen3-0.6b-wi4b32-gpuopt8	Qwen 3 0.6B	2026-09-10
+address	litert-local/qwen3-0.6b-wi4b32-gpuopt8-rope	Qwen 3 0.6B	2026-09-10
+address	litert-local/qwen3-0.6b-wi4b32-gpuopt9	Qwen 3 0.6B	2026-09-10
+address	litert-local/qwen3-0.6b-wi4b32-gpuopt9-rope	Qwen 3 0.6B	2026-09-10
+address	litert-local/qwen3-4b-wi4b32-gpuopt8	Qwen 3 4B	2026-09-10
+address	litert-local/qwen3-4b-wi4b32-gpuopt9	Qwen 3 4B	2026-09-10
+address	lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit	Nemotron 3.5 Bolt E4B	2026-12-25
+address	mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8	LFM2.5-1.2B-Instruct	2026-12-25
+address	mlboydaisuke/MiniCPM5-1B-MLX-w4h8	MiniCPM5 1B	2026-12-27
+address	mlboydaisuke/MiniCPM5-2B-MLX-w4e8	MiniCPM5 2B	2026-12-24
+address	mlboydaisuke/Qwen3-0.6B-LiteRT/Qwen3-0.6B_dynamic_wi8_afp32	Qwen 3 0.6B	2026-12-26
+address	mlboydaisuke/Qwen3.6-27B-LiteRT/Qwen3.6-27B_int8	Qwen3.6 27B	2026-12-22
+address	mlboydaisuke/Qwen3.8-27B-MLX-w4h8	Qwen 3.8 27B	2026-12-21
+address	mlboydaisuke/edge-llm-bench-files	Qwen 3 1.7B	2026-12-24
+address	mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf	LFM2.5-1.2B-Instruct	2026-12-25
+address	mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf	MiniCPM5 1B	2026-12-27
+address	mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf	MiniCPM5 2B	2026-12-24
+address	mlboydaisuke/edge-llm-bench-files/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf	Nemotron 3.5 Bolt E4B	2026-12-25
+address	mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B	Qwen 3 1.7B	2026-12-23
+address	mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf	Qwen 3 1.7B	2026-12-24
+address	mlboydaisuke/edge-llm-bench-files/Qwen3-4B	Qwen 3 4B	2026-12-23
+address	mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf	Qwen 3 4B	2026-12-24
+address	mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf	Qwen 3.8 27B	2026-12-21
+address	mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf	Qwen 3.8 27B	2026-12-25
+address	mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf	Gemma 4 26B-A4B (MoE)	2026-12-25
+address	mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite/gemma-4-E4B-it-ropecomposite	Gemma 4 E4B	2026-12-25
+address	mlx-community/DeepSeek-R1-Distill-Qwen-1.5B-4bit	DeepSeek-R1-Distill-Qwen-1.5B	2026-08-18
+address	mlx-community/LFM2-700M-8bit	LFM2-700M	2026-12-26
+address	mlx-community/LFM2.5-1.2B-Instruct-4bit	LFM2.5-1.2B-Instruct	2026-08-27
+address	mlx-community/MiniCPM5-1B-4bit	MiniCPM5 1B	2026-08-27
+address	mlx-community/MiniCPM5-1B-8bit	MiniCPM5 1B	2026-12-21
+address	mlx-community/MiniCPM5-2B-8bit	MiniCPM5 2B	2026-09-11
+address	mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit	NVIDIA Nemotron 3 Nano 4B	2026-12-25
+address	mlx-community/Qwen3-0.6B-4bit	Qwen 3 0.6B	2026-08-17
+address	mlx-community/Qwen3-1.7B-4bit	Qwen 3 1.7B	2026-09-05
+address	mlx-community/Qwen3-4B-4bit	Qwen 3 4B	2026-09-05
+address	mlx-community/Qwen3.5-0.8B-8bit	Qwen 3.5 0.8B	2026-12-20
+address	mlx-community/Qwen3.5-0.8B-MLX-4bit	Qwen 3.5 0.8B	2026-12-19
+address	mlx-community/Qwen3.5-0.8B-MLX-8bit	Qwen 3.5 0.8B	2026-12-24
+address	mlx-community/Qwen3.5-2B-MLX-4bit	Qwen 3.5 2B	2026-12-26
+address	mlx-community/Qwen3.5-4B-MLX-4bit	Qwen3.5 4B	2026-12-26
+address	mlx-community/Qwen3.5-4B-MLX-8bit	Qwen3.5 4B	2026-12-25
+address	mlx-community/Qwen3.5-9B-MLX-8bit	Qwen 3.5 9B	2026-12-23
+address	mlx-community/Qwen3.8-27B-4bit	Qwen 3.8 27B	2026-12-20
+address	mlx-community/gemma-4-12B-it-4bit	Gemma 4 12B	2026-12-23
+address	mlx-community/gemma-4-26b-a4b-it-4bit	Gemma 4 26B-A4B (MoE)	2026-12-20
+address	mlx-community/gemma-4-e2b-it-4bit	Gemma 4 E2B (PTQ 4bit)	2026-10-19
+address	mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit	Gemma 4 E2B (QAT OptiQ)	2026-09-05
+address	mlx-community/gemma-4-e4b-it-4bit	Gemma 4 E4B (PTQ 4bit)	2026-10-19
+address	mlx-community/gemma-4-e4b-it-8bit	Gemma 4 E4B	2026-12-25
+address	mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit	Gemma 4 E4B (QAT OptiQ)	2026-09-05
+address	mlx-community/granite-4.0-350m-8bit	Granite 4.0 350M	2026-12-27
+address	onnx-community/Qwen3-0.6B-ONNX	Qwen 3 0.6B	2026-10-07
+address	onnx-community/Qwen3-1.7B-ONNX	Qwen 3 1.7B	2026-10-08
+address	onnx-community/Qwen3-4B-ONNX	Qwen 3 4B	2026-10-08
+address	openbmb/MiniCPM5-1B-GGUF/MiniCPM5-1B-Q8_0	MiniCPM5 1B	2026-12-21
+address	openbmb/MiniCPM5-2B-GGUF	MiniCPM5 2B	2026-12-26
+address	openbmb/MiniCPM5-2B-GGUF/Q4_K_M	MiniCPM5 2B	2026-09-11
+address	openbmb/MiniCPM5-2B-GGUF/Q8_0	MiniCPM5 2B	2026-09-11
+address	openbmb/MiniCPM5-2B-MLX	MiniCPM5 2B	2026-09-11
+address	ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q8_0	Ornith-1.5-9B	2026-12-25
+address	ornith-ai/Ornith-1.5-9B-MLX-8bit	Ornith-1.5-9B	2026-12-25
+address	own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048	Qwen 3 0.6B	2026-10-08
+address	own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048	Qwen 3 0.6B	2026-10-08
+address	own-export/Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048	Qwen 3 1.7B	2026-10-08
+address	own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048	Qwen 3 1.7B	2026-10-08
+address	own-export/Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048	Qwen 3 4B	2026-10-08
+address	own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048	Qwen 3 4B	2026-10-08
+address	own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048	Gemma 4 E2B	2026-10-08
+address	unsloth/Qwen3-0.6B-GGUF	Qwen 3 0.6B	2026-08-25
+address	unsloth/Qwen3-0.6B-GGUF/Q4_K_M	Qwen 3 0.6B	2026-09-05
+address	unsloth/Qwen3-1.7B-GGUF	Qwen 3 1.7B	2026-09-05
+address	unsloth/Qwen3-1.7B-GGUF/Q4_K_M	Qwen 3 1.7B	2026-09-05
+address	unsloth/Qwen3-4B-GGUF	Qwen 3 4B	2026-09-05
+address	unsloth/Qwen3-4B-GGUF/Q4_K_M	Qwen 3 4B	2026-09-05
+address	unsloth/Qwen3.5-0.8B-GGUF	Qwen 3.5 0.8B	2026-12-01
+address	unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q4_K_M	Qwen 3.5 2B	2026-12-26
+address	unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_K_M	Qwen3.5 4B	2026-12-26
+address	unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0	Qwen 3.5 9B	2026-12-23
+address	unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M	Qwen 3.8 27B	2026-12-20
+address	unsloth/gemma-4-12b-it-GGUF/gemma-4-12b-it-Q4_0	Gemma 4 12B	2026-12-23
+address	unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M	Gemma 4 26B-A4B (MoE)	2026-12-20
+address	unsloth/gemma-4-26B-A4B-it-qat-GGUF/UD-Q4_K_XL	Gemma 4 26B-A4B (MoE)	2026-12-25
+address	unsloth/gemma-4-E2B-it-GGUF	Gemma 4 E2B	2026-09-05
+address	unsloth/gemma-4-E2B-it-GGUF/Q4_K_M	Gemma 4 E2B	2026-09-05
+address	unsloth/gemma-4-E2B-it-qat-GGUF	Gemma 4 E2B	2026-12-24
+address	unsloth/gemma-4-E2B-it-qat-GGUF/UD-Q4_K_XL	Gemma 4 E2B	2026-12-24
+address	unsloth/gemma-4-E2B-it-qat-mobile-GGUF/UD-Q2_K_XL	Gemma 4 E2B	2026-12-25
+address	unsloth/gemma-4-E4B-it-GGUF	Gemma 4 E4B	2026-09-05
+address	unsloth/gemma-4-E4B-it-GGUF/Q4_K_M	Gemma 4 E4B	2026-09-05
+address	unsloth/gemma-4-E4B-it-qat-GGUF	Gemma 4 E4B	2026-12-24
+address	unsloth/gemma-4-E4B-it-qat-GGUF/UD-Q4_K_XL	Gemma 4 E4B	2026-12-24
+address	unsloth/gemma-4-E4B-it-qat-mobile-GGUF/UD-Q2_K_XL	Gemma 4 E4B	2026-12-25
