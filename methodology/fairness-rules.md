@@ -1062,8 +1062,8 @@ Not yet:
   v0.16.0 to v0.19.0. Two older short chats on the iPhone 17 Pro wrote 492 and 652.
 - Some replies end early, for example Gemma 4 on the 2K text, and Gemma 4 E4B with Core AI on the iPhone 18 Pro after 58 of 256
   tokens.
-- In LiteRT-LM's text rows on the Mac and the iPhones from before 2026-12-23 our app set the sampler (top-k 40 at temperature
-  0; §1).
+- In LiteRT-LM's text rows on the Mac and the iPhones without the stamp `+litert-file-sampler` or `+litert-top1`, our app set the
+  sampler (top-k 40 at temperature 0; §1).
 
 ### 16.6 Comparing a short chat
 
