@@ -1840,7 +1840,7 @@
    "weekly_ids": [
     "core-ai/qwen3-0.6b-4bit-gpu",
     "onnx-community/Qwen3-0.6B-ONNX",
-    "own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048",
+    "own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-g64-bf16-ctx2048",
     "own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"
    ],
    "unread": [],
@@ -5809,7 +5809,7 @@
    "weekly_ids": [
     "core-ai/qwen3-1.7b-gpu",
     "onnx-community/Qwen3-1.7B-ONNX",
-    "own-export/Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048",
+    "own-export/Qwen3-1.7B-ET1.5.1-mlx-4w-g64-bf16-ctx2048",
     "own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"
    ],
    "unread": [],
@@ -9818,7 +9818,7 @@
    "weekly_ids": [
     "core-ai/qwen3-4b-gpu",
     "onnx-community/Qwen3-4B-ONNX",
-    "own-export/Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048",
+    "own-export/Qwen3-4B-ET1.5.1-mlx-4w-g64-bf16-ctx2048",
     "own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"
    ],
    "unread": [],

@@ -1759,6 +1759,7 @@ EXECUTORCH_RECIPES = {
                   "cache; MLX delegate; own export with ExecuTorch's LFM2 recipe (lfm2_mlx_4w.yaml) "
                   "used on Qwen 3, ExecuTorch 1.5.1"),
         "backend": "mlx",
+        "config_yaml_path": "examples/models/lfm2/config/lfm2_mlx_4w.yaml",
         "yaml": {"qmode": "4w", "embedding_quantize": None, "group_size": "64",
                  "dtype_override": "bf16"},
     },
@@ -2173,21 +2174,25 @@ def executorch_published_recipe(named, pte_file, facts, tokenizer_file=None):
     config = f"export:\n  max_context_length: {context[1]}\n"
     yaml = facts.get("yaml", {})
     if yaml:
-        config += "backend:\n  xnnpack:\n    enabled: true\n"
+        backend = facts.get("backend", "xnnpack")
+        config += f"backend:\n  {backend}:\n    enabled: true\n"
         if yaml.get("dtype_override") is not None:
             config += f"model:\n  dtype_override: {yaml['dtype_override']}\n"
         config += "quantization:\n" + "".join(f"  {key}: {value}\n" for key, value in yaml.items()
                                                if key != "dtype_override" and value is not None)
     where = f"{named['repo']}@{named['revision']}"
-    return {"recipeVersion": 1, "ownExport": True, "executorch": facts["executorch"],
-            "note": "Recipe facts from the pinned public-file entry and its recipe alias.",
-            "config_yaml_path": "examples/models/qwen3/config/qwen3_xnnpack_q8da4w.yaml",
-            "resolved_config_yaml": config,
-            "exporter": {"tree_path": "extension/llm/export/export_llm"},
-            "checkpoint": {"hf_repo": named["made_from"]["repo"], "revision": named["made_from"]["revision"]},
-            "pte": pte_file, "pte_sha256": named["sha256"], "pte_bytes": named.get("bytes"),
-            "tokenizer": {**named["tokenizer"], "file": tokenizer_file or named["tokenizer"]["file"]},
-            "published": f"{where}/{named['file']}"}
+    recipe = {"recipeVersion": 1, "ownExport": True, "executorch": facts["executorch"],
+              "note": "Recipe facts from the pinned public-file entry and its recipe alias.",
+              "config_yaml_path": facts.get("config_yaml_path", "examples/models/qwen3/config/qwen3_xnnpack_q8da4w.yaml"),
+              "resolved_config_yaml": config,
+              "exporter": {"tree_path": "extension/llm/export/export_llm"},
+              "checkpoint": {"hf_repo": named["made_from"]["repo"], "revision": named["made_from"]["revision"]},
+              "pte": pte_file, "pte_sha256": named["sha256"], "pte_bytes": named.get("bytes"),
+              "tokenizer": {**named["tokenizer"], "file": tokenizer_file or named["tokenizer"]["file"]},
+              "published": f"{where}/{named['file']}"}
+    if "model_class" in named:
+        recipe["model_class"] = named["model_class"]
+    return recipe
 
 
 def executorch_listed(named, pte_file, task, alias):

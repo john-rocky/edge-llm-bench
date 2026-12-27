@@ -8602,6 +8602,18 @@
   }
  ],
  "sizes": {
+  "52113a3a591d0d6b80803eef467e3090f1edd0b59afbfab2acb772e7cbe1d02a": {
+   "file": "Qwen3-0.6B-ET1.5.1-mlx-4w-g64-bf16-ctx2048.pte",
+   "bytes": 628164608
+  },
+  "909f0e6d48ff2833be56f74ca9a84278954dd6fe54bada454ea4920f5e8aeb33": {
+   "file": "Qwen3-1.7B-ET1.5.1-mlx-4w-g64-bf16-ctx2048.pte",
+   "bytes": 1536819200
+  },
+  "3bbca9c11d9d79faa8d3136ffec63bcc41a4bba6a8ebd0f2a4a621698f83e412": {
+   "file": "Qwen3-4B-ET1.5.1-mlx-4w-g64-bf16-ctx2048.pte",
+   "bytes": 2915458688
+  },
   "4d1777e5954e46fd129d7374db11797499b43395ede79dba83325d3f7930bd03": {
    "file": "Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048.pte",
    "bytes": 473321344

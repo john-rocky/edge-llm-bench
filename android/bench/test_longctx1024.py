@@ -167,7 +167,8 @@ class CellsContract(unittest.TestCase):
         # Then llama.cpp's Q4_0 file on the Galaxy S26, for two models, and there LiteRT-LM's newer GPU file of LFM3 1.7B.
         # Then the files that llama.cpp runs on the iPhone in place of the older ones, for five models.
         # Then the files that LiteRT-LM and llama.cpp run on the Mac's GPU in place of the older ones, for three sizes of Gemma 4.
-        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 4) + 1 + 3 + 2 + 2 * 3 + 2 + 1 + 5 + 2 * 3)
+        # Then the files that ExecuTorch ran on the Mac's GPU before its present ones, for three sizes of Qwen3: excluded, for their last numbers.
+        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 4) + 1 + 3 + 2 + 2 * 3 + 2 + 1 + 5 + 2 * 3 + 3)
 
     def test_weekly_rows_are_the_1024_set(self):
         def alone(row):       # as a row that runs in no turns

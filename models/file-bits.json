@@ -5372,6 +5372,49 @@
   },
   "model_type": "muse_glimmer"
  },
+ "3bbca9c11d9d79faa8d3136ffec63bcc41a4bba6a8ebd0f2a4a621698f83e412": {
+  "read_from": "own-export/Qwen3-4B-ET1.5.1-mlx-4w-g64-bf16-ctx2048/Qwen3-4B-ET1.5.1-mlx-4w-g64-bf16-ctx2048.pte",
+  "format": "pte",
+  "bpw": 5.286,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3633315840,
+    "bpw": 4.25,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "affine uint32 4-bit group 64, BF16 scales": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 388956160,
+    "bpw": 16.0,
+    "width": "16",
+    "widths": {
+     "16": 1.0
+    },
+    "forms": {
+     "BF16": 1.0
+    }
+   },
+   "head": {
+    "weights": 388956160,
+    "bpw": 4.25,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "affine uint32 4-bit group 64, BF16 scales": 1.0
+    }
+   }
+  },
+  "backend": "MLXBackend",
+  "basis": "Derived from the export recipe and Qwen3 4B tensor counts."
+ },
  "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415": {
   "read_from": "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm",
   "format": "litertlm",
@@ -7487,7 +7530,7 @@
   }
  },
  "52113a3a591d0d6b80803eef467e3090f1edd0b59afbfab2acb772e7cbe1d02a": {
-  "read_from": "own-export/Qwen3-0.6B-ET1.5.1-mlx-maker-4w-g64-bf16-ctx2048/Qwen3-0.6B-ET1.5.1-mlx-maker-4w-g64-bf16-ctx2048.pte",
+  "read_from": "own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-g64-bf16-ctx2048/Qwen3-0.6B-ET1.5.1-mlx-4w-g64-bf16-ctx2048.pte",
   "format": "pte",
   "bpw": 6.682,
   "tied_head": false,
@@ -13491,7 +13534,7 @@
   }
  },
  "909f0e6d48ff2833be56f74ca9a84278954dd6fe54bada454ea4920f5e8aeb33": {
-  "read_from": "own-export/Qwen3-1.7B-ET1.5.1-mlx-maker-4w-g64-bf16-ctx2048/Qwen3-1.7B-ET1.5.1-mlx-maker-4w-g64-bf16-ctx2048.pte",
+  "read_from": "own-export/Qwen3-1.7B-ET1.5.1-mlx-4w-g64-bf16-ctx2048/Qwen3-1.7B-ET1.5.1-mlx-4w-g64-bf16-ctx2048.pte",
   "format": "pte",
   "bpw": 6.05,
   "tied_head": false,

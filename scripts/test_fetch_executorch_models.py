@@ -105,6 +105,19 @@ class FetchModels(unittest.TestCase):
         inputs = fetch.parsers.executorch_inputs(self.directory, f"{name}.pte", task, entry["recipe"], self.root)
         self.assertEqual((inputs["runner"], inputs["promptText"], inputs["contextTokens"]), ("llama_main", rendered, 2048))
 
+    def test_mlx_fetch_writes_a_recipe_for_the_mlx_delegate(self):
+        name = NAME.replace("xnnpack-8da4w-g32-emb4g32", "mlx-4w-g64-bf16")
+        entry = {**self.entry, "file": f"Tiny folder/{name}.pte", "recipe": "et1.5.1-mlx-4w-g64-bf16",
+                 "model_class": "qwen3_0_6b"}
+        (self.root / "models/executorch-files.json").write_text(json.dumps({name: entry}))
+        self.blobs[f"{self.hub}{name}.pte"] = PTE
+        self.assertEqual(self.fetch(name)[0], 0)
+        sidecar = json.loads((self.directory / f"{name}.recipe.json").read_text())
+        self.assertEqual(sidecar["config_yaml_path"], "examples/models/lfm2/config/lfm2_mlx_4w.yaml")
+        self.assertEqual(sidecar["model_class"], entry["model_class"])
+        self.assertEqual(fetch.parsers.executorch_recipe_problems(entry["recipe"], sidecar), [])
+        self.assertIn("mlx:\n    enabled: true", sidecar["resolved_config_yaml"])
+
     def test_wrong_sha_or_size_keeps_the_stage_empty(self):
         for url, data in self.blobs.copy().items():
             for bad in (b"!" * len(data), data[:-1]):

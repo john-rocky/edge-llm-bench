@@ -1416,6 +1416,8 @@ which the rotation leaves alone). A marker per build is the open fix.
 
 Mac parts `a` and `b` run local Qwen3 exports on XNNPACK and the MLX delegate.
 Each size, task and backend has one row, on the pinned release.
+The MLX rows run Qwen3 exports with the settings of ExecuTorch's LFM2 recipe: BF16, groups of 64 and the token table on the GPU.
+The [trial of 27 December](../results/trials/2026-12-27-executorch-lfm2-recipe-m4max-gpu/README.md) compares them with the files before on 0.6B and 1.7B.
 The Gemma 4 rows record why they cannot run. XNNPACK lacks a warm regime and
 the exporter has no MLX path. See [the ExecuTorch guide](executorch-arm-v1.md).
 The Android rows have been in the weekly set since 2026-12-20. They run in the parts for each model

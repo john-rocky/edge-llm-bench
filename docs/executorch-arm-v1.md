@@ -134,8 +134,8 @@ group 128 and `skip_incompatible_shapes` to `extension/llm/export/quantize.py`, 
 `Int8DynamicActivationIntxWeightConfig` with `hqq_scale_only`. The KV cache is allocated at
 export for 2048 tokens on every run (`max_context_length` = 2048; Gemma 4 `--max_seq_len 2048`).
 
-The recipes for the seven `.pte` files behind the stored Mac and Android numbers are in
-[scripts/executorch/recipes](../scripts/executorch/recipes); `<out>` and `<checkpoint>` in them stand for folders of your own. The iPhone
+The export records are in [scripts/executorch/recipes](../scripts/executorch/recipes).
+`<out>` and `<checkpoint>` stand for local folders. The iPhone
 ran the same three Qwen 3 files for the CPU and checked their sizes. To export a file:
 
 1. Make the export venv described above, and clone ExecuTorch at the tag `v1.5.1`.
@@ -148,9 +148,12 @@ ran the same three Qwen 3 files for the CPU and checked their sizes. To export a
    without `.pte`, and four folders of your own: `--et-dir` (the clone), `--venv`, `--out-dir` and `--link-dir` (gets links to
    the finished files).
 
-The script writes a recipe.json beside the new `.pte`; `export_command` run alone does not. The MLX files need a
-Mac: the wheel for Linux has no MLX delegate. A file made on another machine can have another sha256: Qwen3 0.6B for the CPU,
-made again on Linux, has the same number of bytes and another sha256.
+The export script writes a recipe.json beside the new `.pte`; `export_command` run alone does not. The pip package for Linux lacks
+some files of the MLX backend. Four lines make them:
+[HOW_MADE.md](https://huggingface.co/mlboydaisuke/edge-llm-bench-executorch/blob/main/Qwen3-0.6B/HOW_MADE.md) has them, in the section of the MLX file.
+A file made on another machine can have another sha256. The three MLX files with groups of 64 were each made on two Linux
+computers with the same sha256, in folders of the same names. In a folder of another name Qwen3 0.6B had the same weights
+and another sha256. Qwen3 0.6B for the CPU, made again on Linux, has the same number of bytes and another sha256.
 
 Staged exports read for this page:
 
@@ -160,6 +163,14 @@ Staged exports read for this page:
 | `own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048` | `f1db0147579216e39dad7c747ebc9331fb44b9165330805ee2bb12a1a213f384` | google/gemma-4-E2B-it `3e22461f65e89153144f8adb70e3b8c2cc9845a7` |
 | `own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048` | `4d1777e5954e46fd129d7374db11797499b43395ede79dba83325d3f7930bd03` | Qwen/Qwen3-0.6B `c1899de289a04d12100db370d81485cdf75e47ca` |
 | `own-export/Qwen3-0.6B-ET1.5.1-vulkan-8da4w-emb8-ctx2048` | `3b4bc033998c254ea797c0919e218509fec9a4bb989ff0d87d40263df0d1a0c2` | Qwen/Qwen3-0.6B `c1899de289a04d12100db370d81485cdf75e47ca` |
+
+The Mac GPU lists use these Qwen3 files. The stem is the model id after `own-export/`.
+
+| File | Bytes | SHA-256 |
+|---|---:|---|
+| `Qwen3-0.6B-ET1.5.1-mlx-4w-g64-bf16-ctx2048.pte` | 628,164,608 | `52113a3a591d0d6b80803eef467e3090f1edd0b59afbfab2acb772e7cbe1d02a` |
+| `Qwen3-1.7B-ET1.5.1-mlx-4w-g64-bf16-ctx2048.pte` | 1,536,819,200 | `909f0e6d48ff2833be56f74ca9a84278954dd6fe54bada454ea4920f5e8aeb33` |
+| `Qwen3-4B-ET1.5.1-mlx-4w-g64-bf16-ctx2048.pte` | 2,915,458,688 | `3bbca9c11d9d79faa8d3136ffec63bcc41a4bba6a8ebd0f2a4a621698f83e412` |
 
 ## Record fields and definitions
 
@@ -206,25 +217,17 @@ Clock: std::chrono::steady_clock; the report prints ms with one decimal under 1 
 
 ## GPU delegates on the Mac (2026-10-08)
 
-The same Qwen 3 yaml is lowered to another delegate by export_llm overrides:
-`scripts/executorch/export_qwen3.py --set KEY=VALUE` appends them after the yaml and the
-recipe.json keeps them (`config_overrides` verbatim, `export_args` typed; the cells' `recipe=`
-alias checks `export_args`, a key it maps to None must not be overridden). `export_llama_lib`
-takes its XNNPACK branch first, so every such export turns `backend.xnnpack.enabled` off.
-Identity is what the artifact and the binary carry, not a log line: the `.pte`'s delegate
-(`scripts/executorch/pte_inspect.py`: delegate id and call count, the operators left outside)
-and the backend ids compiled into the runner.
+The record identifies the artifact's delegate and the runner binary. `scripts/executorch/pte_inspect.py`
+shows the delegate id, call count and operators outside the delegate.
 
-- **MLX** (arm `executorch-mlx`, Apple GPU). Export: `--set backend.xnnpack.enabled=false --set
-  ++backend.mlx.enabled=true --set quantization.qmode=4w --set ++quantization.group_size=128`.
-  The yaml's 8da4w does not lower: the MLX partitioner has no handler for its dynamic
-  activation quantization (`torchao.choose_qparams_affine` / `quantize_affine` /
-  `dequantize_affine`, 197 each on Qwen3 0.6B) and `to_executorch` stops at `Missing out
-  variants: {'torchao::quantize_affine', 'torchao::choose_qparams_affine',
-  'torchao::dequantize_affine'}`. So the MLX recipe is weight-only int4 (`4w` = torchao
-  `IntxWeightOnlyConfig`, symmetric, `hqq_scale_only`, every Linear); group 128 is set because
-  `4w` defaults to 256. The `.pte`'s `forward` is one `MLXBackend` call; the yaml's embedding
-  quantization (`embedding_byte`) stays outside it on the CPU kernels. Runner:
+- **MLX** (`executorch-mlx`, Apple GPU). The Qwen3 lists use the LFM2 MLX YAML with
+  Qwen3's model class, parameters, checkpoint and token IDs. It uses 4-bit weights in groups
+  of 64. The BF16 token table, compute and KV cache are in the MLX delegate.
+  With ExecuTorch 1.6.0 the 1K text took 12% less time on 0.6B and 11% less on 1.7B than with the older export, and
+  the short chat was level ([trial](../results/trials/2026-12-27-executorch-lfm2-recipe-m4max-gpu/README.md)). 4B was not in it.
+  The older Qwen3 MLX export used the XNNPACK YAML with MLX overrides, FP32 compute,
+  4-bit weights in groups of 128 and an INT8 token table outside the delegate.
+  The runner build uses
   `scripts/executorch/build_llama_main_mac_mlx.sh` (`cmake --preset mlx-release` into
   `cmake-out-mlx`, then `examples/models/llama` with the `llama-mlx` preset's cache; the MLX
   submodule at the tag's pin 1f8e74e3 = MLX v0.32.2, built by the delegate with
@@ -254,7 +257,7 @@ and the backend ids compiled into the runner.
 Run the fetch script from the repository root. Pass the cells list you want to use.
 
 ```bash
-python3 scripts/executorch/fetch_models.py --cells matrices/ddp-weekly-v1.cells
+python3 scripts/executorch/fetch_models.py --cells matrices/dashboard-executorch-v1-mac.cells
 ```
 
 You can also pass a `.pte` filename or its name without the extension. With no names or
