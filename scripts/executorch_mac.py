@@ -19,7 +19,7 @@ has no such option and then takes --runs 1. A cell of one run is always the make
 checked by parsers.executorch_inputs. Memory = os.wait4's ru_maxrss of the runner process
 (bytes on macOS) / 2^20 = MiB, model load included: one value for all runs of a launch.
 
-The thread count is the library's own (its count of performance cores) unless --cpu-threads or ET_CPU_THREADS names one.
+The thread count is the library's own (16 on the Mac Studio (M4 Max)) unless --cpu-threads or ET_CPU_THREADS names one.
 
 Exit: 0 = every run ok, 1 = a run failed (its record stays), 75 = the cell's inputs are not
 staged (nothing ran), 2 = usage.
