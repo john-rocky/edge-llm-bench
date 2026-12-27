@@ -472,10 +472,15 @@ class ThisRepository(unittest.TestCase):
                 self.assertIn(f"\n  {label} ", text)
 
     def test_the_line_of_each_command_is_a_valid_list(self):
-        lists = where.Lists(str(ROOT))
-        for row in [r for r in where.load(str(ROOT), lists) if r.lists and not where.left_out(r.lists[0][0], r.lists[0][3])][::10]:
-            taken = re.match(r"sed -n (\d+)p (\S+) > ", where.now_line(row, lists))
-            text = (ROOT / taken.group(2)).read_text(encoding="utf-8").splitlines()[int(taken.group(1)) - 1]
+        lists, texts = where.Lists(str(ROOT)), {}
+        for row in [r for r in where.load(str(ROOT), lists) if r.lists and not where.left_out(r.lists[0][0], r.lists[0][3])]:
+            line = where.now_line(row, lists)
+            taken = re.match(r"sed -n (?:(\d+)p|'(\d+)s/\[\[:space:\]\]turns=\[\^\[:space:\]\]\*//p') (\S+) > ", line)       # a line that takes turns loses the word
+            self.assertTrue(taken, line)
+            number, path = int(taken[1] or taken[2]), taken[3]
+            if path not in texts:
+                texts[path] = (ROOT / path).read_text(encoding="utf-8").splitlines()
+            text = texts[path][number - 1]
             platform, runtime, model_id, task, opts = validate_cells.parse_line(text.split("#")[0])
             self.assertEqual((platform, where.arm_of(platform, runtime, opts), model_id, task), (row.platform, row.arm, row.model_id, row.task))
 
