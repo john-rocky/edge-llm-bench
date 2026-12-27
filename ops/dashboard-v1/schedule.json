@@ -994,10 +994,17 @@
         },
         {
           "tag": "x2a",
-          "cells": "matrices/dashboard-longctx-v2-android-s26-gemma-gpu.cells",
+          "cells": "matrices/dashboard-longctx-v2-android-s26-gemmae2b-gpu.cells",
           "env": {"ROUNDS": "3", "COOLDOWN": "300", "CACHES_FIRST": "60", "GATE_RETRY": "0"},
-          "own_set": "matrices/dashboard-longctx-v2-android-s26-gemma-gpu.cells",
-          "expected_hours": 3.9
+          "own_set": "matrices/dashboard-longctx-v2-android-s26-gemmae2b-gpu.cells",
+          "expected_hours": 2.9
+        },
+        {
+          "tag": "x2d",
+          "cells": "matrices/dashboard-longctx-v2-android-s26-gemmae4b-gpu.cells",
+          "env": {"ROUNDS": "3", "COOLDOWN": "300", "CACHES_FIRST": "60", "GATE_RETRY": "0"},
+          "own_set": "matrices/dashboard-longctx-v2-android-s26-gemmae4b-gpu.cells",
+          "expected_hours": 2.9
         },
         {
           "tag": "x2b",
