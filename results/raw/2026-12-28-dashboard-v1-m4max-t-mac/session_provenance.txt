@@ -1,0 +1,7 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-28 02:09:26
+cells: matrices/dashboard-text-v1-mac-t.cells
+turns: qwen3.5-0.8b-1k rows=3 launches-per-row=2 gate=off
+turns: lfm3-1.7b-1k rows=4 launches-per-row=2 gate=off
