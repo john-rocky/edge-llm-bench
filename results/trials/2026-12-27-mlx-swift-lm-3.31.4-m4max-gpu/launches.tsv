@@ -1,0 +1,321 @@
+model	task	launch	counted	release	pass	prompt_tokens	prompt_tps	reply_tokens	reply_tps	first_token_ms	started
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	1	no	3.33.0	1	1024	1134.7	256	380.0	902	2026-12-27T05:07:44
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	1	no	3.33.0	2	1024	11805.9	256	384.7	87	2026-12-27T05:07:45
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	1	no	3.33.0	3	1024	11811.3	256	381.2	87	2026-12-27T05:07:46
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	1	no	3.33.0	4	1024	11752.7	256	384.1	87	2026-12-27T05:07:47
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	2	no	3.31.4	1	1024	1589.5	256	462.1	644	2026-12-27T05:08:11
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	2	no	3.31.4	2	1024	9866.7	256	468.8	104	2026-12-27T05:08:12
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	2	no	3.31.4	3	1024	9839.2	256	458.3	104	2026-12-27T05:08:12
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	2	no	3.31.4	4	1024	9868.4	256	467.2	104	2026-12-27T05:08:13
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	3	yes	3.33.0	1	1024	5412.2	256	382.9	189	2026-12-27T05:08:34
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	3	yes	3.33.0	2	1024	11781.3	256	382.2	87	2026-12-27T05:08:35
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	3	yes	3.33.0	3	1024	11807.3	256	385.4	87	2026-12-27T05:08:36
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	3	yes	3.33.0	4	1024	11605.2	256	383.0	88	2026-12-27T05:08:36
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	4	yes	3.31.4	1	1024	5501.3	256	468.2	186	2026-12-27T05:08:58
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	4	yes	3.31.4	2	1024	9851.6	256	469.2	104	2026-12-27T05:08:58
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	4	yes	3.31.4	3	1024	9853.5	256	469.1	104	2026-12-27T05:08:59
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	4	yes	3.31.4	4	1024	9818.1	256	459.5	104	2026-12-27T05:09:00
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	5	yes	3.31.4	1	1024	5457.7	256	469.2	188	2026-12-27T05:09:21
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	5	yes	3.31.4	2	1024	9864.3	256	467.0	104	2026-12-27T05:09:21
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	5	yes	3.31.4	3	1024	9882.6	256	461.4	104	2026-12-27T05:09:22
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	5	yes	3.31.4	4	1024	9826.1	256	467.6	104	2026-12-27T05:09:23
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	6	yes	3.33.0	1	1024	5139.7	256	384.6	199	2026-12-27T05:09:44
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	6	yes	3.33.0	2	1024	11845.7	256	379.1	86	2026-12-27T05:09:45
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	6	yes	3.33.0	3	1024	11777.1	256	382.8	87	2026-12-27T05:09:46
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	6	yes	3.33.0	4	1024	11699.1	256	383.0	88	2026-12-27T05:09:46
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	7	yes	3.33.0	1	1024	5170.5	256	382.9	198	2026-12-27T05:10:08
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	7	yes	3.33.0	2	1024	11785.4	256	382.5	87	2026-12-27T05:10:08
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	7	yes	3.33.0	3	1024	11750.9	256	383.5	87	2026-12-27T05:10:09
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	7	yes	3.33.0	4	1024	11708.7	256	384.6	87	2026-12-27T05:10:10
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	8	yes	3.31.4	1	1024	4427.5	256	465.3	231	2026-12-27T05:10:31
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	8	yes	3.31.4	2	1024	9890.1	256	473.1	104	2026-12-27T05:10:32
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	8	yes	3.31.4	3	1024	9889.8	256	472.1	104	2026-12-27T05:10:32
+mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	8	yes	3.31.4	4	1024	9883.4	256	472.2	104	2026-12-27T05:10:33
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	9	yes	3.33.0	1	1355	5823.9	256	366.3	236	2026-12-27T05:10:55
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	9	yes	3.33.0	2	1355	10137.9	256	365.2	137	2026-12-27T05:10:56
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	9	yes	3.33.0	3	1355	10194.9	256	366.2	135	2026-12-27T05:10:57
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	9	yes	3.33.0	4	1355	10196.0	256	359.3	135	2026-12-27T05:10:58
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	10	yes	3.31.4	1	1355	5186.7	256	441.7	265	2026-12-27T05:11:19
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	10	yes	3.31.4	2	1355	9754.7	256	441.6	141	2026-12-27T05:11:20
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	10	yes	3.31.4	3	1355	10085.7	256	447.0	137	2026-12-27T05:11:21
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	10	yes	3.31.4	4	1355	9949.7	256	446.1	139	2026-12-27T05:11:22
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	11	yes	3.31.4	1	1355	6170.9	256	454.3	223	2026-12-27T05:11:43
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	11	yes	3.31.4	2	1355	9927.9	256	432.0	139	2026-12-27T05:11:44
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	11	yes	3.31.4	3	1355	9937.0	256	444.5	139	2026-12-27T05:11:45
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	11	yes	3.31.4	4	1355	9985.7	256	446.7	138	2026-12-27T05:11:46
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	12	yes	3.33.0	1	1355	5231.6	256	365.7	263	2026-12-27T05:12:08
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	12	yes	3.33.0	2	1355	10237.0	256	365.3	134	2026-12-27T05:12:09
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	12	yes	3.33.0	3	1355	10311.2	256	367.3	134	2026-12-27T05:12:10
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	12	yes	3.33.0	4	1355	10152.5	256	365.1	136	2026-12-27T05:12:11
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	13	yes	3.33.0	1	1355	5405.3	256	366.2	254	2026-12-27T05:12:33
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	13	yes	3.33.0	2	1355	10041.3	256	366.2	138	2026-12-27T05:12:34
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	13	yes	3.33.0	3	1355	10292.1	256	365.6	134	2026-12-27T05:12:35
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	13	yes	3.33.0	4	1355	10291.8	256	366.0	134	2026-12-27T05:12:36
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	14	yes	3.31.4	1	1355	5162.3	256	452.2	266	2026-12-27T05:12:57
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	14	yes	3.31.4	2	1355	10126.2	256	440.7	136	2026-12-27T05:12:58
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	14	yes	3.31.4	3	1355	9942.2	256	438.5	138	2026-12-27T05:12:59
+mlx-community/Qwen3-0.6B-4bit	long-context-1024-gen256	14	yes	3.31.4	4	1355	9921.9	256	436.7	139	2026-12-27T05:13:00
+mlx-community/Qwen3-0.6B-4bit	short-chat	15	yes	3.33.0	1	19	66.4	128	516.6	288	2026-12-27T05:13:21
+mlx-community/Qwen3-0.6B-4bit	short-chat	15	yes	3.33.0	2	19	1297.4	128	511.9	15	2026-12-27T05:13:22
+mlx-community/Qwen3-0.6B-4bit	short-chat	15	yes	3.33.0	3	19	1433.0	128	516.8	14	2026-12-27T05:13:22
+mlx-community/Qwen3-0.6B-4bit	short-chat	15	yes	3.33.0	4	19	1285.4	128	518.1	15	2026-12-27T05:13:23
+mlx-community/Qwen3-0.6B-4bit	short-chat	16	yes	3.31.4	1	19	147.2	128	565.9	131	2026-12-27T05:13:44
+mlx-community/Qwen3-0.6B-4bit	short-chat	16	yes	3.31.4	2	19	1390.0	128	568.3	14	2026-12-27T05:13:44
+mlx-community/Qwen3-0.6B-4bit	short-chat	16	yes	3.31.4	3	19	1139.7	128	565.3	17	2026-12-27T05:13:45
+mlx-community/Qwen3-0.6B-4bit	short-chat	16	yes	3.31.4	4	19	1334.1	128	569.1	15	2026-12-27T05:13:45
+mlx-community/Qwen3-0.6B-4bit	short-chat	17	yes	3.31.4	1	19	170.7	128	570.2	113	2026-12-27T05:14:06
+mlx-community/Qwen3-0.6B-4bit	short-chat	17	yes	3.31.4	2	19	1217.2	128	568.2	16	2026-12-27T05:14:07
+mlx-community/Qwen3-0.6B-4bit	short-chat	17	yes	3.31.4	3	19	1349.2	128	571.5	14	2026-12-27T05:14:07
+mlx-community/Qwen3-0.6B-4bit	short-chat	17	yes	3.31.4	4	19	1247.5	128	567.6	16	2026-12-27T05:14:07
+mlx-community/Qwen3-0.6B-4bit	short-chat	18	yes	3.33.0	1	19	169.5	128	512.7	114	2026-12-27T05:14:28
+mlx-community/Qwen3-0.6B-4bit	short-chat	18	yes	3.33.0	2	19	1299.5	128	518.2	15	2026-12-27T05:14:29
+mlx-community/Qwen3-0.6B-4bit	short-chat	18	yes	3.33.0	3	19	1222.2	128	501.4	16	2026-12-27T05:14:29
+mlx-community/Qwen3-0.6B-4bit	short-chat	18	yes	3.33.0	4	19	1470.9	128	514.7	13	2026-12-27T05:14:30
+mlx-community/Qwen3-0.6B-4bit	short-chat	19	yes	3.33.0	1	19	157.9	128	507.8	122	2026-12-27T05:14:51
+mlx-community/Qwen3-0.6B-4bit	short-chat	19	yes	3.33.0	2	19	1285.4	128	519.0	15	2026-12-27T05:14:51
+mlx-community/Qwen3-0.6B-4bit	short-chat	19	yes	3.33.0	3	19	1284.3	128	508.8	15	2026-12-27T05:14:52
+mlx-community/Qwen3-0.6B-4bit	short-chat	19	yes	3.33.0	4	19	1292.5	128	513.6	15	2026-12-27T05:14:52
+mlx-community/Qwen3-0.6B-4bit	short-chat	20	yes	3.31.4	1	19	201.6	128	568.6	96	2026-12-27T05:15:13
+mlx-community/Qwen3-0.6B-4bit	short-chat	20	yes	3.31.4	2	19	1393.6	128	573.3	14	2026-12-27T05:15:14
+mlx-community/Qwen3-0.6B-4bit	short-chat	20	yes	3.31.4	3	19	1477.2	128	567.1	13	2026-12-27T05:15:14
+mlx-community/Qwen3-0.6B-4bit	short-chat	20	yes	3.31.4	4	19	1445.9	128	564.9	13	2026-12-27T05:15:15
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	21	no	3.33.0	1	1024	2968.9	256	256.1	345	2026-12-27T05:15:36
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	21	no	3.33.0	2	1024	4440.6	256	254.4	231	2026-12-27T05:15:38
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	21	no	3.33.0	3	1024	4411.4	256	251.6	232	2026-12-27T05:15:39
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	21	no	3.33.0	4	1024	4429.4	256	255.7	231	2026-12-27T05:15:40
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	22	no	3.31.4	1	1024	2743.7	256	284.8	373	2026-12-27T05:16:02
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	22	no	3.31.4	2	1024	3818.9	256	289.5	268	2026-12-27T05:16:03
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	22	no	3.31.4	3	1024	3822.5	256	292.2	268	2026-12-27T05:16:04
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	22	no	3.31.4	4	1024	3822.6	256	289.8	268	2026-12-27T05:16:05
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	23	yes	3.33.0	1	1024	2961.4	256	256.2	346	2026-12-27T05:16:27
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	23	yes	3.33.0	2	1024	4439.4	256	250.2	231	2026-12-27T05:16:29
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	23	yes	3.33.0	3	1024	4444.2	256	256.3	230	2026-12-27T05:16:30
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	23	yes	3.33.0	4	1024	4434.8	256	255.6	231	2026-12-27T05:16:31
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	24	yes	3.31.4	1	1024	2901.0	256	292.5	353	2026-12-27T05:16:53
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	24	yes	3.31.4	2	1024	3825.5	256	290.1	268	2026-12-27T05:16:54
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	24	yes	3.31.4	3	1024	3825.2	256	291.3	268	2026-12-27T05:16:55
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	24	yes	3.31.4	4	1024	3825.1	256	293.0	268	2026-12-27T05:16:56
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	25	yes	3.31.4	1	1024	2923.6	256	290.3	350	2026-12-27T05:17:18
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	25	yes	3.31.4	2	1024	3820.9	256	286.9	268	2026-12-27T05:17:19
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	25	yes	3.31.4	3	1024	3825.0	256	287.0	268	2026-12-27T05:17:20
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	25	yes	3.31.4	4	1024	3823.4	256	290.8	268	2026-12-27T05:17:21
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	26	yes	3.33.0	1	1024	2804.0	256	255.1	365	2026-12-27T05:17:43
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	26	yes	3.33.0	2	1024	4420.2	256	253.8	232	2026-12-27T05:17:44
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	26	yes	3.33.0	3	1024	4427.3	256	253.4	231	2026-12-27T05:17:46
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	26	yes	3.33.0	4	1024	4432.1	256	255.0	231	2026-12-27T05:17:47
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	27	yes	3.33.0	1	1024	2852.2	256	254.7	359	2026-12-27T05:18:09
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	27	yes	3.33.0	2	1024	4439.4	256	255.3	231	2026-12-27T05:18:10
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	27	yes	3.33.0	3	1024	4432.8	256	254.6	231	2026-12-27T05:18:11
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	27	yes	3.33.0	4	1024	4440.2	256	251.9	231	2026-12-27T05:18:12
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	28	yes	3.31.4	1	1024	2836.8	256	287.7	361	2026-12-27T05:18:34
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	28	yes	3.31.4	2	1024	3823.7	256	286.8	268	2026-12-27T05:18:35
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	28	yes	3.31.4	3	1024	3821.5	256	288.4	268	2026-12-27T05:18:36
+mlx-community/Qwen3-1.7B-4bit	native-benchmark-1024x256	28	yes	3.31.4	4	1024	3822.4	256	291.2	268	2026-12-27T05:18:38
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	29	yes	3.33.0	1	1355	3117.7	256	248.6	438	2026-12-27T05:19:00
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	29	yes	3.33.0	2	1355	4100.8	256	243.9	333	2026-12-27T05:19:01
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	29	yes	3.33.0	3	1355	4057.7	256	248.5	336	2026-12-27T05:19:03
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	29	yes	3.33.0	4	1355	4069.2	256	245.2	335	2026-12-27T05:19:04
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	30	yes	3.31.4	1	1355	2987.2	256	283.2	457	2026-12-27T05:19:27
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	30	yes	3.31.4	2	1355	3932.0	256	282.2	347	2026-12-27T05:19:28
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	30	yes	3.31.4	3	1355	3931.6	256	286.2	347	2026-12-27T05:19:30
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	30	yes	3.31.4	4	1355	3913.5	256	284.0	349	2026-12-27T05:19:31
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	31	yes	3.31.4	1	1355	3000.5	256	279.5	455	2026-12-27T05:19:53
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	31	yes	3.31.4	2	1355	3920.8	256	286.1	348	2026-12-27T05:19:54
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	31	yes	3.31.4	3	1355	3937.4	256	284.0	346	2026-12-27T05:19:56
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	31	yes	3.31.4	4	1355	3913.6	256	284.2	349	2026-12-27T05:19:57
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	32	yes	3.33.0	1	1355	3043.8	256	246.0	449	2026-12-27T05:20:20
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	32	yes	3.33.0	2	1355	4073.3	256	248.2	335	2026-12-27T05:20:21
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	32	yes	3.33.0	3	1355	4077.4	256	248.7	336	2026-12-27T05:20:23
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	32	yes	3.33.0	4	1355	4106.7	256	246.1	332	2026-12-27T05:20:24
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	33	yes	3.33.0	1	1355	3001.1	256	247.6	455	2026-12-27T05:20:46
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	33	yes	3.33.0	2	1355	4099.1	256	248.7	333	2026-12-27T05:20:48
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	33	yes	3.33.0	3	1355	4066.6	256	247.9	335	2026-12-27T05:20:50
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	33	yes	3.33.0	4	1355	4068.6	256	247.2	335	2026-12-27T05:20:51
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	34	yes	3.31.4	1	1355	3204.4	256	277.4	426	2026-12-27T05:21:13
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	34	yes	3.31.4	2	1355	3947.7	256	285.8	345	2026-12-27T05:21:15
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	34	yes	3.31.4	3	1355	3938.4	256	282.9	347	2026-12-27T05:21:16
+mlx-community/Qwen3-1.7B-4bit	long-context-1024-gen256	34	yes	3.31.4	4	1355	3936.5	256	280.5	347	2026-12-27T05:21:18
+mlx-community/Qwen3-1.7B-4bit	short-chat	35	yes	3.33.0	1	19	132.5	128	303.0	145	2026-12-27T05:21:39
+mlx-community/Qwen3-1.7B-4bit	short-chat	35	yes	3.33.0	2	19	832.8	128	311.9	23	2026-12-27T05:21:39
+mlx-community/Qwen3-1.7B-4bit	short-chat	35	yes	3.33.0	3	19	869.3	128	308.0	22	2026-12-27T05:21:40
+mlx-community/Qwen3-1.7B-4bit	short-chat	35	yes	3.33.0	4	19	845.7	128	308.6	23	2026-12-27T05:21:41
+mlx-community/Qwen3-1.7B-4bit	short-chat	36	yes	3.31.4	1	19	181.4	128	325.3	106	2026-12-27T05:22:02
+mlx-community/Qwen3-1.7B-4bit	short-chat	36	yes	3.31.4	2	19	860.7	128	324.4	22	2026-12-27T05:22:02
+mlx-community/Qwen3-1.7B-4bit	short-chat	36	yes	3.31.4	3	19	843.3	128	325.5	23	2026-12-27T05:22:03
+mlx-community/Qwen3-1.7B-4bit	short-chat	36	yes	3.31.4	4	19	909.6	128	328.0	21	2026-12-27T05:22:04
+mlx-community/Qwen3-1.7B-4bit	short-chat	37	yes	3.31.4	1	19	175.8	128	323.8	110	2026-12-27T05:22:25
+mlx-community/Qwen3-1.7B-4bit	short-chat	37	yes	3.31.4	2	19	873.1	128	330.0	22	2026-12-27T05:22:25
+mlx-community/Qwen3-1.7B-4bit	short-chat	37	yes	3.31.4	3	19	908.1	128	326.0	21	2026-12-27T05:22:26
+mlx-community/Qwen3-1.7B-4bit	short-chat	37	yes	3.31.4	4	19	844.7	128	325.3	23	2026-12-27T05:22:27
+mlx-community/Qwen3-1.7B-4bit	short-chat	38	yes	3.33.0	1	19	130.5	128	307.1	148	2026-12-27T05:22:48
+mlx-community/Qwen3-1.7B-4bit	short-chat	38	yes	3.33.0	2	19	853.6	128	304.4	23	2026-12-27T05:22:49
+mlx-community/Qwen3-1.7B-4bit	short-chat	38	yes	3.33.0	3	19	999.3	128	310.2	19	2026-12-27T05:22:49
+mlx-community/Qwen3-1.7B-4bit	short-chat	38	yes	3.33.0	4	19	894.7	128	309.6	22	2026-12-27T05:22:50
+mlx-community/Qwen3-1.7B-4bit	short-chat	39	yes	3.33.0	1	19	131.5	128	307.2	146	2026-12-27T05:23:11
+mlx-community/Qwen3-1.7B-4bit	short-chat	39	yes	3.33.0	2	19	975.8	128	307.2	20	2026-12-27T05:23:12
+mlx-community/Qwen3-1.7B-4bit	short-chat	39	yes	3.33.0	3	19	891.1	128	309.9	22	2026-12-27T05:23:13
+mlx-community/Qwen3-1.7B-4bit	short-chat	39	yes	3.33.0	4	19	903.6	128	309.2	21	2026-12-27T05:23:13
+mlx-community/Qwen3-1.7B-4bit	short-chat	40	yes	3.31.4	1	19	168.2	128	327.7	115	2026-12-27T05:23:34
+mlx-community/Qwen3-1.7B-4bit	short-chat	40	yes	3.31.4	2	19	822.7	128	323.5	23	2026-12-27T05:23:35
+mlx-community/Qwen3-1.7B-4bit	short-chat	40	yes	3.31.4	3	19	950.6	128	331.6	20	2026-12-27T05:23:36
+mlx-community/Qwen3-1.7B-4bit	short-chat	40	yes	3.31.4	4	19	883.7	128	330.3	22	2026-12-27T05:23:36
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	41	no	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	1	1024	504.6	256	182.5	2029	2026-12-27T05:24:01
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	41	no	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	2	1024	9365.6	256	184.0	109	2026-12-27T05:24:03
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	41	no	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	3	1024	9440.9	256	183.9	108	2026-12-27T05:24:04
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	41	no	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	4	1024	9479.3	256	182.5	108	2026-12-27T05:24:06
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	42	no	3.31.4	1	1024	993.8	256	170.9	1030	2026-12-27T05:24:29
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	42	no	3.31.4	2	1024	3820.5	256	179.8	268	2026-12-27T05:24:31
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	42	no	3.31.4	3	1024	3817.1	256	180.7	268	2026-12-27T05:24:33
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	42	no	3.31.4	4	1024	3818.0	256	180.9	268	2026-12-27T05:24:34
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	43	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	1	1024	6965.4	256	184.9	147	2026-12-27T05:24:57
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	43	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	2	1024	9452.3	256	183.8	108	2026-12-27T05:24:58
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	43	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	3	1024	9401.5	256	182.4	109	2026-12-27T05:25:00
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	43	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	4	1024	9461.6	256	183.6	108	2026-12-27T05:25:01
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	44	yes	3.31.4	1	1024	3475.7	256	181.9	295	2026-12-27T05:25:23
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	44	yes	3.31.4	2	1024	3823.5	256	181.4	268	2026-12-27T05:25:25
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	44	yes	3.31.4	3	1024	3816.9	256	180.0	268	2026-12-27T05:25:27
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	44	yes	3.31.4	4	1024	3825.7	256	181.9	268	2026-12-27T05:25:29
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	45	yes	3.31.4	1	1024	3348.2	256	180.5	306	2026-12-27T05:25:51
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	45	yes	3.31.4	2	1024	3825.3	256	180.4	268	2026-12-27T05:25:53
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	45	yes	3.31.4	3	1024	3816.4	256	181.2	268	2026-12-27T05:25:55
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	45	yes	3.31.4	4	1024	3823.4	256	181.0	268	2026-12-27T05:25:56
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	46	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	1	1024	6841.0	256	182.0	150	2026-12-27T05:26:19
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	46	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	2	1024	9424.2	256	183.5	109	2026-12-27T05:26:20
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	46	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	3	1024	9416.9	256	183.4	109	2026-12-27T05:26:22
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	46	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	4	1024	9460.4	256	184.2	108	2026-12-27T05:26:23
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	47	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	1	1024	6987.4	256	182.9	147	2026-12-27T05:26:45
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	47	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	2	1024	9428.4	256	181.6	109	2026-12-27T05:26:47
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	47	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	3	1024	9335.7	256	182.8	110	2026-12-27T05:26:48
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	47	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	4	1024	9425.8	256	183.7	109	2026-12-27T05:26:50
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	48	yes	3.31.4	1	1024	3405.5	256	181.3	301	2026-12-27T05:27:12
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	48	yes	3.31.4	2	1024	3823.9	256	181.0	268	2026-12-27T05:27:14
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	48	yes	3.31.4	3	1024	3823.9	256	178.8	268	2026-12-27T05:27:16
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	48	yes	3.31.4	4	1024	3818.5	256	180.1	268	2026-12-27T05:27:17
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	49	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	1	1123	7234.8	256	183.0	162	2026-12-27T05:27:40
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	49	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	2	1123	8820.3	256	183.3	130	2026-12-27T05:27:41
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	49	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	3	1123	8756.9	256	182.7	131	2026-12-27T05:27:43
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	49	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	4	1123	8361.6	256	183.2	137	2026-12-27T05:27:45
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	50	yes	3.31.4	1	1123	3383.5	256	181.0	338	2026-12-27T05:28:08
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	50	yes	3.31.4	2	1123	6692.6	256	180.3	170	2026-12-27T05:28:09
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	50	yes	3.31.4	3	1123	6655.3	256	180.4	171	2026-12-27T05:28:11
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	50	yes	3.31.4	4	1123	6738.5	256	181.4	169	2026-12-27T05:28:13
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	51	yes	3.31.4	1	1123	5884.7	256	180.4	196	2026-12-27T05:28:35
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	51	yes	3.31.4	2	1123	6397.5	256	180.9	178	2026-12-27T05:28:37
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	51	yes	3.31.4	3	1123	6743.7	256	179.9	169	2026-12-27T05:28:39
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	51	yes	3.31.4	4	1123	6767.2	256	181.3	168	2026-12-27T05:28:41
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	52	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	1	1123	7265.3	256	180.8	160	2026-12-27T05:29:03
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	52	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	2	1123	8973.6	256	184.0	128	2026-12-27T05:29:05
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	52	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	3	1123	8708.8	256	184.3	131	2026-12-27T05:29:07
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	52	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	4	1123	8757.4	256	183.5	132	2026-12-27T05:29:09
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	53	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	1	1123	7141.5	256	184.5	164	2026-12-27T05:29:31
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	53	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	2	1123	8777.4	256	183.6	130	2026-12-27T05:29:33
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	53	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	3	1123	8787.4	256	179.8	130	2026-12-27T05:29:35
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	53	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	4	1123	8892.8	256	183.0	129	2026-12-27T05:29:36
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	54	yes	3.31.4	1	1123	5952.4	256	182.5	194	2026-12-27T05:29:59
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	54	yes	3.31.4	2	1123	6642.1	256	181.0	172	2026-12-27T05:30:01
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	54	yes	3.31.4	3	1123	6715.6	256	182.3	171	2026-12-27T05:30:02
+mlx-community/gemma-4-e2b-it-4bit	long-context-1024-gen256	54	yes	3.31.4	4	1123	6757.2	256	181.1	169	2026-12-27T05:30:04
+mlx-community/gemma-4-e2b-it-4bit	short-chat	55	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	1	20	80.6	128	190.9	252	2026-12-27T05:30:26
+mlx-community/gemma-4-e2b-it-4bit	short-chat	55	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	2	20	719.5	128	195.3	28	2026-12-27T05:30:27
+mlx-community/gemma-4-e2b-it-4bit	short-chat	55	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	3	20	731.9	128	193.9	28	2026-12-27T05:30:28
+mlx-community/gemma-4-e2b-it-4bit	short-chat	55	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	4	20	689.2	128	195.2	30	2026-12-27T05:30:29
+mlx-community/gemma-4-e2b-it-4bit	short-chat	56	yes	3.31.4	1	20	95.1	128	174.5	215	2026-12-27T05:30:51
+mlx-community/gemma-4-e2b-it-4bit	short-chat	56	yes	3.31.4	2	20	624.6	128	195.1	32	2026-12-27T05:30:51
+mlx-community/gemma-4-e2b-it-4bit	short-chat	56	yes	3.31.4	3	20	576.6	128	196.6	35	2026-12-27T05:30:52
+mlx-community/gemma-4-e2b-it-4bit	short-chat	56	yes	3.31.4	4	20	622.6	128	195.4	32	2026-12-27T05:30:53
+mlx-community/gemma-4-e2b-it-4bit	short-chat	57	yes	3.31.4	1	20	286.3	128	196.9	74	2026-12-27T05:31:15
+mlx-community/gemma-4-e2b-it-4bit	short-chat	57	yes	3.31.4	2	20	585.9	128	195.9	35	2026-12-27T05:31:16
+mlx-community/gemma-4-e2b-it-4bit	short-chat	57	yes	3.31.4	3	20	506.3	128	195.5	40	2026-12-27T05:31:17
+mlx-community/gemma-4-e2b-it-4bit	short-chat	57	yes	3.31.4	4	20	623.1	128	195.4	32	2026-12-27T05:31:18
+mlx-community/gemma-4-e2b-it-4bit	short-chat	58	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	1	20	76.5	128	193.5	266	2026-12-27T05:31:40
+mlx-community/gemma-4-e2b-it-4bit	short-chat	58	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	2	20	767.2	128	194.0	26	2026-12-27T05:31:41
+mlx-community/gemma-4-e2b-it-4bit	short-chat	58	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	3	20	787.1	128	193.9	26	2026-12-27T05:31:42
+mlx-community/gemma-4-e2b-it-4bit	short-chat	58	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	4	20	729.5	128	195.1	28	2026-12-27T05:31:43
+mlx-community/gemma-4-e2b-it-4bit	short-chat	59	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	1	20	343.3	128	194.6	63	2026-12-27T05:32:05
+mlx-community/gemma-4-e2b-it-4bit	short-chat	59	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	2	20	688.8	128	196.4	29	2026-12-27T05:32:05
+mlx-community/gemma-4-e2b-it-4bit	short-chat	59	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	3	20	757.5	128	195.1	27	2026-12-27T05:32:06
+mlx-community/gemma-4-e2b-it-4bit	short-chat	59	yes	3.33.0, MLX_SDPA_D512_MIN_KL=1000000	4	20	767.4	128	195.8	26	2026-12-27T05:32:07
+mlx-community/gemma-4-e2b-it-4bit	short-chat	60	yes	3.31.4	1	20	318.6	128	166.5	67	2026-12-27T05:32:29
+mlx-community/gemma-4-e2b-it-4bit	short-chat	60	yes	3.31.4	2	20	562.1	128	196.8	36	2026-12-27T05:32:30
+mlx-community/gemma-4-e2b-it-4bit	short-chat	60	yes	3.31.4	3	20	567.0	128	196.4	36	2026-12-27T05:32:31
+mlx-community/gemma-4-e2b-it-4bit	short-chat	60	yes	3.31.4	4	20	582.1	128	196.8	35	2026-12-27T05:32:32
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	61	no	3.33.0	1	1024	1395.3	256	140.1	734	2026-12-27T05:32:55
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	61	no	3.33.0	2	1024	1715.6	256	138.9	597	2026-12-27T05:32:57
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	61	no	3.33.0	3	1024	1714.1	256	138.0	597	2026-12-27T05:33:00
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	61	no	3.33.0	4	1024	1713.7	256	140.2	598	2026-12-27T05:33:02
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	62	no	3.31.4	1	1024	1396.0	256	147.7	734	2026-12-27T05:33:25
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	62	no	3.31.4	2	1024	1583.5	256	150.2	647	2026-12-27T05:33:28
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	62	no	3.31.4	3	1024	1583.2	256	148.8	647	2026-12-27T05:33:30
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	62	no	3.31.4	4	1024	1583.3	256	147.8	647	2026-12-27T05:33:32
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	63	yes	3.33.0	1	1024	1447.4	256	137.9	707	2026-12-27T05:33:55
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	63	yes	3.33.0	2	1024	1715.2	256	139.7	597	2026-12-27T05:33:58
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	63	yes	3.33.0	3	1024	1713.4	256	139.9	598	2026-12-27T05:34:00
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	63	yes	3.33.0	4	1024	1715.0	256	139.2	597	2026-12-27T05:34:03
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	64	yes	3.31.4	1	1024	1297.8	256	148.4	789	2026-12-27T05:34:26
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	64	yes	3.31.4	2	1024	1584.2	256	150.2	646	2026-12-27T05:34:28
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	64	yes	3.31.4	3	1024	1582.3	256	149.0	647	2026-12-27T05:34:31
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	64	yes	3.31.4	4	1024	1583.7	256	148.4	647	2026-12-27T05:34:33
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	65	yes	3.31.4	1	1024	1387.5	256	149.6	738	2026-12-27T05:34:56
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	65	yes	3.31.4	2	1024	1581.2	256	148.2	648	2026-12-27T05:34:59
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	65	yes	3.31.4	3	1024	1582.4	256	147.8	647	2026-12-27T05:35:01
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	65	yes	3.31.4	4	1024	1581.5	256	148.1	647	2026-12-27T05:35:03
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	66	yes	3.33.0	1	1024	1448.6	256	139.4	707	2026-12-27T05:35:26
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	66	yes	3.33.0	2	1024	1712.6	256	139.0	598	2026-12-27T05:35:29
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	66	yes	3.33.0	3	1024	1713.2	256	139.5	598	2026-12-27T05:35:31
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	66	yes	3.33.0	4	1024	1713.6	256	138.3	598	2026-12-27T05:35:34
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	67	yes	3.33.0	1	1024	1436.1	256	138.6	713	2026-12-27T05:35:57
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	67	yes	3.33.0	2	1024	1714.7	256	139.5	597	2026-12-27T05:35:59
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	67	yes	3.33.0	3	1024	1711.9	256	138.3	598	2026-12-27T05:36:02
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	67	yes	3.33.0	4	1024	1711.1	256	139.4	598	2026-12-27T05:36:04
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	68	yes	3.31.4	1	1024	1393.7	256	148.9	735	2026-12-27T05:36:27
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	68	yes	3.31.4	2	1024	1583.4	256	149.3	647	2026-12-27T05:36:29
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	68	yes	3.31.4	3	1024	1582.8	256	148.1	647	2026-12-27T05:36:32
+mlx-community/Qwen3-4B-4bit	native-benchmark-1024x256	68	yes	3.31.4	4	1024	1582.8	256	147.4	647	2026-12-27T05:36:34
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	69	yes	3.33.0	1	1355	1442.0	256	135.1	944	2026-12-27T05:36:58
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	69	yes	3.33.0	2	1355	1598.3	256	135.8	850	2026-12-27T05:37:01
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	69	yes	3.33.0	3	1355	1593.3	256	135.6	853	2026-12-27T05:37:04
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	69	yes	3.33.0	4	1355	1596.0	256	136.8	851	2026-12-27T05:37:07
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	70	yes	3.31.4	1	1355	1431.1	256	145.1	950	2026-12-27T05:37:30
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	70	yes	3.31.4	2	1355	1578.1	256	145.0	861	2026-12-27T05:37:33
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	70	yes	3.31.4	3	1355	1577.7	256	145.3	861	2026-12-27T05:37:36
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	70	yes	3.31.4	4	1355	1578.0	256	146.6	861	2026-12-27T05:37:38
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	71	yes	3.31.4	1	1355	1431.2	256	145.7	950	2026-12-27T05:38:02
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	71	yes	3.31.4	2	1355	1574.5	256	146.6	864	2026-12-27T05:38:05
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	71	yes	3.31.4	3	1355	1578.0	256	144.4	861	2026-12-27T05:38:08
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	71	yes	3.31.4	4	1355	1580.9	256	147.5	859	2026-12-27T05:38:10
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	72	yes	3.33.0	1	1355	1401.9	256	136.3	970	2026-12-27T05:38:34
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	72	yes	3.33.0	2	1355	1593.8	256	136.0	852	2026-12-27T05:38:37
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	72	yes	3.33.0	3	1355	1599.3	256	135.2	849	2026-12-27T05:38:40
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	72	yes	3.33.0	4	1355	1598.3	256	136.2	850	2026-12-27T05:38:43
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	73	yes	3.33.0	1	1355	1396.2	256	136.6	975	2026-12-27T05:39:07
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	73	yes	3.33.0	2	1355	1592.0	256	136.8	853	2026-12-27T05:39:10
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	73	yes	3.33.0	3	1355	1598.1	256	134.0	850	2026-12-27T05:39:13
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	73	yes	3.33.0	4	1355	1595.7	256	137.0	851	2026-12-27T05:39:16
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	74	yes	3.31.4	1	1355	1375.4	256	147.6	989	2026-12-27T05:39:39
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	74	yes	3.31.4	2	1355	1578.4	256	145.9	861	2026-12-27T05:39:42
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	74	yes	3.31.4	3	1355	1579.8	256	147.1	860	2026-12-27T05:39:45
+mlx-community/Qwen3-4B-4bit	long-context-1024-gen256	74	yes	3.31.4	4	1355	1575.7	256	146.7	862	2026-12-27T05:39:47
+mlx-community/Qwen3-4B-4bit	short-chat	75	yes	3.33.0	1	19	124.2	128	159.1	155	2026-12-27T05:40:09
+mlx-community/Qwen3-4B-4bit	short-chat	75	yes	3.33.0	2	19	518.0	128	158.7	37	2026-12-27T05:40:10
+mlx-community/Qwen3-4B-4bit	short-chat	75	yes	3.33.0	3	19	519.1	128	155.9	37	2026-12-27T05:40:11
+mlx-community/Qwen3-4B-4bit	short-chat	75	yes	3.33.0	4	19	550.9	128	159.9	35	2026-12-27T05:40:12
+mlx-community/Qwen3-4B-4bit	short-chat	76	yes	3.31.4	1	19	158.3	128	161.5	122	2026-12-27T05:40:34
+mlx-community/Qwen3-4B-4bit	short-chat	76	yes	3.31.4	2	19	465.0	128	162.3	41	2026-12-27T05:40:35
+mlx-community/Qwen3-4B-4bit	short-chat	76	yes	3.31.4	3	19	424.2	128	162.2	45	2026-12-27T05:40:36
+mlx-community/Qwen3-4B-4bit	short-chat	76	yes	3.31.4	4	19	456.9	128	163.6	42	2026-12-27T05:40:37
+mlx-community/Qwen3-4B-4bit	short-chat	77	yes	3.31.4	1	19	129.4	128	162.9	149	2026-12-27T05:40:59
+mlx-community/Qwen3-4B-4bit	short-chat	77	yes	3.31.4	2	19	384.5	128	160.7	50	2026-12-27T05:41:00
+mlx-community/Qwen3-4B-4bit	short-chat	77	yes	3.31.4	3	19	449.7	128	164.2	43	2026-12-27T05:41:01
+mlx-community/Qwen3-4B-4bit	short-chat	77	yes	3.31.4	4	19	438.7	128	164.9	44	2026-12-27T05:41:02
+mlx-community/Qwen3-4B-4bit	short-chat	78	yes	3.33.0	1	19	135.8	128	157.9	142	2026-12-27T05:41:23
+mlx-community/Qwen3-4B-4bit	short-chat	78	yes	3.33.0	2	19	528.3	128	158.3	36	2026-12-27T05:41:25
+mlx-community/Qwen3-4B-4bit	short-chat	78	yes	3.33.0	3	19	530.8	128	159.2	36	2026-12-27T05:41:26
+mlx-community/Qwen3-4B-4bit	short-chat	78	yes	3.33.0	4	19	509.5	128	159.6	38	2026-12-27T05:41:27
+mlx-community/Qwen3-4B-4bit	short-chat	79	yes	3.33.0	1	19	115.9	128	157.6	166	2026-12-27T05:41:48
+mlx-community/Qwen3-4B-4bit	short-chat	79	yes	3.33.0	2	19	512.1	128	157.0	38	2026-12-27T05:41:49
+mlx-community/Qwen3-4B-4bit	short-chat	79	yes	3.33.0	3	19	529.3	128	159.9	36	2026-12-27T05:41:50
+mlx-community/Qwen3-4B-4bit	short-chat	79	yes	3.33.0	4	19	529.0	128	160.2	36	2026-12-27T05:41:52
+mlx-community/Qwen3-4B-4bit	short-chat	80	yes	3.31.4	1	19	147.2	128	163.5	131	2026-12-27T05:42:13
+mlx-community/Qwen3-4B-4bit	short-chat	80	yes	3.31.4	2	19	433.7	128	159.6	44	2026-12-27T05:42:14
+mlx-community/Qwen3-4B-4bit	short-chat	80	yes	3.31.4	3	19	463.3	128	163.8	41	2026-12-27T05:42:15
+mlx-community/Qwen3-4B-4bit	short-chat	80	yes	3.31.4	4	19	470.9	128	164.4	41	2026-12-27T05:42:16

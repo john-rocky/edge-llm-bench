@@ -8,3 +8,4 @@ files with their checksums, the order of the launches and the numbers; the logs 
 
 - ExecuTorch's MLX exports for Qwen3 on an M4 Max, 24 and 25 December 2026. [Trial](2026-12-25-executorch-forms-m4max-gpu/)
 - ExecuTorch's Python package and source build on an M4 Max, 25 December 2026. [Trial](2026-12-25-executorch-package-m4max/)
+- MLX's Swift package 3.31.4 beside 3.33.0 on an M4 Max, 27 December 2026. [Trial](2026-12-27-mlx-swift-lm-3.31.4-m4max-gpu/)
