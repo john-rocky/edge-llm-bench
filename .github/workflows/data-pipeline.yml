@@ -394,15 +394,36 @@ jobs:
       - name: approval before a paid lab job on Android, iOS and in the weekly run (stand-ins, no network)
         if: ${{ !cancelled() }}
         run: python android/ddp/test_before_paid_job.py
-      - name: the one command on a DDP lab unit (bench autopilot --ddp; the dry run through the real plan with gcloud, adb, xcrun and curl trapped, sittings against a fake bench in a temp git checkout; no device, no network)
+      - name: the real autopilot dry run and sittings against a fake bench (no device or network)
         if: ${{ !cancelled() }}
-        run: BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python scripts/autopilot_selftest.py
+        run: BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python scripts/autopilot_selftest.py sittings
       - name: post a week of made-up sittings to two local repositories and check each history
         if: ${{ !cancelled() }}
         run: python scripts/test_other_repository.py
       - name: the GPU memory of an Android GPU run (stand-in phone tools)
         if: ${{ !cancelled() }}
         run: python android/bench/test_gpu_memory.py
+      # end of the tests
+
+  autopilot-billing-selftest:
+    name: autopilot billing selftest
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      - name: pinned LiteRT-LM Android binaries for the dry runs
+        run: |
+          TAG=$(python3 -c 'import json; print(json.load(open("android/engine-pins.json"))["android_pins"]["litert-lm"])')
+          mkdir -p "$RUNNER_TEMP/android-bin"
+          curl -fL "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-$TAG/litert-lm-$TAG-android-arm64.tar.gz" \
+            | tar xz -C "$RUNNER_TEMP/android-bin" && mv "$RUNNER_TEMP/android-bin/litert-lm-$TAG-android-arm64" "$RUNNER_TEMP/android-bin/$TAG"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: autopilot and bench matrix read the billing options and the cap on lab sessions (no device or network)
+        if: ${{ !cancelled() }}
+        run: BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python scripts/autopilot_billing_selftest.py
       # end of the tests
 
   phone-nights-selftest:

@@ -2,6 +2,7 @@
 """Device- and network-free selftest of scripts/autopilot.py (`./bench autopilot --ddp <id>`, CI).
 
   BENCH_ANDROID_BIN_DIR=<dir with <pinned tag>/> python3 scripts/autopilot_selftest.py     # exit 0 = pass
+  Give 'sittings' or 'billing' to run just that part.
 
 1. the dry run through the real chain on this checkout (`--ddp akita-35 --dry-run`), with gcloud, adb,
    xcrun and curl first on PATH as traps: none of them runs, the commands it starts are the plan's
@@ -21,6 +22,7 @@
    does, exit 1); a second sitting the same day without --suffix (exit 2, the suffix named); no record
    (exit 5). No gcloud, adb or xcrun call in any of it.
 """
+import argparse
 import contextlib
 import datetime
 import io
@@ -37,7 +39,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 TRAPPED = ("gcloud", "adb", "xcrun", "curl")
 PAYING = ("BENCH_CLOUD_PROJECT", "BENCH_CLOUD_BUCKET", "BENCH_DDP_PROJECT", "BENCH_DDP_BUCKET")
-os.environ["BENCH_LOCAL_PATHS"] = "/no-such-folder/local-paths.json"        # nor what this computer's own file names
 ON_TASK = ("On-device AI means the model runs on your phone itself instead of a cloud server, so it "
            "works offline, answers quickly and keeps your private data local on the device.")
 
@@ -246,64 +247,47 @@ def post_exit_case(ap, tmp):
     ok(seen == {0: 0, 1: 1, ap.dp.UNSEEN: 1}, f"the post's exit codes as this command gives them on ({seen})")
 
 
-def main():
-    tmp = os.path.realpath(tempfile.mkdtemp(prefix="autopilot-selftest-"))   # git names the top by realpath
+@contextlib.contextmanager
+def dry_run_setup(ap, tmp):
+    """The real checkout's dry runs with a session cap and traps on PATH."""
     calls = os.path.join(tmp, "trap-calls.txt")
     traps = os.path.join(tmp, "traps")
     for t in TRAPPED:
         write(os.path.join(traps, t), TRAP % calls, 0o755)
-    bin_dir = os.environ.get("BENCH_ANDROID_BIN_DIR")
-    import autopilot as ap   # after the caller's BENCH_ANDROID_BIN_DIR is in the environment
-    dj, dp = ap.dj, ap.dp
-    path0 = os.environ.get("PATH", "")
-    today = datetime.date.today().isoformat()
-
-    post_exit_case(ap, tmp)
-
-    print("--- 1. the dry run through the real chain on this checkout, network commands trapped")
-    if not bin_dir:
-        ok(False, "BENCH_ANDROID_BIN_DIR names the dir that holds <pinned tag>/ (as android/ddp/selftest.py takes it)")
+    switch = os.path.join(tmp, "sessions", "switch.json")
+    write(switch, json.dumps({"ddp_max_sessions": 2}))
     stand_in = None
     try:
         import huggingface_hub  # noqa: F401
     except ImportError:   # CI's runner: the doctor's check imports it (the plan, a subprocess, reports "uncached")
         stand_in = sys.modules["huggingface_hub"] = types.ModuleType("huggingface_hub")
         stand_in.__version__ = "stand-in (not installed here)"
-    before = listing(os.path.join(ROOT, "logs"), os.path.join(ROOT, "results", "raw"))
-    os.environ["PATH"] = traps + os.pathsep + path0
-    real_switch, dj.SWITCH = dj.SWITCH, os.path.join(tmp, "sessions", "switch.json")    # its owner allows sessions
-    write(dj.SWITCH, json.dumps({"ddp_max_sessions": 2}))
-    with started_commands() as seen:
-        code, lines = run_autopilot(ap, "--ddp", "akita-35", "--dry-run", "--project", "selftest-project",
-                                    "--bucket", "gs://selftest-bucket")
-    kept = os.environ.pop("BENCH_CLOUD_PROJECT", None), os.environ.pop("BENCH_CLOUD_BUCKET", None)
-    ok(kept == ("selftest-project", "gs://selftest-bucket"), f"the two options are in the environment for the job's bench matrix ({kept})")
-    os.environ.update(BENCH_DDP_PROJECT="env-project", BENCH_DDP_BUCKET="gs://env-bucket")
-    code_env, lines_env = run_autopilot(ap, "--ddp", "akita-35", "--dry-run")
-    kept = [os.environ.pop(name, None) for name in PAYING]
-    ok(kept == ["env-project", "gs://env-bucket"] * 2 and has(lines_env, "Cloud project $PROJECT (BENCH_DDP_PROJECT). Files go through "
-                                                                          "gs://$BUCKET (BENCH_DDP_BUCKET).")
-       and has(lines_env, "billed to $PROJECT"),
-       f"no --project and no --bucket: the exported two count for the run and are named (exit {code_env}, after the call {kept})")
-    code_none, lines_none = run_autopilot(ap, "--ddp", "akita-35", "--dry-run")
-    ok(code_none == 0 and has(lines_none, "Dry run. No Cloud project named yet: ") and has(lines_none, "billed to the Cloud project you name")
-       and "BENCH_CLOUD_PROJECT" not in os.environ, f"none named: the dry run says so and goes on ({code_none})")
-    # as committed, with no switch.local.json: the plan is printed, and that the run would start nothing
-    dj.SWITCH = os.path.join(tmp, "committed", "switch.json")
-    with open(real_switch) as fh:
-        write(dj.SWITCH, fh.read())
-    code0, lines0 = run_autopilot(ap, "--ddp", "akita-35", "--dry-run", "--project", "selftest-project")
-    ok(code0 == 2 and has(lines0, "ddp plan: 1 jobs in 1 Device Run sessions on akita-35")
-       and has(lines0, "sitting   CONFIG (the plan needs 1 Device Run sessions, ops/autopilot/switch.json ddp_max_sessions is 0: "
-                       "nothing started (this checkout has no switch.local.json; ") and not os.path.exists(calls),
-       f"the committed switch: the plan, then exit 2 and why nothing would start ({code0})")
-    dj.SWITCH = real_switch
-    for name in PAYING:
-        os.environ.pop(name, None)
-    os.environ["PATH"] = path0
-    if stand_in is not None:
-        del sys.modules["huggingface_hub"]
-    camp = f"{today}-dashboard-v1-pixel8a-ddp-akita-35"
+    try:
+        with mock.patch.dict(os.environ, PATH=traps + os.pathsep + os.environ.get("PATH", "")), mock.patch.object(ap.dj, "SWITCH", switch):
+            for name in PAYING:
+                os.environ.pop(name, None)
+            yield calls
+    finally:
+        if stand_in is not None:
+            del sys.modules["huggingface_hub"]
+
+
+def dry_run_files():
+    return listing(os.path.join(ROOT, "logs"), os.path.join(ROOT, "results", "raw"))
+
+
+def dry_run_case(ap, tmp, today, key, display):
+    print("--- 1. the dry run through the real chain on this checkout, network commands trapped")
+    if not os.environ.get("BENCH_ANDROID_BIN_DIR"):
+        ok(False, "BENCH_ANDROID_BIN_DIR names the dir that holds <pinned tag>/ (as android/ddp/selftest.py takes it)")
+    before = dry_run_files()
+    with dry_run_setup(ap, tmp) as calls:
+        with started_commands() as seen:
+            code, lines = run_autopilot(ap, "--ddp", "akita-35", "--dry-run", "--project", "selftest-project",
+                                        "--bucket", "gs://selftest-bucket")
+        kept = os.environ.pop("BENCH_CLOUD_PROJECT", None), os.environ.pop("BENCH_CLOUD_BUCKET", None)
+        ok(kept == ("selftest-project", "gs://selftest-bucket"), f"the two options are in the environment for the job's bench matrix ({kept})")
+    camp = f"{today}-dashboard-v1-{key}-akita-35"
     ok(code == 0, f"exit 0 (got {code}){'' if code == 0 else ': ' + ' | '.join(lines[-6:])}")
     ok(not os.path.exists(calls), "no gcloud, adb, xcrun or curl ran (the traps first on PATH recorded nothing)"
        + ("" if not os.path.exists(calls) else ": " + open(calls).read().strip()))
@@ -315,8 +299,8 @@ def main():
        f"two commands started: the plan's bench matrix … --dry-run and regression_watch.py ({progs})")
     ok(has(lines, "autopilot: steps: 1 sitting -> 2 post (scrub, check, local commit) -> 3 table -> 4 red points "
                   "-> 5 requests"), "the step list")
-    ok(has(lines, "no schedule.json entry for akita-35: key pixel8a-ddp made here")
-       and has(lines, "lab unit Pixel 8a (DDP akita-35), key pixel8a-ddp, cells matrices/ddp-first-run.cells"),
+    ok(has(lines, f"no schedule.json entry for akita-35: key {key} made here")
+       and has(lines, f"lab unit {display}, key {key}, cells matrices/ddp-first-run.cells"),
        "akita-35: the key made here, the default cells")
     ok(has(lines, "ddp_max_sessions") and has(lines, "is the bench host's nightly slot, not read by a run by hand"),
        "the switch: the cap read, ddp_weekly not")
@@ -325,18 +309,63 @@ def main():
     ok(has(lines, "ddp plan: 1 jobs in 1 Device Run sessions on akita-35"), "the plan: 1 job, 1 session")
     ok(has(lines, f"bench matrix matrices/ddp-first-run.cells --ddp akita-35 --campaign {camp}"),
        "the job's bench matrix line, printed, not run")
-    for label in ("=== autopilot: Pixel 8a (DDP akita-35), key pixel8a-ddp [dry-run: nothing billed, nothing written]",
+    for label in (f"=== autopilot: {display}, key {key} [dry-run: nothing billed, nothing written]",
                   "sitting   OK — results/raw/" + camp + "-android", "post      would run scripts/dashboard_post.py",
                   "          page ", "table     would render DASHBOARD.md", "red       ",
                   "requests  retakes pending",
                   "next      the run, billed to $PROJECT: ./bench autopilot --ddp akita-35 --project "
                   "$PROJECT --bucket gs://$BUCKET"):
         ok(has(lines, label), f"the one screen: {label.strip()[:70]}")
-    after = listing(os.path.join(ROOT, "logs"), os.path.join(ROOT, "results", "raw"))
+    after = dry_run_files()
     ok(after == before, f"nothing written under logs/ or results/raw/ ({len(after ^ before)} files differ)")
 
+
+def billing_cases(ap, tmp):
+    print("--- the dry run with billing in the environment or with no project named")
+    dj = ap.dj
+    real_switch = dj.SWITCH
+    sh = dj.sh
+    watch = [sys.executable, os.path.join(ROOT, "scripts", "regression_watch.py")]
+    watched = {}
+
+    def sh_with_watch(cmd, *args, **kw):
+        # Both billing cases read the same regression inputs in this checkout.
+        if cmd != watch or args or kw.keys() != {"timeout"}:
+            return sh(cmd, *args, **kw)
+        timeout = kw["timeout"]
+        if timeout in watched:
+            return watched[timeout]
+        rc, output = sh(cmd, **kw)
+        if rc == 0:
+            watched[timeout] = rc, output
+        return rc, output
+
+    before = dry_run_files()
+    with dry_run_setup(ap, tmp) as calls:
+        with mock.patch.object(dj, "sh", sh_with_watch):
+            os.environ.update(BENCH_DDP_PROJECT="env-project", BENCH_DDP_BUCKET="gs://env-bucket")
+            code_env, lines_env = run_autopilot(ap, "--ddp", "akita-35", "--dry-run")
+            kept = [os.environ.pop(name, None) for name in PAYING]
+            ok(kept == ["env-project", "gs://env-bucket"] * 2 and has(lines_env, "Cloud project $PROJECT (BENCH_DDP_PROJECT). Files go through "
+                                                                                  "gs://$BUCKET (BENCH_DDP_BUCKET).")
+               and has(lines_env, "billed to $PROJECT"),
+               f"no --project and no --bucket: the exported two count for the run and are named (exit {code_env}, after the call {kept})")
+            code_none, lines_none = run_autopilot(ap, "--ddp", "akita-35", "--dry-run")
+            ok(code_none == 0 and has(lines_none, "Dry run. No Cloud project named yet: ") and has(lines_none, "billed to the Cloud project you name")
+               and "BENCH_CLOUD_PROJECT" not in os.environ, f"none named: the dry run says so and goes on ({code_none})")
+        # as committed, with no switch.local.json: the plan is printed, and that the run would start nothing
+        dj.SWITCH = os.path.join(tmp, "committed", "switch.json")
+        with open(real_switch) as fh:
+            write(dj.SWITCH, fh.read())
+        code0, lines0 = run_autopilot(ap, "--ddp", "akita-35", "--dry-run", "--project", "selftest-project")
+        ok(code0 == 2 and has(lines0, "ddp plan: 1 jobs in 1 Device Run sessions on akita-35")
+           and has(lines0, "sitting   CONFIG (the plan needs 1 Device Run sessions, ops/autopilot/switch.json ddp_max_sessions is 0: "
+                           "nothing started (this checkout has no switch.local.json; ") and not os.path.exists(calls)
+           and dry_run_files() == before,
+           f"the committed switch: the plan, exit 2 and why nothing would start. The dry runs left logs and results as they were ({code0})")
+
     print("--- 2. bench matrix --ddp --dry-run reads BENCH_CLOUD_PROJECT / BENCH_CLOUD_BUCKET")
-    env = dict(os.environ, PATH=traps + os.pathsep + path0, BENCH_CLOUD_PROJECT="env-project",
+    env = dict(os.environ, PATH=os.path.join(tmp, "traps") + os.pathsep + os.environ.get("PATH", ""), BENCH_CLOUD_PROJECT="env-project",
                BENCH_CLOUD_BUCKET="gs://env-bucket")
     p = subprocess.run([os.path.join(ROOT, "bench"), "matrix", "matrices/ddp-first-run.cells", "--ddp", "akita-35",
                         "--dry-run"], cwd=ROOT, env=env, capture_output=True, text=True)
@@ -349,17 +378,34 @@ def main():
     ok(summ and summ[0].get("project") == "flag-project", "a --project flag wins over the environment")
     ok(not os.path.exists(calls), "no trapped command ran")
 
+
+def sitting_cases(ap, tmp):
+    today = datetime.date.today().isoformat()
+    with open(os.path.join(ROOT, "android", "ddp", "devices.json")) as fh:
+        device = json.load(fh)["akita-35"]
+    key35 = device["scheduleKey"] + "-ddp"
+    display35 = device["display"] + " (DDP akita-35)"
+    post_exit_case(ap, tmp)
+    dry_run_case(ap, tmp, today, key35, display35)
+
     print("--- 3. the lab unit, the default cells, --runs")
     key, unit, notes = ap.lab_unit("m1q-36")
     ok(key == "s26-ddp" and unit["cells"] == "matrices/dashboard-ddp-v1-android-s26.cells"
        and unit["identifier"] == "SM-S942U1 (DDP m1q-36)", f"m1q-36: schedule.json's entry s26-ddp ({key}, {unit['cells']})")
     key, unit, notes = ap.lab_unit("akita-35")
-    ok(key == "pixel8a-ddp" and unit["identifier"] == "Pixel 8a (DDP akita-35)" and unit["cells"] == ap.FIRST_RUN_CELLS
+    ok(key == key35 and unit["identifier"] == display35 and unit["cells"] == ap.FIRST_RUN_CELLS
        and unit["platform"] == "ddp" and unit["ddp_id"] == "akita-35",
-       f"akita-35: key pixel8a-ddp, the summary's identifier, {ap.FIRST_RUN_CELLS} ({key}, {unit['identifier']})")
+       f"akita-35: key {key35}, the summary's identifier, {ap.FIRST_RUN_CELLS} ({key}, {unit['identifier']})")
     code, lines = run_autopilot(ap, "--ddp", "no-such-id", "--dry-run")
     ok(code == 2 and has(lines, "not in android/ddp/devices.json"), f"an unknown id: exit 2 ({code})")
 
+    fake_sittings(ap, tmp, today)
+
+
+def fake_sittings(ap, tmp, today):
+    dj, dp = ap.dj, ap.dp
+    path0 = os.environ.get("PATH", "")
+    calls = os.path.join(tmp, "sitting-trap-calls.txt")
     print("--- 4. sittings against a fake bench in a temp git checkout")
     top = os.path.join(tmp, "bench")
     os.makedirs(top)
@@ -478,7 +524,7 @@ def main():
         ok(code == 2 and has(lines, "holds a sitting already") and has(lines, "--suffix r2"),
            f"a second sitting the same day without --suffix: exit 2, the suffix named ({code})")
 
-        head1 = git(top, "rev-parse", "HEAD")
+        head1 = sha
         os.environ["FAKE_MODEL"] = "SM-F"
         code, lines = run_autopilot(ap, "--ddp", "fake-36", "--no-commit", "--suffix", "nc")
         os.environ.pop("FAKE_MODEL")
@@ -522,10 +568,26 @@ def main():
             setattr(dj, n, v)
         ap.ROOT = real_root
 
+
+def main(argv=None):
+    parts = {"sittings": sitting_cases, "billing": billing_cases}
+    parser = argparse.ArgumentParser(description="Run the autopilot selftest.")
+    parser.add_argument("part", choices=parts, nargs="?", help="the part to run (default: both)")
+    args = parser.parse_args(argv)
+    import autopilot as ap
+
+    for name in (args.part,) if args.part else parts:
+        tmp = os.path.realpath(tempfile.mkdtemp(prefix=f"autopilot-{name}-"))   # git names the top by realpath
+        before = len(_fails)
+        with mock.patch.dict(os.environ, BENCH_LOCAL_PATHS=os.path.join(tmp, "local-paths.json")):
+            parts[name](ap, tmp)
+        if len(_fails) > before:
+            print(f"temp dir kept: {tmp}")
+        else:
+            shutil.rmtree(tmp)
     if _fails:
-        print(f"\n{len(_fails)} failure(s); temp dir kept: {tmp}")
+        print(f"\n{len(_fails)} failure(s)")
         return 1
-    shutil.rmtree(tmp)
     print(f"\nautopilot selftest OK ({_checks[0]} checks)")
     return 0
 
