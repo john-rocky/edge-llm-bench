@@ -1,0 +1,2 @@
+session start 2026-12-28 04:59:13 cells=matrices/dashboard-native-v1-android-b1.cells cooldown=120s BENCH_TWO_PASS=1
+no gate retry llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 verdict=COLLAPSE 40 (a launch at less than half of the others; the re-runs are off for this list: its records stay as they were measured)

@@ -1,0 +1,1065 @@
+===LAUNCH 1/2 prefill===
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+CPUTIME 1798403509.679533
+CPUPART /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-cpu.so 
+VmHWM:	 4217208 kB
+VmRSS:	 4217208 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5123732 kB
+VmRSS:	 5123732 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4185600
+CPUTIME 1798403511.238030
+VmHWM:	 5153812 kB
+VmRSS:	 5153812 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4512000
+CPUTIME 1798403511.746029
+VmHWM:	 5153812 kB
+VmRSS:	 5153812 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+CPUTIME 1798403512.254049
+VmHWM:	 5153812 kB
+VmRSS:	 5153812 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4070400
+CPUTIME 1798403512.762936
+VmHWM:	 5153812 kB
+VmRSS:	 5153812 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+CPUTIME 1798403513.271145
+VmHWM:	 5153812 kB
+VmRSS:	 5153812 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+CPUTIME 1798403513.779485
+VmHWM:	 5153812 kB
+VmRSS:	 5153812 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3763200
+CPUTIME 1798403514.287340
+VmHWM:	 5153812 kB
+VmRSS:	 5153812 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+CPUTIME 1798403514.794993
+VmHWM:	 5153812 kB
+VmRSS:	 5153812 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4608000
+CPUTIME 1798403515.303170
+VmHWM:	 5153812 kB
+VmRSS:	 5153812 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3763200
+CPUTIME 1798403515.811078
+VmHWM:	 5153812 kB
+VmRSS:	 5153812 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+CPUTIME 1798403516.319073
+VmHWM:	 5153812 kB
+VmRSS:	 5153812 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+CPUTIME 1798403516.827453
+VmHWM:	 5153812 kB
+VmRSS:	 5153812 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+CPUTIME 1798403517.335858
+VmHWM:	 5153812 kB
+VmRSS:	 5153812 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+CPUTIME 1798403517.844222
+VmHWM:	 5154964 kB
+VmRSS:	 5154964 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+CPUTIME 1798403518.352379
+VmHWM:	 5154964 kB
+VmRSS:	 5154964 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5154964 kB
+VmRSS:	 5154964 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5154964 kB
+VmRSS:	 5154964 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4070400
+CPUTIME 1798403519.878589
+VmHWM:	 5154964 kB
+VmRSS:	 5154964 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 4070400
+CPUTIME 1798403520.388094
+VmHWM:	 5154964 kB
+VmRSS:	 5154964 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3859200
+CPUTIME 1798403520.897019
+VmHWM:	 5154964 kB
+VmRSS:	 5154964 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3648000
+CPUTIME 1798403521.406104
+VmHWM:	 5154964 kB
+VmRSS:	 5154964 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5154964 kB
+VmRSS:	 5154964 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3763200
+CPUTIME 1798403522.423457
+VmHWM:	 5154964 kB
+VmRSS:	 5154964 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3648000
+CPUTIME 1798403522.932255
+VmHWM:	 5154964 kB
+VmRSS:	 5154964 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5154964 kB
+VmRSS:	 5154964 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3763200
+CPUTIME 1798403523.950469
+VmHWM:	 5154964 kB
+VmRSS:	 5154964 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+CPUTIME 1798403524.460316
+VmHWM:	 5154964 kB
+VmRSS:	 5154964 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5154964 kB
+VmRSS:	 5154964 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+CPUTIME 1798403526.499776
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2496000 2438400
+CPUTIME 1798403528.542459
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+CPUTIME 1798403534.168754
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5155220 kB
+VmRSS:	 5155220 kB
+Cpus_allowed_list:	0-7
+===ENGINE_OUTPUT===
+ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
+
+ggml_opencl: device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml_opencl: default device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml-hex: Loading driver libcdsprpc.so
+ggml-hex: using CDSP domain: instance-id 0 id 1000 name 'nsp1000'
+ggml-hex: Hexagon backend (experimental) : allocating new registry : ndev 1
+ggml-hex: Hexagon Arch version v81, DMA64 enabled
+ggml-hex: device 0: HTP0 (phys=0, virt=0, domain=nsp1000:1000)
+[
+  {
+    "build_commit": "7b923e60a",
+    "build_number": 13368,
+    "cpu_info": "CPU",
+    "gpu_info": "QUALCOMM Adreno(TM) 840, Hexagon",
+    "backends": "OpenCL,HTP",
+    "model_filename": "/data/local/tmp/llmbench/models/unsloth_Qwen3-4B-GGUF_Qwen3-4B-Q4_K_M.gguf",
+    "model_type": "qwen3 4B Q4_K - Medium",
+    "model_size": 2491323904,
+    "model_n_params": 4022468096,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 4,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": 0,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "none",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 1024,
+    "n_gen": 0,
+    "n_depth": 0,
+    "test_time": "2026-12-27T20:31:51Z",
+    "avg_ns": 21432918117,
+    "stddev_ns": 0,
+    "avg_ts": 47.776975,
+    "stddev_ts": 0.000000,
+    "samples_ns": [ 21432918117 ],
+    "samples_ts": [ 47.777 ]
+  }
+]
+EXIT_CODE=0
+
+===LAUNCH 2/2 decode===
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+CPUTIME 1798403847.760849
+CPUPART /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-cpu.so 
+VmHWM:	 4292332 kB
+VmRSS:	 4292332 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5147356 kB
+VmRSS:	 5147356 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4070400
+CPUTIME 1798403849.319095
+VmHWM:	 5190492 kB
+VmRSS:	 5190492 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+CPUTIME 1798403849.826633
+VmHWM:	 5190492 kB
+VmRSS:	 5190492 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5190492 kB
+VmRSS:	 5190492 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5190492 kB
+VmRSS:	 5190492 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3763200
+CPUTIME 1798403851.353535
+VmHWM:	 5190492 kB
+VmRSS:	 5190492 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5190492 kB
+VmRSS:	 5190492 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+CPUTIME 1798403852.371653
+VmHWM:	 5190492 kB
+VmRSS:	 5190492 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+CPUTIME 1798403852.880305
+VmHWM:	 5190492 kB
+VmRSS:	 5190492 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+CPUTIME 1798403853.389350
+VmHWM:	 5190492 kB
+VmRSS:	 5190492 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+CPUTIME 1798403853.897878
+VmHWM:	 5190492 kB
+VmRSS:	 5190492 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5190492 kB
+VmRSS:	 5190492 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5190492 kB
+VmRSS:	 5190492 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5191004 kB
+VmRSS:	 5191004 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3398400
+CPUTIME 1798403855.933022
+VmHWM:	 5191004 kB
+VmRSS:	 5191004 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5191004 kB
+VmRSS:	 5191004 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+CPUTIME 1798403856.950572
+VmHWM:	 5191004 kB
+VmRSS:	 5191004 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5191004 kB
+VmRSS:	 5191004 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3398400
+CPUTIME 1798403857.968257
+VmHWM:	 5191004 kB
+VmRSS:	 5191004 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5191004 kB
+VmRSS:	 5191004 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3648000
+CPUTIME 1798403858.986474
+VmHWM:	 5191004 kB
+VmRSS:	 5191004 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3398400
+CPUTIME 1798403859.495358
+VmHWM:	 5191004 kB
+VmRSS:	 5191004 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 4262400
+CPUTIME 1798403860.004247
+VmHWM:	 5191004 kB
+VmRSS:	 5191004 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3398400
+CPUTIME 1798403860.513425
+VmHWM:	 5191004 kB
+VmRSS:	 5191004 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3398400
+CPUTIME 1798403861.022436
+VmHWM:	 5191004 kB
+VmRSS:	 5191004 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5191004 kB
+VmRSS:	 5191004 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3648000
+CPUTIME 1798403862.040132
+VmHWM:	 5191004 kB
+VmRSS:	 5191004 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3398400
+CPUTIME 1798403862.548741
+VmHWM:	 5191004 kB
+VmRSS:	 5191004 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3398400
+CPUTIME 1798403863.057570
+VmHWM:	 5191004 kB
+VmRSS:	 5191004 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2899200 2880000
+CPUTIME 1798403865.102565
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+CPUTIME 1798403867.155975
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2496000 2438400
+CPUTIME 1798403869.210543
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+CPUTIME 1798403871.268172
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1996800 1977600
+CPUTIME 1798403874.876111
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5338052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2112000 2112000
+CPUTIME 1798403895.018359
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2496000 2438400
+CPUTIME 1798403899.118761
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+CPUTIME 1798403907.299819
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2899200 2880000
+CPUTIME 1798403913.419188
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+CPUTIME 1798403921.588664
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2899200 2880000
+CPUTIME 1798403923.628088
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+CPUTIME 1798403935.879627
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+CPUTIME 1798403937.420032
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2112000 2112000
+CPUTIME 1798403939.479127
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1996800 1977600
+CPUTIME 1798403941.541986
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 5336516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5338052 kB
+VmRSS:	 3033600 kB
+Cpus_allowed_list:	0-7
+===ENGINE_OUTPUT===
+ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
+
+ggml_opencl: device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml_opencl: default device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml-hex: Loading driver libcdsprpc.so
+ggml-hex: using CDSP domain: instance-id 0 id 1000 name 'nsp1000'
+ggml-hex: Hexagon backend (experimental) : allocating new registry : ndev 1
+ggml-hex: Hexagon Arch version v81, DMA64 enabled
+ggml-hex: device 0: HTP0 (phys=0, virt=0, domain=nsp1000:1000)
+[
+  {
+    "build_commit": "7b923e60a",
+    "build_number": 13368,
+    "cpu_info": "CPU",
+    "gpu_info": "QUALCOMM Adreno(TM) 840, Hexagon",
+    "backends": "OpenCL,HTP",
+    "model_filename": "/data/local/tmp/llmbench/models/unsloth_Qwen3-4B-GGUF_Qwen3-4B-Q4_K_M.gguf",
+    "model_type": "qwen3 4B Q4_K - Medium",
+    "model_size": 2491323904,
+    "model_n_params": 4022468096,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 4,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": 0,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "none",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 0,
+    "n_gen": 256,
+    "n_depth": 1024,
+    "test_time": "2026-12-27T20:37:29Z",
+    "avg_ns": 43408166572,
+    "stddev_ns": 1082258086,
+    "avg_ts": 7.519338,
+    "stddev_ts": 4.938641,
+    "samples_ns": [ 23248454002, 63567879142 ],
+    "samples_ts": [ 11.0115, 4.02719 ]
+  }
+]
+EXIT_CODE=0
