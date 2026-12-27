@@ -1,0 +1,83 @@
+{
+  "conditions": {
+    "promptVersion": "noref-2026-10-19",
+    "run": 3,
+    "threads": 4,
+    "threadsChosenBy": "engine"
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "07AD57CF-B321-4EB1-835E-66CCE64618E5",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 53.9813067546636,
+    "decodeTokensPerSecondWallClock": 54.16506877270024,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 2462,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 18.458008766174316,
+    "interTokenLatencyP95MS": 19.53303813934326,
+    "interTokenLatencyP99MS": 19.91903781890869,
+    "memoryAfterGenerationMB": 1676.6756210327148,
+    "memoryAfterLoadMB": 1676.6756210327148,
+    "memoryBaselineMB": 1676.6756210327148,
+    "memoryFinalResidentMB": 2264.65625,
+    "memoryMedianMB": 1676.6912460327148,
+    "memoryMedianResidentMB": 2264.421875,
+    "memoryPeakDuringDecodeMB": 1676.7068710327148,
+    "memoryPeakResidentMB": 2264.65625,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1355,
+    "promptTokensPerSecond": 568.38083775223,
+    "promptTokensPerSecondWallClock": 550.3982000750743,
+    "stopReason": "length",
+    "streamedChunkCount": 254,
+    "totalGenerationTimeSeconds": 7.132858991622925
+  },
+  "model": {
+    "displayName": "Qwen3 0.6B (.litertlm, dynamic wi4b32 GPU build)",
+    "hfFilePatterns": [
+      "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3-0.6B",
+    "id": "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32",
+    "onDiskSizeMB": 344,
+    "parameterCountB": 0.6,
+    "primaryFile": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+    "quantization": "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)",
+    "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0"
+  },
+  "modelRevision": "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
+  "outputSample": "Okay, let's tackle this query. The user wants me to list 25 distinct things on-device AI can do that a cloud model can't, each with two full sentences of explanation. First, I need to understand what on-device AI and cloud models differ in.\n\nOn-device AI refers to models trained locally without relying on cloud services. So, the user wants to list things that can be done with on-device AI, not just the reverse. The examples given in the query are numbered blocks, which are all filler text. So, I need to create 25 distinct points, each with two sentences.\n\nI should start by recalling common capabilities of AI. On-device AI can process data locally, so things like image recognition, sentiment analysis, etc., can be done. Then, the cloud models can do things like accessing external data, APIs, etc. So, the list needs to be about the differences.\n\nI need to make sure each point is distinct and not overlapping. Let me think of 25 examples. Maybe start with image processing, text analysis, NLP, etc. Then list 25 points, each with two sentences.\n\nWait, the user said to list 25, not 25. Let me check the examples",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm-cpu",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-26T20:58:18Z"
+}

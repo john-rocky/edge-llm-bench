@@ -1,0 +1,83 @@
+{
+  "conditions": {
+    "promptVersion": "noref-2026-10-19",
+    "run": 1,
+    "threads": 4,
+    "threadsChosenBy": "engine"
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "50DC16E7-9519-4F92-9FBE-F0F03ED280E0",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 51.725211330195386,
+    "decodeTokensPerSecondWallClock": 52.83519242872051,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 2759,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 18.92399787902832,
+    "interTokenLatencyP95MS": 20.076990127563477,
+    "interTokenLatencyP99MS": 20.328998565673828,
+    "loadTimeSeconds": 0.5239239931106567,
+    "memoryAfterGenerationMB": 1674.8318710327148,
+    "memoryAfterLoadMB": 671.4714660644531,
+    "memoryBaselineMB": 67.04872131347656,
+    "memoryFinalResidentMB": 2261.5,
+    "memoryMedianMB": 1688.0974960327148,
+    "memoryMedianResidentMB": 2268.21875,
+    "memoryPeakDuringDecodeMB": 1744.0818710327148,
+    "memoryPeakResidentMB": 2311.25,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1355,
+    "promptTokensPerSecond": 522.1107981350791,
+    "promptTokensPerSecondWallClock": 491.1440032697524,
+    "stopReason": "length",
+    "streamedChunkCount": 254,
+    "totalGenerationTimeSeconds": 7.547517895698547
+  },
+  "model": {
+    "displayName": "Qwen3 0.6B (.litertlm, dynamic wi4b32 GPU build)",
+    "hfFilePatterns": [
+      "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3-0.6B",
+    "id": "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32",
+    "onDiskSizeMB": 344,
+    "parameterCountB": 0.6,
+    "primaryFile": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+    "quantization": "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)",
+    "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0"
+  },
+  "modelRevision": "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
+  "outputSample": "Okay, let's tackle this query. The user wants me to list 25 distinct things on-device AI can do that a cloud model can't, each with two full sentences. First, I need to recall what on-device AI and cloud models differ in. \n\nOn-device AI refers to models trained locally without needing to connect to the cloud. So, things like image processing, NLP, etc., can be done locally. The cloud models can't do that. \n\nWait, the user said \"do that a cloud model cannot.\" So each list item needs to be a different thing that can be done on-device AI, not cloud. Let me think of examples. \n\nFor image processing, maybe things like image recognition, object detection, etc. On-device, you can run these models. Then NLP tasks like text generation, chatbots, etc. \n\nWait, the user said \"distinct things\". So each list item is a different thing. Let me list 25. Let me think of 25 examples. Maybe 25 different tasks. Let me check each numbered block again. The user said they are filler, so I don't need to summarize or evaluate. \n\nSo, the next step is to create 25 distinct",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm-cpu",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-26T20:58:03Z"
+}

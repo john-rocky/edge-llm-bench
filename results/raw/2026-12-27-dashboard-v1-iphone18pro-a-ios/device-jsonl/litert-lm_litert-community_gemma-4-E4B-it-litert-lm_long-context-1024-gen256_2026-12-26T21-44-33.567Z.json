@@ -1,0 +1,84 @@
+{
+  "conditions": {
+    "promptVersion": "noref-2026-10-19",
+    "run": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "34EE3E7A-AEA2-4F75-9B07-E20730D667C1",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [
+      40.58249964518728,
+      40.53611958567918
+    ],
+    "decodeTokensPerSecond": 40.54434397839676,
+    "decodeTokensPerSecondWallClock": 40.705725617730465,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 502,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 24.646997451782227,
+    "interTokenLatencyP95MS": 24.81400966644287,
+    "interTokenLatencyP99MS": 25.1009464263916,
+    "memoryAfterGenerationMB": 991.5188674926758,
+    "memoryAfterLoadMB": 991.4094924926758,
+    "memoryBaselineMB": 991.4094924926758,
+    "memoryFinalResidentMB": 924.8125,
+    "memoryMedianMB": 991.5032424926758,
+    "memoryMedianResidentMB": 924.78125,
+    "memoryPeakDuringDecodeMB": 992.6282424926758,
+    "memoryPeakResidentMB": 924.8125,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1123,
+    "promptTokensPerSecond": 2514.9401553977714,
+    "promptTokensPerSecondWallClock": 2236.726311075781,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 6.766665935516357
+  },
+  "model": {
+    "displayName": "Gemma 4 E4B (.litertlm)",
+    "hfFilePatterns": [
+      "gemma-4-E4B-it.litertlm"
+    ],
+    "hfRepoId": "litert-community/gemma-4-E4B-it-litert-lm",
+    "id": "litert-community/gemma-4-E4B-it-litert-lm",
+    "onDiskSizeMB": 3750,
+    "parameterCountB": 4,
+    "primaryFile": "gemma-4-E4B-it.litertlm",
+    "quantization": "INT4 (QAT)",
+    "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d"
+  },
+  "modelRevision": "b36a48015f01c40eb6f973fc4dd3b7e67d1f734e",
+  "outputSample": "Here are 25 distinct things on-device AI lets a phone do that a cloud model cannot:\n\n1. **Real-time, zero-latency voice transcription:** On-device models can transcribe speech instantly as it is spoken, without the delay of sending audio to a server and waiting for a response. This is crucial for live captioning during a meeting or conversation where even a slight delay is disruptive.\n2. **Instantaneous gesture recognition for accessibility:** A phone can use its camera or sensors to recognize complex hand gestures in real-time to control the device or interact with apps. Cloud processing would introduce a noticeable lag, making the interaction feel unnatural and unusable for quick commands.\n3. **Immediate offline photo editing and enhancement:** AI can apply complex filters, object removal, or lighting adjustments to a photo the moment it is taken, without needing an internet connection. This ensures that the user always has access to high-quality, edited memories regardless of their location.\n4. **Local, private facial recognition for unlocking:** Biometric data processing happens entirely on the device's secure enclave, meaning the user's face data never leaves the phone. This provides a high level of security and privacy that is impossible to guarantee when sending sensitive biometric templates to a",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-26T21:44:33Z"
+}

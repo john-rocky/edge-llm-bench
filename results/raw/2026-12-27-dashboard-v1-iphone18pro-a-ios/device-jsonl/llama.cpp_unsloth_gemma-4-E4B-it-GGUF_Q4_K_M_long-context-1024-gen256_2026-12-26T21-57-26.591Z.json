@@ -1,0 +1,88 @@
+{
+  "conditions": {
+    "chatTemplate": "jinja",
+    "contextTokensAllocated": 2048,
+    "flashAttn": "auto, set to enabled",
+    "promptVersion": "noref-2026-10-19",
+    "run": 4,
+    "thinking": false
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "4DB3AE21-CC61-4185-A91E-4387B83BDAD4",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [
+      31.529630460623544,
+      31.550349763847567,
+      31.56346114187077,
+      31.583290287385775
+    ],
+    "decodeTokensPerSecond": 31.674387355529586,
+    "decodeTokensPerSecondWallClock": 31.55106926528155,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 918,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 31.64196014404297,
+    "interTokenLatencyP95MS": 32.5469970703125,
+    "interTokenLatencyP99MS": 32.922983169555664,
+    "memoryAfterGenerationMB": 368.0525894165039,
+    "memoryAfterLoadMB": 368.0682144165039,
+    "memoryBaselineMB": 368.0682144165039,
+    "memoryFinalResidentMB": 5063.953125,
+    "memoryMedianMB": 370.0525894165039,
+    "memoryMedianResidentMB": 5063.953125,
+    "memoryPeakDuringDecodeMB": 374.0994644165039,
+    "memoryPeakResidentMB": 5063.953125,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1123,
+    "promptTokensPerSecond": 1233.4925086242542,
+    "promptTokensPerSecondWallClock": 1223.4127695661293,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 9.000064015388489
+  },
+  "model": {
+    "chatTemplateThinking": false,
+    "displayName": "Gemma 4 E4B Q4_K_M (GGUF)",
+    "hfFilePatterns": [
+      "gemma-4-E4B-it-Q4_K_M.gguf"
+    ],
+    "hfRepoId": "unsloth/gemma-4-E4B-it-GGUF",
+    "id": "unsloth/gemma-4-E4B-it-GGUF/Q4_K_M",
+    "onDiskSizeMB": 3300,
+    "parameterCountB": 4,
+    "primaryFile": "gemma-4-E4B-it-Q4_K_M.gguf",
+    "quantization": "Q4_K_M"
+  },
+  "outputSample": "Here are 25 distinct things on-device AI lets a phone do that a cloud model cannot:\n\n1. **Real-time Voice Transcription without Latency:** On-device models can transcribe speech instantly as it is spoken, which is crucial for live captioning or dictation where even a slight delay is disruptive. Relying on the cloud introduces network latency, making the experience feel sluggish or disconnected from the speaker.\n\n2. **Offline Language Translation:** A phone running a local translation model can translate text or speech even when the user has no internet connection. Cloud-based translation requires a constant, stable connection to the remote servers to function.\n\n3. **Instantaneous Image Filtering and Editing:** Applying complex filters, object removal, or style transfers to a photo can happen immediately on the device's GPU. Sending high-resolution images to the cloud for processing incurs upload time and bandwidth costs.\n\n4. **Privacy-Preserving Biometric Authentication:** Facial recognition or fingerprint matching can be performed entirely within the secure enclave of the phone's processor. Sending biometric data to a cloud service poses significant security and privacy risks.\n\n5. **Low-Power Wake Word Detection:** A phone can constantly listen for a wake word (like \"Hey Siri\") using a",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-26T21:57:26Z"
+}

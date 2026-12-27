@@ -1,0 +1,74 @@
+{
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "onnxruntime-genai-ios-0.17.0.zip sha256:699697a1cf0699978083478a028857c188814f027a41b100dad1116cf45ce6cb, ios-arm64 binary sha256:4cd60814bdcb86cff4cac7109874e7daefb9b69decab5f0171b9deb164780ebf",
+  "engineVersion" : "onnxruntime-genai 0.17.0 (release ios xcframework)",
+  "id" : "4910B9CA-BB05-4E94-89A2-ABFE7EE61817",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : true,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 55.0090344107693,
+    "decodeTokensPerSecondWallClock" : 54.98232870657759,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 140,
+    "generatedTokenCount" : 127,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 18.094897270202637,
+    "interTokenLatencyP95MS" : 19.542932510375977,
+    "interTokenLatencyP99MS" : 20.101070404052734,
+    "loadTimeSeconds" : 1.1927410364151,
+    "memoryAfterGenerationMB" : 2141.4103622436523,
+    "memoryAfterLoadMB" : 2011.2696685791016,
+    "memoryBaselineMB" : 67.43936920166016,
+    "memoryFinalResidentMB" : 2622.203125,
+    "memoryMedianMB" : 2473.598114013672,
+    "memoryMedianResidentMB" : 2622.453125,
+    "memoryPeakDuringDecodeMB" : 2473.676239013672,
+    "memoryPeakResidentMB" : 2622.5625,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 19,
+    "promptTokensPerSecond" : 154.03126110378867,
+    "promptTokensPerSecondWallClock" : 135.93085744208696,
+    "stopReason" : "length",
+    "streamedChunkCount" : 128,
+    "totalGenerationTimeSeconds" : 2.4497110843658447
+  },
+  "model" : {
+    "displayName" : "Qwen3-1.7B (ORT GenAI CPU)",
+    "hfFilePatterns" : [
+      "onnxruntime\/cpu_and_mobile\/cpu-int4-kld-block-128\/*"
+    ],
+    "hfRepoId" : "onnx-community\/Qwen3-1.7B-ONNX",
+    "id" : "onnx-community\/Qwen3-1.7B-ONNX",
+    "onDiskSizeMB" : 1420,
+    "parameterCountB" : 1.7,
+    "primaryFile" : "onnxruntime\/cpu_and_mobile\/cpu-int4-kld-block-128\/genai_config.json",
+    "quantization" : "int4 + int8 mixed MatMulNBits (96 int4 \/ 101 int8 of 197; per-layer int8 overrides as published), block 128, asymmetric uint8 zero points, fp32 scales, accuracy_level 4; int8 block-128 GatherBlockQuantized embedding; fp32 activations and KV (onnx-community cpu-int4-kld-block-128, Olive 0.11.0.dev0 + ORT GenAI model builder, PR #3 2026-04-20)"
+  },
+  "modelRevision" : "cc6a06a21d614e9b8e92a6adfab1074d4e7d2438",
+  "outputSample" : "<think>\nOkay, the user wants me to explain what on-device AI means in simple terms. Let me break this down.\n\nFirst, I need to define what on-device AI is. On-device AI refers to AI models that run on the device itself, rather than being cloud-based. \n\nSo, the key points are: running on the device, not relying on the cloud, and the ability to process data locally.\n\nNow, the user wants this explained in simple terms. So, I need to avoid technical jargon and make it easy to understand.\n\nLet me think of an analogy. Maybe something like a smart home device that can make",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "onnxruntime-genai-cpu",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-26T22:11:07Z"
+}

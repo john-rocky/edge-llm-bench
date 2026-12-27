@@ -1,0 +1,83 @@
+{
+  "conditions": {
+    "promptVersion": "noref-2026-10-19",
+    "run": 4,
+    "threads": 4,
+    "threadsChosenBy": "engine"
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "8DACD4AF-CCE9-4B86-ADEC-A7AEEB0B7E76",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 53.95114370557469,
+    "decodeTokensPerSecondWallClock": 54.13269891081017,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 2457,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 18.473029136657715,
+    "interTokenLatencyP95MS": 19.4929838180542,
+    "interTokenLatencyP99MS": 19.69897747039795,
+    "memoryAfterGenerationMB": 1677.5037460327148,
+    "memoryAfterLoadMB": 1677.3474960327148,
+    "memoryBaselineMB": 1677.3474960327148,
+    "memoryFinalResidentMB": 2265.59375,
+    "memoryMedianMB": 1677.4724960327148,
+    "memoryMedianResidentMB": 2265.453125,
+    "memoryPeakDuringDecodeMB": 1677.5037460327148,
+    "memoryPeakResidentMB": 2265.59375,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1355,
+    "promptTokensPerSecond": 569.6317840242142,
+    "promptTokensPerSecondWallClock": 551.4063312336204,
+    "stopReason": "length",
+    "streamedChunkCount": 254,
+    "totalGenerationTimeSeconds": 7.131150960922241
+  },
+  "model": {
+    "displayName": "Qwen3 0.6B (.litertlm, dynamic wi4b32 GPU build)",
+    "hfFilePatterns": [
+      "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3-0.6B",
+    "id": "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32",
+    "onDiskSizeMB": 344,
+    "parameterCountB": 0.6,
+    "primaryFile": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+    "quantization": "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)",
+    "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0"
+  },
+  "modelRevision": "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
+  "outputSample": "Okay, let's tackle this query. The user wants me to list 25 distinct things on-device AI can do that a cloud model can't, each with two full sentences of explanation. First, I need to recall what on-device AI and cloud models differ in.\n\nOn-device AI refers to models trained locally without needing to connect to the cloud. So, things like image recognition, NLP, etc., can be done locally. For example, image processing on a phone's camera. Then, cloud models can't do that. So, the examples would be things like image recognition, NLP, etc., which are common in cloud models.\n\nWait, the user said to list 25 things. Let me think of 25 distinct areas. Maybe start with image processing, NLP, image recognition, etc. Then think of other areas like data analysis, personalization, etc. Each needs two sentences.\n\nLet me structure each list with 2 sentences. For example, first list: image recognition, NLP, image processing, data analysis. Then next: data analysis, NLP, image recognition, etc. Each with two sentences. Need to make sure not to stop early.\n\nCheck if there are 25. Let me count.",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm-cpu",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-26T20:58:25Z"
+}

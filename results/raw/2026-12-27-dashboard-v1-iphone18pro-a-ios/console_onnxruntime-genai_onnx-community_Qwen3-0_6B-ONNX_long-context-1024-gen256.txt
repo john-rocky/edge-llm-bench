@@ -1,0 +1,174 @@
+Launched application with com.example.CoreMLLLMChat bundle identifier.
+Waiting for the application to terminate…
+YARDSTICK_METAL_DEVICE name=Apple A20 Pro GPU registry_id=4294968854
+ggml_metal_device_init: testing tensor API for f16 support
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'
+ggml_metal_library_compile_pipeline: loaded dummy_kernel                                  0x10b1964b0 | th_max = 1024 | th_width =   32
+ggml_metal_device_init: testing tensor API for bfloat support
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'
+ggml_metal_library_compile_pipeline: loaded dummy_kernel                                  0x10b1964b0 | th_max = 1024 | th_width =   32
+ggml_metal_library_init: using embedded metal library
+ggml_metal_library_compile_all: compiled 'fa_aux' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'fa_f8_e4m3' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'fa_f16' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'fa_f32' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_0' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_1' library in 0.016 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_0' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_1' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'fa_q8_0' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'fa_tensor' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f8_e4m3' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f16' library in 0.003 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f32' library in 0.014 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_0' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_1' library in 0.009 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_0' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_1' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q8_0' library in 0.014 sec
+ggml_metal_library_compile_all: compiled 'mul_mv' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'mul_mv_mma' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'mul_mm' library in 0.008 sec
+ggml_metal_library_compile_all: compiled 'mul_mm_tensor' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'quantize' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'softmax' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'norm' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'unary' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'binbcast' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'reduce' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'tri' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'ssm' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'wkv' library in 0.008 sec
+ggml_metal_library_compile_all: compiled 'gated_delta_net' library in 0.008 sec
+ggml_metal_library_compile_all: compiled 'solve_tri' library in 0.008 sec
+ggml_metal_library_compile_all: compiled 'rope' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'conv' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'upscale' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'argsort' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'pool' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'misc' library in 0.003 sec
+ggml_metal_library_compile_all: loaded 39 libraries from embedded data in 0.017 sec (max single = 0.016 sec)
+ggml_metal_rsets_init: creating a residency set collection (keep_alive = 180 s)
+ggml_metal_device_init: GPU name:   MTL0 (Apple A20 Pro GPU)
+ggml_metal_device_init: GPU family: MTLGPUFamilyApple11  (1011)
+ggml_metal_device_init: GPU family: MTLGPUFamilyMetal4  (5002)
+ggml_metal_device_init: simdgroup reduction   = true
+ggml_metal_device_init: simdgroup matrix mul. = true
+ggml_metal_device_init: has unified memory    = true
+ggml_metal_device_init: has bfloat            = true
+ggml_metal_device_init: has tensor            = true
+ggml_metal_device_init: use residency sets    = true
+ggml_metal_device_init: use shared buffers    = true
+ggml_metal_device_init: recommendedMaxWorkingSetSize  =  8589.95 MB
+YARDSTICK_BEGIN runtime=onnxruntime-genai model=onnx-community/Qwen3-0.6B-ONNX task=long-context-1024-gen256 runs=4 context_tokens=2048
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_load model=onnx-community/Qwen3-0.6B-ONNX revision=da1453100cf3ff33ef56d17983fc7a8648706db6 folder=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 device_type=CPU ort=1.26.0 load_s=0.384 eos=151643,151645 max_length=2048 threads=engine-default processors=6 engine_default_threads=3(min(max(1,processors/2),16)) folder_intra_op_num_threads=none telemetry=ORT_DISABLE_TELEMETRY=1,api-disabled
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=16.641 prefill_ms=4676.598 first_step_ms=0.069 decode_ms=3871.281 prefill_tok_s=289.74 decode_tok_s=65.87 engine_ttft_ms=4676.668 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user wants me to list 25 distinct things that a phone can do a phone can do that a cloud model cannot. Each item needs two full sentences of explanation.\n\nFirst, I need to identify 25 distinct things that a phone can do. Since the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25"]
+YARDSTICK_RUN_OK run=1 cold=1 decode_tok_s=65.87 decode_tok_s_wall=65.83 ttft_ms=4694 prefill_tok_s=289.7 prefill_tok_s_wall=288.7 prompt_tokens=1355 peak_mb=2349 median_mb=1579 median_resident_mb=1738 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=1 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=37.002 prefill_ms=4905.120 first_step_ms=0.074 decode_ms=3944.027 prefill_tok_s=276.24 decode_tok_s=64.65 engine_ttft_ms=4905.194 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user wants me to list 25 distinct things that a phone can do a phone can do that a cloud model cannot. Each item needs two full sentences of explanation.\n\nFirst, I need to identify 25 distinct things that a phone can do. Since the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25"]
+YARDSTICK_RUN_OK run=2 cold=0 decode_tok_s=64.65 decode_tok_s_wall=64.62 ttft_ms=4944 prefill_tok_s=276.2 prefill_tok_s_wall=274.1 prompt_tokens=1355 peak_mb=2522 median_mb=1736 median_resident_mb=1919 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=2 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=39.164 prefill_ms=5067.521 first_step_ms=0.089 decode_ms=4083.652 prefill_tok_s=267.39 decode_tok_s=62.44 engine_ttft_ms=5067.610 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user wants me to list 25 distinct things that a phone can do a phone can do that a cloud model cannot. Each item needs two full sentences of explanation.\n\nFirst, I need to identify 25 distinct things that a phone can do. Since the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25"]
+YARDSTICK_RUN_OK run=3 cold=0 decode_tok_s=62.44 decode_tok_s_wall=62.41 ttft_ms=5108 prefill_tok_s=267.4 prefill_tok_s_wall=265.3 prompt_tokens=1355 peak_mb=2523 median_mb=1737 median_resident_mb=1919 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=3 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=40.062 prefill_ms=5207.962 first_step_ms=0.073 decode_ms=4245.185 prefill_tok_s=260.18 decode_tok_s=60.07 engine_ttft_ms=5208.036 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user wants me to list 25 distinct things that a phone can do a phone can do that a cloud model cannot. Each item needs two full sentences of explanation.\n\nFirst, I need to identify 25 distinct things that a phone can do. Since the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25"]
+YARDSTICK_RUN_OK run=4 cold=0 decode_tok_s=60.07 decode_tok_s_wall=60.04 ttft_ms=5250 prefill_tok_s=260.2 prefill_tok_s_wall=258.1 prompt_tokens=1355 peak_mb=2523 median_mb=1738 median_resident_mb=1920 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=4 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_ALL_DONE
+The app terminated with the exit code 0.
+LAUNCH_TIMING first_line_s=17.4 begin_s=17.5 end_s=55.7
+Launched application with com.example.CoreMLLLMChat bundle identifier.
+Waiting for the application to terminate…
+YARDSTICK_METAL_DEVICE name=Apple A20 Pro GPU registry_id=4294968854
+ggml_metal_device_init: testing tensor API for f16 support
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'
+ggml_metal_library_compile_pipeline: loaded dummy_kernel                                  0x10c9005a0 | th_max = 1024 | th_width =   32
+ggml_metal_device_init: testing tensor API for bfloat support
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'
+ggml_metal_library_compile_pipeline: loaded dummy_kernel                                  0x10c9005a0 | th_max = 1024 | th_width =   32
+ggml_metal_library_init: using embedded metal library
+ggml_metal_library_compile_all: compiled 'fa_aux' library in 0.000 sec
+ggml_metal_library_compile_all: compiled 'fa_f8_e4m3' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'fa_f16' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_f32' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_0' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_1' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_0' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_1' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q8_0' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'fa_tensor' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f8_e4m3' library in 0.008 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f16' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f32' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_0' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_1' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_0' library in 0.006 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_1' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q8_0' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'mul_mv' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'mul_mv_mma' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'mul_mm' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'mul_mm_tensor' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'quantize' library in 0.008 sec
+ggml_metal_library_compile_all: compiled 'softmax' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'norm' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'unary' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'binbcast' library in 0.003 sec
+ggml_metal_library_compile_all: compiled 'reduce' library in 0.009 sec
+ggml_metal_library_compile_all: compiled 'tri' library in 0.009 sec
+ggml_metal_library_compile_all: compiled 'ssm' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'wkv' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'gated_delta_net' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'solve_tri' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'rope' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'conv' library in 0.009 sec
+ggml_metal_library_compile_all: compiled 'upscale' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'argsort' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'pool' library in 0.000 sec
+ggml_metal_library_compile_all: compiled 'misc' library in 0.000 sec
+ggml_metal_library_compile_all: loaded 39 libraries from embedded data in 0.016 sec (max single = 0.013 sec)
+ggml_metal_rsets_init: creating a residency set collection (keep_alive = 180 s)
+ggml_metal_device_init: GPU name:   MTL0 (Apple A20 Pro GPU)
+ggml_metal_device_init: GPU family: MTLGPUFamilyApple11  (1011)
+ggml_metal_device_init: GPU family: MTLGPUFamilyMetal4  (5002)
+ggml_metal_device_init: simdgroup reduction   = true
+ggml_metal_device_init: simdgroup matrix mul. = true
+ggml_metal_device_init: has unified memory    = true
+ggml_metal_device_init: has bfloat            = true
+ggml_metal_device_init: has tensor            = true
+ggml_metal_device_init: use residency sets    = true
+ggml_metal_device_init: use shared buffers    = true
+ggml_metal_device_init: recommendedMaxWorkingSetSize  =  8589.95 MB
+YARDSTICK_BEGIN runtime=onnxruntime-genai model=onnx-community/Qwen3-0.6B-ONNX task=long-context-1024-gen256 runs=4 context_tokens=2048
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_load model=onnx-community/Qwen3-0.6B-ONNX revision=da1453100cf3ff33ef56d17983fc7a8648706db6 folder=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 device_type=CPU ort=1.26.0 load_s=0.379 eos=151643,151645 max_length=2048 threads=engine-default processors=6 engine_default_threads=3(min(max(1,processors/2),16)) folder_intra_op_num_threads=none telemetry=ORT_DISABLE_TELEMETRY=1,api-disabled
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=16.294 prefill_ms=4699.346 first_step_ms=0.069 decode_ms=3861.020 prefill_tok_s=288.34 decode_tok_s=66.04 engine_ttft_ms=4699.416 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user wants me to list 25 distinct things that a phone can do a phone can do that a cloud model cannot. Each item needs two full sentences of explanation.\n\nFirst, I need to identify 25 distinct things that a phone can do. Since the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25"]
+YARDSTICK_RUN_OK run=1 cold=1 decode_tok_s=66.04 decode_tok_s_wall=66.01 ttft_ms=4716 prefill_tok_s=288.3 prefill_tok_s_wall=287.3 prompt_tokens=1355 peak_mb=2352 median_mb=1576 median_resident_mb=1740 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=1 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=38.483 prefill_ms=4956.462 first_step_ms=0.071 decode_ms=3948.641 prefill_tok_s=273.38 decode_tok_s=64.58 engine_ttft_ms=4956.534 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user wants me to list 25 distinct things that a phone can do a phone can do that a cloud model cannot. Each item needs two full sentences of explanation.\n\nFirst, I need to identify 25 distinct things that a phone can do. Since the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25"]
+YARDSTICK_RUN_OK run=2 cold=0 decode_tok_s=64.58 decode_tok_s_wall=64.55 ttft_ms=4996 prefill_tok_s=273.4 prefill_tok_s_wall=271.2 prompt_tokens=1355 peak_mb=2519 median_mb=1733 median_resident_mb=1922 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=2 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=39.821 prefill_ms=5083.383 first_step_ms=0.081 decode_ms=4078.504 prefill_tok_s=266.55 decode_tok_s=62.52 engine_ttft_ms=5083.464 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user wants me to list 25 distinct things that a phone can do a phone can do that a cloud model cannot. Each item needs two full sentences of explanation.\n\nFirst, I need to identify 25 distinct things that a phone can do. Since the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25"]
+YARDSTICK_RUN_OK run=3 cold=0 decode_tok_s=62.52 decode_tok_s_wall=62.49 ttft_ms=5125 prefill_tok_s=266.6 prefill_tok_s_wall=264.4 prompt_tokens=1355 peak_mb=2519 median_mb=1734 median_resident_mb=1922 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=3 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=40.509 prefill_ms=5205.264 first_step_ms=0.083 decode_ms=4235.423 prefill_tok_s=260.31 decode_tok_s=60.21 engine_ttft_ms=5205.347 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, the user wants me to list 25 distinct things that a phone can do a phone can do that a cloud model cannot. Each item needs two full sentences of explanation.\n\nFirst, I need to identify 25 distinct things that a phone can do. Since the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25 distinct things that a phone can do.\n\nEach of these 25 things needs two full sentences of explanation. The first sentence should explain the thing, and the second sentence should explain the thing further.\n\nSince the user mentioned that the numbered blocks are filler text, I should focus on the 25"]
+YARDSTICK_RUN_OK run=4 cold=0 decode_tok_s=60.21 decode_tok_s_wall=60.18 ttft_ms=5247 prefill_tok_s=260.3 prefill_tok_s_wall=258.2 prompt_tokens=1355 peak_mb=2520 median_mb=1734 median_resident_mb=1923 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=4 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_ALL_DONE
+The app terminated with the exit code 0.
+LAUNCH_TIMING first_line_s=17.7 begin_s=17.8 end_s=55.9

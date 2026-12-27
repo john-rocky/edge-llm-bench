@@ -1,0 +1,3 @@
+# Measured in this run and not in this folder's data, one per line (runtime, model, task: why).
+core-ai core-ai/qwen3-0.6b-4bit-gpu short-chat: no record
+core-ai core-ai/qwen3-1.7b-gpu short-chat: no record

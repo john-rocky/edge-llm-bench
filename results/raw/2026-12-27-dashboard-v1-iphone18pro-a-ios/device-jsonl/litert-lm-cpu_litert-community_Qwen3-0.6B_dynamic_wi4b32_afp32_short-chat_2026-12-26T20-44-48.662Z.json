@@ -1,0 +1,82 @@
+{
+  "conditions": {
+    "run": 1,
+    "threads": 4,
+    "threadsChosenBy": "engine"
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "27D8809C-071E-4D9B-A21C-3679BA428859",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 50.591844703248206,
+    "decodeTokensPerSecondWallClock": 52.763701767860965,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 494,
+    "generatedTokenCount": 128,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 18.931031227111816,
+    "interTokenLatencyP95MS": 20.2789306640625,
+    "interTokenLatencyP99MS": 20.628929138183594,
+    "loadTimeSeconds": 0.6619449853897095,
+    "memoryAfterGenerationMB": 727.7844696044922,
+    "memoryAfterLoadMB": 759.7375030517578,
+    "memoryBaselineMB": 66.70497131347656,
+    "memoryFinalResidentMB": 1597.015625,
+    "memoryMedianMB": 892.8313903808594,
+    "memoryMedianResidentMB": 1700.5,
+    "memoryPeakDuringDecodeMB": 897.0970153808594,
+    "memoryPeakResidentMB": 1723.421875,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 19,
+    "promptTokensPerSecond": 57.4028965803735,
+    "promptTokensPerSecondWallClock": 38.48474974966636,
+    "stopReason": "length",
+    "streamedChunkCount": 126,
+    "totalGenerationTimeSeconds": 2.862928032875061
+  },
+  "model": {
+    "displayName": "Qwen3 0.6B (.litertlm, dynamic wi4b32 GPU build)",
+    "hfFilePatterns": [
+      "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3-0.6B",
+    "id": "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32",
+    "onDiskSizeMB": 344,
+    "parameterCountB": 0.6,
+    "primaryFile": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+    "quantization": "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)",
+    "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0"
+  },
+  "modelRevision": "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
+  "outputSample": "Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what on-device AI is. From what I remember, AI is a subset of machine learning, and on-device AI refers to using AI in devices like smartphones or computers without needing a server. \n\nWait, but I should make sure. Maybe I should explain it step by step. On-device AI is about using AI in the device itself, not relying on external data or servers. So, examples would be features like facial recognition or personalized recommendations. \n\nBut the user might be confused. Let me clarify: on-device AI is about",
+  "parameters": {
+    "maxTokens": 128,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm-cpu",
+  "schemaVersion": 1,
+  "task": "short-chat",
+  "timestamp": "2026-12-26T20:44:48Z"
+}

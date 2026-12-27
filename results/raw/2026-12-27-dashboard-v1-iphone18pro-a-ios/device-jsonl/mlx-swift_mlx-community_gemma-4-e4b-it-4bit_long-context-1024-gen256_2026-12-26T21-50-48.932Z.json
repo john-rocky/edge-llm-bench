@@ -1,0 +1,83 @@
+{
+  "conditions": {
+    "promptVersion": "noref-2026-10-19",
+    "run": 3
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "E70BC97D-8A54-4788-9D7A-432DDE23CB4E",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2554,
+    "decodeRateRollingWindow": [
+      36.548195064894834,
+      36.509059646157894
+    ],
+    "decodeTokensPerSecond": 36.67047025869024,
+    "decodeTokensPerSecondWallClock": 36.5281001143096,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 784,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 27.354955673217773,
+    "interTokenLatencyP95MS": 27.72998809814453,
+    "interTokenLatencyP99MS": 28.01799774169922,
+    "memoryAfterGenerationMB": 4604.099189758301,
+    "memoryAfterLoadMB": 4604.021064758301,
+    "memoryBaselineMB": 4604.021064758301,
+    "memoryFinalResidentMB": 676.703125,
+    "memoryMedianMB": 4604.099189758301,
+    "memoryMedianResidentMB": 676.703125,
+    "memoryPeakDuringDecodeMB": 5129.130439758301,
+    "memoryPeakResidentMB": 676.703125,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1124,
+    "promptTokensPerSecond": 1447.9535317994635,
+    "promptTokensPerSecondWallClock": 1432.8840410121618,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 7.772240042686462
+  },
+  "model": {
+    "displayName": "Gemma 4 E4B (4-bit)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "mlx-community/gemma-4-e4b-it-4bit",
+    "id": "mlx-community/gemma-4-e4b-it-4bit",
+    "onDiskSizeMB": 3000,
+    "parameterCountB": 4,
+    "primaryFile": "",
+    "quantization": "Q4",
+    "sha256": "a55e574e997468e8544d791d755b0584ad373400372ceb1df997c0089b03596f"
+  },
+  "modelRevision": "475b9088d29754a3379866cf5aeb6b41acd313c2",
+  "outputSample": "Here are 25 distinct things on-device AI lets a phone do that a cloud model cannot:\n\n1. **Real-time Voice Activity Detection (VAD):** The phone can instantly determine when speech begins and ends without needing constant cloud processing. This allows for immediate activation of local features like transcription or noise cancellation while preserving battery life.\n2. **Low-Latency Wake Word Detection:** The device can continuously listen for a specific command phrase using a small, highly optimized local model. This enables near-instantaneous activation of the main AI features without incurring network latency.\n3. **Offline Speech-to-Text Transcription:** For critical or privacy-sensitive inputs, the phone can transcribe audio entirely on the device even with no network connection. This ensures that important commands or recordings are never lost due to connectivity issues.\n4. **On-Device Image Filtering/Enhancement:** The phone can apply complex computational photography algorithms like noise reduction or scene detection immediately upon capture. This allows for instant visual feedback and superior low-light performance without uploading the raw data.\n5. **Local Biometric Authentication:** Facial recognition or fingerprint matching runs entirely on the device's secure enclave. This provides a faster, more private, and always-available security layer compared to",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-26T21:50:48Z"
+}

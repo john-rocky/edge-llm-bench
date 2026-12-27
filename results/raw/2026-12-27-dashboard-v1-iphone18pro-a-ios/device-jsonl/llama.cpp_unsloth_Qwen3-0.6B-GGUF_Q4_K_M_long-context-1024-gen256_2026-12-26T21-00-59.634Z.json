@@ -1,0 +1,85 @@
+{
+  "conditions": {
+    "chatTemplate": "jinja",
+    "contextTokensAllocated": 2048,
+    "flashAttn": "auto, set to enabled",
+    "promptVersion": "noref-2026-10-19",
+    "run": 4,
+    "thinking": "template-default"
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "BBB5C271-1A2E-4C88-8BCA-AA081CFE13CD",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 155.91047860706811,
+    "decodeTokensPerSecondWallClock": 155.31174816189923,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 297,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 6.374001502990723,
+    "interTokenLatencyP95MS": 7.164955139160156,
+    "interTokenLatencyP99MS": 7.5119733810424805,
+    "memoryAfterGenerationMB": 363.5649871826172,
+    "memoryAfterLoadMB": 363.5337371826172,
+    "memoryBaselineMB": 363.5337371826172,
+    "memoryFinalResidentMB": 837.78125,
+    "memoryMedianMB": 363.5962371826172,
+    "memoryMedianResidentMB": 837.78125,
+    "memoryPeakDuringDecodeMB": 363.5962371826172,
+    "memoryPeakResidentMB": 837.78125,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1355,
+    "promptTokensPerSecond": 4695.045308285522,
+    "promptTokensPerSecondWallClock": 4557.947477534195,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 1.9391460418701172
+  },
+  "model": {
+    "displayName": "Qwen3-0.6B Q4_K_M (GGUF)",
+    "hfFilePatterns": [
+      "Qwen3-0.6B-Q4_K_M.gguf"
+    ],
+    "hfRepoId": "unsloth/Qwen3-0.6B-GGUF",
+    "id": "unsloth/Qwen3-0.6B-GGUF/Q4_K_M",
+    "onDiskSizeMB": 397,
+    "parameterCountB": 0.6,
+    "primaryFile": "Qwen3-0.6B-Q4_K_M.gguf",
+    "quantization": "Q4_K_M",
+    "sha256": "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a"
+  },
+  "modelRevision": "50968a4468ef4233ed78cd7c3de230dd1d61a56b",
+  "outputSample": "<think>\nOkay, I need to list 25 distinct things that a phone can do that a cloud model can't. Each item should have two full sentences of explanation. Let me start by thinking about what a phone can do that a cloud model can't. \n\nFirst, I remember that phones have sensors like cameras, GPS, and microphones. Cloud models can process data from these sensors, but maybe the phone can do more specific tasks. For example, a phone's camera might not be as accurate as a cloud model's, but maybe it can handle real-time processing. Wait, but the cloud model can process data in real time, so maybe the phone can do something like image recognition that's too slow. Hmm, maybe not. Let me think again.\n\nAnother thing is the phone's ability to handle multiple tasks. A cloud model can run a single model, but a phone might have more hardware, so it can process more tasks. For example, a phone can run a neural network that's too complex for a cloud model. Or maybe the phone can do something like language translation that's too slow. \n\nWait, the user wants things that a cloud model can't do. So maybe the phone can't run a specific algorithm, or it can't handle",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-26T21:00:59Z"
+}

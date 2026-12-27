@@ -1,0 +1,80 @@
+{
+  "conditions": {
+    "run": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "EB47C3C3-EA2F-45BA-8660-CECDBC8DC5B2",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 41.25841329718279,
+    "decodeTokensPerSecondWallClock": 41.58890555710578,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 114,
+    "generatedTokenCount": 128,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 24.201035499572754,
+    "interTokenLatencyP95MS": 24.40500259399414,
+    "interTokenLatencyP99MS": 24.755001068115234,
+    "memoryAfterGenerationMB": 787.0048675537109,
+    "memoryAfterLoadMB": 784.9892425537109,
+    "memoryBaselineMB": 784.9892425537109,
+    "memoryFinalResidentMB": 2832.65625,
+    "memoryMedianMB": 786.9892425537109,
+    "memoryMedianResidentMB": 2832.640625,
+    "memoryPeakDuringDecodeMB": 787.0048675537109,
+    "memoryPeakResidentMB": 2832.65625,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 20,
+    "promptTokensPerSecond": 323.1041677174283,
+    "promptTokensPerSecondWallClock": 176.2036824068502,
+    "stopReason": "length",
+    "streamedChunkCount": 128,
+    "totalGenerationTimeSeconds": 3.167296051979065
+  },
+  "model": {
+    "displayName": "Gemma 4 E4B (.litertlm)",
+    "hfFilePatterns": [
+      "gemma-4-E4B-it.litertlm"
+    ],
+    "hfRepoId": "litert-community/gemma-4-E4B-it-litert-lm",
+    "id": "litert-community/gemma-4-E4B-it-litert-lm",
+    "onDiskSizeMB": 3750,
+    "parameterCountB": 4,
+    "primaryFile": "gemma-4-E4B-it.litertlm",
+    "quantization": "INT4 (QAT)",
+    "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d"
+  },
+  "modelRevision": "b36a48015f01c40eb6f973fc4dd3b7e67d1f734e",
+  "outputSample": "Imagine you have a super-smart assistant, but instead of that assistant living in the \"cloud\" (a giant computer far away on the internet), it lives **right inside your phone, your watch, or your smart speaker.**\n\n**That is On-Device AI.**\n\nHere is a simple breakdown of what that means:\n\n---\n\n### 🧠 The Simple Analogy: The Local Chef vs. The Restaurant Kitchen\n\n* **Cloud AI (The Restaurant Kitchen):** When you use a big AI service (like asking ChatGPT a complex question), your phone sends the question over the internet to a massive, powerful computer in a data",
+  "parameters": {
+    "maxTokens": 128,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "short-chat",
+  "timestamp": "2026-12-26T21:25:58Z"
+}

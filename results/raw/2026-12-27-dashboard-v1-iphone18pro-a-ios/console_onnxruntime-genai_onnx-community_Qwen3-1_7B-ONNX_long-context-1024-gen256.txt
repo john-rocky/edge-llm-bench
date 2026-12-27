@@ -1,0 +1,174 @@
+Launched application with com.example.CoreMLLLMChat bundle identifier.
+Waiting for the application to terminate…
+YARDSTICK_METAL_DEVICE name=Apple A20 Pro GPU registry_id=4294968854
+ggml_metal_device_init: testing tensor API for f16 support
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'
+ggml_metal_library_compile_pipeline: loaded dummy_kernel                                  0x10d964090 | th_max = 1024 | th_width =   32
+ggml_metal_device_init: testing tensor API for bfloat support
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'
+ggml_metal_library_compile_pipeline: loaded dummy_kernel                                  0x10d964090 | th_max = 1024 | th_width =   32
+ggml_metal_library_init: using embedded metal library
+ggml_metal_library_compile_all: compiled 'fa_aux' library in 0.000 sec
+ggml_metal_library_compile_all: compiled 'fa_f8_e4m3' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_f16' library in 0.003 sec
+ggml_metal_library_compile_all: compiled 'fa_f32' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_0' library in 0.000 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_1' library in 0.009 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_0' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_1' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'fa_q8_0' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'fa_tensor' library in 0.003 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f8_e4m3' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f16' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f32' library in 0.009 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_0' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_1' library in 0.009 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_0' library in 0.006 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_1' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q8_0' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'mul_mv' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'mul_mv_mma' library in 0.014 sec
+ggml_metal_library_compile_all: compiled 'mul_mm' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'mul_mm_tensor' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'quantize' library in 0.008 sec
+ggml_metal_library_compile_all: compiled 'softmax' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'norm' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'unary' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'binbcast' library in 0.006 sec
+ggml_metal_library_compile_all: compiled 'reduce' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'tri' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'ssm' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'wkv' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'gated_delta_net' library in 0.006 sec
+ggml_metal_library_compile_all: compiled 'solve_tri' library in 0.006 sec
+ggml_metal_library_compile_all: compiled 'rope' library in 0.006 sec
+ggml_metal_library_compile_all: compiled 'conv' library in 0.006 sec
+ggml_metal_library_compile_all: compiled 'upscale' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'argsort' library in 0.006 sec
+ggml_metal_library_compile_all: compiled 'pool' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'misc' library in 0.006 sec
+ggml_metal_library_compile_all: loaded 39 libraries from embedded data in 0.017 sec (max single = 0.014 sec)
+ggml_metal_rsets_init: creating a residency set collection (keep_alive = 180 s)
+ggml_metal_device_init: GPU name:   MTL0 (Apple A20 Pro GPU)
+ggml_metal_device_init: GPU family: MTLGPUFamilyApple11  (1011)
+ggml_metal_device_init: GPU family: MTLGPUFamilyMetal4  (5002)
+ggml_metal_device_init: simdgroup reduction   = true
+ggml_metal_device_init: simdgroup matrix mul. = true
+ggml_metal_device_init: has unified memory    = true
+ggml_metal_device_init: has bfloat            = true
+ggml_metal_device_init: has tensor            = true
+ggml_metal_device_init: use residency sets    = true
+ggml_metal_device_init: use shared buffers    = true
+ggml_metal_device_init: recommendedMaxWorkingSetSize  =  8589.95 MB
+YARDSTICK_BEGIN runtime=onnxruntime-genai model=onnx-community/Qwen3-1.7B-ONNX task=long-context-1024-gen256 runs=4 context_tokens=2048
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_load model=onnx-community/Qwen3-1.7B-ONNX revision=cc6a06a21d614e9b8e92a6adfab1074d4e7d2438 folder=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 device_type=CPU ort=1.26.0 load_s=0.682 eos=151643,151645 max_length=2048 threads=engine-default processors=6 engine_default_threads=3(min(max(1,processors/2),16)) folder_intra_op_num_threads=none telemetry=ORT_DISABLE_TELEMETRY=1,api-disabled
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=15.701 prefill_ms=10398.737 first_step_ms=0.074 decode_ms=7190.478 prefill_tok_s=130.30 decode_tok_s=35.46 engine_ttft_ms=10398.811 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, let's see. The user provided a lot of text, which seems to be filler text. The task is to list 25 distinct things on-device AI lets a phone do. \n\nFirst, I need to understand what the user is asking. They want a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 2"]
+YARDSTICK_RUN_OK run=1 cold=1 decode_tok_s=35.46 decode_tok_s_wall=35.45 ttft_ms=10415 prefill_tok_s=130.3 prefill_tok_s_wall=130.1 prompt_tokens=1355 peak_mb=3683 median_mb=2924 median_resident_mb=3072 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=1 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=49.291 prefill_ms=11088.637 first_step_ms=0.084 decode_ms=8298.087 prefill_tok_s=122.20 decode_tok_s=30.73 engine_ttft_ms=11088.721 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, let's see. The user provided a lot of text, which seems to be filler text. The task is to list 25 distinct things on-device AI lets a phone do. \n\nFirst, I need to understand what the user is asking. They want a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 2"]
+YARDSTICK_RUN_OK run=2 cold=0 decode_tok_s=30.73 decode_tok_s_wall=30.72 ttft_ms=11140 prefill_tok_s=122.2 prefill_tok_s_wall=121.6 prompt_tokens=1355 peak_mb=3689 median_mb=2903 median_resident_mb=3074 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=2 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=43.119 prefill_ms=11581.477 first_step_ms=0.078 decode_ms=9030.995 prefill_tok_s=117.00 decode_tok_s=28.24 engine_ttft_ms=11581.555 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, let's see. The user provided a lot of text, which seems to be filler text. The task is to list 25 distinct things on-device AI lets a phone do. \n\nFirst, I need to understand what the user is asking. They want a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 2"]
+YARDSTICK_RUN_OK run=3 cold=0 decode_tok_s=28.24 decode_tok_s_wall=28.23 ttft_ms=11626 prefill_tok_s=117.0 prefill_tok_s_wall=116.5 prompt_tokens=1355 peak_mb=3690 median_mb=2904 median_resident_mb=3075 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=3 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=40.586 prefill_ms=11953.906 first_step_ms=0.084 decode_ms=10529.981 prefill_tok_s=113.35 decode_tok_s=24.22 engine_ttft_ms=11953.990 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, let's see. The user provided a lot of text, which seems to be filler text. The task is to list 25 distinct things on-device AI lets a phone do. \n\nFirst, I need to understand what the user is asking. They want a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 2"]
+YARDSTICK_RUN_OK run=4 cold=0 decode_tok_s=24.22 decode_tok_s_wall=24.21 ttft_ms=11996 prefill_tok_s=113.4 prefill_tok_s_wall=113.0 prompt_tokens=1355 peak_mb=3690 median_mb=2905 median_resident_mb=3076 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=4 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_ALL_DONE
+The app terminated with the exit code 0.
+LAUNCH_TIMING first_line_s=17.6 begin_s=17.7 end_s=100.2
+Launched application with com.example.CoreMLLLMChat bundle identifier.
+Waiting for the application to terminate…
+YARDSTICK_METAL_DEVICE name=Apple A20 Pro GPU registry_id=4294968854
+ggml_metal_device_init: testing tensor API for f16 support
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'
+ggml_metal_library_compile_pipeline: loaded dummy_kernel                                  0x10ad98090 | th_max = 1024 | th_width =   32
+ggml_metal_device_init: testing tensor API for bfloat support
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'
+ggml_metal_library_compile_pipeline: loaded dummy_kernel                                  0x10ad98090 | th_max = 1024 | th_width =   32
+ggml_metal_library_init: using embedded metal library
+ggml_metal_library_compile_all: compiled 'fa_aux' library in 0.000 sec
+ggml_metal_library_compile_all: compiled 'fa_f8_e4m3' library in 0.016 sec
+ggml_metal_library_compile_all: compiled 'fa_f16' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'fa_f32' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_0' library in 0.001 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_1' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_0' library in 0.002 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_1' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'fa_q8_0' library in 0.015 sec
+ggml_metal_library_compile_all: compiled 'fa_tensor' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f8_e4m3' library in 0.015 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f16' library in 0.004 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f32' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_0' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_1' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_0' library in 0.006 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_1' library in 0.008 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q8_0' library in 0.014 sec
+ggml_metal_library_compile_all: compiled 'mul_mv' library in 0.008 sec
+ggml_metal_library_compile_all: compiled 'mul_mv_mma' library in 0.005 sec
+ggml_metal_library_compile_all: compiled 'mul_mm' library in 0.012 sec
+ggml_metal_library_compile_all: compiled 'mul_mm_tensor' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'quantize' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'softmax' library in 0.009 sec
+ggml_metal_library_compile_all: compiled 'norm' library in 0.014 sec
+ggml_metal_library_compile_all: compiled 'unary' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'binbcast' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'reduce' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'tri' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'ssm' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'wkv' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'gated_delta_net' library in 0.011 sec
+ggml_metal_library_compile_all: compiled 'solve_tri' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'rope' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'conv' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'upscale' library in 0.013 sec
+ggml_metal_library_compile_all: compiled 'argsort' library in 0.009 sec
+ggml_metal_library_compile_all: compiled 'pool' library in 0.007 sec
+ggml_metal_library_compile_all: compiled 'misc' library in 0.007 sec
+ggml_metal_library_compile_all: loaded 39 libraries from embedded data in 0.017 sec (max single = 0.016 sec)
+ggml_metal_rsets_init: creating a residency set collection (keep_alive = 180 s)
+ggml_metal_device_init: GPU name:   MTL0 (Apple A20 Pro GPU)
+ggml_metal_device_init: GPU family: MTLGPUFamilyApple11  (1011)
+ggml_metal_device_init: GPU family: MTLGPUFamilyMetal4  (5002)
+ggml_metal_device_init: simdgroup reduction   = true
+ggml_metal_device_init: simdgroup matrix mul. = true
+ggml_metal_device_init: has unified memory    = true
+ggml_metal_device_init: has bfloat            = true
+ggml_metal_device_init: has tensor            = true
+ggml_metal_device_init: use residency sets    = true
+ggml_metal_device_init: use shared buffers    = true
+ggml_metal_device_init: recommendedMaxWorkingSetSize  =  8589.95 MB
+YARDSTICK_BEGIN runtime=onnxruntime-genai model=onnx-community/Qwen3-1.7B-ONNX task=long-context-1024-gen256 runs=4 context_tokens=2048
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_load model=onnx-community/Qwen3-1.7B-ONNX revision=cc6a06a21d614e9b8e92a6adfab1074d4e7d2438 folder=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 device_type=CPU ort=1.26.0 load_s=0.686 eos=151643,151645 max_length=2048 threads=engine-default processors=6 engine_default_threads=3(min(max(1,processors/2),16)) folder_intra_op_num_threads=none telemetry=ORT_DISABLE_TELEMETRY=1,api-disabled
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=16.386 prefill_ms=10419.638 first_step_ms=0.078 decode_ms=7254.111 prefill_tok_s=130.04 decode_tok_s=35.15 engine_ttft_ms=10419.715 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, let's see. The user provided a lot of text, which seems to be filler text. The task is to list 25 distinct things on-device AI lets a phone do. \n\nFirst, I need to understand what the user is asking. They want a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 2"]
+YARDSTICK_RUN_OK run=1 cold=1 decode_tok_s=35.15 decode_tok_s_wall=35.14 ttft_ms=10437 prefill_tok_s=130.0 prefill_tok_s_wall=129.8 prompt_tokens=1355 peak_mb=3684 median_mb=2924 median_resident_mb=3072 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=1 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=38.212 prefill_ms=11111.893 first_step_ms=0.078 decode_ms=8312.480 prefill_tok_s=121.94 decode_tok_s=30.68 engine_ttft_ms=11111.971 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, let's see. The user provided a lot of text, which seems to be filler text. The task is to list 25 distinct things on-device AI lets a phone do. \n\nFirst, I need to understand what the user is asking. They want a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 2"]
+YARDSTICK_RUN_OK run=2 cold=0 decode_tok_s=30.68 decode_tok_s_wall=30.67 ttft_ms=11152 prefill_tok_s=121.9 prefill_tok_s_wall=121.5 prompt_tokens=1355 peak_mb=3689 median_mb=2903 median_resident_mb=3074 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=2 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=38.993 prefill_ms=11716.305 first_step_ms=0.086 decode_ms=9044.144 prefill_tok_s=115.65 decode_tok_s=28.20 engine_ttft_ms=11716.392 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, let's see. The user provided a lot of text, which seems to be filler text. The task is to list 25 distinct things on-device AI lets a phone do. \n\nFirst, I need to understand what the user is asking. They want a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 2"]
+YARDSTICK_RUN_OK run=3 cold=0 decode_tok_s=28.20 decode_tok_s_wall=28.19 ttft_ms=11757 prefill_tok_s=115.7 prefill_tok_s_wall=115.3 prompt_tokens=1355 peak_mb=3690 median_mb=2904 median_resident_mb=3075 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=3 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE ortgenai_run prompt_tokens=1355 picked_tokens=256 decode_tokens=255 generator_ms=40.040 prefill_ms=11946.065 first_step_ms=0.084 decode_ms=10325.220 prefill_tok_s=113.43 decode_tok_s=24.70 engine_ttft_ms=11946.149 stop=length max_length=2048 sampler=greedy templated_sha256=e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9
+YARDSTICK_NOTE ortgenai_text ["<think>\nOkay, let's see. The user provided a lot of text, which seems to be filler text. The task is to list 25 distinct things on-device AI lets a phone do. \n\nFirst, I need to understand what the user is asking. They want a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 25 things that a phone can do with on-device AI. \n\nBut looking at the provided text, it's a series of filler text blocks. Each block starts with a number (like [0], [1], etc.) and then contains a lot of text. \n\nSo the user is asking for a list of 2"]
+YARDSTICK_RUN_OK run=4 cold=0 decode_tok_s=24.70 decode_tok_s_wall=24.69 ttft_ms=11988 prefill_tok_s=113.4 prefill_tok_s_wall=113.0 prompt_tokens=1355 peak_mb=3690 median_mb=2905 median_resident_mb=3076 ctx=2048 tokens=255 thermal_initial=nominal thermal_final=nominal harness=2026-07-30-protocol-r4
+YARDSTICK_ENERGY run=4 state=charging battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
+YARDSTICK_ALL_DONE
+The app terminated with the exit code 0.
+LAUNCH_TIMING first_line_s=17.6 begin_s=17.7 end_s=100.2

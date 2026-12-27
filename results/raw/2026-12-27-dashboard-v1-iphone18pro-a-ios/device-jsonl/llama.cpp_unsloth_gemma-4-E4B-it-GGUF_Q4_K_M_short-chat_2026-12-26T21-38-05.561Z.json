@@ -1,0 +1,82 @@
+{
+  "conditions": {
+    "chatTemplate": "jinja",
+    "contextTokensAllocated": 2048,
+    "flashAttn": "auto, set to enabled",
+    "run": 2,
+    "thinking": false
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "D01F700B-7320-4A58-865A-680CA8201AAB",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 32.448733300598775,
+    "decodeTokensPerSecondWallClock": 32.196036111310825,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 111,
+    "generatedTokenCount": 128,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 31.029105186462402,
+    "interTokenLatencyP95MS": 31.924009323120117,
+    "interTokenLatencyP99MS": 32.270073890686035,
+    "memoryAfterGenerationMB": 314.4432144165039,
+    "memoryAfterLoadMB": 313.4275894165039,
+    "memoryBaselineMB": 313.4275894165039,
+    "memoryFinalResidentMB": 5008.0625,
+    "memoryMedianMB": 315.4432144165039,
+    "memoryMedianResidentMB": 5008.0625,
+    "memoryPeakDuringDecodeMB": 316.4432144165039,
+    "memoryPeakResidentMB": 5008.0625,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 20,
+    "promptTokensPerSecond": 187.05594436001869,
+    "promptTokensPerSecondWallClock": 179.88681761939583,
+    "stopReason": "length",
+    "streamedChunkCount": 128,
+    "totalGenerationTimeSeconds": 4.055770993232727
+  },
+  "model": {
+    "chatTemplateThinking": false,
+    "displayName": "Gemma 4 E4B Q4_K_M (GGUF)",
+    "hfFilePatterns": [
+      "gemma-4-E4B-it-Q4_K_M.gguf"
+    ],
+    "hfRepoId": "unsloth/gemma-4-E4B-it-GGUF",
+    "id": "unsloth/gemma-4-E4B-it-GGUF/Q4_K_M",
+    "onDiskSizeMB": 3300,
+    "parameterCountB": 4,
+    "primaryFile": "gemma-4-E4B-it-Q4_K_M.gguf",
+    "quantization": "Q4_K_M"
+  },
+  "outputSample": "Imagine you have a smart assistant on your phone, like Siri or Google Assistant.\n\n**In the old way (Cloud AI):** When you ask a question, your phone has to send that question *over the internet* to a giant computer somewhere else (the \"cloud\"). That big computer does the thinking, figures out the answer, and then sends the answer *back* to your phone.\n\n**On-Device AI is different. It means the \"thinking\" happens right there, on your own device (your phone, your laptop, etc.).**\n\n---\n\n### Simple Analogy: The Calculator vs. The Library\n\n",
+  "parameters": {
+    "maxTokens": 128,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "short-chat",
+  "timestamp": "2026-12-26T21:38:05Z"
+}

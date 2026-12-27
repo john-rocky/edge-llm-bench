@@ -1,0 +1,142 @@
+{
+ "campaign": "results/raw/2026-12-27-dashboard-v1-iphone18pro-a-ios",
+ "phase": "payload",
+ "cells": "matrices/dashboard-text-v1-ios-a.cells",
+ "device_key": "iphone18pro",
+ "device_display": "iPhone 18 Pro",
+ "device_identifier": "iPhone19,2",
+ "platform": "iphone",
+ "attempt": 1,
+ "started": "2026-12-27 05:30:27",
+ "ended": "2026-12-27 07:22:47",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 1.007 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "verdict": "COMPLETED",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 214.1044670258664,
+    "n": 5,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-iphone18pro-a-anchor-ios",
+     "median": 212.61586548116108,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-iphone18pro-a-anchor-ios",
+     "median": 212.61586548116108,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-iphone18pro-a-anchor-ios",
+     "median": 212.61586548116108,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 1.0070013662495814
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-iphone18pro-a-anchor-ios",
+     "median": 49.58407070278105,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-iphone18pro-a-anchor-ios",
+     "median": 49.58407070278105,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-iphone18pro-a-anchor-ios",
+     "median": 49.58407070278105,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-27-dashboard-v1-iphone18pro-a-anchor-ios",
+ "runner_exit": 0,
+ "cells_expected": 26,
+ "cells_with_records": 24,
+ "cells_failed": [
+  [
+   "core-ai core-ai/qwen3-0.6b-4bit-gpu short-chat",
+   "Model load failed: [EngineFactory(variant=coreai-pipelined, model=qwen3_0_6b_4bit_dynamic.h18p.aimodelc, ple=stock)] incompatibleCompiledAssetArchitecture(device: \"h19p\", asset: [\"h18p\"])"
+  ],
+  [
+   "core-ai core-ai/qwen3-1.7b-gpu short-chat",
+   "Model load failed: [EngineFactory(variant=coreai-pipelined, model=qwen3_1_7b_dynamic.h18p.aimodelc, ple=stock)] incompatibleCompiledAssetArchitecture(device: \"h19p\", asset: [\"h18p\"])"
+  ]
+ ],
+ "not_run": [
+  {
+   "row": "ios core-ai core-ai/qwen3-0.6b-4bit-gpu short-chat",
+   "cell": "core-ai core-ai/qwen3-0.6b-4bit-gpu short-chat",
+   "why": "no-number",
+   "said": "no number",
+   "again": "once"
+  },
+  {
+   "row": "ios core-ai core-ai/qwen3-1.7b-gpu short-chat",
+   "cell": "core-ai core-ai/qwen3-1.7b-gpu short-chat",
+   "why": "no-number",
+   "said": "no number",
+   "again": "once"
+  }
+ ],
+ "part": "a",
+ "release_by": "2026-12-27 08:00",
+ "flagged": [
+  "GATE_FAIL onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX long-context-1024-gen256 retry='SPREAD 7.0' (retry kept; flagged capture in device-jsonl-flagged/)",
+  "GATE_FAIL onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX long-context-1024-gen256 retry='SPREAD 21.2' (retry kept; flagged capture in device-jsonl-flagged/)"
+ ],
+ "skipped": [
+  "CELL_SKIP mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit short-chat reason=app-killed-at-model-load-sigkill",
+  "CELL_SKIP core-ai core-ai/gemma4-e4b-gpu short-chat reason=ple-bundle-needs-engine-patch",
+  "CELL_SKIP mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit long-context-1024-gen256 reason=app-killed-at-model-load-sigkill"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1",
+ "pins": {
+  "commit": "fe59f63fcefa8a1ed76f26496e9bb5492185a7f9",
+  "on_main_at": "2026-12-27T00:58:01+09:00"
+ },
+ "not_in_this_commit": 2
+}

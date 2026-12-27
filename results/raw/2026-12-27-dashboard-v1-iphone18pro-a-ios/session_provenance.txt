@@ -1,0 +1,7 @@
+    • OS Build Update: 24B5099f
+    • OS Version: 27.2
+session start 2026-12-27 05:36:49
+cells: matrices/dashboard-text-v1-ios-a.cells
+gate deadline 07:58:00 (BENCH_GATE_DEADLINE): a payload cell's re-run starts only when it and the cells after it end by then
+core-ai bundle core-ai/qwen3-0.6b-4bit-gpu: phone Documents/CoreAIModels/qwen3_0_6b_4bit_gpu main=qwen3_0_6b_4bit_dynamic.h18p.aimodelc main.hash=9b49084229c36274c3721914be984a8aefb9a48bd24156de6004a0dc92e0b902
+core-ai bundle core-ai/qwen3-1.7b-gpu: phone Documents/CoreAIModels/qwen3_1_7b_gpu main=qwen3_1_7b_dynamic.h18p.aimodelc main.hash=e62de13b81bcbc15c894a287b0b2b0553ebe45e6d563403f02b89bd368d44ea3
