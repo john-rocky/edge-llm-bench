@@ -1,0 +1,13 @@
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-2048-gen256 runs=4 cooldown=60 context-tokens=8192
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL long-context-2048-gen256 runs=4 cooldown=60 context-tokens=8192
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-3072x256 runs=4 cooldown=60 context-tokens=4096
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL native-benchmark-3072x256 runs=4 cooldown=60 context-tokens=4096
+mac llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 runs=4 context-tokens=2048
+mac llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Qwen_Qwen3.5-0.8B-Q4_0 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-3072x256 runs=4 context-tokens=4096
+mac mlx-swift Qwen/Qwen3-0.6B-MLX-4bit native-benchmark-3072x256 runs=4 context-tokens=4096
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-31744x256 runs=4 context-tokens=32768
+mac mlx-swift Qwen/Qwen3-0.6B-MLX-4bit native-benchmark-31744x256 runs=4 context-tokens=32768
