@@ -49,6 +49,7 @@
    "litert-lm-cpu LFM3-1.7B_mixed_int4_ekv2048.litertlm": {"seconds": 24, "from": "measured: 2026-12-23-dashboard-v1-s26-native-t-android"},
    "litert-lm-gpu LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm": {"seconds": 18, "from": "measured: 2026-12-23-dashboard-v1-s26-native-t-android"},
    "llama.cpp LFM3-1.7B-Q4_K_M.gguf": {"seconds": 150, "from": "measured: 2026-12-23-dashboard-v1-s26-native-t-android"},
+   "llama.cpp LFM3-1.7B-Q4_0.gguf": {"seconds": 69, "from": "208 and 36.8 tokens a second, two launches: the 1K text of 2026-12-28"},
    "litert-lm-gpu LFM3-1.7B_int4_gpu_ekv2048.litertlm": {"seconds": 18, "from": "another file of the model, measured: 2026-12-23-dashboard-v1-s26-native-t-android"},
    "llama.cpp-gpu LFM3-1.7B-Q4_K_M.gguf": {"seconds": 67, "from": "a larger model, LFM2-2.6B, measured: 2026-12-02-s26-llama-protocol-opencl-android"},
    "litert-lm-gpu LFM2.5-350M_int4_v0200.litertlm": {"seconds": 12, "from": "6664 and 147.3 tokens a second: an older file of the model, 3 runs to 2026-11-20"},

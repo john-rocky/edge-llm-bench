@@ -14,4 +14,5 @@ android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-
 # --- Qwen3-4B ---
 android litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit
 android litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit
-android llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 cooldown=300 file=Qwen3-4B-Q4_K_M.gguf exclude-on=pixel8a:pixel8a-model-over-size-limit
+android llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 cooldown=300 file=Qwen3-4B-Q4_K_M.gguf exclude-on=pixel8a:pixel8a-model-over-size-limit;s26:a-faster-public-file-runs-on-this-phone
+android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-1024x256 cooldown=300 file=Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone

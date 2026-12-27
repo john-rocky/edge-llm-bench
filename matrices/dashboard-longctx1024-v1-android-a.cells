@@ -39,4 +39,5 @@ android llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF long-context-1024-gen256 file
 android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=cpu file=LFM3-1.7B_mixed_int4_ekv2048.litertlm context-tokens=2048
 android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm context-tokens=2048 exclude-on=s26:a-faster-public-file-runs-on-this-phone
 android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_int4_gpu_ekv2048.litertlm context-tokens=2048 exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone
-android llama.cpp LiquidAI/LFM3-1.7B-GGUF long-context-1024-gen256 file=LFM3-1.7B-Q4_K_M.gguf context-tokens=2048
+android llama.cpp LiquidAI/LFM3-1.7B-GGUF long-context-1024-gen256 file=LFM3-1.7B-Q4_K_M.gguf context-tokens=2048 exclude-on=s26:a-faster-public-file-runs-on-this-phone
+android llama.cpp bartowski/LFM3-1.7B-GGUF long-context-1024-gen256 file=LFM3-1.7B-Q4_0.gguf context-tokens=2048 exclude-on=pixel11pro,pixel8a:another-file-of-this-model-runs-on-this-phone

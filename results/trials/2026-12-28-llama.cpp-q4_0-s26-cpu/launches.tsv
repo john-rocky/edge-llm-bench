@@ -1,0 +1,17 @@
+launch	model	task	file	prompt_tokens	reply_tokens	lowest_clock_limit_ghz	battery_c_at_start
+1	LFM3 1.7B	1K text	bartowski LFM3-1.7B-Q4_0.gguf	1602	256	3.19 3.13	25.8
+2	LFM3 1.7B	1K text	LiquidAI LFM3-1.7B-Q4_K_M.gguf	1602	256	2.00 1.98	30.9
+3	LFM3 1.7B	1K text	LiquidAI LFM3-1.7B-Q4_K_M.gguf	1602	256	2.00 1.98	32.8
+4	LFM3 1.7B	1K text	bartowski LFM3-1.7B-Q4_0.gguf	1602	256	2.00 1.98	34.0
+5	LFM3 1.7B	short chat	bartowski LFM3-1.7B-Q4_0.gguf	21	128	3.19 3.13	34.7
+6	LFM3 1.7B	short chat	LiquidAI LFM3-1.7B-Q4_K_M.gguf	21	128	3.19 3.40	34.5
+7	LFM3 1.7B	short chat	LiquidAI LFM3-1.7B-Q4_K_M.gguf	21	128	3.19 3.40	34.6
+8	LFM3 1.7B	short chat	bartowski LFM3-1.7B-Q4_0.gguf	21	128	3.30 3.65	34.5
+9	Qwen3 4B	1K text	Qwen3-4B-Q4_0-pure.gguf	1355	256	1.79 1.75	34.3
+10	Qwen3 4B	1K text	unsloth Qwen3-4B-Q4_K_M.gguf	1355	256	1.56 1.50	36.6
+11	Qwen3 4B	1K text	unsloth Qwen3-4B-Q4_K_M.gguf	1355	256	1.56 1.50	38.6
+12	Qwen3 4B	1K text	Qwen3-4B-Q4_0-pure.gguf	1355	256	1.56 1.50	39.4
+13	Qwen3 4B	short chat	Qwen3-4B-Q4_0-pure.gguf	19	128	2.75 2.67	40.0
+14	Qwen3 4B	short chat	unsloth Qwen3-4B-Q4_K_M.gguf	19	128	1.56 1.50	40.2
+15	Qwen3 4B	short chat	unsloth Qwen3-4B-Q4_K_M.gguf	19	128	1.79 1.75	40.3
+16	Qwen3 4B	short chat	Qwen3-4B-Q4_0-pure.gguf	19	128	2.50 2.44	40.2

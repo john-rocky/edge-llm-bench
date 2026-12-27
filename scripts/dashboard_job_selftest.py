@@ -10350,11 +10350,12 @@ def native_nights(tmp, dj):
             ("pixel8a", 25.0, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 1, "native-qwen06": 1, "lfm3-gpu": 1, "lfm25-cpu": 2}, pinned),
             ("pixel8a", 21.9, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 1, "native-qwen06": 1, "lfm3-gpu": 1, "lfm25-cpu": 1, "selfpairs1": 2}, pinned),
             ("pixel8a", 25.0, ("t",), pixel8, pinned), ("pixel8a", 25.0, ("t",), pixel8, beside),
-            # t's new lines do not bring it back on the Pixel 11 Pro, and on the S26 it stands behind every list of these nights
+            # t's new lines do not bring it back on the Pixel 11 Pro, and on the S26 it stands behind every list of these nights. There t
+            # holds two llama.cpp files of LFM3 1.7B, one for the CPU, so the last list's files wait for the day, as with less room
             ("pixel11pro", 250.0, ("t",), pixel11, beside),
-            ("s26", 79.6, ("t", "a", "stress"), s26, beside),
+            ("s26", 79.6, ("t", "a", "stress"), tight, beside),
             # the same after two sessions of the week, the S26's state on the evening of 12-23
-            ("s26", 79.6, ("t", "t", "a", "stress"), s26, beside)):
+            ("s26", 79.6, ("t", "t", "a", "stress"), tight, beside)):
         # the Pixel 11 Pro has room for the files of every list, so those of b1 and b2 are there from an earlier week
         there = (*(done or ("t",)), *(("b1", "b2") if key == "pixel11pro" else ()))
         w = WeekBench(tmp, dj, key, f"native-{key}-{free:g}-{len(done)}-{os.path.basename(tree)}", free, there, tree, until="2099-01-11T12:00")

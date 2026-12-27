@@ -164,11 +164,11 @@ class CellsContract(unittest.TestCase):
         # The original 69 pairs, three arms per added model, including excluded MLX pairs, and the second GPU file of LFM3-1.7B
         # that the Mac runs beside the older one. Then LiteRT-LM and llama.cpp on the Mac's CPU: three rows of Qwen3 1.7B, two of 4B.
         # Then MLX's Python package and llama.cpp's Q4_0 file on the Mac's GPU, for three sizes of Qwen3.
-        # Then llama.cpp's Q4_0 file on the Galaxy S26, for two models, and there LiteRT-LM's newer GPU file of LFM3 1.7B.
+        # Then llama.cpp's Q4_0 file on the Galaxy S26, for four models, and there LiteRT-LM's newer GPU file of LFM3 1.7B.
         # Then the files that llama.cpp runs on the iPhone in place of the older ones, for five models.
         # Then the files that LiteRT-LM and llama.cpp run on the Mac's GPU in place of the older ones, for three sizes of Gemma 4.
         # Then the files that ExecuTorch ran on the Mac's GPU before its present ones, for three sizes of Qwen3: excluded, for their last numbers.
-        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 4) + 1 + 3 + 2 + 2 * 3 + 2 + 1 + 5 + 2 * 3 + 3)
+        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 4) + 1 + 3 + 2 + 2 * 3 + 4 + 1 + 5 + 2 * 3 + 3)
 
     def test_weekly_rows_are_the_1024_set(self):
         def alone(row):       # as a row that runs in no turns
@@ -180,7 +180,7 @@ class CellsContract(unittest.TestCase):
             return row.replace("cooldown=300", "cooldown=60") if row.startswith("mac ") else row
         defined = {now(r[0])
                    for path in ONLY_1024 for r in rows(path) if r[4] == TASK}
-        for part, count in (("android-t", 7), ("ios-t", 6), ("mac-t", 7), ("mac-u", 8)):
+        for part, count in (("android-t", 8), ("ios-t", 6), ("mac-t", 7), ("mac-u", 8)):
             platform, part = part.split("-")[0], ROOT / f"matrices/dashboard-text-v1-{part}.cells"
             added = [alone(r[0]) for r in pinned_rows(part) if r[1] == platform and r[4] == TASK]
             self.assertEqual(len(added), count)
@@ -255,9 +255,9 @@ class AndroidLaunchContract(unittest.TestCase):
 
     def test_llama_rows_allocate_2048_and_write_one_record(self):
         cells = [c for c in self.android_1024() if c["runtime"] == "llama.cpp"]
-        # 9 pinned rows: one a model, and for two models one with the file that the Galaxy S26 runs in its place;
+        # 11 pinned rows: one a model, and for four models one with the file that the Galaxy S26 runs in its place;
         # each may have its beside=<tag> twin (the same launch on a newer release)
-        self.assertEqual(len([c for c in cells if not c["opts"].get("beside")]), 9)
+        self.assertEqual(len([c for c in cells if not c["opts"].get("beside")]), 11)
         for c in cells:
             model = f"{cell.DEV_DIR}/models/{c['model_id'].replace('/', '_')}_{c['opts']['file']}"
             prompt = f"{cell.DEV_DIR}/prompts/{TASK}.txt"
