@@ -367,13 +367,13 @@ class LeaderboardColumns(unittest.TestCase):
 class SummaryColumn(unittest.TestCase):
     def test_a_session_that_does_not_count_says_why(self):
         with tempfile.TemporaryDirectory() as root:
-            for name, text in (("no", '{"admitted": false, "reason": "too  slow"}'), ("silent", '{"admitted": false}'), ("yes", '{"admitted": true}'), ("broken", "{")):
+            for name, text in (("no", '{"admitted": false, "reason": "too  slow"}'), ("silent", '{"admitted": false}'), ("blank", '{"admitted": false, "reason": " "}'), ("yes", '{"admitted": true}'), ("broken", "{")):
                 os.makedirs(os.path.join(root, name, "app-path-android"))
                 with open(os.path.join(root, name, "SESSION.json"), "w", encoding="utf-8") as fh:
                     fh.write(text)
             got = {name: build_summary.session_rejected_of(os.path.join(root, name, "app-path-android", "run.json"), {})
-                   for name in ("no", "silent", "yes", "broken", "absent")}
-        self.assertEqual(got, {"no": "too slow", "silent": "no reason given", "yes": None, "broken": None, "absent": None})
+                   for name in ("no", "silent", "blank", "yes", "broken", "absent")}
+        self.assertEqual(got, {"no": "too slow", "silent": "no reason given", "blank": "no reason given", "yes": None, "broken": None, "absent": None})
 
     def test_text_check_column_three_values(self):
         records = {

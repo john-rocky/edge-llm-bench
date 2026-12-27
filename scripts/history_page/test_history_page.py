@@ -2984,11 +2984,16 @@ class HistoryPage(unittest.TestCase):
 
     def test_a_sitting_whose_check_failed_is_not_counted(self):
         self.results.session("2026-12-22", [("litert-lm-gpu", "v0.21.0", 100, 1000)], run="0001")
-        self.results.session("2026-12-23", [("litert-lm-gpu", "v0.22.0", 50, 1000)], run="0002", admitted=False, reason="the phone was warm")
+        runs = re.search(r"\d+ runs since", self.page())[0]
+        other = ("litert-lm-gpu", "v0.22.0", 50, 1000, {"task": "image-caption"})
+        self.results.session("2026-12-23", [("litert-lm-gpu", "v0.22.0", 50, 1000), other], run="0002", admitted=False, reason="the phone was warm")
         self.assertEqual(self.digest()[1]["cells"], [])
         page = self.page()
         self.assertIn("1 session left out: the check before it failed", page)
         self.assertNotIn("v0.22.0", page)
+        self.assertNotIn("of other tasks", page)
+        self.assertIn(f">{runs}", page)
+        self.assertIn("Last measured: 22 December 2026", re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", page).replace("\u00a0", " ")))
 
     def test_a_withdrawn_sitting_gives_way_to_an_older_number_or_says_why(self):
         words = "withdrawn: the phone lay on a &lt;hot&gt; heater all night (2026-12-24)"
@@ -7758,6 +7763,7 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(run("0002", "2026-12-10", "s26.cells", "p10.cells")[0], [])
         # a look at a new release measures one phone, and misses none
         self.assertEqual(run("llama.cpp-b13600", "2026-12-15", "p10.cells")[0], [])
+        run("0090", "2026-12-16", "s26.cells", admitted=False, reason="the phone was warm")      # does not count: not the run before
         found, text = run("0003", "2026-12-17", "s26.cells")
         line = "Nothing yet in this run from the Pixel 10 (cloud), unlike the run of 10 December 2026."
         self.assertEqual(found, [("Pixel 10", "p10.cells", "0002", "2026-12-10")])
@@ -7782,6 +7788,15 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-23", [self.theirs], run="0001", at="12:00", tag="again")
         self.assertEqual(self.missing(), [])
         self.assertNotIn("No number in the last run", self.page())
+
+    def test_a_cut_night_keeps_its_reason_until_a_night_that_counts_finished_it(self):
+        row = "android llama.cpp ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=gpu"
+        self.results.session("2026-12-23", [self.ours], run="0001", interrupted=True, rows_without_number=[{"row": row, "reason": "the night was cut"}])
+        lost = [("llama.cpp", "GPU", "Qwen 3 0.6B", "the night was cut")]
+        self.assertEqual(self.missing(), lost)
+        for hour, counts in (("12:00", {"admitted": False, "reason": "the phone was warm"}), ("15:00", {})):
+            self.results.session("2026-12-23", [self.ours], run="0001", at=hour, tag=f"rest-{hour[:2]}", jobs=[{"state": "failed", "rows": [row]}], **counts)
+            self.assertEqual(self.missing(), lost if counts else [])
 
     def test_runs_that_do_not_count_are_not_called_unmeasured(self):
         short = [("litert-lm-cpu", "v0.21.0", 30, 100, {"task": "native-benchmark-20x128"}), ("llama.cpp", "b13500", 35, 50, {"task": "native-benchmark-20x128"})]

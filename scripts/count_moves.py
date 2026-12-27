@@ -448,7 +448,7 @@ def main():
     until = kept["until"] if kept else args.until
     if not until:
         with open(os.path.join(args.root, "results", "summary", "device-runs.csv"), newline="") as fh:
-            until = max(r["timestamp"][:10] for r in itertools.chain(csv.DictReader(fh), spread_rows(args.root)))
+            until = max(r["timestamp"][:10] for r in itertools.chain(in_cells(csv.DictReader(fh)), spread_rows(args.root)))
     sources = {} if args.sources else None
     every = list(measurements(args.root, until, sources))
     mine, every = ([m for m in every if (m[0][1] in args.own) is own] for own in (True, False))

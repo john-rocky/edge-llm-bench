@@ -23,7 +23,7 @@ import right_answers
 import profile_next
 from record_conditions import prompt_words
 import render_leaderboard as judge
-from bench_common import (KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, build_words, bandwidth_ceiling, share_of_rows, bandwidth_utilization,
+from bench_common import (KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, of_sessions_that_count, build_words, bandwidth_ceiling, share_of_rows, bandwidth_utilization,
                           fmt_bw, logical_model)
 import standings as S
 import steps
@@ -2716,8 +2716,9 @@ def foot(data):
                    f"are not shown: {esc(', '.join(sorted(folder.other_tasks)))}.</p>")
     if data["lines"]:
         first = min(p["captured"] for line in data["lines"] for p in line["points"])
-        out.append(f"<p>{plural(len(folder.rows), 'run')} since {esc(day(first))}. Each number is the middle value of the runs of one day."
-                   f"{esc(first_runs(folder.rows))}</p>")
+        counted = of_sessions_that_count(folder.rows)
+        out.append(f"<p>{plural(len(counted), 'run')} since {esc(day(first))}. Each number is the middle value of the runs of one day."
+                   f"{esc(first_runs(counted))}</p>")
     out.append("<p>Is your file missing? <code>./bench track ORG/REPOSITORY --dry-run</code> says whether the weekly lists have it, and if not, why.</p>")
     out.append(f'<p>Made with <a href="{REPOSITORY}">edge-llm-bench</a>, <code>./bench page</code>, '
                f'{esc(day(datetime.date.today().isoformat()))}. <a href="{WORDS_PAGE}">What the numbers mean</a>.</p></footer>')

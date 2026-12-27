@@ -1579,7 +1579,8 @@ def _device_of(folder, sitting):
     named = session.get("device_identifier") or next((r["device"] for r in folder.rows if r["campaign"] == sitting), "")
     if named:
         return named
-    nights = {name for name, other in folder.sessions.items() if other.get("device") and other["device"] == session.get("device")}
+    nights = {name for name, other in folder.sessions.items()
+              if name not in folder.rejected and other.get("device") and other["device"] == session.get("device")}
     found = {r["device"] for r in folder.rows if r["campaign"] in nights}
     return found.pop() if len(found) == 1 else session.get("device") or ""
 
@@ -1638,8 +1639,8 @@ def missing(folder, lines, last):
         session = folder.sessions.get(sitting, {})
         retried = set()
         if session.get("interrupted"):
-            # A row of a cut model takes its reason from the night that finished it.
-            retried = {row for other in folder.sessions.values() if other.get("run") == session["run"]
+            # A row of a cut model takes its reason from the night that finished it, where that one counts.
+            retried = {row for name, other in folder.sessions.items() if name not in folder.rejected and other.get("run") == session["run"]
                        and other.get("device") == session["device"] and (other.get("started") or "") > session["started"]
                        for job in other.get("jobs", ()) if job["state"] in ("complete", "skipped", "failed")
                        for row in job["rows"]}
@@ -1756,14 +1757,16 @@ def _failed(folder, line, point, here):
 def absent(folder, last):
     """What the run before measured and the last run has no sitting of: [(device, its list, that run, its day, whether nothing else
     of the device is here)]. Only between numbered runs: a run for a new release has a name and measures a part, and sittings
-    without a number come and go. The run before is the newest one that shares a device and list, for a first try has its own list."""
+    without a number come and go. The run before is the newest one that shares a device and list, for a first try has its own list,
+    and a sitting that does not count is no part of it."""
     runs, lists = collections.defaultdict(dict), lists_of(folder)       # number -> {(device, list): SESSION.json}
-    for name, session in folder.sessions.items():
-        if str(session.get("run") or "").isdigit() and session.get("device") and session.get("started") and lists[name][0]:
-            runs[str(session["run"])][session["device"], lists[name][0]] = session
-    began = {run: min(str(s["started"]) for s in found.values()) for run, found in runs.items()}
     here = {str(folder.sessions.get(name, {}).get("run") or "") for name in last}
     number = here.pop() if len(here) == 1 else ""
+    for name, session in folder.sessions.items():
+        run = str(session.get("run") or "")
+        if run.isdigit() and session.get("device") and session.get("started") and lists[name][0] and (run == number or name not in folder.rejected):
+            runs[run][session["device"], lists[name][0]] = session
+    began = {run: min(str(s["started"]) for s in found.values()) for run, found in runs.items()}
     now = runs.get(number, {})
     before = [run for run, found in runs.items() if now and began[run] < began[number] and found.keys() & now.keys()]
     old = max(before, key=began.get, default="")

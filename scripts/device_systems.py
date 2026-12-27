@@ -4,11 +4,13 @@
     device_systems.py TREE [TREE ...] > device-systems.tsv
 
 Days are the records' own (UTC). A record that names less than its neighbours (an older Windows record without the update number, an iPhone record without the
-build) joins the line it agrees with; the builds of the iPhones stand in session_provenance.txt. Lab phones are left out: every session there is another unit."""
+build) joins the line it agrees with; the builds of the iPhones stand in session_provenance.txt. Lab phones are left out: every session there is another unit.
+So are the sessions that do not count ("admitted": false in their SESSION.json)."""
 import collections, glob, json, os, re, sys
 import device_system  # the one reader of a build number: the column os_build of the summary comes from it too
+from build_summary import session_rejected_of
 PLATFORMS = {"macOS": "mac", "iOS": "ios", "iPadOS": "ios", "Android": "android", "Windows": "windows", "Linux": "linux"}      # systemName of a record
-seen = collections.defaultdict(lambda: collections.defaultdict(set)); gpu = {}; partly = set()
+seen = collections.defaultdict(lambda: collections.defaultdict(set)); gpu = {}; partly = set(); sessions = {}
 def parts(version):
     """("27.0", "26A428") from "Version 27.0 (Build 26A428)"."""
     m = re.fullmatch(r"(.*?)\s*\((?:Build )?([0-9A-Za-z]+)\)", version)
@@ -37,7 +39,7 @@ for tree in sys.argv[1:]:
             platform = PLATFORMS.get(d.get("systemName"))
             if not re.fullmatch(r"20\d\d-\d\d-\d\d", day) or not name or not platform: continue
             c = os.path.relpath(p, raw).split(os.sep)[0]
-            if "ddp" in c: continue
+            if "ddp" in c or session_rejected_of(p, sessions): continue
             version = f"{parts(short(d.get('systemVersion')))[0]}|{device_system.build_of(d, p)}"
             seen[name, platform][version, str(d.get("securityPatch") or d.get("security_patch") or ""), gpu.get(c, "") if platform == "windows" else ""].add((day, c))
 print("platform\tdevice\tfirst_day\tlast_day\tos_version\tos_build\tsecurity_patch\tgpu_driver\tsource")

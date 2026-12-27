@@ -32,6 +32,14 @@ def keep(numbers, changes, metric=SPEED, width=5):
 
 
 class ColourEvidence(unittest.TestCase):
+    def test_a_session_that_does_not_count_gives_no_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "device-runs.csv")
+            path.write_text("platform,device,task,source,source_record,session_rejected\n"
+                            "mac,Mac16,short-chat,results/raw/a/1.json,1,\nmac,Mac16,short-chat,results/raw/b/1.json,2,not checked yet\n", encoding="utf-8")
+            for groups in (evidence._trial_rows(path), evidence._pair_index(path)[1]):
+                self.assertEqual([r["source_record"] for rows in groups.values() for r in rows], ["1"])
+
     def test_examples(self):
         for label, numbers, changes, kept in (
             ("A", (110, 100), {"B": [effect(105)]}, {"A": "best"}),

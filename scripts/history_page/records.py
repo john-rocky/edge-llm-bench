@@ -107,7 +107,7 @@ def read(results, say=lambda words: None):
         if not admitted.get(name, True):
             if words := withdrawn_words(session):
                 folder.withdrawn[name] = words
-            folder.rejected[name] = words or str(session.get("reason") or session.get("verdict") or "no reason given")
+            folder.rejected[name] = words or build_summary.why_rejected(session)
     seen, screens = set(), {}
     for path, record, key in build_summary.iter_device_records(raw_dirs=[folder.raw], with_source_key=True,
                                                                exclude_comparisons=True):
@@ -141,7 +141,7 @@ def read(results, say=lambda words: None):
     build_summary.mark_first_ever_launches(folder.rows)     # as in the summary: a launch that built the cache is out with every pass
     build_summary.mark_the_models_word(folder.rows)
     build_summary.cpu_library.fill(folder.rows)
-    folder.rows[:] = in_cells(folder.rows)
+    folder.rows[:] = in_cells(folder.rows, all_sessions=True)      # the page says why a withdrawn number is gone
     say("looking for files that cannot be read")
     folder.broken += [(_rel(folder, p), why) for p, why in _unreadable(folder.raw, seen)]
     for name in sorted(set(os.listdir(folder.raw)) - rounds):
@@ -157,7 +157,8 @@ def _take(folder, row, name):
     elif not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?", row["timestamp"]):
         folder.unusable.append((name, f"its time is {row['timestamp'][:30]!r}"))
     elif not SPEED_TASK.match(row["task"]):
-        folder.other_tasks[row["task"]] += 1
+        if os.path.normpath(row["campaign"]).split(os.sep)[0] not in folder.rejected:
+            folder.other_tasks[row["task"]] += 1
     else:
         row["campaign"] = os.path.normpath(row["campaign"]).split(os.sep)[0]
         if run_flags.lost_question(row) and not row["text_check"].startswith("FAIL"):

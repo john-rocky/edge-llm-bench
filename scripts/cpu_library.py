@@ -157,7 +157,7 @@ def fill(rows):
                 and r["platform"] in FILE_DECIDES_ON)
     known, contents = collections.defaultdict(set), collections.defaultdict(set)
     for r in rows:
-        if decides(r):
+        if decides(r) and not r.get("session_rejected"):      # a run of a session that does not count answers for no other
             contents[key(r)] |= {r["model_sha256"]} if r.get("model_sha256") else set()
             if r["cpu_library"] and r["cpu_library"] != UNKNOWN:
                 known[key(r)].add(XNNPACK if r["cpu_library"].split()[0] == XNNPACK else ON)

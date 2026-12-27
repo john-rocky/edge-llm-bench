@@ -313,6 +313,26 @@ class MetalArm(unittest.TestCase):
             if reader != "coverage":        # it names a runtime and a device once, and the day before has both
                 self.assertNotEqual(repr(said), repr(without[reader]), reader)
 
+    def test_no_reader_of_the_summary_takes_a_session_that_does_not_count(self):
+        """A later day whose SESSION.json says "admitted": false: every reader says what it says without that day, word for word."""
+        self.both(day="2026-12-23")
+        without = self.everything()
+        self.sitting(self.TRIAL, ("released", 200, {}), ("gg", 250, {"runtime": "llama.cpp", "artifact": "llama-b13368", "version": "b13368"}), day="2026-12-25")
+        session = self.raw / self.TRIAL / "SESSION.json"
+        session.write_text(json.dumps({"admitted": False, "reason": "not checked yet"}))
+        self.assertEqual({r["session_rejected"] for r in self.summary()}, {"", "not checked yet"})
+        aside = self.everything()
+        for cell in aside["dashboard"][0]:      # DASHBOARD.md names the day of such a session, and nothing of its runs
+            cell["set_aside"] = ""
+        for reader, said in aside.items():
+            self.assertTrue(said, reader)
+            self.assertEqual(repr(said), repr(without[reader]), reader)
+        # and where the session counts, every one of them takes the new day
+        session.unlink()
+        for reader, said in self.everything().items():
+            if reader != "coverage":        # it names a runtime and a device once, and the day before has both
+                self.assertNotEqual(repr(said), repr(without[reader]), reader)
+
     def test_every_program_that_reads_the_summary_knows_such_a_sitting(self):
         """A new reader takes its rows through bench_common.in_cells, or it stands here with the reason why it needs none of that."""
         without = {"autopilot.py": "the table of the job's own session", "build_summary.py": "writes them",

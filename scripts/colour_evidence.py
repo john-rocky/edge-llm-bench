@@ -15,6 +15,7 @@ from typing import NamedTuple
 
 import prompt_clock
 import run_flags
+from bench_common import of_sessions_that_count
 
 
 class Effect(NamedTuple):
@@ -479,7 +480,7 @@ def _trial_rows(path):
     groups = collections.defaultdict(list)
     if path.exists():
         with path.open(encoding="utf-8", newline="") as stream:
-            for row in csv.DictReader(stream):
+            for row in of_sessions_that_count(csv.DictReader(stream)):
                 groups[row["platform"], row["device"], row["task"]].append(row)
     return groups
 
@@ -824,7 +825,7 @@ def _pair_index(path):
     by_record, groups = {}, collections.defaultdict(list)
     if path.exists():
         with path.open(encoding="utf-8", newline="") as stream:
-            for r in csv.DictReader(stream):
+            for r in of_sessions_that_count(csv.DictReader(stream)):
                 key = tuple(r.get(field) or "" for field in _PAIR_FIELDS)
                 groups[key].append(r)
                 by_record[_record_key(r)] = key

@@ -31,7 +31,7 @@ import argparse, contextlib, csv, functools, glob, hashlib, io, json, os, re, su
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
-from bench_common import (TEXT_PROMPT, text_prompt, GET_ALL_RECORDS, METAL_FLAG, MIDDLE, size_by_sha256, arm_of_record, plain_arm, KNOWN_WRONG, KNOWN_WRONG_HEAD, logical_model, engine_of, atomic_write, corrected_engine,  # noqa: E402
+from bench_common import (TEXT_PROMPT, text_prompt, of_sessions_that_count, GET_ALL_RECORDS, METAL_FLAG, MIDDLE, size_by_sha256, arm_of_record, plain_arm, KNOWN_WRONG, KNOWN_WRONG_HEAD, logical_model, engine_of, atomic_write, corrected_engine,  # noqa: E402
                           current_label, left_out_records)
 import cell_gate  # noqa: E402
 import changed  # noqa: E402
@@ -226,6 +226,13 @@ def comparison_campaign_of(f, cache):
     return campaign
 
 
+def why_rejected(session):
+    """Why the runs of a session do not count, from its SESSION.json: None where they do. Never an empty text, which would say that they count."""
+    if session.get("admitted", True):
+        return None
+    return next(words for said in (session.get("reason"), session.get("verdict"), "no reason given") if (words := " ".join(str(said or "").split())))
+
+
 def session_rejected_of(f, cache):
     """Why the runs of the session that record file f belongs to do not count: the reason in its SESSION.json where that says
     "admitted": false, else None. cache: device_row's `screens`, so each folder is read once."""
@@ -236,9 +243,7 @@ def session_rejected_of(f, cache):
         if os.path.isfile(path):
             try:
                 with open(path, encoding="utf-8") as fh:
-                    session = json.load(fh)
-                cache[key] = None if session.get("admitted", True) else " ".join(
-                    str(session.get("reason") or session.get("verdict") or "no reason given").split())
+                    cache[key] = why_rejected(json.load(fh))
             except (OSError, ValueError, AttributeError):
                 cache[key] = None
         else:
@@ -1695,12 +1700,12 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
 
 def with_first_tokens(rows):
     """The rows with LiteRT-LM's time to the first token as it was measured, else called an estimate, with its two ends
-    (prompt_clock.first_token_columns), and with the reply speed of the steps after it (reply_columns). It takes all rows of a summary: the longest first step on record bounds an estimate.
+    (prompt_clock.first_token_columns), and with the reply speed of the steps after it (reply_columns). It takes all rows of a summary: the longest first step on record in a session that counts bounds an estimate.
     A row kept from a summary that has the columns stays as it is."""
     import prompt_clock
     from render_leaderboard import logical_model, pass_state
     read = [as_csv_row(r) for r in rows]
-    steps = functools.lru_cache(maxsize=None)(lambda: prompt_clock.FirstSteps(read, pass_state, logical_model))
+    steps = functools.lru_cache(maxsize=None)(lambda: prompt_clock.FirstSteps(of_sessions_that_count(read), pass_state, logical_model))
     return [clear_over_budget_reply_limits(
                 r if text.get("ttft_how") else {**r, **prompt_clock.first_token_columns(text, steps),
                                               **prompt_clock.reply_columns(text, steps)})

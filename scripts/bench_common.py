@@ -196,9 +196,15 @@ def build_words(arm: str) -> str:
     return "build of the release's source" if arm != without_metal(arm) else ""
 
 
-def in_cells(rows):
-    """A set of runs that compares two forms of a runtime fills no cell for either form (build_summary.two_forms_of)."""
-    return [r for r in rows if not r.get("beside")]
+def in_cells(rows, all_sessions=False):
+    """The runs that may fill a cell or move a table: none of a set that compares two forms of a runtime (build_summary.two_forms_of),
+    and none of a session that does not count. all_sessions: with the runs of those sessions, for a program that says why a number is gone."""
+    return [r for r in (rows if all_sessions else of_sessions_that_count(rows)) if not r.get("beside")]
+
+
+def of_sessions_that_count(rows):
+    """The runs without those of a session whose SESSION.json says "admitted": false (the column session_rejected)."""
+    return [r for r in rows if not r.get("session_rejected")]
 
 
 def engine_words(arm: str, engine: str) -> str:

@@ -337,7 +337,7 @@ class Page:
         """(platform, device, processor, task) -> (its lines, its rows)"""
         if key not in self.tables:
             runs = [{**run, "_record": run["source"], "_build": "", "_sha256": "", "_unit": ""} for row in self.rows
-                    if (row.platform, row.device, row.processor, row.task) == key for run in in_cells(row.runs)]
+                    if (row.platform, row.device, row.processor, row.task) == key for run in in_cells(row.runs, all_sessions=True)]
             rejected = {run["campaign"] for run in runs if run.get("session_rejected")}       # a clone without the records has only this
             rejected |= {name for name in {run["campaign"] for run in runs} if not session_of(name, self.lists.root).get("admitted", True)}
             withdrawn = {name: why for name in rejected if (why := withdrawn_words(session_of(name, self.lists.root)))}

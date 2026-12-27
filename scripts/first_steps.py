@@ -17,7 +17,7 @@ import statistics
 import sys
 
 import cpu_weights
-from build_summary import _log_first_steps, file_records, iter_device_records, platform_of, raw_log_of, record_arm, two_forms_of
+from build_summary import _log_first_steps, file_records, iter_device_records, platform_of, raw_log_of, record_arm, session_rejected_of, two_forms_of
 import prompt_clock
 from bench_common import DEVICE_DISPLAY, atomic_write, in_cells
 from render_leaderboard import pass_state
@@ -124,7 +124,7 @@ def launches_without_rows(rows, raw):
                "engine_version": record.get("engineVersion") or "", "model_id": model.get("id"), "model_file": model.get("file"),
                "cold_run": str(metrics.get("coldRun")), "decode_tps": metrics.get("decodeTokensPerSecond")}
         if prompt_clock.is_litert(row) and prompt_clock.processor(row) in ("GPU", "integrated GPU"):
-            row["beside"] = two_forms_of(path, record, forms, raw_dirs=[raw])
+            row["beside"], row["session_rejected"] = two_forms_of(path, record, forms, raw_dirs=[raw]), session_rejected_of(path, forms)
             yield row
 
 
@@ -286,14 +286,14 @@ DIFFERENCES = {
         "249 208 309 217 205 306 7 78", "248 208 304 217 204 300 7 129",
         "The first 78 passes come from December 19 to 23. Today's count also covers later chat sessions."),
     ("", "CPU", "first", ""): (
-        "1.37 1.08 9.74 1.21 0.91 9.66 14 112", "1.35 1.08 10.46 1.21 0.86 10.39 14 129",
-        "The early 112 passes give a reply low of 0.87. Today's count also covers later 1K text sessions."),
+        "1.37 1.08 9.74 1.21 0.91 9.66 14 112", "1.31 1.08 10.46 1.22 0.86 10.39 13 125",
+        "The early 112 passes give a reply low of 0.87. Today's count also covers later 1K text sessions, and leaves out one that does not count."),
     ("", "CPU", "first", "short-chat"): (
         "3.48 1.33 23.17 3.46 1.10 22.98 7 54", "3.05 1.42 23.17 3.03 1.21 22.98 7 63",
         "The first 54 passes come from December 20 to 24. Today's count also covers later chat sessions."),
     ("", "CPU", "later", ""): (
-        "1.11 0.98 1.46 0.97 0.89 1.15 14 112", "1.10 0.98 1.48 0.99 0.89 1.17 14 129",
-        "The first 112 passes come from December 20 to 24. Today's count also covers later text sessions."),
+        "1.11 0.98 1.46 0.97 0.89 1.15 14 112", "1.10 0.98 1.48 0.99 0.89 1.17 13 125",
+        "The first 112 passes come from December 20 to 24. Today's count also covers later text sessions, and leaves out one that does not count."),
     ("", "GPU", "later", ""): (
         "1.83 1.16 3.14 1.37 0.92 2.39 12 171", "1.55 0.98 2.66 1.33 0.79 2.38 16 355",
         "Today's count includes the lab phone and more fixed-length passes on the phone and laptop."),

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Which memory may be called more or less, and from which difference on (memory_moves.py): made-up sessions, and the stored file against its own rule."""
+import contextlib
+import io
 import itertools
 import json
 import os
@@ -7,7 +9,9 @@ import random
 import statistics
 import sys
 import tempfile
+from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import memory_moves  # noqa: E402
@@ -158,6 +162,16 @@ class Moves(unittest.TestCase):
                 self.assertEqual(memory_moves.said(*GROUP[:i], "another", *GROUP[i + 1:], path=path), "not enough sittings")
                 self.assertIsNone(memory_moves.limit(*[*GROUP[:i], "another", *GROUP[i + 1:]][:4], "short-chat", *[*GROUP[:i], "another", *GROUP[i + 1:]][4:], path=path))
         memory_moves._kept.cache_clear()
+
+    def test_the_last_day_is_that_of_a_session_that_counts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp, "results", "summary")
+            folder.mkdir(parents=True)
+            (folder / "device-runs.csv").write_text("timestamp,beside,session_rejected\n2026-12-01T08:00:00Z,,\n2026-12-05T08:00:00Z,,the phone was hot\n", encoding="utf-8")
+            out = io.StringIO()
+            with patch.object(memory_moves, "sittings", lambda *_: []), patch.object(sys, "argv", ["memory_moves.py", "--root", tmp]), contextlib.redirect_stdout(out):
+                self.assertEqual(memory_moves.main(), 0)
+        self.assertIn("0 groups to 2026-12-01:", out.getvalue())
 
     def test_the_stored_file(self):
         kept = json.loads(memory_moves.MOVES.read_text(encoding="utf-8"))

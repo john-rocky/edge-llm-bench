@@ -276,8 +276,9 @@ def main():
     kept = json.loads(MOVES.read_text(encoding="utf-8")) if args.check else None
     until = kept["until"] if kept else args.until
     if not until:
+        from bench_common import in_cells       # as in sittings(): only the count needs the bench around this file
         with open(os.path.join(args.root, "results", "summary", "device-runs.csv"), newline="") as fh:
-            until = max(r["timestamp"][:10] for r in csv.DictReader(fh))
+            until = max(r["timestamp"][:10] for r in in_cells(csv.DictReader(fh)))
     sources = collections.defaultdict(list) if args.sources else None
     counted = sittings(args.root, until, sources)
     found, lines = judged(counted, sources), lined(counted, sources)

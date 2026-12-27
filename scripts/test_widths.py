@@ -133,6 +133,9 @@ class TheCount(unittest.TestCase):
             self.assertFalse(widths.state_lines(path))
             self.assertFalse(widths.sampler_lines(path))
             self.assertEqual(len(widths.prompt_lines(path)), 3)
+            aside = Path(folder) / "aside.tsv"      # a session that does not count gives no line
+            widths.write_group(aside, [dict(r, session_rejected="not checked yet") for r in rows], widths.lines(), frozenset())
+            self.assertFalse(widths.prompt_lines(aside))
 
         faster = runs("a", 95)
         self.assertEqual([x["move"] for x in widths.prompt_moves(faster)], [0, 0, 0])

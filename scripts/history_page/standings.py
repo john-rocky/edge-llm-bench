@@ -394,7 +394,7 @@ def _began(folder, name):
 def last_run(folder, lines, run=()):
     """-> (sittings of the last run, its first day, its last day). The last run is the one that began last: all sittings with
     its number in SESSION.json, or every sitting of its week where it has none. The number says nothing about the order: a
-    run that a new release started has a name, not the next number. A sitting that was withdrawn is no part of
+    run that a new release started has a name, not the next number. A sitting that does not count is no part of
     it. run: the folders that are it, where the caller knows them."""
     if run:
         days = ([r["timestamp"][:10] for r in folder.rows if r["campaign"] in run] or [day for name in run if (day := _began(folder, name))]
@@ -403,10 +403,10 @@ def last_run(folder, lines, run=()):
     days = {}
     for line in lines:
         for p in line["points"]:
-            if p["sitting"] not in folder.withdrawn:
+            if p["sitting"] not in folder.rejected:
                 days[p["sitting"]] = max(days.get(p["sitting"], ""), p["captured"])
     for name in folder.sessions:
-        if name not in days and name not in folder.withdrawn and _began(folder, name):
+        if name not in days and name not in folder.rejected and _began(folder, name):
             days[name] = _began(folder, name)
     if not days:
         return set(), None, None

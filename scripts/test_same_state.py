@@ -727,6 +727,8 @@ class SameState(unittest.TestCase):
             again = widths._read(marked)
             self.assertEqual([r for r in again if r["how_counted"] == "two samplers"], lines)
             self.assertEqual({r["sets"] for r in again if r["how_counted"] != "two samplers"}, {"0"})
+            widths.write_group(marked, [dict(r, session_rejected="not checked yet") for r in runs], widths.lines(), frozenset())      # a session that does not count gives no line
+            self.assertFalse([r for r in widths._read(marked) if r["how_counted"] == "two samplers"])
             one = cell("mac", "litert-lm", [100] * 3, LONG, harness_stamp="app+litert-file-sampler")
             other = cell("mac", "llama.cpp", [112] * 3, LONG, **PURE)
             with patch.object(widths, "sampler_lines", return_value={}):

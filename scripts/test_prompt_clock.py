@@ -423,6 +423,8 @@ class FirstToken(unittest.TestCase):
         measured = self.run_of("android", "litert-lm-gpu", 510, step=280)
         got, _ = self.summary(old, measured)
         self.assertEqual((got["ttft_ms"], got["ttft_least_ms"], got["ttft_most_ms"]), ("786.0", "506.0", ""))
+        got, _ = self.summary(old, dict(measured, session_rejected="the phone was hot"))      # a run of a session that does not count gives no number to another
+        self.assertEqual(got["ttft_ms"], self.summary(old)[0]["ttft_ms"])
         got, _ = self.summary(dict(old, first_step_max_ms="50"), measured)
         self.assertEqual((got["ttft_ms"], got["ttft_most_ms"]), ("556.0", "556.0"))
 

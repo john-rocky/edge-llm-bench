@@ -161,6 +161,11 @@ class SameFile(unittest.TestCase):
         self.assertEqual(self.fill(row("ynnpack 5/6", sha="a"), row("not recorded", "mac", sha="b"))[1], "not recorded")
         self.assertEqual(self.fill(row("ynnpack 5/6"), row("xnnpack 5/6"), row("not recorded", "mac"))[2], "not recorded")
 
+    def test_a_session_that_does_not_count_gives_no_answer_and_takes_none_away(self):
+        aside = dict(row("ynnpack 5/6", sha="b"), session_rejected="not checked yet")
+        self.assertEqual(self.fill(row("ynnpack 5/6", sha="a"), aside, row("not recorded", "mac", sha="a"))[2], "ynnpack-on")
+        self.assertEqual(self.fill(aside, row("not recorded", "mac"))[1], "not recorded")
+
 
 class Words(unittest.TestCase):
     def test_cells(self):

@@ -515,8 +515,8 @@ def write(stream, rows):
 
 def write_group(path, rows, template, without):
     """Only measured lines of this group can supply a neighbour's width. Runs marked with forms= fill no cell. They give their own lines alone."""
-    from bench_common import in_cells
-    cells = in_cells(rows)
+    from bench_common import in_cells, of_sessions_that_count
+    cells, trials = in_cells(rows), of_sessions_that_count(rows)
     table = dict(zip(template, counted(list(sets(cells, without)), template)))
     measured = {key: r for key, r in table.items() if r["sets"]}
     for key, r in table.items():
@@ -526,7 +526,7 @@ def write_group(path, rows, template, without):
                 r["how_counted"] = PLAIN
             else:
                 r["width_percent"] = f"{percent:g}"
-    result = [*table.values(), *states_counted(state_moves(cells, without)), *states_counted(sampler_moves(rows, without)), *states_counted(prompt_moves(rows, without))]
+    result = [*table.values(), *states_counted(state_moves(cells, without)), *states_counted(sampler_moves(trials, without)), *states_counted(prompt_moves(trials, without))]
     with open(path, "w", newline="", encoding="utf-8") as fh:
         write(fh, result)
 
