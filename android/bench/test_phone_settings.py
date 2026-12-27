@@ -168,7 +168,8 @@ class Commands(unittest.TestCase):
     def test_another_count_of_one_phone_reaches_the_command_and_the_stamp_there_only(self):
         et = row("executorch", "xnnpack", SHORT, file="Qwen3-0.6B-x.pte")
         plan = lambda phone: campaign.planned_command(et, phone=phone)[0]  # noqa: E731
-        before = plan(S26)
+        with patch.dict(phone_settings.EXECUTORCH_CPU, {}, clear=True):
+            before = plan(S26)
         self.assertIn(" --cpu_threads=4", before)
         with patch.dict(phone_settings.EXECUTORCH_CPU, {S26: {"threads": 6}}, clear=True):
             self.assertEqual(plan(S26), before.replace("--cpu_threads=4", "--cpu_threads=6"))

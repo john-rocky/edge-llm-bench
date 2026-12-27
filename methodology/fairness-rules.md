@@ -1535,7 +1535,7 @@ And LiteRT-LM on the Galaxy S26's NPU and two cells at 1,024 / 256 run builds of
 | llama.cpp | micro-batch | Snapdragon accelerator chat and NPU bench 1024, Swift 512, GPU bench keeps 512 | 512, Snapdragon script 1024 for chat and NPU bench | maker - follow the Snapdragon script and Swift library defaults |
 | MLX | prompt step | Swift package step unless a trial names 1 to 1023 tokens | model chooses step, balanced chunks | maker - let each model choose its prompt step |
 | ONNX Runtime | passes and rest | Android CPU normally 2 passes with 120 s rest | local runner 1 pass, no rest | same for all - let the CPU cool before repeating the prompt |
-| ExecuTorch | CPU threads | Android CPU 4 since 23 December 2026 (before: automatic, 8 on Galaxy S26), optional Mac override | -1 (automatic: v1.5.1 one per core, v1.6.0 one per performance core) | maker - follow the mobile recommendation on Android |
+| ExecuTorch | CPU threads | Android CPU 4, on the Galaxy S26 8, optional Mac override | -1 (automatic: v1.5.1 one per core, v1.6.0 one per performance core) | maker - follow the mobile recommendation, or a count that was faster in turns |
 
 ### 16.9 Versions: official releases, named in our files of pins
 

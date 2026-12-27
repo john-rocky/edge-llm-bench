@@ -318,7 +318,8 @@ class Rules(unittest.TestCase):
             self.assertTrue(run_cell.llama_bench_counts(task, phase).endswith(f"-r {count}"))
         for release, threads in (("b11469", 6), ("b13368", 4)):
             self.assertEqual(run_cell.script_settings(release + "-snapdragon")["threads"], threads)
-        self.assertEqual(run_cell.executorch_threads_flag("xnnpack", "SM-S942Q"), " --cpu_threads=4")
+        self.assertEqual(run_cell.executorch_threads_flag("xnnpack", "Pixel 8a"), " --cpu_threads=4")
+        self.assertEqual(run_cell.executorch_threads_flag("xnnpack", "SM-S942Q"), " --cpu_threads=8")
         for rest, place in ((0, "cpu"), (120, "cpu"), (120, "gpu")):
             with patch.object(run_cell, "WARM_REST", rest):
                 cmd = settings("android", run_cell, "litert-lm", place, "file", task, None, 256, None, None, regime="warm").command[0]

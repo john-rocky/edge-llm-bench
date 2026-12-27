@@ -194,7 +194,7 @@ records have none and get none.
 - Cores and threads: what the bench itself sets for an engine stands in one file,
   `android/bench/phone_settings.py`, by engine and phone, never by model or task.
   llama.cpp and ExecuTorch get 4 threads, the number their makers name for phones (ExecuTorch another count on a phone where
-  that won in turns: `android/phone-settings.json`, none so far);
+  that won in turns: `android/phone-settings.json`; 8 on the Galaxy S26);
   LiteRT-LM (4) and ONNX Runtime (half the cores) keep their own. No core mask, except
   `taskset f0` on the Pixel 8a (its four middle cores, the mask LiteRT-LM's build guide
   names for benchmarks on Android). Use that mask for engines that leave placement to Android.
