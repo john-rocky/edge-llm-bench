@@ -37,5 +37,25 @@
       },
       "built": "PyPI wheels mlx-0.33.0-cp314-cp314-macosx_27_0_arm64.whl (sha256 596e9ca7d5b44f2916460e5f89cb122e13aef56a0a24a602dec4e73cd24b1980) and mlx_metal-0.33.0-py3-none-macosx_27_0_arm64.whl (sha256 badd3decd5bbd9ddd905a6f35e5ac6111a72a43294acd0679b5414ab9dafc6e0), with mlx-lm 0.32.2 as in the pinned environment (environment.lock.json arms.mlx-lm.mac): only the MLX core differs. scripts/mlxlm_mac.py --beside 0.33.0 runs only in an interpreter with these versions and libraries."
     }
+  },
+  "llama.cpp-mac": {
+    "b13683": {
+      "engine_version": "b13683",
+      "recipe": "python3 scripts/build_mac_beside.py b13683",
+      "archive": "llama-b13683-xcframework.zip",
+      "archive_sha256": "8167a2d23743b65a1dad01a1b1fcb0caccf2fbbc63cdbd0712c2c9e8c45470b6",
+      "library_sha256": "7fc68fd78887e5ac41cd6539224ca453d82aedaf16e1a616f7cd96a76124eb56",
+      "commit": "2610b0cc36531049562ab048ba9b18b5b403c8f7",
+      "program_sha256": "c21d1457061fe5ba5f357d05eb5acf16f1068a174daff58ef9b0f59ae77d997b",
+      "code": "c11f80107365d53c94b1682d59057fbf6bcb1a53c94786ba1326eff388fc370a",
+      "xcode": "27A266a",
+      "sdk": "26A425",
+      "pinned": {
+        "engine_version": "b13368",
+        "commit": "2610b0cc36531049562ab048ba9b18b5b403c8f7",
+        "program_sha256": "ce567345c74b85fb3a7f2491fbb8482fa64ca464ca7ff58c29bb8feebc25d7a8"
+      },
+      "built": "2026-12-27"
+    }
   }
 }
