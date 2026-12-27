@@ -4,10 +4,10 @@
     python3 scripts/long_inputs.py          # the lists that have no admitted sitting yet this month
     python3 scripts/model_list.py write     # writes the lists (matrices/dashboard-longinput-v1-*.cells)
 
-Two models whose LiteRT-LM file holds 32K tokens and that every runtime of the device runs at equal bits
-(MODELS). The files are the ones scripts/model_list.py picks for the weekly same-bits lists, so a monthly run
-downloads nothing and compares what the weekly tables compare. One file is one sitting and holds every arm of its
-comparisons: numbers of two sittings are not set side by side. For an input of N K:
+The phone uses the files from the weekly same-bits lists (MODELS). The Mac uses each runtime's own file from the
+weekly comparison (matrices/mac-weekly-v1.cells). A monthly run needs no extra model files. Where the Mac ran another
+file before, its rows stay, excluded, and keep their last number. One file is one sitting
+and holds every arm of its comparisons: numbers of two sittings are not set side by side. For an input of N K:
 
     speed    native-benchmark-<(N-1)K>x256 in a context of N K: each engine's own benchmark, the counts stated
     answers  a long-context text in the same context: the same real text on every engine, read before a speed is used
@@ -53,6 +53,7 @@ PINS = ROOT / "android" / "engine-pins.json"
 # the build of a release that a phone's GPU rows run, as the pin table names it. llama.cpp's is its maker's file for Snapdragon
 # phones, and its CPU rows run it too (own_build)
 GPU_BUILD = {"litert-lm": "-pregpu", "llama.cpp": "-snapdragon"}
+REPLACED = "another-public-file-of-this-model-runs-here"     # a row that runs no more and keeps its last number (validate_cells.KEEPS_LAST_NUMBER)
 MAC_COOLDOWN = 100      # as the weekly context ladder of matrices/dashboard-nk-context-v1-mac-qwen06.cells
 
 
@@ -85,14 +86,36 @@ def gpu_build(runtime: str, backend="gpu") -> tuple[str, bool]:
     return label, label in pins[runtime]
 
 
-def arms(m: dict, s: str, platform: str, ml) -> list[tuple[str, str, dict]]:
+def arms(d: dict, m: dict, s: str, platform: str, ml) -> list[tuple[str, str, dict | None]]:
     """[(runtime, backend, file)] of a model on a platform, LiteRT-LM first; a file is None where none passed the answer
     check. A phone runs what its weekly table runs: while a newer file waits for its answers, the older one."""
-    m = ml.phone_files(m)[0] if platform == "android" else ml.shared_files(m)
-    wanted = ([("litert-lm", "gpu"), ("llama.cpp", "gpu"), ("litert-lm", "cpu"), ("llama.cpp", "cpu")] if platform == "android"
-              else [("litert-lm", "gpu"), ("llama.cpp", ""), ("mlx-swift", "")])
+    if platform == "mac":
+        files = {} if m.get("retired") else ml.week_files(d, m, "mac")[1]
+        return [(runtime, backend, files.get((runtime, backend)))
+                for runtime, backend in (("litert-lm", "gpu"), ("llama.cpp", ""), ("mlx-swift", ""))]
+    m = ml.phone_files(m)[0]
+    wanted = [("litert-lm", "gpu"), ("llama.cpp", "gpu"), ("litert-lm", "cpu"), ("llama.cpp", "cpu")]
     return [(runtime, backend, ml.pick(m, s, runtime, backend if runtime == "litert-lm" else "gpu", platform))
             for runtime, backend in wanted]
+
+
+def list_path(platform: str, n: Length, model: str = "") -> Path:
+    return ROOT / "matrices" / f"dashboard-longinput-v1-{platform}-{n.name.lower()}{model and '-' + model}.cells"
+
+
+def replaced(name: str, n: Length, found: list, ml) -> list[list[str]]:
+    """The rows of the files that a Mac ran in this list before those of `found`, read from the list as it stands (its section `name`). They stay in it,
+    excluded, however often the files change: a row that goes takes its last number out of the tables."""
+    path, now, kept, here = list_path("mac", n), {(runtime, ml.catalog_id(f, ml.compiled_ids())) for runtime, _, f in found}, [], False
+    for line in path.read_text(encoding="utf-8").splitlines() if path.is_file() else ():
+        here = line == f"# --- {name} ---" if line.startswith("# --- ") else here
+        row = line.split()
+        if not here or line.startswith("#") or len(row) < 4 or (row[1], row[2]) in now:
+            continue
+        why = {o for o in row[4:] if o.startswith("exclude=")}
+        if why <= {f"exclude={REPLACED}"}:      # a row that was excluded for another reason never ran
+            kept.append([o for o in row if o not in why] + [f"exclude={REPLACED}"])
+    return kept
 
 
 def own_build(runtime: str, backend: str) -> bool:
@@ -104,7 +127,7 @@ def own_build(runtime: str, backend: str) -> bool:
 def unread(d: dict, ml) -> list[dict]:
     """The LiteRT-LM files of these lists whose length nobody has read."""
     by_id = {m["id"]: m for m in d["models"]}
-    files = [f for i, s in MODELS if i in by_id for platform in ("android", "mac") for runtime, _, f in arms(by_id[i], s, platform, ml)
+    files = [f for i, s in MODELS if i in by_id for platform in ("android", "mac") for runtime, _, f in arms(d, by_id[i], s, platform, ml)
              if runtime == "litert-lm" and f and f["sha256"] not in FILES]
     return list({f["sha256"]: f for f in files}.values())
 
@@ -131,13 +154,14 @@ def why_not(runtime: str, backend: str, f: dict, platform: str, task: str) -> st
     return ""
 
 
-def rows(m: dict, s: str, platform: str, n: Length, ml, no_sitting: bool = False) -> list[str]:
+def rows(d: dict, m: dict, s: str, platform: str, n: Length, ml, no_sitting: bool = False) -> list[str]:
     """A model's rows of one length: the answers, then the speeds. `no_sitting`: the speeds alone, excluded (left_out)."""
-    out, found = [], arms(m, s, platform, ml)
+    out, found = [], arms(d, m, s, platform, ml)
     two = {x for p in m.get("beside", []) for x in (ml.ref_of(p["old"]), p["new"])}     # the Hub has another content under a name of these
     unchecked = sorted({runtime for runtime, _, f in found if f is None})
     if unchecked:
         return [f"# no rows, no file that passed the answer check: {', '.join(unchecked)}"]
+    earlier = replaced(m["name"], n, found, ml) if platform == "mac" else []
     for task in (n.speed,) if no_sitting else (n.answers, n.speed):
         native = task == n.speed
         for runtime, backend, f in found:
@@ -167,19 +191,21 @@ def rows(m: dict, s: str, platform: str, n: Length, ml, no_sitting: bool = False
             if why:
                 o.append(f"exclude={why}")
             out.append(" ".join([platform, runtime, model, task, *o, *ml.native_prompt(runtime, task, ml.ref_of(f), m.get("experts"))]))
+        out += [" ".join(row) for row in earlier if row[3] == task]
     return out
 
 
-def memory(models: list, platform: str, n: Length, ml) -> list[str]:
+def memory(d: dict, models: list, platform: str, n: Length, ml) -> list[str]:
     """Header lines: what the cache takes, per model."""
     out = []
     for m, s in models:
-        f = arms(m, s, platform, ml)[0][2]
+        name = f"{m['name']} {s}" if platform == "android" else m["name"]
+        f = arms(d, m, s, platform, ml)[0][2]
         if f is None or f["sha256"] not in FILES:
-            out.append(f"#   {m['name']} {s}: not read (scripts/litertlm_context.py, then models/context-lengths.json)")
+            out.append(f"#   {name}: not read (scripts/litertlm_context.py, then models/context-lengths.json)")
             continue
         held, per_token, prefill = FILES[f["sha256"]]
-        out.append(f"#   {m['name']} {s}: {n.context * per_token / 2**20:,.0f} MiB; the file holds "
+        out.append(f"#   {name}: {n.context * per_token / 2**20:,.0f} MiB; the file holds "
                    f"up to {held:,} tokens and has prefill signatures of {' and '.join(f'{p:,}' for p in prefill)}")
     return out
 
@@ -187,7 +213,7 @@ def memory(models: list, platform: str, n: Length, ml) -> list[str]:
 HEAD = """\
 # Long inputs, {where}: once a month, after everything the week has to run (docs/dashboard-recurring-job-v1.md).
 # GENERATED by scripts/model_list.py write from models/tracked-models.json and scripts/long_inputs.py: edit those.
-# The files are the weekly same-bits lists' own: every runtime's file stores each weight group at the same width.
+# {files}
 # Speed rows: each engine's own benchmark, {speed:,} tokens in and 256 out in a context of {context:,}.
 # Answer rows: the same real text on every engine, {text:,} tokens with the chat template, in the same context.
 # A speed is used only when the answer of the same file, context and engine version was sound (methodology/fairness-rules.md,
@@ -196,6 +222,11 @@ HEAD = """\
 {engines}
 # Cache memory of LiteRT-LM as its file states it (32-bit; a GPU may hold it narrower); llama.cpp's 16-bit one is half:
 """
+FILE_RULES = {
+    "android": "The files are the weekly same-bits lists' own: every runtime's file stores each weight group at the same width.",
+    "mac": "Each runtime uses its own file from the weekly comparison on a Mac (matrices/mac-weekly-v1.cells). An excluded row keeps the last "
+           "number\n# of the file that ran here before.",
+}
 ENGINES = {
     "android": """\
 # llama.cpp: the text rows pass -c; batches of 512 tokens with flash attention on its automatic setting on the CPU,
@@ -205,7 +236,7 @@ ENGINES = {
 # the row is left out and SKIPPED.txt has the reason (android/bench/run_campaign.py).""",
     "mac": """\
 # llama.cpp allocates context-tokens= too (n_batch 2,048, n_ubatch 512, flash attention on its automatic setting).
-# MLX (Swift package) grows its cache, reads the prompt in steps of 1,024 at most and only records the number.""",
+# MLX (Swift package) grows its cache, reads the prompt in its own steps (512 tokens for most models) and only records the number.""",
 }
 PHONE = """\
 # Every build is of the releases android/engine-pins.json pins. llama.cpp runs its release's Snapdragon file on the CPU too, with
@@ -229,22 +260,23 @@ def lists(d: dict, ml) -> dict[Path, str]:
     def text(platform, n, some, where, more="", last=False):
         body = []
         for m, s in some:
-            body += ["", f"# --- {m['name']} {s} ---", *rows(m, s, platform, n, ml)]
+            name = f"{m['name']} {s}" if platform == "android" else m["name"]
+            body += ["", f"# --- {name} ---", *rows(d, m, s, platform, n, ml)]
             for longer in LENGTHS[len(PHONE_LENGTHS):] if last else ():
-                body += ["", f"# --- {m['name']} {s}, {longer.name}: no sitting ---",
-                         *rows(m, s, platform, longer, ml, no_sitting=True)]
+                body += ["", f"# --- {name}, {longer.name}: no sitting ---",
+                         *rows(d, m, s, platform, longer, ml, no_sitting=True)]
         head = HEAD.format(where=where, speed=asked(n.speed) - OUTPUT, context=n.context, text=TEXT_TOKENS[n.answers],
-                           engines=ENGINES[platform])
-        return "\n".join([head + "\n".join(memory(some, platform, n, ml)), more + ml.ANCHORS[platform], *body]) + "\n"
+                           files=FILE_RULES[platform], engines=ENGINES[platform])
+        return "\n".join([head + "\n".join(memory(d, some, platform, n, ml)), more + ml.ANCHORS[platform], *body]) + "\n"
     out = {}
     for n in PHONE_LENGTHS:
         for m, s in models:
             last = n is PHONE_LENGTHS[-1]
             more = PHONE + PHONE_17B * (m["id"] == "qwen3-1.7b") + PHONE_LAST * last
-            out[ROOT / "matrices" / f"dashboard-longinput-v1-android-s26-{n.name.lower()}-{m['id']}.cells"] = text(
+            out[list_path("android-s26", n, m["id"])] = text(
                 "android", n, [(m, s)], f"Galaxy S26, {n.name}, {m['name']}", more, last)
     for n in LENGTHS:
-        out[ROOT / "matrices" / f"dashboard-longinput-v1-mac-{n.name.lower()}.cells"] = text("mac", n, models, f"Mac, {n.name}")
+        out[list_path("mac", n)] = text("mac", n, models, f"Mac, {n.name}")
     return out
 
 

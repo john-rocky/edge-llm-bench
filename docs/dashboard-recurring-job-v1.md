@@ -560,8 +560,9 @@ inputs (`matrices/dashboard-longinput-v1-*.cells`, written by `scripts/model_lis
   does not know these lists, cannot wait for them and keeps no model file for them. `python3 scripts/long_inputs.py` prints
   what is owed, with the command for one sitting by hand; `long_inputs.due` is the same answer for a job that fills a
   night's free hours. 16K and 32K have no sitting there: their rows stand excluded, with the reason, in the 8K lists.
-- **Files and pins.** The model files are the weekly same-bits lists' own, so none is sent or kept for these lists alone. The
-  phone's GPU builds are those of the releases pinned in `android/engine-pins.json`: `pin_bump.py` moves the LiteRT-LM ones
+- **Files and pins.** On the Mac each runtime uses its own file from `matrices/mac-weekly-v1.cells`. The phone uses the
+  files from the weekly same-bits lists. These lists need no extra model files. The phone's GPU builds are those of the
+  releases pinned in `android/engine-pins.json`: `pin_bump.py` moves the LiteRT-LM ones
   with the weekly lists, and after any other change of a pin `model_list.py check` is red until `model_list.py write` has
   written the lists again. The pinned llama.cpp GPU build has to be on the phone (`android/README.md`, "Side builds"); the
   weekly NPU and GPU rows run the same one (`validate_cells.py --check-builds`). `version_trigger.py` leaves these lists out:

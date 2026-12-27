@@ -1852,8 +1852,9 @@ A page that shows these lists has to follow this section.
 - **The context is the same for every runtime**, for the answer and for the speed, and is stated: N K for (N-1)K tokens in
   and 256 out. `long-context-4096-gen256` with its answer needs about 4,207 tokens, so the answer of a 4K context is
   `long-context-3072-gen256`. A LiteRT-LM file whose cache is shorter than a row needs keeps its row, excluded, with the
-  length it holds (`scripts/litertlm_context.py` reads it from the file). A file of another recipe is not put in its
-  place: the bits would differ.
+  length it holds (`scripts/litertlm_context.py` reads it from the file). The lists run one file per runtime at every length:
+  on the Mac its own file from `matrices/mac-weekly-v1.cells`, on the phone the file from the weekly same-bits lists. Where
+  another file of a runtime has run at a length too, the page shows the faster one there (16.7).
 - **Every build is a release the pin tables pin**: on a phone the GPU builds are the ones `android/engine-pins.json` has for
   the release its CPU rows run. llama.cpp's CPU rows run that release's file for Snapdragon phones too, kept on the CPU
   (`-ngl 0 --device none`). No list names a build by hand.

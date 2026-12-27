@@ -62,8 +62,9 @@ class Lists(unittest.TestCase):
         self.assertEqual(set(monthly) & weekly, set())
 
     def test_every_row_fits_its_context_and_every_file_is_the_weekly_one(self):
+        lists = {"mac": "mac-weekly-v1.cells", "android": "dashboard-tracked-v1-android.cells"}
         weekly = {p: {(r[1], r[2], opts(r).get("file")) for r in rows_of(
-            (ROOT / "matrices" / f"dashboard-tracked-v1-{p}.cells").read_text())} for p in ("mac", "android")}
+            (ROOT / "matrices" / file).read_text())} for p, file in lists.items()}
         for name, text in self.lists.items():
             contexts = {opts(r).get("context-tokens") for r in runs_of(text)} - {None}
             self.assertEqual(len(contexts), 1, name)        # one context for the answers and the speeds
@@ -73,6 +74,24 @@ class Lists(unittest.TestCase):
                     self.assertEqual("context-tokens" in opts(r), (r[0], r[1], r[3][:6]) != ("android", "llama.cpp", "native"))
                     self.assertLessEqual(li.asked(r[3]), int(*contexts))
                     self.assertIn((r[1], r[2], opts(r).get("file")), weekly[r[0]])
+
+    def test_a_mac_uses_the_weekly_file_and_a_phone_uses_the_same_bits_file(self):
+        m = ml.find(self.d, "qwen3.5-0.8b")
+        s = dict(li.MODELS)[m["id"]]
+        runtime = "llama.cpp"
+        weekly = ml.week_files(self.d, m, "mac")[1][runtime, ""]
+        same_bits = ml.pick(ml.phone_files(m)[0], s, runtime, "gpu", "android")
+        self.assertNotEqual(ml.ref_of(weekly), ml.ref_of(same_bits))
+
+        mac = rows_of("\n".join(li.rows(self.d, m, s, "mac", li.LENGTHS[0], ml)))
+        phone = rows_of("\n".join(li.rows(self.d, m, s, "android", li.PHONE_LENGTHS[0], ml)))
+        runs, gone = [r for r in mac if "exclude" not in opts(r)], [r for r in mac if "exclude" in opts(r)]
+        self.assertEqual({r[2] for r in runs if r[1] == runtime}, {ml.catalog_id(weekly, ml.compiled_ids())})
+        # the file that ran here before keeps its last number: its rows stay, excluded with a reason that says so
+        self.assertEqual({(r[2], opts(r)["exclude"]) for r in gone if r[1] == runtime}, {(ml.catalog_id(same_bits, ml.compiled_ids()), li.REPLACED)})
+        self.assertEqual(sorted(r[3] for r in gone if r[1] == runtime), sorted(r[3] for r in runs if r[1] == runtime))
+        self.assertIn(li.REPLACED, vc.KEEPS_LAST_NUMBER)
+        self.assertEqual({(r[2], opts(r)["file"]) for r in phone if r[1] == runtime}, {(same_bits["repo"], same_bits["file"])})
 
     def test_a_list_holds_an_answer_row_for_every_speed_row(self):
         for name, text in self.lists.items():
@@ -88,7 +107,7 @@ class Lists(unittest.TestCase):
         d = copy.deepcopy(self.d)
         m = next(m for m in d["models"] if m["id"] == li.MODELS[0][0])
         m.pop("beside", None)
-        f = li.arms(m, li.MODELS[0][1], "android", ml)[0][2]
+        f = li.arms(d, m, li.MODELS[0][1], "android", ml)[0][2]
         f = next(x for x in m["files"] if ml.ref_of(x) == ml.ref_of(f))
         old, answers = copy.deepcopy(f), f["answers"]
         f.update(sha256="b" * 64, revision="c" * 40, answers={})
@@ -153,7 +172,7 @@ class Lists(unittest.TestCase):
         left = {}
         for name, text in self.lists.items():
             for r in rows_of(text):
-                if "exclude" in opts(r):
+                if opts(r).get("exclude", li.REPLACED) != li.REPLACED:
                     arm = (r[1], opts(r).get("backend", ""))
                     left.setdefault((name.split("-s26-")[1], r[3]), {})[arm] = opts(r)["exclude"]
                     self.assertFalse(r[1] == "litert-lm" and "engine-build" in opts(r), r)    # pin_bump.py moves no excluded row
@@ -163,12 +182,38 @@ class Lists(unittest.TestCase):
             want[f"8k-{m}.cells", "native-benchmark-31744x256"]["litert-lm", "gpu"] = li.RESTARTED
         self.assertEqual(left, want)
 
+    def test_every_file_that_ran_on_the_mac_keeps_its_last_number(self):
+        """The weekly file changes twice: the rows of both earlier files stay, excluded, and a list that is written again stays as it is."""
+        m, n, runtime, week_files = ml.find(self.d, "qwen3.5-0.8b"), li.LENGTHS[0], "llama.cpp", ml.week_files
+        seen, texts = [], []
+        with tempfile.TemporaryDirectory() as tmp, patch.object(li, "ROOT", Path(tmp)):
+            path = li.list_path("mac", n)
+            path.parent.mkdir()
+            for change in range(3):
+                def files(d, model, platform):
+                    way, found, *rest = week_files(d, model, platform)
+                    if model is m and change:
+                        found = {**found, (runtime, ""): dict(found[runtime, ""], repo=f"org/Repo{change}", file=f"file{change}.gguf", sha256=str(change) * 64)}
+                    return (way, found, *rest)
+                with patch.object(ml, "week_files", side_effect=files):
+                    seen.append(ml.catalog_id(files(self.d, m, "mac")[1][runtime, ""], ml.compiled_ids()))
+                    for _ in range(2):
+                        texts.append(li.lists(self.d, ml)[path])
+                        path.write_text(texts[-1])
+                self.assertEqual(texts[-1], texts[-2])
+        rows = [r for r in rows_of(texts[-1]) if r[1] == runtime and "Qwen3-1.7B" not in r[2]]
+        self.assertEqual(len(set(seen)), 3)
+        self.assertEqual({(r[2], r[3], opts(r).get("exclude")) for r in rows},
+                         {(model, task, None if model == seen[-1] else li.REPLACED) for model in seen for task in (n.answers, n.speed)})
+
     def test_a_file_too_short_keeps_its_row_with_the_length_it_holds(self):
         short = {sha: (4096, *rest) for sha, (_, *rest) in li.FILES.items()}
         with patch.object(li, "FILES", short):
             made = {p.name: t for p, t in li.lists(self.d, ml).items()}
         for name, needed in (("mac-4k", {}), ("mac-8k", {"native": 7424, "long-c": 8103})):
             for r in rows_of(made[f"dashboard-longinput-v1-{name}.cells"])[1:]:
+                if opts(r).get("exclude") == li.REPLACED:
+                    continue
                 want = needed.get(r[3][:6]) if r[1] == "litert-lm" else None
                 self.assertEqual(opts(r).get("exclude"), want and f"bundle-kv-4096-entries-{want}-needed", " ".join(r[:4]))
 
@@ -177,15 +222,23 @@ class Lists(unittest.TestCase):
             made = li.lists(self.d, ml)
         for text in made.values():
             for r in rows_of(text)[1:]:
-                if opts(r).get("exclude") not in (li.NOT_TRIED, li.RESTARTED):
+                if opts(r).get("exclude") not in (li.NOT_TRIED, li.RESTARTED, li.REPLACED):
                     self.assertEqual(opts(r).get("exclude"),
                                      "context-length-of-this-file-not-read-yet" if r[1] == "litert-lm" else None)
-        pick = ml.pick
-        with patch.object(ml, "pick", side_effect=lambda m, s, runtime, *a: None if runtime == "llama.cpp" else pick(m, s, runtime, *a)):
-            made = li.lists(self.d, ml)
+        missing = copy.deepcopy(self.d)
+        for model_id, _ in li.MODELS:
+            m = ml.find(missing, model_id)
+            m["files"] = [f for f in m["files"] if f["runtime"] != "llama.cpp"]
+        made = li.lists(missing, ml)
         for text in made.values():
             self.assertEqual(len(rows_of(text)), 1)     # the anchor
             self.assertIn("# no rows, no file that passed the answer check: llama.cpp", text)
+        for unavailable in ({"week": {"skip": "no weekly comparison"}}, {"retired": True}):
+            without_week = copy.deepcopy(self.d)
+            ml.find(without_week, li.MODELS[0][0]).update(unavailable)
+            for path, text in li.lists(without_week, ml).items():
+                if "-mac-" in path.name:
+                    self.assertIn("# no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift", text)
         fewer = copy.deepcopy(self.d)
         fewer["models"] = [m for m in fewer["models"] if m["id"] != li.MODELS[0][0]]
         self.assertEqual(li.lists(fewer, ml), {})

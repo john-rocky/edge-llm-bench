@@ -466,7 +466,8 @@ information, or null if the list has no revision yet; it does not establish whic
 A made file enters the list like any other, through `add` and the answer check.
 
 The long-input lists (`matrices/dashboard-longinput-v1-*.cells`, once a month: `docs/dashboard-recurring-job-v1.md`, "Lists
-that run once a month") are generated with these tables, for the two models and sets named in `scripts/long_inputs.py`,
-from the same files. When a table changes to another LiteRT-LM file, its rows here are excluded until that file's context
+that run once a month") are generated for the models named in `scripts/long_inputs.py`. On the Mac each runtime uses its
+own file from `matrices/mac-weekly-v1.cells`. The phone uses the files from the weekly same-bits lists. When a table changes
+to another LiteRT-LM file, its rows here are excluded until that file's context
 length is in `models/context-lengths.json`; `python3 scripts/litertlm_context.py <repo/file>` reads it without a full download, and
 `newest_files.py` adds the length of a newer file by itself.
