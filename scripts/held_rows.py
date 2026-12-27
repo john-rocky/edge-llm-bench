@@ -346,6 +346,8 @@ def plan(results, dirs):
             # a doubt about a reply's end keeps back that row and never more; the other findings about replies do so where a run is its
             # own measure (own_anchor: its first rows read the same at its end) and names no row of an anchor
             by_row = rule == "reply-cut" or rule in REPLY and d.session.get("own_anchor")
+            # a new way of writing keeps back the runs written that way, also in a set without an anchor row (a PC's)
+            by_row = by_row or rule in ("new-form", "row-unknown") and not anchors & set(groups)
             if not (release or by_row) and (None in anchors or anchors & set(groups)):
                 whole.append(f"{d.name}: {f['rule']} on the row the admission rests on")
                 continue

@@ -448,6 +448,10 @@ def plan_cases():
     for rule in ("prefill-drop", "reply-count"):
         p = plan(finding(rule, own, B), d=own)
         ok(p.whole and not p.rows, f"{rule} holds such a run whole: a doubt about a speed, and nobody knows which rows its admission rests on")
+    for rule in ("new-form", "row-unknown"):
+        p = plan(finding(rule, own, B), d=own)
+        ok(not p.whole and [r.group for r in p.rows] == [B] and plan(finding(rule, d, anchor)).whole,
+           f"{rule} keeps back the runs that are written that way, also in a set without an anchor row; on the anchor's row it holds the run whole ({p.whole})")
     p = plan(finding("speed-log", d, A))
     ok(p.whole and not p.rows, "a record that does not agree with its log holds the run whole, as before")
     p = plan(finding("text-fail", d, new))

@@ -1136,11 +1136,11 @@ class Check:
             else:
                 self.mark(rule, detail)
         try:
-            rows = record_forms.folder_rows([self.path])[self.path]
+            new = record_forms.unlisted(record_forms.folder_rows([self.path])[self.path], known)
         except Exception as error:      # noqa: BLE001: said here, and the other rules still read the dir
             say(f"the summary's reader cannot take its runs ({type(error).__name__}: {short(str(error), 120)})")
             return
-        for way, runs in record_forms.unlisted(rows, known).items():
+        for way, runs in new.items():
             say(f"{record_forms.sentence(way)} ({len(runs)} run{'s' * (len(runs) != 1)})", runs, record_forms.stops(way),
                 "row-unknown" if record_forms.never(way) else "new-form")
 

@@ -40,6 +40,28 @@ class WaysTest(unittest.TestCase):
     def new(self, *rows, had=(run(),)):
         return list(forms.unlisted(rows, known(*had)))
 
+    def test_a_commit_is_one_word_wherever_it_stands(self):
+        for text, said in ((f"main@{COMMIT}", "main@commit"), ("main-7c1fe-own", "main-commit-own"), ("0.4.1-3-gbd1c9", "9.9.9-9-gcommit"), ("0.4.1 + a-sample@0a1b2c3", "9.9.9 + a-sample@commit"),
+                           ("head-lm0a1b2c3d-rte4f5a6b7-xnn8c9d0e1f-cpuonly", "head-lmcommit-rtcommit-xnncommit-cpuonly"), ("20261227", "9"), ("b13683", "b9"), ("mlx-affine-4bit-g64", "mlx-affine-9bit-g9")):
+            with self.subTest(text):
+                self.assertEqual(forms.shape(text), said)
+
+    def test_a_run_that_counts_nowhere_is_no_example_and_no_news(self):
+        empty = run(run_flags="began-hot," + forms.INCOMPLETE, decode_tps="", engine_version="b1", cpu_mask="f0")
+        self.assertEqual(self.new(empty), [])
+        self.assertIn("decode_tps", known(run(), empty).always["mac litert-lm chat"])
+
+    def test_a_run_is_named_once_for_a_way_that_stands_twice_on_it(self):
+        twice = run(run_flags="engine-exit-1,engine-exit-9", run_settings="poll=0; poll=1")
+        self.assertEqual([len(runs) for runs in forms.unlisted([twice], known(run(run_flags="began-hot"))).values()], [1, 1])
+
+    def test_a_line_break_in_a_name_stays_out_of_the_list(self):
+        odd = run(task="vl\ndescribe\tthis")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "record-forms.tsv")
+            forms.write(path, known(run(), odd))
+            self.assertEqual(forms.unlisted([odd], forms.read(path)), {})
+
     def test_a_new_model_file_length_or_release_named_like_the_ones_before_is_no_new_way(self):
         self.assertEqual(self.new(run(model_id="org/b", model_file="b_int4.gguf", quantization="int4 weights (b_int4.gguf)"), run(engine_version="v0.22.1", campaign="results/raw/2026-11-03-a-mac"),
                                   run(run_settings="threads=8"), run(device="Mac17,1", os_version="27.0")), [])
