@@ -235,7 +235,8 @@ class FileMadeForTheGpu(unittest.TestCase):
                 self.assertEqual(render_leaderboard.file_words(self.rows(name)), expected)
 
     def test_no_list_runs_such_a_file_on_a_cpu(self):
-        """But the two lists of 2026-09-11 that ran one file at both places on purpose."""
+        """Only explicit same-file comparisons measure a GPU file on the CPU."""
+        from ynnpack_onoff import LIST
         found = set()
         for path in pathlib.Path(build_summary.ROOT, "matrices").glob("*.cells"):
             for line in path.read_text(encoding="utf-8").splitlines():
@@ -244,7 +245,8 @@ class FileMadeForTheGpu(unittest.TestCase):
                     file = next((w[5:] for w in words if w.startswith("file=")), words[2].split("/")[-1] + ".litertlm")
                     if any(name.endswith(os.path.basename(file)) for name in render_leaderboard.FOR_THE_GPU):
                         found.add(path.name)
-        self.assertEqual(found, {"catalog-x13-gpu-vs-cpu-s26.cells", "catalog-x13-gpu-vs-cpu-pixel8a.cells"})
+        self.assertEqual({name for name in found if not LIST.fullmatch(name)},
+                         {"catalog-x13-gpu-vs-cpu-s26.cells", "catalog-x13-gpu-vs-cpu-pixel8a.cells"})
 
 
 class ModelsWithoutARow(unittest.TestCase):

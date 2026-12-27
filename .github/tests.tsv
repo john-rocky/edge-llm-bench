@@ -204,6 +204,7 @@ linux-week-selftest	2	python scripts/test_llama_release_check.py	a new llama.cpp
 release-morning-selftest	125	python scripts/test_release_morning.py	a new release is measured on the next free morning of the PC and the Linux host (stand-ins)
 release-morning-selftest	1	python scripts/test_release_programs.py	which programs of a release a host has, from its records
 release-morning-selftest	13	python scripts/test_spread_only.py	a list that is only for the spread by chance runs, is published and gives no table a number (made-up phone and records; no network)
+release-morning-selftest	1	python scripts/ynnpack_onoff_selftest.py	the CPU with YNNPACK on and off, and the GPU (made-up rows)
 none	-	android/ddp-bench/app/src/androidTest/kotlin/io/github/johnrocky/edgellmbench/LitertlmBenchTest.kt	a measurement in the form of a test: it needs a phone and a model file. android/ddp-bench/run_local.sh runs it on a phone
 none	-	android/tts-rtf/TtsRtfBench.kt	a measurement in the form of a test: it needs a phone and a speech model
 none	-	ios/BenchmarkApp/Tests/DDP/DDPBenchmarkTests.swift	a measurement in the form of a test: it needs an iPhone and Xcode 27. ios/ddp/build_xctest.sh builds it, the lab runs it

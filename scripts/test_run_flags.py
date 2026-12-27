@@ -49,7 +49,7 @@ RUNNERS = ["android/bench/endurance_cell.py", "android/bench/parsers.py", "andro
 # the files that name protocolFlags and only read it
 READERS = ["android/bench/run_campaign.py", "scripts/beside_guard.py", "scripts/build_summary.py", "scripts/dashboard_post.py",
            "scripts/llama_release_check.py", "scripts/pair.py",
-           "scripts/run_flags.py", "scripts/session_check.py"]
+           "scripts/run_flags.py", "scripts/session_check.py", "scripts/ynnpack_onoff.py"]
 # one flag of each line of the table that ends the run, and of each that tells something
 ENDING = ["low-power-mode", "began-hot", "engine-exit-1", "engine-exit-None", "engine-exit--9", "engine-timeout", "timeout", "host-adb-failure",
           "run raised", "warm-up raised", "stop-error", "stop-cancelled", "stop-hang",

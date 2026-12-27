@@ -338,7 +338,7 @@ def write(path, content, atomic_write):
 
 
 def summary(data):
-    from records import is_comparison
+    from records import is_comparison, ynnpack_rounds
     from news import unknown_files
     from words import plural
     folder = data["folder"]
@@ -349,7 +349,7 @@ def summary(data):
         parts.append(f"{plural(len(folder.unusable), 'file')} without a usable number left out")
     if folder.broken:
         parts.append(f"{plural(len(folder.broken), 'unreadable file')} left out")
-    if os.path.isdir(folder.raw) and (compared := sum(is_comparison(os.path.join(folder.raw, name)) for name in os.listdir(folder.raw))):
+    if os.path.isdir(folder.raw) and (compared := sum(is_comparison(os.path.join(folder.raw, name)) for name in set(os.listdir(folder.raw)) - ynnpack_rounds(folder.raw))):
         parts.append(f"{plural(compared, 'folder')} of ./bench compare left out: see ./bench compare --report")
     return ", ".join(parts)
 

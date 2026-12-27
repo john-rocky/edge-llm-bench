@@ -123,6 +123,8 @@ which configurations the published runs used.
   0.6B / 1.7B / 4B on the onnx-community GenAI folders, short-chat and the 1K text
   task at context-tokens=2048, Mac CPU and WebGPU, Android and iPhone CPU, Gemma 4 E2B / E4B `exclude=` with their reason;
   `docs/ortgenai-arm-v1.md`.
+- `ynnpack-onoff-v1-<phone>-<list>-android.cells` compares the two LiteRT-LM CPU settings
+  and GPU on each file. `scripts/ynnpack_round.py` supplies the phone's start limit and rest.
 
 ## Validation
 

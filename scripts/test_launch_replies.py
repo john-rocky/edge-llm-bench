@@ -75,6 +75,34 @@ class Lists(unittest.TestCase):
             del sitting.hist["replies"]
             self.assertEqual(sitting.length((label, 1), {}, st), took, row)
 
+    def test_warm_native_rows_that_rest(self):
+        """The rows of scripts/ynnpack_round.py: BENCH_WARM_REST puts a rest between the two iterations of a warm native launch on the
+        CPU, and the first launch of a file, which writes the cache for both CPU rows, counts for none of them."""
+        task, end = "native-benchmark-1024x256", "file=x.litertlm context-tokens=2048 regime=warm runs=1 engine-build=v0.21.0"
+        rows = [f"litert-lm {Q17} {task} {end} backend=cpu ynnpack=1", f"litert-lm {Q17} {task} {end} backend=cpu ynnpack=0",
+                f"litert-lm {Q17} {task} {end}-pregpu backend=gpu"]
+        on, off, gpu = (f"{arm} {Q17} {task}" for arm in ("litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack", "litert-lm/gpu"))
+        # 168 s on record with one iteration are 120 s of rest and 48 s of work; the GPU does not rest between its two
+        for rest, cpu, build in ((0, 168, 0), (120, 168 + 48 + 120, 168 + 48 + 120)):
+            with mock.patch.object(run_cell, "WARM_REST", rest):
+                st, sitting = self.plan(rows, {f"{label}|1": 168 for label in (on, off, gpu)})
+                self.assertEqual([sitting.length((label, 1), {}, st) for label in (on, off, gpu)], [cpu, cpu, 168], rest)
+                self.assertEqual(sitting._builds(st, {}), build, rest)
+                self.assertEqual(sitting.start_length(st), hold_eta.DEFAULT_LEAD_S + 2 * cpu + 168 + build, rest)
+                # a launch that says it made both counts as it is
+                st, sitting = self.plan(rows, {f"{label}|1": 290 for label in (on, off, gpu)}, passes=2)
+                self.assertEqual([sitting.length((label, 1), {}, st) for label in (on, off, gpu)], [290, 290, 290], rest)
+        # the same list again: its files left the phone after the run, so the first launch writes the cache once more ("run 1/2")
+        with mock.patch.object(run_cell, "WARM_REST", 120):
+            took = hold_eta.DEFAULT_LEAD_S + 2 * 290 + 290 + 150
+            st, sitting = self.plan(rows, {f"{on}|2": 580, f"{on}|1": 290, f"{off}|1": 290, f"{gpu}|1": 150}, passes=2, rounds=took,
+                                    runs={f"{on}|2": 1, f"{off}|1": 1, f"{gpu}|1": 1})
+            self.assertAlmostEqual(sitting.start_length(st), took, delta=60)
+        # a cold row, a warm one on the GPU and one of another engine never rest
+        with mock.patch.object(run_cell, "WARM_REST", 120):
+            self.assertEqual([run_cell.warm_rest(*row) for row in (("litert-lm", "warm", "cpu"), ("litert-lm", "warm", "gpu"), ("litert-lm", None, "cpu"),
+                                                                  ("onnxruntime-genai", "warm", "cpu"))], [120, 0, 0, 0])
+
     def test_the_rest_after_a_launch_is_the_next_rows(self):
         # The skipped row sets no rest. Of 350 seconds, 300 are rest before the next row.
         # Of 192 seconds, 120 are rest.

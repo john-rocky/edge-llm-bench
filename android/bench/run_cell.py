@@ -316,7 +316,9 @@ CPUCAP_WAIT = int(os.environ.get("CPUCAP_WAIT", "300"))
 # clock depends on how warm it is when a launch begins, so CPU rows that are compared start at the same temperature. Every
 # engine's CPU launch waits up to BENCH_COOL_WAIT s for the battery to read that much or less, then runs anyway, flagged
 # warm-start. The dashboard job's estimate of a sitting's end (scripts/hold_eta.py) does not count this wait.
+# BENCH_COOL_REGIME (cold or warm): only rows of that regime wait; a row that runs for its answer alone needs no cool phone.
 COOL_START_C = float(os.environ.get("BENCH_COOL_START_C") or 0)
+COOL_REGIME = os.environ.get("BENCH_COOL_REGIME")
 COOL_WAIT = int(os.environ.get("BENCH_COOL_WAIT", "1200"))
 # --backend of a CPU row: LiteRT-LM's and ONNX Runtime GenAI's, ExecuTorch's, and none, which is llama.cpp's CPU arm
 CPU_BACKENDS = ("cpu", "xnnpack", None)
@@ -1753,6 +1755,11 @@ WARM_ITERATIONS = 2  # --regime warm: iteration 1 is the warmup, iteration 2 the
 WARM_REST = int(os.environ.get("BENCH_WARM_REST") or 0)
 
 
+def warm_rest(runtime, regime, backend):
+    """Seconds a launch of a row rests between the two iterations of --regime warm: WARM_REST for LiteRT-LM on the CPU, 0 for any other."""
+    return WARM_REST if (runtime, regime, backend) == ("litert-lm", "warm", "cpu") else 0
+
+
 def warm_launch(console, native):
     """A --regime warm launch's console -> (metrics, flags, conditions). native = the cell's
     (prefill, decode) counts. Read by main() and by scripts/run_windows_matrix.py.
@@ -2348,17 +2355,21 @@ def cpu_timeline(console):
     return steps
 
 
-def pass_cpu_conditions(console, start, end, mask=None):
+def pass_cpu_conditions(console, start, end, mask=None, require_start=False):
     """cpu-cap-rule for one pass of a launch -> (conditions, capped), as cpu_conditions gives them for the launch, from the
     ceilings in force between start and end (cpu_timeline); conditions.cpuMaxFreqPassMHz has cpuMaxFreqMHz's fields and
     "mean", the mean over the pass's time. ({}, None) when the pass's times or the steps' are missing."""
     steps = cpu_timeline(console)
     if not steps or start is None or end is None or end <= start:
         return {}, None
-    first = ([now for t, now in steps if t <= start] or [steps[0][1]])[-1]
+    before = [now for t, now in steps if t <= start]
+    if require_start and not before:
+        return {}, None
+    first = (before or [steps[0][1]])[-1]
     course = [(start, first)] + [(t, now) for t, now in steps if start < t < end]
     policies, _, allowed = cpu_reads(console)
-    maxes = {name: [now[name] for _, now in course if name in now] for name in policies}
+    maxes = {name: [now[name] for _, now in course if name in now]
+             for name in policies if not require_start or name in first}
     conditions, capped = cpu_caps(policies, maxes, allowed, mask)
     freq = conditions.get("cpuMaxFreqMHz", {})
     until = [t for t, _ in course[1:]] + [end]
@@ -2983,7 +2994,8 @@ def main():
                 if why:
                     print(f"battery gate: no {phase} launch, the run has no record: {why}")
                     return TOO_WARM
-            cool = wait_cool(args.serial, args.out) if COOL_START_C and args.backend in CPU_BACKENDS else None
+            cool = (wait_cool(args.serial, args.out) if COOL_START_C and args.backend in CPU_BACKENDS
+                    and COOL_REGIME in (None, "", args.regime) else None)
             waited = time.time()
             start_capped = wait_cpu_uncapped(args.serial, args.out, clock_limit, clock_back)
             clock_wait = ({"waitedSeconds": round(time.time() - waited, 1), "limitSeconds": clock_limit, "timedOut": start_capped}
@@ -3107,6 +3119,12 @@ def main():
         elif warm:
             metrics, warm_flags, warm_cond = warm_launch(console, native)
             cold = False
+            if args.backend == "cpu" and os.environ.get("BENCH_WARM_REST"):
+                warm_cond["restBeforeSecondPassSeconds"] = WARM_REST
+                times = parsers.litert_pass_times(console)
+                if metrics and len(times) == WARM_ITERATIONS:
+                    clock, _ = pass_cpu_conditions(console, *times[-1], mask, require_start=True)
+                    warm_cond.update(clock)
         else:
             metrics = parsers.parse_litert(console)
             cold = True
@@ -3524,7 +3542,8 @@ def main():
                  and not backend_flags and not bench_flags and not drafter_flags)
         status = "OK" if clean else f"FAIL(exit={exit_code})"
         print(f"run {i}/{runs} {status} decode={d} thermal={thermal_name}->{end_name}"
-              + (f" passes={passes_asked(args)}" if two_pass else ""))      # scripts/hold_eta.py tells by it how long such a list takes
+              + (f" passes={passes_asked(args)}" if two_pass else  # scripts/hold_eta.py tells by it how long such a list takes
+                 f" passes={WARM_ITERATIONS}" if warm_rest(args.runtime, args.regime, args.backend) else ""))
         if rebuilt and not warm:
             print(f"weight-cache-rebuilt {stem}_{stamp}_run{i}: the phone's marker says the cache is there, the "
                   "engine built it again — labelled firstEver, no cold number pools it")

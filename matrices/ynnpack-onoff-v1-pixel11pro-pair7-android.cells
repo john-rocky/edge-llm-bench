@@ -1,0 +1,17 @@
+# Pixel 11 Pro, pair 7: compare LiteRT-LM with YNNPACK on, off, and on the GPU.
+# Speed rounds go forward and back by file. Both CPU sides also answer the 1K prompt.
+# Round 3 is the GPU's alone: a launch that builds the engine's cache is not counted, and two have to be.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+android litert-lm litert-community/LFM3-VL-2B-LiteRT native-benchmark-1024x256 file=LFM3-VL-2B_int4_gpu_composite_v0210.litertlm context-tokens=2048 regime=warm runs=2 backend=cpu engine-build=v0.21.0 ynnpack=1
+android litert-lm litert-community/LFM3-VL-2B-LiteRT native-benchmark-1024x256 file=LFM3-VL-2B_int4_gpu_composite_v0210.litertlm context-tokens=2048 regime=warm runs=2 backend=cpu engine-build=v0.21.0 ynnpack=0
+android litert-lm litert-community/LFM3-VL-2B-LiteRT native-benchmark-1024x256 file=LFM3-VL-2B_int4_gpu_composite_v0210.litertlm context-tokens=2048 regime=warm runs=3 backend=gpu engine-build=v0.21.0-pregpu
+android litert-lm litert-community/LFM3-VL-2B-LiteRT long-context-1024-gen256 file=LFM3-VL-2B_int4_gpu_composite_v0210.litertlm context-tokens=2048 runs=1 backend=cpu engine-build=v0.21.0 ynnpack=1
+android litert-lm litert-community/LFM3-VL-2B-LiteRT long-context-1024-gen256 file=LFM3-VL-2B_int4_gpu_composite_v0210.litertlm context-tokens=2048 runs=1 backend=cpu engine-build=v0.21.0 ynnpack=0
+
+android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048 regime=warm runs=2 backend=cpu engine-build=v0.21.0 ynnpack=1
+android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048 regime=warm runs=2 backend=cpu engine-build=v0.21.0 ynnpack=0
+android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048 regime=warm runs=3 backend=gpu engine-build=v0.21.0-pregpu
+android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048 runs=1 backend=cpu engine-build=v0.21.0 ynnpack=1
+android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048 runs=1 backend=cpu engine-build=v0.21.0 ynnpack=0

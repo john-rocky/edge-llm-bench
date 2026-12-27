@@ -71,6 +71,16 @@ def is_comparison(folder):
     return os.path.isfile(os.path.join(folder, "compare.json"))
 
 
+def ynnpack_rounds(raw):
+    """Campaigns read by scripts/ynnpack_onoff.py, including their anchor phases."""
+    rounds = set()
+    for path in glob.glob(os.path.join(raw, "*", "compare.json")):
+        manifest = read_json(path)
+        if isinstance(manifest, dict) and manifest.get("purpose") == "ynnpack-onoff":
+            rounds.add(os.path.basename(os.path.dirname(path)))
+    return rounds
+
+
 def read(results, say=lambda words: None):
     """-> Folder. A record that cannot be read or used is listed in .broken or .unusable and never stops the rest. say: is told how
     far it is."""
@@ -79,11 +89,14 @@ def read(results, say=lambda words: None):
     folder = Folder(results)
     if not os.path.isdir(folder.raw):
         return folder
-    waiting = {name for name in os.listdir(folder.raw) if os.path.isdir(os.path.join(folder.raw, name))}
+    rounds = ynnpack_rounds(folder.raw)
+    waiting = {name for name in os.listdir(folder.raw) if os.path.isdir(os.path.join(folder.raw, name))} - rounds
     every = len(waiting)
     admitted = load_admission(raw_dirs=[folder.raw])
     for path in sorted(glob.glob(os.path.join(folder.raw, "*", "SESSION.json"))):
         name = os.path.basename(os.path.dirname(path))
+        if name in rounds:
+            continue
         session = read_json(path)
         if not isinstance(session, dict):
             folder.broken.append((_rel(folder, path), "not a readable JSON object"))
@@ -127,7 +140,7 @@ def read(results, say=lambda words: None):
     folder.rows[:] = in_cells(folder.rows)
     say("looking for files that cannot be read")
     folder.broken += [(_rel(folder, p), why) for p, why in _unreadable(folder.raw, seen)]
-    for name in sorted(set(os.listdir(folder.raw))):
+    for name in sorted(set(os.listdir(folder.raw)) - rounds):
         if os.path.isdir(os.path.join(folder.raw, name)):
             _read_notes(folder, name)
     return folder

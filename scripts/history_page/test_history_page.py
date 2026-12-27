@@ -7521,6 +7521,14 @@ class HistoryPage(unittest.TestCase):
         code, said = self.run_command("page")
         self.assertEqual((code, "1 folder of ./bench compare left out" in said), (0, True), said)
 
+    def test_a_ynnpack_comparison_leaves_the_page_as_it_is(self):
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100)], run="0001")
+        before = self.page()
+        name = self.results.session("2026-12-24", [("litert-lm-cpu", "v0.21.0", 50, 100)], run="0002")
+        self.note(name, "compare.json", '{"purpose": "ynnpack-onoff"}')
+        self.note(name, "FAILURES.txt", "litert-lm-gpu example/m native-benchmark-1024x256 rc=137\n")
+        self.assertEqual(self.page(), before)
+
     def test_a_stray_file_beside_a_comparison_is_no_run(self):
         raw = os.path.join(self.results.path, "raw")
         folder = os.path.join(raw, "2026-12-23-compare-x-mac")

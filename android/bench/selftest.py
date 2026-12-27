@@ -1618,6 +1618,32 @@ def check_captures():
         ok(again[1][1]["metrics"].get("firstEver") is False, "run 2 after the re-push not labelled")
 
 
+def check_comparison_gate_reference():
+    import run_campaign as runner
+
+    cell = {"runtime": "litert-lm", "model_id": "org/model", "task": "native-benchmark-1024x256",
+            "opts": {"backend": "gpu", "regime": "warm"}}
+    with tempfile.TemporaryDirectory() as raw:
+        def capture(day, tag, purpose=None):
+            folder = os.path.join(raw, f"2026-12-{day}-dashboard-v1-s26-{tag}-android")
+            runs = os.path.join(folder, "app-path-android")
+            os.makedirs(runs)
+            if purpose:
+                with open(os.path.join(folder, "compare.json"), "w") as fh:
+                    json.dump({"purpose": purpose}, fh)
+            stem = runner.capture_stem("litert-lm", "gpu", "org/model", cell["task"], regime="warm")
+            path = os.path.join(runs, stem + "_one.json")
+            with open(path, "w") as fh:
+                json.dump({"device": {"modelIdentifier": "Fake"}, "engineVersion": "v0.21.0"}, fh)
+            return runs, path
+
+        _, prior = capture("20", "weekly")
+        isolated, _ = capture("21", "round", "ynnpack-onoff")
+        weekly, _ = capture("22", "weekly")
+        ok((runner.last_sitting(cell, weekly), runner.last_sitting(cell, isolated)) == ([prior], []),
+           "weekly references skip YNNPACK rounds and YNNPACK rounds take no weekly reference")
+
+
 def check_gate_and_endurance():
     """Campaigns B3 to D."""
     tmp, state, dev, raw_root, env, schedule, litert_model, gguf_model = phone(started=False)
@@ -3888,6 +3914,8 @@ def check_side_builds():
     with open(os.path.join(tmp, "k1.cells"), "w") as fh:
         fh.write(f"android llama.cpp fake/gguf short-chat runs=1 file={gguf_model}\n")
 
+    said = {}       # {campaign: what its runs printed}
+
     def cool_campaign(name, lists, **switches):
         """{(arm, task): record} of these lists under these switches."""
         print(f"--- campaign {name} ({switches})")
@@ -3898,10 +3926,13 @@ def check_side_builds():
                         "stderr": os.path.join(fx, "s26-short-chat.stderr.txt")}],
                       open(os.path.join(state, "et_launches.json"), "w"))
             campaign = f"selftest-{name.lower()}-{n}"
-            run_campaign(dict(base, CAMPAIGN=campaign, GATE_RETRY="0", **switches), cells)
+            said[name] = said.get(name, "") + run_campaign_out(dict(base, CAMPAIGN=campaign, GATE_RETRY="0", **switches), cells)[1]
             for _, r in records(os.path.join(raw_root, campaign, "app-path-android"), ""):
                 out[(r["runtime"], r["task"])] = r
         return out
+
+    def passes_said(name):
+        return re.findall(r"(?m)^run 1/1 .*?( passes=\d+)?$", said[name])
 
     def starts(recs):
         return {k: r["conditions"].get("startTemperature") for k, r in recs.items()}
@@ -3932,6 +3963,7 @@ def check_side_builds():
        and "--backend=cpu " in rests[0] and rests[0].endswith("--num_iterations=2 --sleep_between_iterations=7s"),
        f"the rest: in LiteRT-LM's CPU command alone, no median memory over the pause on the CPU row, its peak kept, the GPU row's memory as without a rest "
        f"(got {sorted(lit_cpu)} / {sorted(lit_gpu)}, {rests})")
+    ok(passes_said("K") == ["", "", " passes=2", "", ""], f"and that row's run line alone says its two iterations, for the time a list takes (got {passes_said('K')})")
     one = ((os.path.join(tmp, "k1.cells"), env),)
     late = cool_campaign("K2", one, BENCH_COOL_START_C="30", BENCH_COOL_WAIT="60", BENCH_GATE_DEADLINE=str(int(time.time()) - 1))
     ok(len(marks(late)) == len(late) == 1 and all(s["waitedSeconds"] < 50 for s in starts(late).values()),
@@ -3940,6 +3972,11 @@ def check_side_builds():
     ok(len(cold) == 1 and not marks(cold) and all((s["gateC"], s["startC"], s["warmStart"]) == (32.0, 31.6, False)
                                                   for s in starts(cold).values()),
        f"a phone that is cool enough: no flag, and the record still names the gate (got {starts(cold)})")
+    warm_only = cool_campaign("K4", ((cells_k, env),), BENCH_COOL_START_C="30", BENCH_COOL_WAIT="1", BENCH_COOL_REGIME="warm")
+    ok(len(warm_only) == 4 and {k for k, s in starts(warm_only).items() if s} == marks(warm_only)
+       == {("litert-lm-cpu", "native-benchmark-1024x256")},
+       f"BENCH_COOL_REGIME=warm: of the CPU rows only the warm one waited (got {starts(warm_only)})")
+    ok(passes_said("K4") == [""] * 4, f"without BENCH_WARM_REST no run line says it (got {passes_said('K4')})")
     plain = [r for camp in ("selftest-lb", "selftest-et", "selftest-w") for root in (raw_root, side_raw)
              for _, r in records(os.path.join(root, camp, "app-path-android"), "")]
     ok(len(plain) >= 4 and not any("startTemperature" in r["conditions"] or "sleep_between_iterations" in json.dumps(r)
@@ -4503,7 +4540,7 @@ def check_pinned_builds():
 
 
 PARTS = {f.__name__: f for f in (check_side_builds, check_pinned_builds, check_caps_and_ort, check_captures, check_rounds,
-                                 check_gate_and_endurance)}   # the longest first
+                                 check_gate_and_endurance, check_comparison_gate_reference)}   # the longest first
 
 
 def run_part(name, env):

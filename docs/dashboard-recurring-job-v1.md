@@ -567,6 +567,17 @@ inputs (`matrices/dashboard-longinput-v1-*.cells`, written by `scripts/model_lis
   weekly NPU and GPU rows run the same one (`validate_cells.py --check-builds`). `version_trigger.py` leaves these lists out:
   a new release is measured beside the old one on the weekly lists.
 
+### Android YNNPACK on and off
+
+`scripts/ynnpack_round.py` starts isolated comparisons of LiteRT-LM with YNNPACK on and off and on the GPU, using the seven Galaxy S26 lists of one file or the nine Pixel 11 Pro lists of two.
+The GPU has a third launch of every file, because one that builds the engine's cache is not counted.
+No row is run again after the last round (`GATE_RETRY=0`): the sides are compared in turns.
+Run `python3 scripts/ynnpack_round.py PHONE --release-by HH:MM` by hand, or from cron or launchd; `--no-post` leaves the captures in the running checkout.
+Its CPU speed launches wait for a cool phone, up to a time limit, so a list starts only when it is expected to end some time before `--release-by` (`COOLING` in the script, for each phone).
+A list counts as measured when one complete admitted sitting at the pin has, for every model on each of the three sides, two counted launches, crashes only (two or more), or an answer that fails its check or repeats itself; after two payload sittings without that the starter leaves the list alone until the pin moves.
+Read the comparisons with `python3 scripts/ynnpack_onoff.py`. `--other-checkout DIR` adds the runs that `other_repository` sent to DIR.
+To stop the comparisons, do not start the starter; to stop a running list, send TERM to its `dashboard_job.py` process, which gives the phone back and ends the round.
+
 ### The iPhone 18 Pro set in two parts (2026-11-04)
 
 Since 2026-12-23 part b is two parts, `matrices/dashboard-text-v1-ios-b1.cells` (Gemma 4 E2B on every arm) and

@@ -1,0 +1,17 @@
+# Pixel 11 Pro, pair 1: compare LiteRT-LM with YNNPACK on, off, and on the GPU.
+# Speed rounds go forward and back by file. Both CPU sides also answer the 1K prompt.
+# Round 3 is the GPU's alone: a launch that builds the engine's cache is not counted, and two have to be.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+android litert-lm litert-community/Ministral-3-3B-Instruct-2512 native-benchmark-1024x256 file=Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200.litertlm context-tokens=2048 regime=warm runs=2 backend=cpu engine-build=v0.21.0 ynnpack=1
+android litert-lm litert-community/Ministral-3-3B-Instruct-2512 native-benchmark-1024x256 file=Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200.litertlm context-tokens=2048 regime=warm runs=2 backend=cpu engine-build=v0.21.0 ynnpack=0
+android litert-lm litert-community/Ministral-3-3B-Instruct-2512 native-benchmark-1024x256 file=Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200.litertlm context-tokens=2048 regime=warm runs=3 backend=gpu engine-build=v0.21.0-pregpu
+android litert-lm litert-community/Ministral-3-3B-Instruct-2512 long-context-1024-gen256 file=Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200.litertlm context-tokens=2048 runs=1 backend=cpu engine-build=v0.21.0 ynnpack=1
+android litert-lm litert-community/Ministral-3-3B-Instruct-2512 long-context-1024-gen256 file=Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200.litertlm context-tokens=2048 runs=1 backend=cpu engine-build=v0.21.0 ynnpack=0
+
+android litert-lm litert-community/LFM2.5-350M native-benchmark-1024x256 file=LFM2.5-350M_int4_v0200.litertlm context-tokens=2048 regime=warm runs=2 backend=cpu engine-build=v0.21.0 ynnpack=1
+android litert-lm litert-community/LFM2.5-350M native-benchmark-1024x256 file=LFM2.5-350M_int4_v0200.litertlm context-tokens=2048 regime=warm runs=2 backend=cpu engine-build=v0.21.0 ynnpack=0
+android litert-lm litert-community/LFM2.5-350M native-benchmark-1024x256 file=LFM2.5-350M_int4_v0200.litertlm context-tokens=2048 regime=warm runs=3 backend=gpu engine-build=v0.21.0-pregpu
+android litert-lm litert-community/LFM2.5-350M long-context-1024-gen256 file=LFM2.5-350M_int4_v0200.litertlm context-tokens=2048 runs=1 backend=cpu engine-build=v0.21.0 ynnpack=1
+android litert-lm litert-community/LFM2.5-350M long-context-1024-gen256 file=LFM2.5-350M_int4_v0200.litertlm context-tokens=2048 runs=1 backend=cpu engine-build=v0.21.0 ynnpack=0

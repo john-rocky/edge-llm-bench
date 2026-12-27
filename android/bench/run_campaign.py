@@ -652,7 +652,8 @@ def last_sitting(cell, out_dir):
     """This cell's records in the newest weekly sitting of an earlier day in which they count, on this phone and with this
     engine version; [] without one. LEVEL's reference beside a quarantined capture: runs that are all slow agree with each
     other and pass every test inside the capture. Another version may be another speed, so it is no reference: a release
-    that is slower is no reason to measure again. Neither is an anchor phase or a stopped sitting."""
+    that is slower is no reason to measure again. Neither is an anchor phase or a stopped sitting.
+    Rested YNNPACK comparisons neither supply nor use this reference."""
     def ran_on(path):
         try:
             with open(path) as fh:
@@ -660,14 +661,24 @@ def last_sitting(cell, out_dir):
             return rec["device"]["modelIdentifier"], rec["engineVersion"]
         except (OSError, ValueError, KeyError, TypeError):
             return None
+
+    def ynnpack_comparison(folder):
+        try:
+            with open(os.path.join(folder, "compare.json")) as fh:
+                manifest = json.load(fh)
+        except (OSError, ValueError):
+            return False
+        return isinstance(manifest, dict) and manifest.get("purpose") == "ynnpack-onoff"
+
     raw, name = os.path.split(os.path.dirname(os.path.abspath(out_dir)))
     mine = cell_records(cell, out_dir)
-    if "-dashboard-v1-" not in name or "-anchor-" in name or not mine or not ran_on(mine[-1]):
+    if ("-dashboard-v1-" not in name or "-anchor-" in name or not mine or not ran_on(mine[-1])
+            or ynnpack_comparison(os.path.join(raw, name))):
         return []
     phone = name.split("-dashboard-v1-", 1)[1].split("-")[0]
     for camp in sorted(os.listdir(raw), reverse=True):
         if (f"-dashboard-v1-{phone}-" in camp and camp[:10] < name[:10] and "-anchor-" not in camp and "-stopped" not in camp
-                and counted(cell, os.path.join(raw, camp))):
+                and counted(cell, os.path.join(raw, camp)) and not ynnpack_comparison(os.path.join(raw, camp))):
             before = cell_records(cell, os.path.join(raw, camp, os.path.basename(os.path.abspath(out_dir))))
             on = ran_on(before[-1]) if before else None
             if on and on[0] == ran_on(mine[-1])[0]:       # a rented phone of the same model has folders of this name too

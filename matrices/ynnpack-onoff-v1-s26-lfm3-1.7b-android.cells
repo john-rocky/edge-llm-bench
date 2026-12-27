@@ -1,0 +1,11 @@
+# Galaxy S26, LFM3-1.7B-LiteRT: run YNNPACK on, off and the GPU in turns.
+# Two warm speed rounds go on, off, GPU, then GPU, off, on.
+# Round 3 is the GPU's alone: a launch that builds the engine's cache is not counted, and two have to be.
+# Both CPU sides also answer the 1K text prompt.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm context-tokens=2048 regime=warm runs=2 backend=cpu engine-build=v0.21.0 ynnpack=1
+android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm context-tokens=2048 regime=warm runs=2 backend=cpu engine-build=v0.21.0 ynnpack=0
+android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm context-tokens=2048 regime=warm runs=3 backend=gpu engine-build=v0.21.0-pregpu
+android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm context-tokens=2048 runs=1 backend=cpu engine-build=v0.21.0 ynnpack=1
+android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm context-tokens=2048 runs=1 backend=cpu engine-build=v0.21.0 ynnpack=0

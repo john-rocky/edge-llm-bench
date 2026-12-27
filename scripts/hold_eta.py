@@ -1185,10 +1185,11 @@ def _local(stamp):
 
 
 def phone_replies(cells_path, key):
-    """What android/bench/run_cell.py does with the text rows of a cells file on the phone `key`, asked of it, so that a changed
+    """What android/bench/run_cell.py does with the text rows of a cells file on the phone `key`, and with its warm native rows on the
+    CPU when these rest between their two iterations (BENCH_WARM_REST), asked of it, so that a changed
     number of replies or a changed rest is planned as it runs -> ({launch label: Replies}, {(a cache an engine builds in its first
     launch, its cache_form or None): {label of a row that uses it: whether its launches built it before their logs said how often
-    they reply; None for a newer release's, whose caches go after each run}})."""
+    they reply; None for a newer release's and for the warm native rows, whose caches go after each run}})."""
     folder = os.path.join(ROOT, "android", "bench")
     if folder not in sys.path:
         sys.path.append(folder)
@@ -1199,17 +1200,20 @@ def phone_replies(cells_path, key):
     for c in rows:
         runtime, opts = c["runtime"], c["opts"]
         own, n = int(opts.get("cooldown", REST_S)), sum(not x["anchor"] for x in rows[:rows.index(c)])
-        if not run_cell.counts_second_pass(runtime, c["task"]):
+        rested = run_cell.warm_rest(runtime, opts.get("regime"), opts.get("backend"))
+        if not (rested or run_cell.counts_second_pass(runtime, c["task"])):
             continue
         label = launch_row("android", runtime, c["model_id"], c["task"], opts)[0]
         backend, build, context = (opts.get(k) for k in ("backend", "engine-build", "context-tokens"))
         # a LiteRT-LM row that names its context has always replied twice, without a rest
         then = 2 if run_cell.context_prompt(runtime, c["task"], context) else 1
-        now = 1 if run_cell.first_pass_only(c, rows) else run_cell.PASSES
-        row = Replies((rest[(n + 1) % len(rest)], own, REST_S), run_cell.second_pass_rest(runtime, backend, build), now, then)
+        now = run_cell.WARM_ITERATIONS if rested else 1 if run_cell.first_pass_only(c, rows) else run_cell.PASSES
+        row = Replies((rest[(n + 1) % len(rest)], own, REST_S), rested or run_cell.second_pass_rest(runtime, backend, build), now, then)
         other = replies.get(label, row)     # two files of one model: the longer of the two
         replies[label] = Replies(other.before, max(row.between, other.between), max(now, other.now), min(then, other.then))
-        if runtime == "litert-lm" or build and backend == "gpu":
+        if rested:      # the first launch of a file on the CPU writes the cache that its other CPU rows read (run_cell.py makes one more)
+            caches.setdefault((runtime, backend, "warm", opts.get("file") or c["model_id"], build, context, None), {})[label] = None
+        elif runtime == "litert-lm" or build and backend == "gpu":
             there = then > 1 or runtime != "litert-lm" or backend == "npu"      # else the cache goes by the context it now names
             if "beside" in opts:
                 there = None        # its caches go after each run (dashboard_job.drop_beside_caches)
