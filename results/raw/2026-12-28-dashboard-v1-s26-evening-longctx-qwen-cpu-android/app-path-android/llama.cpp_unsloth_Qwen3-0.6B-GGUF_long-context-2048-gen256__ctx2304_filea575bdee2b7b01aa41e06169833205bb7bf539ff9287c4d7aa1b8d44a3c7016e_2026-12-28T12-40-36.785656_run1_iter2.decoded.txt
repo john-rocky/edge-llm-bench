@@ -1,0 +1,9 @@
+Okay, let's tackle this query. The user provided a list of 25 passages, each starting with "Lorem ipsum..." and repeating the same content. They want me to list 25 distinct things on-device AI allows a phone to do that a cloud model can't, with each item having two full sentences of explanation. They also specified not to stop early.
+
+First, I need to understand what on-device AI refers to. On-device AI typically means AI models trained locally on a device, not stored in the cloud. So, each item here should represent a different function or capability that a device's local AI can perform compared to cloud models.
+
+Looking at the context, each passage seems to be a repetition of the same content. The user might be testing if I can recognize the pattern and generate distinct points. Since each passage is identical, the explanation should be similar but different for each item. Each item needs two sentences explaining its distinction.
+
+I need to ensure that each of the 25 items is distinct. Let's brainstorm possible functions. On-device AI could handle tasks like image recognition, natural language processing, data encryption, real-time processing, etc. Each of these should be explained in two sentences.
+
+For example, the first item could be image

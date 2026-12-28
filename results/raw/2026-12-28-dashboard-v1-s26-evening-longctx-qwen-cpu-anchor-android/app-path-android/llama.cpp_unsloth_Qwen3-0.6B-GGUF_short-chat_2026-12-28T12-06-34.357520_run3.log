@@ -1,0 +1,2127 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+CPUTIME 1798459470.679739
+CPUPART /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-cpu.so 
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4512000
+CPUTIME 1798459471.731660
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4339200
+CPUTIME 1798459472.248200
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+CPUTIME 1798459472.768630
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081188 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081188 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1081240 kB
+VmRSS:	 1081188 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4396800
+CPUTIME 1798459593.551748
+===ENGINE_OUTPUT===
+===TWO_PASS launch 1798459470.690899===
+===TWO_PASS ready 1798459471.163184===
+===TWO_PASS pass 1 start 1798459471.164145===
+===TWO_PASS pass 1 word 1798459471.257627===
+===TWO_PASS pass 1 end 1798459472.416930===
+===TWO_PASS pass 2 start 1798459592.421745===
+===TWO_PASS pass 2 end 1798459593.668077===
+===TWO_PASS answer 1===
+HTTP/1.1 200 OK
+Server: llama.cpp
+Access-Control-Allow-Origin: 
+X-Accel-Buffering: no
+Content-Type: text/event-stream
+Connection: close
+Transfer-Encoding: chunked
+
+22f
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"role":"assistant","content":null}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":1,"predicted_ms":0.001,"predicted_per_token_ms":0.0,"predicted_per_second":0.0}}
+
+
+23b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"Okay"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":3,"predicted_ms":17.811,"predicted_per_token_ms":8.9055,"predicted_per_second":112.29015776767166}}
+
+
+241
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":","}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":4,"predicted_ms":26.297,"predicted_per_token_ms":8.765666666666666,"predicted_per_second":114.081454158269}}
+
+
+23c
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":5,"predicted_ms":35.087,"predicted_per_token_ms":8.77175,"predicted_per_second":114.00233704790948}}
+
+
+253
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" user"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":6,"predicted_ms":43.785000000000004,"predicted_per_token_ms":8.757000000000001,"predicted_per_second":114.19435879867534}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" wants"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":7,"predicted_ms":52.462,"predicted_per_token_ms":8.743666666666668,"predicted_per_second":114.36849529183027}}
+
+
+244
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" to"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":8,"predicted_ms":60.973,"predicted_per_token_ms":8.71042857142857,"predicted_per_second":114.80491365030423}}
+
+
+241
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" understand"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":9,"predicted_ms":69.288,"predicted_per_token_ms":8.661,"predicted_per_second":115.46010853250202}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" what"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":10,"predicted_ms":79.521,"predicted_per_token_ms":8.835666666666667,"predicted_per_second":113.17765118647904}}
+
+
+23b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" on"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":11,"predicted_ms":88.186,"predicted_per_token_ms":8.8186,"predicted_per_second":113.39668428095162}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"-device"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":12,"predicted_ms":96.878,"predicted_per_token_ms":8.80709090909091,"predicted_per_second":113.54487086851503}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" AI"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":13,"predicted_ms":105.625,"predicted_per_token_ms":8.802083333333334,"predicted_per_second":113.6094674556213}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" means"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":14,"predicted_ms":114.405,"predicted_per_token_ms":8.800384615384615,"predicted_per_second":113.63139722914208}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" in"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":15,"predicted_ms":123.211,"predicted_per_token_ms":8.800785714285714,"predicted_per_second":113.62621843828879}}
+
+
+24b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" simple"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":16,"predicted_ms":131.987,"predicted_per_token_ms":8.799133333333334,"predicted_per_second":113.64755619871654}}
+
+
+242
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" terms"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":17,"predicted_ms":140.833,"predicted_per_token_ms":8.8020625,"predicted_per_second":113.60973635440557}}
+
+
+245
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"."}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":18,"predicted_ms":149.744,"predicted_per_token_ms":8.808470588235295,"predicted_per_second":113.52708622716102}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" Let"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":19,"predicted_ms":159.131,"predicted_per_token_ms":8.84061111111111,"predicted_per_second":113.11435232607097}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" me"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":20,"predicted_ms":167.742,"predicted_per_token_ms":8.828526315789473,"predicted_per_second":113.26918720415877}}
+
+
+240
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" start"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":21,"predicted_ms":176.375,"predicted_per_token_ms":8.81875,"predicted_per_second":113.39475549255847}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" by"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":22,"predicted_ms":184.866,"predicted_per_token_ms":8.803142857142857,"predicted_per_second":113.59579371003862}}
+
+
+242
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" breaking"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":23,"predicted_ms":193.743,"predicted_per_token_ms":8.8065,"predicted_per_second":113.55248963833532}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" down"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":24,"predicted_ms":202.373,"predicted_per_token_ms":8.798826086956522,"predicted_per_second":113.65152465991017}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":25,"predicted_ms":210.946,"predicted_per_token_ms":8.789416666666666,"predicted_per_second":113.77319313947646}}
+
+
+23e
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" term"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":26,"predicted_ms":219.715,"predicted_per_token_ms":8.7886,"predicted_per_second":113.78376533236238}}
+
+
+250
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"."}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":27,"predicted_ms":228.36700000000002,"predicted_per_token_ms":8.783346153846155,"predicted_per_second":113.85182622708184}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" On"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":28,"predicted_ms":237.112,"predicted_per_token_ms":8.781925925925925,"predicted_per_second":113.87023853706266}}
+
+
+24b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"-device"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":29,"predicted_ms":246.138,"predicted_per_token_ms":8.790642857142858,"predicted_per_second":113.75732312767634}}
+
+
+252
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" AI"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":30,"predicted_ms":254.74200000000002,"predicted_per_token_ms":8.784206896551725,"predicted_per_second":113.84067016824865}}
+
+
+24b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" refers"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":31,"predicted_ms":264.431,"predicted_per_token_ms":8.814366666666666,"predicted_per_second":113.45114604566031}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" to"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":32,"predicted_ms":273.979,"predicted_per_token_ms":8.838032258064516,"predicted_per_second":113.1473580091905}}
+
+
+23e
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" AI"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":33,"predicted_ms":283.348,"predicted_per_token_ms":8.854625,"predicted_per_second":112.93533040642602}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" models"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":34,"predicted_ms":292.654,"predicted_per_token_ms":8.86830303030303,"predicted_per_second":112.76114455978733}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" that"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":35,"predicted_ms":302.082,"predicted_per_token_ms":8.884764705882352,"predicted_per_second":112.5522209201475}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" run"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":36,"predicted_ms":311.272,"predicted_per_token_ms":8.893485714285713,"predicted_per_second":112.44185149965304}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" on"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":37,"predicted_ms":320.347,"predicted_per_token_ms":8.898527777777778,"predicted_per_second":112.37813995448685}}
+
+
+23c
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":38,"predicted_ms":329.744,"predicted_per_token_ms":8.912,"predicted_per_second":112.20825852782764}}
+
+
+254
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" user"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":39,"predicted_ms":338.85200000000003,"predicted_per_token_ms":8.917157894736842,"predicted_per_second":112.14335462089643}}
+
+
+245
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"'s"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":40,"predicted_ms":348.306,"predicted_per_token_ms":8.930923076923076,"predicted_per_second":111.9705086906341}}
+
+
+240
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" device"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":41,"predicted_ms":357.616,"predicted_per_token_ms":8.9404,"predicted_per_second":111.85181871057223}}
+
+
+256
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" rather"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":42,"predicted_ms":366.90000000000003,"predicted_per_token_ms":8.948780487804878,"predicted_per_second":111.74707004633414}}
+
+
+254
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" than"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":43,"predicted_ms":376.35200000000003,"predicted_per_token_ms":8.960761904761906,"predicted_per_second":111.59765326077714}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":44,"predicted_ms":385.802,"predicted_per_token_ms":8.972139534883722,"predicted_per_second":111.4561355306608}}
+
+
+240
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" cloud"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":45,"predicted_ms":394.955,"predicted_per_token_ms":8.97625,"predicted_per_second":111.40509678317784}}
+
+
+244
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"."}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":46,"predicted_ms":404.02,"predicted_per_token_ms":8.978222222222222,"predicted_per_second":111.38062472154844}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" So"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":47,"predicted_ms":413.107,"predicted_per_token_ms":8.980586956521739,"predicted_per_second":111.35129639536487}}
+
+
+245
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":","}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":48,"predicted_ms":422.157,"predicted_per_token_ms":8.982063829787233,"predicted_per_second":111.33298749043603}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":49,"predicted_ms":431.305,"predicted_per_token_ms":8.985520833333334,"predicted_per_second":111.29015429916184}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" key"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":50,"predicted_ms":440.124,"predicted_per_token_ms":8.982122448979592,"predicted_per_second":111.33226090828947}}
+
+
+241
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" points"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":51,"predicted_ms":449.289,"predicted_per_token_ms":8.98578,"predicted_per_second":111.28694448339488}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" here"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":52,"predicted_ms":458.43,"predicted_per_token_ms":8.988823529411764,"predicted_per_second":111.24926379163666}}
+
+
+253
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" are"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":53,"predicted_ms":467.47700000000003,"predicted_per_token_ms":8.989942307692308,"predicted_per_second":111.23541906874561}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":54,"predicted_ms":476.745,"predicted_per_token_ms":8.995188679245283,"predicted_per_second":111.17054190395285}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" device"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":55,"predicted_ms":486.354,"predicted_per_token_ms":9.006555555555556,"predicted_per_second":111.0302372346069}}
+
+
+253
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" and"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":56,"predicted_ms":495.84700000000004,"predicted_per_token_ms":9.015400000000001,"predicted_per_second":110.92131242096856}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":57,"predicted_ms":505.447,"predicted_per_token_ms":9.025839285714286,"predicted_per_second":110.79302083106636}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" AI"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":58,"predicted_ms":515.744,"predicted_per_token_ms":9.048140350877194,"predicted_per_second":110.51994788111931}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" model"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":59,"predicted_ms":524.972,"predicted_per_token_ms":9.051241379310344,"predicted_per_second":110.48208285394269}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":".\n\n"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":60,"predicted_ms":534.064,"predicted_per_token_ms":9.05193220338983,"predicted_per_second":110.47365109799576}}
+
+
+23d
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"First"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":61,"predicted_ms":543.348,"predicted_per_token_ms":9.0558,"predicted_per_second":110.4264670156143}}
+
+
+244
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":","}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":62,"predicted_ms":552.494,"predicted_per_token_ms":9.05727868852459,"predicted_per_second":110.40843882467502}}
+
+
+245
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" I"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":63,"predicted_ms":561.75,"predicted_per_token_ms":9.060483870967742,"predicted_per_second":110.36938139741878}}
+
+
+255
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" should"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":64,"predicted_ms":570.9830000000001,"predicted_per_token_ms":9.063222222222223,"predicted_per_second":110.33603452291923}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" explain"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":65,"predicted_ms":580.179,"predicted_per_token_ms":9.065296875,"predicted_per_second":110.31078339615878}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" that"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":66,"predicted_ms":589.607,"predicted_per_token_ms":9.070876923076924,"predicted_per_second":110.24292452430178}}
+
+
+24f
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" traditional"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":67,"predicted_ms":598.862,"predicted_per_token_ms":9.073666666666666,"predicted_per_second":110.2090297931744}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" AI"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":68,"predicted_ms":608.229,"predicted_per_token_ms":9.078044776119404,"predicted_per_second":110.1558787890745}}
+
+
+24b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" models"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":69,"predicted_ms":617.516,"predicted_per_token_ms":9.081117647058823,"predicted_per_second":110.11860421430377}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" are"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":70,"predicted_ms":626.811,"predicted_per_token_ms":9.084217391304348,"predicted_per_second":110.0810292097618}}
+
+
+255
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" hosted"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":71,"predicted_ms":635.9490000000001,"predicted_per_token_ms":9.084985714285715,"predicted_per_second":110.07171958757698}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" on"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":72,"predicted_ms":645.389,"predicted_per_token_ms":9.089985915492958,"predicted_per_second":110.01117155699896}}
+
+
+24b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" servers"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":73,"predicted_ms":654.866,"predicted_per_token_ms":9.09536111111111,"predicted_per_second":109.94615692370652}}
+
+
+243
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":","}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":74,"predicted_ms":664.28,"predicted_per_token_ms":9.09972602739726,"predicted_per_second":109.89341843800807}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" which"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":75,"predicted_ms":673.557,"predicted_per_token_ms":9.102121621621622,"predicted_per_second":109.8644955066906}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" can"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":76,"predicted_ms":682.909,"predicted_per_token_ms":9.105453333333333,"predicted_per_second":109.82429577000742}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" be"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":77,"predicted_ms":692.758,"predicted_per_token_ms":9.115236842105263,"predicted_per_second":109.70641984646875}}
+
+
+258
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" expensive"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":78,"predicted_ms":702.3480000000001,"predicted_per_token_ms":9.121402597402598,"predicted_per_second":109.63226206951539}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" and"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":79,"predicted_ms":712.391,"predicted_per_token_ms":9.133217948717949,"predicted_per_second":109.4904343260934}}
+
+
+252
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" slow"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":80,"predicted_ms":721.8820000000001,"predicted_per_token_ms":9.13774683544304,"predicted_per_second":109.43616823802228}}
+
+
+23a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"."}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":81,"predicted_ms":731.384,"predicted_per_token_ms":9.1423,"predicted_per_second":109.38166544523807}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" On"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":82,"predicted_ms":741.755,"predicted_per_token_ms":9.157469135802469,"predicted_per_second":109.20047724653018}}
+
+
+24b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"-device"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":83,"predicted_ms":751.283,"predicted_per_token_ms":9.161987804878049,"predicted_per_second":109.14661984897835}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" AI"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":84,"predicted_ms":760.864,"predicted_per_token_ms":9.167036144578313,"predicted_per_second":109.08651217563191}}
+
+
+24b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" models"}}],"created":1798459471,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":85,"predicted_ms":770.426,"predicted_per_token_ms":9.171738095238096,"predicted_per_second":109.03058827194305}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" run"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":86,"predicted_ms":779.979,"predicted_per_token_ms":9.176223529411764,"predicted_per_second":108.9772929784007}}
+
+
+24d
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" directly"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":87,"predicted_ms":789.506,"predicted_per_token_ms":9.180302325581396,"predicted_per_second":108.92887451140334}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" on"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":88,"predicted_ms":798.948,"predicted_per_token_ms":9.183310344827586,"predicted_per_second":108.89319455083435}}
+
+
+252
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":89,"predicted_ms":808.3960000000001,"predicted_per_token_ms":9.186318181818182,"predicted_per_second":108.85754011647755}}
+
+
+253
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" user"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":90,"predicted_ms":818.0210000000001,"predicted_per_token_ms":9.191247191011236,"predicted_per_second":108.79916285767723}}
+
+
+245
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"'s"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":91,"predicted_ms":827.57,"predicted_per_token_ms":9.195222222222222,"predicted_per_second":108.75212972920718}}
+
+
+255
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" device"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":92,"predicted_ms":837.1700000000001,"predicted_per_token_ms":9.199670329670331,"predicted_per_second":108.69954728430307}}
+
+
+244
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":","}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":93,"predicted_ms":846.87,"predicted_per_token_ms":9.205108695652173,"predicted_per_second":108.63532773625232}}
+
+
+24b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" making"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":94,"predicted_ms":856.509,"predicted_per_token_ms":9.209774193548387,"predicted_per_second":108.58029512824734}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" them"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":95,"predicted_ms":866.078,"predicted_per_token_ms":9.21359574468085,"predicted_per_second":108.53525894896303}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" more"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":96,"predicted_ms":875.668,"predicted_per_token_ms":9.217557894736842,"predicted_per_second":108.48860527049064}}
+
+
+24f
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" efficient"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":97,"predicted_ms":885.2280000000001,"predicted_per_token_ms":9.221125,"predicted_per_second":108.44663747644674}}
+
+
+252
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" and"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":98,"predicted_ms":894.6850000000001,"predicted_per_token_ms":9.223556701030928,"predicted_per_second":108.41804657505155}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" cost"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":99,"predicted_ms":904.133,"predicted_per_token_ms":9.225846938775511,"predicted_per_second":108.39113272051789}}
+
+
+24f
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"-effective"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":100,"predicted_ms":913.871,"predicted_per_token_ms":9.231020202020202,"predicted_per_second":108.33038798692594}}
+
+
+23a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"."}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":101,"predicted_ms":923.37,"predicted_per_token_ms":9.2337,"predicted_per_second":108.29894841721087}}
+
+
+254
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" That"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":102,"predicted_ms":932.7230000000001,"predicted_per_token_ms":9.234881188118813,"predicted_per_second":108.28509643270294}}
+
+
+24b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" makes"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":103,"predicted_ms":942.121,"predicted_per_token_ms":9.236480392156862,"predicted_per_second":108.26634795318223}}
+
+
+23d
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" sense"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":104,"predicted_ms":951.72,"predicted_per_token_ms":9.24,"predicted_per_second":108.22510822510822}}
+
+
+250
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"."}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":105,"predicted_ms":961.3430000000001,"predicted_per_token_ms":9.243682692307694,"predicted_per_second":108.18199123517827}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" Now"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":106,"predicted_ms":971.239,"predicted_per_token_ms":9.249895238095238,"predicted_per_second":108.10933251238882}}
+
+
+245
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":","}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":107,"predicted_ms":980.782,"predicted_per_token_ms":9.252660377358492,"predicted_per_second":108.0770242520764}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" I"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":108,"predicted_ms":990.418,"predicted_per_token_ms":9.256242990654206,"predicted_per_second":108.03519322144791}}
+
+
+24b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" need"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":109,"predicted_ms":1000.025,"predicted_per_token_ms":9.259490740740741,"predicted_per_second":107.99730006749832}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" to"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":110,"predicted_ms":1009.682,"predicted_per_token_ms":9.263137614678898,"predicted_per_second":107.95478180258735}}
+
+
+258
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" mention"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":111,"predicted_ms":1019.7860000000001,"predicted_per_token_ms":9.270781818181819,"predicted_per_second":107.86576791601375}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":112,"predicted_ms":1030.154,"predicted_per_token_ms":9.280666666666667,"predicted_per_second":107.75087996551972}}
+
+
+24d
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" benefits"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":113,"predicted_ms":1040.18,"predicted_per_token_ms":9.28732142857143,"predicted_per_second":107.67367186448499}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" like"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":114,"predicted_ms":1050.314,"predicted_per_token_ms":9.294814159292036,"predicted_per_second":107.586874020531}}
+
+
+242
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" faster"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":115,"predicted_ms":1059.915,"predicted_per_token_ms":9.2975,"predicted_per_second":107.55579456843238}}
+
+
+25b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" processing"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":116,"predicted_ms":1069.7540000000001,"predicted_per_token_ms":9.302208695652174,"predicted_per_second":107.50135077784238}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" and"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":117,"predicted_ms":1079.51,"predicted_per_token_ms":9.306120689655172,"predicted_per_second":107.45616066548712}}
+
+
+24c
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" lower"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":118,"predicted_ms":1088.984,"predicted_per_token_ms":9.307555555555554,"predicted_per_second":107.43959507210391}}
+
+
+24c
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" costs"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":119,"predicted_ms":1099.714,"predicted_per_token_ms":9.319610169491526,"predicted_per_second":107.30062543534046}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"."}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":120,"predicted_ms":1109.18,"predicted_per_token_ms":9.320840336134454,"predicted_per_second":107.28646387421338}}
+
+
+24b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" Also"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":121,"predicted_ms":1119.085,"predicted_per_token_ms":9.325708333333333,"predicted_per_second":107.23046059950762}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":","}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":122,"predicted_ms":1128.691,"predicted_per_token_ms":9.32802479338843,"predicted_per_second":107.20383169530012}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":123,"predicted_ms":1138.556,"predicted_per_token_ms":9.332426229508197,"predicted_per_second":107.15327133667557}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" user"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":124,"predicted_ms":1149.336,"predicted_per_token_ms":9.34419512195122,"predicted_per_second":107.01831318256802}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"'s"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":125,"predicted_ms":1159.115,"predicted_per_token_ms":9.347701612903226,"predicted_per_second":106.97816868904293}}
+
+
+242
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" data"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":126,"predicted_ms":1168.641,"predicted_per_token_ms":9.349128,"predicted_per_second":106.96184713697362}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" is"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":127,"predicted_ms":1178.185,"predicted_per_token_ms":9.350674603174603,"predicted_per_second":106.94415562920933}}
+
+
+24b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" kept"}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":128,"predicted_ms":1187.967,"predicted_per_token_ms":9.354070866141733,"predicted_per_second":106.90532649475952}}
+
+
+234
+data: {"choices":[{"finish_reason":"length","index":0,"delta":{}}],"created":1798459472,"id":"chatcmpl-YLmuczmc0JkY82Vl8hcjrF5TfGhGtZuE","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":47.667,"prompt_per_token_ms":2.5087894736842107,"prompt_per_second":398.5986111985231,"predicted_n":128,"predicted_ms":1187.967,"predicted_per_token_ms":9.354070866141733,"predicted_per_second":106.90532649475952}}
+
+
+e
+data: [DONE]
+
+
+0
+
+
+===TWO_PASS answer 2===
+HTTP/1.1 200 OK
+Server: llama.cpp
+Access-Control-Allow-Origin: 
+X-Accel-Buffering: no
+Content-Type: text/event-stream
+Connection: close
+Transfer-Encoding: chunked
+
+22e
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"role":"assistant","content":null}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":1,"predicted_ms":0.001,"predicted_per_token_ms":0.0,"predicted_per_second":0.0}}
+
+
+23a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"Okay"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":3,"predicted_ms":17.691,"predicted_per_token_ms":8.8455,"predicted_per_second":113.05183426601097}}
+
+
+241
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":","}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":4,"predicted_ms":26.474,"predicted_per_token_ms":8.824666666666667,"predicted_per_second":113.3187278084158}}
+
+
+23b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":5,"predicted_ms":35.301,"predicted_per_token_ms":8.82525,"predicted_per_second":113.31123764199315}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" user"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":6,"predicted_ms":44.032000000000004,"predicted_per_token_ms":8.8064,"predicted_per_second":113.55377906976743}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" wants"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":7,"predicted_ms":53.258,"predicted_per_token_ms":8.876333333333333,"predicted_per_second":112.65913102256937}}
+
+
+244
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" to"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":8,"predicted_ms":62.243,"predicted_per_token_ms":8.891857142857143,"predicted_per_second":112.46244557620938}}
+
+
+242
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" understand"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":9,"predicted_ms":71.165,"predicted_per_token_ms":8.895625,"predicted_per_second":112.4148106513033}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" what"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":10,"predicted_ms":80.016,"predicted_per_token_ms":8.890666666666668,"predicted_per_second":112.47750449910018}}
+
+
+23a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" on"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":11,"predicted_ms":88.757,"predicted_per_token_ms":8.8757,"predicted_per_second":112.66716991335895}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"-device"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":12,"predicted_ms":97.638,"predicted_per_token_ms":8.876181818181818,"predicted_per_second":112.66105409778979}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" AI"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":13,"predicted_ms":106.74600000000001,"predicted_per_token_ms":8.8955,"predicted_per_second":112.41639030970714}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" means"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":14,"predicted_ms":116.127,"predicted_per_token_ms":8.932846153846153,"predicted_per_second":111.94640350650582}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" in"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":15,"predicted_ms":124.773,"predicted_per_token_ms":8.912357142857143,"predicted_per_second":112.20376203184985}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" simple"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":16,"predicted_ms":133.961,"predicted_per_token_ms":8.930733333333334,"predicted_per_second":111.97288763147482}}
+
+
+240
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" terms"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":17,"predicted_ms":142.934,"predicted_per_token_ms":8.933375,"predicted_per_second":111.93977640029664}}
+
+
+244
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"."}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":18,"predicted_ms":151.767,"predicted_per_token_ms":8.927470588235295,"predicted_per_second":112.01381064394764}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" Let"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":19,"predicted_ms":161.115,"predicted_per_token_ms":8.950833333333334,"predicted_per_second":111.72144120659156}}
+
+
+245
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" me"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":20,"predicted_ms":170.156,"predicted_per_token_ms":8.955578947368421,"predicted_per_second":111.6622393568255}}
+
+
+23e
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" start"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":21,"predicted_ms":179.123,"predicted_per_token_ms":8.95615,"predicted_per_second":111.6551196663745}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" by"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":22,"predicted_ms":188.215,"predicted_per_token_ms":8.962619047619048,"predicted_per_second":111.57452912892171}}
+
+
+257
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" breaking"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":23,"predicted_ms":197.38400000000001,"predicted_per_token_ms":8.972000000000001,"predicted_per_second":111.45786892554614}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" down"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":24,"predicted_ms":206.482,"predicted_per_token_ms":8.977478260869566,"predicted_per_second":111.38985480574578}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":25,"predicted_ms":215.979,"predicted_per_token_ms":8.999125000000001,"predicted_per_second":111.12191463058907}}
+
+
+253
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" term"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":26,"predicted_ms":225.18800000000002,"predicted_per_token_ms":9.007520000000001,"predicted_per_second":111.01834911274135}}
+
+
+241
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"."}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":27,"predicted_ms":234.5,"predicted_per_token_ms":9.01923076923077,"predicted_per_second":110.87420042643923}}
+
+
+23a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" On"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":28,"predicted_ms":243.675,"predicted_per_token_ms":9.025,"predicted_per_second":110.80332409972299}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"-device"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":29,"predicted_ms":252.512,"predicted_per_token_ms":9.018285714285714,"predicted_per_second":110.88581928779622}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" AI"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":30,"predicted_ms":261.568,"predicted_per_token_ms":9.019586206896552,"predicted_per_second":110.86983117200882}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" refers"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":31,"predicted_ms":270.529,"predicted_per_token_ms":9.017633333333333,"predicted_per_second":110.89384132569892}}
+
+
+245
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" to"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":32,"predicted_ms":279.688,"predicted_per_token_ms":9.022193548387097,"predicted_per_second":110.8377906810446}}
+
+
+23d
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" AI"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":33,"predicted_ms":288.302,"predicted_per_token_ms":9.0094375,"predicted_per_second":110.9947208135913}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" models"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":34,"predicted_ms":297.404,"predicted_per_token_ms":9.012242424242425,"predicted_per_second":110.9601753843257}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" that"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":35,"predicted_ms":306.279,"predicted_per_token_ms":9.008205882352941,"predicted_per_second":111.00989620574705}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" run"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":36,"predicted_ms":315.156,"predicted_per_token_ms":9.004457142857143,"predicted_per_second":111.05611189379228}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" on"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":37,"predicted_ms":324.077,"predicted_per_token_ms":9.002138888888888,"predicted_per_second":111.08471134946325}}
+
+
+245
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":38,"predicted_ms":333.72,"predicted_per_token_ms":9.01945945945946,"predicted_per_second":110.87138918854129}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" user"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":39,"predicted_ms":343.108,"predicted_per_token_ms":9.029157894736842,"predicted_per_second":110.75229956748312}}
+
+
+245
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"'s"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":40,"predicted_ms":352.281,"predicted_per_token_ms":9.032846153846155,"predicted_per_second":110.70707758862953}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" device"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":41,"predicted_ms":361.28000000000003,"predicted_per_token_ms":9.032,"predicted_per_second":110.71744906997341}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" rather"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":42,"predicted_ms":370.443,"predicted_per_token_ms":9.035195121951219,"predicted_per_second":110.67829598615712}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" than"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":43,"predicted_ms":379.279,"predicted_per_token_ms":9.030452380952381,"predicted_per_second":110.73642358263969}}
+
+
+251
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":44,"predicted_ms":387.95300000000003,"predicted_per_token_ms":9.022162790697676,"predicted_per_second":110.8381685410346}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" cloud"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":45,"predicted_ms":396.937,"predicted_per_token_ms":9.021295454545454,"predicted_per_second":110.84882487649173}}
+
+
+243
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"."}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":46,"predicted_ms":405.569,"predicted_per_token_ms":9.012644444444446,"predicted_per_second":110.9552258678548}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" So"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":47,"predicted_ms":414.199,"predicted_per_token_ms":9.004326086956523,"predicted_per_second":111.05772829002484}}
+
+
+243
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":","}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":48,"predicted_ms":423.404,"predicted_per_token_ms":9.008595744680852,"predicted_per_second":111.0050920633721}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":49,"predicted_ms":432.589,"predicted_per_token_ms":9.012270833333334,"predicted_per_second":110.95982560814075}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" key"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":50,"predicted_ms":442.077,"predicted_per_token_ms":9.021979591836734,"predicted_per_second":110.84041920298952}}
+
+
+240
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" points"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":51,"predicted_ms":451.747,"predicted_per_token_ms":9.03494,"predicted_per_second":110.68142123799383}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" here"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":52,"predicted_ms":460.784,"predicted_per_token_ms":9.034980392156863,"predicted_per_second":110.68092642105628}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" are"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":53,"predicted_ms":470.159,"predicted_per_token_ms":9.04151923076923,"predicted_per_second":110.60088182933859}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":54,"predicted_ms":479.04,"predicted_per_token_ms":9.038490566037737,"predicted_per_second":110.63794255177021}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" device"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":55,"predicted_ms":487.918,"predicted_per_token_ms":9.035518518518519,"predicted_per_second":110.67433462180121}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" and"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":56,"predicted_ms":497.164,"predicted_per_token_ms":9.039345454545455,"predicted_per_second":110.62747906123533}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":57,"predicted_ms":506.334,"predicted_per_token_ms":9.041678571428571,"predicted_per_second":110.59893272029925}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" AI"}}],"created":1798459592,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":58,"predicted_ms":515.296,"predicted_per_token_ms":9.040280701754387,"predicted_per_second":110.61603427932683}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" model"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":59,"predicted_ms":524.328,"predicted_per_token_ms":9.040137931034483,"predicted_per_second":110.61778123617279}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":".\n\n"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":60,"predicted_ms":533.725,"predicted_per_token_ms":9.046186440677966,"predicted_per_second":110.54381938264086}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"First"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":61,"predicted_ms":542.605,"predicted_per_token_ms":9.043416666666667,"predicted_per_second":110.57767621013444}}
+
+
+244
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":","}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":62,"predicted_ms":551.994,"predicted_per_token_ms":9.049081967213116,"predicted_per_second":110.50844755558937}}
+
+
+245
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" I"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":63,"predicted_ms":562.437,"predicted_per_token_ms":9.071564516129033,"predicted_per_second":110.23456849389353}}
+
+
+254
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" should"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":64,"predicted_ms":571.9830000000001,"predicted_per_token_ms":9.079095238095238,"predicted_per_second":110.14313362460072}}
+
+
+245
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" explain"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":65,"predicted_ms":581.495,"predicted_per_token_ms":9.085859375,"predicted_per_second":110.06113552137164}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" that"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":66,"predicted_ms":590.371,"predicted_per_token_ms":9.08263076923077,"predicted_per_second":110.10025898968615}}
+
+
+24f
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" traditional"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":67,"predicted_ms":599.423,"predicted_per_token_ms":9.082166666666666,"predicted_per_second":110.10588515956178}}
+
+
+245
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" AI"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":68,"predicted_ms":608.852,"predicted_per_token_ms":9.08734328358209,"predicted_per_second":110.04316319893833}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" models"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":69,"predicted_ms":618.159,"predicted_per_token_ms":9.090573529411765,"predicted_per_second":110.0040604439958}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" are"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":70,"predicted_ms":627.058,"predicted_per_token_ms":9.087797101449276,"predicted_per_second":110.03766796691853}}
+
+
+23f
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" hosted"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":71,"predicted_ms":636.174,"predicted_per_token_ms":9.0882,"predicted_per_second":110.03278977135187}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" on"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":72,"predicted_ms":645.561,"predicted_per_token_ms":9.092408450704227,"predicted_per_second":109.98186073817965}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" servers"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":73,"predicted_ms":654.578,"predicted_per_token_ms":9.09136111111111,"predicted_per_second":109.99453082749497}}
+
+
+244
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":","}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":74,"predicted_ms":663.932,"predicted_per_token_ms":9.094958904109589,"predicted_per_second":109.95101908026726}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" which"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":75,"predicted_ms":674.504,"predicted_per_token_ms":9.114918918918919,"predicted_per_second":109.71024634398016}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" can"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":76,"predicted_ms":683.881,"predicted_per_token_ms":9.118413333333333,"predicted_per_second":109.66820250891602}}
+
+
+245
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" be"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":77,"predicted_ms":693.465,"predicted_per_token_ms":9.12453947368421,"predicted_per_second":109.59457218460916}}
+
+
+24d
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" expensive"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":78,"predicted_ms":702.503,"predicted_per_token_ms":9.123415584415586,"predicted_per_second":109.60807284808747}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" and"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":79,"predicted_ms":711.751,"predicted_per_token_ms":9.12501282051282,"predicted_per_second":109.58888712485125}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" slow"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":80,"predicted_ms":721.369,"predicted_per_token_ms":9.131253164556963,"predicted_per_second":109.51399353174311}}
+
+
+245
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"."}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":81,"predicted_ms":730.8580000000001,"predicted_per_token_ms":9.135725,"predicted_per_second":109.46038765396287}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" On"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":82,"predicted_ms":739.909,"predicted_per_token_ms":9.134679012345678,"predicted_per_second":109.47292167009726}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"-device"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":83,"predicted_ms":749.065,"predicted_per_token_ms":9.134939024390244,"predicted_per_second":109.46980569109489}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" AI"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":84,"predicted_ms":758.624,"predicted_per_token_ms":9.140048192771085,"predicted_per_second":109.40861348968659}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" models"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":85,"predicted_ms":768.153,"predicted_per_token_ms":9.144678571428571,"predicted_per_second":109.3532147892412}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" run"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":86,"predicted_ms":777.426,"predicted_per_token_ms":9.146188235294119,"predicted_per_second":109.33516501892142}}
+
+
+24c
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" directly"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":87,"predicted_ms":787.998,"predicted_per_token_ms":9.162767441860465,"predicted_per_second":109.13733283587014}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" on"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":88,"predicted_ms":797.457,"predicted_per_token_ms":9.166172413793104,"predicted_per_second":109.09679142574458}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":89,"predicted_ms":807.288,"predicted_per_token_ms":9.173727272727273,"predicted_per_second":109.0069467154225}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" user"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":90,"predicted_ms":817.684,"predicted_per_token_ms":9.187460674157302,"predicted_per_second":108.84400330690096}}
+
+
+245
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"'s"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":91,"predicted_ms":826.842,"predicted_per_token_ms":9.187133333333334,"predicted_per_second":108.84788145740058}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" device"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":92,"predicted_ms":836.126,"predicted_per_token_ms":9.188197802197802,"predicted_per_second":108.83527123902378}}
+
+
+24e
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":","}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":93,"predicted_ms":846.5600000000001,"predicted_per_token_ms":9.201739130434783,"predicted_per_second":108.67510867510867}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" making"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":94,"predicted_ms":856.538,"predicted_per_token_ms":9.210086021505376,"predicted_per_second":108.57661890073761}}
+
+
+252
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" them"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":95,"predicted_ms":866.5550000000001,"predicted_per_token_ms":9.218670212765959,"predicted_per_second":108.47551511444743}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" more"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":96,"predicted_ms":875.689,"predicted_per_token_ms":9.217778947368421,"predicted_per_second":108.48600359259966}}
+
+
+245
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" efficient"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":97,"predicted_ms":885.246,"predicted_per_token_ms":9.2213125,"predicted_per_second":108.44443239506307}}
+
+
+23b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" and"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":98,"predicted_ms":895.213,"predicted_per_token_ms":9.229,"predicted_per_second":108.35410120273053}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" cost"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":99,"predicted_ms":905.189,"predicted_per_token_ms":9.236622448979592,"predicted_per_second":108.26468284524006}}
+
+
+24e
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"-effective"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":100,"predicted_ms":914.981,"predicted_per_token_ms":9.242232323232324,"predicted_per_second":108.19896806600356}}
+
+
+244
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"."}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":101,"predicted_ms":924.3430000000001,"predicted_per_token_ms":9.24343,"predicted_per_second":108.1849486608326}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" That"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":102,"predicted_ms":933.832,"predicted_per_token_ms":9.245861386138614,"predicted_per_second":108.15649924183364}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" makes"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":103,"predicted_ms":943.25,"predicted_per_token_ms":9.247549019607844,"predicted_per_second":108.13676119798569}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" sense"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":104,"predicted_ms":952.582,"predicted_per_token_ms":9.248368932038835,"predicted_per_second":108.12717435349398}}
+
+
+23c
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"."}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":105,"predicted_ms":961.779,"predicted_per_token_ms":9.247875,"predicted_per_second":108.13294946136274}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" Now"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":106,"predicted_ms":972.399,"predicted_per_token_ms":9.260942857142858,"predicted_per_second":107.98036608429256}}
+
+
+244
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":","}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":107,"predicted_ms":982.078,"predicted_per_token_ms":9.26488679245283,"predicted_per_second":107.93440032258131}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" I"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":108,"predicted_ms":991.667,"predicted_per_token_ms":9.267915887850467,"predicted_per_second":107.89912339525263}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" need"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":109,"predicted_ms":1001.202,"predicted_per_token_ms":9.270388888888888,"predicted_per_second":107.8703398514985}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" to"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":110,"predicted_ms":1011.83,"predicted_per_token_ms":9.282844036697249,"predicted_per_second":107.72560608007274}}
+
+
+24c
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" mention"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":111,"predicted_ms":1021.347,"predicted_per_token_ms":9.284972727272727,"predicted_per_second":107.7009087019397}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":112,"predicted_ms":1031.252,"predicted_per_token_ms":9.290558558558558,"predicted_per_second":107.6361548874572}}
+
+
+24d
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" benefits"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":113,"predicted_ms":1040.79,"predicted_per_token_ms":9.292767857142858,"predicted_per_second":107.61056505154738}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" like"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":114,"predicted_ms":1050.47,"predicted_per_token_ms":9.296194690265487,"predicted_per_second":107.57089683665407}}
+
+
+24c
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" faster"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":115,"predicted_ms":1060.017,"predicted_per_token_ms":9.298394736842106,"predicted_per_second":107.54544502588166}}
+
+
+250
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" processing"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":116,"predicted_ms":1070.013,"predicted_per_token_ms":9.304460869565217,"predicted_per_second":107.47532973898448}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" and"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":117,"predicted_ms":1079.872,"predicted_per_token_ms":9.309241379310345,"predicted_per_second":107.42013868310318}}
+
+
+24b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" lower"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":118,"predicted_ms":1089.279,"predicted_per_token_ms":9.310076923076924,"predicted_per_second":107.41049813684097}}
+
+
+24b
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" costs"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":119,"predicted_ms":1098.678,"predicted_per_token_ms":9.310830508474577,"predicted_per_second":107.40180471439311}}
+
+
+245
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"."}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":120,"predicted_ms":1108.51,"predicted_per_token_ms":9.315210084033613,"predicted_per_second":107.35130941534132}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" Also"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":121,"predicted_ms":1118.548,"predicted_per_token_ms":9.321233333333334,"predicted_per_second":107.28194051574005}}
+
+
+246
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":","}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":122,"predicted_ms":1128.696,"predicted_per_token_ms":9.328066115702478,"predicted_per_second":107.20335679403489}}
+
+
+249
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" the"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":123,"predicted_ms":1138.116,"predicted_per_token_ms":9.328819672131148,"predicted_per_second":107.19469720133976}}
+
+
+24a
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" user"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":124,"predicted_ms":1147.691,"predicted_per_token_ms":9.330821138211382,"predicted_per_second":107.17170388196823}}
+
+
+247
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":"'s"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":125,"predicted_ms":1157.336,"predicted_per_token_ms":9.333354838709678,"predicted_per_second":107.14261027048325}}
+
+
+241
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" data"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":126,"predicted_ms":1167.041,"predicted_per_token_ms":9.336328,"predicted_per_second":107.10849061858153}}
+
+
+252
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" is"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":127,"predicted_ms":1176.4270000000001,"predicted_per_token_ms":9.336722222222223,"predicted_per_second":107.10396820202187}}
+
+
+248
+data: {"choices":[{"finish_reason":null,"index":0,"delta":{"reasoning_content":" kept"}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":128,"predicted_ms":1185.951,"predicted_per_token_ms":9.3381968503937,"predicted_per_second":107.08705503009821}}
+
+
+231
+data: {"choices":[{"finish_reason":"length","index":0,"delta":{}}],"created":1798459593,"id":"chatcmpl-sp8KDRNrQLiuu1jTs9gkNnC6NK7QLvE3","model":"/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf","system_fingerprint":"b13368-7b923e60a","object":"chat.completion.chunk","timings":{"cache_n":0,"prompt_n":19,"prompt_ms":49.706,"prompt_per_token_ms":2.6161052631578947,"prompt_per_second":382.247615981974,"predicted_n":128,"predicted_ms":1185.951,"predicted_per_token_ms":9.3381968503937,"predicted_per_second":107.08705503009821}}
+
+
+e
+data: [DONE]
+
+
+0
+
+
+===TWO_PASS server log===
+0.00.016.852 I ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
+0.00.017.775 I 
+ggml_opencl: device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+0.00.017.828 I ggml_opencl: default device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+0.00.017.856 I ggml-hex: Loading driver libcdsprpc.so
+0.00.018.931 I ggml-hex: using CDSP domain: instance-id 0 id 1000 name 'nsp1000'
+0.00.018.944 I ggml-hex: Hexagon backend (experimental) : allocating new registry : ndev 1
+0.00.018.945 I ggml-hex: Hexagon Arch version v81, DMA64 enabled
+0.00.018.945 I ggml-hex: device 0: HTP0 (phys=0, virt=0, domain=nsp1000:1000)
+0.00.019.678 I srv  llama_server: initializing ...
+0.00.019.687 I cmn  common_param: common_params_print_info: build 13368 (7b923e60a) with Clang 21.0.0 for Android aarch64
+0.00.019.688 I cmn  common_param: common_params_print_info: verbosity = 4 (adjust with the `-lv N` CLI arg)
+0.00.019.689 I cmn  common_param: device_info:
+0.00.019.690 I cmn  common_param:   - GPUOpenCL: QUALCOMM Adreno(TM) 840 (5561 MiB, 4537 MiB free)
+0.00.019.691 I cmn  common_param:   - HTP0    : Hexagon (0 MiB, 0 MiB free)
+0.00.019.737 I cmn  common_param:   - CPU     : CPU (11122 MiB, 11122 MiB free)
+0.00.019.770 I cmn  common_param: system_info: n_threads = 4 (n_threads_batch = 4) / 8 | CPU : NEON = 1 | ARM_FMA = 1 | FP16_VA = 1 | MATMUL_INT8 = 1 | DOTPROD = 1 | REPACK = 1 | 
+0.00.019.810 I srv  init_listene: running without SSL
+0.00.020.429 I srv          init: using 7 threads for HTTP server
+0.00.020.476 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.022.102 I srv    load_model: loading model '/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf'
+0.00.022.117 I srv    load_model: local path '/data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf'
+0.00.022.158 I cmn  common_fit_a: fitting params to device memory ...
+0.00.022.159 I cmn  common_fit_a: (for bugs during this step try to reproduce them with -fit off, or provide --verbose logs if the bug only occurs with -fit on)
+0.00.022.183 I common_params_fit_impl: getting device memory data for initial parameters:
+0.00.090.532 I common_memory_breakdown_print: | memory breakdown [MiB] | total   free    self   model   context   compute    unaccounted |
+0.00.090.540 I common_memory_breakdown_print: |   - Host               |                  375 =   121 +     224 +      30                |
+0.00.090.540 I common_memory_breakdown_print: |   - CPU_REPACK         |                  372 =   372 +       0 +       0                |
+0.00.103.101 I common_params_fit_impl: projected to use 375 MiB of host memory vs. 11122 MiB of total host memory
+0.00.103.119 I common_params_fit_impl: will leave 10746 >= 1024 MiB of system memory, no changes needed
+0.00.103.120 I common_fit_params: successfully fit params to free device memory
+0.00.103.122 I common_fit_params: fitting params to free memory took 0.08 seconds
+0.00.117.097 I llama_model_loader: loaded meta data with 32 key-value pairs and 310 tensors from /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf (version GGUF V3 (latest))
+0.00.117.108 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+0.00.117.109 I llama_model_loader: - kv   0:                       general.architecture str              = qwen3
+0.00.117.110 I llama_model_loader: - kv   1:                               general.type str              = model
+0.00.117.110 I llama_model_loader: - kv   2:                               general.name str              = Qwen3-0.6B
+0.00.117.111 I llama_model_loader: - kv   3:                           general.basename str              = Qwen3-0.6B
+0.00.117.111 I llama_model_loader: - kv   4:                       general.quantized_by str              = Unsloth
+0.00.117.112 I llama_model_loader: - kv   5:                         general.size_label str              = 0.6B
+0.00.117.112 I llama_model_loader: - kv   6:                           general.repo_url str              = https://huggingface.co/unsloth
+0.00.117.113 I llama_model_loader: - kv   7:                          qwen3.block_count u32              = 28
+0.00.117.114 I llama_model_loader: - kv   8:                       qwen3.context_length u32              = 40960
+0.00.117.114 I llama_model_loader: - kv   9:                     qwen3.embedding_length u32              = 1024
+0.00.117.114 I llama_model_loader: - kv  10:                  qwen3.feed_forward_length u32              = 3072
+0.00.117.115 I llama_model_loader: - kv  11:                 qwen3.attention.head_count u32              = 16
+0.00.117.115 I llama_model_loader: - kv  12:              qwen3.attention.head_count_kv u32              = 8
+0.00.117.117 I llama_model_loader: - kv  13:                       qwen3.rope.freq_base f32              = 1000000.000000
+0.00.117.118 I llama_model_loader: - kv  14:     qwen3.attention.layer_norm_rms_epsilon f32              = 0.000001
+0.00.117.119 I llama_model_loader: - kv  15:                 qwen3.attention.key_length u32              = 128
+0.00.117.119 I llama_model_loader: - kv  16:               qwen3.attention.value_length u32              = 128
+0.00.117.120 I llama_model_loader: - kv  17:                       tokenizer.ggml.model str              = gpt2
+0.00.117.120 I llama_model_loader: - kv  18:                         tokenizer.ggml.pre str              = qwen2
+0.00.117.122 I llama_model_loader: - kv  19:                      tokenizer.ggml.tokens arr[str,151936]  = ["!", "\"", "#", "$", "%", "&", "'", ...
+0.00.117.123 I llama_model_loader: - kv  20:                  tokenizer.ggml.token_type arr[i32,151936]  = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, ...
+0.00.117.124 I llama_model_loader: - kv  21:                      tokenizer.ggml.merges arr[str,151387]  = ["Ġ Ġ", "ĠĠ ĠĠ", "i n", "Ġ t",...
+0.00.117.125 I llama_model_loader: - kv  22:                tokenizer.ggml.eos_token_id u32              = 151645
+0.00.117.125 I llama_model_loader: - kv  23:            tokenizer.ggml.padding_token_id u32              = 151654
+0.00.117.126 I llama_model_loader: - kv  24:               tokenizer.ggml.add_bos_token bool             = false
+0.00.117.127 I llama_model_loader: - kv  25:                    tokenizer.chat_template str              = {%- if tools %}\n    {{- '<|im_start|>...
+0.00.117.127 I llama_model_loader: - kv  26:               general.quantization_version u32              = 2
+0.00.117.128 I llama_model_loader: - kv  27:                          general.file_type u32              = 15
+0.00.117.128 I llama_model_loader: - kv  28:                      quantize.imatrix.file str              = Qwen3-0.6B-GGUF/imatrix_unsloth.dat
+0.00.117.129 I llama_model_loader: - kv  29:                   quantize.imatrix.dataset str              = unsloth_calibration_Qwen3-0.6B.txt
+0.00.117.129 I llama_model_loader: - kv  30:             quantize.imatrix.entries_count u32              = 196
+0.00.117.130 I llama_model_loader: - kv  31:              quantize.imatrix.chunks_count u32              = 688
+0.00.117.130 I llama_model_loader: - type  f32:  113 tensors
+0.00.117.130 I llama_model_loader: - type q4_K:  168 tensors
+0.00.117.131 I llama_model_loader: - type q6_K:   29 tensors
+0.00.117.131 I print_info: file format = GGUF V3 (latest)
+0.00.117.132 I print_info: file type   = Q4_K - Medium
+0.00.117.132 I print_info: file size   = 372.65 MiB (5.24 BPW) 
+0.00.146.998 I load: 0 unused tokens
+0.00.147.241 W load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.00.152.091 I load: printing all EOG tokens:
+0.00.152.109 I load:   - 128247 ('</s>')
+0.00.152.109 I load:   - 151643 ('<|endoftext|>')
+0.00.152.109 I load:   - 151645 ('<|im_end|>')
+0.00.152.110 I load:   - 151662 ('<|fim_pad|>')
+0.00.152.110 I load:   - 151663 ('<|repo_name|>')
+0.00.152.111 I load:   - 151664 ('<|file_sep|>')
+0.00.152.170 I load: special tokens cache size = 27
+0.00.163.478 I load: token to piece cache size = 0.9311 MB
+0.00.163.487 I print_info: arch                  = qwen3
+0.00.163.488 I print_info: vocab_only            = 0
+0.00.163.488 I print_info: no_alloc              = 0
+0.00.163.489 I print_info: n_ctx_train           = 40960
+0.00.163.489 I print_info: n_embd_inp            = 1024
+0.00.163.489 I print_info: n_embd                = 1024
+0.00.163.490 I print_info: n_embd_out            = 1024
+0.00.163.490 I print_info: n_layer               = 28
+0.00.163.491 I print_info: n_layer_all           = 28
+0.00.163.494 I print_info: n_head                = 16
+0.00.163.495 I print_info: n_head_kv             = 8
+0.00.163.496 I print_info: n_rot                 = 128
+0.00.163.496 I print_info: n_swa                 = 0
+0.00.163.497 I print_info: is_swa_any            = 0
+0.00.163.497 I print_info: non_causal_type       = 0
+0.00.163.497 I print_info: n_embd_head_k         = 128
+0.00.163.498 I print_info: n_embd_head_v         = 128
+0.00.163.498 I print_info: n_gqa                 = 2
+0.00.163.499 I print_info: n_embd_k_gqa          = 1024
+0.00.163.500 I print_info: n_embd_v_gqa          = 1024
+0.00.163.501 I print_info: f_norm_eps            = 0.0e+00
+0.00.163.501 I print_info: f_norm_rms_eps        = 1.0e-06
+0.00.163.502 I print_info: f_clamp_kqv           = 0.0e+00
+0.00.163.504 I print_info: f_max_alibi_bias      = 0.0e+00
+0.00.163.504 I print_info: f_logit_scale         = 0.0e+00
+0.00.163.505 I print_info: f_attn_scale          = 0.0e+00
+0.00.163.505 I print_info: f_attn_value_scale    = 0.0000
+0.00.163.506 I print_info: n_ff                  = 3072
+0.00.163.506 I print_info: n_expert              = 0
+0.00.163.506 I print_info: n_expert_used         = 0
+0.00.163.506 I print_info: n_expert_groups       = 0
+0.00.163.507 I print_info: n_group_used          = 0
+0.00.163.507 I print_info: causal attn           = 1
+0.00.163.507 I print_info: pooling type          = -1
+0.00.163.507 I print_info: rope type             = 2
+0.00.163.507 I print_info: rope scaling          = linear
+0.00.163.508 I print_info: freq_base_train       = 1000000.0
+0.00.163.508 I print_info: freq_scale_train      = 1
+0.00.163.508 I print_info: n_ctx_orig_yarn       = 40960
+0.00.163.508 I print_info: rope_yarn_log_mul     = 0.0000
+0.00.163.509 I print_info: rope_finetuned        = unknown
+0.00.163.509 I print_info: model type            = 0.6B
+0.00.163.509 I print_info: model params          = 596.05 M
+0.00.163.510 I print_info: general.name          = Qwen3-0.6B
+0.00.163.510 I print_info: vocab type            = BPE
+0.00.163.510 I print_info: n_vocab               = 151936
+0.00.163.510 I print_info: n_merges              = 151387
+0.00.163.511 I print_info: BOS token             = 11 ','
+0.00.163.511 I print_info: EOS token             = 151645 '<|im_end|>'
+0.00.163.511 I print_info: EOT token             = 151645 '<|im_end|>'
+0.00.163.511 I print_info: PAD token             = 151654 '<|vision_pad|>'
+0.00.163.512 I print_info: LF token              = 198 'Ċ'
+0.00.163.512 I print_info: FIM PRE token         = 151659 '<|fim_prefix|>'
+0.00.163.512 I print_info: FIM SUF token         = 151661 '<|fim_suffix|>'
+0.00.163.512 I print_info: FIM MID token         = 151660 '<|fim_middle|>'
+0.00.163.512 I print_info: FIM PAD token         = 151662 '<|fim_pad|>'
+0.00.163.512 I print_info: FIM REP token         = 151663 '<|repo_name|>'
+0.00.163.513 I print_info: FIM SEP token         = 151664 '<|file_sep|>'
+0.00.163.513 I print_info: EOG token             = 128247 '</s>'
+0.00.163.513 I print_info: EOG token             = 151643 '<|endoftext|>'
+0.00.163.513 I print_info: EOG token             = 151645 '<|im_end|>'
+0.00.163.513 I print_info: EOG token             = 151662 '<|fim_pad|>'
+0.00.163.513 I print_info: EOG token             = 151663 '<|repo_name|>'
+0.00.163.513 I print_info: EOG token             = 151664 '<|file_sep|>'
+0.00.163.514 I print_info: max token length      = 256
+0.00.163.514 I load_tensors: loading model tensors, this can take a while... (load_mode = mmap)
+0.00.176.159 I load_tensors: offloading 0 repeating layers to GPU
+0.00.176.177 I load_tensors: offloaded 0/29 layers to GPU
+0.00.176.178 I load_tensors:   CPU_Mapped model buffer size =   121.72 MiB
+0.00.176.179 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.180 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.180 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.181 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.181 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.182 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.182 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.182 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.183 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.183 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.184 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.184 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.184 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.185 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.185 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.186 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.186 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.186 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.187 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.187 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.187 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.188 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.188 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.188 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.189 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.189 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.190 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.191 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.192 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.192 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.192 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.193 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.193 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.193 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.193 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.194 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.194 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.194 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.194 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.194 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.195 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.195 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.195 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.195 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.195 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.196 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.196 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.196 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.196 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.196 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.197 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.197 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.197 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.197 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.197 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.198 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.198 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.198 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.199 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.199 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.199 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.199 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.200 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.200 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.200 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.200 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.201 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.201 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.201 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.201 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.202 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.202 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.202 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.202 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.202 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.203 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.203 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.203 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.203 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.204 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.204 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.204 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.204 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.204 I load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+0.00.176.205 I load_tensors:   CPU_REPACK model buffer size =   372.40 MiB
+0.00.360.190 I cmn  common_init_: added </s> logit bias = -inf
+0.00.360.320 I cmn  common_init_: added <|endoftext|> logit bias = -inf
+0.00.360.326 I cmn  common_init_: added <|im_end|> logit bias = -inf
+0.00.360.326 I cmn  common_init_: added <|fim_pad|> logit bias = -inf
+0.00.360.327 I cmn  common_init_: added <|repo_name|> logit bias = -inf
+0.00.360.327 I cmn  common_init_: added <|file_sep|> logit bias = -inf
+0.00.360.352 I llama_context: constructing llama_context
+0.00.360.354 I llama_context: n_seq_max             = 1
+0.00.360.354 I llama_context: n_ctx                 = 2048
+0.00.360.354 I llama_context: n_ctx_seq             = 2048
+0.00.360.354 I llama_context: n_batch               = 2048
+0.00.360.355 I llama_context: n_ubatch              = 512
+0.00.360.355 I llama_context: causal_attn           = 1
+0.00.360.355 I llama_context: flash_attn            = auto
+0.00.360.356 I llama_context: kv_unified            = false
+0.00.360.356 I llama_context: freq_base             = 1000000.0
+0.00.360.357 I llama_context: freq_scale            = 1
+0.00.360.357 I llama_context: n_rs_seq              = 0
+0.00.360.357 I llama_context: rs_replay             = false
+0.00.360.357 I llama_context: n_outputs_max         = 1
+0.00.360.358 I llama_context: n_outputs_max_per_seq = 1
+0.00.360.358 I llama_context: n_ctx_seq (2048) < n_ctx_train (40960) -- the full capacity of the model will not be utilized
+0.00.360.440 I llama_context:        CPU  output buffer size =     0.58 MiB
+0.00.389.705 I llama_kv_cache:        CPU KV buffer size =   224.00 MiB
+0.00.389.714 I llama_kv_cache: size =  224.00 MiB (  2048 cells,  28 layers,  1/1 seqs), K (f16):  112.00 MiB, V (f16):  112.00 MiB
+0.00.389.714 I llama_kv_cache: n_rot_k = 0, n_embd_head_k_all = 128
+0.00.389.715 I llama_kv_cache: n_rot_v = 0, n_embd_head_k_all = 128
+0.00.389.718 I sched_reserve: reserving ...
+0.00.390.365 I resolve_fused_ops: Flash Attention enabled
+0.00.390.365 I resolve_fused_ops: resolving fused DeepSeek V4 HC support:
+0.00.390.540 I resolve_fused_ops: fused DeepSeek V4 HC pre enabled
+0.00.390.718 I resolve_fused_ops: fused DeepSeek V4 HC comb enabled
+0.00.390.895 I resolve_fused_ops: fused DeepSeek V4 HC post enabled
+0.00.391.623 I sched_reserve:        CPU compute buffer size =    30.02 MiB
+0.00.391.629 I sched_reserve: graph: nodes = 989, splits = 1, input objects = 4, input tensors = 9
+0.00.391.630 I sched_reserve: reserve took 1.91 ms, sched copies = 1
+0.00.391.716 I cmn          init: llama threadpool init, n_threads = 4
+0.00.391.814 I cmn  common_init_: warming up the model with an empty run - please wait ... (--no-warmup to disable)
+0.00.438.318 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 2048, kv_unified = 'false'
+0.00.438.350 I spec common_specu: no implementations specified for speculative decoding
+0.00.438.351 I slot   load_model: id  0 | task -1 | new slot, n_ctx = 2048
+0.00.438.399 I srv    load_model: prompt cache is disabled - use `--cache-ram N` to enable it
+0.00.438.403 I srv    load_model: for more info see https://github.com/ggml-org/llama.cpp/pull/16391
+0.00.438.403 I srv    load_model: context checkpoints disabled
+0.00.438.413 W srv          init: --cache-idle-slots requires --cache-ram, disabling
+0.00.443.102 I srv          init: init: chat template, example_format: '<|im_start|>system
+You are a helpful assistant<|im_end|>
+<|im_start|>user
+Hello<|im_end|>
+<|im_start|>assistant
+Hi there<|im_end|>
+<|im_start|>user
+How are you?<|im_end|>
+<|im_start|>assistant
+'
+0.00.443.172 I srv          init: init: chat template, thinking = 1
+0.00.443.185 I srv          init: preserve_reasoning kwarg: not supported by template
+0.00.443.198 I srv  server_run_i: model loaded
+0.00.443.292 I srv  server_on_li: listening on http://127.0.0.1:45493
+0.00.443.314 I srv  update_slots: all slots are idle
+0.00.470.260 I srv  server_strea: conv_id= (empty=1)
+0.00.472.697 I slot       select: id  0 | task -1 |  - skipping, slot is empty
+0.00.472.735 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.00.472.841 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> ?top-p -> min-p -> ?xtc -> temp-ext -> greedy 
+0.00.472.854 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 1.000, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.00.472.855 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.00.472.865 I slot   operator(): id  0 | task 0 | new prompt, n_ctx_slot = 2048, n_keep = 0, task.n_tokens = 19
+0.00.472.903 I slot   operator(): id  0 | task 0 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.00.472.925 I slot init_sampler: id  0 | task 0 | init sampler, took 0.00 ms, tokens: text = 19, total = 19
+0.01.708.516 I slot print_timing: id  0 | task 0 | prompt eval time =      47.67 ms /    19 tokens (    2.51 ms per token,   398.60 tokens per second)
+0.01.708.521 I slot print_timing: id  0 | task 0 |        eval time =    1187.97 ms /   128 tokens (    9.35 ms per token,   106.91 tokens per second)
+0.01.708.521 I slot print_timing: id  0 | task 0 |       total time =    1235.63 ms /   147 tokens
+0.01.708.522 I slot print_timing: id  0 | task 0 |    graphs reused =        127
+0.01.708.523 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.01.708.546 I slot      release: id  0 | task 0 | stop processing: n_tokens = 146, truncated = 0
+0.01.708.551 I srv  update_slots: all slots are idle
+2.01.723.181 I srv  server_strea: conv_id= (empty=1)
+2.01.723.460 I slot       select: id  0 | task -1 |  - checking sim = 1.000 (19/19) > 0.100
+2.01.723.468 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.130
+2.01.723.715 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> ?top-p -> min-p -> ?xtc -> temp-ext -> greedy 
+2.01.723.729 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 1.000, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.01.723.731 I slot launch_slot_: id  0 | task 129 | processing task, is_child = 0
+2.01.723.741 I slot   operator(): id  0 | task 129 | new prompt, n_ctx_slot = 2048, n_keep = 0, task.n_tokens = 19
+2.01.723.752 I slot   operator(): id  0 | task 129 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.01.723.797 I slot init_sampler: id  0 | task 129 | init sampler, took 0.01 ms, tokens: text = 19, total = 19
+2.02.959.411 I slot print_timing: id  0 | task 129 | prompt eval time =      49.71 ms /    19 tokens (    2.62 ms per token,   382.25 tokens per second)
+2.02.959.415 I slot print_timing: id  0 | task 129 |        eval time =    1185.95 ms /   128 tokens (    9.34 ms per token,   107.09 tokens per second)
+2.02.959.416 I slot print_timing: id  0 | task 129 |       total time =    1235.66 ms /   147 tokens
+2.02.959.417 I slot print_timing: id  0 | task 129 |    graphs reused =        253
+2.02.959.418 I slot print_timing: id  0 | task 129 |   graph reallocs =          0    /     0        (same size) / (changed size)
+2.02.959.441 I slot      release: id  0 | task 129 | stop processing: n_tokens = 146, truncated = 0
+2.02.959.447 I srv  update_slots: all slots are idle
+2.02.960.459 I srv    operator(): operator(): cleaning up before exit...
+2.02.960.816 I common_memory_breakdown_print: | memory breakdown [MiB] | total   free    self   model   context   compute    unaccounted |
+2.02.960.822 I common_memory_breakdown_print: |   - Host               |                  375 =   121 +     224 +      30                |
+2.02.960.822 I common_memory_breakdown_print: |   - CPU_REPACK         |                  372 =   372 +       0 +       0                |
+
+===TWO_PASS stopped 0 ok===
+EXIT_CODE=0

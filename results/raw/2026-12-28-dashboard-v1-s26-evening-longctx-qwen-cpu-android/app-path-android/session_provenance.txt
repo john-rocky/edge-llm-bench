@@ -1,0 +1,2 @@
+session start 2026-12-28 21:06:37 cells=matrices/dashboard-longctx-v2-android-s26-qwen-cpu.cells cooldown=120s BENCH_TWO_PASS=1
+rounds=3 alternate=1 gate=off launches-per-cell-per-round=1 litert-context-iterations=2 llama-regime=cold-process

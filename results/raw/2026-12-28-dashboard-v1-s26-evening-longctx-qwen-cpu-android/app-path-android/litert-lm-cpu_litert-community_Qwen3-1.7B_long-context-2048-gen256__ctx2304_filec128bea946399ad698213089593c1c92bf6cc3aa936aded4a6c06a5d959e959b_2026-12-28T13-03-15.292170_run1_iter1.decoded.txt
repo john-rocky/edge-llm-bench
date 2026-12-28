@@ -1,0 +1,12 @@
+[thought] Okay, let's tackle this query. The user wants a list of 25 distinct things that an on-device AI can do that a cloud model can't. They also want each item explained in two full sentences. The passage provided is a series of repeated Lorem ipsum text, which probably isn't relevant. But the user wants the AI to generate the list based on the context given, even though the context is just placeholder text.
+
+First, I need to figure out what common tasks on-device AI can perform that cloud models can't. On-device AI refers to processing data locally on the device, like a smartphone or tablet, rather than sending it to the cloud. So, things like real-time processing, reduced latency, privacy, and local computation.
+
+Let me brainstorm some points:
+
+1. Real-time processing: On-device AI can process data instantly without delays, which is crucial for apps like voice assistants or camera features.
+2. Privacy: Data doesn't leave the device, so user privacy is maintained.
+3. Low power consumption: On-device processing doesn't require constant cloud connectivity, saving battery.
+4. Local data storage: The device can store data locally, reducing reliance on cloud storage.
+5. Reduced latency: Immediate response without waiting for cloud responses.
+6[/thought]
