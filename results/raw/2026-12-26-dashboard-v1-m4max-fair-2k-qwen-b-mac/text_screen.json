@@ -1,0 +1,356 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-28T07:09:21+00:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-2048-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 24,
+   "runs_off": 0,
+   "detail": "24 of 24 replies pass the screen",
+   "sample": "Okay, let's tackle this. The user wants me to list 25 distinct things on-device AI can do that a cloud model can't, using the provided 25 entries as context. F…",
+   "run_rules": {
+    "034D6B2E-36E0-472C-A3AC-342C42F49CBB": [],
+    "1733AC51-B120-4782-B244-00A7687DD0DC": [],
+    "21296EC2-F957-47C1-B930-BE05D5D4223D": [],
+    "23566836-413C-4C6C-8B96-56B86503DE85": [],
+    "288FD57E-D8DB-4CD8-9A99-EBDBB71877C1": [],
+    "30836244-57CC-47F0-9FE7-7A3F4AC324E6": [],
+    "32A820C7-CF8E-4872-8FE2-962DA88B092E": [],
+    "3B925DA3-8E3F-4C07-B109-CD623860F72C": [],
+    "49812740-12BC-40B2-891A-0E6A8F57C90E": [],
+    "50498261-4495-4186-89E4-3C2AE1523577": [],
+    "5B416F7E-FE02-42B1-8124-E53D61DD372E": [],
+    "70953F47-DA29-45D2-818E-D64A638D6E11": [],
+    "73EFB113-867F-4BFA-960D-2F0DF7049A95": [],
+    "75555C81-9426-40A5-9A28-5E067602849D": [],
+    "77D11FCB-B732-4F46-9D87-91324CD6A67B": [],
+    "7D1D7E4A-C50F-4A35-BAD5-D257F4930CCC": [],
+    "863FCFA9-CBCE-4B2B-B8AC-93618C9AAF5F": [],
+    "9F93193D-A490-421A-8BF1-5E7A30CD61B7": [],
+    "A1F4F043-7F91-4665-AC0D-BA27D737A0AE": [],
+    "A8978B19-438C-4B4C-9C16-ADF1C6A3B0A4": [],
+    "AA551CEC-9ED4-40C6-B0F6-1C87C6D47053": [],
+    "C7A8061C-8CA5-4510-8E0B-EA99EA172DB1": [],
+    "E15D574F-FA15-4785-9E79-3C7997F05449": [],
+    "EE26797A-8687-4C8F-855E-4C7CEB94DB00": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-1.7B long-context-2048-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 24,
+   "runs_off": 0,
+   "detail": "24 of 24 replies pass the screen",
+   "sample": "Okay, the user wants me to list 25 distinct things that on-device AI lets a phone do, which a cloud model can't. And each item needs two full sentences explain…",
+   "run_rules": {
+    "0BB1C117-238B-4096-BA03-FDE4BC78C70C": [],
+    "0C7A3580-66B9-4325-AD40-9675661388C8": [],
+    "113ABFEC-4ABA-45F9-9817-415085F926CD": [],
+    "14D2F0F8-7BA1-4122-87DF-B4B214A705D4": [],
+    "23935C89-EDCF-46FC-A884-4DECEEF5A937": [],
+    "25749D94-D465-4CF7-A5C9-CAB7AC686FCE": [],
+    "294A1237-ACFF-4052-95F3-BA0F0B355ACD": [],
+    "2E0B79A6-49AD-4B90-8870-BEAEDCC266C6": [],
+    "3FD2BC69-3715-42A9-B0E0-4F8E3897BCF2": [],
+    "511590CF-7809-4E6C-B43A-23A072C70BCA": [],
+    "6C6962CD-6AF1-4EC8-B30A-A781BFC9453B": [],
+    "7E2A966B-5257-4ACB-9BB7-B60FBE14671E": [],
+    "80BEFEE9-C08B-4D71-AA68-0CCAC00A6892": [],
+    "82E821BF-092F-4C29-A4AC-DCF15EE54AD9": [],
+    "843E9DE4-F34D-4391-8699-FEDD54E5A571": [],
+    "96B9DF16-C7B3-4F80-975F-4940EFF59392": [],
+    "96DB2B6C-9326-46D7-935E-2904EBC9A6FD": [],
+    "9797D104-F072-486A-A26B-4C2162E9DCFA": [],
+    "9B4294D0-5BD7-475B-8022-13461FCA7377": [],
+    "C1421D04-9D68-409B-8BD6-7065AB1372A1": [],
+    "CB22F8F7-32F6-4420-A4DA-398D9FA49541": [],
+    "CB2DBB41-FCC4-4B6E-9BAB-F1C901998626": [],
+    "E439F74A-41D2-4E2A-A220-DCFB8468EDCD": [],
+    "F3A5AF59-70E9-4D0B-B99E-DFC37938B19B": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-4B long-context-2048-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 24,
+   "runs_off": 0,
+   "detail": "24 of 24 replies pass the screen",
+   "sample": "Okay, the user wants a list of 25 distinct things that on-device AI can do on a phone that a cloud model can't. Let me start by recalling what on-device AI typ…",
+   "run_rules": {
+    "072D2EFD-9A60-4DD2-9AE6-D420A6C44328": [],
+    "1F4134CF-764D-4C8A-A791-B344B67FC94D": [],
+    "1F53CB5B-582C-4058-8DB0-C537AB20E6A0": [],
+    "1FF97B7C-C7FC-4ED1-ABDB-B4EAC8DA8AE9": [],
+    "21D96BD4-B297-4CE0-A539-96B80F49F49C": [],
+    "305204D8-7B57-437A-8669-B7317743ADA3": [],
+    "31A8F0F9-3990-47DE-A101-FF1FC5EEA81B": [],
+    "5BC99FF7-9630-4865-9FD8-4CC27BE0EC1D": [],
+    "6711EEFE-6714-401B-9478-83E9320C7F2F": [],
+    "7B119933-F71B-4279-9E5F-C5E1DBAAFF28": [],
+    "7D4920AE-9FE9-46B5-84B6-24DCF25361D0": [],
+    "82BDA361-920C-43D4-AD19-6574FACF887F": [],
+    "840B230C-00BA-485D-8FF8-915A9FD95654": [],
+    "872D7136-D649-4EDB-A045-2638CAB3639C": [],
+    "8DEFAA3A-2BA2-4CA2-8090-D0B9403B39A7": [],
+    "9ABFBA3F-1BE8-40B6-99C1-70AD5E16D72A": [],
+    "A0A9AED0-75BB-4ADD-ACF2-815EB263CA25": [],
+    "AD155EDB-6FCC-4D6E-AD8E-22368BDBFA6F": [],
+    "B77AF9E2-5B9C-4B64-A2BC-847BE4F9FFA2": [],
+    "BC4B9CC1-FBDA-462A-87F6-62BB0FA3DCD1": [],
+    "C5D31CDE-93B6-4F30-980F-9AA30926B865": [],
+    "C8F72546-73A9-4079-B0E8-7F6A01A55393": [],
+    "CC787137-37B1-4515-9679-C0C62C2B7C0F": [],
+    "E4EA891E-8003-4DCA-9A89-E1172604C32C": []
+   }
+  },
+  "llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-2048-gen256 (b13368)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-loop"
+   ],
+   "runs": 8,
+   "runs_off": 8,
+   "detail": "8 of 8 replies a repetition loop",
+   "sample": "<think> Okay, let's tackle this query. The user provided a list of 26 items (from 1 to 26) and wants me to list 25 distinct things on-device AI can do that a c…",
+   "run_rules": {
+    "1C8D3002-CC14-4C6A-8382-A96936E9BAD4": [
+     "reply-loop"
+    ],
+    "22F359A6-60AB-42A8-BD32-520C67E00783": [
+     "reply-loop"
+    ],
+    "3907395E-5E92-4D18-8B17-CF26F1EA7CF5": [
+     "reply-loop"
+    ],
+    "402E4E1E-D684-4DA6-B217-1CEBDA3BFFE4": [
+     "reply-loop"
+    ],
+    "5AE229CA-97B3-4ED8-812A-1397DB2AD5FC": [
+     "reply-loop"
+    ],
+    "5DC6AD16-9508-4CB1-B11E-79070ECB5E6E": [
+     "reply-loop"
+    ],
+    "A635D200-0FB6-47D6-B6F9-ECC71E1584AB": [
+     "reply-loop"
+    ],
+    "B5D0C757-2229-4226-B707-86586CC9EE2A": [
+     "reply-loop"
+    ]
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-2048-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "<think> Okay, let's see. The user wants me to list 25 distinct things that on-device AI on a phone can do that a cloud model can't. Each item needs two full se…",
+   "run_rules": {
+    "1783AF9C-BD22-46A9-9185-C7264FDD2013": [],
+    "46045110-411A-48B5-A98F-47B0822DBE80": [],
+    "7E5A4FC0-1E65-4806-9262-F1C60631670A": [],
+    "8A75D28D-EBCA-4577-81BF-4EFA09A8C805": [],
+    "9D7D58D5-65E0-42D7-96E7-E3DFCF135BF4": [],
+    "B175B7F3-CBFB-4037-BD59-44FE5F9CADC6": [],
+    "CF308C3A-616A-41ED-851B-C7687E395F20": [],
+    "F714DEC1-3971-4A17-8BB2-2E16DD580DDE": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-2048-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling what on-device AI means…",
+   "run_rules": {
+    "44ACECA3-FF51-4515-A08E-4359D7B089DF": [],
+    "5C3C1705-5C09-44A5-BFBB-B777D82C11F7": [],
+    "5E061B88-36BF-42BB-AEFE-59F60C209537": [],
+    "70CD5FE4-D551-4E3B-AA45-40FDBDAC5B42": [],
+    "ACF23170-FE28-4BEB-8D9E-8101C0AB8AFB": [],
+    "C31A8D49-48B0-4953-969A-0C2E00091391": [],
+    "F30BB200-9E7D-430D-87BB-4D077C8C894D": [],
+    "FA437BCF-9D33-417E-8F7D-4B0FB1A108A4": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-2048-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 24,
+   "runs_off": 0,
+   "detail": "24 of 24 replies pass the screen",
+   "sample": "<think> Okay, let's tackle this query. The user provided a list of 26 passages, each starting with \"Lorem ipsum...\" and repeating the same content. They want m…",
+   "run_rules": {
+    "0997C6C1-A6A5-4F83-92E5-AD5DC0EEF447": [],
+    "15BA17B3-658A-4C2F-9816-644360FC3662": [],
+    "1B82F29B-69F8-4838-89B2-2E91CFE58349": [],
+    "4E660D7D-457A-43B4-8DD9-A3A78E057F76": [],
+    "4F811521-0A45-417F-9554-B2C2BAC66D6E": [],
+    "53A2A2FB-2D2A-4D29-89A6-D7E7B1AF8FBB": [],
+    "560B437D-8F53-4242-94C5-D81CB394ACA9": [],
+    "5D441222-343E-49B2-9BDB-61C9F315639D": [],
+    "7044FF76-A59D-4BAF-893B-BDB74AB25170": [],
+    "77737E8C-7B68-47AD-A28E-6008B39AC88A": [],
+    "8832D514-70FF-4CA4-A16A-1D5658A714B6": [],
+    "9049DB08-0D57-4B4E-A0B5-37972DA96C74": [],
+    "90E6BC78-80EA-4454-BD03-2E7FCDB29CBC": [],
+    "95858F07-807B-4958-A281-145A1E55F1B2": [],
+    "C4916779-66FF-419E-B5D8-5DBC83D250D5": [],
+    "CBC183EC-B0E5-400E-B436-11278AAD44E5": [],
+    "CE1F1A03-F41E-4F47-A667-694092BDAC96": [],
+    "D160A924-8887-4BCC-A30E-10E11BC6BA33": [],
+    "D631CC20-61F9-439E-A95F-1D59E99754DF": [],
+    "D7668CF9-FEFB-42F2-8827-3076B5261606": [],
+    "DC17EF82-7F0F-487E-BD96-8CC9D3CBFE17": [],
+    "DDAC5CA4-B5A9-4DDD-BC67-B37E0592FD11": [],
+    "DEDBE204-C448-4E64-94C2-4DA1EC3C6DA2": [],
+    "F790215B-BF9E-47A1-BD8F-DF2DE00E3A20": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M long-context-2048-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 24,
+   "runs_off": 0,
+   "detail": "24 of 24 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Each item needs two full sentences explaining why…",
+   "run_rules": {
+    "053D4853-C11F-47B0-B0AC-ED72818062CE": [],
+    "066510A4-0DA1-48CB-947D-0C4C19E8B12A": [],
+    "091E8B34-E219-47D6-AA70-0B2A56F30F57": [],
+    "0AE70B95-2119-44AC-B05C-56FE75F9525A": [],
+    "0EE85B2D-CEFB-425D-AAB8-7697C708BADA": [],
+    "1A53DFA2-DD66-42E7-9C8E-263100DD2554": [],
+    "1CDD66E6-4F0A-4EC6-8A99-1211ED056A68": [],
+    "33366834-498F-40BD-9BB4-648B184464D7": [],
+    "5B2FF7CC-1A1D-42E9-9664-95FA420385CB": [],
+    "63526221-6286-4CB8-BE07-A4B8D9569832": [],
+    "739AAC68-B9C9-4790-BDEC-7A74C775CBC0": [],
+    "9AEDBC33-A282-4F96-A8AF-598543066A15": [],
+    "9E3816F3-BA5A-40CC-B85C-8BF00918EF3A": [],
+    "A38DC4AC-F50E-4745-B93F-F5AD812037EC": [],
+    "B612CDA0-3439-4504-BA1E-DF1BBF90EA5E": [],
+    "B624F817-DB3F-414C-A981-9D75984915FA": [],
+    "B694107A-8B02-4F02-9648-F8430D8904BB": [],
+    "B70CBE43-CB23-49B6-AB50-E1969AB5CD71": [],
+    "D0B8D06A-877C-4D80-98EE-622973AF6A95": [],
+    "DC824FCF-5B67-4B8C-876A-A6C314A6C5B3": [],
+    "DD283904-0397-4AD8-8F59-4A828F86616E": [],
+    "E98C5446-C18F-4BFC-B99B-2D1C7C1713F0": [],
+    "F75C7175-B134-4576-A3AF-06FCC7112A74": [],
+    "FCEE63B4-DE39-42CF-A9B7-B7A84C5E8B39": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M long-context-2048-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 24,
+   "runs_off": 0,
+   "detail": "24 of 24 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do on a phone that a cloud model can't. Let me start by recalling what on-devi…",
+   "run_rules": {
+    "07B2B5BC-37AD-4B64-BD9B-C234D318848D": [],
+    "09F0F233-C045-4309-8AA2-10EB8DD9F2A7": [],
+    "2027BEC8-089F-4FFC-A73D-6044A1EF47D2": [],
+    "28E1FDD1-D74F-4C76-A36A-8104C24E4B15": [],
+    "33419131-A515-430E-86C2-A5750584E848": [],
+    "48BE75DD-3632-405D-B0F9-AD40DEFFDA8F": [],
+    "4C9F63C0-DCD5-4E4B-BB43-4303CC13ECE7": [],
+    "5A99E7D4-1E85-4F89-8AAA-67F3AA4EC5D9": [],
+    "617D6921-B173-4037-8DCF-9B6443C73606": [],
+    "847CC58A-516D-431C-BA75-E78A6A2C987B": [],
+    "84AB5340-5879-457C-BAB2-67F84ECA49F9": [],
+    "86BB0FA7-8468-4BE2-BD28-EF51C97B4591": [],
+    "8A4B4017-FF44-4763-94EF-38BF340F4FFC": [],
+    "980F583E-F023-4DE3-8740-054353A040A5": [],
+    "98AD8EE2-9AB1-4767-9759-53651663250C": [],
+    "B3AC1E14-9D56-4DBA-B525-F833BE7FA82B": [],
+    "C8A021A2-E624-4414-A530-96037B28AFB4": [],
+    "CCA4F0EC-22FD-4F0D-A597-7A6295BC7151": [],
+    "CCD3EA83-3EDE-4A62-9A56-5AAAA4435835": [],
+    "D708308A-5B8E-4185-B307-05DD41F36759": [],
+    "D9ACBAE7-6F6A-4DBD-AA0E-2687DA800962": [],
+    "DC02E425-8C36-4CE5-86EF-B9DDCF5DA7A5": [],
+    "E2D89467-EB9D-4CD6-BB8D-06782818CADE": [],
+    "F7BFCE26-5221-4A0D-9AF4-EB7D85CB16A5": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-2048-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "<think> Okay, let's tackle this query. The user wants me to list 25 distinct things on-device AI can do that a cloud model can't, with each item having two ful…",
+   "run_rules": {
+    "15B33AAD-4589-4636-A25F-7C6C929CDD35": [],
+    "6EA3701C-94D2-4698-9FAC-1A708CE7D344": [],
+    "741EC0E9-75A6-4D2A-93B2-80708EB41D36": [],
+    "914D9E82-7F1B-4116-8A41-51968D69A104": [],
+    "A906EE0E-50A7-4BE1-B8D8-912EA6ADFB99": [],
+    "AE3A3BC5-DB0F-435E-BE4F-3D6CAF3A2B80": [],
+    "C17F18A0-C320-4D76-BF1A-6751EBDFE88E": [],
+    "CDC97AEF-7F62-4009-B4F8-4D70E69E869A": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "44D92429-112A-4B26-AA2A-526B598815D9": [],
+    "B8A0147F-156C-4EBF-A5E0-88A9CE01834C": [],
+    "DB917479-3308-4886-9620-0C9E5EAC0079": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-1.7B-4bit long-context-2048-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "<think> Okay, the user wants a list of 25 things that an on-device AI can do that a cloud model can't. Let me think about what's possible. First, on-device AI …",
+   "run_rules": {
+    "2A7AE77E-8A5A-4648-A5B3-6AC30688CB4B": [],
+    "3D5EB204-1476-46F8-8553-7EB495154225": [],
+    "5C95A52D-5BA5-4F7E-A6D1-7C7293DE437E": [],
+    "5CFD7684-C9F6-4B20-8533-479A3C7E72E1": [],
+    "6D55E692-4FA3-4639-995D-843DE5310852": [],
+    "7732EB7C-73C8-402F-8E76-0D70D289CE88": [],
+    "CA67FB16-4CFC-4AA3-AE52-D5987A05688D": [],
+    "FAB17313-3457-4AC4-B0BC-78D68BD0F6CC": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-4B-4bit long-context-2048-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do on a phone that a cloud model can't. Let me start by understanding the cont…",
+   "run_rules": {
+    "321EB1C3-1F50-4C67-963C-883F20C22E75": [],
+    "39A10EE0-2775-40C4-9271-E9B59A0D88DD": [],
+    "6C8618FB-E7E5-418A-BD49-BCF5CF44A71B": [],
+    "75EE3AF5-6F72-47F7-9686-A041491072D2": [],
+    "91F369C0-0372-48EA-8B7F-7646704CBB2C": [],
+    "941B177E-74C7-448C-B6B5-A7E8426F9616": [],
+    "C132876F-CEF7-4F9C-ABD7-30B9E5DA70AD": [],
+    "F2B76E4F-3B33-4D0A-BEBB-67F028B60E0E": []
+   }
+  }
+ }
+}

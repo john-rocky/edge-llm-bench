@@ -1,0 +1,256 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-28T07:09:44+00:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-2048-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "Okay, let's tackle this. The user wants me to list 25 distinct things on-device AI can do that a cloud model can't, using the provided 25 entries as context. F…",
+   "run_rules": {
+    "0F6BE7CB-618D-4BA7-B13F-86A4CA38BF4A": [],
+    "17A81F2E-776C-4568-90BD-8FABE7140962": [],
+    "26B98963-1808-4A14-909D-328C20F7A3A1": [],
+    "2D73B7D8-C0C3-4582-8748-CB421F2F12C0": [],
+    "37C88D03-6642-4BBD-9D09-C5D6462895E1": [],
+    "5BBB28A7-A5F2-410F-9A7D-D0644E0354C0": [],
+    "91DF7428-4F15-4E38-9635-4E4C028828CC": [],
+    "A707C888-7383-4F31-B8E6-E57475F0A027": [],
+    "B2BC6AF2-022D-4578-A314-B7487D118D83": [],
+    "BF87962B-7339-4441-A0D4-C240C8143BDD": [],
+    "F5A7FD51-1A6F-4B8B-B782-0E255E892938": [],
+    "FD81911D-2530-4032-96F7-08EC76828C97": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu long-context-2048-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "Here are 25 distinct things an on-device AI can do that a cloud model might not, based on general capabilities and the constraints of on-device processing: 1. …",
+   "run_rules": {
+    "04BEB2F1-4A6E-409B-843D-BF08F593CD8A": [],
+    "20945A5D-EF0D-4596-97E6-C954E4E4B225": [],
+    "238AF692-2358-4A5F-9F3D-1FC708316743": [],
+    "2FE2870B-D460-4B18-9B76-DB6D17169AB2": [],
+    "38980C27-20E9-44E4-B2E0-ACAAD98D4AF5": [],
+    "4093AF7A-576D-47AF-B7BD-BB47463F83E4": [],
+    "486FC482-8676-4AD6-94E0-A943226DF2A0": [],
+    "59F892CF-4B20-4EA8-971A-4201B42D5D84": [],
+    "655BB181-4778-45F7-9FED-830F56546D3E": [],
+    "75608D2D-D73C-4872-A8BA-80CA3BEAA1FC": [],
+    "BC9E089D-AD1C-4AEC-AC60-893E2A8D2080": [],
+    "BD3F1146-38BA-4F99-8B20-4EBA280AEC9E": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu long-context-2048-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "Based on the context of the provided text, which is placeholder \"Lorem Ipsum\" filler designed to look like data blocks, **no specific, non-hypothetical informa…",
+   "run_rules": {
+    "2838B95B-E003-4DC5-9091-86BD855A4143": [],
+    "2B706678-B207-40DA-85DB-B85C5C30AC26": [],
+    "55EDB372-B717-42C4-9836-FF96390EB403": [],
+    "6CF02956-AE31-4F53-BF92-8DD999C130F5": [],
+    "6D60E37F-6CD5-47B6-840B-ECAC2873A267": [],
+    "766C281D-4AEB-429E-9C79-4250211F696B": [],
+    "7DDD64CF-F101-46C8-A664-D8CB15E7829B": [],
+    "A70DCCAD-0BD1-453A-AE0D-C95A0A75FAE6": [],
+    "AF980199-572C-416D-81E9-C8ACA683D780": [],
+    "B07922B5-A277-4CA4-B439-81D894D20AB9": [],
+    "B8809E33-58D0-4ECE-B2F4-BA45E9E38D0A": [],
+    "F8161EDC-82DD-4755-9A78-58CBF70AA6B8": []
+   }
+  },
+  "llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-2048-gen256 (b13368)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-loop"
+   ],
+   "runs": 12,
+   "runs_off": 12,
+   "detail": "12 of 12 replies a repetition loop",
+   "sample": "<think> Okay, let's tackle this query. The user provided a list of 26 items (from 1 to 26) and wants me to list 25 distinct things on-device AI can do that a c…",
+   "run_rules": {
+    "030A4050-42B3-46AC-8700-539614B6215D": [
+     "reply-loop"
+    ],
+    "21413F60-4FC9-4992-A12A-7478435D882D": [
+     "reply-loop"
+    ],
+    "248A74F8-1B68-4C33-AE63-67DF7CE579DC": [
+     "reply-loop"
+    ],
+    "2C43A5BE-5759-4D31-83CB-06C85EDE3377": [
+     "reply-loop"
+    ],
+    "51CDADA4-66F7-4207-9A41-450D250322F8": [
+     "reply-loop"
+    ],
+    "6CEB3D7D-F2BE-4AD7-BA15-BBECD62DB3F0": [
+     "reply-loop"
+    ],
+    "70491EF6-1D53-44EC-ADCC-C366785BCD37": [
+     "reply-loop"
+    ],
+    "75387F38-16BF-4AAB-A418-EF14EC1AA93B": [
+     "reply-loop"
+    ],
+    "7644FA64-1C68-473B-ACCF-8EFB83652CE0": [
+     "reply-loop"
+    ],
+    "C60C3D56-CD8B-43E1-850B-AB81DA32BA03": [
+     "reply-loop"
+    ],
+    "CE462BA3-AF11-456B-A3B5-F3112D493E62": [
+     "reply-loop"
+    ],
+    "D38CC760-A226-44A7-B6FD-224BFD26370B": [
+     "reply-loop"
+    ]
+   }
+  },
+  "llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL long-context-2048-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "Here are 25 distinct things an on-device AI can do on a phone that a cloud model cannot, based on the context of a generic text passage: 1. **Real-time, offlin…",
+   "run_rules": {
+    "06884DF3-D689-4069-BF17-5E343DBE24D3": [],
+    "57FA09DA-34F7-49CC-ACBF-D904B078ECA5": [],
+    "585BDE23-A0CB-4A06-9F62-D2AC40ADBB95": [],
+    "915961E5-C10A-4CE4-BB5C-3AF8B7FBEC13": [],
+    "A030B93C-0FED-4C24-94A6-60D626EC1578": [],
+    "AF9C2038-A0D2-4D06-A049-B699AA8BE344": [],
+    "B54D5E1A-E6BB-42B0-A440-67590D9F7389": [],
+    "B712EF1B-94FC-4877-939E-17E3624E76F7": [],
+    "BA9CBEFB-22BF-4AE9-997A-D2DF770521AF": [],
+    "CEC0C3D4-B56B-497A-95C6-54B2AB12A98D": [],
+    "E0531FFC-B117-4F1A-B648-E84D119379BA": [],
+    "F9D29CCE-16FF-42E3-803A-62A4CE341935": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL long-context-2048-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "As a Large Language Model, I must inform you that the provided text is a block of repetitive \"Lorem Ipsum\" placeholder text. It contains no meaningful informat…",
+   "run_rules": {
+    "02099AD6-7F40-49F1-8E62-1D0462F4736C": [],
+    "1B014F12-D7B7-444B-BCAA-26149F06F7F2": [],
+    "229A3188-B7FD-4220-B5AF-E5AAC7CC6A49": [],
+    "4CDDBF94-C5DD-47D5-96B1-91C0AF62155C": [],
+    "5686F1BC-B597-43EE-9419-19A269421985": [],
+    "58BCBF1E-B302-4B77-9348-5FEF9E4B73C7": [],
+    "8BF570D1-8DBE-4511-9C9B-2DD1C1A71D61": [],
+    "8CD808D5-E247-43C0-8C89-2AC9BD7F8EB9": [],
+    "90378E05-85E4-4DD9-A8CF-F50FC23E2549": [],
+    "DC031DC9-814B-471C-92AB-F36C7C26B3F9": [],
+    "DF5B3CA4-BF66-45FF-98C7-8A3AAEBB671A": [],
+    "FC91331D-063F-4D6D-8158-1BC700A03177": []
+   }
+  },
+  "mlx-swift Qwen/Qwen3-0.6B-MLX-4bit long-context-2048-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "<think> Okay, let's tackle this query. The user provided 26 passages of text, each starting with \"L\" and repeating the same pattern. The task is to list 25 dis…",
+   "run_rules": {
+    "19F1826D-88B8-4BCB-A594-5136E9740DAF": [],
+    "40FCF915-04B5-4F80-8CB3-9F4CE870341A": [],
+    "410BF42F-6B03-47EB-9CDF-50470BEC1146": [],
+    "A22E4403-77A1-4422-BCAF-7FEFD4E42DA0": [],
+    "AC4E80F9-D618-43A4-9C65-2FC95352781C": [],
+    "AFEA2CB9-250B-4F31-AE9F-9617521608CC": [],
+    "B191803C-52A2-4C4C-873E-BF3D87D80255": [],
+    "B4340A2F-5D28-4D16-86DC-434D3E054A30": [],
+    "BE8A10F6-C626-4EA1-89B2-D8BCF01DB048": [],
+    "C93F5C3F-FF32-461D-B02D-59B53D8EAABE": [],
+    "CE85D465-D337-45E8-85DB-9F873E0E4B7F": [],
+    "FD609B32-07CC-484C-AA96-F10DA1CB8691": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 9,
+   "runs_off": 0,
+   "detail": "9 of 9 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "117CF3DC-6B39-4E21-8C79-EA8FCC655AC6": [],
+    "1C031057-8813-45EF-85B7-FFEF614B1B34": [],
+    "2AAD674E-FD82-447E-92F6-CCA99036FB24": [],
+    "355462FA-C3F0-40B5-85AB-A5459DA915C7": [],
+    "92872D3F-0B1A-49C6-9B78-D6E3AFEBA5BA": [],
+    "A8F5F0EB-52DB-47DA-8CC0-0A365C87E432": [],
+    "F16F38E1-7D6D-4206-8F85-A5FF0F478AB6": [],
+    "FB3CA91A-6726-4456-AA7B-20A19CC59A4F": [],
+    "FD8D2018-BD9D-4A29-9640-B3E898AF4F34": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-2048-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "The provided text is entirely composed of placeholder \"Lorem ipsum\" text, which is meaningless filler and does not contain any actual functional information ab…",
+   "run_rules": {
+    "0125766D-116D-4820-81DF-6CEE481F791B": [],
+    "23FB54D2-1B09-4D9A-A8B7-8C7D455B4AF6": [],
+    "46EFBCC4-D152-4203-8E19-C7E232B9CF8F": [],
+    "777B4DEF-18A9-405F-A04D-0ADEE3E41711": [],
+    "8F724DA1-658C-4578-9776-AC8B40936112": [],
+    "9B76B374-BFF6-41D4-82E5-075A2796C296": [],
+    "9CF1BD02-3DC4-4562-809B-8FBF90C65B5A": [],
+    "A2A4041B-F199-4033-B37D-4234165AC262": [],
+    "A62AD93C-F5FF-4D39-8F77-B7083B65A083": [],
+    "C39B0AC9-414A-446A-840F-6C1B2E67B239": [],
+    "C99EBDDF-DA72-4C8C-A104-D88659A2AF2C": [],
+    "CF9392DC-976E-44B9-952E-8040E9B1D46A": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-2048-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "Based on the provided context, which is entirely placeholder \"Lorem ipsum\" text and contains no technical information about on-device AI versus cloud models, I…",
+   "run_rules": {
+    "01D15A8F-9843-4D38-97DE-B1B916A5E0C0": [],
+    "02DDF3E9-7280-4E1F-9DE9-F76EF08F3036": [],
+    "0860FBC0-C4CE-4639-96AE-23BF5693256D": [],
+    "0E64DC4B-8D7C-413D-91CC-393BAD974BF4": [],
+    "31F826F6-767C-40C6-8811-1D0A0DFC10DB": [],
+    "3CD280A7-A8DB-4A56-BB94-3494210DC69D": [],
+    "85474460-76E3-4239-A110-BBF2551A3952": [],
+    "859F657C-2673-4913-BF01-F50D586EAA32": [],
+    "A310EC5C-E91F-4E38-BEEB-6B61F3DC8B75": [],
+    "A5B509E6-9E68-4C76-82DE-BAB424A9B0CC": [],
+    "CFBC7A15-AA3E-4A76-8A3B-61E03D5499CF": [],
+    "D43A8A3B-949B-4429-A516-131A13900D50": []
+   }
+  }
+ }
+}

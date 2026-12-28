@@ -1,0 +1,134 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-28T07:08:48+00:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/MiniCPM5-1B/MiniCPM5-1B_dynamic_wi8_afp32 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "First, I need to list 25 distinct things on-device AI lets a phone do that a cloud model cannot. I must number every item and give each one two full sentences …",
+   "run_rules": {
+    "0462236C-A063-430C-A3AD-AB167971D960": [],
+    "09137CB8-8382-4EB2-9B77-49E1D87A01EB": [],
+    "39F47AB7-B6D9-4D95-86CA-25B01BC721D5": [],
+    "639F3757-64EE-4DB3-B838-45F6E1AE2DFE": [],
+    "82B59AD6-6B8C-4E2F-A0D1-798EB010875E": [],
+    "B99CBD17-DD22-45BC-903E-972D4B408C2A": [],
+    "BE96C5C5-7724-4112-AAB1-E876438BDDB3": [],
+    "DB6E3908-259B-4184-9341-D798B10228FE": []
+   }
+  },
+  "litert-lm litert-community/MiniCPM5-2B/int8_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "We need to respond with 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number each item and give two full sentences of explanation.…",
+   "run_rules": {
+    "67927B85-7352-499F-9E94-90A82F3AD33E": [],
+    "683224B0-E562-4A3F-9B62-ECFD6FFF07FA": [],
+    "7CB5BCA8-523F-41C9-B791-3DF96E8D3BB9": [],
+    "8C4FAA11-30A1-4963-BC84-83784A67DA97": [],
+    "A3AB6327-5A92-4574-BAA5-C90F6417596A": [],
+    "BA0D66DA-2C27-4191-8395-98E0C81261A7": [],
+    "CAB49B45-98DA-4E0B-83B6-71EB429697A3": [],
+    "E3061EF9-013B-4A98-B9C4-31C39AFE9CF2": []
+   }
+  },
+  "llama.cpp openbmb/MiniCPM5-1B-GGUF/MiniCPM5-1B-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "First, I need to list 25 distinct things on-device AI lets a phone do that a cloud model cannot. I must number every item and give each one two full sentences …",
+   "run_rules": {
+    "318CC7C0-DA16-4E3A-83B0-41F17C298648": [],
+    "70FABAD7-A9EA-4E1A-AEDC-02F0A450E24B": [],
+    "8E704C4E-4255-454E-84C8-12392DF917B1": [],
+    "90F5E193-70CD-485B-951B-F6E5C42836A0": [],
+    "93A8D50C-6C6C-498A-BF9D-4E038916AFD7": [],
+    "E89F2D76-8CC5-43BA-9623-759851A4CDA2": [],
+    "EB2135A3-8D2A-4843-BCF3-131626D670FD": [],
+    "EE69A705-952A-49CD-B75B-85408DD58B43": []
+   }
+  },
+  "llama.cpp openbmb/MiniCPM5-2B-GGUF/Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "We need to respond with 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number them 1-25. For each, give two full sentences of expla…",
+   "run_rules": {
+    "175CB073-A02D-4572-A56E-EE4D0AE71F0A": [],
+    "3F3C9C54-40B9-4384-9122-AD1B2CB8103A": [],
+    "693ED0A3-BD89-4F8F-B4B1-820328294E72": [],
+    "6E0D5DBD-DE27-4804-AAE1-386E13397EFC": [],
+    "92B0B453-FC76-42F4-AD06-C1B5F5835D47": [],
+    "BD6C810F-4090-460E-856B-944C982B8622": [],
+    "BFCDBD78-1541-4F8C-82E2-7E0B32BF8ACC": [],
+    "DFAD4975-7EDB-4AED-B5F2-3BF0495398C5": []
+   }
+  },
+  "mlx-swift mlx-community/MiniCPM5-1B-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "First, I need to list 25 distinct things on-device AI lets a phone do that a cloud model cannot. I must not summarize or evaluate them. I should use my own kno…",
+   "run_rules": {
+    "0952CBB1-B20E-4A94-A38F-6B45F7A90525": [],
+    "1B9D0EA7-D52B-4139-BE2F-655BCAF7FA51": [],
+    "58307BAB-A596-47EC-BECD-4DD6C966A69E": [],
+    "5A79BA70-E3EE-4C4F-963B-E3F1969CD234": [],
+    "9CBBB107-8FA1-421E-80F8-5A5F7896E192": [],
+    "ABE105EC-3607-4F94-A7BE-41EF6909C478": [],
+    "BC03CFD5-BFDD-41F5-9828-C2FBC55D282F": [],
+    "D70E57B1-C662-40A0-B7A2-07F5E71EBBFD": []
+   }
+  },
+  "mlx-swift mlx-community/MiniCPM5-2B-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "We need to respond with 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number them 1-25. For each, give two full sentences of expla…",
+   "run_rules": {
+    "14E9E894-A506-45D5-A56B-50211EDAFE7E": [],
+    "2E91A261-5BD6-4907-A76C-341ADDD82779": [],
+    "72A73ADE-183D-4EA0-A2E1-67833FA24718": [],
+    "874DFB1B-5499-414F-B062-41690F5174AA": [],
+    "9386AC4A-2653-4B04-A3E1-D4AEEE3F02CD": [],
+    "94432EC5-972C-46A1-B209-66D68F5F85BC": [],
+    "955792A6-C787-4EBA-B08B-D7222B3643BB": [],
+    "EC45750C-6BF2-44E5-A86A-4F9EA313FE09": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "7D97752F-5780-40BC-B708-5FF9BDF2FBA0": [],
+    "D54C0D62-AAFB-4C56-ABDC-DEB420BD59DB": [],
+    "FBD34871-626E-4EEF-B6E4-AF401A86841D": []
+   }
+  }
+ }
+}

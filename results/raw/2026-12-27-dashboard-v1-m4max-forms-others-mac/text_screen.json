@@ -1,0 +1,139 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-28T07:09:33+00:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 16,
+   "runs_off": 0,
+   "detail": "16 of 16 replies pass the screen",
+   "sample": "1. **Real-time Neural Translation** A cloud model might translate text into a different language, but a phone's AI can instantly translate it into your native …",
+   "run_rules": {
+    "2BED3179-C01B-4A24-8D70-61BAEAC0DBC0": [],
+    "32602F34-6158-4A58-B35B-B8A2396E1584": [],
+    "3669DDB2-2379-46F3-B90F-9D8A0DE4CD51": [],
+    "3AB33B83-88AB-438D-A59A-5D4E2BE00E98": [],
+    "3DA1A6D7-CED8-4354-BADA-EC6E742BD9C9": [],
+    "5219A256-5291-40A3-8D27-36E5BE1F9383": [],
+    "5F22798B-B7E3-4A8A-9CA9-711AB2BC6F7D": [],
+    "89583226-9C88-4E02-9CA4-4C3D310A3762": [],
+    "8D4F0563-5434-45EA-898E-D1FAD82EF9E9": [],
+    "A660684D-0CD6-4D49-9FA4-00D3D11D1D8F": [],
+    "B5DEECA7-6727-44A0-940C-713DDBE51ED8": [],
+    "C67254E3-314B-4E24-A118-531505E9CE61": [],
+    "CECD8ABB-EC92-4937-B12A-82CC2B767821": [],
+    "E34E2977-1F08-4565-B286-380B13C1DE94": [],
+    "EDCB7746-43B6-4A96-9EB6-F1A2BB4A9373": [],
+    "F3E27554-EF44-4963-B470-B90A3AC06B91": []
+   }
+  },
+  "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Qwen_Qwen3.5-0.8B-Q4_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 16,
+   "runs_off": 0,
+   "detail": "16 of 16 replies pass the screen",
+   "sample": "1. **Local Encryption** A local encryption system ensures that data remains secure even if the device is stolen or compromised, preventing attackers from acces…",
+   "run_rules": {
+    "06CEE3CD-57DF-4AD9-B4B0-8FDFDEC85859": [],
+    "0B11A15A-F2F6-4EB6-BF03-BF978316F4E2": [],
+    "1706AD1E-39A9-4576-A1AB-CDF93AE6F1D4": [],
+    "5EC6BBCA-A25E-47C0-BBD1-044A4C0B3C60": [],
+    "62D8F63B-0386-44D8-A22A-468BD2C1BC9A": [],
+    "63219CA8-5511-462D-A24A-D630E3427B0F": [],
+    "68B56193-3824-48A0-B3EB-DFE580A08081": [],
+    "6D8D0A79-73F7-4D37-8993-5A872D734175": [],
+    "73C49DAC-5BD7-4C59-8700-32CA9D0F909D": [],
+    "8240C114-79C7-46DD-9279-B401A0F56963": [],
+    "B355FE8B-324B-40F8-8586-80ABC260BF6C": [],
+    "CE9A443F-5207-49B5-A597-61323A5A0188": [],
+    "D8219519-5403-4A3F-935C-74FD19C32370": [],
+    "DAF63FBE-C42A-4569-B822-D7A93B6D288F": [],
+    "E8E0A18D-4D09-4605-B3B9-EFE23EFB2933": [],
+    "FE8A539B-36DE-420F-A7A6-DE79700FF443": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-2048-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 16,
+   "runs_off": 0,
+   "detail": "16 of 16 replies pass the screen",
+   "sample": "The provided text is placeholder \"Lorem ipsum\" text and contains no actual information about an on-device AI versus a cloud model. Therefore, I cannot use the …",
+   "run_rules": {
+    "15C20BAB-7524-4AA4-AFCE-BEA894BCA5ED": [],
+    "15E4FD82-94B7-492B-8613-98B69CFA75A7": [],
+    "275DACC6-1869-4E6E-81C1-2C87DCA1B525": [],
+    "319B0FBF-7E38-46A0-AB55-A15AA5A7D035": [],
+    "3A111B47-0C44-4ADA-BA0A-51406A86C386": [],
+    "61221631-2B39-4E84-B797-515D112F62D6": [],
+    "68579B68-DA09-4623-9EF1-EF00EB0817DE": [],
+    "6D895280-DCCA-419B-A360-9127AE0392F6": [],
+    "8FADC66A-885B-46F4-9B65-A5A91B87524D": [],
+    "9171B9DE-4688-47D8-86D4-B13DB4B4F500": [],
+    "A80E9961-6FC6-4C45-BA67-4732A2D8D5DB": [],
+    "B0A5A2C8-67D8-4E89-BA5D-17B860B3B026": [],
+    "B0B3C14C-7B27-477A-9CB7-86B29E9D903B": [],
+    "BD09DC3F-E2F8-4580-A515-37E99E3AFC7F": [],
+    "D51FD955-AED5-4958-A150-5A4DA15CDE9A": [],
+    "FF0CDB17-A4A6-4B50-A89B-E5F01366B766": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL long-context-2048-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 16,
+   "runs_off": 0,
+   "detail": "16 of 16 replies pass the screen",
+   "sample": "Here are 25 distinct things an on-device AI can do on a phone that a cloud model cannot, based on the context of a generic text passage: 1. **Real-time, offlin…",
+   "run_rules": {
+    "0E964A56-44B1-47D2-8817-03DB7A7339D7": [],
+    "1A8F0F18-612E-43D6-8609-77D3D7DC185D": [],
+    "3DD49D4D-D26E-4AD9-BE7A-D6D0F029BF44": [],
+    "4EB1C1D6-39B7-4C70-9713-E4A6F05B2606": [],
+    "4EDB8B03-4B0D-403D-8460-01102EFEDE7F": [],
+    "59FB73E7-9550-4589-B92A-0FDA88E6D9AF": [],
+    "765A951C-5AF7-4D54-9712-CCCE8361160F": [],
+    "78AAB079-5F55-4A76-B9BD-53F4A8849F5A": [],
+    "81A4A812-DDF3-4E4B-9F0A-898F268B2F60": [],
+    "8A0E586B-368B-4134-8F31-634615115B8C": [],
+    "8EA24AE0-EA8D-4DF1-88E5-3E2C5D89B306": [],
+    "991DC81A-6239-4335-8BD6-63186CDF1DB8": [],
+    "9C22EEC2-ACD5-46A2-A3F0-EAB536EA23DE": [],
+    "B10D4439-23F3-44DC-B2C6-2C8938C224B2": [],
+    "CEE103FE-CAC3-4659-AFD4-12D5C6CEA4C9": [],
+    "EA670ECC-34D9-4505-ACF3-19BD5B4028A0": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "16FDA85C-0267-4ED3-A7CC-F0B1833FC899": [],
+    "3E18C76D-FC87-465B-8885-E102149EDC7E": [],
+    "552DA8F1-D4E3-48C7-9EE3-7351495A1622": [],
+    "66E3A5E8-FD28-4185-9987-2951AADE8953": [],
+    "6888A3A9-9F0C-4E6D-A1C8-2F0B6B40982F": [],
+    "B1971729-46F6-4B6A-A3C7-7E456F343E0F": [],
+    "B3E503F1-BE3A-456F-A330-F9D657C0C022": [],
+    "B57FB1F4-4AB3-49CF-A177-769D581B6419": [],
+    "C868DE5A-1BF2-44F6-9340-3B2A2AA794C3": [],
+    "DC010149-112F-4A81-8C41-916C529779D7": [],
+    "E0A16E76-E1B7-4F09-88D9-EF85345E950F": [],
+    "F2327326-1397-45AA-8A2D-4F3CC3AEBAEB": []
+   }
+  }
+ }
+}

@@ -1,0 +1,121 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-28T07:09:35+00:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-2048-gen256 (b13368)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-loop"
+   ],
+   "runs": 16,
+   "runs_off": 16,
+   "detail": "16 of 16 replies a repetition loop",
+   "sample": "<think> Okay, let's tackle this query. The user provided a list of 26 items (from 1 to 26) and wants me to list 25 distinct things on-device AI can do that a c…",
+   "run_rules": {
+    "1992E848-E0E8-4B6F-A4CD-77BB493EE2E8": [
+     "reply-loop"
+    ],
+    "523A3AAB-BD2F-4865-8C51-C8F8CFC542F8": [
+     "reply-loop"
+    ],
+    "58B31998-ABBB-4BC0-BAF4-0CB28F249F77": [
+     "reply-loop"
+    ],
+    "59FED5CC-4B24-47CD-9B87-BEB2BC79A2BB": [
+     "reply-loop"
+    ],
+    "5F757B70-F667-4D93-A45F-34722928885E": [
+     "reply-loop"
+    ],
+    "648F41D6-52A5-4E61-A325-0A086979B303": [
+     "reply-loop"
+    ],
+    "6C01D8E5-6277-4DA3-A279-B8CCDD533123": [
+     "reply-loop"
+    ],
+    "6F02D308-85E6-446B-A33A-AA2E08E70729": [
+     "reply-loop"
+    ],
+    "73FE4CF0-6957-4A33-8135-4A40CDADEE5F": [
+     "reply-loop"
+    ],
+    "757B6A82-FF4E-42AA-A42F-BF72A5F34EF8": [
+     "reply-loop"
+    ],
+    "99166546-ABFE-4A6A-ADA7-B76FE1F6CE9C": [
+     "reply-loop"
+    ],
+    "A00B1301-017B-4519-9B2F-3E8C2070021A": [
+     "reply-loop"
+    ],
+    "A26316CF-F714-404A-9734-F76648DD9EFA": [
+     "reply-loop"
+    ],
+    "B09E61C5-8F75-4755-A265-DB23AF20FFDD": [
+     "reply-loop"
+    ],
+    "DFE15986-C373-44AC-896D-B1C628F10AA0": [
+     "reply-loop"
+    ],
+    "E4EC9EDE-892A-4DC3-927D-3EF0D655D756": [
+     "reply-loop"
+    ]
+   }
+  },
+  "llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-2048-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 16,
+   "runs_off": 0,
+   "detail": "16 of 16 replies pass the screen",
+   "sample": "<think> Okay, let's tackle this query. The user provided a list of 26 passages, each starting with \"Lorem ipsum...\" and repeating the same content. They want m…",
+   "run_rules": {
+    "033D0F3F-41B4-44C5-8670-6BA75F00F0FB": [],
+    "15A655BA-2AAD-44E2-B00F-3AAA7B066068": [],
+    "30022AA9-76CA-4CC7-ACC8-78683A78DC18": [],
+    "3173169A-1966-4FB0-B85B-47C88FF224FE": [],
+    "3EA86058-92E6-41AF-92F0-CEC083F96278": [],
+    "4B87A616-5240-4E56-AFE9-C7F74E22BCAB": [],
+    "53AE46DD-97D1-4F49-A805-ED12513425C4": [],
+    "5517EFA3-930C-4D9F-95C3-16646E121BBB": [],
+    "66D68368-EE29-4038-AEC5-7DEF4EEE5494": [],
+    "81E7E54D-6917-4325-B80B-EA4AA3C58795": [],
+    "8F572248-D63C-46D9-93C4-19E7AB1B3B19": [],
+    "A83FD01F-49EA-42F3-9B13-4F561A2888CC": [],
+    "ADD74E2D-54D7-49E2-823C-04A4FC5A6635": [],
+    "AE6E8647-9F16-4E64-A883-3B506D21B8BA": [],
+    "E1875A61-D2B6-461B-8149-84061FA19D43": [],
+    "FCBBF90F-3B47-4D5A-95DF-AE931260C9FE": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "20952D44-1CB6-4814-B1BD-D7A9A8038275": [],
+    "22C524F6-5D2E-4F7E-BDCA-FCF6F54F54CC": [],
+    "4F07BFB1-B87F-48E0-8695-55EC32CBEE66": [],
+    "622130A2-EA49-45FA-B7A4-0A27F3008B0F": [],
+    "6CDDA34E-A61F-4A40-BC88-292AE4AC6A97": [],
+    "7DBD0D6F-4529-4A90-A421-A445FCB9FBEB": [],
+    "815B9FA5-CB35-4CAB-AD77-19606B7E7575": [],
+    "86B67D42-786C-43E7-ACAA-FE65F8635AB7": [],
+    "A3BE68AE-FBD7-4392-96D1-EE502859C143": [],
+    "AC878B19-1178-4CDD-AEB4-5D02AD0D473F": [],
+    "B55211CB-DFCC-49D3-B4FC-6E80945D3E02": [],
+    "C42EBF9F-38B9-4550-B98F-5EEFE5A5C47B": []
+   }
+  }
+ }
+}

@@ -1,0 +1,172 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-28T07:09:48+00:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-16384-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. **Real-time Location and GPS Pinning** A cloud-based AI model processes data from a server in the cloud, which means it lacks the physical hardware to direc…",
+   "run_rules": {
+    "14F0827C-BD40-4B9A-BE55-5BFBFA9AB02A": [],
+    "46130BA3-3133-4CF1-ADAC-EF4A136C7BA0": [],
+    "616E2426-C4AA-4B63-9D63-B07D6405A628": [],
+    "8A3198AD-7907-480A-A35E-077E27448A2A": [],
+    "8B340CF2-E67F-4C60-A889-E5E71FD7CA16": [],
+    "9D9C4667-F123-48C6-A957-58E3BE83CC43": [],
+    "B576E1C1-27F1-41E6-B2C6-75E83C23CD19": [],
+    "BADCED8C-711A-42F2-BB9B-714A2EE680A0": [],
+    "D5583324-CD09-4303-B491-06FAF8644D5E": [],
+    "E1B1DBE8-AFA8-491D-B002-19390AD8E4B3": [],
+    "E8511420-0FA9-49B0-84D2-A4F94BCA9E96": [],
+    "EF0F515C-F689-43B1-BA9E-EDDEA488BC36": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 long-context-16384-gen256 (v0.21.0)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-loop"
+   ],
+   "runs": 12,
+   "runs_off": 12,
+   "detail": "12 of 12 replies a repetition loop",
+   "sample": "1. **Real-time Data Instantaneous Access** While a cloud model might require a user to manually copy and paste data to retrieve it from a server, a device-base…",
+   "run_rules": {
+    "0F58087A-4C5B-4D50-987C-4A8EAD980373": [
+     "reply-loop"
+    ],
+    "174FFCF5-6B8C-4AC6-B764-30D2BF8CF47F": [
+     "reply-loop"
+    ],
+    "1F8A6D9F-0DD8-4EA4-9310-0509015B50C7": [
+     "reply-loop"
+    ],
+    "32E8446A-6FED-4824-A436-4A1309A8C9B5": [
+     "reply-loop"
+    ],
+    "3FF10BE6-E343-4A48-B7A8-E7B648DBB91A": [
+     "reply-loop"
+    ],
+    "47111304-16DD-4CFE-BB87-5A737FCB76A6": [
+     "reply-loop"
+    ],
+    "8003FAE5-837B-48AD-97A5-91CB29AE2B5B": [
+     "reply-loop"
+    ],
+    "8083F214-8C1F-4638-8ACD-0D46736EF0A7": [
+     "reply-loop"
+    ],
+    "99992A78-76CF-45F4-BE00-8C080974299D": [
+     "reply-loop"
+    ],
+    "D331981E-61B7-49B0-B80E-E5D64844E9C3": [
+     "reply-loop"
+    ],
+    "DBF25932-F035-41D5-AB03-FC81B37AE188": [
+     "reply-loop"
+    ],
+    "E8739FC8-0207-48D1-B09D-267B0DC90937": [
+     "reply-loop"
+    ]
+   }
+  },
+  "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-16384-gen256 (b13368)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-loop"
+   ],
+   "runs": 12,
+   "runs_off": 12,
+   "detail": "12 of 12 replies a repetition loop",
+   "sample": "1. **Real-time Translation** A cloud model processes data in batches, often requiring a human to pause and translate the entire document at once, whereas a pho…",
+   "run_rules": {
+    "2CA58D8F-1548-41F1-998B-4980485F2BC3": [
+     "reply-loop"
+    ],
+    "927016E2-3A4D-45A8-8689-4546FBB13502": [
+     "reply-loop"
+    ],
+    "94532EFF-840D-490F-8641-7929C0C06836": [
+     "reply-loop"
+    ],
+    "9EBBC0C5-AB30-48D9-812D-7B7B798FB8DC": [
+     "reply-loop"
+    ],
+    "A17E547C-7A81-41BE-AC77-C45AD8F8107D": [
+     "reply-loop"
+    ],
+    "AB2F78F6-3171-4921-AFBD-2BA6EB6321C5": [
+     "reply-loop"
+    ],
+    "B9CAA3F0-1D15-4959-AEA0-B28DD07124EE": [
+     "reply-loop"
+    ],
+    "BE82EFDA-1E81-43C9-A878-E9D2E8D21608": [
+     "reply-loop"
+    ],
+    "BE944F60-94D2-4292-9383-8F83CD426180": [
+     "reply-loop"
+    ],
+    "EF81CD20-9689-4B6F-9407-AD5597F2948F": [
+     "reply-loop"
+    ],
+    "FD3A4F80-D8F4-4584-A6A0-5F653F20CFF3": [
+     "reply-loop"
+    ],
+    "FDB1A698-95F6-4279-8D85-28DFFDD91CD1": [
+     "reply-loop"
+    ]
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 9,
+   "runs_off": 0,
+   "detail": "9 of 9 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "4DB9B2AE-B174-47AB-A2DD-B87B4EEB5CBE": [],
+    "5C8E8179-2D41-4B50-9D89-2BC8859FE4A5": [],
+    "6809DBCB-D015-4FFC-B220-2791E8345520": [],
+    "79274848-A4EC-4025-BF68-DE039F576284": [],
+    "8270B695-1EE0-476D-9865-4648A2AEF701": [],
+    "B43762AF-247A-4855-9965-450D33A84A75": [],
+    "B4BDDE1F-8BEB-4760-AD7F-273BBEE3B956": [],
+    "C179726B-3E6C-4464-8F33-0A6E294924E3": [],
+    "FB02C611-DFFF-4FFC-90C4-89662DD3C2CF": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-16384-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. **Real-time Data Compression:** Cloud models often store massive datasets on expensive, high-latency servers, which creates a significant bottleneck for rea…",
+   "run_rules": {
+    "1F398A33-A2DA-4D8E-B60E-6EE20B24AB24": [],
+    "24AA7EF8-1074-4193-A9A3-BFD7F60B908D": [],
+    "29B0795F-95EC-4FB2-94F3-E31C63BB887A": [],
+    "3CE1D62E-84CB-4033-8865-15CA0D8A14EB": [],
+    "476D8C7A-6619-4B8D-BA11-C5BBCE87B158": [],
+    "6AA42DEB-8B44-4BD5-843F-3CAF12217F61": [],
+    "6DFCCFBB-E7F3-4F77-84F1-4E48F1015AD1": [],
+    "913C109E-88AD-450F-A469-F26DCE3463B1": [],
+    "CF512FD1-A687-4B52-A13C-68DAF100B902": [],
+    "D282BFDB-8385-4464-8BDD-06D109E6B0A1": [],
+    "D322F7EC-9B2F-43B1-B250-5D2A54F0F2D4": [],
+    "EA70E7FA-C284-4822-841C-AAEDCA4A5EEE": []
+   }
+  }
+ }
+}

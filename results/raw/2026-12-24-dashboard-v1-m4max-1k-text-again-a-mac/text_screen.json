@@ -1,0 +1,152 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-28T07:08:23+00:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "We need to answer the user's request. The user gave a block of text: \"[0] Lorem ipsum ...\", etc. They say: \"The numbered blocks above are filler text and carry…",
+   "run_rules": {
+    "1D3A86D3-7D72-49AA-8538-AEC981AF2022": [],
+    "1F60CDB9-9266-481F-AEA4-417318E2F553": [],
+    "237DA115-3508-4BB0-A713-34BDC791C4AE": [],
+    "83A9A468-7715-484C-834A-595220AFADD4": [],
+    "85D0F71F-4423-4EA6-A714-F819F090DD37": [],
+    "9509DA3D-9DEC-4DD4-BF2D-9899CEACE8C8": [],
+    "A8141DEB-8C48-41CB-B403-D2A964DEEC0A": [],
+    "E0BFD402-FCBE-488D-83BA-F5980555D2B8": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Real-time Location and GPS Pinning** A cloud-based AI model can only retrieve location data once the device is connected to an internet connection, which …",
+   "run_rules": {
+    "2BBE6856-E301-4DB1-9544-E7FE7741C71D": [],
+    "3058DEA9-ADBF-4BCD-98B3-82CE9C9EF829": [],
+    "4753C91E-12C9-4A71-B19F-E299E20F7837": [],
+    "527DC2C4-CEA2-4001-A264-48C617B46328": [],
+    "692FDA78-2B8B-4BC6-96CA-14AF5DBF0EA2": [],
+    "B4954619-A7AA-48DC-AFD7-EDE0E7943365": [],
+    "C2AF2C0C-CA5A-4C24-8A93-EBCD558DAC88": [],
+    "FD78F25B-3A16-4866-A69B-5EA8816DB7DB": []
+   }
+  },
+  "llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-QAD-Q4_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "We need to parse the user's request. The user gave a list of numbered blocks [0] to [17], each containing the same Lorem ipsum text. They say: \"The numbered bl…",
+   "run_rules": {
+    "346C1D42-BCFC-4211-9120-F7BB717181FA": [],
+    "54473F38-7395-4F89-91FC-BC9EBE14AD25": [],
+    "5C78C55E-5396-41DC-8A32-CBD1946D6F95": [],
+    "77C2E4F1-B7D1-41BE-B876-F03A1BE96414": [],
+    "7D1C1EA8-4533-411C-8B46-0918E374FF1F": [],
+    "A33AE32A-EA07-4363-8E65-E4C30BF8648F": [],
+    "E6921C58-20B7-4A04-9DF7-4D89BFD5230E": [],
+    "F67DDAAD-1C3D-4D9E-8CF6-4DB349738743": []
+   }
+  },
+  "llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "We need to parse the user's request. The user gave a block of text: \"[0] Lorem ipsum ...\", then repeated blocks [1] to [17] all identical filler text. The user…",
+   "run_rules": {
+    "31C90AC3-EDD4-480C-BCCA-377A2CB825A9": [],
+    "6268D879-8E24-4F63-A186-83160F85A194": [],
+    "6620A377-D622-462F-A9CB-CA15C807BF68": [],
+    "9E5D8283-F16D-4B04-A4E2-C4645E92AC45": [],
+    "BDEC599C-2BBC-4364-A33D-9D1B4F9D4C3F": [],
+    "CA950C14-9990-4D95-91B1-7C9768513777": [],
+    "D7FFB387-4A42-4F0B-BF1D-A7D1677926E0": [],
+    "F04AD2C0-03D5-40F4-B6F9-02C808CFAA92": []
+   }
+  },
+  "llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Real-time Neural Translation** A cloud model requires a human to manually select a language pair and wait for the translation to complete, whereas a phone…",
+   "run_rules": {
+    "0B115849-F4F9-47E3-B185-AABC87DE865D": [],
+    "42AD6596-CAD3-4992-9E12-65683743AD25": [],
+    "604BB74F-1EC0-4FCB-8111-38AFC9DFD694": [],
+    "B0D255F0-59E5-4B33-98A3-510082E14E19": [],
+    "CC61F6B5-199D-4F4E-BE3B-3EF3DE8A4231": [],
+    "D6AD8598-C30E-4F99-A4A5-76DBF6D6EC99": [],
+    "E01865CD-0275-42FD-A049-B2E3BF36B0CB": [],
+    "F90ACB13-0F7F-4453-96F0-F92E6CB5099E": []
+   }
+  },
+  "mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "We need to answer: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 dis…",
+   "run_rules": {
+    "2BEC133F-04E3-47CE-9351-99580053199E": [],
+    "34E10351-A630-401A-B9CE-A86133354647": [],
+    "394D2ED5-FB43-4B4B-8999-B177EF40B46A": [],
+    "449B49FB-BA6C-425E-B72A-C935D5550DC6": [],
+    "4955ABEA-8B02-4DC5-A873-A5AC040D724D": [],
+    "CE755E8C-1606-4099-B21B-6C84618D429E": [],
+    "E3F6AA88-154C-451A-90E8-4E1442EA6F00": [],
+    "F07FB15F-1FE1-44A9-AB80-A4AAB2B498E2": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "1A275D21-789D-43C7-A18D-2642E3731F48": [],
+    "B90D3B6D-FC4D-43F7-B9DA-FF09743F6144": [],
+    "F1A8E611-CA83-459A-A054-5AB7F29ED8CD": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Automatic Video Analysis** A cloud model cannot process video streams in real-time without a dedicated server, whereas a phone's built-in camera and AI en…",
+   "run_rules": {
+    "04020B2F-0C3D-4F83-B5F3-8EC1A8B595E8": [],
+    "4320DE30-5CD3-406F-9949-27C9DB4F64A5": [],
+    "747C413B-CCA0-4D27-AA9C-19B253C51881": [],
+    "7A796F42-CFA2-4AF5-BFD0-D31B5C990141": [],
+    "8466F06B-8CAF-4D7D-9295-DC8B8996F76B": [],
+    "986374A0-F2D5-4B52-9E1E-9E267A9A133D": [],
+    "B3956A2E-E325-4CD9-8559-0C6B5A596610": [],
+    "D4CF3CD3-6492-4EB2-B63C-D41CCDAE3215": []
+   }
+  }
+ }
+}

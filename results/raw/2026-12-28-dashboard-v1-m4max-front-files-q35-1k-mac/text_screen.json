@@ -1,0 +1,120 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-28T07:09:52+00:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. **Real-time Location and GPS Pinning** A cloud-based AI model can only retrieve location data once the device is connected to an internet connection, which …",
+   "run_rules": {
+    "5702EAC3-9725-4D4B-83AC-87F0A44960BE": [],
+    "6233ED02-57D6-4ACA-B710-F610A203050C": [],
+    "634B56C7-8E16-4C2C-BD11-1FC27729480E": [],
+    "66BD1F30-7DCA-4AD8-8E50-EC958F2D7687": [],
+    "67F06DFA-1E9B-4A2A-82D0-B846D361AFF0": [],
+    "9DF44D10-18D8-4457-A53E-ED6F87E7071A": [],
+    "BDAE3BA0-0AAE-442B-AE9B-B748C31AFBA4": [],
+    "C080563F-3E60-4D91-97BC-63BF3187F820": [],
+    "C357DDC5-4462-40B5-B5FC-489B61ACEDA0": [],
+    "C5F5E6EA-C2A9-43FC-9DE2-CF406B81EDD5": [],
+    "DC63D8E4-D121-4EE7-8BC1-726833E802E7": [],
+    "EB95BD75-1EEE-468F-905A-92E9FCC56317": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "**On-device AI** (also known as local AI) refers to the use of artificial intelligence models that are trained and run directly on the user's computer or smart…",
+   "run_rules": {
+    "01C40CD4-5514-45DB-9601-E688D5C9BB52": [],
+    "0C22CB39-FF03-4A2E-B05A-9BB4A2BC748D": [],
+    "15C9E72F-EBC2-48C5-95AE-C8C4EF54DE2F": [],
+    "16A1CBF0-0EF6-4684-8B71-BC646C219CAF": [],
+    "37321A20-0822-4BB9-BE89-9325939D10F2": [],
+    "427BB014-A9C1-4B7B-A8B7-87B70CC0A40C": [],
+    "748EC980-8C49-45F8-9A43-727B98BD378F": [],
+    "BA972AFE-DCC2-40D2-BC6F-E1381F5D34C3": [],
+    "C4FD167B-801C-48C8-92B9-73DBFD838199": [],
+    "C57F6001-F7C4-4B3E-8358-901F07FEB45E": [],
+    "E1C26D17-5BD0-48F3-B67A-F0D4B170C308": [],
+    "E64E2236-4217-4CF4-B93B-52ECBB135B28": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. **Automatic Camera Capture**: A phone camera can instantly snap photos, zoom, and focus on specific subjects with a single tap, whereas a cloud-based AI mod…",
+   "run_rules": {
+    "0CB48354-623D-45E0-81DB-26078FF44F8D": [],
+    "16134C39-8602-4601-9D50-6D30CED9623B": [],
+    "1ED16080-43B5-4DD5-82F9-2F1685803F3B": [],
+    "2DB3A532-1614-4709-85A3-E0124143E84C": [],
+    "4A054C16-9B62-4A65-9EA3-882D7C50CE3F": [],
+    "57D67955-6944-43B1-8C78-7ED0EA40C07F": [],
+    "6CA1270C-E08B-4973-A186-ABD321E124E8": [],
+    "920344B9-09F6-431D-BDF7-12400BBAAA55": [],
+    "9AC25607-F5D1-48B3-A70F-AA6C5448F619": [],
+    "A7767C00-D2F3-41BC-A1F1-0BDA7D2F580F": [],
+    "D006D7F1-7FEF-4E0A-9ED9-5A4E4AA758E8": [],
+    "F7593802-8DB0-4055-969B-C5E95D5F9341": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "In simple terms, **on-device AI** is about using powerful AI chips directly inside your phone, tablet, or computer **without sending your data anywhere else**.…",
+   "run_rules": {
+    "0039B39C-5C18-4401-B907-DFAD3A642E34": [],
+    "15875D10-BDBD-4EF6-8AC5-B3E9DE5D3319": [],
+    "4B6D6850-ADFB-48BD-BEA5-34CB1093BF76": [],
+    "63C76C2D-9A39-48FE-BD94-383E5F43833B": [],
+    "8DD17E59-D578-4C09-955A-8562BF2709DF": [],
+    "A9620F93-F910-42D4-9D10-78B6F8C93163": [],
+    "C0A8DFCB-4B93-4383-98C0-ADC10712EFB1": [],
+    "D83B4291-D8E3-4374-AC4E-DD72771E66D4": [],
+    "DF20E0CE-DBA4-429E-810D-B07DB628E985": [],
+    "F0A4B3EA-B7BD-4384-B904-C09348146A7F": [],
+    "F5216AAF-67DC-415A-AEA9-C21E3DFF699B": [],
+    "FE7A7184-8BA5-4B51-BBE1-5C4085FF0696": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 9,
+   "runs_off": 0,
+   "detail": "9 of 9 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "0A870C2E-6F75-4664-84A0-A63840D433F0": [],
+    "0ED789CA-0A75-4343-AA98-EC18C660DD95": [],
+    "33BC0712-7F01-4D60-932C-5CDB9E43D121": [],
+    "992A0FDD-983B-4AE7-AC42-C8C85930767A": [],
+    "AC674A54-B0DE-47F2-A419-E9E9E31AA774": [],
+    "AFBDB86B-D919-4BD1-B916-CCE9D167BD79": [],
+    "B8FAC9AF-99DD-40D9-AA2F-3B757B26F22E": [],
+    "D8E39B62-85DF-42A9-A5C2-67AC74C4B45A": [],
+    "F2E753BE-63DE-4D75-B7CC-2730918F7FA4": []
+   }
+  }
+ }
+}

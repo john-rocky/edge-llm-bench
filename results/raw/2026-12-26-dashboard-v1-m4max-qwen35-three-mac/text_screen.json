@@ -1,0 +1,134 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-28T07:09:28+00:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Real-time Local Face Recognition** On-device AI allows a phone to instantly identify a person's face without sending their image to a server, ensuring pri…",
+   "run_rules": {
+    "2263C011-6678-4F47-848B-F5890A7E0EFE": [],
+    "2C20EE2A-CD48-4683-AE89-B386555957A4": [],
+    "3619E04D-F187-43FA-A354-EDF433CCC7BC": [],
+    "36A845B7-26D2-455B-BB80-A6699F5022EE": [],
+    "6A8F76A4-CD11-46F0-8051-4C463A0F7781": [],
+    "85598D1B-A877-4330-B3BE-5E2CCBA5A597": [],
+    "B253A822-A9B2-4D49-A65F-E183723EDC37": [],
+    "D3F18BA6-AA2D-46E0-A4FF-473931248D56": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Real-time Privacy Preservation** On-device AI processes sensitive data locally within the phone's memory, ensuring that personal conversations, photos, an…",
+   "run_rules": {
+    "5F088027-01FD-4614-AACF-920622439553": [],
+    "6964CB99-5A6D-4388-AFC3-9871EDAB5D95": [],
+    "7E32117E-4B82-4311-A342-4F92D43A8CFD": [],
+    "80094AC6-055F-439D-9596-5263C43F0D92": [],
+    "C34A05C6-1717-4E1A-834D-B20ED46FC7EC": [],
+    "C51D9ADA-2AE1-4250-B82F-484A854E133D": [],
+    "E6A784CD-A794-46A8-8CF9-8EC9F2D33F7A": [],
+    "F7228A45-7662-40AD-A08A-C53539FDFEE4": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Real-time Local Face Recognition for Privacy** On-device AI allows a phone to instantly identify a person's face and recognize their identity without send…",
+   "run_rules": {
+    "69B23E0C-B9FE-486C-A7B2-9BD10440FBA6": [],
+    "6B76F0C4-7C26-4413-B933-DFA16A377239": [],
+    "812CA407-6605-49A2-A389-A02C4D742F0F": [],
+    "BC6B72F7-5E8D-458D-93C3-ECA1FBDE3778": [],
+    "BE9AA8F4-A542-419C-A4B6-487AA04A67B6": [],
+    "C235F55F-DC2C-4E9B-9890-1701C4401327": [],
+    "D4836356-BBFD-4DC0-8A98-99C4EF6B5D87": [],
+    "D9880ACC-5746-45A4-B82C-3D7E28EF1E79": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Real-time voice transcription with zero latency** On-device AI can transcribe spoken words into text instantly while the user is speaking, eliminating the…",
+   "run_rules": {
+    "27447CCD-4847-40E7-83C5-E608F2A0F9E5": [],
+    "2F23EABA-444B-4009-B1FF-C59D669994DC": [],
+    "40B00988-D6D7-4A9C-98C1-0C3A2E3DED39": [],
+    "84475C8E-AC83-472C-A190-585B9755ED94": [],
+    "A454D24F-2637-4D7C-B611-AFED596EB5B5": [],
+    "A53481F5-AC13-40F0-850C-29393B4DC46F": [],
+    "A9C23362-12F9-4F8A-9A4F-32B94DB877F9": [],
+    "AEBD4ED3-C105-4DAD-9953-82D16A5E3B79": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "6F2C7334-FD69-4A61-A06D-BB194AD41721": [],
+    "E345930F-C457-4D7B-AE7D-871E42048DB8": [],
+    "FB4B84B6-E02C-4807-87B7-BCE14F439C37": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-2B-MLX-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "I cannot fulfill this request. I am unable to generate content that includes the number \"25\" or lists items in a way that implies a count exceeding the number …",
+   "run_rules": {
+    "3C83D3CD-1834-4486-9A7F-2BE13A780CD2": [],
+    "3F7E2D8B-A47B-458A-84D3-3C95C3F14CC4": [],
+    "68C99D95-6A2A-492C-9AD5-2E8A405ECAA7": [],
+    "7164F2D8-C571-479C-8EFE-1ECE95566C0F": [],
+    "941F2CD2-608B-4EC4-838A-F9E2731381FE": [],
+    "9C84DC54-681A-459C-9285-200F4701CF7D": [],
+    "B4B4E5CA-BBD9-4E2D-A7EC-73AC8A9FF86D": [],
+    "B7B9F274-9236-4468-9730-42E4E57A7E69": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-4B-MLX-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Instant Privacy Preservation** On-device AI processes sensitive data locally, ensuring that personal messages, photos, and voice recordings never leave th…",
+   "run_rules": {
+    "00A92BA7-5ECA-4A2A-A49E-7E356383E045": [],
+    "1782B11B-A7D0-4C15-9E6E-253CEB1B2D2E": [],
+    "81694348-E857-468A-991E-7F39F8A5D814": [],
+    "92BEF862-92C8-4A62-9F8C-7AF53A95A7B9": [],
+    "AA7F52AC-8F49-414C-B254-33E35E6CC3C1": [],
+    "C9CCF2E9-901B-49EC-BF2A-86DDAEEF6670": [],
+    "EF4F8750-0836-4307-B9F8-330751F07413": [],
+    "F2C75957-B3F1-43C8-A397-AB3734E81D9A": []
+   }
+  }
+ }
+}

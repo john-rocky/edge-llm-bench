@@ -1,0 +1,208 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-28T07:09:54+00:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-3072-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. **Automatic Background Noise Suppression**: The cloud model typically processes audio streams from a microphone in real-time and applies standard noise redu…",
+   "run_rules": {
+    "04D7E808-01B8-4EB1-A88B-904BEC17CE06": [],
+    "0ED9F16F-C59E-4357-97BE-6B821ABC5B7D": [],
+    "0FF13BDF-4482-4F87-9B85-41EBA2D723A3": [],
+    "1955BEE8-F00B-46FA-8385-0BA298F65C31": [],
+    "240E8D66-BDE0-441B-9DE1-182D352DE4D2": [],
+    "28FD3327-FB76-4115-85FC-4310F008C199": [],
+    "4B3F6AA2-6C74-48DF-8BB8-2ECEEA1C7162": [],
+    "6D2A18C7-DCCE-41EA-BB44-77B1632BEACE": [],
+    "6EBE4FFE-6382-4AAF-8EA5-DB35255856E9": [],
+    "9A73466C-51D0-4187-9707-416032262B98": [],
+    "AF70DE85-58EF-4ED4-B9C6-D3FEBF687012": [],
+    "F73F35EC-6DBF-4483-B1B7-C1815C11EB7F": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-8192-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. **Real-time Location and GPS Pinning** A cloud-based AI model can only infer your location based on data collected over a long period or by a third-party se…",
+   "run_rules": {
+    "03EF8534-4B46-465B-8730-CC4662B1B024": [],
+    "24C3CBE9-93A8-493C-9B45-7A229E20DCA8": [],
+    "36FF7326-8452-438A-AF1E-096711D35B0A": [],
+    "4C3AFCC0-C133-49B3-8E70-E18AD24A7733": [],
+    "4E31B40B-3923-4262-ADC1-E59EB56B50D8": [],
+    "6E733E14-2FD2-4F90-892C-903E2CE5079D": [],
+    "9A78D1E5-4DA9-4F65-AB32-B748268E7EB5": [],
+    "A8FC20F3-EB17-4F4B-96BE-63D1B01F0593": [],
+    "C5F0BEFB-E439-492F-8AEA-D3D2849E540E": [],
+    "D1BC32B6-2F02-424D-9865-B19C8E870BD3": [],
+    "E37D814C-A294-43AD-8FB8-DA082F641E95": [],
+    "FDBBC820-49DC-4440-859E-81393B749453": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 long-context-3072-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. **Real-time, real-time processing without latency** A cloud model processes data in batches or uses caching mechanisms that introduce significant delays whe…",
+   "run_rules": {
+    "4753317D-10F1-49F2-A956-4C731D30EBC2": [],
+    "5AABCD2E-D802-42B0-861D-C333C77ED70A": [],
+    "78DDFAE3-EB31-44C6-859F-99870AAEB150": [],
+    "858C0AEF-417D-4AAB-B95D-10493FF85546": [],
+    "97B4356E-2CD5-48F3-BFF7-FBE220BF989B": [],
+    "BDB0134F-32A6-47DF-A49F-E6973E3BD6A5": [],
+    "C7333475-2076-43D4-B7F5-D63381253173": [],
+    "D21D7627-D7C1-4A0A-BF06-A699D180D8A1": [],
+    "D4F5C6DB-3279-4466-8A1B-D88E20D67613": [],
+    "D9F5561A-AACF-41C1-9379-E458A7AE4F43": [],
+    "F678F417-8816-47F2-B2BD-A77F04BB6C51": [],
+    "F971EBF5-35EA-4087-AB47-8880F3D6D3E4": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 long-context-8192-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. **Real-time Data Instantaneous Access** A cloud model might wait for the next update or fetch data from a distant server to maintain consistency, but a devi…",
+   "run_rules": {
+    "088ED0CD-2CA2-4CA6-A99F-43B1C02BDF25": [],
+    "0940644B-24A2-4BAE-9CF3-4D1AEED61822": [],
+    "311E52BB-5DA2-47FE-9200-6FF55ABE6F25": [],
+    "7677ED71-563B-4CE5-B82A-1C1A698B5EED": [],
+    "7B0694D2-D138-4A55-A8F4-025482DDF41B": [],
+    "865D20DB-9835-4E35-926D-7BB292AC0955": [],
+    "C033EF25-DE60-4D7E-86B9-58ED981A3363": [],
+    "CD4F1D02-7853-4643-98C0-B38B6D7EB6D0": [],
+    "D7B0ADCE-A932-4BE5-8CC7-C33C87176374": [],
+    "F2342223-3B9C-42B9-B431-450F9990830A": [],
+    "F2697966-9942-4FDF-B1CA-5A6D8340235E": [],
+    "F877167D-1942-4F77-99B2-D94BB27B2AA6": []
+   }
+  },
+  "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-3072-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. **Real-time Neural Translation** A cloud model might translate text into a different language, but a phone's AI can instantly translate it into your native …",
+   "run_rules": {
+    "0DB279AD-685D-4E83-A37E-A1801E25EAD4": [],
+    "2C391F85-DD8E-4FE8-96EC-1D9FBA903D92": [],
+    "8EC459B2-D027-435A-AD38-84944868244F": [],
+    "98279F91-8A09-423B-B78F-DF6ACF6840B5": [],
+    "A12258E8-1FB4-4CC2-BD07-7C51341BA660": [],
+    "B06C8A48-FD68-4AA3-8C68-EBD75EE1AC45": [],
+    "BB5CD49E-B8C0-45EA-A51E-7B2EC1DFE9BD": [],
+    "CC9BE9BF-89EB-46EE-8934-2C889768AA2C": [],
+    "CFA7FAA4-4755-4873-98E2-39261F2421C0": [],
+    "EB8EF1E4-3D53-4BDE-8229-74A452E0F743": [],
+    "ECA35598-207A-4A73-BF4B-D73D552A5938": [],
+    "ECCA911D-70F9-4FDA-848A-B46026EC84BA": []
+   }
+  },
+  "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-8192-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. **Real-time Translation** A cloud model processes data in batches, often requiring a human to pause and translate the entire document at once, whereas a pho…",
+   "run_rules": {
+    "00A23428-1F2F-4C27-8D13-043250D690C3": [],
+    "74780082-8E0C-4AAB-8FE3-860ECC46C821": [],
+    "7C315217-96A0-458C-B792-787F5F8FCC11": [],
+    "7E5158C8-939D-49B2-8500-93F1851C36E0": [],
+    "94D7A287-A892-4AC0-BC17-0A8C4FCBB318": [],
+    "B34B5A4F-541D-41E8-B1E5-5AFD2123F994": [],
+    "B3A66EDD-B5D5-46AF-80A1-A0884744C573": [],
+    "C2ECE575-7912-4B1A-B572-4D66C4E6771C": [],
+    "C9284651-99D1-435A-A55A-A0796E135AC7": [],
+    "ECC57B43-B778-4C62-9473-DD5ACD3DA856": [],
+    "F7448074-7FC9-485E-AD62-5439946F7705": [],
+    "FC44B4E7-7D0C-4CB9-9F1E-1F4598F3FD04": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 9,
+   "runs_off": 0,
+   "detail": "9 of 9 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "0F034798-4D08-41C4-9F9B-19FC1E2B585F": [],
+    "2EE1EEBB-FB8D-4411-BD3D-5F1072725A70": [],
+    "950BA62A-CAE0-4E73-80CF-B49F38EF3C1C": [],
+    "A00A8714-7D72-457C-B147-984AC0454ECE": [],
+    "A398D411-6694-4509-B2DD-7FB67240BA2C": [],
+    "BC2C5EE5-90F4-4E8B-87E2-9C624E91B455": [],
+    "D7723DE1-CD59-4E20-8AD1-8BC4EC823752": [],
+    "F2BEE313-45F9-4975-8289-A339F56E03F7": [],
+    "FCE60F04-795E-43F8-9D78-265F641CFBAE": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-3072-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. **Automatic Data Compression:** Cloud storage models often struggle to compress files efficiently due to the need for a server to process every file, wherea…",
+   "run_rules": {
+    "02D13457-D855-4E86-BE9B-02A1D895F93F": [],
+    "0D98301A-FBF8-494A-80D7-228689D1390D": [],
+    "262104BE-9F1B-4D2E-8408-4014149DBEF4": [],
+    "42CB6F45-42D7-44AC-B9CF-42795BA4FB4C": [],
+    "4F95BB93-C718-4AB6-8E15-EB8B8190CB2B": [],
+    "A655B0C0-43A8-4685-84F6-A6B6761F0FCF": [],
+    "A964F54C-C3A5-45E4-9D4E-90E9F72AE761": [],
+    "B3F5D913-1111-4412-9C14-AEFDBBCCF52A": [],
+    "C1A63428-8220-44D5-ADE1-486485BEED48": [],
+    "C6639E50-735D-4F58-85F0-7AA0F717A51B": [],
+    "CB4105C4-EF59-466C-A0A9-877F489BD6F4": [],
+    "FC1CD1AE-AACA-440B-A03A-B9D4017234A3": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-8192-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. **Automatic Data Compression:** Cloud models often struggle to compress data into a smaller file size, whereas AI on-device can utilize hardware acceleratio…",
+   "run_rules": {
+    "03FEA30F-A0AD-4B0E-828A-1A58025B56ED": [],
+    "12EDD826-155F-4C41-B18D-E36AFE7F3699": [],
+    "2280705E-4FC8-4ABC-B9C2-60EF0608D8BC": [],
+    "26353FA9-B847-4DFA-BB0C-093159653BC9": [],
+    "5EA32CA2-AE69-4DAE-BA57-B5E2DD1B2348": [],
+    "821E294C-CE1B-4807-B892-0F1575556F2F": [],
+    "8B85FF2B-0EE6-467A-BB1C-0081164B8DA0": [],
+    "BDE378E0-12AD-46F1-9326-9FA625688549": [],
+    "DEAFCF8A-3537-43F1-9C77-9F13354DE8F7": [],
+    "E09817E0-C993-4D09-83C1-CD8F0DF71A9B": [],
+    "E0E83C63-89F0-461C-92E4-B38EF00A5728": [],
+    "E53F2B87-1D59-4D45-BAFD-F0B83472C2D3": []
+   }
+  }
+ }
+}

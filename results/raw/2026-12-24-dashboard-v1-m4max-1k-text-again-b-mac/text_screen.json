@@ -1,0 +1,134 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-28T07:08:28+00:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3-1.7B/int8 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "Okay, the user wants me to list 25 distinct things that on-device AI can do that cloud models can't. They also need each item explained with two full sentences…",
+   "run_rules": {
+    "1C8E3A1B-1F3E-458B-BA85-F4D47BB55E17": [],
+    "634AD66B-83E3-4AE6-AF15-F0CA91DB5A7F": [],
+    "6AC52607-5734-42BF-98D5-3945BFCE4181": [],
+    "8535864C-72AD-443A-9E6C-FBD516A04834": [],
+    "AE3B2DDC-B4FB-4977-B20E-A3BE59504DA6": [],
+    "BA3D8502-89D9-4235-8E0A-15F1DB198E58": [],
+    "D8E19108-201B-47F5-859C-6601A90433D1": [],
+    "EA15B88A-7754-4863-ABD2-92E36C986DDF": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-12B-it-litert-lm long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Real-time latency for interaction.** On-device models process inputs instantly because data does not need to travel to a remote server and back. This allo…",
+   "run_rules": {
+    "0B442281-C050-4579-9569-C39432F0A938": [],
+    "17921152-060A-484D-AB3E-CD78DB344457": [],
+    "2F667EF8-6277-4156-8EB9-18810027D81C": [],
+    "379B2D62-E561-411A-A812-166BDFA58874": [],
+    "9754E408-96A7-40A9-80AD-C7181AD88D75": [],
+    "CF92C275-44EE-425C-A7CA-D26B6FC2E86D": [],
+    "F1ECC6B9-FB9F-4020-97C4-FD3B013EEB75": [],
+    "FB08BEE0-F05D-41A1-8B1D-F65BD58FEEF6": []
+   }
+  },
+  "llama.cpp Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do that cloud models can't. They also want each item numbered and explained wi…",
+   "run_rules": {
+    "1DF8D4B6-2E1E-4AE2-AAA1-9C35E32BF605": [],
+    "362F096D-0104-4A9F-8D70-9FDA94637DDF": [],
+    "5902AFBB-FAB7-4214-BAC8-24075609BA9E": [],
+    "615429A5-2EE8-4892-A968-D1EED077850A": [],
+    "8896DD4C-EB43-4E3A-816A-DE56EA803D9D": [],
+    "9D82CE3E-0EDB-4939-AB38-4473D108DF9C": [],
+    "DDE4BD5C-D39F-4348-8A08-21CFD272CA51": [],
+    "EAD96854-919A-4C61-9DBB-A1307CA1D1D9": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-12b-it-GGUF/gemma-4-12b-it-Q4_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Real-time Latency for Motion Control.** On-device AI can process sensor data and provide immediate feedback for tasks like AR overlays or gaming. Because …",
+   "run_rules": {
+    "22F9E539-316D-4310-A49E-A008CBBCF8AB": [],
+    "46E83A51-D720-4BF6-AD7F-721A80D976D2": [],
+    "6B52EC14-B240-4A1F-B245-87207B759211": [],
+    "91EF946B-220B-4F43-9201-56BA2CF7C6CD": [],
+    "B2E563AF-FE7E-4065-805B-23D4FAC11B15": [],
+    "C5078FF8-5756-4E4E-AF05-B037DFAB5619": [],
+    "DC5E0B84-9E35-498B-BF8D-7F162494CB3D": [],
+    "FAC1E1CC-0A07-4823-A7C7-7B788A4A3B11": []
+   }
+  },
+  "mlx-swift Qwen/Qwen3-1.7B-MLX-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. They also want each item explained with two full …",
+   "run_rules": {
+    "15175B28-3B78-46BE-9D72-C8153E4B63A2": [],
+    "6CEF17A7-7806-4470-BC8F-F8E1AFC66638": [],
+    "73009AFD-6D35-4663-89F6-80BD2E554AC6": [],
+    "7B3DE28E-5698-4B5E-8EF3-C40D91008C55": [],
+    "A370B36C-85EE-49D9-A813-67573A09646A": [],
+    "ABD5F6A8-A70D-4CA7-ACD3-EF3B024EC83D": [],
+    "D44833B3-831E-4481-BF57-8746EEA700D0": [],
+    "E206302F-8481-4161-AAA8-C586F7F4D163": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "0DEDB976-A7F5-4D6E-9298-49620D8050BE": [],
+    "5A7E58F2-14FD-4267-9CAC-68780FFB181C": [],
+    "B295178D-8B33-469C-B07B-EE3EC6CBEF80": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-12B-it-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Real-time Latency Response.** On-device AI can process inputs and provide immediate feedback without the delay of sending data to a server. This is critic…",
+   "run_rules": {
+    "43CC0B3F-0556-477B-880D-416A14C3C27C": [],
+    "4E4D0F61-20D9-4BE1-9F48-AB117A1C8197": [],
+    "5399FE4C-427F-46F4-9188-3713AB8E3082": [],
+    "55B770B8-F399-4231-9288-CC5B40EDDD4A": [],
+    "8501002C-DB20-4AC4-9905-1CFBA0A2872F": [],
+    "8E53FEC4-239A-42B9-B059-57F1EEC14395": [],
+    "A390C5F9-28A4-406D-9075-237F9EC066E1": [],
+    "E50AEC4E-5050-4F38-B188-DF6F6DA388D5": []
+   }
+  }
+ }
+}

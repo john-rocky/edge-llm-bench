@@ -1,0 +1,80 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-28T07:09:26+00:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Real-time Local Face Recognition** On-device AI allows a phone to instantly identify a person's face without sending their image to a server, ensuring pri…",
+   "run_rules": {
+    "23CD38F2-DD9C-4FA2-B57C-F60E23B8614C": [],
+    "3C7BD348-7381-4F58-981E-056571C18368": [],
+    "46933EDD-7251-4DD1-9D88-242B0AA2AE5D": [],
+    "695A11E6-74E3-4A0E-9D9F-29D90B28A864": [],
+    "903589DC-CDAA-44E4-B34A-264B9790B542": [],
+    "A40049BB-2D0D-429C-9986-98322186B3CB": [],
+    "D1F201C2-470C-4F69-9D87-944914DFC478": [],
+    "E999B649-9DB7-46E7-83E9-11585C696839": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Real-time Privacy Preservation** On-device AI processes sensitive data locally within the phone's memory, ensuring that personal conversations, photos, an…",
+   "run_rules": {
+    "2273D844-2358-4578-AD67-F4926797E556": [],
+    "65838718-2257-46BD-BF11-EAC13E307D72": [],
+    "749C6439-2250-4579-8655-9374D96CA53C": [],
+    "A40C1040-3913-4256-A257-092FAEAB790E": [],
+    "AFAB1754-FCCF-4E21-BAF3-2E73D2CEDFEB": [],
+    "C3AC647F-CD31-417C-BC13-5B0BFE336C57": [],
+    "ECC671CE-51D9-41E4-B04E-6E4186EB9F1A": [],
+    "F8F9E594-AE74-4F2C-8669-BDDA6E13E178": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Real-time Privacy Preservation** On-device AI processes sensitive data locally within the phone's memory, ensuring that personal conversations, photos, an…",
+   "run_rules": {
+    "1677896D-04D9-466F-940A-6FA503660CAB": [],
+    "4F6E5B47-E016-421F-9F93-CC7AEA795EE2": [],
+    "6B7E3EF6-70CD-45B7-B154-75EFC87ADFF6": [],
+    "70E82591-F41E-4A9E-AC03-181780BE66AC": [],
+    "901FC789-F341-4859-9159-33E0E05F3427": [],
+    "B8F4E0BB-AE83-4DDB-A32A-81A6BEFA97DA": [],
+    "C395EC6B-4AAD-4DAE-93C1-1B452D70324C": [],
+    "D1E8A4DE-7C67-45BD-8C6E-392A13EA220F": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "A7DBD5AE-6B0E-4C69-BA54-60064590480C": [],
+    "BA93B324-42A9-4446-A66C-A7F908FB8702": [],
+    "C9CBE820-BFF7-4103-9213-E580A2F458DF": []
+   }
+  }
+ }
+}
