@@ -90,6 +90,16 @@ class BesideCores(unittest.TestCase):
         broken = launch().replace("BUSY 1020", "BUSY 10BUSY20", 1)
         self.assertAlmostEqual(run_cell.beside_cores(broken, START, END)["besideEngineCores"], 1.0, delta=0.02)
 
+    def test_both_lists_need_processes(self):
+        header = "PID UID PSR TIME+ NAME"
+        full = header + "\n50 1000 1 71:28.00 system_server"
+        for first, last in (("", full), (header, full), (full, ""), (full, header)):
+            script = run_cell.BESIDE_READ + 'ps() { printf "%s\\n" "$later"; }; list=$1; later=$2; lt=100; EPOCHREALTIME=120; beside_mark'
+            shown = subprocess.run(["sh", "-c", script, "sh", first, last], capture_output=True, text=True, check=True)
+            self.assertEqual((shown.stdout, shown.stderr), ("", ""))
+            log = SHARED.split("BESIDE from")[0] + shown.stdout
+            self.assertEqual(run_cell.beside_cores(log)["besideCores"], 0.85)
+
     def test_the_phone_prints_no_list_of_its_programs(self):
         """BESIDE_READ's own text in a shell: of all processes only those with 1 % of a core or more since the last list, and
         an app by no name: user ids from 10000 on, also those of a second user (1099012)."""

@@ -2154,10 +2154,13 @@ GPU_READ = ("gpu_state() { for d in " + GPU_NODES + "; do for f in max_clock_mhz
 # Nothing here may end a launch: a value that is missing counts as 0, and the list is worked through in a shell of its own.
 BESIDE_READ = (
     "beside_list() { ps -A -o PID,UID,PSR,TIME+,NAME 2> /dev/null; }; "
-    "beside_start() { local l p x; read -r l < /proc/$$/stat; set -- ${l##*\\) }; sid=$4; lt=$EPOCHREALTIME; list=$(beside_list); "
+    # The ps header has no digits. Even a list with no changes must have a process at each end.
+    "beside_rows() { case $1 in *[0-9]*) return 0;; *) return 1;; esac; }; "
+    "beside_start() { local l p x; read -r l < /proc/$$/stat; set -- ${l##*\\) }; sid=$4; lt=$EPOCHREALTIME; list=$(beside_list) || list=; "
     "gpu_stats=; for p in $(echo \"$list\" | grep -E \"[[](kgsl|gmu|mali|pvr)\" | while read -r p x; do echo $p; done); do "
     "gpu_stats=\"$gpu_stats /proc/$p/stat\"; done; }; "
-    "beside_mark() { local now t w own b y p u c m n h v d o; t=$EPOCHREALTIME; now=$(beside_list); "
+    "beside_mark() { local now t w own b y p u c m n h v d o; t=$EPOCHREALTIME; now=$(beside_list) || now=; "
+    "beside_rows \"$list\" && beside_rows \"$now\" || { list=$now; lt=$t; return 0; }; "
     "own=\" $(echo $(ps -s $sid -o PID 2> /dev/null)) \"; echo \"BESIDE from $lt to $t\"; "
     "{ echo \"$list\" | grep -vxF -e \"$now\"; echo =; echo \"$now\" | grep -vxF -e \"$list\"; } | { b=; y=0; w=${t%.*}; o=${lt%.*}; w=$((${w:-0} - ${o:-0})); "
     "[ $w -ge 10 ] || w=10; while read -r p u c m n; do "
