@@ -1,0 +1,13 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-28-dashboard-v1-m4max-release-mac	llama_cpp_unsloth_gemma-4-E2B-it-GGUF_Q4_K_M_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-28T03:32:46Z	2026-12-28T03:32:51Z	3	6	6	1.44	1.92
+2026-12-28-dashboard-v1-m4max-release-mac	llama_cpp_unsloth_gemma-4-E2B-it-GGUF_Q4_K_M_native-benchmark-1024x256_ctx2048_besideb13683.jsonl	1	2026-12-28T03:34:16Z	2026-12-28T03:34:21Z	3	6	6	1.04	3.53
+2026-12-28-dashboard-v1-m4max-release-mac	llama_cpp_unsloth_gemma-4-E2B-it-GGUF_Q4_K_M_native-benchmark-1024x256_ctx2048_besideb13683.jsonl	2	2026-12-28T03:35:40Z	2026-12-28T03:35:45Z	3	6	6	0.67	2.05
+2026-12-28-dashboard-v1-m4max-release-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-28T03:19:55Z	2026-12-28T03:19:56Z	2	2	3	0.73	1.27
+2026-12-28-dashboard-v1-m4max-release-mac	mlx-swift_mlx-community_gemma-4-e2b-it-4bit_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-28T03:27:02Z	2026-12-28T03:27:06Z	3	5	5	1.97	2.43
+2026-12-28-dashboard-v1-m4max-release-mac	mlx-swift_mlx-community_gemma-4-e2b-it-qat-OptiQ-4bit_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-28T03:21:18Z	2026-12-28T03:21:23Z	3	6	6	0.63	1.76
+2026-12-28-dashboard-v1-m4max-release-mac	mlx-swift_mlx-community_gemma-4-e2b-it-qat-OptiQ-4bit_native-benchmark-1024x256_ctx2048_beside0_33_1.jsonl	1	2026-12-28T03:22:47Z	2026-12-28T03:22:52Z	3	6	6	1.43	2.26
+2026-12-28-dashboard-v1-m4max-release-mac	mlx-swift_mlx-community_gemma-4-e2b-it-qat-OptiQ-4bit_native-benchmark-1024x256_ctx2048_beside0_33_1.jsonl	2	2026-12-28T03:24:12Z	2026-12-28T03:24:17Z	3	6	6	0.78	2.00
+2026-12-28-dashboard-v1-m4max-release-mac	mlx-swift_mlx-community_gemma-4-e4b-it-qat-OptiQ-4bit_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-28T03:38:37Z	2026-12-28T03:38:47Z	3	11	11	0.81	2.19
+2026-12-28-dashboard-v1-m4max-release-mac	mlx-swift_mlx-community_gemma-4-e4b-it-qat-OptiQ-4bit_native-benchmark-1024x256_ctx2048.jsonl	2	2026-12-28T03:44:45Z	2026-12-28T03:44:54Z	3	10	10	0.69	1.27
+2026-12-28-dashboard-v1-m4max-release-mac	mlx-swift_mlx-community_gemma-4-e4b-it-qat-OptiQ-4bit_native-benchmark-1024x256_ctx2048_beside0_33_1.jsonl	1	2026-12-28T03:40:11Z	2026-12-28T03:40:20Z	3	10	10	0.86	2.08
+2026-12-28-dashboard-v1-m4max-release-mac	mlx-swift_mlx-community_gemma-4-e4b-it-qat-OptiQ-4bit_native-benchmark-1024x256_ctx2048_beside0_33_1.jsonl	2	2026-12-28T03:41:42Z	2026-12-28T03:41:51Z	3	10	10	0.97	2.16

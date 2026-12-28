@@ -1,0 +1,109 @@
+{
+ "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-release-mac",
+ "phase": "payload",
+ "cells": "logs/dashboard-job/release-2026-12-28-m4max.cells",
+ "device_key": "m4max",
+ "device_display": "Mac Studio (M4 Max)",
+ "device_identifier": "Mac16,9",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-28 12:17:54",
+ "ended": "2026-12-28 12:45:21",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 1.023 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "verdict": "COMPLETED",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 514.228833826078,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-release-anchor-mac",
+     "median": 502.86339832123303,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-release-anchor-mac",
+     "median": 502.86339832123303,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-release-anchor-mac",
+     "median": 502.86339832123303,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 1.0226014371751604
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-release-anchor-mac",
+     "median": 433.8558491569546,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-release-anchor-mac",
+     "median": 433.8558491569546,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-release-anchor-mac",
+     "median": 433.8558491569546,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-28-dashboard-v1-m4max-release-anchor-mac",
+ "runner_exit": 0,
+ "cells_expected": 5,
+ "cells_with_records": 5,
+ "part": "release",
+ "beside": [
+  "NOTE mlx-swift beside=0.33.1: other programs used the CPU beside the launches (old new new old): another app:22%, another app:90%, perl:97%; mds_stores:21%; another app:22%, another app:35%; another app:20%, remotepairingd:26%",
+  "PAIR mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit native-benchmark-1024x256 beside=0.33.1: decode 154.7 -> 151.1 tok/s (-2.3 %; widest between a release's own launches: +1.1 % and -1.3 %), old new new old, 6 and 6 warm runs",
+  "REFUSED mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 beside=0.33.1 reason=launch-failed (launch 3 of 4 (new) says SPREAD 5.2)",
+  "NOTE llama.cpp beside=b13683: other programs used the CPU beside the launches (old new new old): another app:55%; another app:42%, syspolicyd:38%; nothing; another app:38%, another app:44%",
+  "PAIR llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 beside=b13683: decode 159.6 -> 158.8 tok/s (-0.5 %; widest between a release's own launches: +0.2 % and -0.7 %), old new new old, 6 and 6 warm runs",
+  "PAIR mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit native-benchmark-1024x256 beside=0.33.1: decode 92.6 -> 92.9 tok/s (+0.3 %; widest between a release's own launches: +0.7 % and +0.4 %), old new new old, 6 and 6 warm runs"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

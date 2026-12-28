@@ -1,0 +1,6 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-28 12:19:36
+cells: logs/dashboard-job/release-2026-12-28-m4max.cells
+turns: gemma-4-e4b-forced rows=2 launches-per-row=2 gate=off
