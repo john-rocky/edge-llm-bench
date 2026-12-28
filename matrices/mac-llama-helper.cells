@@ -1,0 +1,2 @@
+mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0 short-chat-code-gen256 runs=4 context-tokens=2048 drafter=off drafter-file=mtp-gemma-4-E2B-it-Q4_0.gguf
+mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0 short-chat-code-gen256 runs=4 context-tokens=2048 drafter=on drafter-file=mtp-gemma-4-E2B-it-Q4_0.gguf

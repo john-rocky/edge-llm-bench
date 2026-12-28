@@ -88,7 +88,7 @@ def clock_words(platform, task, arm, name, metric, row):
     """The clock behind an ordered number, including any change from the recorded interval.
     row is the result of arm_row for the runs used. See measurement.md, TTFT, Prefill and Decode."""
     native = task.startswith("native-benchmark-")
-    apple = platform in ("mac", "ios")
+    apple = platform in ("mac", "ios") and not arm.startswith("llama.cpp-drafter-")
     llama, lite = arm.startswith("llama.cpp"), arm.startswith("litert-lm")
     bench = llama and native and not apple
     owner = "llama-bench" if bench else "llama-server" if llama and not apple else name

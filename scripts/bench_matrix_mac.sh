@@ -889,12 +889,24 @@ beside_programs(){ # <cells file>: the second programs its beside lines name, fe
   [ "${got:-0}" = 0 ] || first=0   # a download and a first start just ran: the first line gets its cooldown
 }
 
-run_mlxlm_cell(){
-  # One capture attempt of an mlx-lm cell: mlx_py and mlx_args are run_cell locals. One process:
+run_python_cell(){
+  # One capture attempt of an MLX or llama-server cell. One process:
   # the model loads once, one warm-up generation, then the cell's runs. Exit 75 = not the
   # registered environment or the folder is not staged (nothing ran); 1 = a run failed.
-  env ${mlx_setting:+"$mlx_setting"} "$mlx_py" "$REPO/scripts/mlxlm_mac.py" "${mlx_args[@]}" --pause "${MLXLM_PAUSE:-0}" \
-    --output "$OUT/${slug}.jsonl" --campaign-dir "$OUT"
+  local -a launch=(env ${mlx_setting:+"$mlx_setting"} "$driver_py" "$driver" "${driver_args[@]}" --pause "${MLXLM_PAUSE:-0}"
+                   --output "$OUT/${slug}.jsonl" --campaign-dir "$OUT")
+  if [ -z "$server" ]; then
+    "${launch[@]}"
+    return
+  fi
+  # A signal to just this shell must reach the runner while it waits for the server.
+  local rc=0 pid
+  "${launch[@]}" &
+  pid=$!
+  trap 'kill -TERM "$pid" 2>/dev/null; wait "$pid"; exit 143' HUP INT TERM
+  wait "$pid" || rc=$?
+  trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
+  return "$rc"
 }
 
 run_capture(){ busy_checked capture_once; }
@@ -917,8 +929,7 @@ capture_once(){
   case "$rt" in
     onnxruntime-genai) run_ort_cell || rc=$? ;;
     litert-lm-npu) run_npu_cell || rc=$? ;;
-    mlx-lm|mlx-vlm) run_mlxlm_cell || rc=$? ;;
-    *) run_ys_cell || rc=$? ;;
+    *) if [ -n "$driver" ]; then run_python_cell || rc=$?; else run_ys_cell || rc=$?; fi ;;
   esac
   leg_close "$leg"
   if [ -n "$native_t0" ]; then
@@ -1093,11 +1104,15 @@ run_cell(){
   sampler="$(cell_opt sampler "" ${opts[@]+"${opts[@]}"})"
   drafter="$(cell_opt drafter "" ${opts[@]+"${opts[@]}"})"   # with or without the helper model that guesses the next tokens
   drafter_file="$(cell_opt drafter-file "" ${opts[@]+"${opts[@]}"})"
-  local reason="" needed=""
+  local reason="" needed="" server=""
+  if [ "$rt" = llama.cpp ] && [ -n "$drafter" ]; then
+    server=1
+    reason="${BENCH_LLAMA_SERVER_ERROR:-}"
+  fi
   case "$task" in short-chat-*-gen256) needed=short-chat-japanese-gen256 ;; esac
   # The Japanese question marks a build that has all four questions and adaptive mode.
   [ "$drafter" != adaptive ] || needed=short-chat-japanese-gen256
-  if [ "$rt" != mlx-vlm ] && { [ -f "$YS" ] || [ "$DRY_RUN" != 1 ]; }; then
+  if [ -z "$server" ] && [ "$rt" != mlx-vlm ] && { [ -f "$YS" ] || [ "$DRY_RUN" != 1 ]; }; then
     if [ -n "$needed" ] && ! LC_ALL=C grep -qFa -- "$needed" "$YS"; then
       reason="program-too-old (update yardstick to a build supporting ${task}${drafter:+ with drafter=$drafter})"
     elif [ "$rt" = mlx-swift ] && [ -n "$drafter" ] && ! LC_ALL=C grep -qa -- --mlx-drafter-model "$YS"; then
@@ -1250,45 +1265,55 @@ run_cell(){
       return
     fi
   fi
-  local -a mlx_args=()
-  local mlx_py=""
-  if [[ "$rt" = mlx-lm || "$rt" = mlx-vlm ]]; then
-    local mlx_file mlx_rev mlx_check mlx_rc
+  local -a driver_args=()
+  local driver_py="" driver=""
+  if [[ "$rt" = mlx-lm || "$rt" = mlx-vlm || -n "$server" ]]; then
+    driver="$REPO/scripts/mlxlm_mac.py"
+    local mlx_file mlx_rev driver_check driver_rc
     mlx_file="$(cell_opt file "" ${opts[@]+"${opts[@]}"})"
     mlx_rev="$(cell_opt revision "" ${opts[@]+"${opts[@]}"})"
     # The folder and its HF revision are capture identity beside the version (the beside suffix above).
     local mlx_identity="$mlx_file|$mlx_rev"
-    mlx_args=(--model-id "$mid" --task "$task" --runs "$runs")
+    driver_args=(--model-id "$mid" --task "$task" --runs "$runs")
     if [ "$rt" = mlx-vlm ]; then
       mlx_identity+="|$drafter_file"
-      mlx_args+=(--package "$rt" --drafter "$drafter" --drafter-file "$drafter_file")
+      driver_args+=(--package "$rt" --drafter "$drafter" --drafter-file "$drafter_file")
     fi
-    slug="${slug}_$(printf '%s' "$mlx_identity" | shasum -a 256 | cut -c1-12)"
-    [ -n "$mlx_file" ] && mlx_args+=(--file "$mlx_file")
-    [ -n "$mlx_rev" ] && mlx_args+=(--revision "$mlx_rev")
-    [ -n "$beside" ] && mlx_args+=(--beside "$beside")
+    if [ -n "$server" ]; then
+      driver="$REPO/scripts/llama_server_mac.py"
+      driver_args+=(--drafter "$drafter" --drafter-file "$drafter_file" --context-tokens "${ctx:-4096}")
+    else
+      slug="${slug}_$(printf '%s' "$mlx_identity" | shasum -a 256 | cut -c1-12)"
+    fi
+    [ -n "$mlx_file" ] && driver_args+=(--file "$mlx_file")
+    [ -n "$mlx_rev" ] && driver_args+=(--revision "$mlx_rev")
+    [ -n "$beside" ] && driver_args+=(--beside "$beside")
     # before the cooldown: the registered interpreter, its versions and engine libraries, and a staged
     # folder (the instrument's --dry-run), or the cell takes no session time
-    mlx_py="$(python3 "$REPO/scripts/mlxlm_mac.py" --package "$rt" --print-python ${beside:+--beside "$beside"} 2>&1)"
-    mlx_rc=$?
-    if [ "$mlx_rc" = 0 ] && [ -x "$mlx_py" ]; then
-      mlx_check="$(env ${mlx_setting:+"$mlx_setting"} "$mlx_py" "$REPO/scripts/mlxlm_mac.py" "${mlx_args[@]}" --output "$OUT/${slug}.jsonl" --dry-run 2>&1)"
-      mlx_rc=$?
+    if [ -n "$server" ]; then
+      driver_py="$(command -v python3)"
     else
-      mlx_check="$rt venv missing (${mlx_py})"
-      mlx_rc=75
+      driver_py="$(python3 "$driver" --package "$rt" --print-python ${beside:+--beside "$beside"} 2>&1)"
+    fi
+    driver_rc=$?
+    if [ "$driver_rc" = 0 ] && [ -x "$driver_py" ]; then
+      driver_check="$(env ${mlx_setting:+"$mlx_setting"} "$driver_py" "$driver" "${driver_args[@]}" --output "$OUT/${slug}.jsonl" --dry-run 2>&1)"
+      driver_rc=$?
+    else
+      driver_check="$rt venv missing (${driver_py})"
+      driver_rc=75
     fi
     if [ "$DRY_RUN" = 1 ]; then
       printf 'DRY-RUN %s%s%s -> %s.jsonl\n' "$rt" "${beside:+ beside=$beside}" "${mlx_setting:+ $mlx_setting}" "$slug"
-      [ "$mlx_rc" = 0 ] && echo "$mlx_check" \
-        || echo "DRY-RUN SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=$rt-not-staged ($mlx_check)"
+      [ "$driver_rc" = 0 ] && echo "$driver_check" \
+        || echo "DRY-RUN SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=$rt-not-staged ($driver_check)"
       return
     fi
-    case "$mlx_rc" in
+    case "$driver_rc" in
       0) ;;
-      75) echo "SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=$rt-not-staged ($mlx_check)" \
+      75) echo "SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=$rt-not-staged ($driver_check)" \
             | tee -a "$OUT/SKIPPED.txt"; return ;;
-      *) echo "FAIL $rt $mid $task${beside:+ beside=$beside} preflight (exit $mlx_rc): $mlx_check" \
+      *) echo "FAIL $rt $mid $task${beside:+ beside=$beside} preflight (exit $driver_rc): $driver_check" \
             | tee -a "$OUT/FAILURES.txt"; return ;;
     esac
   fi
@@ -1433,8 +1458,8 @@ CHECK_PROMPT
     return ;;
   esac
 
-  if [[ "$rt" = onnxruntime-genai || "$rt" = litert-lm-npu || "$rt" = mlx-lm || "$rt" = mlx-vlm ]]; then
-    if [[ "$rt" = mlx-lm || "$rt" = mlx-vlm ]]; then
+  if [[ "$rt" = onnxruntime-genai || "$rt" = litert-lm-npu || -n "$driver" ]]; then
+    if [ -n "$driver" ]; then
       log "CELL $rt${beside:+ beside=$beside} / $mid / $task runs=$runs round=$round ($(date +%H:%M:%S)) (one engine process: one load, one warm-up, $runs warm runs)"
     else
       log "CELL $rt / $mid / $task backend=$backend ctx=$ctx runs=$runs round=$round ($(date +%H:%M:%S)) (one engine process: run 1 cold, runs 2..$runs warm)"
@@ -1442,7 +1467,7 @@ CHECK_PROMPT
     run_capture
     case "$rt:$?" in
       *:0) ;;
-      litert-lm-npu:75|mlx-lm:75|mlx-vlm:75) echo "SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=inputs-not-staged" | tee -a "$OUT/SKIPPED.txt"; return ;;
+      litert-lm-npu:75|mlx-lm:75|mlx-vlm:75|llama.cpp:75) echo "SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=inputs-not-staged" | tee -a "$OUT/SKIPPED.txt"; return ;;
       *) echo "FAIL $rt $mid $task backend=$backend ctx=$ctx round=$round" >> "$OUT/FAILURES.txt" ;;
     esac
     post_capture_gate
@@ -1566,7 +1591,7 @@ cmd_run(){
     done
     return
   fi
-  if mac_cells "$cells_file" 2>/dev/null | awk '{print $1}' | grep -vxE 'uzu|onnxruntime-genai|litert-lm-npu|mlx-lm|mlx-vlm' >/dev/null; then
+  if mac_cells "$cells_file" 2>/dev/null | awk '!($1 == "llama.cpp" && / drafter=/) {print $1}' | grep -vxE 'uzu|onnxruntime-genai|litert-lm-npu|mlx-lm|mlx-vlm' >/dev/null; then
     check_binary
   else
     echo "yardstick: not needed (every mac cell uses a Python driver)"
@@ -1588,6 +1613,22 @@ cmd_run(){
   export BENCH_BUSY_FROM="$(wc -c < "$OUT/session_provenance.txt")"
   while IFS= read -r line; do cell_lines+=("$line"); done \
     < <(mac_cells "$cells_file" 2> >(tee -a "$OUT/SKIPPED.txt" >&2))
+
+  # A week sends one row at a time and has already checked the server.
+  if [ -z "${BENCH_LLAMA_SERVER_READY:-}${BENCH_LLAMA_SERVER_ERROR:-}" ]; then
+    for line in "${cell_lines[@]}"; do
+      if [[ "$line" = "llama.cpp "* && "$line" = *" drafter="* ]]; then
+        local problem
+        if problem="$(python3 "$REPO/scripts/llama_server_mac.py" --prepare 2>&1)"; then
+          export BENCH_LLAMA_SERVER_READY=1
+        else
+          export BENCH_LLAMA_SERVER_ERROR="${problem##*$'\n'}"
+        fi
+        [ -z "$problem" ] || echo "$problem"
+        break
+      fi
+    done
+  fi
 
   # ROUNDS=N (default 1): the whole cell list N times, one launch of `runs`
   # runs per cell per round, order reversed on even rounds (ROUND_ALTERNATE=1,

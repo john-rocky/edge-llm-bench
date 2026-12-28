@@ -55,7 +55,8 @@ def record(row, number, run, hour=3):
 
 
 def written(row, number, hour=3):
-    return "".join(json.dumps(record(row, number, run, hour)) + "\n" for run in range(int(options(row)["runs"])))
+    runs = int(options(row)["runs"]) + (row.split()[1] == "mlx-lm")     # that driver writes its first pass too
+    return "".join(json.dumps(record(row, number, run, hour)) + "\n" for run in range(runs))
 
 
 class MacWeekImport(unittest.TestCase):
@@ -206,7 +207,7 @@ class MacWeekImport(unittest.TestCase):
     def test_a_release_beside_the_pinned_one_and_the_python_package_of_mlx_come_in(self):
         rows = [ROWS[0], BESIDE, *ROWS[1:], PYTHON]
         self.call(self.folder(rows=rows, engines={**ENGINES, "litert-lm": ["v1.2.3", "v1.3.0"]}))
-        self.assertEqual((self.session()["cells_with_records"], self.session()["records"]), (5, 23))
+        self.assertEqual((self.session()["cells_with_records"], self.session()["records"]), (5, 24))
         self.call(self.folder("first", number=30, hour=9, first="mac mlx-lm maker/First-4bit short-chat anchor=1 runs=3"))
 
     def test_the_checked_model_files_come_along_and_the_logs_stay_there(self):

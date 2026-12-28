@@ -30,6 +30,76 @@
   }
  },
  "llama.cpp": {
+  "LiquidAI/LFM2.5-2.6B-GGUF": {
+   "LiquidAI/LFM2.5-2.6B-DSpark-GGUF/LFM2.5-2.6B-DSpark-Q4_K_M.gguf": {
+    "bytes": 199680512,
+    "draftMax": 10,
+    "revision": "7bc2896af56d82ccc7e156800197408db464d63b",
+    "sha256": "63786b768e43562591a934625a66539eab39beb09e6e3d38e17509e34b79a3cd",
+    "specType": "draft-dspark",
+    "where": "beside"
+   }
+  },
+  "LiquidAI/LFM3-1.7B-GGUF": {
+   "LiquidAI/LFM3-1.7B-DFlash2-GGUF/LFM3-1.7B-DFlash2-Q4_0.gguf": {
+    "bytes": 231948000,
+    "draftMax": 15,
+    "revision": "d061c25fbbc1c516a1e0ff077e0195bf860d2277",
+    "sha256": "21f902addbb3c402f022a63fc2b06f94393eccc091de3c9da7f61451ddd63707",
+    "specType": "draft-dflash2",
+    "where": "beside"
+   }
+  },
+  "ggml-org/Qwen3.5-4B-GGUF": {
+   "mtp-Qwen3.5-4B-Q4_0.gguf": {
+    "bytes": 436417984,
+    "revision": "8d43d974efc48399cb58957ad49c8b26bf5a109c",
+    "sha256": "ed8be990c89a87df4bfa09201707802fb0a59308ce10cda664a820ee352e71df",
+    "where": "beside"
+   }
+  },
+  "ggml-org/gemma-4-12B-it-GGUF": {
+   "mtp-gemma-4-12B-it-Q4_0.gguf": {
+    "bytes": 253708960,
+    "revision": "501d13dba70e3c02b1b12c78fd9e6b08ad413960",
+    "sha256": "b894e614824dfc2746b26d3c3ba78c50000a464382682502392b4325257b7602",
+    "where": "beside"
+   }
+  },
+  "ggml-org/gemma-4-26B-A4B-it-GGUF": {
+   "mtp-gemma-4-26B-A4B-it-Q4_0.gguf": {
+    "bytes": 251939520,
+    "revision": "1ca99aae748b4b01f609fa51eb23682ee5f00b85",
+    "sha256": "e00b0ce326d03d8f6f6972ad2320fe90b6ff25a3da5fc51bec15efe283052aa2",
+    "where": "beside"
+   }
+  },
+  "ggml-org/gemma-4-E2B-it-GGUF": {
+   "mtp-gemma-4-E2B-it-Q4_0.gguf": {
+    "bytes": 59235872,
+    "revision": "2a8538c2e2d4687953a86c422c7c623cfd022880",
+    "sha256": "718d3a44057924d5840c65a0aeedf7929366adeeda92a2006955ccabaf645ef4",
+    "where": "beside"
+   }
+  },
+  "ggml-org/gemma-4-E4B-it-GGUF": {
+   "mtp-gemma-4-E4B-it-Q4_0.gguf": {
+    "bytes": 59678240,
+    "revision": "8903cb408c7df39cde2ed15fac397e6d7be92951",
+    "sha256": "d19a11e4fd5019967d9296f77f4d3e139c8903909f70c3a9cf009c9af4b9b88d",
+    "where": "beside"
+   }
+  },
+  "openbmb/MiniCPM5-2B-GGUF": {
+   "openbmb/MiniCPM5-2B-DSpark-GGUF/MiniCPM5-2.6B-DSpark.gguf": {
+    "bytes": 652730240,
+    "draftMax": 7,
+    "revision": "df2740df74af9b3fea2022f8908b6d73e6f0989b",
+    "sha256": "57df08640f0534a1aac075d1c8bdacdb2b7e5815da6f4e5cfd39ecac3a3f0c26",
+    "specType": "draft-dspark",
+    "where": "beside"
+   }
+  },
   "unsloth/Qwen3.5-2B-MTP-GGUF": {
    "Qwen3.5-2B-Q4_0.gguf": {
     "revision": "e05864f8066d874d5f85aaff007ae57a2a7d1efe",

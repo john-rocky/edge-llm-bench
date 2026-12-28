@@ -58,6 +58,7 @@ import compare_starts
 import cpu_weights
 import gen_task_prompts
 import linux_engines as engines
+from llama_server import ANSWER_SECONDS, StartDied, request, running
 import litertlm_context
 import mac_program
 from litertlm_npu_mac import first_step_at_most
@@ -94,7 +95,7 @@ FOR_AN_ORDER = 300, 30
 PAUSE = 15       # seconds between two starts, so that one engine's heat is not the next one's
 MAX_WAIT = 3600  # seconds a measurement waits for a quiet machine
 LOOK_EVERY, SAY_EVERY = 10, 60  # seconds that one look at the machine takes while it waits, and between two lines about it
-ANSWER_SECONDS, START_SECONDS = 600, 3600  # the longest one answer of llama.cpp and one start of LiteRT-LM may take
+START_SECONDS = 3600  # the longest one start of LiteRT-LM may take
 # How long a measurement takes, roughly: loading, and per run a second plus so many thread-seconds per GB of the file (1,024
 # tokens in, 256 out). Read from three comparisons with files of 0.2 to 0.4 GB on eight cores of a Ryzen 7 5800X: 4 to 5 minutes
 # each, where this says 5 to 6.
@@ -609,27 +610,6 @@ def clock_apart(runs):
     return next((run["clockApart"] for run in runs[1:] if run.get("clockApart")), "")
 
 
-def request(sock, route, payload=None):
-    connection = http.client.HTTPConnection("localhost", timeout=ANSWER_SECONDS)
-    try:
-        connection.sock = socket.socket(socket.AF_UNIX)
-        connection.sock.settimeout(ANSWER_SECONDS)
-        connection.sock.connect(str(sock))
-        if payload is None:
-            connection.request("GET", route)
-        else:
-            connection.request("POST", route, json.dumps(payload), {"Content-Type": "application/json"})
-        response = connection.getresponse()
-        data = json.load(response)
-        if response.status == 503 and route == "/health":
-            return None
-        if response.status != 200:
-            raise ValueError(f"{route} HTTP {response.status}: {data}")
-        return data
-    finally:
-        connection.close()
-
-
 def llama_plan(task, thinking):
     if task == NATIVE:
         return settings("request", "native", None, BUDGET)
@@ -658,10 +638,6 @@ def llama_result(task, response):
     return metrics, choice["message"]["content"] or ""
 
 
-class StartDied(ValueError):
-    """An engine ended before its runs were through. That start leaves no record, and its round runs once more."""
-
-
 @contextlib.contextmanager
 def llama_server(argv, env, log, wait):
     """A server that is ready: (its socket, its process, what wait() read before it started, the open log, its memory)."""
@@ -671,24 +647,13 @@ def llama_server(argv, env, log, wait):
         cmd = plan.args
         launch = wait()
         launch["engineSettings"] = plan.record
-        server = Popen(cmd, env=env, cwd=temp, stdout=stream, stderr=subprocess.STDOUT)
-        memory = Memory(server.pid)
+        child = Popen(cmd, env=env, cwd=temp, stdout=stream, stderr=subprocess.STDOUT)
+        memory = Memory(child.pid)
         try:
-            deadline = time.monotonic() + 300
-            while server.poll() is None and time.monotonic() < deadline:
-                try:
-                    if request(sock, "/health"):
-                        break
-                except (FileNotFoundError, ConnectionRefusedError):
-                    pass
-                time.sleep(0.2)
-            else:
-                if server.poll() is not None:
-                    raise StartDied(f"llama.cpp ended while it loaded the file (exit code {server.poll()})")
-                raise ValueError("llama.cpp did not load the file in 5 minutes")
-            if gpu := re.search(r"offloaded [1-9]\d*/\d+ layers to GPU.*", log.read_text(errors="replace")):
-                raise ValueError(f"llama.cpp did not run on the CPU alone: {gpu[0].strip()}")
-            yield sock, server, launch, stream, memory
+            with running(child, lambda: request(sock, "/health")) as server:
+                if gpu := re.search(r"offloaded [1-9]\d*/\d+ layers to GPU.*", log.read_text(errors="replace")):
+                    raise ValueError(f"llama.cpp did not run on the CPU alone: {gpu[0].strip()}")
+                yield sock, server, launch, stream, memory
         except socket.timeout as exc:
             raise ValueError(f"llama.cpp gave no answer in {compare_screen.minutes(ANSWER_SECONDS)}: this machine is too "
                              "slow for the file, or other programs keep it busy") from exc
@@ -696,12 +661,6 @@ def llama_server(argv, env, log, wait):
             raise StartDied("llama.cpp ended before its answers were through") from exc
         finally:
             memory.ended.set()
-            server.terminate()
-            try:
-                server.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                server.kill()
-                server.wait()
 
 
 def llama_runs(argv, env, task, thinking, log, wait, cpus):

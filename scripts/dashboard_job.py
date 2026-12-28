@@ -1764,6 +1764,11 @@ def cells_files_wanted(cells_files, dev=None):
             helper = opts.get("drafter-file")
             if helper and runtime == "mlx-swift":
                 wanted[helper] = None    # a repository of its own
+            elif platform == "mac" and runtime == "llama.cpp" and helper and "/" in helper:
+                import drafters
+                repo, name = drafters.gguf_address(model, helper)
+                if wanted.get(repo, []) is not None:
+                    wanted[repo] = sorted({*wanted.get(repo, []), name})
             elif patterns and helper:
                 patterns = [*patterns, helper]
             if runtime != "mlx-swift":  # MLX uses the model id itself for Hub requests

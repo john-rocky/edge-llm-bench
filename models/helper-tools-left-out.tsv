@@ -1,5 +1,4 @@
 tool	day	source	reason
-llama.cpp on a Mac	2026-12-28	https://github.com/ggml-org/llama.cpp/blob/b13368/common/speculative.cpp	the Mac rows run llama.cpp's library, and its loop for helper models is part of the command line tools
 mlx-lm	2026-12-28	https://github.com/ml-explore/mlx-lm/tree/v0.32.2	it takes a second whole model as the helper, and the small helpers published for these models do not load in it
 ExecuTorch	2026-12-28	https://github.com/pytorch/executorch/tree/v1.6.0/backends/mlx/examples/llm/dflash	its loop for helper models is in examples of its own, not in the programs these rows run
 ONNX Runtime GenAI	2026-12-28	https://github.com/microsoft/onnxruntime-genai/blob/v0.17.0/docs/SpeculativeDecoding.md	the model's folder has to name or hold the helper, and the folders measured here have none

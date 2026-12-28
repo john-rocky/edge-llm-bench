@@ -18,8 +18,20 @@ class RusageInfoV4(ctypes.Structure):
         "ri_runnable_time")]
 
 
+class Timebase(ctypes.Structure):
+    _fields_ = [("numer", ctypes.c_uint32), ("denom", ctypes.c_uint32)]
+
+
 libc.proc_pid_rusage.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.POINTER(RusageInfoV4)]
 RUSAGE_INFO_V4 = 4
+
+
+def cpu_seconds(info):
+    """The processor time in a reading. The kernel counts it in Mach ticks: 125/3 ns each on Apple silicon, 1 ns on Intel."""
+    base = Timebase()
+    if libc.mach_timebase_info(ctypes.byref(base)) or not base.denom:
+        return None
+    return (info.ri_user_time + info.ri_system_time) * base.numer / base.denom / 1e9
 
 
 def pid_rusage(pid):

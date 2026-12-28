@@ -7,17 +7,18 @@ import sys
 import time
 
 
-def sample(pid):
+def sample(pid, parent=None):
+    parent = parent or pid
     import ctypes
     import statistics
     # Only the runner writes this pipe. EOF ends the child even if the runner was killed mid-pass.
     readings = []
     error = None
-    while os.getppid() == pid:
+    while os.getppid() == parent:
         command = None
         if select.select([0], [], [], 0.1)[0]:
             command = os.read(0, 1)
-            if not command or os.getppid() != pid:
+            if not command or os.getppid() != parent:
                 return
         elif not readings or error:
             continue
@@ -49,10 +50,13 @@ def sample(pid):
 
 
 class FootprintSampler:
+    def __init__(self, pid=None):
+        self.pid = pid or os.getpid()
+
     def __enter__(self):
         self.error = self.child = None
         try:
-            self.child = subprocess.Popen([sys.executable, "-S", __file__, str(os.getpid())],
+            self.child = subprocess.Popen([sys.executable, "-S", __file__, str(self.pid), str(os.getpid())],
                                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
         except OSError as exc:
             self.error = f"could not start footprint sampler: {exc.strerror}"
@@ -101,4 +105,4 @@ class FootprintSampler:
 
 
 if __name__ == "__main__":
-    sample(int(sys.argv[1]))
+    sample(*map(int, sys.argv[1:]))

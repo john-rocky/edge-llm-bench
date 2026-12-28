@@ -120,7 +120,8 @@ def reported(output, mark):
     return {}
 
 
-def server(platform, model=None, host=None, port=None, threads=None, context=None, gpu=None, prefix=(), together=1):
+def server(platform, model=None, host=None, port=None, threads=None, context=None, gpu=None, prefix=(), together=1,
+           helper=None, spec_type="draft-mtp", draft_max=None):
     """Keep the Windows PC, Linux comparison, weekly run and answer check in their own argument order."""
     s = Settings(args=list(prefix))
     if model is not None:
@@ -149,8 +150,9 @@ def server(platform, model=None, host=None, port=None, threads=None, context=Non
         s.flag("-ngl", "99" if gpu else "0")
         return s
     s.flag("--offline")
-    s.flag("--device", gpu or "none")
-    s.flag("-ngl", "99" if gpu else "0")
+    if platform != "mac":
+        s.flag("--device", gpu or "none")
+    s.flag("-ngl", "99" if gpu or platform == "mac" else "0")
     if threads:
         s.flag("-t", threads)
         s.flag("-tb", threads)
@@ -161,9 +163,18 @@ def server(platform, model=None, host=None, port=None, threads=None, context=Non
     s.flag("--no-cache-prompt")
     s.flag("--cache-ram", "0")
     s.flag("--no-context-shift")
+    if platform == "mac":
+        s.flag("--ctx-checkpoints", "0")
     s.flag("--jinja")
     s.flag("--reasoning-format", "none")
-    s.flag("--spec-type", "none")
+    s.flag("--spec-type", spec_type if helper else "none")
+    if platform == "mac":
+        if helper:
+            s.args.extend(["-md", helper])
+            s.flag("-ngld", "99")
+            if draft_max is not None:
+                s.flag("--spec-draft-n-max", str(draft_max))
+        return s
     if platform == "linux" and context is not None:
         s.flag("--ctx-checkpoints", "0")
     if platform == "pc" or context is not None:
@@ -181,6 +192,8 @@ def request(kind, prompt, budget=None, thinking=None, stream=True, top_1=False):
     if kind == "matrix":
         s.options = dict(messages=messages, **s.keywords(stream=stream), timings_per_token=stream,
                          **s.keywords(cache_prompt=False))
+        if budget is not None:
+            s.options.update(s.keywords(max_tokens=budget))
         if top_1:
             s.options.update(s.keywords(temperature=0, top_k=1, repeat_penalty=1.0))
     elif kind in ("answers", "check"):

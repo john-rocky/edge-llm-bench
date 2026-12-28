@@ -1459,6 +1459,8 @@ def reply_counts_first_token(d):
     if not (rate and tokens and tokens > 1) or task.startswith("endurance"):
         return False
     if platform_of(d) in ("mac", "ios"):
+        if runtime.startswith("llama.cpp-drafter-"):  # llama-server already divides N - 1 by the time between tokens
+            return False
         if runtime.startswith("litert-lm"):
             return bool(wall) and tokens == m.get("streamedChunkCount") and abs(rate * (tokens - 1) / tokens / wall - 1) < 1e-3
         if m.get("stopReason") == "stop" and runtime.startswith(("mlx-swift", "llama.cpp")):

@@ -560,7 +560,7 @@ LLAMA_GREEDY_FLAGS = "--temp 0 --top-k 1 --repeat-penalty 1.0"
 LLAMA_SERVER_FLAGS = "-np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift"
 
 
-def llama_server_request(prompt, thinking=None, stream=True, top_1=False):
+def llama_server_request(prompt, thinking=None, stream=True, top_1=False, budget=None, *, plan=False):
     """The body of POST /v1/chat/completions for one text task: what llama-cli -st -f <file> sends (b13368
     tools/cli/cli-context.cpp generate_completion), plus "cache_prompt": false, so that no pass reuses another's tokens.
     `prompt` = the prompt file's text; llama-cli drops one newline at its end when it reads the file and one more before it
@@ -570,7 +570,8 @@ def llama_server_request(prompt, thinking=None, stream=True, top_1=False):
     LLAMA_GREEDY_FLAGS' three values into the request besides. stream=False asks for one JSON answer instead of the events
     llama-cli reads."""
     from engine_settings import settings
-    return settings("request", "matrix", prompt, thinking=thinking, stream=stream, top_1=top_1).options
+    body = settings("request", "matrix", prompt, budget, thinking, stream, top_1)
+    return body if plan else body.options
 
 
 def llama_server_http(body):
@@ -581,7 +582,7 @@ def llama_server_http(body):
             b"Content-Length: %d\r\nConnection: close\r\n\r\n" % len(data)) + data
 
 
-def parse_llama_server(answer):
+def parse_llama_server(answer, *, draft=None):
     """One answer of llama-server, events (stream) or one JSON object, with or without its HTTP headers -> (metrics, reply,
     flags).
 
@@ -616,6 +617,8 @@ def parse_llama_server(answer):
             content.append(part.get("content") or "")
             finish = choice.get("finish_reason") or finish
     if timings:
+        if draft is not None:
+            draft.update(guessedTokens=timings.get("draft_n", 0), acceptedTokens=timings.get("draft_n_accepted", 0))
         metrics = {"promptTokenCount": timings["prompt_n"], "generatedTokenCount": timings["predicted_n"],
                    "promptTokensPerSecond": timings["prompt_per_second"],
                    "decodeTokensPerSecond": timings["predicted_per_second"],

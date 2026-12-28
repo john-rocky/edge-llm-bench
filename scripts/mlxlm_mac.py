@@ -318,15 +318,22 @@ def host_look():
         return {}
 
 
-def host_beside(first=None):
-    """One end of a pass: the whole machine, this process, which holds the engine, and the other programs on the GPU. With the first end:
+def host_beside(first=None, pid=None):
+    """One end of a pass: the whole machine, the engine, and the other programs on the GPU. With the first end:
     {conditions key: what other programs used in between}. The GPU's read takes a moment, so it is the outer one at both ends."""
     try:
         from mac_host_busy import between, gpu_between, gpu_moment, moment, own_seconds
         if first is None:
             gpu = gpu_moment()
-            return gpu, moment(own_seconds())
-        now = moment(own_seconds())
+        if pid:
+            from mac_rusage import cpu_seconds, pid_rusage
+            usage = pid_rusage(pid)
+            seconds = cpu_seconds(usage) if usage else None
+        else:
+            seconds = own_seconds()
+        if first is None:
+            return gpu, moment(seconds)
+        now = moment(seconds)
         return {"hostLoad": between(first[1], now), "hostGpu": gpu_between(first[0], gpu_moment())}
     except Exception:  # noqa: BLE001 - as above
         return None if first is None else {}
@@ -352,12 +359,11 @@ def text_check(text, task, package):
 
 
 def build_record(args, ctx, index, res, text, first_stop, wall, before, after):
-    budget, first = ctx["budget"], index == 0
+    budget = ctx["budget"]
     threshold = ctx.get("engineSettings", {}).get("MLX_SDPA_D512_MIN_KL")
     vlm = args.package == VLM
     stamp = (VLM_STAMP if vlm else STAMP) + (MLX_SDPA_STAMP + threshold if threshold is not None else "")
-    verdict = text_check(text, args.task, args.package)
-    flags = list(verdict.get("flags") or [])
+    flags = []
     if res["generation_tokens"] > budget or (not vlm and res["generation_tokens"] != budget):
         flags.append(f"generated-{res['generation_tokens']}-of-{budget}")
     for key in ("prompt_tps", "generation_tps", "peak_memory_bytes"):
@@ -373,33 +379,12 @@ def build_record(args, ctx, index, res, text, first_stop, wall, before, after):
                "promptTokenCount": res["prompt_tokens"], "generatedTokenCount": res["generation_tokens"],
                "firstTokenLatencyMS": 1000.0 * first_s if first_s else None,
                "decodeTokensPerSecondWallClock": later / reply_s if reply_s > 0 and later else None,
-               "memoryPeakAllocatedMB": res["peak_memory_bytes"] / 1e6 if res["peak_memory_bytes"] else None,
-               "coldRun": first,
-               "harnessStamp": stamp, "initialThermalState": before["thermal"], "finalThermalState": after["thermal"]}
-    metrics.update(res.get("footprint", {}))
+               "memoryPeakAllocatedMB": res["peak_memory_bytes"] / 1e6 if res["peak_memory_bytes"] else None}
     basis = f"memoryPeakAllocatedMB (decimal MB) from {VLM_MEMORY_BASIS if vlm else MEMORY_BASIS}. {FOOTPRINT_BASIS}"
-    if res.get("footprint_error"):
-        basis += f" Process memory unavailable: {res['footprint_error']}."
+    conditions = {"firstTokenClock": "call to first text", "gpuAccelerator": "MLX Metal", "mlxPackageRoot": ctx["mlx_root"],
+                  "sampler": "greedy (mlx_lm stream_generate default sampler, temperature 0)"}
     if vlm:
         metrics["stopReason"] = res.get("finish_reason")
-    metrics = {k: v for k, v in metrics.items() if v is not None}
-    conditions = {"warm": not first, "regime": "cold" if first else "warm", "warmupGenerations": 0, "runIndex": index,
-                  "memoryBasis": basis, "firstTokenClock": "call to first text",
-                  "passState": "first pass" if first else "after a full pass",
-                  "sampler": "greedy (mlx_lm stream_generate default sampler, temperature 0)",
-                  "maxOutputTokens": budget, "chatTemplate": ctx["chat_template"],
-                  "gpuAccelerator": "MLX Metal", "engines": ctx["engines"], "engineLibraries": ctx["libraries"],
-                  "pythonExecutable": sys.executable, "pythonVersion": platform.python_version(),
-                  "mlxPackageRoot": ctx["mlx_root"],
-                  "versionSlot": "beside" if args.beside else "pinned", "pinnedVersion": ctx["pinned_version"],
-                  "thermalInitial": before["thermal"], "thermalFinal": after["thermal"],
-                  "loadAverage": before["loadAverage"][0], "loadAverages": before["loadAverage"],
-                  "cpuSpeedLimit": before["cpuSpeedLimit"], "launchWallSeconds": round(wall, 3),
-                  "modelLoadSeconds": ctx["load_seconds"], "textCheck": verdict,
-                  "textOutputSHA256": hashlib.sha256(text.encode()).hexdigest()}
-    if "engineSettings" in ctx:
-        conditions["engineSettings"] = ctx["engineSettings"]
-    if vlm:
         conditions.update(sampler="greedy (mlx_vlm stream_generate, temperature 0)", stopTokensIgnored=False,
                           thinking=False, speculativeDecoding=args.drafter == "on",
                           drafter={**ctx["helper"], **res.get("drafter", {})})
@@ -408,6 +393,33 @@ def build_record(args, ctx, index, res, text, first_stop, wall, before, after):
     if not vlm and ctx["chat_template"] == "jinja":
         # nothing is passed to the template (no enable_thinking): its own default decides, as the schema names it
         conditions["thinking"] = "template-default"
+    return pass_record(args, ctx, index, res, text, wall, before, after, metrics, flags, conditions, stamp, basis)
+
+
+def pass_record(args, ctx, index, res, text, wall, before, after, metrics, flags, specific, stamp, basis):
+    """The same pass, host readings, text check and provenance for the Mac tools outside the app."""
+    first, budget = index == 0, ctx["budget"]
+    verdict = text_check(text, args.task, args.package)
+    flags = list(verdict.get("flags") or []) + flags
+    metrics.update(coldRun=first, harnessStamp=stamp, initialThermalState=before["thermal"], finalThermalState=after["thermal"])
+    if res.get("footprint_error"):
+        basis += f" Process memory unavailable: {res['footprint_error']}."
+    metrics.update(res.get("footprint", {}))
+    metrics = {k: v for k, v in metrics.items() if v is not None}
+    conditions = {**specific, "warm": not first, "regime": "cold" if first else "warm", "warmupGenerations": 0, "runIndex": index,
+                  "memoryBasis": basis,
+                  "passState": "first pass" if first else "after a full pass",
+                  "maxOutputTokens": budget, "chatTemplate": ctx["chat_template"],
+                  "engines": ctx["engines"], "engineLibraries": ctx["libraries"],
+                  "pythonExecutable": sys.executable, "pythonVersion": platform.python_version(),
+                  "versionSlot": "beside" if getattr(args, "beside", "") else "pinned", "pinnedVersion": ctx["pinned_version"],
+                  "thermalInitial": before["thermal"], "thermalFinal": after["thermal"],
+                  "loadAverage": before["loadAverage"][0], "loadAverages": before["loadAverage"],
+                  "cpuSpeedLimit": before["cpuSpeedLimit"], "launchWallSeconds": round(wall, 3),
+                  "modelLoadSeconds": ctx["load_seconds"], "textCheck": verdict,
+                  "textOutputSHA256": hashlib.sha256(text.encode()).hexdigest()}
+    if "engineSettings" in ctx:
+        conditions["engineSettings"] = ctx["engineSettings"]
     if before.get("others") is not None:
         conditions["busyOthers"] = before["others"]
     if ctx["prompt_version"]:
@@ -416,23 +428,21 @@ def build_record(args, ctx, index, res, text, first_stop, wall, before, after):
         conditions["protocolFlags"] = flags
     rel = (lambda p: os.path.relpath(p, REPO) if str(p).startswith(str(REPO)) else str(p))
     model = {"id": args.model_id, "quantization": ctx["quantization"], "file": str(ctx["folder"])}
-    if args.revision:
+    if getattr(args, "revision", None):
         model["hfRevision"] = args.revision
-    versions = ctx["engines"]
-    packages = " + ".join(f"{name} {versions[name]}" for name in (*PACKAGES, VLM) if name in versions)
+    model.update(ctx.get("model", {}))
     return {"schemaVersion": 1, "id": str(uuid.uuid4()),
             "timestamp": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "runtime": f"{VLM}-drafter-{args.drafter}" if vlm else RUNTIME, "engineVersion": ctx["engine_version"],
-            "engineArtifact": (f"{packages} "
-                               f"(libmlx.dylib sha256:{ctx['libraries'].get('mlx/lib/libmlx.dylib', '?')})"),
+            "runtime": f"{args.package}-drafter-{args.drafter}" if args.drafter else args.package, "engineVersion": ctx["engine_version"],
+            "engineArtifact": ctx["artifact"],
             "model": model, "task": args.task, "device": ctx["device"], "conditions": conditions,
             "metrics": metrics, "harnessStamp": stamp, "decodedText": text, "outputSample": text[:4000],
-            "provenance": {"harness": "scripts/mlxlm_mac.py", "rawLog": rel(ctx["log"]), "campaign": rel(args.campaign_dir),
+            "provenance": {"harness": ctx["harness"], "rawLog": rel(ctx["log"]), "campaign": rel(args.campaign_dir),
                            "command": shlex.join([sys.executable] + sys.argv),
-                           "definitions": VLM_DEFINITIONS if vlm else DEFINITIONS,
-                           "memoryBasis": VLM_MEMORY_BASIS if vlm else MEMORY_BASIS, "modelFolder": str(ctx["folder"]),
+                           "definitions": ctx["definitions"],
+                           "memoryBasis": ctx["memory_basis"], "modelFolder": str(ctx["folder"]),
                            "modelWeights": ctx["weights"], "hostBefore": before, "hostAfter": after},
-            "status": "ok" if not flags and res["generation_tps"] else "failed"}
+            "status": "ok" if not flags and metrics.get("decodeTokensPerSecond") else "failed"}
 
 
 def validate(rec):
@@ -569,13 +579,53 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights, plan,
             raise RuntimeError("stream_generate gave no response")
         return last, parts, at_first, first_at, last_at
 
+    ctx = {"engineSettings": plan.record, "budget": budget, "engine_version": entry["engine_version"], "pinned_version": pinned_version,
+           "engines": dict(versions, python=platform.python_version()), "libraries": libraries,
+           "mlx_root": str(site_root()),
+           "folder": folder, "weights": [{"name": p.name, "bytes": p.stat().st_size} for p in weights],
+           "quantization": quantization_label(config), "chat_template": chat_template,
+           "prompt_version": prompt_version(args.task), "device": device_info(), "log": log_path,
+           "load_seconds": load_seconds, "helper": helper[1] if helper else None}
+    versions = ctx["engines"]
+    packages = " + ".join(f"{name} {versions[name]}" for name in (*PACKAGES, VLM) if name in versions)
+    artifact = f"{packages} (libmlx.dylib sha256:{ctx['libraries'].get('mlx/lib/libmlx.dylib', '?')})"
+    ctx.update(artifact=artifact, harness="scripts/mlxlm_mac.py", definitions=VLM_DEFINITIONS if vlm else DEFINITIONS,
+               memory_basis=VLM_MEMORY_BASIS if vlm else MEMORY_BASIS)
+
+    def prepare():
+        return speculative_stats_snapshot(drafter) if drafter else None
+
+    def finish(answer, counted, tic):
+        last, parts, at_first, first_at, last_at = answer
+        peak = last.peak_memory * 1e9 if vlm else get_peak()
+        res = {"prompt_tps": last.prompt_tps, "generation_tps": last.generation_tps,
+               "prompt_tokens": getattr(last, "prompt_tokens", prompt_count),
+               "generation_tokens": last.generation_tokens, "peak_memory_bytes": peak}
+        if vlm:
+            res.update(finish_reason=last.finish_reason, drafter=helper_stats(*(speculative_stats_since(drafter, counted) if drafter else (0, 0, 0))))
+            text, first_stop, count = "".join(parts), None, last.generation_tokens
+        else:
+            first_stop = next((j for j, t in enumerate(parts) if t in eos), None)
+            text, count = tokenizer.decode(parts), len(parts)
+        if first_at is not None:
+            res.update(first_text_s=first_at - tic, reply_s=last_at - first_at, tokens_after_first_text=count - at_first)
+        return res, text, first_stop
+
+    with log_path.open("a", encoding="utf-8") as log:
+        log.write(f"{dt.datetime.now().isoformat()} {args.package} {entry['engine_version']} {args.model_id} {args.task} "
+                  f"prompt_tokens={prompt_count} budget={budget} load_s={load_seconds} eos={sorted(eos)}\n")
+        return passes(args, ctx, log, generate, finish, build_record, prompt_count, prepare, reset_peak)
+
+
+def passes(args, ctx, log, generate, finish, record, prompt_count=None, prepare=lambda: None, reset=lambda: None, pid=None):
+    """One first pass, then the counted passes. Keep a failed pass and stop that launch."""
     def failed_run(index, what, error, before, tic):
         """A run that raised stays in the capture as a failed record (failed-runs-stay)."""
         wall = time.perf_counter() - tic
         sampler.end()
         res = {"prompt_tps": None, "generation_tps": None, "prompt_tokens": prompt_count, "generation_tokens": 0,
                "peak_memory_bytes": None, "footprint_error": sampler.error or "pass did not finish"}
-        rec = build_record(args, ctx, index, res, "", None, wall, before, host_snapshot())
+        rec = record(args, ctx, index, res, "", None, wall, before, host_snapshot())
         rec["conditions"].setdefault("protocolFlags", []).append(f"{what}: {type(error).__name__}: {error}"[:500])
         # what the run did before it raised is unknown: no token count, no rate
         for key in ("generatedTokenCount", "decodeTokensPerSecondWallClock"):
@@ -584,29 +634,20 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights, plan,
         write_record(rec, args.output)
         return without_home(f"Trial {index}: FAILED ({what}: {type(error).__name__}: {error})")
 
-    ctx = {"engineSettings": plan.record, "budget": budget, "engine_version": entry["engine_version"], "pinned_version": pinned_version,
-           "engines": dict(versions, python=platform.python_version()), "libraries": libraries,
-           "mlx_root": str(site_root()),
-           "folder": folder, "weights": [{"name": p.name, "bytes": p.stat().st_size} for p in weights],
-           "quantization": quantization_label(config), "chat_template": chat_template,
-           "prompt_version": prompt_version(args.task), "device": device_info(), "log": log_path,
-           "load_seconds": load_seconds, "helper": helper[1] if helper else None}
-    with log_path.open("a", encoding="utf-8") as log, FootprintSampler() as sampler:
-        log.write(f"{dt.datetime.now().isoformat()} {args.package} {entry['engine_version']} {args.model_id} {args.task} "
-                  f"prompt_tokens={prompt_count} budget={budget} load_s={load_seconds} eos={sorted(eos)}\n")
+    with FootprintSampler(pid) as sampler:
         look = host_look()
         failed = False
         for index in range(args.runs + 1):      # 0 = the first pass of the launch
             if index > 1 and args.pause:
                 time.sleep(args.pause)
             before = host_snapshot()
-            reset_peak()
-            began = host_beside()
-            counted = speculative_stats_snapshot(drafter) if drafter else None
+            reset()
+            began = host_beside(pid=pid)
+            counted = prepare()
             sampler.begin()
             tic = time.perf_counter()
             try:
-                last, parts, at_first, first_at, last_at = generate()
+                answer = generate()
             except Exception as e:  # noqa: BLE001 - the run stays as failed; the later runs are not attempted
                 line = failed_run(index, "run raised" if index else "first pass raised", e, before, tic)
                 print(line, flush=True)
@@ -614,53 +655,54 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights, plan,
                 return 1
             wall = time.perf_counter() - tic
             footprint = sampler.end()
-            beside = host_beside(began) if began else {}
-            peak = last.peak_memory * 1e9 if vlm else get_peak()
+            beside = host_beside(began, pid) if began else {}
             after = host_snapshot()
-            res = {"prompt_tps": last.prompt_tps, "generation_tps": last.generation_tps,
-                   "prompt_tokens": getattr(last, "prompt_tokens", prompt_count),
-                   "generation_tokens": last.generation_tokens, "peak_memory_bytes": peak,
-                   "footprint": footprint, "footprint_error": sampler.error}
-            if vlm:
-                res.update(finish_reason=last.finish_reason, drafter=helper_stats(*(speculative_stats_since(drafter, counted) if drafter else (0, 0, 0))))
-                text, first_stop, count = "".join(parts), None, last.generation_tokens
-            else:
-                first_stop = next((j for j, t in enumerate(parts) if t in eos), None)
-                text, count = tokenizer.decode(parts), len(parts)
-            if first_at is not None:
-                res.update(first_text_s=first_at - tic, reply_s=last_at - first_at, tokens_after_first_text=count - at_first)
-            rec = build_record(args, ctx, index, res, text, first_stop, wall, before, after)
+            res, text, first_stop = finish(answer, counted, tic)
+            res.update(footprint=footprint, footprint_error=sampler.error)
+            peak = res.get("peak_memory_bytes")
+            rec = record(args, ctx, index, res, text, first_stop, wall, before, after)
             for key in ("hostLoad", "hostGpu"):
                 if read := {**(look.get(key) or {}), **({"pass": beside[key]} if beside.get(key) else {})}:
                     rec["conditions"][key] = read
             write_record(rec, args.output)
-            line = (f"Trial {index}: prompt_tps={res['prompt_tps']}, generation_tps={res['generation_tps']}, "
+            metrics = rec["metrics"]
+            line = (f"Trial {index}: prompt_tps={metrics.get('promptTokensPerSecond')}, generation_tps={metrics.get('decodeTokensPerSecond')}, "
                     f"peak_memory_MB={peak / 1e6 if isinstance(peak, (int, float)) else peak}, first_text_s={res.get('first_text_s')}, total_time={wall:.3f}, "
-                    f"generation_tokens={res['generation_tokens']}, first_stop={first_stop}, status={rec['status']}")
+                    f"generation_tokens={metrics.get('generatedTokenCount')}, first_stop={first_stop}, status={rec['status']}")
             print(line, flush=True)
             log.write(line + "\n")
             failed = failed or rec["status"] != "ok"
     return 1 if failed else 0
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def pass_arguments(ap, runs):
     ap.add_argument("--model-id")
-    ap.add_argument("--file", help="a local MLX folder (absolute or ~)")
-    ap.add_argument("--revision", help="the 40-hex HF commit whose cache snapshot is the folder")
     ap.add_argument("--task")
-    ap.add_argument("--package", choices=(RUNTIME, VLM), default=RUNTIME)
     ap.add_argument("--drafter", choices=("on", "off"))
-    ap.add_argument("--drafter-file", help="the helper model's registered Hub repository")
-    ap.add_argument("--runs", type=int, default=3)
+    ap.add_argument("--drafter-file", help="the registered helper file or repository")
+    ap.add_argument("--runs", type=int, default=runs)
     ap.add_argument("--pause", type=float, default=0, help="seconds between timed runs")
-    ap.add_argument("--beside", default="", help="a newer MLX release registered beside the pin (ops/beside-pins.json)")
     ap.add_argument("--output", type=Path)
     ap.add_argument("--campaign-dir", type=Path)
+    ap.add_argument("--dry-run", action="store_true", help="check the environment and the folder, load nothing")
+
+
+def pass_output(args):
+    args.output = args.output.resolve()
+    args.campaign_dir = (args.campaign_dir or args.output.parent).resolve()
+    program_names.log_beside(args.campaign_dir)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    pass_arguments(ap, 3)
+    ap.add_argument("--file", help="a local MLX folder (absolute or ~)")
+    ap.add_argument("--revision", help="the 40-hex HF commit whose cache snapshot is the folder")
+    ap.add_argument("--package", choices=(RUNTIME, VLM), default=RUNTIME)
+    ap.add_argument("--beside", default="", help="a newer MLX release registered beside the pin (ops/beside-pins.json)")
     ap.add_argument("--lock", type=Path, default=REPO / "environment.lock.json")
     ap.add_argument("--beside-pins", type=Path,
                     default=Path(os.environ.get("BENCH_EXTRA_PINS") or REPO / "ops" / "beside-pins.json"))
-    ap.add_argument("--dry-run", action="store_true", help="check the environment and the folder, load nothing")
     ap.add_argument("--print-python", action="store_true", help="print the registered interpreter and exit")
     args = ap.parse_args(argv)
     vlm = args.package == VLM
@@ -689,9 +731,7 @@ def main(argv=None):
         ap.error(f"--task must be one of {', '.join(TASKS)}")
     if args.runs < 1 or args.pause < 0:
         ap.error("runs must be positive, pause nonnegative")
-    args.output = args.output.resolve()
-    args.campaign_dir = (args.campaign_dir or args.output.parent).resolve()
-    program_names.log_beside(args.campaign_dir)
+    pass_output(args)
     budget = task_budget(args.task)
     plan = settings("mlx-vlm", budget, args.model_id) if vlm else settings("mlx", budget, PREFILL_STEP, model_id=args.model_id)
     os.environ.update(plan.env)  # even checking the distribution can import the parent package

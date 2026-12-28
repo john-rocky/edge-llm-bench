@@ -22,7 +22,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 from urllib.request import urlopen
 import zipfile
@@ -234,12 +233,11 @@ def install(runtime, asset, directory, again="./bench setup"):
         if not version or "v" + version[1] != tag:
             raise ValueError(f"unexpected LiteRT-LM package version: {version and version[1]}")
         return package, tag
-    with tarfile.open(path) as archive:     # Python has the filter from 3.11.4 on, and Debian 12 has 3.11.2
-        archive.extractall(directory, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+    import llama_server
+    llama_server.unpack(path, directory)
     binary = directory / f"llama-{tag}" / "llama-server"
     try:
-        output = subprocess.check_output([binary, "--version"], env=engine_env(runtime, binary),
-                                         text=True, errors="replace", stderr=subprocess.STDOUT, timeout=30)
+        output = llama_server.version(binary, engine_env(runtime, binary))
     except subprocess.CalledProcessError as exc:  # a small system without a library, or one that is too old
         said = (exc.output or str(exc)).strip()
         if lacks := re.search(r"error while loading shared libraries: (\S+): cannot open shared object file", said):

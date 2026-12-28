@@ -318,6 +318,13 @@ class ListCheck(Fixture):
     def errors(self, *rows):
         return validate_cells.validate_file(write(self.dir, *rows))[0]
 
+    def test_a_task_without_a_prompt_file_has_no_server_or_python_pair(self):
+        mid = "ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0"
+        opts = {"drafter": "on", "drafter-file": "mtp-gemma-4-E2B-it-Q4_0.gguf"}
+        for task, refused in (("short-chat", False), ("long-context-512", True)):
+            why = validate_cells.drafter_error("mac", "llama.cpp", mid, task, opts)
+            self.assertEqual("budgets.tsv" in why, refused, why)
+
     def test_two_files_cannot_share_a_mac_capture(self):
         models = ["maker/repo/file.1", "maker/repo/file_1"]
         rows = [f"mac litert-lm {model} short-chat runs=2 drafter={half}" for model in models for half in ("off", "on")]
@@ -342,6 +349,56 @@ class ListCheck(Fixture):
     def test_a_pair_passes(self):
         for row in (LITERT_ROW, LLAMA_ROW, MAC_ROW, MLX_ROW):
             self.assertEqual(self.errors(row + "off", row + "on"), [])
+
+    def test_mac_llama_list_and_prefetch_use_both_pins(self):
+        pair = Path(ROOT, "matrices/mac-llama-helper.cells")
+        off, on = pair.read_text().splitlines()
+        self.assertEqual(self.errors(off, on), [])
+        repo = "ggml-org/gemma-4-E2B-it-GGUF"
+        model = drafters.mac_gguf(off.split()[2])
+        helper = "mtp-" + model["file"]
+        entry = drafters.load_table()["llama.cpp"][repo][helper]
+        self.assertEqual([(row.target.repo, row.target.revision, row.target.primary) for row in prefetch_models.resolve_rows(pair, "mac", {})],
+                         [(repo, model["revision"], model["file"]), (repo, entry["revision"], helper)] * 2)
+        for row, why in ((off, "stands alone"), (on.replace(helper, "unknown.gguf"), "not a helper model"),
+                         (on + " backend=cpu", "on the GPU"), (on + " beside=b14444", "pinned llama-server"),
+                         (on.replace("short-chat-code-gen256", "native-benchmark-1024x256"), "needs a real text")):
+            self.assertIn(why, " ".join(self.errors(row)))
+
+    def test_closest_sibling_in_bits(self):
+        entry = dict(where="beside", bytes=12, revision="b" * 40, sha256="c" * 64)
+        table = {"llama.cpp": {"owner/model": {f"mtp-model-Q{n}_0.gguf": entry for n in (4, 8)}}}
+        model = "model-Q5_K_M.gguf"
+        with self.assertRaisesRegex(ValueError, "closest helper is drafter-file=mtp-model-Q4_0.gguf"):
+            drafters.gguf_helper("owner/model", "mtp-model-Q8_0.gguf", table, model)
+        best = drafters.gguf_helper("owner/model", "mtp-model-Q4_0.gguf", table, model)
+        self.assertEqual(best["repo"], "owner/model")
+
+    def test_external_gguf_is_mac_only(self):
+        target = "LiquidAI/LFM3-1.7B-GGUF"
+        helper = "LiquidAI/LFM3-1.7B-DFlash2-GGUF/LFM3-1.7B-DFlash2-Q4_0.gguf"
+        rows = [f"mac llama.cpp {target}/LFM3-1.7B-QAD-Q4_0 short-chat runs=2 drafter-file={helper} drafter={half}"
+                for half in ("off", "on")]
+        self.assertEqual(self.errors(*rows), [])
+        path = write(self.dir, *rows)
+        got = prefetch_models.resolve_rows(Path(path), "mac", {})
+        repo, name = helper.rsplit("/", 1)
+        self.assertEqual((got[1].target.repo, got[1].target.primary), (repo, name))
+        self.assertEqual(dashboard_job.cells_files_wanted([path])[repo], [name])
+        phone = f"android llama.cpp {target} short-chat file=LFM3-1.7B-Q8_0.gguf runs=2 drafter-file={helper} drafter=on"
+        self.assertIn("only draft-mtp from the same repository", " ".join(self.errors(phone)))
+
+    def test_add_external_gguf_reads_the_helpers_repository(self):
+        table = Path(self.dir, "drafters.json")
+        table.write_text("{}")
+        info = {"size": 70, "sha256": "b" * 64}
+        with unittest.mock.patch.object(drafters, "TABLE", str(table)), \
+                unittest.mock.patch.object(drafters.model_bits, "hub_files", return_value=("c" * 40, {"a.gguf": info})) as hub, \
+                unittest.mock.patch.object(drafters, "where", return_value="beside"):
+            drafters.main(["add", "llama.cpp", "maker/model", "other/helper/a.gguf", "--spec-type", "draft-dspark", "--draft-max", "7"])
+        hub.assert_called_once_with("other/helper", "main")
+        self.assertEqual(drafters.load_table(table)["llama.cpp"]["maker/model"]["other/helper/a.gguf"],
+                         dict(where="beside", revision="c" * 40, bytes=70, sha256="b" * 64, specType="draft-dspark", draftMax=7))
 
     def test_mlx_vlm_list_words_and_pins(self):
         target = "mlx-community/Qwen3.5-4B-MLX-4bit"
@@ -387,7 +444,7 @@ class ListCheck(Fixture):
                 (LLAMA_ROW.replace(" drafter=", ""), "drafter-file= goes with drafter="),
                 (LITERT_ROW + "yes", "want on|off"),
                 (f"mac {LITERT.replace('gemma-4-E2B-it-litert-lm', 'Qwen3-0.6B')} short-chat runs=1 drafter=on", "holds no helper model"),
-                ("mac llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat runs=1 drafter=on", "command line tools only"),
+                ("mac llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat runs=1 drafter=on", "needs drafter-file=FILE.gguf"),
                 (MLX_ROW.replace(f" drafter-file={MLX_HELPER}", "") + "on", "needs drafter-file=OWNER/NAME"),
                 (MLX_ROW.replace(MLX_HELPER, "org/unknown") + "on", f"scripts/drafters.py add mlx-swift {MLX_TARGET} org/unknown"),
                 (MLX_ROW.replace("short-chat", "quality") + "on", "needs a real text"),
@@ -487,6 +544,9 @@ class ListCheck(Fixture):
             return unittest.mock.Mock(read=lambda pos, size: data[pos:pos + size])
         self.assertEqual(drafters.where(gguf(**{"general.architecture": "gemma4-assistant"})), "beside")
         self.assertEqual(drafters.where(gguf(**{"general.architecture": "qwen35", "qwen35.nextn_predict_layers": 1})), "inside")
+        self.assertEqual(drafters.where(gguf(**{"general.architecture": "qwen35", "qwen35.nextn_predict_layers": 1}),
+                                        "mtp-Qwen3.5-4B-Q4_0.gguf"), "beside")
+        self.assertEqual(drafters.where(gguf(**{"general.architecture": "dflash"})), "beside")
         self.assertIsNone(drafters.where(gguf(**{"general.architecture": "gemma4", "gemma4.block_count": 30})))
         with open(drafters.TABLE, encoding="utf-8") as fh:
             for repos in json.load(fh).values():
@@ -912,7 +972,7 @@ class Apart(Fixture):
         left_out = judge.helper_left_out()
         self.assertEqual([line.split(":")[0] for line in left_out],
                          ["Tool calls", "Changes to a given program", "Facts picked out of a text",
-                          "llama.cpp on a Mac", "mlx-lm", "ExecuTorch", "ONNX Runtime GenAI", "Core AI"])
+                          "mlx-lm", "ExecuTorch", "ONNX Runtime GenAI", "Core AI"])
         self.assertIn(f"\n{judge.HELPER_LEFT_OUT}:\n\n" + "\n".join(f"- {line}" for line in left_out) + "\n", markdown)
         self.assertIn(f"<details><summary>{judge.HELPER_LEFT_OUT}</summary><ul>" + "".join(f"<li>{page.esc(line)}</li>" for line in left_out), shown)
 
@@ -989,6 +1049,45 @@ class Apart(Fixture):
         row, = rows
         self.assertEqual((row["mem_mb"], row["mem_peak_mb"], row["mem_peak_since_start_mb"]), (1620, 1780, 2100))
         self.assertIn("| 1620 | 1780 |", render_dashboard.render_md(rows, cells, 10, today))
+
+    def test_mac_llama_server_rates_already_count_the_steps_after_the_first(self):
+        rec = {"task": TEXT, "device": {"systemName": "macOS"},
+               "metrics": {"generatedTokenCount": 64, "decodeTokensPerSecond": 8, "decodeTokensPerSecondWallClock": 7.875,
+                           "stopReason": "length"}}
+        self.assertTrue(build_summary.reply_counts_first_token(dict(rec, runtime="llama.cpp")))
+        for half in ("on", "off"):
+            self.assertFalse(build_summary.reply_counts_first_token(dict(rec, runtime="llama.cpp-drafter-" + half)))
+
+    def test_mac_llama_numbers_only_in_the_helper_table(self):
+        results = test_history_page.Results(os.path.join(self.dir, "server"))
+        mac = {"modelIdentifier": "Mac16,9", "systemName": "macOS", "systemVersion": "27.0", "ddp": None}
+        helper = dict(guessedTokens=55, acceptedTokens=44, tokensPerRound=3.32, repo="org/model", file="mtp.gguf")
+        for day in ("20", "21"):
+            results.session("2026-12-" + day, [("llama.cpp" + suffix, "b13368", speed, 1000,
+                            dict(task=task, program="llama-server", passState="after a full pass", **opts))
+                            for task in (TEXT, "short-chat-code-gen256") for suffix, speed, opts in (
+                                ("-drafter-on", 87, dict(speculativeDecoding=True, drafter=helper)),
+                                ("-drafter-off", 53, dict(speculativeDecoding=False)))],
+                            phone=mac, device="this-mac")
+        folder = records.read(results.path)
+        markdown = self.helper_markdown(folder)
+        main, pairs = markdown.split("## With and without a helper model")
+        self.assertEqual(pairs.count("| llama.cpp | 53.0 | 87.0 |"), 2)
+        data = news.compute(folder)
+        self.assertFalse(data["tables"])
+        self.assertEqual(data["changes"], news.changes({}, data["last"]))
+        shown = page.render(data)
+        self.assertEqual(shown.count("<td>53.0</td><td>87.0</td>"), 2)
+        for rows in data["pairs"].values():
+            shown = shown.replace(page.drafter_table(data, rows), "")
+        for other in (main, shown):
+            for number in ("53.0", "87.0"):
+                self.assertNotIn(number, other)
+        for words in (pairs, page.render(data)):
+            for phrase in ("llama-server, outside the app", "at most 3 guesses", "7 for MiniCPM5 2B", "10 for LFM2.5 2.6B",
+                           "15 for LFM3 1.7B", "org/model/mtp.gguf"):
+                self.assertIn(phrase, words)
+        self.assertNotIn("outside the app", " ".join(judge.helper_notes({"llama.cpp"})))
 
     def test_mlx_vlm_speeds_have_their_own_name_on_both_pages(self):
         results = test_history_page.Results(os.path.join(self.dir, "mlx-vlm"))

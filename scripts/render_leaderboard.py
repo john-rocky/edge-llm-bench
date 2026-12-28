@@ -5922,7 +5922,7 @@ def _guesses(conditions):
 
 
 def drafter_names(reports):
-    return ", ".join(sorted({name for d in reports if (name := d.get("repo") or d.get("file"))}))
+    return ", ".join(sorted({"/".join(filter(None, (d.get("repo"), d.get("file")))) for d in reports if d.get("repo") or d.get("file")}))
 
 
 def drafter_file(model, file):
@@ -5958,21 +5958,30 @@ HELPER_AVAILABILITY_COLUMNS = ("model", *drafters.HELPER_PROGRAMS.values())
 
 def helper_settings(programs):
     """What the programs of a table were told in the runs with a helper. The numbers that a helper's page asks for stand in models/drafters.json."""
-    asked = collections.defaultdict(set)
-    for model, helpers in drafters.load_table()["mlx-vlm"].items():
-        for entry in helpers.values():
-            if entry.get("blockSize"):
-                asked[entry["blockSize"]].add(logical_model(model).split(" (")[0])
-    sizes = "; ".join(f"{size} for {', '.join(sorted(models))}" for size, models in sorted(asked.items()))
+    table = drafters.load_table()
+
+    def limits(program, key, flag):
+        asked = collections.defaultdict(set)
+        for model, helpers in table.get(program, {}).items():
+            for entry in helpers.values():
+                if entry.get(key):
+                    name = logical_model(model).split(" (")[0]
+                    if "/" in name:
+                        name = name.split("/")[-1].removesuffix("-GGUF").replace("-", " ")
+                    asked[entry[key]].add(name)
+        sizes = "; ".join(f"{size} for {', '.join(sorted(models))}" for size, models in sorted(asked.items()))
+        return f", or as many as the helper’s page asks for with {flag} ({sizes})." if sizes else "."
+
     lines = {"litert-lm": "LiteRT-LM has speculative decoding on, as its guide recommends for every task on a GPU.",
              "mlx-swift": "MLX makes as many guesses a round as the helper was made for.",
              "mlx-vlm": "mlx-vlm makes as many guesses a round as the helper was made for"
-                        + (f", or as many as the helper’s page asks for with --draft-block-size ({sizes})." if sizes else "."),
-             "llama.cpp": "llama.cpp keeps its own number of guesses a round."}
+                        + limits("mlx-vlm", "blockSize", "--draft-block-size"),
+             "llama.cpp": "llama.cpp makes at most 3 guesses a round by default"
+                          + limits("llama.cpp", "draftMax", "--spec-draft-n-max")}
     return " ".join(["All questions ran with the same settings.", *(line for program, line in lines.items() if program in programs)])
 
 
-def helper_notes(programs):
+def helper_notes(programs, mac_server=False):
     prompt_file = "prompts/text-kinds.md"
     prompt_notes = Path(ROOT, prompt_file).read_text(encoding="utf-8").splitlines()
     fixed = next(line for line in prompt_notes if line.startswith("The words of the four questions were fixed on "))
@@ -5980,6 +5989,7 @@ def helper_notes(programs):
         HELPER_TEXT_NOTE,
         HELPER_MEMORY,
         helper_settings(programs),
+        *(["On a Mac these llama.cpp pairs run in llama-server, outside the app."] if mac_server else []),
         "“Without” is the same model file with the helper switched off or its separate file left out.",
         *(["LiteRT-LM itself reports the speed with the helper. It counts the first step too, so it reads up to 0.5 % low."] if "litert-lm" in programs else []),
         *([] if "llama.cpp" in programs else ["llama.cpp can use a helper model too. It has not been measured with one here yet."]),
@@ -6140,7 +6150,8 @@ def drafter_lines(device_rows):
                    without, enabled, *numbers, artifact, date)
             out.append("| " + " | ".join(row) + " |")
     programs = {engine_of(key[3]) for key, halves in cells.items() if {"on", "adaptive"} & halves.keys()}
-    return out + ["", *(line for note in helper_notes(programs) for line in (note, "")), f"{HELPER_LEFT_OUT}:", "",
+    mac_server = any(arm == "llama.cpp" and not plain and platform == "mac" for *_, arm, mid, file, plain, platform in cells)
+    return out + ["", *(line for note in helper_notes(programs, mac_server) for line in (note, "")), f"{HELPER_LEFT_OUT}:", "",
                   *(f"- {line}" for line in helper_left_out()), "", *table_notes(details)]
 
 

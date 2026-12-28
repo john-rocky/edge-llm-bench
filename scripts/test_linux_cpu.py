@@ -16,6 +16,7 @@ from unittest.mock import patch
 import zipfile
 
 import compare_screen
+import llama_server
 import linux_engines as engines
 import run_linux_cpu as cpu
 
@@ -167,7 +168,7 @@ class LinuxTest(unittest.TestCase):
 
     def test_a_python_without_the_filter_for_archives(self):
         unpack = tarfile.TarFile.extractall
-        with patch.object(engines, "tarfile", SimpleNamespace(open=tarfile.open)), \
+        with patch.object(llama_server, "tarfile", SimpleNamespace(open=tarfile.open)), \
                 patch.object(tarfile.TarFile, "extractall", lambda archive, path: unpack(archive, path)):
             self.assertEqual(self.install_llama("echo 'build 1, commit abc'")[1], "b1")
 

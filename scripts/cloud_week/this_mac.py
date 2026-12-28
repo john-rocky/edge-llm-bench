@@ -110,7 +110,11 @@ class Item:
     def why_not(self, row):
         """Why a row is not measured on this Mac, or ""."""
         reason = options(row).get("exclude")
-        return mac_list.in_words(reason) if reason else self.out.get(row.split()[1], "")
+        if reason:
+            return mac_list.in_words(reason)
+        if row.split()[1] == "llama.cpp" and "drafter" in options(row) and "llama-server" in self.out:
+            return self.out["llama-server"]
+        return self.out.get(row.split()[1], "")
 
     def skipped(self, row, reason):
         """A launch left out, with the content that was planned where known."""
@@ -255,9 +259,14 @@ def read_list(path, newest=False):
             item.files.append(selected)
             if held := mac_list.HELD.get(model_list.ref_of(file)):
                 item.needs[runtime] = held
-        if runtime in ("mlx-swift", "mlx-vlm") and "exclude" not in options(row) and (helper := options(row).get("drafter-file")):
+        if runtime in ("mlx-swift", "mlx-vlm", "llama.cpp") and "exclude" not in options(row) and (helper := options(row).get("drafter-file")):
             if helpers is None:
                 helpers = drafters.load_table(path.parent / DRAFTERS.name if newest else DRAFTERS)
+            if runtime == "llama.cpp":
+                draft = drafters.gguf_helper(file["repo"], helper, helpers, file["file"])
+                if not any(f["ref"] == draft["ref"] for f in item.files):
+                    item.files.append(draft)
+                continue
             if not (entry := helpers.get(runtime, {}).get(mid, {}).get(helper)):
                 raise ValueError(f"{helper} is not a helper for {mid} in models/drafters.json")
             if all((f["runtime"], f["ref"]) != (runtime, helper) for f in item.files):
@@ -1371,6 +1380,19 @@ def list_for(ctx, setup=False, look=False):
         notice = [True, f"this-mac: {'; '.join(missing)}."]
         if notice not in ctx.less:
             ctx.less.append(notice)
+    if setup and any(row.split()[1] == "llama.cpp" and "drafter" in options(row) and not item.why_not(row)
+                     for item in items for row in item.rows):
+        import llama_server_mac
+        try:
+            chosen["server_tag"] = llama_server_mac.prepare()
+        except mlxlm_mac.NotStaged as exc:
+            chosen["server_error"] = str(exc)
+            ctx.log(str(exc))
+            for item in items:
+                item.out["llama-server"] = str(exc)
+                # Keep a target that the app itself still needs.
+                targets = {row.split()[2] for row in item.rows if row.split()[1] == "llama.cpp" and not item.why_not(row)}
+                item.files = [f for f in item.files if f["runtime"] != "llama.cpp" or f["model_id"] in targets]
     return chosen, path, anchor, items, catalog
 
 
@@ -1421,6 +1443,8 @@ def fetch_all(ctx):
         raise ValueError('with "keep_files": false the night downloads each model itself, and --fetch has nothing to do')
     if why := chosen["release"].get("fallback"):
         short.append(why)
+    if chosen.get("server_error"):
+        short.append(chosen["server_error"])
     for item in items:
         if not item.files:
             continue
@@ -1580,6 +1604,9 @@ def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder, chosen, d
     (folder / "list.cells").write_text("".join(f"{row}\n" for item in items for row in item.rows))  # week.py, history_page
     catalog_file = live.work / "catalog.json"
     write_json(catalog_file, catalog)
+    if chosen.get("server_tag"):
+        session["mac"]["llama_server"] = chosen["server_tag"]
+        live.extra["BENCH_LLAMA_SERVER_READY"] = "1"
     stopped = ""
     try:
         for item, job in zip(items, session["jobs"]):

@@ -266,6 +266,34 @@ class WeekTest(unittest.TestCase):
         return path.read_text().splitlines() if path.exists() else []
 
     # ------------------------------------------------------------ the whole path
+    def test_gguf_pair_fetches_counts_and_drops_both_files_once(self):
+        target = "LiquidAI/LFM3-1.7B-GGUF"
+        repo = "LiquidAI/LFM3-1.7B-DFlash2-GGUF"
+        helper = repo + "/LFM3-1.7B-DFlash2-Q4_0.gguf"
+        self.cells.write_text("".join(f"mac llama.cpp {target}/LFM3-1.7B-Q8_0 short-chat runs=4 drafter={half} drafter-file={helper}\n"
+                                      for half in ("off", "on")))
+        _, (item,), _ = this_mac.read_list(self.cells)
+        model, draft = item.files
+        self.assertEqual((model["repo"], model["revision"]), (target, "a" * 40))
+        self.assertEqual((draft["ref"], draft["repo"], draft["revision"], draft["bytes"]),
+                         (helper, repo, "d061c25fbbc1c516a1e0ff077e0195bf860d2277", 231948000))
+        (compare.snapshot(model) / model["file"]).unlink()
+        disk = {}
+        self.assertFalse(this_mac.disk_short(item, item.files, disk))
+        self.assertIn(model["bytes"] + draft["bytes"], [size for size, _, _ in disk.values()])
+
+        def download(file):
+            folder = compare.snapshot(file)
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / file["file"]).write_bytes(file["repo"].encode())
+
+        with patch.object(compare, "fetch_published", side_effect=download) as fetched:
+            self.assertFalse(this_mac.fetch(item.files, self.log.append))
+            self.assertEqual(fetched.call_count, 2)
+        self.assertTrue(all(this_mac.in_cache(f) for f in item.files))
+        this_mac.delete_fetched(item.files, [], self.log.append)
+        self.assertFalse(any(this_mac.in_cache(f) for f in item.files))
+
     def test_mlx_helper_is_fetched_checked_counted_and_removed(self):
         self.measure_mlx_helper("LiquidAI/LFM2.5-2.6B-DSpark")
 

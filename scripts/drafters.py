@@ -173,24 +173,69 @@ def check_words(path):
     return len(seen)
 
 
-def where(source):
+def where(source, name=""):
     """"inside" or "beside" for an open model file, None for one without a helper model."""
     if source.read(0, 8) == b"LITERTLM":
         return "inside" if any("mtp_drafter" in str(value).lower() for section in model_bits.litertlm_sections(source)
                                for value in section["items"].values()) else None
-    cursor = model_bits.Cursor(source)
-    if cursor.take(4) != b"GGUF":
-        raise ValueError("neither a .litertlm nor a GGUF file")
-    cursor.num("<I")
-    cursor.num("<Q")
-    values = {}
-    for _ in range(cursor.num("<Q")):
-        key = cursor.string()
-        values[key] = cursor.value(cursor.num("<I"))
+    _, values = model_bits.gguf_facts(model_bits.Cursor(source))
+    if not name and isinstance(source, model_bits.LocalFile):
+        name = source.fh.name
     arch = values.get("general.architecture") or ""
-    if arch.endswith("-assistant"):
+    if arch.endswith("-assistant") or arch == "dflash" or Path(name).name.startswith("mtp-"):
         return "beside"
     return "inside" if values.get(f"{arch}.nextn_predict_layers") else None
+
+
+SPEC_TYPES = ("draft-mtp", "draft-dspark", "draft-dflash2")
+
+
+def gguf_address(target, name):
+    """A sibling file or OWNER/NAME/FILE in another repository."""
+    if not re.fullmatch(r"(?:(?:[\w.-]+/){2})?[\w.-]+\.gguf", name) or {"..", "."}.intersection(name.split("/")):
+        raise ValueError("drafter-file= needs FILE.gguf or OWNER/NAME/FILE.gguf")
+    repo, _, file = name.rpartition("/")
+    return repo or target, file
+
+
+def gguf_bits(name):
+    found = re.search(r"(?:^|[._-])(?:I?Q|BF|F)([0-9]+)", name, re.I)
+    return int(found[1]) if found else None
+
+
+def gguf_helper(target, name, table=None, model_file=None):
+    repo, file = gguf_address(target, name)
+    entries = (load_table() if table is None else table).get("llama.cpp", {}).get(target, {})
+    entry = entries.get(name, {})
+    if entry.get("where") != "beside":
+        raise ValueError(f"drafter-file={name}: not a helper model in models/drafters.json (python3 scripts/drafters.py add llama.cpp {target} {name})")
+    if (type(entry.get("bytes")) is not int or entry["bytes"] <= 0 or not re.fullmatch("[0-9a-f]{40}", entry.get("revision", ""))
+            or not re.fullmatch("[0-9a-f]{64}", entry.get("sha256", ""))):
+        raise ValueError(f"{name}: Mac needs the helper's size, revision and sha256. Run python3 scripts/drafters.py add llama.cpp {target} {name}")
+    if entry.get("specType", "draft-mtp") not in SPEC_TYPES or ("draftMax" in entry and
+            (type(entry["draftMax"]) is not int or entry["draftMax"] < 1)):
+        raise ValueError(f"{name}: invalid specType or draftMax in models/drafters.json")
+    if repo == target and model_file and name.startswith("mtp-") and (bits := gguf_bits(model_file)):
+        # The closest number of bits among the registered siblings, as in find_best_sibling.
+        distance = {key: abs(width - bits) for key, value in entries.items()
+                    if key.startswith("mtp-") and value["where"] == "beside" and (width := gguf_bits(key))}
+        if distance and distance.get(name) != min(distance.values()):
+            raise ValueError(f"{model_file}: the closest helper is drafter-file={min(distance, key=distance.get)}")
+    return dict(entry, repo=repo, file=file, runtime="llama.cpp", shards=1, ref=f"{repo}/{file}", model_id=name)
+
+
+def mac_gguf(mid):
+    """Use the same file and thinking setting as the weekly Mac catalog, including its newer list."""
+    import model_list
+    models = tracked_models().values()
+    if os.environ.get(WEEK_TABLE):
+        models = json.loads(Path(os.environ[WEEK_TABLE]).with_name("tracked-models.json").read_text())["models"]
+    compiled = model_list.compiled_ids()
+    for model in models:
+        for file in map(model_list.mac_content, model["files"]):
+            if file["runtime"] == "llama.cpp" and model_list.catalog_id(file, compiled) == mid:
+                return dict(file, thinking=model["thinking"], model_id=mid)
+    raise ValueError(f"no file for llama.cpp {mid} in tracked-models.json")
 
 
 def mlx_entry(target, helper, revision, runtime="mlx-swift"):
@@ -234,6 +279,8 @@ def main(argv=None):
     add.add_argument("file")
     add.add_argument("--revision", default="main")
     add.add_argument("--block-size", type=int, help="mlx-vlm: the --draft-block-size that the helper's own page asks for; without it the helper's config decides")
+    add.add_argument("--spec-type", choices=SPEC_TYPES)
+    add.add_argument("--draft-max", type=int)
     check = commands.add_parser("check")
     check.add_argument("path", nargs="?", type=Path, default=WORDS_FILE)
     args = ap.parse_args(argv)
@@ -244,6 +291,11 @@ def main(argv=None):
             sys.exit(str(exc))
         print(f"OK {args.path}: {count} model and program pairs")
         return
+    if args.spec_type or args.draft_max is not None:
+        if args.runtime != "llama.cpp":
+            ap.error("--spec-type and --draft-max are for llama.cpp")
+        if args.draft_max is not None and args.draft_max < 1:
+            ap.error("--draft-max must be positive")
     if args.runtime in ("mlx-swift", "mlx-vlm"):
         try:
             entry = mlx_entry(args.repo, args.file, args.revision, args.runtime)
@@ -254,13 +306,24 @@ def main(argv=None):
         except ValueError as exc:
             sys.exit(str(exc))
     else:
-        commit, files = model_bits.hub_files(args.repo, args.revision)
-        if args.file not in files:
-            sys.exit(f"{args.repo} has no file {args.file} at {commit}")
-        found = where(model_bits.HubFile(args.repo, args.file, commit, files[args.file]["size"]))
+        try:
+            repo, file = gguf_address(args.repo, args.file) if args.runtime == "llama.cpp" else (args.repo, args.file)
+        except ValueError as exc:
+            ap.error(str(exc))
+        commit, files = model_bits.hub_files(repo, args.revision)
+        if file not in files:
+            sys.exit(f"{repo} has no file {file} at {commit}")
+        info = files[file]
+        found = where(model_bits.HubFile(repo, file, commit, info["size"]), file)
         if not found:
-            sys.exit(f"{args.repo} {args.file}: its header names no helper model")
-        entry = {"where": found, "revision": commit, "sha256": files[args.file]["sha256"]}
+            sys.exit(f"{repo} {file}: its header names no helper model")
+        entry = {"where": found, "revision": commit, "sha256": info["sha256"]}
+        if found == "beside":
+            entry["bytes"] = info["size"]
+        if args.spec_type:
+            entry["specType"] = args.spec_type
+        if args.draft_max:
+            entry["draftMax"] = args.draft_max
     with open(TABLE, encoding="utf-8") as fh:
         table = json.load(fh)
     table.setdefault(args.runtime, {}).setdefault(args.repo, {})[args.file] = entry

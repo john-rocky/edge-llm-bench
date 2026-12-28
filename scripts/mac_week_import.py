@@ -127,7 +127,11 @@ def runs_asked(job, capture, helpers):
     if not rows and "_drafter-" not in name:
         rows = collections.Counter(row for row in measured_rows(job) if "drafter=" not in row
                                    and capture.startswith("_".join(row.split()[1:4]).replace("/", "_").replace(".", "_")))
-    return min((int(re.search(r"\sruns=(\d+)|$", row)[1] or 4) * (1 if capture.endswith(FIRST) else times) for row, times in rows.items()), default=1)
+    def passes(row):
+        runtime = row.split()[1]     # the Python drivers write their first pass beside those that count
+        first = runtime in ("mlx-lm", "mlx-vlm") or (runtime == "llama.cpp" and "drafter=" in row)
+        return int(re.search(r"\sruns=(\d+)|$", row)[1] or 4) + first
+    return min((passes(row) * (1 if capture.endswith(FIRST) else times) for row, times in rows.items()), default=1)
 
 
 def row_faults(session, found, listed):
@@ -187,6 +191,8 @@ def of_its_programs(rec, session):
     """Is the version of this record one that the session names? It names those of the published program. MLX's Python package is no part of
     that: scripts/session_check.py holds its version to environment.lock.json."""
     runtime, version = str(rec.get("runtime")), rec.get("engineVersion")
+    if runtime.startswith("llama.cpp-drafter-"):
+        return bool(version) and version == session["mac"].get("llama_server")
     engines = session["engines"]
     for name in MAC_PROGRAMS:
         if runtime == name or runtime.startswith(name + "-"):

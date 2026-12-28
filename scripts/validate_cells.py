@@ -146,7 +146,6 @@ def beside_builds(runtime, backend, tag):
 #   mlx-swift-lm 3.33.0         generate(..., mtpDrafter:) with an MLXLLM helper repository
 # and the others, with why a row cannot have it:
 NO_DRAFTER = {
-    ("mac", "llama.cpp"): "the Mac program runs llama.cpp's library, and its guessing loop is in the command line tools only (b13368 common/speculative.cpp)",
     "mlx-lm": "mlx-lm 0.32.2 takes a second whole model (--draft-model) and leaves out the helpers that come with a model",
     "executorch": "ExecuTorch v1.6.0 has such a loop in examples of its own (DFlash helpers), not in the runners these rows use",
     "onnxruntime-genai": "onnxruntime-genai 0.17 takes a helper that the model's folder names (model.draft) or holds (MtpGenerator), and these rows run the model alone",
@@ -186,10 +185,12 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None, drafter_table=None):
     if opts["drafter"] == "adaptive" and rt != "litert-lm":
         return f"drafter=adaptive is for LiteRT-LM only; {rt} cannot switch the helper model on and off as it runs"
     if (why := NO_DRAFTER.get((plat, rt)) or NO_DRAFTER.get(rt)) or (plat, rt) not in (("android", "litert-lm"), ("android", "llama.cpp"),
-                                                                                       ("mac", "litert-lm"), ("mac", "mlx-swift"), ("mac", "mlx-vlm")):
+                                                                                       ("mac", "llama.cpp"), ("mac", "litert-lm"), ("mac", "mlx-swift"), ("mac", "mlx-vlm")):
         return f"drafter= on {plat} {rt}: {why or 'no runner here passes it on'}"
     if not drafter_text_task(task):
         return "drafter= needs a real text: the forced token counts say nothing of a guess, and LiteRT-LM refuses them with it"
+    if plat == "mac" and rt in ("llama.cpp", "mlx-vlm") and task not in TEXT_BUDGETS:
+        return f"drafter= on Mac {rt} needs a task with a line in prompts/text/budgets.tsv, {task} has none"
     files = drafter_files if drafter_table is None else partial(drafter_files, table=drafter_table)
     own = opts.get("drafter-file")
     if opts.get("anchor") == "1":
@@ -204,6 +205,28 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None, drafter_table=None):
         return f"drafter=: engine-build={opts['engine-build']} is older than the engine's words for it, or names no release"
     if rt == "litert-lm" and own:
         return "drafter-file= is for llama.cpp: LiteRT-LM's helper model lies in the model's own file"
+    if rt == "llama.cpp" and plat == "mac":
+        import drafters
+        if opts.get("beside") or opts.get("backend") or opts.get("file"):
+            return "Mac llama.cpp drafter= runs the pinned llama-server on the GPU with the listed file, without beside=, backend= or file="
+        if not own:
+            return "Mac llama.cpp needs drafter-file=FILE.gguf or OWNER/NAME/FILE.gguf on both halves"
+        try:
+            if mac_week is None:
+                file = drafters.mac_gguf(mid)
+                drafters.gguf_helper(file["repo"], own, drafter_table, file["file"])
+            else:
+                # read_list has checked the model against the same commit as the helper.
+                drafters.gguf_helper("/".join(mid.split("/")[:2]), own, drafter_table)
+        except ValueError as exc:
+            return str(exc)
+        return ""
+    if rt == "llama.cpp" and own:
+        import drafters
+        table = drafters.load_table() if drafter_table is None else drafter_table
+        entry = table.get(rt, {}).get(mid, {}).get(own, {})
+        if "/" in own or entry.get("specType", "draft-mtp") != "draft-mtp" or "draftMax" in entry:
+            return "on a phone llama.cpp takes only draft-mtp from the same repository, with its default number of guesses"
     if plat == "mac" and mac_week is not None:
         return "" if opts.get("exclude") or mid in mac_week else "drafter=: this file holds no helper model by models/drafters.json"
     file, repo = opts.get("file"), mid
@@ -1236,7 +1259,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                         first, model = captures.setdefault(name, (where, mid))
                         if first != where:
                             errors.append(f"{where}: {mid} and {first}: {model} share the capture {name}")
-                    ignored = ("drafter",) if rt in ("mlx-swift", "mlx-vlm") else ("drafter", "drafter-file")
+                    ignored = ("drafter",) if plat == "mac" and rt != "litert-lm" else ("drafter", "drafter-file")
                     rest = tuple(sorted((k, v) for k, v in opts.items() if k not in ignored))
                     halves.setdefault((plat, rt, mid, task, rest), {})[opts["drafter"]] = where
                 elif task in TEXT_KINDS:
@@ -1290,6 +1313,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
             # uzu and the Mac Python package drivers resolve HF ids themselves (no
             # yardstick catalog); iPhone onnxruntime-genai rows are app catalog entries
             if (catalog is not None and plat not in ("android", "windows", "linux") and rt not in ("uzu", "mlx-lm", "mlx-vlm")
+                    and not (plat == "mac" and rt == "llama.cpp" and opts.get("drafter"))
                     and not mac_npu and not (plat == "mac" and rt == "onnxruntime-genai")
                     and opts.get("local") != "1" and opts.get("exclude") is None):
                 if mid not in catalog.get(rt, []):

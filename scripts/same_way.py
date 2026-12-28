@@ -112,7 +112,7 @@ def settings_of(record, picks=False):
     android_gpu = str(record.get("runtime")).startswith("litert-lm-gpu") and "ndroid" in str((record.get("device") or {}).get("systemName"))
     found = {
         # which program it was, the file says for certain; many older records keep no command
-        "program": built[1] or next(filter(None, map(program, commands)), None),
+        "program": built[1] or c.get("program") or next(filter(None, map(program, commands)), None),
         "gpu library": (c.get("gpuAccelerator") if c.get("gpuAccelerator") in LIBRARY else "unknown") if android_gpu else None,
         "threads": first(c.get("intraOpThreads") if c.get("threadsChosenBy") == "model" else None,
                          c.get("threads"), c.get("cpuThreads"), option("-t", "--threads", "--num_cpu_threads", "--cpu_threads", "--num_threads")),

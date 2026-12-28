@@ -204,6 +204,14 @@ def resolve_rows(path, platform, catalog, anchors_only=False):
             target = Target(model, (f"{folder}/*",), f"{folder}/genai_config.json", revision)
             rows.append(Row(line, runtime, model, target))
             continue
+        if platform == "mac" and runtime == "llama.cpp" and "drafter" in opts:
+            import drafters
+            file = drafters.mac_gguf(model)
+            for item in (file, drafters.gguf_helper(file["repo"], opts["drafter-file"], model_file=file["file"])):
+                name = item["file"]
+                target = Target(item["repo"], (name,), name, item["revision"])
+                rows.append(Row(line, runtime, model, target, item["bytes"], staged_repo=item["repo"], task=task))
+            continue
         if runtime in ("mlx-lm", "mlx-vlm"):
             # The row names the Hub revision of its folder, or a folder of this computer (scripts/mlxlm_mac.py), not an id of the catalog.
             revision = opts.get("revision")
