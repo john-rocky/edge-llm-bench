@@ -34,6 +34,7 @@ POLICIES = {"policy0": (3628800, 3187200, 3187200, "0 1 2 3 4 5"), "policy6": (4
 TOOLS = {
     "date": '#!/bin/sh\ncase "$1" in\n  +%s) cat "$PHONE/now" ;;\n  +%s%N) echo "$(cat "$PHONE/now")000000000" ;;\n  *) exec /bin/date "$@" ;;\nesac\n',
     "ceiling": '#!/bin/sh\ncp "$PHONE/cpufreq/policy6/$1" "$PHONE/ceiling.new" && mv "$PHONE/ceiling.new" "$PHONE/cpufreq/policy6/scaling_max_freq"\n',
+    "sample-wait": '#!/bin/sh\necho ready > "$PHONE/sampled"\nexec /bin/sleep 0.02\n',
     "sleep": """#!/bin/sh
 [ "${1%.*}" -gt 0 ] || exec /bin/sleep 0.02
 until mkdir "$PHONE/lock" 2>/dev/null; do /bin/sleep 0.01; done
@@ -67,6 +68,7 @@ esac
 }
 # every engine: on the CPU it lowers the clock's ceiling, which is back $COOL s later; it takes 10 s and prints its speeds
 ENGINE = """#!/bin/sh
+read -r ready < "$PHONE/sampled"
 echo "$(cat "$PHONE/now") ${0##*/} $*" >> "$PHONE/log"
 case "$*" in
   *--backend=gpu*|*"--device GPU"*) ;;
@@ -262,6 +264,7 @@ class Unit(Lab):
         phone = os.path.join(self.root, "phone")
         for name, text in TOOLS.items():
             write(os.path.join(phone, "tools", name), text, 0o755)
+        os.mkfifo(os.path.join(phone, "sampled"))
         for name, (most, rest, after, cpus) in POLICIES.items():
             most, rest = (top or most, held or rest) if name == "policy6" else (most, rest)
             now = warm[0] if warm and name == "policy6" else rest
@@ -278,6 +281,10 @@ class Unit(Lab):
                 write(dest, f["text"].replace(run_cell.DEV_DIR, dev))
         wrapper = read(run_ddp.WRAPPER).replace("CPUFREQ=/sys/devices/system/cpu/cpufreq", f"CPUFREQ={phone}/cpufreq")
         self.assertIn(f"{phone}/cpufreq", wrapper)
+        # Take the first sample before the engine changes the ceiling. The sampler's waits do not move the clock.
+        sample = "sleep 1; epid="
+        self.assertIn(sample, wrapper)
+        wrapper = wrapper.replace(sample, "sample-wait; epid=")
         argv = [next((f"--{k}={v}" for k, v in change.items() if a.startswith(f"--{k}=")), a).replace(run_cell.DEV_DIR, dev) for a in job["args"]]
         env = dict(os.environ, PHONE=phone, COOL=str(cool), HEAT=str(heat), PATH=os.path.join(phone, "tools") + os.pathsep + os.environ["PATH"])
         done = subprocess.run(["sh", write(os.path.join(phone, "wrapper.sh"), wrapper), *argv], capture_output=True, text=True, timeout=240, env=env)
