@@ -138,7 +138,7 @@ import bench_common  # noqa: E402  (what an engine takes where nothing gives it 
 import measured_files  # noqa: E402  (which model file a row measures, and where this host has it)
 import ortgenai_recipe  # noqa: E402  (stdlib lookup of the recipe registry)
 from bench_common import plain_arm  # noqa: E402
-from phone_host_gate import WAIT_TOOL, host_stage, report  # noqa: E402
+from phone_host_gate import MIN_TRANSFER, WAIT_TOOL, host_stage, report  # noqa: E402
 import validate_cells  # noqa: E402
 from validate_cells import beside_builds, settings_of, drafter_build, named_on_phone, size_exceptions, stamped_release  # noqa: E402
 
@@ -591,8 +591,42 @@ def own_npu_bundle(sha):
     return entry["quantization"], f"aot-fixed-{entry['cacheTokens']}"
 
 
+KNOWN_HASHES = os.path.join(ROOT, "logs", "file-hashes")
+
+
 def sha256_file(path):
-    with host_stage(f"hash {os.path.basename(path)}", os.path.getsize(path)):
+    """The sha256 of a file of this host. A large file is read once: every launch asks for the hash of its model file, and a
+    read of that size waits until no measurement of this computer runs (host_stage), while the phone lies idle. The hash is
+    kept under the file's identity: its device and inode, its size and both of its times to the nanosecond. So a file that
+    was written again, replaced or touched in any way is read again. A hash that cannot be kept only costs the next read."""
+    info = os.stat(path)
+    if info.st_size < MIN_TRANSFER:
+        return _read_sha256(path, info.st_size)
+    name = "-".join(str(n) for n in (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns))
+    note = os.path.join(KNOWN_HASHES, name)
+    try:
+        with open(note, encoding="utf-8") as fh:
+            known = fh.read().split()
+        if known and is_sha256(known[0]):
+            return known[0]
+    except (OSError, ValueError):
+        pass
+    digest, after = _read_sha256(path, info.st_size), os.stat(path)
+    same = all(getattr(after, k) == getattr(info, k) for k in ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns"))
+    if same and is_sha256(digest):
+        part = f"{note}.{os.getpid()}"
+        try:
+            os.makedirs(KNOWN_HASHES, exist_ok=True)
+            with open(part, "w", encoding="utf-8") as fh:
+                fh.write(f"{digest} {os.path.basename(path)}\n")
+            os.replace(part, note)
+        except OSError as e:
+            report(f"phone host hash {os.path.basename(path)}: not kept for the next launch ({e.strerror})")
+    return digest
+
+
+def _read_sha256(path, size):
+    with host_stage(f"hash {os.path.basename(path)}", size):
         return ortgenai_recipe.sha256(path)
 
 

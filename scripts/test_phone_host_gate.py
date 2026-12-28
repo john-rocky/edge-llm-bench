@@ -451,6 +451,40 @@ class PhoneHostGateTest(unittest.TestCase):
         self.assertEqual(ran, ["download", "hash", "push"])
         self.assertFalse(list(self.marks.iterdir()))
 
+    def test_a_large_file_is_read_for_its_hash_once(self):
+        """Every launch asks for the hash of its model file: the first one reads the file and waits for its turn, the next
+        ones do neither. A file with other bytes is read again, also with its size and its time as before."""
+        android = Path(__file__).resolve().parents[1] / "android" / "bench"
+        with patch.object(sys, "path", [str(android), *sys.path]):
+            import run_cell
+
+        model, notes, read = self.root / "fixture.litertlm", self.root / "file-hashes", run_cell.ortgenai_recipe.sha256
+        with model.open("wb") as file:
+            file.truncate(gate.MIN_TRANSFER)
+        with (patch.object(run_cell, "KNOWN_HASHES", str(notes)),
+              patch.object(run_cell.ortgenai_recipe, "sha256", side_effect=read) as reads):
+            first = run_cell.sha256_file(str(model))
+            self.assertEqual((first, reads.call_count, self.asked()), (read(str(model)), 1, 1))
+            self.assertEqual({run_cell.sha256_file(str(model)) for _ in range(3)}, {first})
+            self.assertEqual((reads.call_count, self.asked()), (1, 1))
+            before = model.stat()
+            with model.open("r+b") as file:
+                file.write(b"other")
+            os.utime(model, ns=(before.st_atime_ns, before.st_mtime_ns))
+            self.assertEqual((model.stat().st_size, model.stat().st_mtime_ns), (before.st_size, before.st_mtime_ns))
+            second = run_cell.sha256_file(str(model))
+            self.assertEqual((second, second != first, reads.call_count), (read(str(model)), True, 2))
+            for note in notes.iterdir():
+                note.write_text("")                                 # cut while it was written
+            self.assertEqual((run_cell.sha256_file(str(model)), reads.call_count), (second, 3))
+            small = self.root / "short-chat.txt"
+            small.write_text("one")
+            run_cell.sha256_file(str(small))
+            self.assertEqual(len(list(notes.iterdir())), 2)         # the two contents of the large file
+        with patch.object(run_cell, "KNOWN_HASHES", str(small / "file-hashes")):      # no place to keep it
+            self.assertEqual(run_cell.sha256_file(str(model)), second)
+        self.assertIn("phone host hash fixture.litertlm: not kept for the next launch", self.log.getvalue())
+
     def test_iphone_pull_marks_full_source_directory_only_at_threshold(self):
         xcrun = self.root / "xcrun"
         xcrun.write_text(f"#!{sys.executable}\n" + FAKE_XCRUN)
