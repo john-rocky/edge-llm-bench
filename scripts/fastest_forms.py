@@ -266,13 +266,17 @@ def numbers(version):
 
 def older(version, than):
     """Is a version older than a release? A build without a number is no release: True unless it is the very text, or the commit that the release
-    was made from, for records that hold a commit: "3.33.0=ca661dc6885f"."""
+    was made from, for records that hold a commit: "3.33.0=ca661dc6885f". The MLX program is named after its mlx-swift-lm (3.33.0), and one with
+    a newer mlx-swift after that package (0.33.1), which has numbers of its own: the tables know their order."""
     release, _, commit = than.partition("=")
     if commit and (version or "").startswith(commit):
         return False
     mine, theirs = numbers(version), numbers(release)
     if mine is None or theirs is None:
         return version != release
+    if {mine[0], theirs[0]} == {0, 3}:
+        import render_leaderboard      # here: it imports this module
+        return render_leaderboard.newer_release(".".join(map(str, theirs)), ".".join(map(str, mine)))
     return mine < theirs
 
 

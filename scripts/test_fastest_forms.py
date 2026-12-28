@@ -184,6 +184,8 @@ class Made(unittest.TestCase):
         mlx = "3.33.0=ca661dc6885f"      # the records of MLX hold a commit
         self.assertEqual([forms.older(v, mlx) for v in ("ca661dc6885f8603e911746838b60d312439a368", "60bd0d7880c82980f9481f8be78862e9b63c58a3", "3.33.0", "3.32.3", "3.33.1")], [False, True, False, True, False])
         self.assertFalse(forms.older(mlx, "3.33.0"))
+        self.assertEqual([forms.older(v, mlx) for v in ("0.33.1", "0.34.0", "0.33.0", "0.32.6")], [False, False, True, True], "3.33.0 is built on mlx-swift 0.33.0")
+        self.assertEqual([forms.older(v, "0.33.1") for v in (mlx, "3.33.1", "3.34.0")], [True, False, False])
 
     def told(self, *lines, mine=(), theirs=(), upstream=None):
         """The kinds of the answers about a lead of 1.9 that LiteRT-LM has over llama.cpp here, and the last answer."""
