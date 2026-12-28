@@ -42,9 +42,9 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from reasons import reason_text  # noqa: E402
 from render_dashboard import (ONCE_HEAD, ONCE_NOTE, grid_text, measured_once, on_grid, aside_mark, CAP_LINE, MEM_NOTE, PROMPT_NOTE, SHORT_PROMPT, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
-                              cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_sections, is_beside_capture, left_out_mark, last_measured, admission, pass_mark,
+                              cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_heading, grid_sections, is_beside_capture, left_out_mark, last_measured, admission, pass_mark,
                               rel, rising_mark, same_file, size_words)
-from bench_common import TEXT_KINDS, KNOWN_WRONG, in_cells, KNOWN_WRONG_HEAD, engine_words, bandwidth_beside  # noqa: E402
+from bench_common import TEXT_KINDS, drafter_of, KNOWN_WRONG, in_cells, KNOWN_WRONG_HEAD, engine_words, bandwidth_beside  # noqa: E402
 import fastest_forms  # noqa: E402
 import same_way  # noqa: E402
 from regression_watch import point_of  # noqa: E402
@@ -333,7 +333,7 @@ def grid_entry(c, dmax):
 
 def render(cells, bandwidth, generated, stale_days, history, open_details, head,
            include_cpu_capped=False):
-    cells = [c for c in cells if c["task"] not in TEXT_KINDS]
+    cells = [c for c in cells if drafter_of(c["arm"]) or c["task"] not in TEXT_KINDS]
     for c in cells:
         # a JSON written before 2026-10-06 lacks these (one task, no allocation)
         c.setdefault("context_tokens", "")
@@ -475,9 +475,9 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
         L.append("</p></div>")
 
         for task, arms, grid in grid_sections(dc):
-            tcells = [c for c in dc if c["task"] == task]
+            tcells = [c for c in dc if c["task"] == task and c["arm"] in arms]
             dmax = max((c["decode_tps"] or 0) for c in tcells) or 1.0
-            L.append(f"<div class=\"head-grid\"><h3>task <code>{esc(task)}</code></h3>")
+            L.append(f"<div class=\"head-grid\"><h3>{grid_heading(arms)}task <code>{esc(task)}</code></h3>")
             L.append("<table class=\"grid\"><thead><tr><th class=\"model\">model</th>")
             for a in arms:
                 L.append(f"<th>{esc(with_place(plat, a))} <span class=\"gap\">{esc(regime)} tok/s</span></th>")

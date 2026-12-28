@@ -80,7 +80,7 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "history_page"))
 from bench_common import (TEXT_KINDS, matches_prompt, prompt_key, text_prompt, DEVICE_DISPLAY, GET_ALL_RECORDS, in_cells, METAL_ARM, engine_words, share_of_rows, artifact_entry, atomic_write, bandwidth_beside, bandwidth_ceiling,  # noqa: E402
-                          bandwidth_utilization, fmt_bw, left_out_records, logical_model, plain_arm, KNOWN_WRONG, KNOWN_WRONG_HEAD, release_of_stamp)
+                          bandwidth_utilization, fmt_bw, left_out_records, logical_model, drafter_of, plain_arm, KNOWN_WRONG, KNOWN_WRONG_HEAD, release_of_stamp)
 # REGIME, PROTOCOL_TASK_PREFIX and headline_regime live in render_leaderboard since 2026-11-06
 # (arm_row reads prefill and TTFT by the same rule); imported here under the same names,
 # so `from render_dashboard import headline_regime` / `REGIME` (dashboard_job.py,
@@ -198,14 +198,20 @@ def artifact_tag(c):
     return c["model_id"].split("/", 1)[-1]
 
 
+def grid_heading(arms):
+    return "With and without a helper model — " if drafter_of(arms[0]) else ""
+
+
 def grid_sections(dcells):
     """One device's cells as [(task, arms, [(row label key, [cells per arm slot])])]:
-    a grid per task in cells-file order, rows = (model, allocation) in file order.
+    a grid per task, with helper pairs apart, rows = (model, allocation) in file order.
     A slot holding two cells (two artifacts of one arm on one row) keeps both —
     the grid never hides a cell of the file."""
     sections = []
-    for task in dict.fromkeys(c["task"] for c in dcells):
-        tcells = [c for c in dcells if c["task"] == task]
+    groups = {}
+    for c in dcells:
+        groups.setdefault((c["task"], bool(drafter_of(c["arm"]))), []).append(c)
+    for (task, _), tcells in groups.items():
         arms = sorted({c["arm"] for c in tcells})
         rows = list(dict.fromkeys((c["model"], c["context_tokens"]) for c in tcells))
         grid = [((m, ctx), {a: [c for c in tcells if (c["model"], c["context_tokens"], c["arm"])
@@ -1013,9 +1019,10 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
     beside = {}
     for i, rec in enumerate(out_cells):
         if rec["status"] == "measured":
-            key = (rec["platform"], rec["device"], page_model(rec), rec["task"], rec.get("native_prompt"), bool(rec.get("more")))
+            key = (rec["platform"], rec["device"], page_model(rec), rec["task"], rec.get("native_prompt"),
+                   bool(rec.get("more")), bool(drafter_of(rec["arm"])))
             beside.setdefault(key, {})[i] = read[i]
-    for (plat, device, _, task, _, _), line in beside.items():
+    for (plat, device, _, task, *_), line in beside.items():
         line = read_files(plat, task, line, failed.get((plat, device), ()))
         for i, one in line.items():
             rec = out_cells[i]
@@ -1086,7 +1093,7 @@ SHORT_PROMPT = "In short chat the prompt has too few tokens for a speed. The eng
 
 def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False, gaps=None, after=(), title=None):
     """gaps: scripts/gaps.py's Gaps where every place without a number says why; after: lines on what is not in the table."""
-    out_cells = [c for c in out_cells if c["task"] not in TEXT_KINDS and plain_arm(c["arm"]) != "mlx-vlm"]
+    out_cells = [c for c in out_cells if drafter_of(c["arm"]) or (c["task"] not in TEXT_KINDS and c["arm"] != "mlx-vlm")]
     L = []
     L.append(f"# Dashboard v1 — {title or _cells_title(cells_path)}")
     L.append("")
@@ -1226,7 +1233,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
         for (task, arms, grid), more in sections:
             notes = Notes(gaps.words) if gaps else None
             of_model = {(c["arm"], page_model(c)) for c in shown if c["task"] == task} if gaps else ()
-            L.append(f"### `{task}`{', more files and models' if more else ''}")
+            L.append(f"### {grid_heading(arms)}`{task}`{', more files and models' if more else ''}")
             L.append("")
             L.append("| model | " + " | ".join(f"{with_place(plat, a)}, {REGIME[plat]} tok/s" for a in arms) + " |")
             L.append("|---|" + "---|" * len(arms))
@@ -1247,7 +1254,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                                                 for c in group))
                 L.append("| " + " | ".join(line) + " |")
             L.append("")
-            section = [c for c in shown if c["task"] == task and bool(c.get("more")) is more]
+            section = [c for c in shown if c["task"] == task and c["arm"] in arms and bool(c.get("more")) is more]
             under = table_notes(c for c in section if c["status"] == "measured")
             for note in (notes.lines() if notes else []) + under:
                 L.extend([note, ""])

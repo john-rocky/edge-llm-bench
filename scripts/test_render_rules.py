@@ -502,6 +502,20 @@ class Dashboard(unittest.TestCase):
             page = render_dashboard_html.render(jcells, {}, "2026-10-06T00:00:00", 10, history, False, "")
         return {(c["arm"], c["model_id"]): c for c in out}, md, history, page
 
+    def test_helper_grid_has_its_own_marks_and_scale(self):
+        line = self.CELLS.splitlines()[0]
+        extra = [row(speed, runtime="litert-lm-gpu-drafter-" + mode) for mode, speed in (("off", 30), ("on", 60))]
+        plain, _, _, alone = self.render()
+        cells, md, _, page = self.render(f"{line} drafter=off\n{line} drafter=on\n", extra)
+        self.assertEqual([cells[k]["state_mark"] for k in plain], [c["state_mark"] for c in plain.values()])
+        self.assertEqual(page.split('<table class="grid">')[1].split("</table>")[0],
+                         alone.split('<table class="grid">')[1].split("</table>")[0])
+        for text, heading in ((md, "### "), (page, "<h3>")):
+            ordinary, helpers = text.split(heading + "With and without a helper model")
+            self.assertNotIn("-drafter-", ordinary.split(heading)[-1])
+            self.assertIn("-drafter-on", helpers)
+            self.assertIn("-drafter-off", helpers)
+
     def test_a_model_outside_the_lists_makes_no_cell(self):
         out, *shown = self.render(extra_rows=session([7.5, 7.5, 7.5], [7.5, 7.5, 7.5], ["PASS"] * 3, model_id="org/unlisted"))
         self.assertEqual({model_id for _, model_id in out}, {"org/model", "org/gguf", "org/other"})
