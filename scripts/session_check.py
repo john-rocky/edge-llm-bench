@@ -655,7 +655,7 @@ def is_pair_capture(path, record):
     arm = record.get("runtime") or ""
     if platform_of(record) == "ios":
         return is_beside_capture("ios", arm, "", "", path)
-    return (platform_of(record) == "mac" and arm.removesuffix("-cpu") in MAC_BESIDE_PROGRAMS
+    return (platform_of(record) == "mac" and plain_arm(arm).removesuffix("-cpu") in MAC_BESIDE_PROGRAMS
             and is_beside_capture("mac", arm, (record.get("model") or {}).get("id") or "", record.get("task") or "", path))
 
 

@@ -143,6 +143,17 @@ class Commands(Fixture):
         self.assertEqual(names, [dashboard_job.mac_capture_name(c) for c in cells])
         self.assertEqual(len(set(names)), 2)
 
+    def test_beside_captures_of_both_halves(self):
+        for half in ("off", "on"):
+            opts = {"drafter": half, "backend": "cpu"}
+            cell = {"runtime": "litert-lm", "model_id": "org/model", "task": "short-chat", "opts": opts}
+            record = {"runtime": render_dashboard.arm_of("mac", cell["runtime"], opts), "device": {"systemName": "macOS"},
+                      "model": {"id": cell["model_id"]}, "task": cell["task"]}
+            self.assertFalse(session_check.is_pair_capture(dashboard_job.mac_capture_name(cell), record))
+            opts["beside"] = "v0.22.0"
+            with self.subTest(half=half):
+                self.assertTrue(session_check.is_pair_capture(dashboard_job.mac_capture_name(cell), record))
+
     def test_the_files_of_an_mlx_pair_are_fetched_ahead(self):
         path = write(self.dir, MLX_ROW + "off", MLX_ROW + "on")
         rows = prefetch_models.resolve_rows(Path(path), "mac", {("mlx-swift", MLX_TARGET): {"hfRepoId": MLX_TARGET}})

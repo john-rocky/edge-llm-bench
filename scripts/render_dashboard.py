@@ -218,7 +218,7 @@ def is_beside_capture(platform, arm, model, task, source):
     """Does the capture name mark a beside release, even without a matching cells row?"""
     name = os.path.basename(source or "").removesuffix(".attempt1")
     # the CPU arms of the yardstick keep the runtime's name in the capture (litert-lm_…_cpu_ctx2048.jsonl)
-    base = "executorch" if arm.startswith("executorch") else arm[:-len("-cpu")] if arm.endswith("-cpu") else arm
+    base = "executorch" if arm.startswith("executorch") else plain_arm(arm).removesuffix("-cpu")
     if platform == "mac" and base in MAC_BESIDE_RUNTIMES + MAC_BESIDE_PROGRAMS:
         stem = f"{base}_{model}_{task}".replace("/", "_").replace(".", "_")
         return name.startswith(stem) and "_beside" in name[len(stem):] and name.endswith(".jsonl")
