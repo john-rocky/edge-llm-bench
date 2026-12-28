@@ -713,7 +713,7 @@ class ExtraCompareTest(unittest.TestCase):
         cells.write_text("".join(line for line in Path(plan).read_text().splitlines(True) if line.startswith(f"mac {runtime} ")))
         return cells
 
-    def shell_run(self, cells, campaign, env):
+    def shell_run(self, cells, campaign, env, dry=False):
         """bench_matrix_mac.sh over the rows, with stand-in programs -> (the finished process, its records' folder)."""
         tools = self.work / "tools-on-path"
         tools.mkdir(exist_ok=True)
@@ -726,9 +726,53 @@ class ExtraCompareTest(unittest.TestCase):
         root = self.private / campaign / "raw"
         root.mkdir(parents=True, exist_ok=True)
         return subprocess.run(
-            ["bash", str(run_mac_matrix.RUNNER), "run", str(cells)], capture_output=True, text=True,
+            ["bash", str(run_mac_matrix.RUNNER), "run", str(cells), *(["--dry-run"] if dry else [])], capture_output=True, text=True,
             env={**os.environ, "PATH": f"{tools}:{os.environ['PATH']}", "CAMPAIGN": campaign, "BASE_COOLDOWN": "0",
                  "BENCH_LEG_MARK": "0", "ET_PAUSE": "0", **env, "BENCH_RAW_ROOT": str(root)}), root / campaign
+
+    def test_executorch_matrix_passes_the_row_thread_count(self):
+        self.listed("executorch")
+        env, args = self.queued_capture()
+        cells, calls = self.runtime_rows(args[0], "executorch"), self.work / "calls"
+        row = cells.read_text().splitlines()[0]
+        python = self.work / "et-python"
+        python.write_text(f'#!/bin/sh\necho "$@" >> {calls}\n')
+        python.chmod(0o755)
+        env = {**env, "ET_PYTHON": str(python), "YS_BIN": str(python)}
+        for dry in (False, True):
+            with self.subTest(dry=dry):
+                commands = []
+                for option in ("", " threads=8"):
+                    cells.write_text(row + option + "\n")
+                    calls.write_text("")
+                    done, _ = self.shell_run(cells, "2026-12-01-compare-a-mac", env, dry=dry)
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    command, = (line.split() for line in calls.read_text().splitlines() if "executorch_mac.py" in line)
+                    commands.append(command)
+                plain, named = commands
+                self.assertNotIn("--cpu-threads", plain)
+                i = named.index("--cpu-threads")
+                self.assertEqual(named[i + 1], "8")
+                self.assertEqual(named[:i] + named[i + 2:], plain)
+
+    def test_threads_are_a_setting_of_mac_executorch_xnnpack(self):
+        cells = self.work / "threads.cells"
+        row = f"mac executorch {ET_ID} short-chat backend=xnnpack local=1 file={STEM}.pte recipe=et1.5.1-xnnpack-dyn8-emb8"
+
+        def errors(*lines):
+            cells.write_text("\n".join(lines) + "\n")
+            return validate_cells.validate_file(cells)[0]
+
+        for count in (1, 8, 32):
+            self.assertEqual(errors(f"{row} threads={count}"), [])
+        self.assertIn("duplicate cell", errors(row, row + " threads=8")[0])
+        for option in ("threads=", "threads=0", "threads=-1", "threads=8.5", "threads=eight", "threads=33", "threads=²"):
+            with self.subTest(option=option):
+                self.assertTrue(any("whole number from 1 to 32" in why for why in errors(f"{row} {option}")))
+        for wrong in ("mac llama.cpp test/toy short-chat", row.replace("xnnpack ", "mlx "), row.replace("xnnpack ", "coreml ")):
+            with self.subTest(row=wrong):
+                self.assertTrue(any("Mac ExecuTorch rows with backend=xnnpack" in why for why in errors(wrong + " threads=8")))
+        self.assertTrue(any("threads-prompt=" in why for why in errors(row + " threads=8 threads-prompt=4")))
 
     def test_executorch_records_go_nowhere_but_into_the_comparison_s_own_folder(self):
         self.listed("executorch")
@@ -896,6 +940,14 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
                 compare_extra.print_notes("mac", [({"runtime": "executorch-mlx"}, record)])
             self.assertIn("ExecuTorch v1.5.1 on the GPU (MLX delegate)", out.getvalue())
             self.assertTrue(out.getvalue().strip().endswith(words))
+
+    def test_executorch_note_names_the_process_and_thread_count(self):
+        record = {"metrics": {"harnessStamp": executorch_mac.PASSES_STAMP + "+threads-8"},
+                  "conditions": {"cpuThreads": 8}, "engineVersion": "v1.5.1"}
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            compare_extra.print_notes("mac", [({"runtime": "executorch-xnnpack"}, record)])
+        self.assertIn("XNNPACK, 8 threads", out.getvalue())
+        self.assertIn("The four runs of a start share one process.", out.getvalue())
 
     def test_executorch_uses_the_median_of_the_three_starts(self):
         rc, directory, error = self.capture()

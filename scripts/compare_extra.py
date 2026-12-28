@@ -374,7 +374,7 @@ def print_notes(platform, records):
             runs = ""
             if platform == "mac":
                 stamp = (record.get("metrics") or {}).get("harnessStamp") or record.get("harnessStamp") or ""
-                if stamp.endswith("+passes"):
+                if "passes" in stamp.split("+")[1:]:
                     runs = " The four runs of a start share one process."
                 else:
                     runs = (" Each start uses four processes, one per run. In runs 2 to 4, each process writes an extra answer "

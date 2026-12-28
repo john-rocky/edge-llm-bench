@@ -463,8 +463,11 @@ def load_rows(cells_files: list, engines: list | None = None) -> list:
             if engine:
                 problems += [f"{where}: {why}" for why in package_row_problems(
                     {"runtime": rt, "backend": backend, "ynnpack": ynnpack, "native": native, "regime": regime})]
-            problems += [f"{where}: {why}" for why in validate_cells.windows_threads("windows", rt, opts)]
-            threads = [int(v) if str(v := opts.get(k, "0")).isdigit() else 0 for k in ("threads", "threads-prompt")]
+            thread_problems = validate_cells.row_threads("windows", rt, opts)
+            problems += [f"{where}: {why}" for why in thread_problems]
+            if thread_problems:
+                continue
+            threads = [int(opts.get(k, "0")) for k in ("threads", "threads-prompt")]
             arm = (run_cell.arm_name(rt, backend or None, ynnpack or None) + (f"-{adapter}" if adapter else "")
                    + (f"-threads{cpu_threads}" if cpu_threads else ""))
             runs = int(opts.get("runs", "3"))

@@ -140,6 +140,14 @@ class Conditions(unittest.TestCase):
                 writer.writerow(dict(line, conditions=line["conditions"] + " | seen in one row (9 pairs, 1 rows)"))
             self.assertEqual(board._conditions(path)["FIXTURE-MAC", "GPU", LONG, "decode_tps"], (1.2, frozenset({"not the same wording of the text"})))
 
+    def test_mac_executorch_thread_counts_are_a_condition_of_one_row(self):
+        opts = {"arm": "executorch-xnnpack", "task": SHORT}
+        stamp = "executorch-mac-v1-2026-10-08+passes"
+        rows = sets(20, 21, harness_stamp=stamp, **opts) + sets(23, 24, first=2, harness_stamp=stamp + "+threads-8", **opts)
+        line = of(rows)["FIXTURE-MAC", "CPU", SHORT, "decode_tps"]
+        self.assertEqual((line["pairs"], line["rows"]), (6, 1))
+        self.assertIn("the number of threads is another one (4 pairs, 1 rows)", line["conditions"])
+
     def test_a_collapsed_reply_is_written_for_the_order_function(self):
         rows = sets(20, 2, arm="llama.cpp", plat="android", task=SHORT) + sets(1, arm="llama.cpp", plat="android", first=4) + sets(20, 3, arm="litert-lm-cpu", plat="android", task=SHORT) + sets(20, 3)
         with tempfile.TemporaryDirectory() as tmp:

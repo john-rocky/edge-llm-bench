@@ -93,6 +93,11 @@ def pairs(found):
             if all(states) and states[0] != states[1]:
                 continue
             unlike = board.unlike(x[1]["platform"], row.task, (row.runtime, x[1]), (row.runtime, y[1]), metric)
+            if x[1]["platform"] == "mac" and row.runtime == "executorch-xnnpack":
+                counts = [{part for stamp in side["stamps"] for part in stamp.split("+")[1:] if part.startswith("threads-")}
+                          for side in (x[1], y[1])]
+                if counts[0] != counts[1]:
+                    unlike.append(("the number of threads is another one", "", ""))
             out[row.device, row.place, metric].append(Pair(max(x[0], y[0]) / min(x[0], y[0]), row, (one[0], x[0]), (other[0], y[0]),
                                                            frozenset(map(board.condition_name, board._whys(unlike)))))
     return out

@@ -112,6 +112,31 @@ class Passes(unittest.TestCase):
             self.assertIn(" --cpu_threads 12 --passes 4", calls[0])
             self.assertEqual({(r["conditions"]["cpuThreads"], r["conditions"]["cpuThreadsPolicy"]) for r in rows}, {(12, "--cpu_threads 12")})
 
+    def test_a_count_from_the_command_line_is_stamped(self):
+        for runs, output, stamp in ((1, self.one_pass(), mac.STAMP), (4, launch_of(4), mac.PASSES_STAMP)):
+            with self.subTest(runs=runs):
+                code, rows, calls = self.cell(runs, output, env={"ET_CPU_THREADS": "12"}, more=("--cpu-threads", "8"))
+                self.assertEqual((code, len(rows), len(calls)), (0, runs, 1))
+                self.assertIn(" --cpu_threads 8", calls[0])
+                self.assertEqual({r["runtime"] for r in rows}, {"executorch-xnnpack"})
+                self.assertEqual({(r["conditions"]["cpuThreads"], r["conditions"]["cpuThreadsPolicy"]) for r in rows},
+                                 {(8, "--cpu_threads 8")})
+                self.assertEqual({(r["metrics"]["harnessStamp"], r["harnessStamp"]) for r in rows},
+                                 {(stamp + "+threads-8", stamp + "+threads-8")})
+
+    def test_without_a_command_line_count_the_stamp_is_unchanged(self):
+        for env in ({"ET_CPU_THREADS": ""}, {"ET_CPU_THREADS": "12"}):
+            with self.subTest(env=env):
+                code, rows, calls = self.cell(4, launch_of(4), env=env)
+                self.assertEqual(code, 0)
+                self.assertEqual({(r["metrics"]["harnessStamp"], r["harnessStamp"]) for r in rows},
+                                 {(mac.PASSES_STAMP, mac.PASSES_STAMP)})
+                if env["ET_CPU_THREADS"]:
+                    self.assertIn(" --cpu_threads 12", calls[0])
+                else:
+                    self.assertNotIn(" --cpu_threads", calls[0])
+                    self.assertTrue(all("cpuThreads" not in r["conditions"] for r in rows))
+
     def test_one_run_is_the_makers_program(self):
         code, rows, calls = self.cell(1, self.one_pass())
         self.assertEqual((code, len(rows), rows[0]["harnessStamp"]), (0, 1, mac.STAMP))
@@ -122,7 +147,8 @@ class Passes(unittest.TestCase):
             return [{"platform": "mac", "runtime": "executorch-xnnpack", "timestamp": f"2026-12-24T0{n}:00:0{min(k, 3)}Z", "cold_run": str(k == 1),
                      "decode_tps": str(100 * n + k), "harness_stamp": stamp, "text_check": "PASS"} for n in (1, 2) for k in (1, 2, 4, 3)]
         for stamp, launches in ((mac.PASSES_STAMP, 2), (mac.STAMP, 8)):
-            self.assertEqual(len(bench_common._places(rows_of(stamp))), launches, stamp)
+            for suffix in ("", "+threads-8"):
+                self.assertEqual(len(bench_common._places(rows_of(stamp + suffix))), launches, stamp + suffix)
         same_second = [dict(r, timestamp=r["timestamp"][:-3] + "00Z") for r in reversed(rows_of(mac.PASSES_STAMP))]
         self.assertEqual([[n for n, _ in passes] for _, passes in bench_common._places(same_second)], [[1, 2, 3, 4]] * 2)
 

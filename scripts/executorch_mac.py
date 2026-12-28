@@ -223,6 +223,9 @@ def build_record(args, inputs, index, cold, stdout, stderr, exit_code, maxrss_by
     launch: the selftest feeds it a stored stdout). one_pass = the run's part of a launch of several (split_passes)."""
     budget = task_budget(args.task)
     program, stamp = (parsers.EXECUTORCH_PASS_PROGRAMS[inputs["runner"]], PASSES_STAMP) if one_pass else (inputs["runner"], STAMP)
+    named = getattr(args, "cpu_threads", None)
+    if named and args.backend == "xnnpack":
+        stamp += f"+threads-{named}"
     parsed, launch_flags, ended = one_pass or split_passes(inputs, stdout, stderr, budget, args.context_tokens, 1)[0]
     fields = parsers.executorch_record_fields(parsed, inputs, budget, args.context_tokens)
     text = fields["text"] or ""
@@ -308,7 +311,7 @@ def main():
     ap.add_argument("--context-tokens", type=int, help="the cells' context-tokens= (checked against the export)")
     ap.add_argument("--runs", type=int, default=4)
     ap.add_argument("--pause", type=float, default=30, help="seconds between the launches of a cell")
-    ap.add_argument("--cpu-threads", type=int, default=os.environ.get("ET_CPU_THREADS") or None,
+    ap.add_argument("--cpu-threads", type=int,
                     help="the runner's --cpu_threads (default: ET_CPU_THREADS, else the library's own count)")
     ap.add_argument("--timeout", type=int, default=1800, help="seconds for one run; a launch of N runs has N times as many")
     ap.add_argument("--output", type=Path, required=True)
@@ -320,7 +323,14 @@ def main():
                          "(default: ET_MAC_RUNNER_DIR, else .build/executorch-<tag>[-<backend>])")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
-    if args.runs < 1 or args.pause < 0 or args.timeout < 1 or (args.cpu_threads or 1) < 1:
+    threads = args.cpu_threads
+    if threads is None and (env_threads := os.environ.get("ET_CPU_THREADS")):
+        # A matrix row without threads= can still inherit this override and keeps its original stamp.
+        try:
+            threads = int(env_threads)
+        except ValueError:
+            ap.error(f"argument --cpu-threads: invalid int value: {env_threads!r}")
+    if args.runs < 1 or args.pause < 0 or args.timeout < 1 or (threads or 1) < 1:
         ap.error("runs, timeout and threads must be positive, pause nonnegative")
     args.output = args.output.resolve()
     args.campaign_dir = (args.campaign_dir or args.output.parent).resolve()
@@ -346,7 +356,7 @@ def main():
     if args.dry_run:
         for runs in launches:
             index = runs[0]
-            cmd = runner_command(binary, inputs, budget, index > 1, len(runs), args.cpu_threads)
+            cmd = runner_command(binary, inputs, budget, index > 1, len(runs), threads)
             print(json.dumps({"run": index, "runsInThisLaunch": len(runs), "regime": "cold" if index == 1 else "warm",
                               "pauseBefore": args.pause if index > 1 else 0, "command": shown_command(cmd, inputs),
                               "runner": program, "binary": str(binary),
@@ -391,7 +401,7 @@ def main():
     for runs in launches:
         if runs[0] > 1:
             time.sleep(args.pause)
-        plan = settings("executorch", binary, inputs, budget, runs[0] > 1, len(runs), args.cpu_threads)
+        plan = settings("executorch", binary, inputs, budget, runs[0] > 1, len(runs), threads)
         cmd = plan.args
         stem = f"{args.output.stem}_{uuid.uuid4().hex[:12]}_run{runs[0]}" + (f"-{runs[-1]}" if len(runs) > 1 else "")
         logs = {"stdout": logs_dir / f"{stem}.stdout.txt", "stderr": logs_dir / f"{stem}.stderr.txt",
@@ -408,7 +418,7 @@ def main():
                      f"ru_maxrss {maxrss}\n===== stdout =====\n{stdout}\n===== stderr =====\n{stderr}")
         for index, part in zip(runs, split_passes(inputs, stdout, stderr, budget, args.context_tokens, len(runs))):
             rec = build_record(args, inputs, index, index == 1, stdout, stderr, exit_code, maxrss, wall, before, after,
-                               device, cmd, binary_sha, logs, part if len(runs) > 1 else None, args.cpu_threads)
+                               device, cmd, binary_sha, logs, part if len(runs) > 1 else None, threads)
             rec["conditions"].update(host, engineSettings=plan.record)
             if timed_out:
                 rec["conditions"].setdefault("protocolFlags", []).append("timeout")

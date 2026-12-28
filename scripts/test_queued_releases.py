@@ -138,9 +138,30 @@ def check(root):
     return problems
 
 
+def check_mac_executorch_threads(root):
+    root.mkdir()
+    matrix = "mac.cells"
+    schedule = root / SCHEDULE
+    schedule.parent.mkdir(parents=True)
+    write_json(schedule, {"cells": matrix, "devices": {"mac": {"platform": "mac"}}, "anchors": "anchors.cells"})
+    stem = "Qwen3-toy-ET1.5.1-xnnpack-dyn8-emb8-ctx2048"
+    row = (f"mac executorch own-export/{stem} short-chat backend=xnnpack local=1 "
+           f"file={stem}.pte recipe=et1.5.1-xnnpack-dyn8-emb8 threads=8")
+    (root / matrix).write_text(row + "\n")
+    registry = root / trigger.MAC_PINS
+    registry.parent.mkdir(exist_ok=True, parents=True)
+    write_json(registry, {"executorch": {"v9.0.0": {"mac_llama_main_sha256": digest("new")}}})
+    write_json(root / "environment.lock.json", {"arms": {"executorch": {
+        "mac": {"binaries": {"llama_main": {"sha256": digest("old")}}}}}})
+    trigger.queue_twins(root, "executorch", "v9.0.0", "v1.5.1", "2000-01-01", root / "logs", lengths={})
+    found = [line for line in (root / matrix).read_text().splitlines() if not line.startswith("#")]
+    assert found == [row, row + " beside=v9.0.0"], found
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="queued-releases-") as folder:
         root = Path(folder)
+        check_mac_executorch_threads(root / "mac-threads")
         with patch.object(validate_cells, "BESIDE_PINS_PATH", root / trigger.MAC_PINS), patch.dict(
                 "os.environ", {"BENCH_RELEASES_INDEX": str(root / INDEX)}):
             errors = check(root)

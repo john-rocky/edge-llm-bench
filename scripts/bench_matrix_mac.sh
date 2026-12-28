@@ -1133,15 +1133,17 @@ run_cell(){
     fi
   fi
   if [ "$rt" = "executorch" ]; then
-    local et_file et_recipe
+    local et_file et_recipe et_threads
     local -a et_args=()
     et_file="$(cell_opt file "" ${opts[@]+"${opts[@]}"})"
     et_recipe="$(cell_opt recipe "" ${opts[@]+"${opts[@]}"})"
+    et_threads="$(cell_opt threads "" ${opts[@]+"${opts[@]}"})"
     # file and recipe are capture identity, as for uzu
     slug="${slug}_$(printf '%s' "$et_file|$et_recipe" | shasum -a 256 | cut -c1-12)"
     et_args=(--model-id "$mid" --file "$et_file" --recipe "$et_recipe" --backend "$backend" \
       --task "$task" --runs "$runs")
     [ -n "$ctx" ] && et_args+=(--context-tokens "$ctx")
+    [ -n "$et_threads" ] && et_args+=(--cpu-threads "$et_threads")
     if [ "$DRY_RUN" = 1 ]; then
       et_env "$ET_PYTHON" "$REPO/scripts/executorch_mac.py" "${et_args[@]}" --output "$OUT/${slug}.jsonl" --dry-run \
         || echo "DRY-RUN executorch $mid $task: not runnable as staged (above)"

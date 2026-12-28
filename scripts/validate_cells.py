@@ -482,7 +482,7 @@ def cell_key(plat, rt, mid, task, opts):
 WINDOWS_CPU_THREADS = 16
 
 
-def windows_threads(plat, rt, opts):
+def row_threads(plat, rt, opts):
     """What is wrong with threads= and threads-prompt= of a row, in words. They say how many CPU threads the row's engine runs
     with, and the row stays the engine's own cell (cpu-threads=<N> makes another one, for a trial): the record names the number,
     and so does its harnessStamp. threads= is the count of the reply, and of the prompt too where threads-prompt= is not there;
@@ -491,14 +491,24 @@ def windows_threads(plat, rt, opts):
     if not got:
         return []
     out = []
-    if plat != "windows" or not (rt == "llama.cpp" and not opts.get("backend") or rt == "litert-lm" and opts.get("backend") == "cpu"):
+    backend = opts.get("backend")
+    if plat == "mac":
+        if rt != "executorch" or backend != "xnnpack":
+            out.append("threads= is only allowed on Mac ExecuTorch rows with backend=xnnpack.")
+    elif plat != "windows" or not (rt == "llama.cpp" and not backend or rt == "litert-lm" and backend == "cpu"):
         out.append("threads= is an option of the windows CPU rows of litert-lm and llama.cpp")
-    if "threads-prompt" in got and (rt != "llama.cpp" or "threads" not in got):
-        out.append("threads-prompt= goes with threads= on a llama.cpp row (LiteRT-LM has one count for prompt and reply)")
+    if "threads-prompt" in got and (plat != "windows" or rt != "llama.cpp" or "threads" not in got):
+        out.append("threads-prompt= goes with threads= on a Windows llama.cpp CPU row.")
     if "cpu-threads" in opts:
         out.append("threads= and cpu-threads= are two ways to say one thing")
-    out += [f"{k}={v}: a whole number from 1 to {WINDOWS_CPU_THREADS}" for k, v in got.items()
-            if not (str(v).isdigit() and 1 <= int(v) <= WINDOWS_CPU_THREADS)]
+    limit = 32 if plat == "mac" else WINDOWS_CPU_THREADS
+    for k, v in got.items():
+        try:
+            count = int(v) if str(v).isdecimal() else 0
+        except ValueError:
+            count = 0
+        if not 1 <= count <= limit:
+            out.append(f"{k}={v}: the count must be a whole number from 1 to {limit}.")
     return out
 
 
@@ -536,7 +546,7 @@ def parse_line(line):
             if v not in ("4", "5"):
                 raise ValueError("Windows passes must be 4 or 5")
         elif k in INT_KEYS:
-            if not v.isdigit():
+            if not v.isdigit() and not (plat == "mac" and k in ("threads", "threads-prompt")):
                 raise ValueError(f"{k}={v!r} is not an integer")
         elif k == "ynnpack" and plat == "android":
             if v not in ("1", "0"):
@@ -1003,7 +1013,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                         linux_engines.beside(rt, opts["beside"])
                     except ValueError as e:
                         errors.append(f"{where}: beside={opts['beside']}: {e}")
-            errors += [f"{where}: {why}" for why in windows_threads(plat, rt, opts)]
+            errors += [f"{where}: {why}" for why in row_threads(plat, rt, opts)]
             if opts.get("engine") and not (plat == "windows" and rt == "litert-lm" and opts.get("backend") in CPU_GPU):
                 errors.append(f"{where}: engine=package is a windows litert-lm backend=cpu|gpu row's word only "
                               "(scripts/windows_package.py)")

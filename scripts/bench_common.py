@@ -795,7 +795,7 @@ def _alone(r):
     """Was the program started for this one pass? ExecuTorch on the Mac, but for a launch of several passes (executorch_mac.PASSES_STAMP)."""
     # A numbered comparison start groups the four runs even when each has its own process.
     return (r.get("platform") == "mac" and (r.get("runtime") or "").startswith("executorch")
-            and not r.get("compare_start") and not (r.get("harness_stamp") or "").endswith("+passes"))
+            and not r.get("compare_start") and "passes" not in (r.get("harness_stamp") or "").split("+")[1:])
 
 
 def _places(rows):
