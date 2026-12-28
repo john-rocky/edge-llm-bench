@@ -6336,6 +6336,8 @@ def sitting_posts(args, code, dirs):
 def leave_post(key, dev, args, code, dirs):
     """The posts of a sitting (sitting_posts): a phone's are left for after_phone, behind the summary."""
     for lot, extra in sitting_posts(args, code, dirs):
+        if dev["platform"] == "mac":      # its sitting is not over yet, and it measures nothing meanwhile
+            extra += ["--lock-timeout", "120"]
         if args.dry_run or NO_POST:
             post_sitting(EXIT_OK, lot, args.dry_run, extra)
         elif dev["platform"] not in FIRING_PLATFORMS:

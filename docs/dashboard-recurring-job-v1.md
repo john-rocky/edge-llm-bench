@@ -2062,7 +2062,7 @@ come. The note goes when `origin/main` holds the sitting's dirs (with `push_benc
 person (`REVIEW.md`; one that only names the rows which stayed out of a commit does not count), or the post step holds the
 whole sitting or was told to keep it out (`logs/dashboard-job/held-rows.json`): that one looks at it again itself. A sitting of
 which only rows are held still owes its post until the rest is there. When the firing ends before its post did (a kill, a restart, also between the commit and its push),
-or the post gave up after 30 minutes behind other posts,
+or the post gave up waiting for `logs/dashboard-job/.post.lock` (120 seconds for the Mac's own post, 30 minutes for a phone),
 or the sitting was cut in a later part,
 the next firing of that device posts the sitting, also when it finds nothing to
 measure; the shared firing does it for a phone without a firing of its own. After three posts that left no commit one ledger line names the command for

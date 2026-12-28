@@ -12759,6 +12759,48 @@ def owed_cases(tmp, dj):
     ok(noted == [["results/raw/2099-01-01-dashboard-v1-mac-x"]] and kept == {"mac": (2, []), "lab": (2, [])},
        f"owed post: a Mac's sitting and a lab unit's whose post gave up behind another one are posted by the next firing, once "
        f"({noted}; {kept})")
+    # --- a sitting of a Mac ends only behind its own post
+    nb = bench("post-lock")
+    nb.schedule["devices"]["desk"] = units["mac"]
+    path = Path(nb.base, "schedule.json")
+    path.write_text(json.dumps(nb.schedule))
+    rel = "results/raw/desk-mac"
+    os.makedirs(os.path.join(nb.base, rel))
+    Path(nb.base, rel, "SESSION.json").write_text("{}")
+    waits, posts = [], []
+
+    def wait(top, seconds, take=dashboard_post.take_lock):
+        waits.append(seconds)
+        return take(top, seconds / 60000)
+
+    def blocked(code, dirs, dry, extra=()):
+        return dashboard_post.main([*extra, *(os.path.join(nb.base, d) for d in dirs)])
+
+    def retry(code, dirs, dry, extra=()):
+        posts.append(list(dirs))
+        commits(nb, dirs)
+
+    argv = ["dashboard_job.py", "desk", "--once", "--no-retake", "--schedule", str(path)]
+    lock, _ = dashboard_post.take_lock(nb.base, 0)
+    with lock, mock.patch.object(dashboard_post, "take_lock", wait), mock.patch.object(sys, "argv", argv), \
+            nb.on(night, post_sitting=blocked, sitting_of=lambda *a: (dj.EXIT_OK, "ok", rel, [rel])):
+        code = dj.main()
+        owed = dj.owed_posts("desk")
+        busy = lines_of(nb)
+        dj.leave_post("nb", nb.dev, here, dj.EXIT_OK, [rel])
+        dj.after_phone()
+    dj._unlock(".post.lock.desk")
+    ok(waits[:1] == [120] and code == dj.EXIT_OK and owed == [{"dirs": [rel], "extra": [], "tries": 1}]
+       and len(busy) == 1 and busy[0]["note"].startswith("busy: another post holds logs/dashboard-job/.post.lock"),
+       f"owed post: the Mac stops waiting after 120 seconds and keeps its exit code and its note ({waits[:1]}; {code}; {owed}; {busy})")
+    ok(waits[1:] == [1800], f"owed post: a phone still waits up to 1800 seconds ({waits[1:]})")
+    with mock.patch.object(sys, "argv", argv), nb.on(night, post_sitting=retry, sitting_of=lambda *a: (dj.EXIT_OK, "done", None, [])):
+        dj.main()
+        first = list(posts)
+        dj.main()
+    dj._unlock(".post.lock.desk")
+    ok(first == posts == [[rel]], f"owed post: the next Mac firing posts the sitting once ({posts})")
+
     # --- a sitting of one command is posted once: what is owed is taken up beside it, not it again
     nb = bench("main")
     path, posts = os.path.join(nb.base, "schedule.json"), []
