@@ -1391,7 +1391,7 @@ CHECK_PROMPT
         run_et_cell || echo "FAIL $rt $mid $task backend=$backend (gate retry)" >> "$OUT/FAILURES.txt"
         gate2="$(python3 "$REPO/scripts/cell_gate.py" --runs "$runs" --jsonl "$OUT/${slug}.jsonl" 2>/dev/null)" || true
         case "$gate2" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
-          echo "GATE_FAIL $rt $mid $task first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
+          echo "GATE_FAIL $rt $mid $task${drafter:+ drafter=$drafter} first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
             | tee -a "$OUT/FLAGGED.txt" ;;
         esac
         gate="$gate2" ;;
@@ -1464,7 +1464,7 @@ CHECK_PROMPT
   if run_capture; then
     LAST_SLUG="$slug"
   else
-    echo "FAIL $rt $mid $task${backend:+ backend=$backend}${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt}${ctx:+ ctx=$ctx} round=$round" >> "$OUT/FAILURES.txt"
+    echo "FAIL $rt $mid $task$identity${backend:+ backend=$backend}${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt}${ctx:+ ctx=$ctx} round=$round" >> "$OUT/FAILURES.txt"
   fi
   LAST_SECS=$(( SECONDS - took ))
   if [ -n "${BENCH_LOOK_FD:-}" ]; then look_reading E || return; fi
@@ -1491,7 +1491,7 @@ captured(){
 # stands. The tables keep the number with the reason beside it, in no order (scripts/stored_reply.py). rt/mid/task are run_cell's.
 flag_loop(){ # <verdict>
   case "$1" in DEGENERATE*)
-    echo "GATE_FAIL $rt $mid $task${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt} verdict='$1' (the reply repeats itself — not retried, a re-run repeats it too)" \
+    echo "GATE_FAIL $rt $mid $task${drafter:+ drafter=$drafter}${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt} verdict='$1' (the reply repeats itself — not retried, a re-run repeats it too)" \
       | tee -a "$OUT/FLAGGED.txt" ;;
   esac
 }
@@ -1512,7 +1512,7 @@ post_capture_gate(){
       run_capture || echo "FAIL $rt $mid $task${backend:+ backend=$backend}${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt}${build:+ engine-build=$build} (gate retry)" >> "$OUT/FAILURES.txt"
       gate2="$(python3 "$REPO/scripts/cell_gate.py" --runs "$runs" --jsonl "$OUT/${slug}.jsonl" 2>/dev/null)" || true
       case "$gate2" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
-        echo "GATE_FAIL $rt $mid $task${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt}${build:+ engine-build=$build} first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
+        echo "GATE_FAIL $rt $mid $task${drafter:+ drafter=$drafter}${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt}${build:+ engine-build=$build} first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
           | tee -a "$OUT/FLAGGED.txt" ;;
       esac
       gate="$gate2" ;;

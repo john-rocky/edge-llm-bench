@@ -402,6 +402,12 @@ class WeekTest(unittest.TestCase):
         bits.write_text(json.dumps({**json.loads(bits.read_text()), **known}))
         self.cells.write_text("".join(f"mac litert-lm {repo} short-chat runs=4 context-tokens=2048 drafter={half}\n" for half in ("off", "on")))
 
+    def test_the_retry_names_its_half(self):
+        self.helper_rows()
+        (self.fake / "litert-lm").write_text("hot\nhot\n")
+        _, folder = self.go()
+        self.assertIn(" drafter=off first=", (folder / "FLAGGED.txt").read_text())
+
     def test_the_wrong_half_is_tried_again(self):
         self.helper_rows()
         (self.fake / "litert-lm").write_text("unasked\nmissing\nunasked\nstopped\n")

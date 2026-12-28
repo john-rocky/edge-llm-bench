@@ -342,6 +342,21 @@ class MacWeekImport(unittest.TestCase):
         (other / first.name).write_text(first.read_text().replace("2099-01-02T03", "2099-01-02T09"))
         self.assertIn("measurements that are here already: 4 in", self.call(other, code=1))
 
+    def test_only_the_named_half_has_the_flag(self):
+        line = "GATE_FAIL " + " ".join(ROWS[0].split()[1:4])
+        old = line + " first='HOT' retry='HOT'\n"
+        off = line + " drafter=off first='HOT' retry='HOT'\n"
+        records = [("capture", n, dict(record(ROWS[0], n, 0), runtime="litert-lm" + suffix))
+                   for n, suffix in enumerate(("", "-drafter-on", "-drafter-off"))]
+        recs = [(path, rec) for path, _, rec in records]
+        with self.subTest("session"):
+            self.assertEqual(session_check.Check.row_records(old, recs), recs)
+            self.assertEqual(session_check.Check.row_records(off, recs), recs[-1:])
+        with self.subTest("import"):
+            data = (old + off).encode()
+            self.assertEqual(week.flags_that_stand(data, records), data)
+            self.assertEqual(week.flags_that_stand(data, records[:-1]), old.encode())
+
     def test_a_flag_on_a_row_without_a_number_stays_behind(self):
         folder = self.folder()
         # lines as scripts/bench_matrix_mac.sh writes them into FLAGGED.txt (the words: docs/OPERATIONS.md)

@@ -852,11 +852,12 @@ class Session:
                 set_aside(unit, "attempt1")
                 self.say(f"  once more, its runs disagree or were hot: {verdict}")
                 continue
+            name = f"{runtime} {mid} {task}" + (f" drafter={opts['drafter']}" if "drafter" in opts else "")
             if verdict.startswith("DEGENERATE"):
-                self.flag(f"GATE_FAIL {runtime} {mid} {task} verdict='{verdict}' (the reply repeats itself — not retried, "
+                self.flag(f"GATE_FAIL {name} verdict='{verdict}' (the reply repeats itself — not retried, "
                           "a re-run repeats it too)")
             elif verdict.startswith(GATE_AGAIN):
-                self.flag(f"GATE_FAIL {runtime} {mid} {task} first='{first_gate}' retry='{verdict}' (retry kept; ⚠ "
+                self.flag(f"GATE_FAIL {name} first='{first_gate}' retry='{verdict}' (retry kept; ⚠ "
                           "downstream)")
             done["gate"] = verdict
             if verdict != "OK":

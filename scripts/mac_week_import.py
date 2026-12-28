@@ -41,7 +41,7 @@ import subprocess
 import sys
 
 import cloud_week_import as phones
-from bench_common import DEVICE_DISPLAY, another_chip
+from bench_common import DEVICE_DISPLAY, another_chip, drafter_of
 from cloud_week_import import Refused, bring, clean, committed, git, private_faults, read_json, shown
 from dashboard_post import NO_DROPS, UNSEEN
 from mac_program import NAMES as MAC_PROGRAMS
@@ -314,8 +314,11 @@ def flags_that_stand(data, records):
     here = {(rec["runtime"], rec["model"]["id"], rec["task"]) for _, _, rec in records}
 
     def stands(line):
-        word, runtime, model, task = (line.decode("utf-8", "replace").split() + [""] * 4)[:4]
-        return word != "GATE_FAIL" or any(ran.startswith(runtime) and (of, on) == (model, task) for ran, of, on in here)
+        parts = line.decode("utf-8", "replace").split()
+        word, runtime, model, task = (parts + [""] * 4)[:4]
+        half = next((w[8:] for w in parts[4:] if w.startswith("drafter=")), None)
+        return word != "GATE_FAIL" or any(ran.startswith(runtime) and (of, on) == (model, task)
+                                          and (not half or drafter_of(ran) == half) for ran, of, on in here)
     return b"".join(filter(stands, data.splitlines(keepends=True)))
 
 
