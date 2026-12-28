@@ -28,6 +28,7 @@ import statistics
 import build_summary
 import parsers
 import prompt_clock
+import public_files
 import run_flags
 from bench_common import bandwidth_utilization, plain_arm
 
@@ -175,6 +176,9 @@ def file_name(run):
     known = known_files().get(run.model.get("sha256") or "")
     if not (known and known["names"]): return "" if opened and own else None
     if run.file in known["names"]: return ""
+    # a model that no repository of the Hub holds (Core AI, an export of our own) goes by the id that the table of the files has for its bytes
+    line = public_files.load(public_files.TABLE)[0].get(run.model["sha256"])
+    if line and run.model.get("id") in line["run_as"].split(", "): return ""
     names = ", ".join(sorted("/".join(n) for n in known["names"]))
     return f"sha256 {run.model['sha256'][:12]} is {names}, the row names {'/'.join(run.file)}"
 

@@ -16,6 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "android" / "bench"))
 import parsers  # noqa: E402
+import public_files  # noqa: E402
 import record_truth as truth  # noqa: E402
 
 PINS = json.loads((ROOT / "android/engine-pins.json").read_text())
@@ -120,6 +121,19 @@ class RecordTruth(unittest.TestCase):
             self.assertEqual(truth.file_name(run), "", model)
         other = truth.Run("a.json", {"runtime": "mlx-swift", "model": {"id": "org/another", "sha256": sha}})
         self.assertIn("the row names org/another/", truth.file_name(other))
+
+    def test_a_model_that_no_repository_holds(self):
+        # Core AI and exports of our own: the record names the id of its row, and models/public-files.tsv has that id for the same bytes
+        named = {name: line["sha256"] for line in public_files.load(public_files.TABLE)[0].values()
+                 for name in line["run_as"].split(", ") if name.count("/") == 1}
+        self.assertIn("core-ai/gemma4-e4b-stock-ctx2048", named)
+        for name, sha in named.items():
+            run = truth.Run("a.json", {"runtime": "core-ai", "model": {"id": name, "sha256": sha}})
+            self.assertEqual(truth.file_name(run) or "", "", name)
+        sha = named["core-ai/gemma4-e4b-stock-ctx2048"]
+        for name in ("core-ai/gemma4-e2b-stock-ctx2048", "core-ai/gemma4-e4b"):
+            other = truth.Run("a.json", {"runtime": "core-ai", "model": {"id": name, "sha256": sha}})
+            self.assertIn(f"the row names {name}/", truth.file_name(other))
 
     def test_mlx_granite_fetched_without_merges(self):
         repo = "mlx-community/granite-4.0-350m-8bit"
