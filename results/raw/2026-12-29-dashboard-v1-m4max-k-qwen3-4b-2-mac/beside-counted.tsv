@@ -1,0 +1,5 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-29-dashboard-v1-m4max-k-qwen3-4b-2-mac	litert-lm_litert-community_Qwen3-4B_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-28T19:32:27Z	2026-12-28T19:32:34Z	3	8	8	1.15	2.71
+2026-12-29-dashboard-v1-m4max-k-qwen3-4b-2-mac	llama_cpp_mlboydaisuke_edge-llm-bench-files_Qwen3-4B_Qwen3-4B-Q4_0-pure_gguf_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-28T19:33:59Z	2026-12-28T19:34:06Z	3	8	8	1.84	2.67
+2026-12-29-dashboard-v1-m4max-k-qwen3-4b-2-mac	mlx-swift_Qwen_Qwen3-4B-MLX-4bit_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-28T19:35:27Z	2026-12-28T19:35:34Z	3	8	8	2.51	3.17
+2026-12-29-dashboard-v1-m4max-k-qwen3-4b-2-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-28T19:31:00Z	2026-12-28T19:31:01Z	2	2	3	0.87	1.47
