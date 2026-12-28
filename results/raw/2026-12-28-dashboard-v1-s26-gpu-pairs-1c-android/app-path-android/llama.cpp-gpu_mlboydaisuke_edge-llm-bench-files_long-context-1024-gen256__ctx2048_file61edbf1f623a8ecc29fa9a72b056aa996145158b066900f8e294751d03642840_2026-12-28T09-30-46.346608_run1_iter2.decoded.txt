@@ -1,0 +1,5 @@
+Okay, the user wants me to list 25 distinct things on-device AI can do that a cloud model can't. They also want each item explained in two full sentences, numbered, and not to stop early. Let me start by recalling what on-device AI means. It's processing done on the device's local hardware, like a smartphone, without sending data to the cloud. So, the key points here are processing on the device, local data, and maybe real-time processing.
+
+First, I need to think of specific capabilities. For example, on-device AI can process data locally, so it doesn't require a constant connection to the cloud. That might mean things like real-time language translation, image recognition, or even local data analysis. Also, since it's on the device, it can handle tasks that require immediate response, like voice commands or sensor data.
+
+Another point is that the model is stored on the device, so it can be used even if the phone is offline. But wait, the user said "on-device AI" which might mean the model is processed locally, but the user might be confused. Wait, the user is asking for things that a phone can do with on-device AI that a cloud model can't. So, the cloud
