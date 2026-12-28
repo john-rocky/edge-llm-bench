@@ -773,7 +773,7 @@ class Stored(unittest.TestCase):
                     table.writerows([*rows("litert-lm", 30.0, other, 23), *rows("mlx-swift", 40.0, STUCK_LIST, 23),
                                      *rows("llama.cpp", 20.0, other, 23)])
                 with unittest.mock.patch.object(board, "SUMMARY", self.tmp.name):
-                    lines = [line for line in board.generate().splitlines() if line.startswith("| ") and "org/model" in line]
+                    lines = [line for line in board.generate().splitlines() if line.startswith("| ") and "| `org/model`" in line]
                 self.assertEqual([next(name for name in want if name in line) for line in lines], want)
                 self.assertEqual(["the reply repeats itself" in line for line in lines],
                                  [True] * 3 if every else [False, False, True])

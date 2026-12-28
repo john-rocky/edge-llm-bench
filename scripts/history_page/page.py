@@ -23,7 +23,8 @@ import right_answers
 import profile_next
 from record_conditions import prompt_words
 import render_leaderboard as judge
-from bench_common import (of_sessions_that_count, ADAPTIVE_WORDS, NO_HELPER, HELPER_QUESTIONS, TEXT_KINDS, drafter_of, plain_arm, KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, build_words, bandwidth_ceiling, share_of_rows, bandwidth_utilization,
+import drafters
+from bench_common import (of_sessions_that_count, ADAPTIVE_WORDS, HELPER_QUESTIONS, TEXT_KINDS, drafter_of, engine_of, plain_arm, KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, build_words, bandwidth_ceiling, share_of_rows, bandwidth_utilization,
                           fmt_bw, logical_model)
 import standings as S
 import steps
@@ -105,6 +106,7 @@ def render(data, extra=""):
         fall, above = fallen_line(data)
         body += [fall if above else "", stand(data), short_of(data), changed(data, "" if above else fall)]
         body += device_sections(data)
+    body.append(helper_availability(data))
     body += [not_measured(data), failed_runs(data)]
     if extra:
         body.append(f"<section>{extra}</section>")
@@ -1479,12 +1481,14 @@ def one_end(metric):
     return " or more" if metric == "ttft_ms" else " or less"
 
 
-def speed(point, metric, value, span):
+def speed(point, metric, value, span, *, compact=False):
     """A number as it is printed: large the one that is coloured, and small beside an estimate the range it lies in; an end that nobody knows is None.
-    Where both ends print alike there is no range to show."""
+    Where both ends print alike there is no range to show. The helper table uses a short clock note."""
     if bound := point.get("a", {}).get("average_step", {}).get(metric):       # nobody timed the first step, and an average one is no measured time: the sure end alone
-        return table_number(point, metric, bound) + one_end(metric)
+        return table_number(point, metric, bound) + one_end(metric) + (f" ({judge.HELPER_UNTIMED})" if compact else "")
     large = table_number(point, metric, value)
+    if compact:
+        return large + (" (estimate)" if span else judge.helper_clock_note(point["a"]))
     if not span:
         return large
     low, high = (end and number(metric, end) for end in span)
@@ -1747,8 +1751,7 @@ def gap_table(data, items):
 
 # ---------------------------------------------------------------- one device
 
-HELPER = ("The same model twice in one session: alone, and with a small helper model that guesses the next tokens, which the large one checks. Both runs "
-          "take the likeliest token each time, which the other numbers on this page need not do, so these numbers are not ranked with them.")
+HELPER = judge.HELPER
 
 
 def device_sections(data):
@@ -1863,6 +1866,10 @@ def newest_versions(rows, runtimes):
 def drafter_table(data, rows):
     heads = "".join(f"<th>{esc(word)}</th>" for word in judge.HELPER_COLUMNS)
     out = [f'<div class="scroll"><table><thead><tr>{heads}</tr></thead><tbody>']
+
+    def measure(point, metric):
+        return speed(point, metric, *S.printed(point, metric), compact=metric == "ttft_ms") if point else "—"
+
     for row in rows:
         if not (current := S.now(row)):
             continue
@@ -1877,10 +1884,13 @@ def drafter_table(data, rows):
             for mode in [mode for mode in ("on", "adaptive") if mode in halves] or [None]:
                 on = halves[mode] if mode else {}
                 speeds = tuple(S.printed(point, "decode_tps")[0] if point else None for point in (off, on))
-                helper, numbers = judge.drafter_numbers(off.get("a"), on.get("a"), speeds)
+                first_tokens = [measure(point, "ttft_ms") for point in (off, on)]
+                peaks = [measure(point, "mem_peak_mb") for point in (off, on)]
+                helper, numbers = judge.drafter_numbers(off.get("a"), on.get("a"), speeds, first_tokens, peaks)
                 without, with_speed = (number("decode_tps", speed) for speed in speeds)
                 if plain:
-                    with_speed = NO_HELPER
+                    mid = drafters.tracked_id(model, file, row["model"])
+                    with_speed = esc(drafters.helper_word(mid, engine_of(arm)))
                 elif mode == "adaptive":
                     with_speed += f" <small>{ADAPTIVE_WORDS}</small>"
                 artifact = (file or model) + (f" + {helper}" if helper else "")
@@ -1888,7 +1898,24 @@ def drafter_table(data, rows):
                 out.append(f'<tr><td>{esc(device_words(data, row["device"]))}</td><th><a href="#{row["id"]}">{esc(row_label(row))}</a></th>'
                            f'<td>{esc(question)}</td><td>{esc(judge.MLX_VLM_NAME if arm == "mlx-vlm" else arm)}</td><td>{esc(artifact)}</td><td>{without}</td><td>{with_speed}</td>'
                            + "".join(f"<td>{esc(word)}</td>" for word in numbers) + "</tr>")
-    return "".join(out) + f"</tbody></table></div><p>{esc(judge.HELPER_TEXT_NOTE)}</p>" + "".join(run_details(data, row) for row in rows)
+    left_out = "".join(f"<li>{esc(line)}</li>" for line in judge.helper_left_out())
+    return ("".join(out) + "</tbody></table></div>" + "".join(f"<p>{esc(note)}</p>" for note in judge.helper_notes())
+            + f"<details><summary>{judge.HELPER_LEFT_OUT}</summary><ul>{left_out}</ul></details>"
+            + "".join(run_details(data, row) for row in rows))
+
+
+def helper_availability(data):
+    models = drafters.availability_rows(
+        (row["model"], point["model_id"], point["file"])
+        for (platform, _, _, _), rows in data["tables"].items() if platform == "mac"
+        for row in S.all_files(rows) for line in row["cells"].values() for point in (line["current"],))
+    if not models:
+        return ""
+    heads = "".join(f'<th scope="col">{esc(name)}</th>' for name in judge.HELPER_AVAILABILITY_COLUMNS)
+    rows = "".join(f'<tr><th scope="row">{esc(model)}</th>' + "".join(f"<td>{esc(word)}</td>" for word in words) + "</tr>"
+                   for model, *words in models)
+    return (f"<details><summary>{judge.HELPER_AVAILABILITY}</summary><div class=\"scroll\"><table>"
+            f"<thead><tr>{heads}</tr></thead><tbody>{rows}</tbody></table></div></details>")
 
 
 def task_block(data, rows, unfolded=False):

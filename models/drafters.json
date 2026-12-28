@@ -1,5 +1,19 @@
 {
  "litert-lm": {
+  "litert-community/gemma-4-12B-it-litert-lm": {
+   "gemma-4-12B-it.litertlm": {
+    "revision": "605165c0f60f56592983fdf2a4a46af608ff37a0",
+    "sha256": "58fd31b778ca2c21c80d634fb34fc5a89d11d563a38dfd3cbf1b40dbf252a8b6",
+    "where": "inside"
+   }
+  },
+  "litert-community/gemma-4-26B-A4B-it-litert-lm": {
+   "gemma-4-26B-A4B-it.litertlm": {
+    "revision": "788bd329d7d49457da2750fc83897fb99abce641",
+    "sha256": "458a7fef09df6f761e8319d6114db2993f0d858b5adc536b93bf8b51a597bc7e",
+    "where": "inside"
+   }
+  },
   "litert-community/gemma-4-E2B-it-litert-lm": {
    "gemma-4-E2B-it.litertlm": {
     "revision": "c6a1202a829ddd234650c1adaebfa7215c935c8b",
@@ -244,6 +258,35 @@
     "bytes": 238934137,
     "revision": "745ac04da2f19acd24e1f23b88385e3aade93129",
     "sha256": "c7bd808a5a24fae2a888365dba12f70fa30263f727f319cc37528b7f078ff7a6",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "mlx-community/gemma-4-12B-it-4bit": {
+   "mlx-community/gemma-4-12B-it-assistant-bf16": {
+    "bytes": 845719253,
+    "revision": "f36a4c8077baaeca534c5eb38a287fc3b2178ad3",
+    "sha256": "6b3c80f71f4a1261f2669ed6df01888a28fd65cfb4b51b490dfac92b8825b77c",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "mlx-community/gemma-4-26b-a4b-it-4bit": {
+   "mlx-community/gemma-4-26B-A4B-it-assistant-bf16": {
+    "blockSize": 6,
+    "bytes": 839427840,
+    "revision": "cda74908f1dbe7d3dbd3030e66576a7d4094144f",
+    "sha256": "8151ea861e7a3617f4d36ea86354f58c4f7876f4a7e14593935fdea2c6d4b636",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "mlx-community/gemma-4-31b-it-4bit": {
+   "mlx-community/gemma-4-31B-it-assistant-bf16": {
+    "blockSize": 6,
+    "bytes": 939042560,
+    "revision": "28e92270316e89288579ec59c17939541d9ca433",
+    "sha256": "b698b3a656bdd3d9a87071fcebc46b3443f25402957855637fc52c0db8879831",
     "shards": 1,
     "where": "beside"
    }

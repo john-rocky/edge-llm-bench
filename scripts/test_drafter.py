@@ -24,11 +24,12 @@ from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, *p) for p in (("scripts",), ("android", "bench"), ("android", "ddp"), ("scripts", "history_page"))]
-from bench_common import ADAPTIVE_WORDS, HELPER_QUESTIONS, JAPANESE_TASK, NO_HELPER, TEXT_KINDS, drafter_of, plain_arm, share_of_rows  # noqa: E402
+from bench_common import ADAPTIVE_WORDS, HELPER_QUESTIONS, JAPANESE_TASK, TEXT_KINDS, drafter_of, plain_arm, share_of_rows  # noqa: E402
 from gen_task_prompts import PROMPTS  # noqa: E402
 import build_summary  # noqa: E402
 import dashboard_job  # noqa: E402
 import drafters  # noqa: E402
+import model_files  # noqa: E402
 import longctx_ab_report  # noqa: E402
 import news  # noqa: E402
 import page  # noqa: E402
@@ -403,8 +404,8 @@ class ListCheck(Fixture):
             self.assertEqual(revision, commit if repo == helper else "main")
             return json.loads((draft_config if repo == helper else model_config).read_text())
 
-        with unittest.mock.patch.object(drafters.model_files, "weight_files", return_value=(commit, weights, {})), \
-                unittest.mock.patch.object(drafters.model_files, "identity", return_value={"sha256": entry["sha256"]}), \
+        with unittest.mock.patch.object(model_files, "weight_files", return_value=(commit, weights, {})), \
+                unittest.mock.patch.object(model_files, "identity", return_value={"sha256": entry["sha256"]}), \
                 unittest.mock.patch.object(drafters.model_bits, "repo_json", side_effect=config), \
                 unittest.mock.patch.object(drafters, "TABLE", table), contextlib.redirect_stdout(io.StringIO()):
             drafters.main(["add", "mlx-vlm", target, helper])
@@ -443,6 +444,45 @@ class ListCheck(Fixture):
                 for entry in (e for files in repos.values() for e in files.values()):
                     self.assertRegex(entry["revision"] + " " + entry["sha256"], r"^[0-9a-f]{40} [0-9a-f]{64}$")
                     self.assertIn(entry["where"], ("inside", "beside"))
+
+
+class HelperWords(Fixture):
+    def check(self, *lines):
+        path = Path(self.dir, "helper-words.tsv")
+        path.write_text("\t".join(drafters.WORD_COLUMNS) + "\n" + "\n".join(lines) + "\n", encoding="utf-8")
+        return subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "drafters.py"), "check", str(path)],
+                              capture_output=True, text=True)
+
+    def test_the_helper_words_check_refuses_each_wrong_line(self):
+        gemma = ("gemma-4-e2b-it", "litert-lm", "published", "2026-12-28", "models/drafters.json", "")
+        plain = ("qwen3-0.6b", "litert-lm", "none found", "2026-12-28", "models/drafters.json", "")
+        mtp = ("qwen3.5-2b", "llama.cpp", *gemma[2:])
+        for row, i, value, why in (
+                (gemma, 0, "made-up", "unknown model"),
+                (gemma, 1, "made-up", "unknown program"),
+                (gemma, 2, "perhaps", "unknown word"),
+                (gemma, 3, "", "YYYY-MM-DD"),
+                (gemma, 3, "2026-02-30", "YYYY-MM-DD"),
+                (gemma, 4, "", "source must be"),
+                (gemma, 4, "models/missing.txt", "source must be"),
+                (gemma, 2, "none found", "conflicts"),
+                (mtp, 2, "none found", "conflicts"),
+                (plain, 2, "published", "needs a pair"),
+                (plain, 2, "did not run here", "needs a note")):
+            with self.subTest(row=row, column=drafters.WORD_COLUMNS[i], value=value):
+                result = self.check("\t".join((*row[:i], value, *row[i + 1:])))
+                self.assertEqual(result.returncode, 1, result)
+                self.assertIn(why, result.stderr)
+        result = self.check("\t".join(gemma), "\t".join((*gemma[:3], "2026-12-29", *gemma[4:])))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("duplicate pair", result.stderr)
+
+    def test_the_helper_words_check_takes_published_rows_with_a_reason(self):
+        result = self.check("qwen3-0.6b\tllama.cpp\tpublished\t2026-12-28\tmodels/drafters.json\tWaiting for the file check.",
+                            "qwen3-0.6b\texecutorch\tpublished\t2026-12-28\thttps://github.com/pytorch/executorch\t",
+                            "qwen3-0.6b\tcore-ai\tdid not run here\t2026-12-28\tmodels/drafters.json\tThe file could not load.")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("3 model and program pairs", result.stdout)
 
 
 class Logs(unittest.TestCase):
@@ -569,6 +609,7 @@ class Apart(Fixture):
                          [(HELPER_QUESTIONS[task], "51.0", "80.0", "1.57", count, "—", "50 %", "2.5")
                           for task, count in ((TEXT, "256 / 256"), (judge.HEADLINE_TASK, "100 / 100"))])
 
+    @unittest.mock.patch.object(drafters, "load_words", lambda: test_history_page.HELPER_WORDS)
     def test_the_four_new_questions_only_have_helper_tables(self):
         runs = [("litert-lm-gpu-drafter-off", "v0.21.0", 51.0, False), ("litert-lm-gpu-drafter-adaptive", "v0.21.0", 80.0, True),
                 ("llama.cpp-gpu", "b13368", 30.0, False)]
@@ -580,7 +621,7 @@ class Apart(Fixture):
         self.assertFalse({k[-1] for k in data["tables"]} & TEXT_KINDS.keys())
         shown = page.render(data)
         self.assertEqual(shown.count(f"80.0 <small>{ADAPTIVE_WORDS}</small>"), 4)
-        self.assertEqual(shown.count(f"<td>{NO_HELPER}</td>"), 4)
+        self.assertEqual(shown.count("<td>not looked at yet</td>"), 4)
         with unittest.mock.patch.object(judge, "load", lambda name: folder.rows if name == "device-runs.csv" else []), \
                 unittest.mock.patch.object(judge, "_raw_file", self.raw):
             main, pairs = judge.generate().split("## With and without a helper model")
@@ -589,9 +630,68 @@ class Apart(Fixture):
             lines = [line for line in pairs.splitlines() if f"| {HELPER_QUESTIONS[task]} |" in line]
             self.assertEqual(len(lines), 2, lines)
             self.assertTrue(any("| 51.0 | 80.0 (" + ADAPTIVE_WORDS in line for line in lines), lines)
-            self.assertTrue(any(f"| 30.0 | {NO_HELPER} |" in line for line in lines), lines)
+            self.assertTrue(any("| 30.0 | not looked at yet |" in line for line in lines), lines)
 
     raw = staticmethod(judge._raw_file.__wrapped__)      # without its cache: these files are written anew
+
+    def helper_markdown(self, folder):
+        with unittest.mock.patch.object(judge, "load", lambda name: folder.rows if name == "device-runs.csv" else []), \
+                unittest.mock.patch.object(judge, "_raw_file", self.raw):
+            return judge.generate()
+
+    def test_helper_columns_use_the_printed_first_token_and_peak(self):
+        folder = test_history_page.helper_example(os.path.join(self.dir, "helper"))
+        main, pair = self.helper_markdown(folder).split("## With and without a helper model", 1)
+        self.assertIn("| 160.0 | 975.0 |", main)
+        self.assertIn("| first token (ms) (without / with) | peak memory (MB) (without / with) |", pair)
+        self.assertIn("| 160.0 / 205.0 | 1240 / 1480 |", pair)
+
+    def test_helper_columns_show_missing_readings(self):
+        folder = test_history_page.helper_example(os.path.join(self.dir, "helper"), missing=True)
+        self.assertIn("| 160.0 / — (first token not timed) | 1240 / — |", self.helper_markdown(folder))
+
+    def test_helper_columns_name_an_estimate_in_both_pages(self):
+        folder = test_history_page.helper_example(os.path.join(self.dir, "helper"))
+        for r in folder.rows:
+            if drafter_of(r["runtime"]) == "on":
+                r.update(ttft_how="estimate", ttft_least_ms="190", ttft_most_ms="235")
+        self.assertIn("| 160.0 / 205.0 (estimate) |", self.helper_markdown(folder))
+        with unittest.mock.patch.object(judge, "_raw_file", self.raw):
+            self.assertIn("<td>160 / 205 (estimate)</td>", page.render(news.compute(folder)))
+
+    def test_helper_that_never_guessed_says_none_used(self):
+        for n, (mode, report) in enumerate((("adaptive", {"guessedTokens": 0, "acceptedTokens": 0}),
+                                            ("adaptive", {"passthroughReason": "no-draft"}),
+                                            ("on", {"guessedTokens": 0, "acceptedTokens": 0}))):
+            with self.subTest(mode=mode, report=report):
+                folder = test_history_page.helper_example(os.path.join(self.dir, f"unused-{n}"), mode=mode, report=report)
+                self.assertIn("| none used | — |", self.helper_markdown(folder))
+
+    @unittest.mock.patch.object(drafters, "load_words", lambda: test_history_page.HELPER_WORDS)
+    def test_helper_words_follow_the_pairs_and_name_unchecked_programs(self):
+        folder = test_history_page.helper_example(os.path.join(self.dir, "helper"))
+        _, after = self.helper_markdown(folder).split("## With and without a helper model", 1)
+        pair, table = after.split("## Which models have a helper model", 1)
+        self.assertIn("| 59.8 | other tool only (2026-12-28) |", pair)
+        self.assertIn("| 45.0 | none found (2026-12-28) |", pair)
+        self.assertIn("| model | LiteRT-LM | MLX | mlx-vlm | llama.cpp |", table)
+        self.assertIn("| Gemma 4 E2B | published (2026-12-28) | other tool only (2026-12-28) | "
+                      "published (2026-12-28) | not looked at yet |", table)
+        self.assertEqual(sum(line.startswith("| Gemma 4 E2B |") for line in table.splitlines()), 1)
+
+    def test_the_same_helper_notes_stand_under_both_tables(self):
+        folder = test_history_page.helper_example(os.path.join(self.dir, "helper"))
+        markdown, shown = self.helper_markdown(folder), page.render(news.compute(folder))
+        for note in ("“Without” is the same model file with the helper switched off or its separate file left out.",
+                     "The words of the four questions were fixed on 2026-12-28, before any program was timed with them (prompts/text-kinds.md)."):
+            self.assertIn(f"\n{note}\n", markdown)
+            self.assertIn(f"<p>{page.esc(note)}</p>", shown)
+        left_out = judge.helper_left_out()
+        self.assertEqual([line.split(":")[0] for line in left_out],
+                         ["Tool calls", "Changes to a given program", "Facts picked out of a text",
+                          "llama.cpp on a Mac", "mlx-lm", "ExecuTorch", "ONNX Runtime GenAI", "Core AI"])
+        self.assertIn(f"\n{judge.HELPER_LEFT_OUT}:\n\n" + "\n".join(f"- {line}" for line in left_out) + "\n", markdown)
+        self.assertIn(f"<details><summary>{judge.HELPER_LEFT_OUT}</summary><ul>" + "".join(f"<li>{page.esc(line)}</li>" for line in left_out), shown)
 
     def test_both_tables_give_the_middle_counts_and_compare_every_whole_reply(self):
         reply = "On-device AI can process information on a phone. It keeps photos and other private files on that device."

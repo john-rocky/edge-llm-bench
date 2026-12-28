@@ -125,7 +125,6 @@ def drafter_text_task(task):
 
 DRAFTER_MODES = ("on", "off", "adaptive")
 ADAPTIVE_WORDS = "with a helper model, switched by the program"
-NO_HELPER = "no helper for this model"
 # The suffix keeps each half of a pair apart from the plain row.
 _DRAFTER = _re.compile(r"-drafter-(on|off|adaptive)(?=-metal(?: |$)| |$)")
 

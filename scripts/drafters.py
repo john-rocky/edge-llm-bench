@@ -4,9 +4,11 @@
     scripts/drafters.py add litert-lm litert-community/gemma-4-E2B-it-litert-lm gemma-4-E2B-it.litertlm
     scripts/drafters.py add llama.cpp unsloth/gemma-4-E2B-it-GGUF mtp-gemma-4-E2B-it.gguf
     scripts/drafters.py add mlx-swift mlx-community/Qwen3.5-4B-4bit mlx-community/Qwen3.5-4B-MTP-4bit
+    scripts/drafters.py check
 
 reads the header of a file on the Hub (no download) and writes its line into models/drafters.json; a file without a helper is refused.
 The list check (scripts/validate_cells.py) asks this table for every row with drafter=.
+The check command reads models/helper-words.tsv, the dated words that the two pages show.
 
     {runtime: {repository: {file: {"where": "inside" or "beside", "revision": commit, "sha256": of the file}}}}
 
@@ -15,27 +17,160 @@ beside: the file is the helper of the model files of its repository (a GGUF of t
 For MLX the helper is a repository of its own: {"where": "beside", "revision", "sha256", "bytes", "shards"} as in models/tracked-models.json.
 """
 import argparse
+from collections import defaultdict
+import csv
+from datetime import date
+from functools import lru_cache
 import json
 import os
+from pathlib import Path
 import re
 import sys
+from urllib.parse import urlsplit
 
+from bench_common import logical_model
 import model_bits
-import model_files
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE = os.path.join(ROOT, "models", "drafters.json")
+WORDS_FILE = Path(ROOT, "models", "helper-words.tsv")
+OMITTED_FILE = Path(ROOT, "models", "helper-tools-left-out.tsv")
+WORD_COLUMNS = ("model", "program", "word", "day", "source", "note")
+HELPER_PROGRAMS = {"litert-lm": "LiteRT-LM", "mlx-swift": "MLX", "mlx-vlm": "mlx-vlm", "llama.cpp": "llama.cpp"}
+PROGRAMS = {*HELPER_PROGRAMS, "core-ai", "executorch", "onnxruntime-genai"}
+WORDS = {"published", "other tool only", "none found", "did not run here"}
+NOT_LOOKED = "not looked at yet"
 WEEK_TABLE = "BENCH_WEEK_MAC_DRAFTER_TABLE"
 # The text MTP families used here, by mlx-vlm 0.8.6's speculative/drafters and models.
 VLM_MTP_TARGETS = {
     "qwen3_5_mtp": {"qwen3_5", "qwen3_5_text", "qwen3_5_moe", "qwen3_5_moe_text", "qwen3_next"},
     "gemma4_assistant": {"gemma4", "gemma4_text"},
+    "gemma4_unified_assistant": {"gemma4_unified", "gemma4_unified_text"},
 }
 
 
 def load_table(path=None):
     with open(path or os.environ.get(WEEK_TABLE) or TABLE, encoding="utf-8") as fh:
         return json.load(fh)
+
+
+@lru_cache(None)
+def tracked_models():
+    with open(os.path.join(ROOT, "models", "tracked-models.json"), encoding="utf-8") as fh:
+        return {m["id"]: m for m in json.load(fh)["models"]}
+
+
+@lru_cache(None)
+def model_index():
+    import model_files      # here and below: it changes the search path, and the tables load this module
+    names, files = defaultdict(set), defaultdict(set)
+    for mid, model in tracked_models().items():
+        for name in (mid, model["name"], model["base"].split("/")[-1]):
+            names[model_files.norm(name)].add(mid)
+        for repo, file in [(model["base"], ""), *((f["repo"], f["file"]) for f in model["files"])]:
+            files[repo.lower()].add(mid)
+            if file:
+                files[repo.lower(), Path(file).name.lower()].add(mid)
+    return names, files
+
+
+def tracked_id(artifact, file="", label=""):
+    """Find the model of a recorded file or a repository in drafters.json."""
+    import model_files
+    names, files = model_index()
+    repo = "/".join(artifact.split("/")[:2]).lower()
+    for found in (files.get((repo, Path(file).name.lower())), files.get(repo),
+                  names.get(model_files.norm(label)), names.get(model_files.norm(logical_model(artifact)))):
+        if found and len(found) == 1:
+            return next(iter(found))
+    return None
+
+
+def tsv_rows(path, columns):
+    with open(path, encoding="utf-8", newline="") as fh:
+        rows = csv.reader(fh, delimiter="\t", quoting=csv.QUOTE_NONE)
+        if tuple(next(rows, ())) != columns:
+            raise ValueError(f"{path}: expected header with {', '.join(columns)}")
+        for n, row in enumerate(rows, 2):
+            if len(row) != len(columns):
+                raise ValueError(f"{path}:{n}: expected {len(columns)} tab-separated cells")
+            yield n, [value.strip() for value in row]
+
+
+@lru_cache(None)
+def load_words():
+    return {(mid, program): (word, day) for _, (mid, program, word, day, _, _) in tsv_rows(WORDS_FILE, WORD_COLUMNS)}
+
+
+def helper_word(mid, program):
+    """The dated word of a pair, "—" where the program has no listed file of this model (mlx-vlm opens the folders of mlx-swift)."""
+    if entry := load_words().get((mid, program)):
+        return f"{entry[0]} ({entry[1]})"
+    runtime = "mlx-swift" if program == "mlx-vlm" else program
+    if mid in tracked_models() and runtime in HELPER_PROGRAMS and runtime not in {f["runtime"] for f in tracked_models()[mid]["files"]}:
+        return "—"
+    return NOT_LOOKED
+
+
+def availability_rows(models):
+    """One row per model on the page, even when several files or devices ran it."""
+    seen = {}
+    for label, artifact, file in models:
+        mid = tracked_id(artifact, file, label)
+        seen[mid or label] = tracked_models()[mid]["name"] if mid else label
+    return [(label, *(helper_word(mid, program) for program in HELPER_PROGRAMS))
+            for mid, label in sorted(seen.items(), key=lambda item: item[1].casefold())]
+
+
+def _source_exists(source):
+    try:
+        url = urlsplit(source)
+        if url.scheme in ("http", "https"):
+            return bool(url.hostname) and not any(c.isspace() for c in source)
+        root = Path(ROOT)
+        path = (root / source).resolve()
+        return not url.scheme and not Path(source).is_absolute() and path.is_relative_to(root) and path.is_file()
+    except (OSError, ValueError):
+        return False
+
+
+def _is_day(day):
+    try:
+        return date.fromisoformat(day).isoformat() == day
+    except ValueError:
+        return False
+
+
+def check_words(path):
+    table = load_table(TABLE)
+    registered = {(tracked_id(repo, file), program) for program, repos in table.items()
+                  for repo, entries in repos.items() for file in entries}
+    seen = set()
+    for n, (mid, program, word, day, source, note) in tsv_rows(path, WORD_COLUMNS):
+        pair = mid, program
+        if mid not in tracked_models():
+            why = f"unknown model {mid!r}"
+        elif program not in PROGRAMS:
+            why = f"unknown program {program!r}"
+        elif word not in WORDS:
+            why = f"unknown word {word!r}"
+        elif not _is_day(day):
+            why = "day must be a date in YYYY-MM-DD form"
+        elif not _source_exists(source):
+            why = "source must be a public address or a repository file"
+        elif pair in seen:
+            why = f"duplicate pair {mid} / {program}"
+        elif word == "none found" and pair in registered:
+            why = "none found conflicts with models/drafters.json"
+        elif word == "published" and program in HELPER_PROGRAMS and pair not in registered and not note:
+            why = "published needs a pair in models/drafters.json or a note explaining why it has none"
+        elif word == "did not run here" and not note:
+            why = "did not run here needs a note saying what happened"
+        else:
+            seen.add(pair)
+            continue
+        raise ValueError(f"{path}:{n}: {why}")
+    return len(seen)
 
 
 def where(source):
@@ -61,6 +196,7 @@ def where(source):
 def mlx_entry(target, helper, revision, runtime="mlx-swift"):
     if not all(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*", repo) for repo in (target, helper)):
         raise ValueError("MLX target and helper must each be OWNER/NAME")
+    import model_files
     commit, weights, files = model_files.weight_files(helper, "", revision)
     config = model_bits.repo_json(target)
     draft = model_bits.repo_json(helper, revision=commit)
@@ -80,7 +216,7 @@ def mlx_entry(target, helper, revision, runtime="mlx-swift"):
     hidden = draft.get("hidden_size")
     if dspark:
         hidden = draft.get("target_hidden_size", hidden)
-    if helper_kind == "gemma4_assistant":
+    if helper_kind in ("gemma4_assistant", "gemma4_unified_assistant"):
         hidden = backbone
     for key, value in (("hidden_size", hidden), ("vocab_size", draft.get("vocab_size"))):
         if type(value) is not int or value <= 0 or value != config.get(key):
@@ -91,13 +227,23 @@ def mlx_entry(target, helper, revision, runtime="mlx-swift"):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["add"])
-    ap.add_argument("runtime", choices=["litert-lm", "llama.cpp", "mlx-swift", "mlx-vlm"])
-    ap.add_argument("repo")
-    ap.add_argument("file")
-    ap.add_argument("--revision", default="main")
-    ap.add_argument("--block-size", type=int, help="mlx-vlm: the --draft-block-size that the helper's own page asks for; without it the helper's config decides")
+    commands = ap.add_subparsers(dest="command", required=True)
+    add = commands.add_parser("add")
+    add.add_argument("runtime", choices=HELPER_PROGRAMS)
+    add.add_argument("repo")
+    add.add_argument("file")
+    add.add_argument("--revision", default="main")
+    add.add_argument("--block-size", type=int, help="mlx-vlm: the --draft-block-size that the helper's own page asks for; without it the helper's config decides")
+    check = commands.add_parser("check")
+    check.add_argument("path", nargs="?", type=Path, default=WORDS_FILE)
     args = ap.parse_args(argv)
+    if args.command == "check":
+        try:
+            count = check_words(args.path)
+        except (OSError, ValueError) as exc:
+            sys.exit(str(exc))
+        print(f"OK {args.path}: {count} model and program pairs")
+        return
     if args.runtime in ("mlx-swift", "mlx-vlm"):
         try:
             entry = mlx_entry(args.repo, args.file, args.revision, args.runtime)

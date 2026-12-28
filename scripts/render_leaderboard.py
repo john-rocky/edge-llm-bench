@@ -44,6 +44,7 @@ import itertools
 import json
 import math
 import os
+from pathlib import Path
 import re
 import statistics
 import sys
@@ -53,7 +54,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from device_probe import THERMAL_NAMES  # noqa: E402
 import version_pins  # noqa: E402
 from engine_settings import MLX_VARIABLE, mlx_variable  # noqa: E402,F401
-from bench_common import (_alone, ADAPTIVE_WORDS, NO_HELPER, HELPER_QUESTIONS, TEXT_KINDS, COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RISE_LIMIT, VERSION_NIGHT, in_cells, artifact_entry, atomic_write, engine_of,  # noqa: E402
+from bench_common import (_alone, ADAPTIVE_WORDS, HELPER_QUESTIONS, TEXT_KINDS, COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RISE_LIMIT, VERSION_NIGHT, in_cells, artifact_entry, atomic_write, engine_of,  # noqa: E402
                           bandwidth_utilization, corrected_quant, drafter_of, file_is, fmt_bw, in_order, launch_rows, logical_model, other_pass, several_passes,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD, plain_arm, without_metal, without_short_launches,
                           cores_beside, load_read, LOAD_READ, engine_words, share_of_rows, SLOWED, slowed_down, TEXT_PROMPT, text_prompt)
@@ -66,6 +67,7 @@ import form_answers  # noqa: E402
 import right_answers  # noqa: E402
 from fastest_forms import one_model as _one_model  # noqa: E402
 import changed  # noqa: E402
+import drafters  # noqa: E402
 import measured_files  # noqa: E402
 import model_bits  # noqa: E402
 import prompt_clock  # noqa: E402
@@ -1863,9 +1865,9 @@ def unlike(plat, task, one, other, metric="decode_tps"):
     return out
 
 
-def _record_conditions(a):
+def _record_conditions(a, key="records"):
     """The conditions of the records behind a number, as far as this clone has them."""
-    files = [(_raw_file(source) or {}).get(key) or {} for source, key in a["records"] if source]
+    files = [(_raw_file(source) or {}).get(record) or {} for source, record in a.get(key, ()) if source]
     return [d.get("conditions") or {} for d in files]
 
 
@@ -5414,6 +5416,8 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         "cpu_start_drops": [min(starts), max(starts)] if starts and None not in starts else None,
         "launch_records": {m: _launch_records(p_launched, m, clock) for m in SPEEDS},
         "records": sorted({(p.get("source") or "", p.get("source_record") or "") for r in p_launched for p in r.get(COUNTED_PASSES) or [r]}),
+        # A run that had to guess can be held out of the speeds and still say that its helper made no guesses.
+        "helper_rejected": [(r.get("source"), r.get("source_record")) for r in run_ended if "drafter-did-not-run" in run_flags.ended(r)],
         "helper_passes": [(p.get("source") or "", p.get("source_record") or "", fnum(p.get("gen_tokens")))
                           for r in p_launched if fnum(r.get("decode_tps")) for p in r.get(COUNTED_PASSES) or [r]
                           if fnum(p.get("decode_tps"))]
@@ -5908,11 +5912,53 @@ def drafter_names(reports):
 
 
 HELPER_COLUMNS = ("device", "model", "question", "program", "file (+ helper)", "without tok/s", "with tok/s", "with ÷ without",
-                  "tokens written (without / with)", "same text", "guesses accepted", "tokens a round", "day")
+                  "tokens written (without / with)", "same text", "guesses accepted", "tokens a round",
+                  "first token (ms) (without / with)", "peak memory (MB) (without / with)", "day")
+HELPER = ("A small helper model guesses the next tokens and the main model checks them. Both runs take the likeliest token each time. "
+          "The replies can still differ, and how much the helper does depends on the question.")
 HELPER_TEXT_NOTE = 'A “no” in “same text” means that the two speeds are for different replies.'
+HELPER_UNTIMED = "first token not timed"
+HELPER_LEFT_OUT = "What this table leaves out, and why"
+HELPER_AVAILABILITY = "Which models have a helper model"
+HELPER_AVAILABILITY_COLUMNS = ("model", *drafters.HELPER_PROGRAMS.values())
 
 
-def drafter_numbers(without, with_helper, speeds):
+def helper_notes():
+    prompt_file = "prompts/text-kinds.md"
+    prompt_notes = Path(ROOT, prompt_file).read_text(encoding="utf-8").splitlines()
+    fixed = next(line for line in prompt_notes if line.startswith("The words of the four questions were fixed on "))
+    return [
+        HELPER_TEXT_NOTE,
+        "“Without” is the same model file with the helper switched off or its separate file left out.",
+        f"{fixed.rstrip('.')} ({prompt_file}).",
+    ]
+
+
+def helper_left_out():
+    """The questions and the tools that the table leaves out, each with its reason."""
+    lines = Path(ROOT, "prompts/text-kinds.md").read_text(encoding="utf-8").splitlines()
+    lines = itertools.takewhile(lambda line: not line.startswith("## "), lines[lines.index("## Questions that are left out") + 1:])
+    return [*(line.removeprefix("- ") for line in lines if line.startswith("- ")),
+            *(f"{tool}: {reason}." for _, (tool, _, _, reason) in
+              drafters.tsv_rows(drafters.OMITTED_FILE, ("tool", "day", "source", "reason")))]
+
+
+def helper_clock_note(a):
+    if a["ttft_estimate"] or any("estimate" in word for word in a["ttft_words"]):
+        return " (estimate)"
+    if a["ttft_left_out"] or a["ttft_words"] or (a["ttft"] is None and a["n"]):
+        return f" ({HELPER_UNTIMED})"
+    return ""
+
+
+def no_helper_guesses(a):
+    """A record explicitly says the enabled helper made no guesses."""
+    conditions = _record_conditions(a) + _record_conditions(a, "helper_rejected")
+    return any(isinstance(d := c.get("drafter"), dict) and (d.get("guessedTokens") == 0 or d.get("passthroughReason"))
+               for c in conditions)
+
+
+def drafter_numbers(without, with_helper, speeds, first_tokens, peaks):
     """The columns shared by the two pages, read from the passes behind the printed speeds."""
     counts, texts = [], []
     for side in (without, with_helper):
@@ -5930,14 +5976,19 @@ def drafter_numbers(without, with_helper, speeds):
     guessed = sum(d["guessedTokens"] for d in did)
     per_round = [d["tokensPerRound"] for d in did if d.get("tokensPerRound") is not None]
     stats = f"{100 * sum(d['acceptedTokens'] for d in did) / guessed:.0f} %" if guessed and all(d.get("acceptedTokens") is not None for d in did) else "—"
+    if not guessed and with_helper and no_helper_guesses(with_helper):
+        stats = "none used"
     rounds = f"{statistics.median(per_round):.1f}" if per_round else "—"
     date = max(a["date"] for a in (without, with_helper) if a)
-    return drafter_names(did), (ratio, " / ".join(counts), stored_reply.same_text(*texts), stats, rounds, date)
+    return drafter_names(did), (ratio, " / ".join(counts), stored_reply.same_text(*texts), stats, rounds,
+                                " / ".join(first_tokens), " / ".join(peaks), date)
 
 
 def drafter_lines(device_rows):
     """The rows with drafter= in their list, on every text task: each model with its helper model beside the same row without it, in no
     other table. A ratio stands there only for two halves of one campaign."""
+    from render_dashboard import fmt as dashboard_fmt
+
     cells = {}
     for r in device_rows:
         half = drafter_of(r["runtime"])
@@ -5947,9 +5998,7 @@ def drafter_lines(device_rows):
             cells.setdefault(key, {}).setdefault(half, []).append(r)
     if not cells:
         return []
-    out = ["## With and without a helper model", "",
-           "A small helper model guesses the next tokens and the large model checks them (speculative decoding, MTP). These rows are in no table "
-           "above. Both halves of a pair take the likeliest token each time; the replies can still differ. How much a helper gives hangs on the text.", "",
+    out = ["## With and without a helper model", "", HELPER, "",
            "| " + " | ".join(HELPER_COLUMNS) + " |",
            "|" + "---|" * len(HELPER_COLUMNS)]
     details = []
@@ -5964,14 +6013,29 @@ def drafter_lines(device_rows):
         for mode in [mode for mode in ("on", "adaptive") if mode in read] or [None]:
             off = None if plain else "off"
             without = speed(off)
-            enabled = speed(mode) if mode else NO_HELPER if plain else "—"
+            enabled = speed(mode) if mode else "—"
+            if plain:
+                enabled = drafters.helper_word(drafters.tracked_id(mid, file, model), engine_of(arm))
             if mode == "adaptive":
                 enabled += f" ({ADAPTIVE_WORDS})"
-            helper, numbers = drafter_numbers(read.get(off), read.get(mode) if mode else None, (value.get(off), value.get(mode) if mode else None))
+            left, right = read.get(off), read.get(mode) if mode else None
+            first_tokens = [marked_value(a, a["ttft"], fmt(a["ttft"])) + helper_clock_note(a) if a else "—" for a in (left, right)]
+            peaks = [marked_value(a, a["mem_peak"], dashboard_fmt(a["mem_peak"], 0)) if a else "—" for a in (left, right)]
+            helper, numbers = drafter_numbers(left, right, (value.get(off), value.get(mode) if mode else None), first_tokens, peaks)
             artifact = f"`{file or mid}`" + (f" + `{helper}`" if helper else "")
             row = (device_name(device), model, HELPER_QUESTIONS.get(task, task), MLX_VLM_NAME if arm == "mlx-vlm" else arm, artifact, without, enabled, *numbers)
             out.append("| " + " | ".join(row) + " |")
-    return out + ["", HELPER_TEXT_NOTE, "", *table_notes(details)]
+    return out + ["", *(line for note in helper_notes() for line in (note, "")), f"{HELPER_LEFT_OUT}:", "",
+                  *(f"- {line}" for line in helper_left_out()), "", *table_notes(details)]
+
+
+def helper_availability_lines(models):
+    rows = drafters.availability_rows(models)
+    if not rows:
+        return []
+    return ["", f"## {HELPER_AVAILABILITY}", "", "| " + " | ".join(HELPER_AVAILABILITY_COLUMNS) + " |",
+            "|" + "---|" * len(HELPER_AVAILABILITY_COLUMNS),
+            *("| " + " | ".join(row) + " |" for row in rows), ""]
 
 
 def long_input_rows(device_rows):
@@ -6041,9 +6105,9 @@ def long_input_rows(device_rows):
     return out
 
 
-def long_input_lines(device_rows):
+def long_input_lines(device_rows, *, prepared=None):
     """The table of long_input_rows, [] where nothing was measured."""
-    rows = long_input_rows(device_rows)
+    rows = long_input_rows(device_rows) if prepared is None else prepared
     if not rows:
         return []
     out = ["## Long inputs", "",
@@ -6271,8 +6335,13 @@ def generate():
     lines += forms.lines()
     if said := fastest_forms.count_words(states):
         lines[head:head] = [said, ""]
-    lines += long_input_lines(device_rows)
+    long_rows = long_input_rows(device_rows)
+    lines += long_input_lines(device_rows, prepared=long_rows)
     lines += drafter_lines(device_rows)
+    mac_models = {(model, slot[1], r.get("model_file") or "") for (plat, _), models in tree.items() if plat == "mac"
+                  for model, arms in models.items() for slot, rows in arms.items() for r in rows}
+    mac_models.update((r["model"], r["model_id"], r["number"][1]["model_file"]) for r in long_rows if r["platform"] == "mac")
+    lines += helper_availability_lines(mac_models)
     lines.append(END)
     return "\n".join(lines) + "\n"
 

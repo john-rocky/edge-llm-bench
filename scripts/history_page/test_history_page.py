@@ -166,6 +166,92 @@ class Results:
             self.session(str(first + datetime.timedelta(days=7 * n)), [("litert-lm-gpu", version, decode, prompt)], run=f"{n + 1:04d}")
 
 
+# the words these tests look for; models/helper-words.tsv grows
+HELPER_WORDS = {("gemma-4-e2b-it", "litert-lm"): ("published", "2026-12-28"),
+                ("gemma-4-e2b-it", "mlx-swift"): ("other tool only", "2026-12-28"),
+                ("gemma-4-e2b-it", "mlx-vlm"): ("published", "2026-12-28"),
+                ("qwen3-0.6b", "litert-lm"): ("none found", "2026-12-28")}
+
+
+def helper_example(base, *, mode="on", report=None, missing=False):
+    """A Mac pair, plus the same model in a main table and another program on the same question."""
+    results = Results(base)
+    gemma = ("litert-community/gemma-4-E2B-it-litert-lm", "gemma-4-E2B-it.litertlm")
+    mlx = ("mlx-community/gemma-4-e2b-it-4bit", "")
+    task = "short-chat-code-gen256"
+    mac = {"modelIdentifier": "FixtureMac1,1", "systemName": "macOS", "systemVersion": "27.0", "ddp": None}
+    if report is None:
+        report = {"guessedTokens": 8, "acceptedTokens": 4, "tokensPerRound": 2.5}
+    common = {"firstTokenClock": "call to first text", "spread": 0}
+    results.session("2026-12-29", [
+        ("litert-lm", "v0.21.0", 51.0, 1000.0, {"source": gemma, "task": "short-chat", **common}),
+        ("mlx-swift", "3.33.0", 60.0, 1000.0, {"source": mlx, "task": "short-chat", **common}),
+        ("litert-lm-drafter-off", "v0.21.0", 51.0, 1000.0, {"source": gemma, "task": task, "speculativeDecoding": False, **common}),
+        (f"litert-lm-drafter-{mode}", "v0.21.0", 80.0, 1000.0,
+         {"source": gemma, "task": task, "speculativeDecoding": True, "drafter": report, **common}),
+        ("mlx-swift", "3.33.0", 60.0, 1000.0, {"source": mlx, "task": task, **common}),
+        ("litert-lm", "v0.21.0", 45.0, 1000.0, {"task": task, **common}),
+    ], runs=1, phone=mac, device="this-mac")
+    for path in Path(results.path, "raw").glob("*/*/*.json"):
+        record = json.loads(path.read_text())
+        with_helper = f"-drafter-{mode}" in record["runtime"]
+        m = record["metrics"]
+        m.update(firstTokenLatencyMS=205 if with_helper else 160, memoryMedianMB=975,
+                 memoryPeakDuringDecodeMB=1480 if with_helper else 1240, memoryPeakResidentMB=1100)
+        if with_helper and missing:
+            del m["firstTokenLatencyMS"], m["memoryPeakDuringDecodeMB"], m["memoryPeakResidentMB"]
+        path.write_text(json.dumps(record))
+    return records.read(results.path)
+
+
+class HelperTableTest(unittest.TestCase):
+    def setUp(self):
+        words = unittest.mock.patch.object(judge.drafters, "load_words", lambda: HELPER_WORDS)
+        words.start()
+        self.addCleanup(words.stop)
+
+    def data(self, **options):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        return news.compute(helper_example(tmp.name, **options))
+
+    def page(self, data):
+        raw = judge._raw_file.__wrapped__
+        with unittest.mock.patch.object(judge, "_raw_file", raw):
+            return page_module.render(data)
+
+    def test_helper_columns_show_the_main_tables_clock_and_peak(self):
+        shown = self.page(self.data())
+        self.assertIn("<th>first token (ms) (without / with)</th><th>peak memory (MB) (without / with)</th>", shown)
+        main = shown.split("<b>With and without a helper model.</b>", 1)[0]
+        self.assertIn(">160</a>", main)
+        self.assertIn(">1,240</a>", main)
+        self.assertIn("<td>160 / 205</td><td>1,240 / 1,480</td>", shown)
+
+    def test_helper_columns_show_missing_readings(self):
+        shown = self.page(self.data(missing=True))
+        self.assertIn("<td>160 / — (first token not timed)</td><td>1,240 / —</td>", shown)
+
+    def test_helper_that_never_guessed_says_none_used(self):
+        for mode, report in (("adaptive", {"guessedTokens": 0, "acceptedTokens": 0}),
+                             ("adaptive", {"passthroughReason": "no-draft"}),
+                             ("on", {"guessedTokens": 0, "acceptedTokens": 0})):
+            with self.subTest(mode=mode, report=report):
+                self.assertIn("<td>none used</td>", self.page(self.data(mode=mode, report=report)))
+
+    def test_helper_words_show_the_date_and_unchecked_program(self):
+        shown = self.page(self.data())
+        notes = shown.index("The words of the four questions were fixed on 2026-12-28")
+        heading = shown.index("<details><summary>Which models have a helper model</summary>")
+        self.assertLess(notes, heading)
+        self.assertIn("<td>59.8</td><td>other tool only (2026-12-28)</td>", shown)
+        self.assertIn("<td>45.0</td><td>none found (2026-12-28)</td>", shown)
+        table = shown[heading:].split("</details>", 1)[0]
+        self.assertIn('<th scope="row">Gemma 4 E2B</th><td>published (2026-12-28)</td>'
+                      '<td>other tool only (2026-12-28)</td><td>published (2026-12-28)</td><td>not looked at yet</td>', table)
+        self.assertEqual(table.count('<th scope="row">'), 1)
+
+
 class NoticeTest(unittest.TestCase):
     """scripts/regression_watch.py finds the drops and has them measured again; what it says of them is what ./bench digest says."""
     PHONE = {"modelIdentifier": "SM-S942Q", "systemName": "Android", "systemVersion": "16"}
