@@ -1,0 +1,5 @@
+PAIR mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit long-context-1024-gen256 beside=0.33.1: decode 91.5 -> 90.5 tok/s (-1.1 %; widest between a release's own launches: -0.3 % and -1.6 %), old new new old, 6 and 6 warm runs
+REFUSED mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 beside=0.33.1 reason=launch-failed (launch 2 of 4 (new) says SPREAD 5.2)
+NOTE llama.cpp beside=b13683: other programs used the CPU beside the launches (old new new old): WindowServer:46%, another app:48%, another app:79%, another app:98%; WindowServer:46%, another app:20%, another app:25%, perl:96%; WindowServer:23%, another app:36%, another app:99%; WindowServer:21%, another app:100%
+PAIR llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M long-context-1024-gen256 beside=b13683: decode 97.0 -> 97.0 tok/s (+0.1 %; widest between a release's own launches: -0.6 % and -0.5 %), old new new old, 6 and 6 warm runs
+REFUSED mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 beside=0.33.1 reason=pinned-line (its pinned line did not run and pass right before it in this run)

@@ -1,0 +1,117 @@
+{
+ "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-mac",
+ "phase": "payload",
+ "cells": "matrices/rungs/m4max-b-gemma-e4b-long.cells",
+ "device_key": "m4max",
+ "device_display": "Mac Studio (M4 Max)",
+ "device_identifier": "Mac16,9",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-28 15:31:11",
+ "ended": "2026-12-28 16:03:30",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 0.945 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "verdict": "COMPLETED",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 465.01564233328156,
+    "n": 4,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-anchor-mac",
+     "median": 492.10238284474383,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-anchor-mac",
+     "median": 492.10238284474383,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-anchor-mac",
+     "median": 492.10238284474383,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 0.9449571035302058
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-anchor-mac",
+     "median": 428.5783914439037,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-anchor-mac",
+     "median": 428.5783914439037,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-anchor-mac",
+     "median": 428.5783914439037,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-anchor-mac",
+ "runner_exit": 0,
+ "cells_expected": 5,
+ "cells_with_records": 5,
+ "rung_rows": [
+  "mac litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 context-tokens=2048 cooldown=60 turns=gemma-4-e4b-1k",
+  "mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 cooldown=60 turns=gemma-4-e4b-1k",
+  "mac mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 cooldown=60 turns=gemma-4-e4b-1k",
+  "mac mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=60 turns=gemma-4-e4b-1k"
+ ],
+ "skipped": [
+  "CELL_SKIP executorch own-export/gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 reason=gemma4-runner-has-no-warm-regime",
+  "CELL_SKIP executorch own-export/gemma-4-E4B-it-ET1.5.1-mlx-4w-emb8-ctx2048 long-context-1024-gen256 reason=gemma4-exporter-has-no-mlx-path"
+ ],
+ "beside": [
+  "PAIR mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit long-context-1024-gen256 beside=0.33.1: decode 91.5 -> 90.5 tok/s (-1.1 %; widest between a release's own launches: -0.3 % and -1.6 %), old new new old, 6 and 6 warm runs",
+  "REFUSED mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 beside=0.33.1 reason=launch-failed (launch 2 of 4 (new) says SPREAD 5.2)",
+  "NOTE llama.cpp beside=b13683: other programs used the CPU beside the launches (old new new old): WindowServer:46%, another app:48%, another app:79%, another app:98%; WindowServer:46%, another app:20%, another app:25%, perl:96%; WindowServer:23%, another app:36%, another app:99%; WindowServer:21%, another app:100%",
+  "PAIR llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M long-context-1024-gen256 beside=b13683: decode 97.0 -> 97.0 tok/s (+0.1 %; widest between a release's own launches: -0.6 % and -0.5 %), old new new old, 6 and 6 warm runs",
+  "REFUSED mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 beside=0.33.1 reason=pinned-line (its pinned line did not run and pass right before it in this run)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

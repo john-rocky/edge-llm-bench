@@ -1,0 +1,14 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-mac	litert-lm_litert-community_gemma-4-E4B-it-litert-lm_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-28T06:37:57Z	2026-12-28T06:38:07Z	3	11	11	2.23	3.83
+2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-mac	litert-lm_litert-community_gemma-4-E4B-it-litert-lm_long-context-1024-gen256_ctx2048.jsonl	2	2026-12-28T07:02:51Z	2026-12-28T07:03:02Z	3	12	12	2.68	4.93
+2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-mac	llama_cpp_unsloth_gemma-4-E4B-it-GGUF_Q4_K_M_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-28T06:51:49Z	2026-12-28T06:51:59Z	3	11	11	3.66	4.46
+2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-mac	llama_cpp_unsloth_gemma-4-E4B-it-GGUF_Q4_K_M_long-context-1024-gen256_ctx2048.jsonl	2	2026-12-28T06:58:10Z	2026-12-28T06:58:20Z	3	11	11	2.38	4.95
+2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-mac	llama_cpp_unsloth_gemma-4-E4B-it-GGUF_Q4_K_M_long-context-1024-gen256_ctx2048_besideb13683.jsonl	1	2026-12-28T06:53:27Z	2026-12-28T06:53:37Z	3	11	11	3.13	4.33
+2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-mac	llama_cpp_unsloth_gemma-4-E4B-it-GGUF_Q4_K_M_long-context-1024-gen256_ctx2048_besideb13683.jsonl	2	2026-12-28T06:55:00Z	2026-12-28T06:55:10Z	3	11	11	2.87	3.22
+2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-28T06:36:30Z	2026-12-28T06:36:31Z	2	2	3	2.83	4.36
+2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-mac	mlx-swift_mlx-community_gemma-4-e4b-it-4bit_long-context-1024-gen256.jsonl	1	2026-12-28T06:45:40Z	2026-12-28T06:45:50Z	3	11	11	2.06	2.85
+2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-mac	mlx-swift_mlx-community_gemma-4-e4b-it-4bit_long-context-1024-gen256.jsonl	2	2026-12-28T06:59:44Z	2026-12-28T06:59:53Z	3	10	10	2.14	3.32
+2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-mac	mlx-swift_mlx-community_gemma-4-e4b-it-qat-OptiQ-4bit_long-context-1024-gen256.jsonl	1	2026-12-28T06:39:32Z	2026-12-28T06:39:42Z	3	11	11	2.09	3.73
+2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-mac	mlx-swift_mlx-community_gemma-4-e4b-it-qat-OptiQ-4bit_long-context-1024-gen256.jsonl	2	2026-12-28T07:01:15Z	2026-12-28T07:01:26Z	3	12	12	2.35	4.47
+2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-mac	mlx-swift_mlx-community_gemma-4-e4b-it-qat-OptiQ-4bit_long-context-1024-gen256_beside0_33_1.jsonl	1	2026-12-28T06:41:05Z	2026-12-28T06:41:16Z	3	12	12	2.20	3.95
+2026-12-28-dashboard-v1-m4max-b-gemma-e4b-long-mac	mlx-swift_mlx-community_gemma-4-e4b-it-qat-OptiQ-4bit_long-context-1024-gen256_beside0_33_1.jsonl	2	2026-12-28T06:42:37Z	2026-12-28T06:42:47Z	3	11	11	2.68	3.89

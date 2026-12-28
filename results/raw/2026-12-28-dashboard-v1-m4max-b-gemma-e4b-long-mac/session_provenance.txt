@@ -1,0 +1,6 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-28 15:32:53
+cells: matrices/rungs/m4max-b-gemma-e4b-long.cells
+turns: gemma-4-e4b-1k rows=7 launches-per-row=2 gate=off
