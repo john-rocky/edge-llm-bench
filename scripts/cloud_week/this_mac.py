@@ -1280,8 +1280,11 @@ def list_for(ctx, setup=False, look=False):
     chosen, path = mac_settings(ctx.settings)
     newest = getattr(ctx, "new_mac_list", False)
     anchor, items, catalog = read_list(path, newest)
-    if newest and any("drafter=" in row for item in items for row in item.rows):
+    pairs = any("drafter=" in row for item in items for row in item.rows)
+    if pairs and newest:
         chosen["helpers"] = path.parent / "helpers.json"
+    elif pairs and (errors := release.validate_file(path)[0]):      # the runner sees one row at a time, and the list may have changed since the run began
+        raise ValueError(errors[0])
     for item in items:
         item.fit(compare.memory_bytes(), chosen["memory_share"])
     if ctx.own_list:    # the bench's list. Whoever wrote a list by hand asked for these rows

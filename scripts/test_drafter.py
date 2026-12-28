@@ -36,6 +36,7 @@ import run_cell  # noqa: E402
 import run_flags  # noqa: E402
 import standings  # noqa: E402
 import test_history_page  # noqa: E402
+import model_list  # noqa: E402
 import validate_cells  # noqa: E402
 
 TEXT = "long-context-1024-gen256"
@@ -185,6 +186,25 @@ class ListCheck(Fixture):
                 self.assertTrue(any("stands alone" in e for e in self.errors(row + half)))
         longer = LITERT_ROW.replace("short-chat", "long-context-1024-gen256").replace(" runs=1", " runs=1 context-tokens=2048")
         self.assertEqual(sum("stands alone" in e for e in self.errors(LITERT_ROW + "on", longer + "off")), 2)
+
+    def test_the_macs_runner_gets_one_row_of_a_checked_list(self):
+        for laid, code in (("1", 0), ("", 1)):      # BENCH_LIST_LAID: scripts/cloud_week/this_mac.py checked the whole list before
+            done = subprocess.run([sys.executable, os.path.join(ROOT, "scripts/validate_cells.py"), write(self.dir, MAC_ROW + "on")],
+                                  env={**os.environ, "BENCH_LIST_LAID": laid}, capture_output=True, text=True)
+            self.assertEqual((done.returncode, "stands alone" in done.stdout), (code, not laid), done.stdout)
+
+    def test_a_file_that_the_mac_program_has_no_name_for(self):
+        """Its row names it OWNER/NAME/<file without .litertlm>, or with its folder and the whole name (model_list.catalog_id)."""
+        files = ["New-Model_int4.litertlm", "New-Model.4.litertlm", "deep/New-Model.4.litertlm"]
+        table = {("litert-lm", "someone/New-Model-LiteRT", "inside"): files}
+        with unittest.mock.patch.object(validate_cells, "drafter_files", lambda *of: table.get(of, [])):
+            for file in files[::-1]:
+                name = model_list.catalog_id({"runtime": "litert-lm", "repo": "someone/New-Model-LiteRT", "file": file}, {})
+                row = f"mac litert-lm {name} short-chat runs=2 drafter="
+                self.assertEqual(self.errors(row + "off", row + "on"), [], name)
+            (error,) = self.errors(row.replace("_int4", "_int8") + "off", row.replace("_int4", "_int8") + "on")[:1]
+            self.assertIn("New-Model_int8.litertlm holds no helper model", error)
+            self.assertIn("scripts/drafters.py add litert-lm someone/New-Model-LiteRT New-Model_int8.litertlm", error)
 
     def test_the_table_is_read_from_the_files_headers(self):
         def gguf(**values):

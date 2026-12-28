@@ -93,6 +93,10 @@ if act == "torn":
     open(a["--output"], "a").write('{"schemaVersion": 1, "id": "x')
     sys.exit("error: ended")
 speeds = [90, 100, 80, 100] if act == "spread" else [90, 100, 101, 100]
+half = a.get("--litert-drafter")    # with or without the helper model in LiteRT-LM's file: an arm of its own
+helped = {"speculativeDecoding": half == "on"} if half else {}
+if half == "on":
+    helped["drafter"] = {"guessedTokens": 90, "acceptedTokens": 45, "acceptedPct": 50.0, "tokensPerRound": 2.5}
 with open(a["--output"], "a") as out:
     for i in range(int(a["--runs"])):
         if act == "hang" and i == 2:
@@ -100,7 +104,7 @@ with open(a["--output"], "a") as out:
             (fake / "hanging").write_text(str(os.getpid()))
             time.sleep(600)
         text = "The library opens at nine on Monday, and the reading room upstairs stays open until late in the evening."
-        out.write(json.dumps({"schemaVersion": 1, "id": str(uuid.uuid4()), "task": task, "runtime": runtime,
+        out.write(json.dumps({"schemaVersion": 1, "id": str(uuid.uuid4()), "task": task, "runtime": runtime + (f"-drafter-{half}" if half else ""),
             "engineVersion": pins.get(runtime, {}).get("version", "v0"), "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "outputSample": text, "modelRevision": "a" * 40,
             "device": {"modelIdentifier": "Mac16,1", "systemName": "macOS", "isLowPowerModeEnabled": act == "low power"},
@@ -108,7 +112,7 @@ with open(a["--output"], "a") as out:
             "metrics": {"decodeTokensPerSecond": speeds[i], "promptTokensPerSecond": 1000, "coldRun": i == 0,
                 "generatedTokenCount": 256, "promptTokenCount": 1024, "firstTokenLatencyMS": 100, "loadTimeSeconds": 1,
                 "initialThermalState": heat, "finalThermalState": heat},
-            "parameters": {"maxTokens": 256}, "conditions": {}}) + "\n")
+            "parameters": {"maxTokens": 256}, "conditions": helped}) + "\n")
         out.flush()
 '''
 
@@ -204,10 +208,10 @@ class WeekTest(unittest.TestCase):
         change.start()
         self.addCleanup(change.stop)
 
-    def model_files(self):
+    def model_files(self, wanted=MODELS):
         """Tiny model files in the Hub's own layout, and the model list that names them."""
         models, known = [], {}
-        for base, (name, files) in MODELS.items():
+        for base, (name, files) in wanted.items():
             entry = {"id": name.lower(), "base": base, "name": name, "params_b": 1, "thinking": False, "released": "2026-12-01", "why": [], "licence": {"read": True}, "files": []}
             for runtime, repo, file in files:
                 folder = self.top / "hf/hub" / ("models--" + repo.replace("/", "--")) / "snapshots" / ("a" * 40)
@@ -307,6 +311,23 @@ class WeekTest(unittest.TestCase):
         # the model files of the Hub cache were linked, never moved
         self.assertTrue(all(compare.published_source({**f, "model_id": f["repo"]})
                             for m in self.data["models"] for f in m["files"]))
+
+    def test_a_list_of_ones_own_with_and_without_a_helper_model(self):
+        """The list has both halves of the pair. The runner gets one row at a time, and its own check of the list sees one half."""
+        repo, file = "litert-community/gemma-4-E2B-it-litert-lm", "gemma-4-E2B-it.litertlm"     # models/drafters.json: a helper inside
+        more, known = self.model_files({"google/gemma-4-E2B-it": ("Gemma 4 E2B", [("litert-lm", repo, file)])})
+        self.data["models"] += more["models"]
+        bits = self.top / "bits.json"
+        bits.write_text(json.dumps({**json.loads(bits.read_text()), **known}))
+        self.cells.write_text("".join(f"mac litert-lm {repo} short-chat runs=4 context-tokens=2048 drafter={half}\n" for half in ("off", "on")))
+        result, folder = self.go()
+        self.assertEqual((result["state"], result["line"]), ("complete", "1 model measured"), (folder / "runner.log").read_text()[-800:])
+        self.assertEqual(self.session(folder)["rows_with_records"], 2)
+        ran = {json.loads(line)["runtime"] for path in folder.glob("*.jsonl") for line in path.read_text().splitlines()}
+        self.assertEqual((len(list(folder.glob("*.jsonl"))), ran), (2, {"litert-lm-drafter-off", "litert-lm-drafter-on"}))
+        self.cells.write_text(self.cells.read_text().splitlines(True)[1])       # a run of several nights reads its list anew each night
+        with self.assertRaisesRegex(SystemExit, "drafter=on stands alone"):
+            this_mac.plan(self.ctx, mac=self.mac)
 
     def test_nothing_is_measured_twice_in_one_run(self):
         self.go()

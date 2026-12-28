@@ -175,15 +175,18 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None):
         return "drafter-file= is for llama.cpp: LiteRT-LM's helper model lies in the model's own file"
     if plat == "mac" and mac_week is not None:
         return "" if mid in mac_week else "drafter=: this file holds no helper model by models/drafters.json"
-    file = opts.get("file") or (catalog_file(mid) if plat == "mac" else None)
-    beside = drafter_files(rt, mid, "beside")
+    file, repo = opts.get("file"), mid
+    if plat == "mac":       # its row names the file with the model: an id of the Mac program, else OWNER/NAME/<file> (model_list.catalog_id)
+        owner, name, rest = (mid.split("/", 2) + ["", ""])[:3]
+        repo, file = f"{owner}/{name}", file or catalog_file(mid) or (rest and rest.removesuffix(".litertlm") + ".litertlm")
+    beside = drafter_files(rt, repo, "beside")
     if own and own not in beside:
-        return f"drafter-file={own}: not a helper model in models/drafters.json (python3 scripts/drafters.py add {rt} {mid} {own})"
+        return f"drafter-file={own}: not a helper model in models/drafters.json (python3 scripts/drafters.py add {rt} {repo} {own})"
     if not file:
         return "drafter= needs file=: which model file it is says whether it holds a helper model"
-    if not own and file not in drafter_files(rt, mid, "inside"):
+    if not own and file not in drafter_files(rt, repo, "inside"):
         return (f"drafter=: {file} holds no helper model by models/drafters.json"
-                + (f"; name the one beside it: drafter-file={beside[0]}" if beside else f" (python3 scripts/drafters.py add {rt} {mid} {file} reads it)"))
+                + (f"; name the one beside it: drafter-file={beside[0]}" if beside else f" (python3 scripts/drafters.py add {rt} {repo} {file} reads it)"))
     return ""
 
 
@@ -1509,12 +1512,14 @@ def main():
     if not args.files:
         ap.error("provide cells files, --check-rungs, --check-builds or --check-forms")
     catalog = load_catalog(args.catalog) if args.catalog else None
-    # The Mac week checks the whole list first, then gives the runner one row (and its release twin) at a time.
+    # The Mac week checks the whole list first, then gives the runner one row (and its release twin) at a time, so half of a pair with and
+    # without a helper model stands alone there. BENCH_LIST_LAID says so for every list, also for one of somebody's own.
+    one_row = os.environ.get("BENCH_LIST_LAID") == "1"
     week = os.environ.get("BENCH_WEEK_MAC_DRAFTERS")
     helpers = json.loads(Path(week).read_text()) if week else None
     failed = False
     for path in args.files:
-        errors, warnings = validate_file(path, catalog, args.require_anchor, args.schedule, mac_week=helpers, fragment=bool(week))
+        errors, warnings = validate_file(path, catalog, args.require_anchor, args.schedule, mac_week=helpers, fragment=one_row)
         errors += limit_errors(path, args.schedule)
         for w in warnings:
             print(f"WARN {w}")
