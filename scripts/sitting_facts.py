@@ -85,7 +85,8 @@ def time_facts(session, recs):
     return []
 
 
-def pass_facts(recs):
+def pass_facts(recs, *, on_apart=None):
+    """With on_apart, send it the detail and the cell's records instead of returning launches-apart."""
     out, cells = [], collections.defaultdict(list)
     for r in recs:
         cells[r.get("runtime"), (r.get("model") or {}).get("id"), r.get("task"), _context(r), r.get("engineVersion")].append(r)
@@ -108,8 +109,12 @@ def pass_facts(recs):
             current[4].append(None if (r.get("metrics") or {}).get("coldRun") else (r.get("metrics") or {}).get("decodeTokensPerSecond"))
         speeds = [statistics.median(v) for x in launches if x[2] == id(rs) and (v := [v for v in x[4] if isinstance(v, (int, float)) and v > 0])]
         if speeds and max(speeds) > MOVED * min(speeds):
-            out.append(("launches-apart", f"{_name(rs[0])}: its launches gave {' and '.join(f'{v:.1f}' for v in speeds)} tokens a second; "
-                                          "is one of them a failed try?"))
+            detail = (f"{_name(rs[0])}: its launches gave {' and '.join(f'{v:.1f}' for v in speeds)} tokens a second; "
+                      "is one of them a failed try?")
+            if on_apart is None:
+                out.append(("launches-apart", detail))
+            else:
+                on_apart(detail, rs)
     launches.sort(key=lambda x: x[:2])
     for one, other in zip(launches, launches[1:]):
         if other[0] < one[1] and one[2] != other[2]:
@@ -216,7 +221,7 @@ def bundle_facts(mine, earlier):
     return out
 
 
-def facts(session, recs, cells=()):
+def facts(session, recs, cells=(), *, on_apart=None):
     """[(rule, what is wrong)] of a Mac or iPhone sitting; recs: its records, cells: render_dashboard.load_cells of its file."""
     session = session or {}
     if (session.get("platform") or "") not in APPLE or not recs:
@@ -231,5 +236,5 @@ def facts(session, recs, cells=()):
         else:
             free.add(key)
         passes[key] = min(int(c["opts"].get("runs") or PASSES), passes.get(key, PASSES))
-    return (device_facts(session, recs) + time_facts(session, recs) + pass_facts(recs) + count_facts(recs, passes)
-            + context_facts(recs, contexts, free))
+    return (device_facts(session, recs) + time_facts(session, recs) + pass_facts(recs, on_apart=on_apart)
+            + count_facts(recs, passes) + context_facts(recs, contexts, free))

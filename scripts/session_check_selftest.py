@@ -1789,6 +1789,9 @@ def moved_cases(tmp, raw):
         marks = [m["detail"] for m in r["marks"] if m["rule"] == "cell-moved"]
         ok(("cell-moved" in rules(r)) == bool(held) and bool(marks) == (held is False) and all("where the phone was hot" in m for m in marks),
            f"{what}: {'held' if held else 'marked' if held is False else 'passed'} ({sorted(rules(r))}; {marks})")
+        if held:
+            ok(r["verdict"] == "HOLD" and [f.get("records") for f in r["findings"] if f["rule"] == "cell-moved"] == [["llama_cpp.jsonl"]],
+               f"cell-moved names the changed cell's records ({what})")
         if marks:
             said = subprocess.run([sys.executable, CHECK, d, "--history", history, "--user", "testuser", "--allow-list", os.devnull],
                                   capture_output=True, text=True).stdout

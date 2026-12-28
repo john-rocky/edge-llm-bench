@@ -1019,8 +1019,13 @@ The whole sitting still stays for a FAIL, for a finding about the engine, the pa
 the session, for one on the row the admission rests on (a DDP unit's sitting has none), for one that names no row, and when
 three rows of one build fell together (`TOGETHER`: that is the build or the device, and it reads the same the next time).
 
+**Changes in speed.** When launches disagree (`launches-apart`) or a cell's timing changes from its last sitting (`cell-moved`),
+the row waits for another measurement. Three affected rows (`TOGETHER`) that are a third of the measured ones (`SHARE`) hold the whole sitting
+for a check of the device.
+Count each row once across both rules. A release beside the pin counts separately only if it has a finding of its own.
+
 **A release measured beside the pinned one** (`beside=<tag>`) needs no switch to keep its own rows back. A finding whose every
-row is a release's keeps back that release's rows, apart from the sitting-wide model file check above. A finding that names
+row is a release's keeps back that release's rows, subject to both sitting-wide checks above. A finding that names
 no row, or a pinned one too, counts as before. When three rows of a release ran and gave nothing to read (a crash, a reply that
 fails the text check), or the runner left it out part way (`CELL_LEFT_OUT` in `SKIPPED.txt`), the release is down: all its rows
 stay out, the sound ones too, nothing waits for a decision, and its next run is judged by itself. `runner_exit` 1 is the release's when the
@@ -1046,7 +1051,8 @@ The files stay on disk, untracked. A row whose files are all in `HEAD` already i
 |---|---|---|
 | prompt speed (`prefill-drop`) | the same speed, within 10 % | both readings go in |
 | anything, and has a number | no number (its CPU clock was held down) | nothing: the row goes on waiting |
-| prompt speed, a lost run or row, no steady speed | clean | the new reading stands; the held one is set aside for good and stays named |
+| prompt speed, a lost run or row, no steady speed, `launches-apart` or `cell-moved` | clean | the new reading stands and the held one stays out for good |
+| `launches-apart` or `cell-moved` | another finding, even at the same speed | a person |
 | prompt speed | low again, another speed; or low every other time within 30 days | a person |
 | prompt speed | the same speed, while three rows of that build wait on the device | a person |
 | model file bytes, name or label | the original records pass a later check | the held row goes in |

@@ -33,7 +33,8 @@ WITHHELD_HEAD = "# Measured in this run and not in this folder's data, one per l
 # a finding that another measurement of the row can settle: a speed far from the cell's last one, a run or a row
 # that was lost. Every other row finding reads the same however often the row is measured (the same build, prompt or
 # file does the same thing again): the row stays back and a person decides
-REPEAT = ("prefill-drop", "failures", "partial", "flagged")
+UNSTEADY = ("launches-apart", "cell-moved")
+REPEAT = ("prefill-drop", "failures", "partial", "flagged") + UNSTEADY
 MODEL_FILE = ("file-unknown", "file-name", "file-label")
 PERSON = MODEL_FILE + ("text-fail", "reply-empty", "reply-loop", "reply-off-task", "prompt-tokens", "prompt-newtag", "gen-budget",
           "invalid-decode", "model-sha-source", "flagged-text", "engine-stamp", "reply-cut", "reply-count", "new-form", "row-unknown")
@@ -42,6 +43,7 @@ PERSON = MODEL_FILE + ("text-fail", "reply-empty", "reply-loop", "reply-off-task
 REPLY = ("text-fail", "flagged-text", "reply-empty", "reply-loop", "reply-off-task", "reply-cut")
 # what the commit message and WITHHELD.txt say of a rule (public wording: no percentage, no standing word)
 WORDS = {"prefill-drop": "prompt speed far below its last run", "failures": "a run failed", "partial": "no record",
+         "launches-apart": "reply speeds varied between launches", "cell-moved": "timing changed since the last run on this build",
          "flagged": "the spread check found no steady speed", "flagged-text": "the reply repeats itself",
          "text-fail": "the reply failed the text check", "reply-empty": "an empty reply", "reply-loop": "the reply repeats itself",
          "reply-off-task": "the reply is off the prompt", "reply-cut": "the reply may be cut", "reply-count": "its token count does not fit its reply",
@@ -70,6 +72,9 @@ AGREE_PCT = 10.0
 # this many rows of one build falling in one run are the build or the device, not the rows. A build with the wrong GPU
 # accelerator linked in reads the same wrong numbers the next time, so a second measurement would only agree with the first
 TOGETHER = 3
+# unsteady rows (UNSTEADY) are the device only when they are one in SHARE of what was measured too: every other row passed the same check, and
+# three of fifty say nothing about it
+SHARE = 3
 # rows a device measures again before its weekly runs, at most: they are the sitting's first run, and a first run
 # that cannot end by release_by cancels the sitting (dashboard_job.py TooLate)
 AGAIN_MAX = 3
@@ -310,11 +315,11 @@ def plan(results, dirs):
     """The findings of one sitting (session_check.py's dirs[]) over its dirs ({name: Dir}) -> Plan. The whole sitting
     stays for a FAIL, for a finding about anything but rows, for one that names no row of the dir, for one about the
     row its admission rests on (but for a launch it lost when the others were enough: anchor_stands), and when TOGETHER rows
-    of one build fell or TOGETHER rows of one runtime have model file findings. Otherwise, a finding whose every row is one
-    of a release beside the pinned one is that release's: its rows stay, and all rows of a release that is down
-    (DOWN). It says nothing about a pinned number, so it never holds one."""
+    fell on one build, have model file findings on one runtime, or are unsteady and a third of what was measured (SHARE).
+    Otherwise, a finding whose every row is one of a release beside the pinned one is that release's: its rows stay, and all
+    rows of a release that is down (DOWN). It says nothing about a pinned number, so it never holds one."""
     whole, rows, fell, stands = [], collections.OrderedDict(), collections.defaultdict(set), []
-    files = collections.defaultdict(set)
+    files, unsteady = collections.defaultdict(set), set()
     # a DDP unit's sitting has no anchor (each run carries its own cap marks): its rows are judged as rows
     anchors = {d.anchor_group() for d in dirs.values() if d.session.get("platform") != "ddp"}
     for r in results:
@@ -340,6 +345,8 @@ def plan(results, dirs):
             if not groups:
                 whole.append(f"{d.name}: {f['rule']} names no row")
                 continue
+            if rule in UNSTEADY:
+                unsteady.update(groups)
             if rule == "failures" and set(groups) == {d.anchor_group()} and d.anchor_stands():
                 stands.append(d.anchor_stands())
                 continue
@@ -361,6 +368,9 @@ def plan(results, dirs):
                     for build in {m["build"] for m in about if len(g) == 3}:
                         row.builds.add(build)
                         fell[(g[0], build)].add(g)
+    measured = {g for d in dirs.values() for g in d.groups} - anchors
+    if len(unsteady) >= TOGETHER and len(unsteady) * SHARE >= len(measured):
+        whole.append(f"Timing changed on {len(unsteady)} rows of {len(measured)}. Hold the whole sitting and check the device.")
     for (arm, build), groups in sorted(fell.items()):
         if len(groups) >= TOGETHER:
             whole.append(f"prefill-drop on {len(groups)} rows of {arm} {build} at once: the build or the device, not the rows")

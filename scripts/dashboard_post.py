@@ -248,8 +248,7 @@ ACTION = {
     "pin-drift": "an older LiteRT-LM release than another platform's pin that day: bump this platform's pin (a person decides) and re-measure; never allow-listed",
     "protocol-off": "a LiteRT-LM headline cell off the protocol (context 2048; the protocol cell 1024 / 256): re-measure it at the protocol; never allow-listed",
     "prompt-tokens": "the prompt did not reach the engine whole: read the run's log (Prefill Turn 1) and the bundle's chat template",
-    "cell-moved": "the same engine and file gave another number last time: look which processor ran it, whether the prompt came from a cache, "
-                  "whether the machine was hot or busy, and measure the cell again; an allow-list line when the new number is the true one",
+    "cell-moved": "measure the row again and check the processor, prompt cache, heat and load if the change persists",
     "another-device": "records of another phone or Mac are in the dir: set them aside; the row's older number would stand again without a word",
     "another-bundle": "the Core AI folder holds another export than last time under the same id: put the right one back and measure again, "
                       "or give the new export an id of its own; an allow-list line when the row is meant to go on with the new one",
@@ -257,7 +256,7 @@ ACTION = {
     "same-pass-twice": "one pass was imported twice: remove the second copy, or it counts as a pass of its own",
     "first-pass-counts": "fewer than three passes and none marked as the first, so a cold one can be the number: read the runner's log, or measure it again",
     "launches-overlap": "two engines ran at the same time: re-measure both cells",
-    "launches-apart": "two launches of one cell gave different speeds: one is a try that failed and was left in the dir: set it aside",
+    "launches-apart": "measure the row again and check the logs for a failed attempt or other work during a launch",
     "two-clocks": "the engine's clock and the runner's own disagree: find which of the two starts or stops at the wrong place",
     "memory-size": "more memory than the device has: look for another unit in the runner",
     "context-off": "the engine ran with another context than the cell asks for: re-measure it; the row would show its older number",

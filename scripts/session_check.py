@@ -1519,7 +1519,12 @@ class Check:
         cells = [c for c in asked if c.get("base_arm")]
         if cells_error and self.kind == JOB_HOST:
             self.note(f"the list is not here: {cells_error}")
-        for rule, detail in sitting_facts.facts(self.session, [r for _, r in recs], asked):
+
+        def apart(detail, runs):
+            ids = {id(r) for r in runs}
+            self.add("launches-apart", detail, [(p, r) for p, r in recs if id(r) in ids])
+
+        for rule, detail in sitting_facts.facts(self.session, [r for _, r in recs], asked, on_apart=apart):
             (self.mark if rule in sitting_facts.MARKS else self.add)(rule, detail)
         for rule, detail in sitting_facts.bundle_facts(self.bundles_of(self.name), self.bundles_before()):
             self.add(rule, detail)
@@ -2373,10 +2378,11 @@ class Check:
         A mark where the iPhone was hot the last time, is cool now, and the number is the faster one (by_heat).
         Its records name no sha256 of a LiteRT-LM, llama.cpp, MLX or Core AI file, so the file is the one of that name."""
         groups = collections.defaultdict(list)
-        for _, _, row in items:
-            groups[prefill_key(row), row["engine_version"]].append(row)
+        for p, r, row in items:
+            groups[prefill_key(row), row["engine_version"]].append((p, r, row))
         sitting = self.ctx["sitting_of"](self.raw, self.name)
-        for (key, engine), mine in groups.items():
+        for (key, engine), runs in groups.items():
+            mine = [row for _, _, row in runs]
             earlier = [same for camp, t, hrows in self.prefill_index().get(key, [])
                        if t is not None and not (when and t >= when) and self.ctx["sitting_of"](self.raw, camp) != sitting
                        and (same := [h for h in hrows if h["engine_version"] == engine])]
@@ -2386,10 +2392,13 @@ class Check:
                 continue
             for what, value, old, update in sitting_facts.moved_alike(key[0], key[4], mine, before):
                 heat = key[0] == "ios" and sitting_facts.by_heat(what, value, old, mine, before)
-                (self.mark if heat else self.add)(
-                    "cell-moved", f"{cell} on {key[1]}: {what} {value:.1f}, {value / old:.2f} times the {old:.1f} of "
-                                  f"{os.path.basename(before[0]['campaign'])}, the cell's last sitting on this build"
-                                  + (", where the phone was hot" if heat else "") + (update and f"; {update}"))
+                detail = (f"{cell} on {key[1]}: {what} {value:.1f}, {value / old:.2f} times the {old:.1f} of "
+                          f"{os.path.basename(before[0]['campaign'])}, the cell's last sitting on this build"
+                          + (", where the phone was hot" if heat else "") + (update and f"; {update}"))
+                if heat:
+                    self.mark("cell-moved", detail)
+                else:
+                    self.add("cell-moved", detail, [(p, r) for p, r, _ in runs])
 
     def check_phone_moved(self, cell, items, when):
         """cell-moved on an Android phone, every arm: a mark, never a finding. How far a number moves there from one night to the

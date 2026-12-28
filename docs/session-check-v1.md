@@ -17,7 +17,7 @@ the messages of 212 commits under `results/raw` name, and says per dir (the post
 | verdict | meaning |
 |---|---|
 | PASS | commit as is — every rule passed, or each finding is excused by an allow-list line |
-| HOLD | a person decides (and says so in the commit message); a finding about a row names its records (`records` in the JSON), and with the switch `held_rows` on the post step keeps only those rows back (`docs/dashboard-autopilot-v1.md` §13) |
+| HOLD | The post keeps the sitting back for review. With `held_rows` on, it can keep just the rows a finding names for review or another measurement (`docs/dashboard-autopilot-v1.md` §13). |
 | FAIL | do not commit the dir as it is — among them two rules (2026-10-19): a LiteRT-LM cell of an older release than the newest one a platform's pin names on the sitting's day, except the rows that a list names with `beside=` (`pin-drift`), a LiteRT-LM headline cell off the protocol (`protocol-off`); these two never take an allow-list line |
 
 ```bash
@@ -120,7 +120,7 @@ that sets it. A finding carries the rule id and a detail; one finding per cell o
 | `no-first-pass` | mark | as above: a first pass that is not marked counts with the later ones; with three passes and more the middle one is never that one | `metrics.coldRun` | every cell has a pass marked as the first |
 | `first-pass-counts` | HOLD | the same with one or two passes: the number is the cold pass, or half of it | `metrics.coldRun` | a cell without a marked first pass has three passes and more |
 | `launches-overlap` | HOLD | as above: two engines at once slow each other down | the timestamps of each launch's passes | no launch starts while another cell's is running |
-| `launches-apart` | HOLD | as above: a try that failed and stayed in the dir is pooled with the good one | reply speed of each launch's later passes | the launches of one cell lie within 1.25 times of each other |
+| `launches-apart` | HOLD | a failed try left in the folder or other work during a launch can change the result | median reply speed of each launch’s later passes | the launches of one cell lie within 1.25 times of each other |
 | `too-few-passes` | mark | as above: a cell that stopped early leaves its row to an older number | the cells file's `runs=` (none: 4); `metrics.coldRun` | a cell asked for four passes made three after a launch's first one |
 | `context-off` | HOLD | as above: a run of another context goes to no row, and the older number stands again | the cells file's `context-tokens=`; `metrics.contextTokensConfigured` | the context is the one asked for. Where the list also has a line for the same cell that asks for none, as its anchor, every context asked for has its records |
 | `record-unreadable` | HOLD | c32f4705, 43fe4ffb (a record the summary cannot parse is never read: the Mac native line is lifted into `app-path-native/`); `build_summary.py` skips what it cannot parse | the record files | every one parses |
@@ -130,6 +130,9 @@ that sets it. A finding carries the rule id and a detail; one finding per cell o
 | `user-name` | HOLD | d25a9985 / 8208edff / dde2149e / ceeaa362 (the account name → `USER` in `/Users/<name>`, `-Users-<name>-`, `_bazel_<name>` and `ls` owner columns); edab6ed9, af2c8b42 ("The user name in paths reads USER") | text of the files the commit would carry | none of those forms. Hygiene, not a secret: a HOLD to scrub, never a FAIL |
 | `big-file-size` | HOLD | the largest file ever committed under `results/raw` is 4,961,673 bytes (`git ls-tree`, 2026-10-18); 114a32e8 ("The raw logits stay out of the repo") | file size | no other file over 5 MB |
 | `not-job` | HOLD | 046c4dab (job doc §6: the commit is a person's step); 46235e36 (a hand retake beside the job's dirs, read through its own NOTES) — these rules are the job session's | the kind | the dir is a job campaign |
+
+`launches-apart` and `cell-moved` still give HOLD. Each finding names the files of the affected cell in `records`, keeping engine versions separate.
+The post can hold the row for another measurement. It holds the whole sitting if the admission row is affected or the two rules together reach three distinct rows and a third of those measured.
 
 A mark is no hold: a number is missing or less sure, and none is wrong. The sitting passes and its numbers go out; `marks` in the
 JSON has it, the note of the post's ledger line repeats it after "marked, not held:", and the morning sheet names it.

@@ -4,7 +4,7 @@ the checker's per-release prompt speed and prompt count (scripts/session_check.p
 (scripts/dashboard_post.py), end to end in temporary git checkouts with a local bare remote and the repo's own summary
 builder. Synthetic records; no device, no network, no page.
 
-  python3 scripts/held_rows_selftest.py [part]     part: plan, checker, post, whole, looks, beside, again, owed, edges, waits, moves (default: all)
+  python3 scripts/held_rows_selftest.py [part]     part: plan, checker, mac-speed, post, whole, looks, beside, again, owed, edges, waits, moves (default: all)
 """
 import argparse
 import collections
@@ -416,6 +416,33 @@ def plan_cases():
     def plan(*findings, d=d):
         return held.plan([{"name": d.name, "findings": list(findings)}], {d.name: d})
 
+    for rule in ("launches-apart", "cell-moved"):
+        p = plan(finding(rule, d, A))
+        ok(not p.whole and len(p.rows) == 1 and p.rows[0].groups == {A, new} and p.rows[0].repeat,
+           f"{rule} on the pinned row holds the pair for another measurement")
+        p = plan(finding(rule, d, new))
+        ok(held.beside_only(p) and len(p.rows) == 1 and p.rows[0].groups == {new} and p.rows[0].repeat,
+           f"{rule} on the release holds only that release")
+        p = plan(finding(rule, d, anchor))
+        ok(not p.rows and any("admission" in why for why in p.whole), f"{rule} on the anchor holds the sitting for admission")
+        p = plan(*(finding(rule, d, g) for g in (A, B, B)))
+        ok(not p.whole and {r.group for r in p.rows} == {A, B}, f"{rule} twice on one row and once on another holds two rows")
+        p = plan(*(finding(rule, d, g) for g in (A, B, G1)))
+        ok(not p.rows and any("3 rows" in why and "device" in why for why in p.whole), f"{rule} on three rows across runtimes holds the sitting")
+    for n, whole in ((3, False), (4, True)):      # of twelve measured rows
+        wide = made("wide", {held.row_group("llama.cpp", f"fake/r{i}", "short-chat"): 50 for i in range(12)})
+        p = plan(*(finding("launches-apart", wide, g) for g in sorted(wide.groups)[:n]), d=wide)
+        ok(bool(p.whole) is whole and len(p.rows) == (0 if whole else n), f"{n} unsteady rows of twelve: {'the whole sitting' if whole else 'those rows'}")
+    other = made("d2", {A: 60, G1: 100})
+    first = {"name": d.name, "findings": [finding("launches-apart", d, A), finding("cell-moved", d, new)]}
+    last = {"name": other.name, "findings": [finding("cell-moved", other, A)]}
+    both = {d.name: d, other.name: other}
+    p = held.plan([first, last], both)
+    ok(not p.whole and len(p.rows) == 1 and p.rows[0].groups == {A, new}, "both rules on one pinned row count it once across dirs")
+    last["findings"].append(finding("cell-moved", other, G1))
+    p = held.plan([first, last], both)
+    ok(not p.rows and any("3 rows" in why and "device" in why for why in p.whole), "both rules together count the release before pairing")
+
     for admitted, n, goes in ((True, 2, True), (True, 1, False), (True, None, False), (False, 2, False)):
         x = made("dx", {anchor: 50}, phase="anchor", admitted=admitted,
                  anchor={"anchors": [{"cell": "llama.cpp fake/anchor short-chat", "primary": True, "n": n}]})
@@ -575,6 +602,10 @@ def plan_cases():
         p2 = held.plan([{"name": "w2", "findings": [finding(rule, w2, g) for g in falls]}], {"w2": w2})
         return [v.what for v in held.settle(entries, "s26", p2, {"w2": w2}, number, t1, counted)], entries
 
+    for rule in ("launches-apart", "cell-moved"):
+        ok(second({A: 60}, {A: 60}, rule=rule)[0] == ["new"], f"{rule} then clean, only the new reading stands")
+        ok(second({A: 60}, {A: 60}, (A,), rule=rule)[0] == ["person"], f"{rule} again at the same speed needs a person")
+
     ok(second({A: 60}, {A: 63}, (A,))[0] == ["both"], "60 and then 63, both far below the last run: both go out")
     ok(second({A: 60}, {A: 40}, (A,))[0] == ["person"], "60 and then 40: a person")
     speed, gave = (lambda rows: rows[0]["v"]), (lambda rows: True)
@@ -688,6 +719,59 @@ def model_file_cases(tmp):
            and (want or ({tuple(e["group"]) for e in b.held() if e["kind"] == "row" and e["status"] in held.OPEN}
                          == {A, B} and (day, 100.0) in b.numbers(C) and (day, 100.0) not in b.numbers(A))),
            f"model file findings on {', '.join(bad)}, missing {len(missing)}: exit {code}, expected {want}")
+
+
+def mac_speed_cases(tmp):
+    from dashboard_job import mac_capture_name
+    from dashboard_post_selftest import at, cell_file, mac_record, session as mac_session
+    from session_check import cells_of
+
+    b = Bench(tmp, "mac-speed")
+    day = "2026-11-08"
+    anchor, payload = [f"results/raw/{day}-dashboard-v1-m4max{part}-mac" for part in ("-anchor", "")]
+    a, d = (os.path.join(b.top, path) for path in (anchor, payload))
+    mac_session(a, "anchor", day)
+    cell_file(a, "mlx-swift", "mlx-community/Qwen3-0.6B-4bit", PIN)
+    mac_session(d, "payload", day, os.path.basename(a), cells=CELLS, cells_expected=5, cells_with_records=5)
+    row = "mlx-swift fake/long long-context-1024-gen256"
+    pair = "mac executorch fake/pair short-chat backend=mlx file=a.pte recipe=r"
+    text = f"""mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1
+mac {row}
+mac mlx-swift fake/chat short-chat
+{pair}
+{pair} beside={NEW}
+"""
+    write(os.path.join(b.top, CELLS), text)
+    write(os.path.join(b.top, "ops/beside-pins.json"), json.dumps({"executorch": {NEW: {"engine_version": NEW}}}))
+    commit_paths(b.top, "Mac rows", CELLS, "ops/beside-pins.json")
+    cells = cells_of(text, CELLS)
+    files = [mac_capture_name(c) for c in cells]
+    for apart in (3, 4, 1):
+        for i, c in enumerate(cells):
+            records = []
+            for j in range(7):
+                rec = mac_record(c.get("base_arm", c["arm"]), c["model_id"], c["opts"].get("beside", PIN), j,
+                                 timestamp=at(d, i * 7 + j), task=c["task"])
+                rec["metrics"].update(coldRun=j in (0, 4), decodeTokensPerSecond=32 if i == apart and j < 4 else 55)
+                records.append(json.dumps(rec))
+            write(os.path.join(d, files[i]), "\n".join(records) + "\n")
+        result = check(b.top, [anchor, payload])
+        directory = held.read_dir(b.top, result["name"], [])
+        p = held.plan([result], {result["name"]: directory})
+        want = {files[3], files[4]} if apart == 3 else {files[apart]}
+        ok(result["verdict"] == "HOLD" and [(f["rule"], f.get("records")) for f in result["findings"]] == [("launches-apart", [files[apart]])]
+           and {os.path.basename(f) for r in p.rows for f in r.files[directory.name]} == want,
+           f"launches-apart names only {files[apart]} and holds {sorted(want)} ({found(result)})")
+    code, out = b.post([anchor, payload])
+    why = "reply speeds varied between launches"
+    summary = csv.DictReader(sh(b.top, "git", "show", "HEAD:results/summary/device-runs.csv").splitlines())
+    rows = [r for r in summary if r["campaign"] == payload]
+    ok(code == 0 and b.session(payload) == (5, 5, 1) and len(rows) == 28 and all(r["model_id"] != "fake/long" for r in rows)
+       and {f for f in files if f"{payload}/{f}" in b.tree()} == set(files) - {files[1]}
+       and b.named(payload) == [f"{row}: {why}"] and f"held back: {row} ({why})" in b.message()
+       and [e["status"] for e in b.held()] == ["again"], f"Mac post of five rows and 35 runs names one held row and commits four (exit {code})")
+    if code:
+        print(out[-1200:])
 
 
 def post_cases(tmp):
@@ -1210,6 +1294,13 @@ def again_cases(tmp):
                               "since": held.now_text(now), **k}
     write(os.path.join(top, CELLS), "a0\na1\nb0  # a comment\nb1\nc0\nd0\n")
     got = lambda *e: (held.save(top, list(e)), held.again_rows(top))[1]
+    for rule in ("launches-apart", "cell-moved"):
+        d = made("phone", {A: 60, (*A, NEW): 70, B: 80}, platform="iphone")
+        for c, text in zip(d.cells, ("a0", "a1", "b0")):
+            c["text"] = text
+        p = held.plan([{"name": d.name, "findings": [finding(rule, d, A)]}], {d.name: d})
+        due = got(*(held.row_entry(r, {d.name: d}, sum, counted=bool) for r in p.rows))
+        ok(due == {"results/raw/phone": {"rows": ["a0", "a1"], "catalog": None}}, f"{rule} asks for the pair again")
     ok(got(row("a"), row("b")) == {"results/raw/c1": {"rows": ["a0", "b0"], "catalog": None}}, "two held rows of one sitting")
     ok(got(row("a", 2), row("b", 2), row("c"))["results/raw/c1"]["rows"] == ["a0", "a1", "c0"], "three rows a device at most, a pair never split")
     ok(got(row("a", device="x"), row("b", device="y", campaign="results/raw/c2")).keys() == {"results/raw/c1", "results/raw/c2"}, "the limit is a device's own")
@@ -1719,6 +1810,8 @@ def main():
         plan_cases()
     if part in ("all", "checker"):
         checker_cases(tmp)
+    if part in ("all", "mac-speed"):
+        mac_speed_cases(tmp)
     if part in ("all", "post"):
         post_cases(tmp)
         model_file_cases(tmp)
