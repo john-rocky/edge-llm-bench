@@ -7810,8 +7810,8 @@
      "runtime": "litert-lm",
      "repo": "litert-community/LFM2.5-2.6B",
      "file": "LFM2.5-2.6B_int8_ekv2048.litertlm",
-     "revision": "afd88a1ddb4591568977fcdf83a06b9f21ec758c",
-     "sha256": "404b3f1227cf7fdfe13255871ba532d30da9491f4da45e598fca901820949e61",
+     "revision": "c58927246f260b162413f1d798fd999467876327",
+     "sha256": "22c3a259043fee1cdb1fbecce8c5af21770b11c5dc8600815edfea2ce4487501",
      "shards": 1,
      "bytes": 2795274240,
      "set": "w8",
@@ -7820,9 +7820,10 @@
        "result": "pass",
        "right": 4,
        "usable": true,
-       "on": "Linux x86_64 (WSL)",
-       "date": "2026-12-19",
-       "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-2.6B_LFM2.5-2.6B_int8_ekv2048.litertlm__cpu.json"
+       "thoughts": 4,
+       "on": "Linux x86_64",
+       "date": "2026-12-28",
+       "record": "results/answer-check/2026-12-28/litert-lm__litert-community_LFM2.5-2.6B_LFM2.5-2.6B_int8_ekv2048.litertlm__cpu__2026-12-28T031842.522048.json"
       }
      }
     },
@@ -8101,7 +8102,10 @@
     }
    ],
    "weekly_round": false,
-   "base_revision": "3048f2902ed66200b45e63a9610e026785fc3607"
+   "base_revision": "3048f2902ed66200b45e63a9610e026785fc3607",
+   "litert_repos": [
+    "litert-community/LFM2.5-2.6B"
+   ]
   },
   {
    "id": "g9v3-3b",
@@ -9118,6 +9122,26 @@
       }
      },
      "model_type": "mistral3"
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Ministral-3-3B-Instruct-2512",
+     "file": "Ministral-3-3B-Instruct-2512_q4_mac_gpu_v0200.litertlm",
+     "revision": "0213a89c4ada121767dbcd19c2e7b3c1a9853e27",
+     "sha256": "7cc06b290377915b350e54e0ed18867093208ed6332c7a617474429644c50cd0",
+     "shards": 1,
+     "bytes": 2343305216,
+     "set": "w4e8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-28",
+       "record": "results/answer-check/2026-12-28/litert-lm__litert-community_Ministral-3-3B-Instruct-2512_Ministral-3-3B-Instruct-2512_q4_mac_gpu_v0200.litertlm__cpu__2026-12-28T032151.624392.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -9155,7 +9179,8 @@
      "litert-lm": [
       "litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm",
       "litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200.litertlm",
-      "mlboydaisuke/Ministral-3-3B-Instruct-2512-LiteRT/model.litertlm"
+      "mlboydaisuke/Ministral-3-3B-Instruct-2512-LiteRT/model.litertlm",
+      "litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_mac_gpu_v0200.litertlm"
      ],
      "llama.cpp": {
       "missing": "no file with these bits in every group is in the model list",
@@ -9187,7 +9212,10 @@
    "skip": {},
    "unread": [],
    "weekly_round": false,
-   "base_revision": "d07744a1b69c36ce86636d90ac03c7ca710d40d4"
+   "base_revision": "d07744a1b69c36ce86636d90ac03c7ca710d40d4",
+   "litert_repos": [
+    "litert-community/Ministral-3-3B-Instruct-2512"
+   ]
   },
   {
    "id": "nvidia-nemotron-3-nano-4b-bf16",
@@ -12927,6 +12955,27 @@
       }
      },
      "model_type": "nemotron_h"
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/NVIDIA-Nemotron-Nano-9B-v2",
+     "file": "NVIDIA-Nemotron-Nano-9B-v2_int4_gpu_composite_v0200.litertlm",
+     "revision": "4aea3fda90bb0d6b50e1243acb0d3bf85779a32b",
+     "sha256": "afa6098ff53216167f2afd8d434df7143f77ca0861bce73bb4a6f3243b592cd7",
+     "shards": 1,
+     "bytes": 5537759232,
+     "set": "w4h8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "thoughts": 4,
+       "on": "Linux x86_64",
+       "date": "2026-12-28",
+       "record": "results/answer-check/2026-12-28/litert-lm__litert-community_NVIDIA-Nemotron-Nano-9B-v2_NVIDIA-Nemotron-Nano-9B-v2_int4_gpu_composite_v0200.litertlm__cpu__2026-12-28T033353.471932.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -12971,7 +13020,8 @@
     },
     "w4h8": {
      "litert-lm": [
-      "litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int4.litertlm"
+      "litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int4.litertlm",
+      "litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int4_gpu_composite_v0200.litertlm"
      ],
      "llama.cpp": {
       "missing": "no file with these bits in every group is in the model list",
@@ -12987,7 +13037,10 @@
    "skip": {},
    "unread": [],
    "weekly_round": false,
-   "base_revision": "6533e8de2c68e4536bf7c411d7a3ce5734111476"
+   "base_revision": "6533e8de2c68e4536bf7c411d7a3ce5734111476",
+   "litert_repos": [
+    "litert-community/NVIDIA-Nemotron-Nano-9B-v2"
+   ]
   },
   {
    "id": "ministral-3-8b-instruct-2512",

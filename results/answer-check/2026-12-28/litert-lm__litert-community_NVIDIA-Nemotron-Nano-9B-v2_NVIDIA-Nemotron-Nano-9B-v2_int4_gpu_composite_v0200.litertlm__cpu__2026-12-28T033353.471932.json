@@ -1,0 +1,64 @@
+{
+ "ref": "litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int4_gpu_composite_v0200.litertlm",
+ "runtime": "litert-lm",
+ "sha256": "afa6098ff53216167f2afd8d434df7143f77ca0861bce73bb4a6f3243b592cd7",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-28",
+ "time": "033353.471932",
+ "token_limit": 1024,
+ "engine": "litert-lm 0.21.0",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "\n\nThe capital of France is Paris.\n",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 143,
+   "seconds": 120.068,
+   "thought": "Okay, the user is asking for the capital of France in one short sentence. Let me start by recalling the basic information. The capital of France is Paris. That's a straightforward fact. I need to make sure there's no confusion with other cities. Sometimes people might think of other major cities like Lyon or Marseille, but the capital is definitely Paris. I should confirm that there hasn't been any recent change, but I don't recall any such event. So the answer should be concise: \"The capital of France is Paris.\" That's one sentence, clear and to the point. No need for extra details since the user specified a short answer."
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "\n\n42\n",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 252,
+   "seconds": 234.463,
+   "thought": "Okay, let's see. The user asked, \"What is 12 plus 30?\" and wants the answer as just the number. Alright, so first, I need to add 12 and 30 together. Let me break it down. 12 is the same as 10 plus 2. If I add 10 to 30, that makes 40, and then add the remaining 2. So 40 plus 2 equals 42. Alternatively, I could just add the numbers directly: 12 + 30. Since 30 is a multiple of 10, adding 12 to it would be straightforward. 30 plus 10 is 40, and then plus 2 more is 42. Either way, the result should be 42. I should double-check to make sure I didn't make a mistake. 12 plus 30... yes, 12 plus 30 is definitely 42. No complications here, just simple addition. The user probably wants a quick answer without any extra text, so just the number 42."
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "\n\nTuesday\n",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 91,
+   "seconds": 104.386,
+   "thought": "Okay, the user is asking what day comes after Monday. Let me think. The days of the week are Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday. So after Monday should be Tuesday. I need to make sure there's no trick here. Sometimes people might confuse the order, but the standard sequence is clear. The answer should be Tuesday. Just one word, so no need for extra details."
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "\n\nH2O\n",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 112,
+   "seconds": 90.279,
+   "thought": "Okay, the user is asking for the chemical formula of water. Let me recall, water is composed of hydrogen and oxygen atoms. The formula should be H2O. Wait, is that right? Yeah, each water molecule has two hydrogen atoms and one oxygen atom. So the formula is H2O. I should just provide that without any extra explanation. Let me double-check to make sure I'm not mixing it up with something else. No, definitely H2O. Alright, that's the answer."
+  }
+ ],
+ "conditions": {
+  "engineSettings": {
+   "backend": "cpu",
+   "max_num_tokens": 2048,
+   "top_k": 1,
+   "temperature": 0.0,
+   "enable_thinking": false,
+   "max_output_tokens": 1024
+  }
+ },
+ "result": "pass"
+}

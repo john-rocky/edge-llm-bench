@@ -1,0 +1,64 @@
+{
+ "ref": "litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8_ekv2048.litertlm",
+ "runtime": "litert-lm",
+ "sha256": "22c3a259043fee1cdb1fbecce8c5af21770b11c5dc8600815edfea2ce4487501",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-28",
+ "time": "031842.522048",
+ "token_limit": 1024,
+ "engine": "litert-lm 0.21.0",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "\nThe capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 66,
+   "seconds": 14.89,
+   "thought": "\nThe user is asking for the capital of France. This is a straightforward factual question. The capital of France is Paris. I need to answer in one short sentence. So I'll say something like \"The capital of France is Paris.\" That's one sentence and short.\n"
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "42",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 57,
+   "seconds": 11.171,
+   "thought": "The user is asking a simple arithmetic question: \"What is 12 plus 30?\"\nThe constraint is to answer with the number only.\n\nCalculation: 12 + 30 = 42.\n\nThe result is 42.\nThe output should be just \"42\"."
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "Tuesday",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 65,
+   "seconds": 12.728,
+   "thought": "The user is asking for the day that comes after Monday.\nThe constraint is to answer with one word.\n\n1.  Identify the day after Monday: Tuesday.\n2.  Check the constraint: \"Answer with one word.\"\n3.  \"Tuesday\" is one word.\n\nFinal answer: Tuesday."
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "H₂O",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 231,
+   "seconds": 39.387,
+   "thought": "The user is asking for the chemical formula of water.\nThe constraint is to answer with the formula *only*.\n\n1.  **Identify the chemical substance:** Water.\n2.  **Determine the chemical formula:** H₂O (two hydrogen atoms bonded to one oxygen atom).\n3.  **Check constraints:** \"Answer with the formula only.\"\n    *   This means no introductory text (e.g., \"The formula is...\").\n    *   No explanatory text (e.g., \"It consists of...\").\n    *   Just the string \"H₂O\".\n\nWait, should I use subscript formatting? Yes, standard chemical notation uses subscripts. \"H₂O\" is the standard representation.\n\nLet's double-check if there are any other interpretations. Sometimes people write \"H2O\" without subscripts, but \"H₂O\" is more precise and standard. The prompt asks for \"the formula\", which implies the standard chemical formula.\n\nFinal check:\n- Question: What is the chemical formula of water?\n- Answer: H₂O\n- Constraint: Formula only.\n\nResult: H₂O"
+  }
+ ],
+ "conditions": {
+  "engineSettings": {
+   "backend": "cpu",
+   "max_num_tokens": 2048,
+   "top_k": 1,
+   "temperature": 0.0,
+   "enable_thinking": false,
+   "max_output_tokens": 1024
+  }
+ },
+ "result": "pass"
+}
