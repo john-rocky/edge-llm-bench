@@ -1,0 +1,5 @@
+CELL_SKIP llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat beside=b13642 exclude-on=s26 reason=a-faster-public-file-runs-on-this-phone
+CELL_SKIP llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256 context-tokens=2048 file=Qwen3-0.6B-Q4_K_M.gguf exclude-on=s26 reason=a-faster-public-file-runs-on-this-phone
+CELL_SKIP llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256 beside=b13683 context-tokens=2048 file=Qwen3-0.6B-Q4_K_M.gguf exclude-on=s26 reason=new-release-not-measured-on-this-phone
+CELL_SKIP llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256 beside=b13642 context-tokens=2048 file=Qwen3-0.6B-Q4_K_M.gguf exclude-on=s26 reason=this-row-is-in-a-list-of-its-own
+CELL_LEFT_OUT llama.cpp ggml-org/Qwen3-0.6B-GGUF short-chat beside=b13642 cause=no-time-this-week launches=0 build=b13642-snapdragon

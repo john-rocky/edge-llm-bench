@@ -1,0 +1,1093 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+CPUTIME 1798488268.463685
+VmHWM:	 1278792 kB
+VmRSS:	 1278792 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1660484 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1660644 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3859200
+CPUTIME 1798488270.554689
+VmHWM:	 1750432 kB
+VmRSS:	 1660044 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4262400
+CPUTIME 1798488271.079943
+VmHWM:	 1750432 kB
+VmRSS:	 1660896 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3859200
+CPUTIME 1798488271.610021
+VmHWM:	 1750432 kB
+VmRSS:	 1660380 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3398400
+CPUTIME 1798488272.132473
+VmHWM:	 1750432 kB
+VmRSS:	 1660244 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+CPUTIME 1798488272.654120
+VmHWM:	 1750432 kB
+VmRSS:	 1660988 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3302400 3648000
+CPUTIME 1798488273.179133
+VmHWM:	 1750432 kB
+VmRSS:	 1661144 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1661144 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1661300 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1661440 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+CPUTIME 1798488275.256445
+VmHWM:	 1750432 kB
+VmRSS:	 1661704 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1661836 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1661836 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1661976 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1996800 1977600
+CPUTIME 1798488277.347581
+VmHWM:	 1750432 kB
+VmRSS:	 1662256 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662256 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662404 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662404 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1785600 1747200
+CPUTIME 1798488279.478413
+VmHWM:	 1750432 kB
+VmRSS:	 1662560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662692 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662836 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1900800 1862400
+CPUTIME 1798488289.494545
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1996800 1977600
+CPUTIME 1798488297.340194
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2112000 2112000
+CPUTIME 1798488305.691466
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+CPUTIME 1798488307.787724
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2496000 2438400
+CPUTIME 1798488309.871578
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+CPUTIME 1798488315.591430
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2899200 2880000
+CPUTIME 1798488319.754366
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+CPUTIME 1798488326.044429
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3398400
+CPUTIME 1798488331.832349
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3302400 3648000
+CPUTIME 1798488338.104634
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3763200
+CPUTIME 1798488342.257044
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3974400
+CPUTIME 1798488345.912227
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 4070400
+CPUTIME 1798488350.049008
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 4185600
+CPUTIME 1798488354.249571
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4339200
+CPUTIME 1798488356.362690
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4512000
+CPUTIME 1798488358.466355
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4608000
+CPUTIME 1798488364.207488
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+CPUTIME 1798488366.291212
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4608000
+CPUTIME 1798488396.575660
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4646400
+CPUTIME 1798488398.663404
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+CPUTIME 1798488402.821352
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1663460 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662440 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+CPUTIME 1798488405.899038
+VmHWM:	 1750432 kB
+VmRSS:	 1663192 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 4070400
+CPUTIME 1798488406.415812
+VmHWM:	 1750432 kB
+VmRSS:	 1662736 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3302400 3974400
+CPUTIME 1798488406.937373
+VmHWM:	 1750432 kB
+VmRSS:	 1662776 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3648000
+CPUTIME 1798488407.465480
+VmHWM:	 1750432 kB
+VmRSS:	 1663204 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3302400 3763200
+CPUTIME 1798488407.991526
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3974400
+CPUTIME 1798488408.509132
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3398400
+CPUTIME 1798488409.029189
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+CPUTIME 1798488411.125644
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2112000 2112000
+CPUTIME 1798488412.700417
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1900800 1862400
+CPUTIME 1798488414.807913
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1785600 1747200
+CPUTIME 1798488416.918550
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1750432 kB
+VmRSS:	 1662604 kB
+Cpus_allowed_list:	0-7
+===ENGINE_OUTPUT===
+ET_PASS pass=1 passes=2 rest_s=0 process_started_at=1798488268.487
+<|im_start|>user
+[0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[2] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[3] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[4] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[5] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[6] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[7] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[8] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[9] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[10] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[11] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[12] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[13] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[14] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[15] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[16] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[17] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+
+
+The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early.<|im_end|>
+<|im_start|>assistant
+<think>
+Okay, let's tackle this query. The user wants a list of 25 distinct things that on-device AI in a phone can do that cloud models can't. And each item needs two full sentences explaining it. Also, they want me to list them without stopping, so I need to make sure I cover all 25.
+
+First, I need to recall what on-device AI is. It's processing done on the device's hardware, not relying on the cloud. So, things that require local computation, data privacy, or low latency.
+
+Let me start brainstorming. Maybe things like real-time processing, local data storage, reduced latency, privacy, lower data usage, etc. Also, since it's on-device, it can process data without sending it to the cloud.
+
+Now, I need to list 25. Let me think of categories. Maybe processing, data, performance, privacy, etc.
+
+First item: Real-time processing. On-device AI can process data instantly, like in a camera app, which is faster than cloud processing. That's a key point.
+
+Second: Local data storage. The device can store data, so no need to send it to the cloud. Also, this allows for more data to be processed locally, which
+PyTorchObserver {"prefill_token_per_sec":432.355,"decode_token_per_sec":21.1303,"prompt_tokens":1355,"generated_tokens":255,"model_load_start_ms":1798488268761,"model_load_end_ms":1798488269921,"inference_start_ms":1798488269921,"inference_end_ms":1798488285123,"model_execution_start_ms":1798488285071,"model_execution_end_ms":1798488285123,"prompt_eval_end_ms":1798488273055,"first_token_ms":1798488273055,"aggregate_sampling_time_ms":73,"aggregate_model_execution_time_ms":15123,"SCALING_FACTOR_UNITS_PER_SECOND":1000}
+ET_PASS_END pass=1 started_at=1798488269.921 first_token_at=1798488273.055 ended_at=1798488285.123
+ET_PASS pass=2 passes=2 rest_s=120 process_started_at=1798488268.487
+<|im_start|>user
+[0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[2] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[3] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[4] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[5] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[6] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[7] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[8] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[9] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[10] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[11] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[12] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[13] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[14] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[15] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[16] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[17] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+
+
+The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early.<|im_end|>
+<|im_start|>assistant
+<think>
+Okay, let's tackle this query. The user wants a list of 25 distinct things that on-device AI in a phone can do that cloud models can't. And each item needs two full sentences explaining it. Also, they want me to list them without stopping, so I need to make sure I cover all 25.
+
+First, I need to recall what on-device AI is. It's processing done on the device's hardware, not relying on the cloud. So, things that require local computation, data privacy, or low latency.
+
+Let me start brainstorming. Maybe things like real-time processing, local data storage, reduced latency, privacy, lower data usage, etc. Also, since it's on-device, it can process data without sending it to the cloud.
+
+Now, I need to list 25. Let me think of categories. Maybe processing, data, performance, privacy, etc.
+
+First item: Real-time processing. On-device AI can process data instantly, like in a camera app, which is faster than cloud processing. That's a key point.
+
+Second: Local data storage. The device can store data, so no need to send it to the cloud. Also, this allows for more data to be processed locally, which
+PyTorchObserver {"prefill_token_per_sec":443.535,"decode_token_per_sec":21.1373,"prompt_tokens":1355,"generated_tokens":255,"model_load_start_ms":1798488268761,"model_load_end_ms":1798488269921,"inference_start_ms":1798488405124,"inference_end_ms":1798488420243,"model_execution_start_ms":1798488420191,"model_execution_end_ms":1798488420243,"prompt_eval_end_ms":1798488408179,"first_token_ms":1798488408179,"aggregate_sampling_time_ms":67,"aggregate_model_execution_time_ms":15042,"SCALING_FACTOR_UNITS_PER_SECOND":1000}
+ET_PASS_END pass=2 started_at=1798488405.124 first_token_at=1798488408.179 ended_at=1798488420.243
+ET_PASSES_END passes=2
+EXIT_CODE=0
+
+===ENGINE_STDERR===
+I tokenizers:regex.cpp:40] Registering override fallback regex
+I 00:00:00.002410 executorch:et_llama_passes.cpp:58] Resetting threadpool with num threads = 8
+I 00:00:00.002431 executorch:cpuinfo_utils.cpp:81] Reading file /sys/devices/soc0/image_version
+I 00:00:00.002467 executorch:cpuinfo_utils.cpp:97] Failed to open midr file /sys/devices/soc0/image_version
+I 00:00:00.002481 executorch:cpuinfo_utils.cpp:110] Reading file /sys/devices/system/cpu/cpu0/regs/identification/midr_el1
+I 00:00:00.002522 executorch:cpuinfo_utils.cpp:110] Reading file /sys/devices/system/cpu/cpu1/regs/identification/midr_el1
+I 00:00:00.002550 executorch:cpuinfo_utils.cpp:110] Reading file /sys/devices/system/cpu/cpu2/regs/identification/midr_el1
+I 00:00:00.002576 executorch:cpuinfo_utils.cpp:110] Reading file /sys/devices/system/cpu/cpu3/regs/identification/midr_el1
+I 00:00:00.002603 executorch:cpuinfo_utils.cpp:110] Reading file /sys/devices/system/cpu/cpu4/regs/identification/midr_el1
+I 00:00:00.002629 executorch:cpuinfo_utils.cpp:110] Reading file /sys/devices/system/cpu/cpu5/regs/identification/midr_el1
+I 00:00:00.002658 executorch:cpuinfo_utils.cpp:110] Reading file /sys/devices/system/cpu/cpu6/regs/identification/midr_el1
+I 00:00:00.002684 executorch:cpuinfo_utils.cpp:110] Reading file /sys/devices/system/cpu/cpu7/regs/identification/midr_el1
+I 00:00:00.003367 executorch:threadpool.cpp:66] Resetting threadpool to 8 threads.
+I 00:00:00.003384 executorch:runner.cpp:69] Creating LLaMa runner: model_path=/data/local/tmp/llmbench/models/own-export_Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, tokenizer_path=/data/local/tmp/llmbench/models/own-export_Qwen3-1.7B-ET1.5.1-xnnp
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+E0000 00:00:1798488268.696998   21836 re2.cc:237] Error parsing '((?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s...': invalid perl operator: (?!
+I tokenizers:re2_regex.cpp:27] Re2 failed to compile regex: ((?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+), error: invalid perl operator: (?!
+This may be ok if a fallback regex is used.
+I tokenizers:regex_lookahead.cpp:26] Creating PCRE2 regex
+I 00:00:00.273202 executorch:llm_runner_helper.cpp:55] Loaded json tokenizer
+I 00:00:00.273243 executorch:llm_runner_helper.cpp:258] Reading metadata from model
+I 00:00:00.276372 executorch:llm_runner_helper.cpp:137] Metadata: use_sdpa_with_kv_cache = 1
+I 00:00:00.276381 executorch:llm_runner_helper.cpp:137] Metadata: use_kv_cache = 1
+I 00:00:00.276384 executorch:llm_runner_helper.cpp:137] Metadata: get_max_context_len = 2048
+I 00:00:00.276387 executorch:llm_runner_helper.cpp:137] Metadata: get_max_seq_len = 2048
+I 00:00:00.276389 executorch:llm_runner_helper.cpp:137] Metadata: enable_dynamic_shape = 1
+I 00:00:00.276393 executorch:llm_runner_helper.cpp:179] eos_id = 151645
+I 00:00:00.276398 executorch:llm_runner_helper.cpp:294] Using method: forward
+ET_PASS pass=1 passes=2 rest_s=0 process_started_at=1798488268.487
+I 00:00:01.436801 executorch:text_llm_runner.cpp:92] RSS after loading model: 1709.406250 MiB (0 if unsupported)
+I 00:00:04.570975 executorch:text_prefiller.cpp:122] Prefill token result numel(): 151936
+I 00:00:04.571183 executorch:text_llm_runner.cpp:208] Max new tokens resolved: 256, given pos_ 1355, num_prompt_tokens 1355, max_context_len 2048
+I 00:00:04.571235 executorch:text_llm_runner.cpp:231] RSS after prompt prefill: 1709.406250 MiB (0 if unsupported)
+I 00:00:16.639039 executorch:text_llm_runner.cpp:261] RSS after finishing text generation: 1709.406250 MiB (0 if unsupported)
+I 00:00:16.639062 executorch:text_llm_runner.cpp:264] Max new tokens 256 reached!
+I 00:00:16.639085 executorch:stats.h:179] 	Prompt Tokens: 1355    Generated Tokens: 255
+I 00:00:16.639093 executorch:stats.h:185] 	Model Load Time:		1.160000 (seconds)
+I 00:00:16.639100 executorch:stats.h:194] 	Total inference time:		15.202000 (seconds)		 Rate: 	16.774109 (tokens/second)
+I 00:00:16.639122 executorch:stats.h:203] 		Prompt evaluation:	3.134000 (seconds)		 Rate: 	432.354818 (tokens/second)
+I 00:00:16.639128 executorch:stats.h:215] 		Generated 255 tokens:	12.068000 (seconds)		 Rate: 	21.130262 (tokens/second)
+I 00:00:16.639136 executorch:stats.h:223] 	Time to first generated token:	3.134000 (seconds)
+I 00:00:16.639143 executorch:stats.h:230] 	Sampling time over 1610 tokens:	0.073000 (seconds)
+ET_PASS_END pass=1 started_at=1798488269.921 first_token_at=1798488273.055 ended_at=1798488285.123
+ET_PASS pass=2 passes=2 rest_s=120 process_started_at=1798488268.487
+I 00:02:16.639644 executorch:text_llm_runner.cpp:92] RSS after loading model: 1709.406250 MiB (0 if unsupported)
+I 00:02:19.694549 executorch:text_prefiller.cpp:122] Prefill token result numel(): 151936
+I 00:02:19.694730 executorch:text_llm_runner.cpp:208] Max new tokens resolved: 256, given pos_ 1355, num_prompt_tokens 1355, max_context_len 2048
+I 00:02:19.694744 executorch:text_llm_runner.cpp:231] RSS after prompt prefill: 1709.406250 MiB (0 if unsupported)
+I 00:02:31.758896 executorch:text_llm_runner.cpp:261] RSS after finishing text generation: 1709.406250 MiB (0 if unsupported)
+I 00:02:31.758914 executorch:text_llm_runner.cpp:264] Max new tokens 256 reached!
+I 00:02:31.758932 executorch:stats.h:179] 	Prompt Tokens: 1355    Generated Tokens: 255
+I 00:02:31.758935 executorch:stats.h:185] 	Model Load Time:		1.160000 (seconds)
+I 00:02:31.758938 executorch:stats.h:194] 	Total inference time:		15.119000 (seconds)		 Rate: 	16.866195 (tokens/second)
+I 00:02:31.758941 executorch:stats.h:203] 		Prompt evaluation:	3.055000 (seconds)		 Rate: 	443.535188 (tokens/second)
+I 00:02:31.758944 executorch:stats.h:215] 		Generated 255 tokens:	12.064000 (seconds)		 Rate: 	21.137268 (tokens/second)
+I 00:02:31.758948 executorch:stats.h:223] 	Time to first generated token:	3.055000 (seconds)
+I 00:02:31.758950 executorch:stats.h:230] 	Sampling time over 1610 tokens:	0.067000 (seconds)
+ET_PASS_END pass=2 started_at=1798488405.124 first_token_at=1798488408.179 ended_at=1798488420.243
+ET_PASSES_END passes=2

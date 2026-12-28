@@ -1,0 +1,5 @@
+cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-28T22-03-55.456444_run1: policy6 min 4185.6/4742.4 MHz (cpus 6-7)
+cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-28T22-05-58.191836_run2: policy6 min 4185.6/4742.4 MHz (cpus 6-7)
+cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-28T22-08-00.779227_run3: policy6 min 4396.8/4742.4 MHz (cpus 6-7)
+cpu-capped llama.cpp-npu_unsloth_Qwen3-0.6B-GGUF_native-benchmark-1024x256_2026-12-28T22-12-11.489624_run1: decode: policy0 min 3513.6/3628.8 MHz (cpus 0-5); decode: policy6 min 4070.4/4742.4 MHz (cpus 6-7)
+cpu-capped llama.cpp-gpu_unsloth_Qwen3-0.6B-GGUF_native-benchmark-1024x256_2026-12-28T22-16-28.807173_run1: decode: policy6 min 4396.8/4742.4 MHz (cpus 6-7)

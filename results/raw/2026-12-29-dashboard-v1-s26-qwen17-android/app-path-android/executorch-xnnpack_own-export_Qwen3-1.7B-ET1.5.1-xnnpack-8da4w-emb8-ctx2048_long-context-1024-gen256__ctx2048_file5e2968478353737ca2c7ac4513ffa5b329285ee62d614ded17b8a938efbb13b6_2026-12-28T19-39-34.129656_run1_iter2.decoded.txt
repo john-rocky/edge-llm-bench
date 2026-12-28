@@ -1,0 +1,12 @@
+<think>
+Okay, let's tackle this query. The user wants a list of 25 distinct things that on-device AI in a phone can do that cloud models can't. And each item needs two full sentences explaining it. Also, they want me to list them without stopping, so I need to make sure I cover all 25.
+
+First, I need to recall what on-device AI is. It's processing done on the device's hardware, not relying on the cloud. So, things that require local computation, data privacy, or low latency.
+
+Let me start brainstorming. Maybe things like real-time processing, local data storage, reduced latency, privacy, lower data usage, etc. Also, since it's on-device, it can process data without sending it to the cloud.
+
+Now, I need to list 25. Let me think of categories. Maybe processing, data, performance, privacy, etc.
+
+First item: Real-time processing. On-device AI can process data instantly, like in a camera app, which is faster than cloud processing. That's a key point.
+
+Second: Local data storage. The device can store data, so no need to send it to the cloud. Also, this allows for more data to be processed locally, which

@@ -1,0 +1,2 @@
+session start 2026-12-29 04:07:29 cells=matrices/dashboard-text-v1-android-qwen17.cells cooldown=120s BENCH_TWO_PASS=1
+onnxruntime-genai folders kept on the phone until the campaign ends: /data/local/tmp/llmbench/models/onnx-community_Qwen3-1.7B-ONNX_cpu-int4-kld-block-128

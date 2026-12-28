@@ -1,0 +1,9 @@
+Okay, let's see. The user wants me to list 25 distinct things that on-device AI can do which a cloud model can't. And each item needs two full sentences explaining it. They also mentioned not to stop early, so I need to make sure I get 25.
+
+First, I need to recall what on-device AI means. It's processing done on the device's local hardware, like a smartphone or tablet, rather than sending data to the cloud. So, the key points here are processing speed, data privacy, real-time processing, etc.
+
+Let me think of possible features. Maybe things like local model inference, which can't be done in the cloud because the data would have to be sent. Also, privacy is a big one. If the model is on the device, the data stays local, so no need to send it to the cloud. That's a big one.
+
+Another point could be real-time processing. If the phone needs to make a decision instantly, like a camera app, the model can run locally without waiting for the cloud. Also, maybe edge computing, where the model is part of the device's processing, not just a separate service.
+
+Also, maybe things like local storage, so the model can be

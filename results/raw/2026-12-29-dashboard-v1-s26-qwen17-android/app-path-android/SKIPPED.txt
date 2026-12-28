@@ -1,0 +1,6 @@
+CELL_SKIP llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat exclude-on=s26 reason=a-faster-public-file-runs-on-this-phone
+CELL_SKIP llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat beside=b13683 exclude-on=s26 reason=new-release-not-measured-on-this-phone
+CELL_SKIP llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat beside=b13642 exclude-on=s26 reason=this-row-is-in-a-list-of-its-own
+CELL_SKIP llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256 context-tokens=2048 file=Qwen3-1.7B-Q4_K_M.gguf exclude-on=s26 reason=a-faster-public-file-runs-on-this-phone
+CELL_SKIP llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256 beside=b13683 context-tokens=2048 file=Qwen3-1.7B-Q4_K_M.gguf exclude-on=s26 reason=new-release-not-measured-on-this-phone
+CELL_SKIP llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256 beside=b13642 context-tokens=2048 file=Qwen3-1.7B-Q4_K_M.gguf exclude-on=s26 reason=this-row-is-in-a-list-of-its-own

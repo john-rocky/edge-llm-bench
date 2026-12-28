@@ -1,0 +1,138 @@
+{
+ "campaign": "results/raw/2026-12-29-dashboard-v1-s26-anchor-android",
+ "phase": "anchor",
+ "cells": "matrices/anchors.cells",
+ "device_key": "s26",
+ "device_display": "Galaxy S26",
+ "device_identifier": "SM-S942Q",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-29 02:00:19",
+ "ended": "2026-12-29 02:17:18",
+ "admitted": true,
+ "verdict": "ADMITTED",
+ "reason": "anchor nominal, ratio 1.025 vs reference (b13368-snapdragon)",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 110.17983604893372,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b13368-snapdragon",
+    "reference": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-s26-evening-longctx-qwen-cpu-android",
+     "median": 107.495573213796,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-s26-evening-longctx-qwen-cpu-android",
+     "median": 107.495573213796,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-s26-evening-longctx-qwen-cpu-android",
+     "median": 107.495573213796,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "ratio": 1.0249709151259563,
+    "counted": {
+     "median": 109.62195960905528,
+     "n": 3,
+     "reference": {
+      "campaign": "results/raw/2026-12-28-dashboard-v1-s26-evening-longctx-qwen-cpu-android",
+      "median": 107.38522886582595,
+      "n": 3
+     },
+     "reference_nominal": {
+      "campaign": "results/raw/2026-12-28-dashboard-v1-s26-evening-longctx-qwen-cpu-android",
+      "median": 107.38522886582595,
+      "n": 3
+     },
+     "ratio": 1.0208290354907568
+    }
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": 106.21,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "v0.21.0",
+    "reference": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-s26-evening-longctx-qwen-cpu-anchor-android",
+     "median": 107.87,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-s26-evening-longctx-qwen-cpu-anchor-android",
+     "median": 107.87,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-s26-evening-longctx-qwen-cpu-anchor-android",
+     "median": 107.87,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": 0.9846111059608788,
+    "counted": {
+     "median": 128.53,
+     "n": 3,
+     "reference": {
+      "campaign": "results/raw/2026-12-28-dashboard-v1-s26-evening-longctx-qwen-cpu-anchor-android",
+      "median": 129.69,
+      "n": 3
+     },
+     "reference_nominal": {
+      "campaign": "results/raw/2026-12-28-dashboard-v1-s26-evening-longctx-qwen-cpu-anchor-android",
+      "median": 129.69,
+      "n": 3
+     },
+     "ratio": 0.9910555941090292
+    }
+   }
+  ]
+ },
+ "runner_exit": 0,
+ "thermal_gate": [
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-28T17-09-02.940445_run1: policy6 min 4185.6/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-28T17-13-07.050042_run2: policy6 min 4262.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-28T17-17-11.079024_run3: policy6 min 4262.4/4742.4 MHz (cpus 6-7)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1",
+ "pins": {
+  "commit": "857bd8a54e05e78bbd45451eccda7d621bf60c48",
+  "on_main_at": "2026-12-28T20:31:12+09:00"
+ }
+}

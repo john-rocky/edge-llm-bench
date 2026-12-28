@@ -1,0 +1,3 @@
+CELL_SKIP llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF native-benchmark-1024x256 beside=b13683 exclude-on=s26 reason=new-release-not-measured-on-this-phone
+CELL_SKIP litert-lm-gpu litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 regime=warm exclude-on=s26 reason=a-faster-public-file-runs-on-this-phone
+CELL_SKIP llama.cpp LiquidAI/LFM3-1.7B-GGUF native-benchmark-1024x256 beside=b13683 exclude-on=s26 reason=new-release-not-measured-on-this-phone
