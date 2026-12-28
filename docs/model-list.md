@@ -49,8 +49,8 @@ be stored at the embedding's width. A group counts as stored at one width when a
 
 Every file of a set must also hold the same number of weights in its body and its tables, 1% apart at most. A file
 without a table, with a shard missing or read wrongly stays out that way. A file whose form the reader does not know is
-listed under `unread` with the reason; its bits are never guessed. A next-token drafter stored beside the decoder is
-not counted.
+listed under `unread` with the reason; its bits are never guessed. A next-token drafter is
+not counted, stored beside the decoder or built into its graph (weights that only the signature `verify` reads, or named `draft.`).
 
 Average bits per weight with scales and zero points still differ a little inside a set (INT8 per channel is about 8.01, `Q8_0` is 8.5), so
 `models/file-bits.json` keeps that number too. An entry whose file runs under other names than its own (Core AI models by their

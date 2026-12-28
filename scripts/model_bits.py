@@ -680,7 +680,9 @@ def litertlm_sections(src) -> list[dict]:
 
 
 def tflite_weights(src, begin: int, end: int) -> list[dict]:
-    """The stored large weights of one TFLite section, one entry per stored location."""
+    """The stored large weights of one TFLite section, one entry per stored location. "helper": the weight belongs to a small model that
+    guesses the next tokens and was built into this graph. Only the signature "verify", which checks the guesses, reads it, or its name
+    begins with "draft."."""
     fb = FlatBuffer(src, begin, end)
     model = fb.root()
     codes = [fb.scalar(c, 3, "i", fb.scalar(c, 0, "b")) for c in fb.tables(model, 1)]
@@ -688,8 +690,9 @@ def tflite_weights(src, begin: int, end: int) -> list[dict]:
     external = {fb.scalar(b, 0): (fb.scalar(b, 1), fb.scalar(b, 2, "Q"), fb.scalar(b, 3, "Q"))
                 for b in fb.tables(model, 9)}
     external_groups = [fb.string(g, 0) if 0 in g else "" for g in fb.tables(model, 8)]
+    verify = {fb.scalar(s, 4) for s in fb.tables(model, 7) if fb.string(s, 2) == "verify"}  # graph numbers
     found: dict[tuple, dict] = {}
-    for graph in fb.tables(model, 2):
+    for number, graph in enumerate(fb.tables(model, 2)):
         tensors = fb.tables(graph, 0)
         readers = collections.defaultdict(set)
         for op in fb.tables(graph, 3):
@@ -736,9 +739,10 @@ def tflite_weights(src, begin: int, end: int) -> list[dict]:
                                 else "" if label.endswith(("16", "32")) else " (scales stored elsewhere, not counted)")
             key = ("ext",) + external[ext] if ext else ("buf", buf)
             w = found.setdefault(key, {"name": fb.string(t, 3), "shape": shape, "n": n, "width": width,
-                                       "bits": bits, "form": form, "readers": set(), "key": key,
+                                       "bits": bits, "form": form, "readers": set(), "key": key, "helper": bool(verify),
                                        "group": external_groups[key[1]] if ext and key[1] < len(external_groups) else ""})
             w["readers"] |= readers[i]
+            w["helper"] &= number in verify or w["name"].startswith("draft.")
     return list(found.values())
 
 
@@ -895,6 +899,8 @@ def read_litertlm(src) -> dict:
         for w in weights:
             if not w["readers"]:
                 raise ValueError(f"{w['name']}: a stored weight no operator reads")
+            if w.get("helper"):     # left out, as a drafter section is
+                continue
             one = stored.setdefault(stored_at(w, s, everything), {**w, "readers": set(), "sections": set()})
             if (one["n"], one["width"]) != (w["n"], w["width"]):
                 raise ValueError(f"{w['name']}: two graphs read the same bytes as different weights")

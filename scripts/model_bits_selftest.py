@@ -5,6 +5,7 @@ import io
 import json
 import socket
 import ssl
+import struct
 import threading
 import time
 import types
@@ -194,6 +195,70 @@ class SharedTables(unittest.TestCase):
     def test_one_table_read_at_two_widths_is_refused(self):
         with self.assertRaisesRegex(ValueError, "different weights"):
             self.read([self.body(), ("table", self.VOCAB * 2, 4, self.LOOKUP, "tflite_weights:tf_lite_embedder", 0)], [self.table()])
+
+
+def flat(fields):
+    """(vtable, table) of one FlatBuffers table {slot: number, text, numbers, tables or one table}. Every number takes 8 bytes."""
+    slots = {slot: 4 + 8 * i for i, slot in enumerate(fields)}
+    head = struct.pack("<HH", 6 + 2 * max(fields), 4 + 8 * len(fields)) + b"".join(struct.pack("<H", slots.get(s, 0)) for s in range(max(fields) + 1))
+    inline, tail = struct.pack("<i", len(head)), b""
+    for slot, value in fields.items():
+        if isinstance(value, int):
+            inline += struct.pack("<q", value)
+            continue
+        behind = 4 + 8 * len(fields) + len(tail) - slots[slot]
+        if isinstance(value, dict):
+            vtable, table = flat(value)
+            behind, value = behind + len(vtable), vtable + table
+        elif isinstance(value, str):
+            value = struct.pack("<I", len(value)) + value.encode() + b"\0"
+        elif value and isinstance(value[0], dict):
+            offsets, tables = b"", b""
+            for i, (vtable, table) in enumerate(map(flat, value)):
+                offsets += struct.pack("<I", 4 * (len(value) - i) + len(tables) + len(vtable))
+                tables += vtable + table
+            value = struct.pack("<I", len(value)) + offsets + tables
+        else:
+            value = struct.pack(f"<I{len(value)}i", len(value), *value)
+        inline += struct.pack("<q", behind)
+        tail += value
+    return head, inline + tail
+
+
+class HelperInTheGraph(unittest.TestCase):
+    """A helper model whose weights lie in the decoder's own section: a real, small graph is parsed."""
+    TABLE, LAYER = ("table", 2000, I4), ("layer", 6000, I4)
+    HELPER = [("draft.kv", 1500, I8), ("d0.qkv", 3000, I8)]
+
+    def read(self, graphs):
+        """`graphs`: {signature: [(name, rows, type), ...]}; the table is looked up, everything else multiplied."""
+        names = list(dict.fromkeys(w for weights in graphs.values() for w in weights))
+        ids = {w: i + 1 for i, w in enumerate(names)}
+        model = {1: [{3: 7}, {3: 9}], 4: [{0: []}], 8: [{0: "tflite_weights"}],
+                 2: [{0: [{0: [w[1], 64], 1: w[2], 2: 0, 3: w[0], 4: {2: [0] * w[1]}, 10: ids[w]} for w in weights],
+                      3: [{0: int(w[0] != "table"), 1: [i]} for i, w in enumerate(weights)], 4: key} for key, weights in graphs.items()],
+                 7: [{2: key, 4: i} for i, key in enumerate(graphs)],
+                 9: [{0: i, 1: 0, 2: 1_000_000 * i, 3: w[1] * 64} for w, i in ids.items()]}
+        vtable, table = flat(model)
+        data = struct.pack("<I", 8 + len(vtable)) + b"TFL3" + vtable + table
+        sections = [{"begin": 0, "end": len(data), "kind": 3, "items": {"model_type": "tf_lite_prefill_decode"}},
+                    {"begin": len(data), "end": len(data) + 1, "kind": 7, "items": {"model_type": "tf_lite_prefill_decode"}}]
+        source = types.SimpleNamespace(read=lambda pos, size: data[pos:pos + size].ljust(size, b"\0"), prefetch=lambda at: None)
+        with mock.patch.object(mb, "litertlm_sections", lambda src: sections):
+            return mb.read_litertlm(source)["groups"]
+
+    def test_a_helper_in_the_graph_is_left_out(self):
+        own = [self.TABLE, self.LAYER]
+        plain = self.read({"prefill_128": own, "decode": own})
+        self.assertEqual((plain["body"]["weights"], plain["body"]["width"], plain["embedding"]["width"]), (6000 * 64, "4", "4"))
+        # The ordinary signatures fill the helper's own cache, so they read draft.kv too.
+        with_helper = {"prefill_128": own + self.HELPER[:1], "decode": own + self.HELPER[:1], "verify": own + self.HELPER}
+        self.assertEqual(self.read(with_helper), plain)
+
+    def test_what_an_ordinary_reply_reads_is_counted(self):
+        own = [self.TABLE, self.LAYER]
+        self.assertEqual(self.read({"decode": own, "verify": own})["body"]["weights"], 6000 * 64)
+        self.assertEqual(self.read({"decode": own + self.HELPER})["body"]["weights"], 10500 * 64)     # no verify: no helper
 
 
 class StandIn(http.server.ThreadingHTTPServer):
