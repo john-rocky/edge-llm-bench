@@ -294,6 +294,40 @@ class WeekTest(unittest.TestCase):
         this_mac.delete_fetched(item.files, [], self.log.append)
         self.assertFalse(any(this_mac.in_cache(f) for f in item.files))
 
+    def test_inside_gguf_uses_one_pinned_file_from_the_new_list(self):
+        repo, name = "other/helper", "model.gguf"
+        mid = repo + "/model"
+        row = f"mac llama.cpp {mid} short-chat runs=4"
+        self.cells.write_text("".join(f"{row} drafter={half}\n" for half in ("off", "on")))
+        model = self.data["models"][0]
+        entry = dict(where="inside", model=model["id"], bytes=len(repo), revision="b" * 40,
+                     sha256=hashlib.sha256(repo.encode()).hexdigest())
+        tables = {"tracked-models.json": self.data, "file-bits.json": {}, "drafters.json": {"llama.cpp": {repo: {name: entry}}}}
+        extra = this_mac.newest_tables(self.cells, "origin", lambda url, sure: json.dumps(tables[Path(url).name]).encode())
+        self.assertEqual(this_mac.release.validate_file(self.cells, **extra)[0], [])
+        _, (item,), _ = this_mac.read_list(self.cells, newest=True)
+        file, = item.files
+        self.assertEqual((item.name, item.base, file["model_id"], file["revision"], file["sha256"]),
+                         (model["name"], model["base"], mid, entry["revision"], entry["sha256"]))
+        disk = {}
+        self.assertFalse(this_mac.disk_short(item, item.files, disk))
+        self.assertEqual(sum(size for size, _, _ in disk.values()), len(repo))
+
+        def download(file):
+            folder = compare.snapshot(file)
+            folder.mkdir(parents=True)
+            (folder / name).write_bytes(repo.encode())
+
+        with patch.object(compare, "fetch_published", side_effect=download) as fetched:
+            self.assertFalse(this_mac.fetch(item.files, self.log.append))
+            fetched.assert_called_once()
+        self.assertTrue(this_mac.in_cache(file))
+        this_mac.delete_fetched(item.files, [], self.log.append)
+        self.assertFalse(this_mac.in_cache(file))
+        self.cells.write_text(row + "\n")
+        with self.assertRaisesRegex(ValueError, "no file for llama.cpp"):
+            this_mac.read_list(self.cells, newest=True)
+
     def test_mlx_helper_is_fetched_checked_counted_and_removed(self):
         self.measure_mlx_helper("LiquidAI/LFM2.5-2.6B-DSpark")
 

@@ -174,11 +174,12 @@ def newest_tables(path, where, fetch):
         return {}
     drafter_path = path.parent / DRAFTERS.name
     drafter_path.write_bytes(fetch(f"{where}/models/{DRAFTERS.name}", sure=True))
-    _, _, catalog = read_list(path, newest=True)
+    _, items, catalog = read_list(path, newest=True)
     table = drafters.load_table(drafter_path)
     litert = table.get("litert-lm", {})
     helpers = [m["id"] for m in catalog.get("litert-lm", ())
                if litert.get(m["hfRepoId"], {}).get(m["primaryFile"], {}).get("where") == "inside"]
+    helpers.extend("llama.cpp " + file["model_id"] for item in items for file in item.files if file.get("where") == "inside")
     write_json(path.parent / "helpers.json", helpers)
     return {"mac_week": helpers, "drafter_table": table}
 
@@ -197,14 +198,22 @@ def read_list(path, newest=False):
     helpers = None
     for row in run_mac_matrix.mac_rows(path):
         _, runtime, mid, task, *_ = row.split()
-        if "beside" in options(row):  # this week chooses its own release after the files have been fitted
+        opts = options(row)
+        if "beside" in opts:  # this week chooses its own release after the files have been fitted
             continue
-        if "exclude" in options(row) and mid in models:  # a runtime without a file: its row names the model alone
+        if "exclude" in opts and mid in models:  # a runtime without a file: its row names the model alone
             items.setdefault(mid, Item(models[mid])).rows.append(row)
             continue
         python_mlx = runtime in ("mlx-lm", "mlx-vlm")
         key = ("mlx-swift" if python_mlx else runtime, mid)
-        if key not in tracked:
+        listed = tracked.get(key)
+        helper = opts.get("drafter-file")
+        inside = runtime == "llama.cpp" and "drafter" in opts and not helper
+        if (inside or helper) and helpers is None:
+            helpers = drafters.load_table(path.parent / DRAFTERS.name if newest else DRAFTERS)
+        if inside:
+            listed = drafters.inside_gguf(mid, listed, data["models"], helpers)
+        if not listed:
             if newest:
                 raise ValueError(f"no file for {runtime} {mid} in tracked-models.json")
             # a list that is newer than this checkout: the other models are measured, and this one says why not
@@ -212,14 +221,14 @@ def read_list(path, newest=False):
             item.rows.append(row)
             item.out[runtime] = "this checkout does not know the file (docs/model-list.md), git pull may help"
             continue
-        model, file = tracked[key]
-        named = options(row).get("file")
+        model, file = listed
+        named = opts.get("file")
         other = file
         if named and named != file["file"]:
             # The program keeps a compiled entry even when the extra catalog repeats its id.
             other = next((f for f in map(model_list.mac_content, model["files"])
                           if (f["runtime"], f["repo"], f["file"]) == (key[0], file["repo"], named)), None)
-        if "exclude" in options(row):
+        if "exclude" in opts:
             item = items.setdefault(model["base"], Item(model))
             item.rows.append(row)
             item.planned[row] = other["sha256"] if other else ""
@@ -234,11 +243,12 @@ def read_list(path, newest=False):
                        or file["bytes"] <= 0 or file["shards"] < 1 or Path(file["file"]).is_absolute()
                        or ".." in Path(file["file"]).parts):
             raise ValueError(f"bad file for {mid} in tracked-models.json")
-        if runtime == "mlx-vlm" and options(row).get("revision") != file["revision"] and "exclude" not in options(row):
+        if runtime == "mlx-vlm" and opts.get("revision") != file["revision"]:
             raise ValueError(f"{mid}: mlx-vlm revision= differs from tracked-models.json")
         if python_mlx:
             file = dict(file, runtime=runtime)
-        if (runtime, mid) not in seen:
+        # Only the Python server opens an unlisted GGUF. It reads the bits after staging.
+        if key in tracked and (runtime, mid) not in seen:
             seen[runtime, mid] = file["file"]
             fields = {"id": mid, "displayName": f"{model['name']} ({runtime})", "hfRepoId": file["repo"],
                       "quantization": model_list.quant_label(file, known), "primaryFile": file["file"],
@@ -249,7 +259,7 @@ def read_list(path, newest=False):
                 fields["chatTemplateThinking"] = model["thinking"]
             catalog.setdefault(runtime, []).append(fields)
         selected = {**file, "model_id": mid, "ref": model_list.ref_of(file)}
-        if options(row).get("anchor") == "1":
+        if opts.get("anchor") == "1":
             anchor, anchor_file = row, selected
             continue
         item = items.setdefault(model["base"], Item(model))
@@ -259,9 +269,7 @@ def read_list(path, newest=False):
             item.files.append(selected)
             if held := mac_list.HELD.get(model_list.ref_of(file)):
                 item.needs[runtime] = held
-        if runtime in ("mlx-swift", "mlx-vlm", "llama.cpp") and "exclude" not in options(row) and (helper := options(row).get("drafter-file")):
-            if helpers is None:
-                helpers = drafters.load_table(path.parent / DRAFTERS.name if newest else DRAFTERS)
+        if runtime in ("mlx-swift", "mlx-vlm", "llama.cpp") and helper:
             if runtime == "llama.cpp":
                 draft = drafters.gguf_helper(file["repo"], helper, helpers, file["file"])
                 if not any(f["ref"] == draft["ref"] for f in item.files):

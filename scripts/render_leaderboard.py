@@ -5922,7 +5922,13 @@ def _guesses(conditions):
 
 
 def drafter_names(reports):
-    return ", ".join(sorted({"/".join(filter(None, (d.get("repo"), d.get("file")))) for d in reports if d.get("repo") or d.get("file")}))
+    names = set()
+    for d in reports:
+        if d.get("where") == "inside":
+            names.add(HELPER_INSIDE)
+        elif d.get("repo") or d.get("file"):
+            names.add("/".join(filter(None, (d.get("repo"), d.get("file")))))
+    return ", ".join(sorted(names))
 
 
 def drafter_file(model, file):
@@ -5965,11 +5971,13 @@ def helper_settings(programs):
         for model, helpers in table.get(program, {}).items():
             for entry in helpers.values():
                 if entry.get(key):
-                    name = logical_model(model).split(" (")[0]
+                    named = drafters.tracked_models().get(entry.get("model"))
+                    name = (named["name"] if named else logical_model(model)).split(" (")[0]
                     if "/" in name:
                         name = name.split("/")[-1].removesuffix("-GGUF").replace("-", " ")
-                    asked[entry[key]].add(name)
-        sizes = "; ".join(f"{size} for {', '.join(sorted(models))}" for size, models in sorted(asked.items()))
+                    asked[entry[key], entry.get("where") == "inside"].add(name)
+        sizes = "; ".join(f"{size} for {', '.join(sorted(models))}" + (" with the helper in the model file" if inside else "")
+                          for (size, inside), models in sorted(asked.items()))
         return f", or as many as the helper’s page asks for with {flag} ({sizes})." if sizes else "."
 
     lines = {"litert-lm": "LiteRT-LM has speculative decoding on, as its guide recommends for every task on a GPU.",
@@ -6050,7 +6058,7 @@ def drafter_numbers(without, with_helper, speeds, first_tokens, peaks, on_rows):
     if missing:
         stats = rounds = "—"
     date = max(a["date"] for a in (without, with_helper) if a)
-    inside = guessed and on_rows and engine_of(on_rows[0]["runtime"]) == "litert-lm"     # the only program whose model file holds its helper
+    inside = guessed and on_rows and engine_of(on_rows[0]["runtime"]) == "litert-lm"
     helper = drafter_names(did) or (HELPER_INSIDE if inside else "")
     if on_rows and speeds[1] is None and not helper:
         # A failed run can name the helper even though none of its passes count.

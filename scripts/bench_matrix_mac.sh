@@ -1281,7 +1281,8 @@ run_cell(){
     fi
     if [ -n "$server" ]; then
       driver="$REPO/scripts/llama_server_mac.py"
-      driver_args+=(--drafter "$drafter" --drafter-file "$drafter_file" --context-tokens "${ctx:-4096}")
+      driver_args+=(--drafter "$drafter" --context-tokens "${ctx:-4096}")
+      [ -z "$drafter_file" ] || driver_args+=(--drafter-file "$drafter_file")
     else
       slug="${slug}_$(printf '%s' "$mlx_identity" | shasum -a 256 | cut -c1-12)"
     fi

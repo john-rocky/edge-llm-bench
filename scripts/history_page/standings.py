@@ -249,7 +249,10 @@ def build_lines(folder):
         # leaderboard and the dashboard show, too. latest_session does not read the numbers of llama.cpp (b13500) as versions
         newest = max(version_key(p["engine"]) or () for p in points)
         _stand(line, [p for p in points if (version_key(p["engine"]) or ()) == newest])
-        line["model"] = model_name(line["points"][-1]["model_id"], name)
+        mid = line["points"][-1]["model_id"]
+        line["model"] = model_name(mid, name)
+        if drafter_of(arm) and (tracked := judge.drafters.inside_models().get((repo, name))):
+            line["model"] = judge.drafters.tracked_models()[tracked]["name"]
         lines.append(line)
     plain = {_spot(line): line for line in lines if not line["own"] and not line["special"]}
     for line in lines:      # what a reader had here before (news.took_over)

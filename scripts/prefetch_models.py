@@ -206,8 +206,7 @@ def resolve_rows(path, platform, catalog, anchors_only=False):
             continue
         if platform == "mac" and runtime == "llama.cpp" and "drafter" in opts:
             import drafters
-            file = drafters.mac_gguf(model)
-            for item in (file, drafters.gguf_helper(file["repo"], opts["drafter-file"], model_file=file["file"])):
+            for item in drafters.mac_pair(model, opts.get("drafter-file")):
                 name = item["file"]
                 target = Target(item["repo"], (name,), name, item["revision"])
                 rows.append(Row(line, runtime, model, target, item["bytes"], staged_repo=item["repo"], task=task))

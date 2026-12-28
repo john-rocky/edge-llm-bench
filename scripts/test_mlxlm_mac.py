@@ -186,11 +186,19 @@ def stream_generate(model, processor, prompt, *, max_tokens, temperature, **kwar
     assert max_tokens == 256 and temperature == 0.0
     note("generate", sorted(kwargs))
     if kwargs:
-        assert set(kwargs) == {"draft_model", "draft_kind", "draft_block_size"} and kwargs["draft_kind"] == "mtp" and kwargs["draft_block_size"] == 4
         helper = kwargs["draft_model"]
         assert helper.checked
-        if not os.environ.get("VLM_NO_ROUND"):
-            helper.rounds, helper.took, helper.guessed = helper.rounds + 2, helper.took + 3.0, helper.guessed + 6
+        if os.environ.get("VLM_DSPARK"):
+            assert set(kwargs) == {"draft_model", "draft_kind"} and kwargs["draft_kind"] == "dflash"
+            # dflash records the actual block minus its anchor, even for a shorter last round.
+            for block, accepted in ((helper.config.block_size, 4), (3, 1)):
+                helper.rounds += 1
+                helper.took += accepted
+                helper.guessed += block - 1
+        else:
+            assert set(kwargs) == {"draft_model", "draft_kind", "draft_block_size"} and kwargs["draft_kind"] == "mtp" and kwargs["draft_block_size"] == 4
+            if not os.environ.get("VLM_NO_ROUND"):
+                helper.rounds, helper.took, helper.guessed = helper.rounds + 2, helper.took + 3.0, helper.guessed + 6
     for part, count, reason in (("A Library class ", 4, None),
                                 ("can lend every book to one member and record its due date.", 23, None),
                                 ("", 24, "stop")):
@@ -219,11 +227,15 @@ from mlx_vlm import note
 def load_drafter(path):
     assert Path(path, "model.safetensors").is_file()
     note("load helper", path)
-    return SimpleNamespace(checked=False, rounds=5, took=7.0, guessed=15), "mtp"      # as after an earlier reply
+    draft = SimpleNamespace(checked=False, rounds=5, took=7.0, guessed=15)      # as after an earlier reply
+    if os.environ.get("VLM_DSPARK"):
+        draft.config = SimpleNamespace(block_size=8)
+        return draft, "dflash"
+    return draft, "mtp"
 
 
 def validate_drafter_compatibility(model, drafter, kind):
-    assert model.path and kind == "mtp"
+    assert model.path and kind == ("dflash" if os.environ.get("VLM_DSPARK") else "mtp")
     note("validate helper")
     if os.environ.get("VLM_BAD_HELPER"):
         raise ValueError("helper width differs")
@@ -559,6 +571,20 @@ with FootprintSampler() as sampler:
                 self.assertEqual((met["stopReason"], met["generatedTokenCount"], met["promptTokenCount"]), ("stop", 24, 42))
                 self.assertEqual((met["memoryPeakAllocatedMB"], met["decodeTokensPerSecond"], met["promptTokensPerSecond"]),
                                  (1500, 70 if mode == "on" else 50, 100))
+
+    def test_vlm_dspark_uses_config_and_counts_each_reply(self):
+        table = Path(self.tmp.name) / "dspark.json"
+        table.write_text(json.dumps({"mlx-vlm": {MODEL: {VLM_HELPER: {"where": "beside", "revision": VLM_REV}}}}))
+        run, out, _ = self.vlm("dspark", VLM_DSPARK="1", BENCH_WEEK_MAC_DRAFTER_TABLE=str(table))
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        rows = list(map(json.loads, out.read_text().splitlines()))
+        self.assertEqual(len(rows), 2)
+        for rec in rows:
+            cond = rec["conditions"]
+            self.assertEqual(cond["engineSettings"]["draft_kind"], "dflash")
+            self.assertNotIn("draft_block_size", cond["engineSettings"])
+            self.assertEqual(cond["drafter"], dict(repo=VLM_HELPER, revision=VLM_REV, guessedTokens=9,
+                                                   acceptedTokens=5, acceptedPct=55.6, tokensPerRound=3.5))
 
     def test_vlm_marks_a_reply_without_one_guess(self):
         import run_flags

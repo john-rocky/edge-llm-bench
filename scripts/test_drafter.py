@@ -314,6 +314,10 @@ class Questions(unittest.TestCase):
                 self.assertEqual(session_check.reply_rules(text, check_topic=False, japanese=True), session)
 
 
+INSIDE = "unsloth/Qwen3.5-2B-MTP-GGUF/Qwen3.5-2B-Q4_0"
+ORNITH = "ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q8_0"
+
+
 class ListCheck(Fixture):
     def errors(self, *rows):
         return validate_cells.validate_file(write(self.dir, *rows))[0]
@@ -364,6 +368,69 @@ class ListCheck(Fixture):
                          (on + " backend=cpu", "on the GPU"), (on + " beside=b14444", "pinned llama-server"),
                          (on.replace("short-chat-code-gen256", "native-benchmark-1024x256"), "needs a real text")):
             self.assertIn(why, " ".join(self.errors(row)))
+
+    def test_mac_inside_pairs_prefetch_only_the_registered_file(self):
+        for mid in (ORNITH, "unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q4_0",
+                    *(INSIDE.replace("2B", size) for size in ("2B", "4B", "9B"))):
+            repo, name = mid.rsplit("/", 1)
+            entry = drafters.load_table()["llama.cpp"][repo][name + ".gguf"]
+            rows = [f"mac llama.cpp {mid} short-chat runs=4 context-tokens=2048 drafter={mode}" for mode in ("off", "on")]
+            self.assertEqual(self.errors(*rows), [])
+            plan = prefetch_models.resolve_rows(Path(write(self.dir, *rows)), "mac", {})
+            self.assertEqual([(r.target.repo, r.target.primary, r.target.revision, r.estimate) for r in plan],
+                             [(repo, name + ".gguf", entry["revision"], entry["bytes"])] * 2)
+            if "MTP" in repo:
+                file, = drafters.mac_pair(mid)
+                self.assertEqual((file["thinking"], file["draftMax"], file["sha256"]), (False, 6, entry["sha256"]))
+                self.assertEqual(drafters.tracked_id(mid, file["file"]), entry["model"])
+
+    def test_mac_inside_lookup_is_exact_and_needs_no_size_for_a_listed_file(self):
+        file = drafters.mac_gguf(ORNITH)
+        repo, name = file["repo"], file["file"]
+        entry = dict(where="inside", revision=file["revision"], sha256=file["sha256"])
+        table = {"llama.cpp": {repo: {name: entry}}}
+        self.assertEqual(drafters.mac_pair(ORNITH, table=table)[0]["bytes"], file["bytes"])
+        table["llama.cpp"][repo] = {"other.gguf": entry, name: dict(entry, where="beside")}
+        why = validate_cells.drafter_error("mac", "llama.cpp", ORNITH, "short-chat", dict(drafter="off"), drafter_table=table)
+        self.assertIn(f"python3 scripts/drafters.py add llama.cpp {repo} {name}", why)
+
+    def test_only_mac_pairs_can_use_an_unlisted_file_with_a_size_and_model(self):
+        repo, stem = INSIDE.rsplit("/", 1)
+        name = stem + ".gguf"
+        table = drafters.load_table()
+        entry = table["llama.cpp"][repo][name]
+        row = f"mac llama.cpp {INSIDE} short-chat runs=2"
+        self.assertIn("only for a drafter=off and drafter=on pair", " ".join(self.errors(row)))
+        with self.assertRaisesRegex(ValueError, "absent from catalog"):
+            prefetch_models.resolve_rows(Path(write(self.dir, row)), "mac", {})
+        with self.assertRaisesRegex(ValueError, "no file"):
+            drafters.mac_gguf(INSIDE)
+        for field, value, why in (("model", None, "--model ID"), ("model", "unknown", "--model ID"),
+                                  ("bytes", None, f"scripts/drafters.py add llama.cpp {repo} {name}"),
+                                  ("sha256", "bad", "sha256"), ("revision", "main", "revision"), ("draftMax", 0, "draftMax")):
+            edited = dict(entry)
+            if value is None:
+                del edited[field]
+            else:
+                edited[field] = value
+            table["llama.cpp"][repo][name] = edited
+            error = validate_cells.drafter_error("mac", "llama.cpp", INSIDE, "short-chat", dict(drafter="on"), drafter_table=table)
+            self.assertIn(why, error)
+        phone = dict(drafter="on", file=name)
+        self.assertEqual(validate_cells.drafter_error("android", "llama.cpp", repo, "short-chat", phone,
+                                                      drafter_table={"llama.cpp": {repo: {name: {"where": "inside"}}}}), "")
+
+    def test_add_inside_gguf_keeps_its_size_limit_and_model(self):
+        table = write(self.dir, "{}", name="drafters.json")
+        repo, stem = INSIDE.rsplit("/", 1)
+        name = stem + ".gguf"
+        expected = drafters.load_table()["llama.cpp"][repo][name]
+        info = {"size": expected["bytes"], "sha256": expected["sha256"]}
+        with unittest.mock.patch.object(drafters, "TABLE", table), \
+                unittest.mock.patch.object(drafters.model_bits, "hub_files", return_value=(expected["revision"], {name: info})), \
+                unittest.mock.patch.object(drafters, "where", return_value="inside"):
+            drafters.main(["add", "llama.cpp", repo, name, "--model", "qwen3.5-2b", "--draft-max", "6"])
+        self.assertEqual(drafters.load_table(table)["llama.cpp"][repo][name], expected)
 
     def test_closest_sibling_in_bits(self):
         entry = dict(where="beside", bytes=12, revision="b" * 40, sha256="c" * 64)
@@ -493,6 +560,39 @@ class ListCheck(Fixture):
                 config.side_effect = [target, {**helper, name: value}]
                 with self.assertRaisesRegex(SystemExit, why):
                     drafters.main(args)
+
+    def dspark(self, target, draft):
+        with unittest.mock.patch.object(model_files, "weight_files", return_value=("b" * 40, {"weights": {"size": 15}}, {})), \
+                unittest.mock.patch.object(model_files, "identity", return_value={"sha256": "a" * 64}), \
+                unittest.mock.patch.object(drafters.model_bits, "repo_json", side_effect=[target, draft]):
+            return drafters.mlx_entry("owner/target", "maker/helper", "main", "mlx-vlm")
+
+    def test_mlx_vlm_dspark_reads_both_places_for_the_target_depth(self):
+        # Pairing fields of MiniCPM5-2B and LFM2.5-2.6B, including the helper's own depth.
+        for kind, depth, vocab, architecture, fields in (
+                ("llama", 42, 130560, "Qwen3DSparkModel", dict(num_target_layers=42, target_layer_ids=[1, 10, 20, 30, 39])),
+                ("lfm2", 30, 128000, "Lfm2DSparkDraftModel", dict(dflash_config=dict(num_target_layers=30, target_layer_ids=[2, 9, 17, 21, 27])))):
+            target = dict(model_type=kind, hidden_size=2048, num_hidden_layers=depth, vocab_size=vocab)
+            draft = dict(model_type="qwen3", architectures=[architecture], hidden_size=2048, num_hidden_layers=5, vocab_size=vocab, **fields)
+            self.assertEqual(self.dspark(target, draft), dict(where="beside", revision="b" * 40, sha256="a" * 64, bytes=15, shards=1))
+            for key, reason in (("hidden_size", "hidden size"), ("num_hidden_layers", "target layers"), ("vocab_size", "vocabulary size")):
+                with self.assertRaisesRegex(ValueError, reason):
+                    self.dspark({**target, key: target[key] + 1}, draft)
+            with self.assertRaisesRegex(ValueError, "incompatible"):
+                self.dspark(target, dict(draft, architectures=[]))
+
+    def test_mlx_vlm_dspark_needs_rollback_and_valid_layers_even_without_a_target_depth(self):
+        # K2 Horizon's speculators config has the backbone in transformer_layer_config.
+        target = dict(hidden_size=4096, num_hidden_layers=36, vocab_size=250624)
+        draft = dict(speculators_model_type="dspark", aux_hidden_state_layer_ids=[2, 10, 18, 26, 34],
+                     transformer_layer_config=dict(model_type="qwen3", hidden_size=4096, num_hidden_layers=4, vocab_size=250624))
+        for kind in ("k2_horizon", "nanbeige"):
+            with self.assertRaisesRegex(ValueError, "cannot take back guessed tokens.*" + kind):
+                self.dspark(dict(target, model_type=kind), draft)
+        for kind in ("qwen3", "gemma4", "qwen3_5"):
+            self.assertEqual(self.dspark(dict(model_type=kind, text_config=target), draft)["where"], "beside")
+        with self.assertRaisesRegex(ValueError, "outside"):
+            self.dspark(dict(target, model_type="llama", num_hidden_layers=34), draft)
 
     def test_mlx_vlm_registers_a_gemma_helper_by_its_backbone_width(self):
         target, helper, commit = "made-up/gemma-4", "made-up/gemma-4-assistant", "d" * 40
@@ -899,7 +999,7 @@ class Apart(Fixture):
         folder = test_history_page.helper_example(os.path.join(self.dir, "inside"))
         self.assertIn("| `gemma-4-E2B-it.litertlm`, helper inside |", self.helper_markdown(folder))
 
-    def test_only_litert_lm_has_its_helper_inside_the_model_file(self):
+    def test_only_litert_lm_implies_an_inside_helper_without_a_record_of_its_location(self):
         rows = [r for r in self.rows if drafter_of(r["runtime"])]
         self.assertIn("helper inside", "".join(judge.drafter_lines(rows)))
         rows = [dict(r, runtime=r["runtime"].replace("litert-lm", "mlx-swift"), model_id="fixture/Model-4bit", model_file="a" * 40) for r in rows]
@@ -1057,6 +1157,27 @@ class Apart(Fixture):
         self.assertTrue(build_summary.reply_counts_first_token(dict(rec, runtime="llama.cpp")))
         for half in ("on", "off"):
             self.assertFalse(build_summary.reply_counts_first_token(dict(rec, runtime="llama.cpp-drafter-" + half)))
+
+    def test_mac_inside_is_named_once_on_both_pages_even_when_no_guess_ran(self):
+        name = "unknown.gguf"
+        mapping = {("other/weights", name): "qwen3.5-2b"}
+        for guesses in (0, 10):
+            results = test_history_page.Results(os.path.join(self.dir, f"inside-{guesses}"))
+            mac = {"modelIdentifier": "Mac16,9", "systemName": "macOS", "systemVersion": "27.0", "ddp": None}
+            results.session("2026-12-21", [("llama.cpp-drafter-" + half, "b13368", 55, 1000,
+                            dict(task=TEXT, program="llama-server", passState="after a full pass", source=("other/weights/unknown", name),
+                                 speculativeDecoding=half == "on", drafter=dict(where="inside", guessedTokens=guesses if half == "on" else 0)))
+                            for half in ("on", "off")], phone=mac, device="this-mac")
+            folder = records.read(results.path)
+            with unittest.mock.patch.object(drafters, "inside_models", return_value=mapping):
+                markdown, data = self.helper_markdown(folder), news.compute(folder)
+            self.assertIn("| Qwen3.5 2B |", markdown)
+            self.assertEqual({row["model"] for rows in data["pairs"].values() for row in rows}, {"Qwen3.5 2B"})
+            for words in (markdown, page.render(data)):
+                self.assertIn(name + ", helper inside", words.replace("`", ""))
+                self.assertNotIn(name + " + ", words.replace("`", ""))
+                self.assertIn("6 for Qwen3.5 2B, Qwen3.5 4B, Qwen3.5 9B with the helper in the model file", words)
+                self.assertIn("7 for MiniCPM5 2B", words)
 
     def test_mac_llama_numbers_only_in_the_helper_table(self):
         results = test_history_page.Results(os.path.join(self.dir, "server"))

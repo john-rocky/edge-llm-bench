@@ -124,28 +124,35 @@ def record(args, ctx, index, res, text, first_stop, wall, before, after):
     return rec
 
 
-def run(args, tag, archive, program, file, model, helper, draft):
+def run(args, tag, archive, program, files, model, draft):
+    file, helper = files[0], files[-1]
+    enabled = args.drafter == "on"
     with socket.socket() as port:
         port.bind(("127.0.0.1", 0))
         address = port.getsockname()
     plan = settings("server", "mac", model, address[0], str(address[1]), context=str(args.context_tokens),
-                    prefix=[str(program)], helper=draft if args.drafter == "on" else None,
+                    prefix=[str(program)], helper=draft if enabled else None, inside=enabled and not draft,
                     spec_type=helper.get("specType", "draft-mtp"), draft_max=helper.get("draftMax"))
     budget = mac.task_budget(args.task)
     body = parsers.llama_server_request(mac.task_text(args.task), file["thinking"], top_1=True, budget=budget, plan=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     log = args.output.with_suffix(".log")
     bits = Path(os.environ[drafters.WEEK_TABLE]).with_name("file-bits.json") if os.environ.get(drafters.WEEK_TABLE) else model_list.model_files.BITS_FILE
+    known = json.loads(bits.read_text())
+    if file["sha256"] not in known:
+        known[file["sha256"]] = model_bits.read_model(model)
+    if os.environ.get("LLAMA_SERVER"):     # a server of your own, not the one in the archive
+        archive = {"name": program.name, "sha256": mac.sha256(program)}
     ctx = dict(harness="scripts/llama_server_mac.py", memory_basis=mac.FOOTPRINT_BASIS,
                definitions="llama-server timings: prompt_ms to first token, prompt_per_second and predicted_per_second",
                engineSettings={**plan.record, **body.record}, budget=budget, engine_version=tag, pinned_version=tag,
                engines={"llama.cpp": tag}, libraries={archive["name"]: archive["sha256"]},
                artifact=f"{archive['name']} sha256:{archive['sha256']}", log=log, device=mac.device_info(),
-               folder=file["file"], weights=[dict(name=f["file"], bytes=f["bytes"]) for f in (file, helper)],
+               folder=file["file"], weights=[dict(name=f["file"], bytes=f["bytes"]) for f in files],
                model=dict(hfRepoId=file["repo"], hfRevision=file["revision"], sha256=file["sha256"]),
-               quantization=model_list.quant_label(file, json.loads(bits.read_text())), chat_template="jinja", prompt_version=mac.prompt_version(args.task),
+               quantization=model_list.quant_label(file, known), chat_template="jinja", prompt_version=mac.prompt_version(args.task),
                thinking=file["thinking"] if file["thinking"] is not None else "template-default",
-               helper={k: helper[k] for k in ("repo", "file", "revision", "sha256")})
+               helper={k: helper[k] for k in ("repo", "file", "revision", "sha256")} if draft else {"where": "inside"})
 
     def generate():
         return llama_server.request(address, body.endpoint, body.options, stream=True)
@@ -191,16 +198,16 @@ def main(argv=None):
         if args.prepare:
             prepare()
             return 0
-        if not all((args.model_id, args.task, args.output, args.drafter, args.drafter_file)):
-            parser.error("provide the model id, task, output, drafter mode and helper file")
+        if not all((args.model_id, args.task, args.output, args.drafter)):
+            parser.error("provide the model id, task, output and drafter mode")
         if args.runs < 1 or args.pause < 0 or args.context_tokens < 1 or not mac.drafter_text_task(args.task):
             parser.error("expected a text task, positive runs and context, and a nonnegative pause")
         mac.pass_output(args)
         tag, archive = release()
         program = binary(tag, archive)
-        file = drafters.mac_gguf(args.model_id)
-        helper = drafters.gguf_helper(file["repo"], args.drafter_file, model_file=file["file"])
-        model, draft = staged(file), staged(helper)
+        files = drafters.mac_pair(args.model_id, args.drafter_file)
+        model = staged(files[0])
+        draft = staged(files[1]) if len(files) > 1 else None
         if args.dry_run:
             print(f"DRY-RUN llama-server {tag} {args.model_id} drafter={args.drafter}")
             return 0
@@ -209,7 +216,7 @@ def main(argv=None):
         return mac.EXIT_NOT_STAGED
     try:
         with compare.ended_by_signals():
-            return run(args, tag, archive, program, file, model, helper, draft)
+            return run(args, tag, archive, program, files, model, draft)
     except (OSError, ValueError, KeyError, http.client.HTTPException) as exc:
         print(mac.without_home(f"FAILED llama-server: {exc}"), file=sys.stderr)
         return 1

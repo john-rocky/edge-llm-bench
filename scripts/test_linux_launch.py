@@ -199,8 +199,8 @@ class LaunchTest(unittest.TestCase):
                         found.update(" ".join(lines[n - 1].split()).encode())
         self.assertLessEqual(measuring | limits, seen)
         found = found.hexdigest()[:12]
-        # The Mac shares the HTTP client and has a server flag of its own. Linux keeps its Unix socket and the same launch and request.
-        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "12955d9399b0"))
+        # Only Mac pairs can use a helper inside the GGUF. Linux still sends --spec-type none and the same request.
+        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "94e3fefe6b9c"))
 
     @unittest.skipUnless(sys.platform == "linux", "reads /proc")
     def test_other_work_on_this_host_is_seen(self):

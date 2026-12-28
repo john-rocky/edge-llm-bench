@@ -68,7 +68,7 @@ class Handler(BaseHTTPRequestHandler):
             time.sleep(60)
         timings = dict(cache_n=0, prompt_n=27, prompt_ms=624.839, prompt_per_second=43.21113118739387,
                        predicted_n=64, predicted_ms=7877.786, predicted_per_second=7.997170778693405)
-        if "-md" in args:
+        if args[args.index("--spec-type") + 1] != "none":
             if mode != "ignored":
                 timings.update(draft_n=55, draft_n_accepted=44)
             print(f"slot print_timing: id  0 | task {n} | draft acceptance = 0.80000 (   44 accepted /    55 generated), mean len =  {3.32+n}", file=sys.stderr, flush=True)
@@ -207,8 +207,8 @@ class ServerTest(unittest.TestCase):
                 metrics, cond = rec["metrics"], rec["conditions"]
                 build_summary.check_engine_settings(rec, str(capture))
                 self.assertEqual((rec["runtime"], rec["engineVersion"], rec["status"]), ("llama.cpp-drafter-" + half, "b13368", "ok"))
-                archive = runner.release()[1]
-                self.assertEqual(cond["engineLibraries"], {archive["name"]: archive["sha256"]})
+                server = Path(self.env["LLAMA_SERVER"])     # its own file, not the published archive
+                self.assertEqual(cond["engineLibraries"], {server.name: digest(server.read_bytes())})
                 import mac_week_import
                 session = {"mac": {"llama_server": "b13368"}, "engines": {"llama.cpp": ["b12986"]}}
                 self.assertTrue(mac_week_import.of_its_programs(rec, session))
@@ -226,6 +226,47 @@ class ServerTest(unittest.TestCase):
                 self.assertEqual([helper[k] for k in ("guessedTokens", "acceptedTokens", "acceptedPct", "tokensPerRound")],
                                  [55, 44, 80, 3.32 + index] if start else [0] * 4)
         self.assert_gone()
+
+    def test_inside_uses_the_one_staged_file_and_its_own_bits(self):
+        from model_list_selftest import gguf
+        repo, name = "other/weights", "tiny.gguf"
+        revision = "c" * 40
+        folder = self.home / "hub/models--other--weights/snapshots" / revision
+        folder.mkdir(parents=True)
+        gguf(folder / name, [("blk.0.attn.weight", [256, 256], 2), ("blk.1.attn.weight", [256, 256], 8)],
+             {"toy.block_count": 2, "toy.nextn_predict_layers": 1})
+        data = (folder / name).read_bytes()
+        entry = dict(where="inside", model="toy", revision=revision, bytes=len(data), sha256=digest(data), draftMax=6)
+        (self.home / "drafters.json").write_text(json.dumps({"llama.cpp": {repo: {name: entry}}}))
+        (self.home / "tracked-models.json").write_text(json.dumps({"models": [dict(id="toy", files=[], thinking=False)]}))
+        cells = self.home / "pair.cells"
+        cells.write_text("".join(f"mac llama.cpp {repo}/tiny {TASK} runs=2 drafter={half}\n" for half in ("off", "on")))
+        result = subprocess.run(["bash", str(ROOT / "scripts/bench_matrix_mac.sh"), "run", str(cells)],
+                                env=self.env, text=True, capture_output=True, timeout=90)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        calls = list(map(json.loads, (self.home / "calls").read_text().splitlines()))
+        for half, args in (("off", calls[0]), ("on", calls[4])):
+            self.assertEqual(args[:2], ["-m", str(folder / name)])
+            self.assertNotIn("-md", args)
+            self.assertNotIn("-ngld", args)
+            self.assertEqual(args[args.index("--spec-type") + 1:],
+                             ["draft-mtp", "--spec-draft-n-max", "6"] if half == "on" else ["none"])
+            capture, = self.out.glob(f"*_drafter-{half}*.jsonl")
+            for rec in map(json.loads, capture.read_text().splitlines()):
+                build_summary.check_engine_settings(rec, str(capture))
+                self.assertEqual(rec["model"]["quantization"], "body Q4_0")
+                self.assertEqual(rec["provenance"]["modelWeights"], [dict(name=name, bytes=len(data))])
+                cond = rec["conditions"]
+                self.assertIs(cond["thinking"], False)
+                self.assertEqual(cond["engineSettings"].get("--spec-draft-n-max"), "6" if half == "on" else None)
+                self.assertEqual(cond["drafter"], dict(where="inside", guessedTokens=55, acceptedTokens=44, acceptedPct=80,
+                                                      tokensPerRound=3.32 + cond["runIndex"]) if half == "on" else
+                                 dict(where="inside", guessedTokens=0, acceptedTokens=0, acceptedPct=0, tokensPerRound=0))
+
+    def test_inside_without_a_limit_uses_the_server_default(self):
+        plan = runner.settings("server", "mac", inside=True)
+        self.assertEqual(plan.args[plan.args.index("--spec-type"):], ["--spec-type", "draft-mtp"])
+        self.assertEqual(plan.record["--spec-type"], "draft-mtp")
 
     def test_other_helper_pages_set_the_kind_and_limit_only_when_on(self):
         for repo, expected, limit in (("LiquidAI/LFM2.5-2.6B-GGUF", "draft-dspark", 10),

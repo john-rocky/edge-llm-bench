@@ -3,6 +3,7 @@
 
     scripts/drafters.py add litert-lm litert-community/gemma-4-E2B-it-litert-lm gemma-4-E2B-it.litertlm
     scripts/drafters.py add llama.cpp unsloth/gemma-4-E2B-it-GGUF mtp-gemma-4-E2B-it.gguf
+    scripts/drafters.py add llama.cpp unsloth/Qwen3.5-2B-MTP-GGUF Qwen3.5-2B-Q4_0.gguf --model qwen3.5-2b --draft-max 6
     scripts/drafters.py add mlx-swift mlx-community/Qwen3.5-4B-4bit mlx-community/Qwen3.5-4B-MTP-4bit
     scripts/drafters.py check
 
@@ -41,7 +42,8 @@ PROGRAMS = {*HELPER_PROGRAMS, "core-ai", "executorch", "onnxruntime-genai"}
 WORDS = {"published", "other tool only", "none found", "did not run here"}
 NOT_LOOKED = "not looked at yet"
 WEEK_TABLE = "BENCH_WEEK_MAC_DRAFTER_TABLE"
-# The text MTP families used here, by mlx-vlm 0.8.6's speculative/drafters and models.
+# mlx-vlm 0.8.6 models with rollback_speculative_cache, and the text MTP families used here.
+VLM_ROLLBACK = {"gemma4", "lfm2", "llama", "qwen3", "qwen3_5"}
 VLM_MTP_TARGETS = {
     "qwen3_5_mtp": {"qwen3_5", "qwen3_5_text", "qwen3_5_moe", "qwen3_5_moe_text", "qwen3_next"},
     "gemma4_assistant": {"gemma4", "gemma4_text"},
@@ -74,11 +76,24 @@ def model_index():
     return names, files
 
 
+@lru_cache(None)
+def inside_models():
+    """The tracked model of each extra GGUF, by its exact repository and file; none in a checkout without the list."""
+    try:
+        return {(repo, file): entry["model"] for repo, entries in load_table().get("llama.cpp", {}).items()
+                for file, entry in entries.items() if entry.get("where") == "inside" and entry.get("model") in tracked_models()}
+    except FileNotFoundError:
+        return {}
+
+
 def tracked_id(artifact, file="", label=""):
     """Find the model of a recorded file or a repository in drafters.json."""
     import model_files
     names, files = model_index()
-    repo = "/".join(artifact.split("/")[:2]).lower()
+    repo = "/".join(artifact.split("/")[:2])
+    if mid := inside_models().get((repo, Path(file).name)):
+        return mid
+    repo = repo.lower()
     for found in (files.get((repo, Path(file).name.lower())), files.get(repo),
                   names.get(model_files.norm(label)), names.get(model_files.norm(logical_model(artifact)))):
         if found and len(found) == 1:
@@ -203,18 +218,23 @@ def gguf_bits(name):
     return int(found[1]) if found else None
 
 
+def check_gguf(entry, target, name):
+    if (type(entry.get("bytes")) is not int or entry["bytes"] <= 0 or not re.fullmatch("[0-9a-f]{40}", entry.get("revision", ""))
+            or not re.fullmatch("[0-9a-f]{64}", entry.get("sha256", ""))):
+        model = f" --model {entry['model']}" if entry.get("model") else ""
+        raise ValueError(f"{name}: Mac needs the helper's size, revision and sha256. Run python3 scripts/drafters.py add llama.cpp {target} {name}{model}")
+    if entry.get("specType", "draft-mtp") not in SPEC_TYPES or ("draftMax" in entry and
+            (type(entry["draftMax"]) is not int or entry["draftMax"] < 1)):
+        raise ValueError(f"{name}: invalid specType or draftMax in models/drafters.json")
+
+
 def gguf_helper(target, name, table=None, model_file=None):
     repo, file = gguf_address(target, name)
     entries = (load_table() if table is None else table).get("llama.cpp", {}).get(target, {})
     entry = entries.get(name, {})
     if entry.get("where") != "beside":
         raise ValueError(f"drafter-file={name}: not a helper model in models/drafters.json (python3 scripts/drafters.py add llama.cpp {target} {name})")
-    if (type(entry.get("bytes")) is not int or entry["bytes"] <= 0 or not re.fullmatch("[0-9a-f]{40}", entry.get("revision", ""))
-            or not re.fullmatch("[0-9a-f]{64}", entry.get("sha256", ""))):
-        raise ValueError(f"{name}: Mac needs the helper's size, revision and sha256. Run python3 scripts/drafters.py add llama.cpp {target} {name}")
-    if entry.get("specType", "draft-mtp") not in SPEC_TYPES or ("draftMax" in entry and
-            (type(entry["draftMax"]) is not int or entry["draftMax"] < 1)):
-        raise ValueError(f"{name}: invalid specType or draftMax in models/drafters.json")
+    check_gguf(entry, target, name)
     if repo == target and model_file and name.startswith("mtp-") and (bits := gguf_bits(model_file)):
         # The closest number of bits among the registered siblings, as in find_best_sibling.
         distance = {key: abs(width - bits) for key, value in entries.items()
@@ -224,18 +244,61 @@ def gguf_helper(target, name, table=None, model_file=None):
     return dict(entry, repo=repo, file=file, runtime="llama.cpp", shards=1, ref=f"{repo}/{file}", model_id=name)
 
 
-def mac_gguf(mid):
+def inside_gguf(mid, listed, models, table):
+    """Resolve only a Mac drafter pair. A helper-only file never enters the weekly list."""
+    if listed:
+        model, file = listed
+        repo, name = file["repo"], file["file"]
+    else:
+        if mid.count("/") != 2:
+            raise ValueError("Mac llama.cpp needs drafter-file=FILE.gguf or a model file with a helper inside")
+        repo, name = gguf_address("", mid.removesuffix(".gguf") + ".gguf")
+    entry = table.get("llama.cpp", {}).get(repo, {}).get(name, {})
+    add = f"python3 scripts/drafters.py add llama.cpp {repo} {name}"
+    if entry.get("where") != "inside":
+        raise ValueError(f"{name} holds no helper model by models/drafters.json ({add})")
+    if listed and "bytes" not in entry:
+        entry = dict(entry, bytes=file.get("bytes"))
+    check_gguf(entry, repo, name)
+    if entry.get("specType", "draft-mtp") != "draft-mtp":
+        raise ValueError(f"{name}: a helper inside the model file needs draft-mtp")
+    if not listed:
+        model = next((m for m in models if m["id"] == entry.get("model")), None)
+        if not model:
+            raise ValueError(f"{name} needs a model from tracked-models.json ({add} --model ID)")
+    return model, dict(entry, repo=repo, file=name, runtime="llama.cpp", shards=1)
+
+
+def mac_gguf(mid, *, inside=False, table=None):
     """Use the same file and thinking setting as the weekly Mac catalog, including its newer list."""
     import model_list
     models = tracked_models().values()
     if os.environ.get(WEEK_TABLE):
         models = json.loads(Path(os.environ[WEEK_TABLE]).with_name("tracked-models.json").read_text())["models"]
     compiled = model_list.compiled_ids()
-    for model in models:
-        for file in map(model_list.mac_content, model["files"]):
-            if file["runtime"] == "llama.cpp" and model_list.catalog_id(file, compiled) == mid:
-                return dict(file, thinking=model["thinking"], model_id=mid)
-    raise ValueError(f"no file for llama.cpp {mid} in tracked-models.json")
+    listed = next(((model, file) for model in models for file in map(model_list.mac_content, model["files"])
+                   if file["runtime"] == "llama.cpp" and model_list.catalog_id(file, compiled) == mid), None)
+    if inside:
+        listed = inside_gguf(mid, listed, models, load_table() if table is None else table)
+    if not listed:
+        raise ValueError(f"no file for llama.cpp {mid} in tracked-models.json")
+    model, file = listed
+    return dict(file, thinking=model["thinking"], model_id=mid)
+
+
+def mac_pair(mid, helper=None, table=None):
+    file = mac_gguf(mid, inside=not helper, table=table)
+    if not helper:
+        return (file,)
+    return file, gguf_helper(file["repo"], helper, table, file["file"])
+
+
+def vlm_dspark(draft):
+    """The three layouts read by mlx-vlm 0.8.6's DSparkConfig.from_dict."""
+    architectures = draft.get("architectures") or []
+    return (draft.get("speculators_model_type") == "dspark" or draft.get("model_type") == "dspark"
+            or "Qwen3DSparkModel" in architectures or "Lfm2DSparkDraftModel" in architectures
+            or (draft.get("dflash_config") or {}).get("projector_type") == "dspark")
 
 
 def mlx_entry(target, helper, revision, runtime="mlx-swift"):
@@ -250,22 +313,41 @@ def mlx_entry(target, helper, revision, runtime="mlx-swift"):
         raise ValueError("Gemma 4 helpers require MLXVLM and its Gemma 4 target. The Mac program links MLXLLM.")
     qwen = helper_kind in ("qwen3_5_mtp", "qwen3_8_mtp") and kind in (
         "qwen3_5", "qwen3_5_text", "qwen3_5_moe", "qwen3_8", "qwen3_8_text", "qwen3_8_moe")
-    dspark = (runtime == "mlx-swift" and kind in ("lfm2", "lfm2_moe") and helper_kind == "qwen3"
-              and "Lfm2DSparkDraftModel" in draft.get("architectures", []))
-    fits = kind in VLM_MTP_TARGETS.get(helper_kind, ()) if runtime == "mlx-vlm" else qwen or dspark
-    if not fits:
+    swift_dspark = (runtime == "mlx-swift" and kind in ("lfm2", "lfm2_moe") and helper_kind == "qwen3"
+                    and "Lfm2DSparkDraftModel" in draft.get("architectures", []))
+    dspark = runtime == "mlx-vlm" and vlm_dspark(draft)
+    fits = kind in VLM_MTP_TARGETS.get(helper_kind, ()) if runtime == "mlx-vlm" else qwen or swift_dspark
+    if dspark:
+        draft = {**(draft.get("transformer_layer_config") or {}), **draft}
+    elif not fits:
         raise ValueError(f"MLX helper model_type {helper_kind!r} is incompatible with {kind!r}")
     config = config.get("text_config", config)
     backbone = draft.get("backbone_hidden_size")
     draft = draft.get("text_config", draft)
     hidden = draft.get("hidden_size")
-    if dspark:
+    if swift_dspark:
         hidden = draft.get("target_hidden_size", hidden)
     if helper_kind in ("gemma4_assistant", "gemma4_unified_assistant"):
         hidden = backbone
     for key, value in (("hidden_size", hidden), ("vocab_size", draft.get("vocab_size"))):
         if type(value) is not int or value <= 0 or value != config.get(key):
+            if dspark:
+                field = "hidden size" if key == "hidden_size" else "vocabulary size"
+                raise ValueError(f"The DSpark helper's {field} is {value!r} but the model's is {config.get(key)!r}.")
             raise ValueError(f"MLX helper {key} {value!r} does not match the target's {config.get(key)!r}")
+    if dspark:
+        metadata = draft.get("dflash_config") or {}
+        depth = config.get("num_hidden_layers")
+        expected = metadata.get("num_target_layers", draft.get("num_target_layers"))
+        if expected is not None and expected != depth:
+            raise ValueError(f"DSpark needs {expected} target layers but this model has {depth}.")
+        layers = metadata.get("target_layer_ids", draft.get("target_layer_ids", draft.get("aux_hidden_state_layer_ids", [])))
+        if type(depth) is not int or depth < 1:
+            raise ValueError("The target model must give its number of layers.")
+        if not isinstance(layers, list) or any(type(i) is not int or i < 0 or i >= depth for i in layers):
+            raise ValueError("DSpark names a layer outside this model's range.")
+        if kind not in VLM_ROLLBACK:
+            raise ValueError(f"mlx-vlm 0.8.6 cannot take back guessed tokens for {kind!r}.")
     return {"where": "beside", "revision": commit, "bytes": sum(f["size"] for f in weights.values()),
             "shards": len(weights), "sha256": model_files.identity(helper, commit, weights, files)["sha256"]}
 
@@ -281,6 +363,7 @@ def main(argv=None):
     add.add_argument("--block-size", type=int, help="mlx-vlm: the --draft-block-size that the helper's own page asks for; without it the helper's config decides")
     add.add_argument("--spec-type", choices=SPEC_TYPES)
     add.add_argument("--draft-max", type=int)
+    add.add_argument("--model", help="tracked model id for an unlisted GGUF with a helper inside")
     check = commands.add_parser("check")
     check.add_argument("path", nargs="?", type=Path, default=WORDS_FILE)
     args = ap.parse_args(argv)
@@ -291,6 +374,8 @@ def main(argv=None):
             sys.exit(str(exc))
         print(f"OK {args.path}: {count} model and program pairs")
         return
+    if args.model is not None and (args.runtime != "llama.cpp" or args.model not in tracked_models()):
+        ap.error("--model needs a llama.cpp model id from tracked-models.json")
     if args.spec_type or args.draft_max is not None:
         if args.runtime != "llama.cpp":
             ap.error("--spec-type and --draft-max are for llama.cpp")
@@ -318,8 +403,14 @@ def main(argv=None):
         if not found:
             sys.exit(f"{repo} {file}: its header names no helper model")
         entry = {"where": found, "revision": commit, "sha256": info["sha256"]}
-        if found == "beside":
+        if args.runtime == "llama.cpp":
             entry["bytes"] = info["size"]
+            if found == "inside" and (repo != args.repo or args.spec_type not in (None, "draft-mtp")):
+                ap.error("a helper inside the file needs its own repository and draft-mtp")
+            if args.model:
+                if found != "inside":
+                    ap.error("--model is for a helper inside the model file")
+                entry["model"] = args.model
         if args.spec_type:
             entry["specType"] = args.spec_type
         if args.draft_max:

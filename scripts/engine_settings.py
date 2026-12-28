@@ -121,7 +121,7 @@ def reported(output, mark):
 
 
 def server(platform, model=None, host=None, port=None, threads=None, context=None, gpu=None, prefix=(), together=1,
-           helper=None, spec_type="draft-mtp", draft_max=None):
+           helper=None, spec_type="draft-mtp", draft_max=None, inside=False):
     """Keep the Windows PC, Linux comparison, weekly run and answer check in their own argument order."""
     s = Settings(args=list(prefix))
     if model is not None:
@@ -167,13 +167,13 @@ def server(platform, model=None, host=None, port=None, threads=None, context=Non
         s.flag("--ctx-checkpoints", "0")
     s.flag("--jinja")
     s.flag("--reasoning-format", "none")
-    s.flag("--spec-type", spec_type if helper else "none")
+    s.flag("--spec-type", spec_type if helper or inside else "none")
     if platform == "mac":
         if helper:
             s.args.extend(["-md", helper])
             s.flag("-ngld", "99")
-            if draft_max is not None:
-                s.flag("--spec-draft-n-max", str(draft_max))
+        if (helper or inside) and draft_max is not None:
+            s.flag("--spec-draft-n-max", str(draft_max))
         return s
     if platform == "linux" and context is not None:
         s.flag("--ctx-checkpoints", "0")

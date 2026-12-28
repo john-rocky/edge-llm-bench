@@ -30,6 +30,16 @@
   }
  },
  "llama.cpp": {
+  "IFM/K2-Horizon-7B-GGUF": {
+   "rolandwhere/K2-Horizon-7B-DSpark-GGUF/K2-Horizon-7B-DSpark-Q8_0.gguf": {
+    "bytes": 923224736,
+    "draftMax": 8,
+    "revision": "ae000bb1e82da3ceebb89ca5560bacc08f8477bc",
+    "sha256": "df4658778eab90a2a5e91274bc04927da88d24f1837d2d57a424ca92946ca2b7",
+    "specType": "draft-dspark",
+    "where": "beside"
+   }
+  },
   "LiquidAI/LFM2.5-2.6B-GGUF": {
    "LiquidAI/LFM2.5-2.6B-DSpark-GGUF/LFM2.5-2.6B-DSpark-Q4_K_M.gguf": {
     "bytes": 199680512,
@@ -55,6 +65,14 @@
     "bytes": 436417984,
     "revision": "8d43d974efc48399cb58957ad49c8b26bf5a109c",
     "sha256": "ed8be990c89a87df4bfa09201707802fb0a59308ce10cda664a820ee352e71df",
+    "where": "beside"
+   }
+  },
+  "ggml-org/Qwen3.8-27B-GGUF": {
+   "mtp-Qwen3.8-27B-Q4_0.gguf": {
+    "bytes": 1680271936,
+    "revision": "04022f64f79dd60cc01a1916a0021683f6bf5a06",
+    "sha256": "98a72f16e648f77e15b3dcfc7828702e2211f05b95777cb27dc85cb87e621db4",
     "where": "beside"
    }
   },
@@ -100,10 +118,55 @@
     "where": "beside"
    }
   },
+  "ornith-ai/Ornith-1.5-9B-GGUF": {
+   "Ornith-1.5-9B-Q4_K_M.gguf": {
+    "bytes": 5780090816,
+    "revision": "abdd624b12ebf020b767fff532ff44fe552b28c3",
+    "sha256": "70c112196e0b7023803c9762752e46d29e612a92c83f995bc3ba1ceb07e8fab6",
+    "where": "inside"
+   },
+   "Ornith-1.5-9B-Q8_0.gguf": {
+    "bytes": 9786060384,
+    "revision": "abdd624b12ebf020b767fff532ff44fe552b28c3",
+    "sha256": "22086870b009dbe9815ee752c48a82de930118a7c5ce5599590892ae03b8b010",
+    "where": "inside"
+   }
+  },
   "unsloth/Qwen3.5-2B-MTP-GGUF": {
    "Qwen3.5-2B-Q4_0.gguf": {
+    "bytes": 1256787360,
+    "draftMax": 6,
+    "model": "qwen3.5-2b",
     "revision": "e05864f8066d874d5f85aaff007ae57a2a7d1efe",
     "sha256": "5865aef7b9983e463901ad0683c7f11cde89c86420d239c7fb5f051ded7b070e",
+    "where": "inside"
+   }
+  },
+  "unsloth/Qwen3.5-4B-MTP-GGUF": {
+   "Qwen3.5-4B-Q4_0.gguf": {
+    "bytes": 2669209920,
+    "draftMax": 6,
+    "model": "qwen3.5-4b",
+    "revision": "86835bf9949e4d14d6860f7910b1340ad4f271a9",
+    "sha256": "14e6ef39302330c63c2c1a1ab548c7f6f1b7e36b3150ca8b42cab7193b0c3669",
+    "where": "inside"
+   }
+  },
+  "unsloth/Qwen3.5-9B-MTP-GGUF": {
+   "Qwen3.5-9B-Q4_0.gguf": {
+    "bytes": 5551599968,
+    "draftMax": 6,
+    "model": "qwen3.5-9b",
+    "revision": "9716a636ee4bddc3fed678220b7a33dd2a4160ae",
+    "sha256": "1b69b7e765387778195c044b5aa1db9c5232568f9dbdc4704b940f612b7d7498",
+    "where": "inside"
+   }
+  },
+  "unsloth/Qwen3.8-27B-GGUF": {
+   "Qwen3.8-27B-Q4_0.gguf": {
+    "bytes": 16056478688,
+    "revision": "4af51b3542f775b0a8e4b310bfb3f17e01c306c9",
+    "sha256": "ede16c7b36e578ca87a8c70e011e4b4633a32c831c0ce76d0f474582384e671d",
     "where": "inside"
    }
   },
@@ -236,6 +299,15 @@
     "bytes": 238934137,
     "revision": "745ac04da2f19acd24e1f23b88385e3aade93129",
     "sha256": "c7bd808a5a24fae2a888365dba12f70fa30263f727f319cc37528b7f078ff7a6",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "ornith-ai/Ornith-1.5-9B-MLX-4bit": {
+   "Bendyline/Ornith-1.5-9B-mtp-drafter-mlx-4bit": {
+    "bytes": 136884332,
+    "revision": "079839102462e41fcc8020ba2cf5a41af982823b",
+    "sha256": "1e0d874bc8ec55adbadf5c95be763216861d2022443034b19ae21c85cd70c12d",
     "shards": 1,
     "where": "beside"
    }
@@ -377,6 +449,15 @@
     "bytes": 159138208,
     "revision": "844e008e06ef5562bdb89428d851d0634d119dcd",
     "sha256": "4d76afce527058249031a03fb1f1122aa54b06b0c61cfd46f576e61edebfca1a",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "ornith-ai/Ornith-1.5-9B-MLX-4bit": {
+   "Bendyline/Ornith-1.5-9B-mtp-drafter-mlx-4bit": {
+    "bytes": 136884332,
+    "revision": "079839102462e41fcc8020ba2cf5a41af982823b",
+    "sha256": "1e0d874bc8ec55adbadf5c95be763216861d2022443034b19ae21c85cd70c12d",
     "shards": 1,
     "where": "beside"
    }

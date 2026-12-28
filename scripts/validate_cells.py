@@ -181,7 +181,17 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None, drafter_table=None):
     if "drafter" not in opts:
         if rt == "mlx-vlm":
             return "mlx-vlm needs drafter=on|off on both halves"
-        return "drafter-file= goes with drafter=on|off" if "drafter-file" in opts else ""
+        if "drafter-file" in opts:
+            return "drafter-file= goes with drafter=on|off"
+        if plat == "mac" and rt == "llama.cpp" and mid.count("/") == 2:
+            import drafters
+            repo, _, stem = mid.rpartition("/")
+            if (repo, stem.removesuffix(".gguf") + ".gguf") in drafters.inside_models():
+                try:
+                    drafters.mac_gguf(mid)
+                except ValueError:
+                    return f"{mid} is listed only for a drafter=off and drafter=on pair"
+        return ""
     if opts["drafter"] == "adaptive" and rt != "litert-lm":
         return f"drafter=adaptive is for LiteRT-LM only; {rt} cannot switch the helper model on and off as it runs"
     if (why := NO_DRAFTER.get((plat, rt)) or NO_DRAFTER.get(rt)) or (plat, rt) not in (("android", "litert-lm"), ("android", "llama.cpp"),
@@ -209,15 +219,14 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None, drafter_table=None):
         import drafters
         if opts.get("beside") or opts.get("backend") or opts.get("file"):
             return "Mac llama.cpp drafter= runs the pinned llama-server on the GPU with the listed file, without beside=, backend= or file="
-        if not own:
-            return "Mac llama.cpp needs drafter-file=FILE.gguf or OWNER/NAME/FILE.gguf on both halves"
         try:
             if mac_week is None:
-                file = drafters.mac_gguf(mid)
-                drafters.gguf_helper(file["repo"], own, drafter_table, file["file"])
-            else:
-                # read_list has checked the model against the same commit as the helper.
+                drafters.mac_pair(mid, own, drafter_table)
+            elif own:
                 drafters.gguf_helper("/".join(mid.split("/")[:2]), own, drafter_table)
+            elif "llama.cpp " + mid not in mac_week:
+                # read_list checks these files against the model list at the same commit.
+                return f"{mid} has no helper inside by this week's models/drafters.json"
         except ValueError as exc:
             return str(exc)
         return ""
