@@ -318,6 +318,133 @@ INSIDE = "unsloth/Qwen3.5-2B-MTP-GGUF/Qwen3.5-2B-Q4_0"
 ORNITH = "ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q8_0"
 
 
+class GeneratedRows(Fixture):
+    def rows(self, *args):
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            drafters.main(["rows", *args])
+        self.text = output.getvalue()
+        return [validate_cells.parse_line(line) for line in self.text.splitlines() if line.startswith("mac ")]
+
+    def test_qwen_list_passes_the_check(self):
+        path = Path(self.dir, "pair.cells")
+        self.assertEqual(self.rows("qwen3.5-4b", "--out", str(path)), [])
+        self.assertEqual(validate_cells.validate_file(path)[0], [])
+        self.rows("qwen3.5-4b")
+        self.assertEqual(path.read_text(), self.text)
+        self.assertIn("# litert-lm omitted: other tool only", self.text)
+
+    def test_each_program_runs_both_halves_of_each_question(self):
+        rows = self.rows("qwen3.5-4b")
+        self.assertCountEqual([(rt, task, opts["drafter"]) for _, rt, _, task, opts in rows],
+                              [(rt, task, half) for rt in ("mlx-swift", "mlx-vlm", "llama.cpp")
+                               for task in HELPER_QUESTIONS for half in ("off", "on")])
+
+    def test_lightest_registered_files_and_options(self):
+        mlx = "mlboydaisuke/Qwen3.5-4B-MLX-w4h8"
+        revision = next(f["revision"] for f in drafters.tracked_models()["qwen3.5-4b"]["files"] if f["repo"] == mlx)
+        for _, rt, target, task, opts in self.rows("qwen3.5-4b"):
+            self.assertEqual(opts["runs"], "4")
+            self.assertEqual(opts.get("context-tokens"), None if rt == "mlx-vlm" else "2048")
+            self.assertEqual(opts.get("context-was"), "672" if rt == "mlx-swift" and task == "short-chat" else None)
+            if rt == "llama.cpp":
+                self.assertEqual(target, "unsloth/Qwen3.5-4B-MTP-GGUF/Qwen3.5-4B-Q4_0")
+                self.assertEqual(drafters.mac_gguf(target, inside=True)["bytes"], 2669209920)
+                self.assertNotIn("drafter-file", opts)
+            else:
+                self.assertEqual((target, opts["drafter-file"]), (mlx, MLX_HELPER))
+                self.assertEqual(opts.get("revision"), revision if rt == "mlx-vlm" else None)
+
+    def test_programs_and_halves_take_turns(self):
+        first = self.rows("qwen3.5-4b")[::6]
+        self.assertEqual([task for _, _, _, task, _ in first], list(HELPER_QUESTIONS))
+        self.assertEqual([rt for _, rt, _, _, _ in first], ["mlx-swift", "mlx-vlm", "llama.cpp"] * 2)
+        self.assertEqual([opts["drafter"] for *_, opts in first], ["on", "off"] * 3)
+
+    def test_plain_granite_runs_each_program_once(self):
+        rows = self.rows("granite-4.2-3b", "--plain")
+        self.assertCountEqual([(rt, task) for _, rt, _, task, _ in rows],
+                              [(rt, task) for rt in ("litert-lm", "mlx-swift", "llama.cpp") for task in HELPER_QUESTIONS])
+        self.assertNotIn("drafter=", self.text)
+        self.assertNotIn("drafter-file=", self.text)
+        path = write(self.dir, self.text)
+        self.assertEqual(validate_cells.validate_file(path)[0], [])
+        self.assertTrue(validate_cells.validate_file(write(self.dir, *self.text.splitlines()[:-1]))[0])
+
+    def test_unknown_model_and_model_without_a_helper(self):
+        for mid, why in (("no-such-model", "Unknown model"), ("granite-4.2-3b", "no registered helper")):
+            done = subprocess.run([sys.executable, drafters.__file__, "rows", mid], capture_output=True, text=True)
+            self.assertEqual((done.returncode, done.stdout, len(done.stderr.splitlines())), (1, "", 1))
+            self.assertIn(why, done.stderr)
+            self.assertIn(mid, done.stderr)
+
+    def test_all_models_need_a_helper_even_with_plain(self):
+        self.rows("--plain")
+        self.assertIn("# qwen3.5-2b\n", self.text)
+        self.assertNotIn("# granite-4.2-3b\n", self.text)
+
+    def test_a_published_helper_that_is_not_registered_is_named_so(self):
+        self.rows("qwen3.5-2b")
+        self.assertRegex(self.text, r"# mlx-swift omitted: published \(\S+\), not registered in models/drafters.json\n")
+
+    def test_gguf_pair_uses_the_closest_helper_on_both_rows(self):
+        table = drafters.load_table()
+        repo, key = "ggml-org/gemma-4-E2B-it-GGUF", "mtp-gemma-4-E2B-it-Q4_0.gguf"
+        entries = table["llama.cpp"][repo]
+        table["llama.cpp"][repo] = {key.replace("Q4", "Q8"): entries[key], **entries}
+        with unittest.mock.patch.object(drafters, "load_table", return_value=table):
+            rows = self.rows("gemma-4-e2b-it")
+        self.assertEqual([opts["drafter-file"] for _, rt, _, _, opts in rows if rt == "llama.cpp"],
+                         [key] * (2 * len(HELPER_QUESTIONS)))
+
+    def test_a_tie_keeps_the_first_file(self):
+        files = [f for f in drafters.tracked_models()["qwen3.5-4b"]["files"]
+                 if f["repo"] in (MLX_TARGET, "mlx-community/Qwen3.5-4B-MLX-4bit")]
+        self.assertEqual(files[0]["bytes"], files[1]["bytes"])
+        for order in (files, files[::-1]):
+            self.assertIs(drafters.row_target("mlx-swift", order, drafters.load_table(), None, False)[0], order[0])
+
+    def test_two_mlx_helpers_need_a_choice(self):
+        table = drafters.load_table()
+        entries = table["mlx-swift"]["mlboydaisuke/Qwen3.5-4B-MLX-w4h8"]
+        entries["other/helper"] = entries[MLX_HELPER]
+        with unittest.mock.patch.object(drafters, "load_table", return_value=table):
+            with self.assertRaisesRegex(SystemExit, "--helper OWNER/NAME"):
+                self.rows("qwen3.5-4b")
+            rows = self.rows("qwen3.5-4b", "--helper", "other/helper")
+            self.assertEqual({opts["drafter-file"] for _, rt, _, _, opts in rows if rt == "mlx-swift"}, {"other/helper"})
+
+    def test_litert_mode_comes_from_the_file(self):
+        table = drafters.load_table()
+        table["litert-lm"][LITERT.split()[1]]["gemma-4-E2B-it.litertlm"]["mode"] = "adaptive"
+        with unittest.mock.patch.object(drafters, "load_table", return_value=table):
+            rows = self.rows("gemma-4-e2b-it")
+        self.assertCountEqual([opts["drafter"] for _, rt, _, _, opts in rows if rt == "litert-lm"],
+                              ["off", "adaptive"] * len(HELPER_QUESTIONS))
+
+    def test_add_litert_mode(self):
+        table = write(self.dir, "{}", name="drafters.json")
+        repo, name = LITERT.split()[1], "gemma-4-E2B-it.litertlm"
+        files = {name: dict(size=100, sha256="b" * 64)}
+        with unittest.mock.patch.object(drafters, "TABLE", table), \
+                unittest.mock.patch.object(drafters.model_bits, "hub_files", return_value=("a" * 40, files)), \
+                unittest.mock.patch.object(drafters, "where", return_value="inside"):
+            drafters.main(["add", "litert-lm", repo, name, "--mode", "adaptive"])
+        self.assertEqual(drafters.load_table(table)["litert-lm"][repo][name]["mode"], "adaptive")
+
+    def test_only_litert_has_a_mode(self):
+        with contextlib.redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit):
+            drafters.main(["add", "llama.cpp", "owner/model", HELPER, "--mode", "adaptive"])
+        self.assertIn("--mode is for LiteRT-LM only", error.getvalue())
+
+    def test_rejected_list_leaves_no_output(self):
+        path = Path(self.dir, "pair.cells")
+        for options in ([], ["--out", str(path)]):
+            with contextlib.redirect_stdout(io.StringIO()) as output, self.assertRaisesRegex(SystemExit, "duplicate cell"):
+                drafters.main(["rows", "qwen3.5-4b", "qwen3.5-4b", *options])
+            self.assertEqual(output.getvalue(), "")
+            self.assertFalse(path.exists())
+
+
 class ListCheck(Fixture):
     def errors(self, *rows):
         return validate_cells.validate_file(write(self.dir, *rows))[0]

@@ -112,6 +112,7 @@ TEXT_KINDS = {
     "short-chat-sums-gen256": "Ten word problems",
     JAPANESE_TASK: "An explanation in Japanese",
 }
+HELPER_PROGRAMS = {"litert-lm": "LiteRT-LM", "mlx-swift": "MLX", "mlx-vlm": "mlx-vlm", "llama.cpp": "llama.cpp"}
 HELPER_QUESTIONS = {
     "short-chat": "A short explanation in English",
     "long-context-1024-gen256": "Twenty-five examples of what on-device AI can do",

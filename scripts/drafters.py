@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Which model files hold a small helper model that guesses the next tokens for the large one (speculative decoding, MTP).
 
-    scripts/drafters.py add litert-lm litert-community/gemma-4-E2B-it-litert-lm gemma-4-E2B-it.litertlm
+    scripts/drafters.py rows [MODEL ...] [--plain] [--helper OWNER/NAME] [--out FILE]
+    scripts/drafters.py add litert-lm litert-community/gemma-4-E2B-it-litert-lm gemma-4-E2B-it.litertlm [--mode adaptive]
     scripts/drafters.py add llama.cpp unsloth/gemma-4-E2B-it-GGUF mtp-gemma-4-E2B-it.gguf
     scripts/drafters.py add llama.cpp unsloth/Qwen3.5-2B-MTP-GGUF Qwen3.5-2B-Q4_0.gguf --model qwen3.5-2b --draft-max 6
     scripts/drafters.py add mlx-swift mlx-community/Qwen3.5-4B-4bit mlx-community/Qwen3.5-4B-MTP-4bit
     scripts/drafters.py check
 
-reads the header of a file on the Hub (no download) and writes its line into models/drafters.json; a file without a helper is refused.
+The rows command writes a Mac list for the named models or for all models with a helper.
+The add command reads the header of a file on the Hub and writes its line into models/drafters.json. A file without a helper is refused.
 The list check (scripts/validate_cells.py) asks this table for every row with drafter=.
 The check command reads models/helper-words.tsv, the dated words that the two pages show.
 
@@ -27,9 +29,10 @@ import os
 from pathlib import Path
 import re
 import sys
+import tempfile
 from urllib.parse import urlsplit
 
-from bench_common import logical_model
+from bench_common import HELPER_PROGRAMS, HELPER_QUESTIONS, atomic_write, logical_model
 import model_bits
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -37,7 +40,6 @@ TABLE = os.path.join(ROOT, "models", "drafters.json")
 WORDS_FILE = Path(ROOT, "models", "helper-words.tsv")
 OMITTED_FILE = Path(ROOT, "models", "helper-tools-left-out.tsv")
 WORD_COLUMNS = ("model", "program", "word", "day", "source", "note")
-HELPER_PROGRAMS = {"litert-lm": "LiteRT-LM", "mlx-swift": "MLX", "mlx-vlm": "mlx-vlm", "llama.cpp": "llama.cpp"}
 PROGRAMS = {*HELPER_PROGRAMS, "core-ai", "executorch", "onnxruntime-genai"}
 WORDS = {"published", "other tool only", "none found", "did not run here"}
 NOT_LOOKED = "not looked at yet"
@@ -76,12 +78,18 @@ def model_index():
     return names, files
 
 
+def extra_ggufs(table):
+    for repo, entries in table.get("llama.cpp", {}).items():
+        for file, entry in entries.items():
+            if entry.get("where") == "inside" and entry.get("model") in tracked_models():
+                yield dict(entry, repo=repo, file=file, runtime="llama.cpp")
+
+
 @lru_cache(None)
 def inside_models():
     """The tracked model of each extra GGUF, by its exact repository and file; none in a checkout without the list."""
     try:
-        return {(repo, file): entry["model"] for repo, entries in load_table().get("llama.cpp", {}).items()
-                for file, entry in entries.items() if entry.get("where") == "inside" and entry.get("model") in tracked_models()}
+        return {(f["repo"], f["file"]): f["model"] for f in extra_ggufs(load_table())}
     except FileNotFoundError:
         return {}
 
@@ -352,14 +360,126 @@ def mlx_entry(target, helper, revision, runtime="mlx-swift"):
             "shards": len(weights), "sha256": model_files.identity(helper, commit, weights, files)["sha256"]}
 
 
+def row_target(program, files, table, helper, plain):
+    """The lightest file with a helper, its separate helper if any, and the mode to pair with off."""
+    candidates = sorted(files, key=lambda f: f["bytes"])
+    for file in candidates:
+        repo, name = file["repo"], file["file"]
+        entries = table.get(program, {}).get(repo, {})
+        entry = entries.get(name, {})
+        if entry.get("where") == "inside":
+            adaptive = program == "litert-lm" and entry.get("mode") == "adaptive"
+            return file, None, "adaptive" if adaptive else "on"
+        beside = [key for key, value in entries.items() if value["where"] == "beside"]
+        if program == "llama.cpp":
+            for key in beside:
+                try:
+                    gguf_helper(repo, key, table, name)
+                except ValueError:
+                    if key == beside[-1]:
+                        raise
+                else:
+                    return file, key, "on"
+        elif beside and program in ("mlx-swift", "mlx-vlm"):
+            if len(beside) == 1:
+                return file, beside[0], "on"
+            if helper not in beside:
+                raise ValueError(f"{program} has several helpers for {repo} ({', '.join(beside)}). Choose one with --helper OWNER/NAME.")
+            return file, helper, "on"
+    if plain and candidates:
+        return candidates[0], None, None
+
+
+def question_rows(targets, question, turn):
+    order = list(targets)
+    first = turn % len(order)
+    for program in order[first:] + order[:first]:
+        target, revision, helper, mode = targets[program]
+        row = f"mac {program} {target} {question} runs=4"
+        if program == "mlx-vlm":
+            row += f" revision={revision}"
+        else:
+            row += " context-tokens=2048"
+            if question == "short-chat" and program != "llama.cpp":
+                row += " context-was=672"
+        if helper:
+            row += f" drafter-file={helper}"
+        if mode:
+            for half in (("off", mode) if turn % 2 else (mode, "off")):
+                yield f"{row} drafter={half}"
+        else:
+            yield row
+
+
+def mac_rows(args, table):
+    import model_list
+    compiled = model_list.compiled_ids()
+    models = tracked_models()
+    extra = defaultdict(list)
+    for file in extra_ggufs(table):
+        extra[file["model"]].append(file)
+    yield "# Mac runs with and without a helper model that guesses the next tokens for the large model to check."
+    yield "# Across six questions the programs take turns going first, and each pair swaps the order of its two runs."
+    turn = 0
+    for mid in args.models or models:
+        if mid not in models:
+            raise ValueError(f"Unknown model {mid!r}.")
+        files = defaultdict(list)
+        for file in map(model_list.mac_content, models[mid]["files"]):
+            files[file["runtime"]].append(file)
+        files["llama.cpp"].extend(extra[mid])
+        targets = {}
+        for program in HELPER_PROGRAMS:
+            runtime = "mlx-swift" if program == "mlx-vlm" else program
+            choice = row_target(program, files[runtime], table, args.helper, args.plain and program != "mlx-vlm")
+            if choice:
+                file, helper, mode = choice
+                targets[program] = model_list.catalog_id(file, compiled), file.get("revision"), helper, mode
+        if not args.models and not any(mode for _, _, _, mode in targets.values()):
+            continue
+        if not targets:
+            raise ValueError(f"{mid} has no registered helper for a Mac program.")
+        yield ""
+        yield f"# {mid}"
+        for program in HELPER_PROGRAMS:
+            if program not in targets:
+                word = helper_word(mid, program)
+                yield f"# {program} omitted: {word}" + (", not registered in models/drafters.json" if word.startswith("published") else "")
+        for question in HELPER_QUESTIONS:
+            yield from question_rows(targets, question, turn)
+            turn += 1
+
+
+def write_rows(args):
+    import validate_cells
+    table = load_table()
+    output = atomic_write(args.out, encoding="utf-8") if args.out else tempfile.NamedTemporaryFile(mode="w+", encoding="utf-8")
+    with output as fh:
+        for line in mac_rows(args, table):
+            print(line, file=fh)
+        fh.flush()
+        errors, _ = validate_cells.validate_file(fh.name, drafter_table=table)
+        if errors:
+            raise ValueError("\n".join(errors))
+        if not args.out:
+            fh.seek(0)
+            sys.stdout.write(fh.read())
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = ap.add_subparsers(dest="command", required=True)
+    rows = commands.add_parser("rows", help="write a Mac list with and without a helper model")
+    rows.add_argument("models", metavar="MODEL", nargs="*", help="tracked model id (default: all models with a helper)")
+    rows.add_argument("--plain", action="store_true", help="also run LiteRT-LM, MLX and llama.cpp where they have no registered helper")
+    rows.add_argument("--helper", metavar="OWNER/NAME", help="choose between several MLX helpers for one file")
+    rows.add_argument("--out", metavar="FILE", help="write the list here instead of printing it")
     add = commands.add_parser("add")
     add.add_argument("runtime", choices=HELPER_PROGRAMS)
     add.add_argument("repo")
     add.add_argument("file")
     add.add_argument("--revision", default="main")
+    add.add_argument("--mode", choices=("on", "adaptive"), help="the mode the LiteRT-LM file's page recommends")
     add.add_argument("--block-size", type=int, help="mlx-vlm: the --draft-block-size that the helper's own page asks for; without it the helper's config decides")
     add.add_argument("--spec-type", choices=SPEC_TYPES)
     add.add_argument("--draft-max", type=int)
@@ -367,13 +487,17 @@ def main(argv=None):
     check = commands.add_parser("check")
     check.add_argument("path", nargs="?", type=Path, default=WORDS_FILE)
     args = ap.parse_args(argv)
-    if args.command == "check":
+    if args.command in ("rows", "check"):
         try:
+            if args.command == "rows":
+                return write_rows(args)
             count = check_words(args.path)
         except (OSError, ValueError) as exc:
             sys.exit(str(exc))
         print(f"OK {args.path}: {count} model and program pairs")
         return
+    if args.mode and args.runtime != "litert-lm":
+        ap.error("--mode is for LiteRT-LM only")
     if args.model is not None and (args.runtime != "llama.cpp" or args.model not in tracked_models()):
         ap.error("--model needs a llama.cpp model id from tracked-models.json")
     if args.spec_type or args.draft_max is not None:
@@ -403,6 +527,8 @@ def main(argv=None):
         if not found:
             sys.exit(f"{repo} {file}: its header names no helper model")
         entry = {"where": found, "revision": commit, "sha256": info["sha256"]}
+        if args.mode:
+            entry["mode"] = args.mode
         if args.runtime == "llama.cpp":
             entry["bytes"] = info["size"]
             if found == "inside" and (repo != args.repo or args.spec_type not in (None, "draft-mtp")):

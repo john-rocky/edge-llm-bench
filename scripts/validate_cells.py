@@ -26,7 +26,7 @@ from functools import partial
 from itertools import groupby
 from pathlib import Path
 
-from bench_common import DRAFTER_MODES, METAL_FLAG, TEXT_KINDS, drafter_text_task
+from bench_common import DRAFTER_MODES, HELPER_PROGRAMS, HELPER_QUESTIONS, METAL_FLAG, TEXT_KINDS, drafter_text_task
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -194,8 +194,8 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None, drafter_table=None):
         return ""
     if opts["drafter"] == "adaptive" and rt != "litert-lm":
         return f"drafter=adaptive is for LiteRT-LM only; {rt} cannot switch the helper model on and off as it runs"
-    if (why := NO_DRAFTER.get((plat, rt)) or NO_DRAFTER.get(rt)) or (plat, rt) not in (("android", "litert-lm"), ("android", "llama.cpp"),
-                                                                                       ("mac", "llama.cpp"), ("mac", "litert-lm"), ("mac", "mlx-swift"), ("mac", "mlx-vlm")):
+    supported = (plat == "mac" and rt in HELPER_PROGRAMS) or (plat == "android" and rt in ("litert-lm", "llama.cpp"))
+    if (why := NO_DRAFTER.get((plat, rt)) or NO_DRAFTER.get(rt)) or not supported:
         return f"drafter= on {plat} {rt}: {why or 'no runner here passes it on'}"
     if not drafter_text_task(task):
         return "drafter= needs a real text: the forced token counts say nothing of a guess, and LiteRT-LM refuses them with it"
@@ -798,6 +798,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
     captures = {}
     halves = {}  # {(a row without its drafter=, its other options): {mode: where}}
     plain_kinds = []
+    plain_mac = {}
     apple_rows = {"mac": [], "ios": []}  # line number and row in launch order
     with open(path) as fh:
         for lineno, raw in enumerate(fh, 1):
@@ -1271,8 +1272,12 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                     ignored = ("drafter",) if plat == "mac" and rt != "litert-lm" else ("drafter", "drafter-file")
                     rest = tuple(sorted((k, v) for k, v in opts.items() if k not in ignored))
                     halves.setdefault((plat, rt, mid, task, rest), {})[opts["drafter"]] = where
-                elif task in TEXT_KINDS:
-                    plain_kinds.append((task, where))
+                elif task in HELPER_QUESTIONS:
+                    key = (rt, mid) if plat == "mac" and rt in HELPER_PROGRAMS and opts.get("anchor") != "1" else None
+                    if key:
+                        plain_mac.setdefault(key, set()).add(task)
+                    if task in TEXT_KINDS:
+                        plain_kinds.append((task, where, key))
             if task in TEXT_KINDS and opts.get("max-tokens", "256") != "256":
                 errors.append(f"{where}: {task} has a fixed reply budget of 256 tokens")
             if opts.get("max-tokens") and plat == "mac":
@@ -1340,8 +1345,9 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
             errors.append(f"{found['adaptive']}: all three drafter= modes are listed; pair off with either on or adaptive")
         else:
             errors.append(f"{found['adaptive']}: a pair needs drafter=off with either on or adaptive")
+    # A Mac program without a helper can run the full set on its own (drafters.py rows --plain).
     errors.extend(f"{where}: {task} needs drafter= or a pair for the same task in this file"
-                  for task, where in plain_kinds if task not in paired_kinds)
+                  for task, where, key in plain_kinds if task not in paired_kinds and plain_mac.get(key) != HELPER_QUESTIONS.keys())
     errors.extend(rest_errors(rests))
     for plat, listed in apple_rows.items():
         rows = [row for _, row in listed]
