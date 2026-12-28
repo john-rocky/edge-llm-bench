@@ -39,7 +39,7 @@ import threading
 import time
 import uuid
 
-from mac_host_busy import before_launch, between, busy_others, gpu_before_launch, gpu_between, gpu_moment, moment
+from mac_host_busy import before_launch, between, busy_others, gpu_before_launch, gpu_between, gpu_moment, judge, moment
 import program_names
 
 REPO = Path(__file__).resolve().parents[1]
@@ -398,9 +398,11 @@ def main():
     logs_dir.mkdir(parents=True, exist_ok=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     ok = True
-    for runs in launches:
-        if runs[0] > 1:
-            time.sleep(args.pause)
+    retry, rest = False, float(os.getenv("BENCH_BUSY_COOL", args.pause))
+    while launches:
+        runs, passed = launches[0], True
+        if retry or runs[0] > 1:
+            time.sleep(rest if retry else args.pause)
         plan = settings("executorch", binary, inputs, budget, runs[0] > 1, len(runs), threads)
         cmd = plan.args
         stem = f"{args.output.stem}_{uuid.uuid4().hex[:12]}_run{runs[0]}" + (f"-{runs[-1]}" if len(runs) > 1 else "")
@@ -427,13 +429,19 @@ def main():
             if unchecked:
                 print(f"WARNING {unchecked}", file=sys.stderr)
             with args.output.open("a", encoding="utf-8") as fh:
+                if index == runs[0]:
+                    offset = fh.tell()
                 fh.write(json.dumps(rec, ensure_ascii=False, allow_nan=False) + "\n")
             m = rec["metrics"]
             print(f"{rec['status'].upper()} run {index}/{args.runs} {rec['conditions']['regime']}: exit={exit_code} "
                   f"prompt={m.get('promptTokenCount')} gen={m.get('generatedTokenCount')} "
                   f"decode={m.get('decodeTokensPerSecond')} rss_mib={m.get('memoryPeakResidentMB')} "
                   f"text={rec['conditions']['textCheck']['status']}", flush=True)
-            ok = ok and rec["status"] == "ok"
+            passed = passed and rec["status"] == "ok"
+        retry = "BENCH_BUSY_FROM" in os.environ and judge(args.output, offset, args.campaign_dir, not retry, rest + wall)
+        if not retry:
+            launches.pop(0)
+            ok = ok and passed
     return 0 if ok else 1
 
 

@@ -1295,7 +1295,7 @@ def commit_message(f, lines_a, lines_b, waived):
     msg = f"results {subject}, {arms}: {sitting}; {text}{caps}; FAILURES: {fail_text}"
     if f.get("fell"):
         msg += f"; reply fell in {f['fell']} of {f['runs']} runs (`reply_fell.json`; they count, marked, and give no order)"
-    retries = [ln for ln in f["flagged"] if not re.search(r"\b(LEVEL|DEGENERATE|GATE_ERROR)\b", ln.partition(" retry=")[2] or ln)]       # first= was taken out
+    retries = [ln for ln in f["flagged"] if not ln.startswith("BUSY ") and not re.search(r"\b(LEVEL|DEGENERATE|GATE_ERROR)\b", ln.partition(" retry=")[2] or ln)]       # first= was taken out
     if retries:
         msg += f"; spread-check retries kept: {len(retries)} (`FLAGGED.txt`)"
     no_tool = [ln for ln in f.get("deferred") or [] if " verdict=NO_TOOL " in ln]

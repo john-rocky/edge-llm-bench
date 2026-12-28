@@ -170,6 +170,7 @@ apple-driver-selftest	1	python scripts/test_litertlm_cpu_mac.py	LiteRT-LM on the
 apple-driver-selftest	7	python scripts/test_litertlm_npu_mac.py	LiteRT-LM on the Mac's NPU (stand-in program)
 apple-driver-selftest	3	python scripts/test_mlxlm_mac.py	two versions of mlx-lm in one session (stand-in packages)
 apple-driver-selftest	4	python scripts/test_uzu_mac.py	uzu's records (stand-in package)
+apple-driver-selftest	95	python scripts/test_busy_launch.py	The Mac repeats a busy launch and marks its row if it stays busy (stand-in engines, local post)
 apple-driver-selftest	1	python scripts/test_mac_host_busy.py	a busy Mac is seen before a run starts
 apple-driver-selftest	7	python scripts/weekly_mac/selftest.py	the Mac's weekly parts (local git origin, stand-in host tools)
 apple-driver-selftest	195	python scripts/cloud_week/test_this_mac.py	the weekly run on a Mac (stand-in program, files, Mac and schedulers; no Mac program, no model, no network)

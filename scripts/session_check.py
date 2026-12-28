@@ -996,6 +996,7 @@ class Check:
         pairs = [x for x in recs if is_pair_capture(*x)]
         recs = [x for x in recs if not is_pair_capture(*x)]
         self.check_files(files)
+        self.check_busy(files)
         self.check_stopped()
         for p, r in self.records:
             if r is None:
@@ -1026,6 +1027,26 @@ class Check:
         return self
 
     # ------------------------------------------------------------ rules: every kind
+    def check_busy(self, files):
+        """A launch on a Mac beside which other programs used many cores keeps its number, and is named (fairness-rules 16.2). Read from the
+        records, so also in a folder whose runner did not look."""
+        from mac_host_busy import disturbed
+        names = {rel for rel, _, _ in files}
+        log = read_text(os.path.join(self.path, "session_provenance.txt")) or ""
+        if count := sum(name + ".busy" in names for name in re.findall(r"^BUSY_RETRY (\S+)", log, re.M)):
+            self.note(f"{count} launch{'es' if count != 1 else ''} set aside in .jsonl.busy for other work on the Mac")
+        launches, previous = collections.defaultdict(list), None
+        for path, r, _ in [*self.measurements(self.name), *campaign_records(os.path.join(self.path, "beside"))]:
+            if platform_of(r) == "mac":
+                row = re.sub(r"\.(old|new)\d+\.jsonl$", ".jsonl", os.path.basename(path).removesuffix(".attempt1"))
+                if path != previous or (r.get("metrics") or {}).get("coldRun"):
+                    launches[row].append([])
+                launches[row][-1].append(r)
+                previous = path
+        for row, starts in launches.items():
+            if n := sum(map(disturbed, starts)):
+                self.mark("busy-launch", f"{row}: other programs used six cores or more during {n} launch{'es' if n != 1 else ''}")
+
     def check_files(self, files):
         user = self.ctx["user"]
         user_res = [re.compile(re.escape(form)) for form in
@@ -1246,7 +1267,7 @@ class Check:
                 self.note(f"FAILURES: {short(line, 160)}")
                 continue
             self.add("failures", f"{line} (cell records in the dir: {self.cell_records(line, recs)})")
-        for line in self.lines("FLAGGED.txt"):
+        for line in (s for s in self.lines("FLAGGED.txt") if not s.startswith("BUSY ")):
             # first= is the capture that was taken out; what stands is the one after retry=
             verdicts = set(re.findall(r"\b(SHORT|DEAD|DEGENERATE|HOT|SPREAD|COLLAPSE|LEVEL|GATE_ERROR)\b", line.partition(" retry=")[2] or line))
             if not line.startswith("GATE_FAIL") or not verdicts:

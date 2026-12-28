@@ -13,6 +13,7 @@ import argparse
 from collections import Counter
 import functools
 import json
+import math
 import os
 import re
 from pathlib import Path
@@ -78,6 +79,80 @@ def before_launch(seconds=LOOK):
     time.sleep(seconds)
     load = between(first, moment())
     return {"beforeLaunch": load} if load else {}
+
+
+OTHERS = 6      # cores that other programs use beside a pass, from which on it counts as disturbed
+EXTRA = 300     # seconds that this may add to one run: the waits, also those in vain, the rests and the launches made again
+
+
+def disturbed(records):
+    """Whether other programs used OTHERS cores or more during at least half of the passes of one launch. A pass whose clock reads nothing,
+    or less than the engine used, has no vote."""
+    votes = []
+    for r in records:
+        try:
+            load = r["conditions"]["hostLoad"]
+            w = load.get("pass", load.get("launch"))
+            busy, engine, other = w["busyCores"], w["engineCores"], w["othersCores"]
+        except (AttributeError, KeyError, TypeError):
+            continue
+        if all(type(x) in (float, int) and math.isfinite(x) for x in (busy, engine, other)) and busy > 0 and busy >= engine:
+            votes.append(other >= OTHERS)
+    return bool(votes) and sum(votes) * 2 >= len(votes)
+
+
+def wait_quiet(most):
+    """The seconds until the whole Mac used less than four cores in three looks one after the other. None: it did not within `most` seconds."""
+    begin = last = moment()
+    quiet = 0
+    while quiet < 3:
+        if last[0] - begin[0] + LOOK > most:
+            return None
+        time.sleep(LOOK)
+        load = between(last, now := moment())
+        quiet = quiet + 1 if load and load["busyCores"] < 4 else 0
+        last = now
+    return last[0] - begin[0]
+
+
+def judge(output, offset, out, repeat=True, takes=0):
+    """One launch = what stands behind `offset` in the row's file, `takes` = the seconds that another one takes with its rest. True: other programs
+    disturbed it, the Mac is quiet now, its records lie in <row>.jsonl.busy, which nothing counts, and the caller makes it again. In every other
+    case it stays where it is, also when this look itself fails."""
+    try:
+        raw = output.read_bytes()[offset:] if output.is_file() else b""
+        records = [json.loads(line) for line in raw.splitlines() if line.strip() and not line.startswith(b"YARDSTICK_")]
+        if not disturbed(records):
+            return False
+        name, log = output.relative_to(out), out / "session_provenance.txt"
+        waited = None
+        if repeat and os.getenv("BUSY_RETRY") != "0":
+            this_run = log.read_bytes()[int(os.environ["BENCH_BUSY_FROM"]):]
+            spent = sum(map(int, re.findall(rb"^BUSY_(?:RETRY|WAIT) .* (\d+) s$", this_run, re.M)))
+            aside = output.with_suffix(".jsonl.busy")
+            if output.is_symlink() or aside.is_symlink():
+                raise ValueError(f"symbolic link for {name}")
+            most = min(180, EXTRA - spent - takes)
+            waited = wait_quiet(most)
+            if waited is None and most > 0:
+                with log.open("a") as stream:
+                    print(f"BUSY_WAIT {name} {math.ceil(most)} s", file=stream)
+        repeat = waited is not None
+        if repeat:
+            with aside.open("ab") as stream:
+                stream.write(raw)
+            line = f"BUSY_RETRY {name} {math.ceil(waited + takes)} s"
+        else:
+            log = out / "FLAGGED.txt"
+            line = f"BUSY {name} {records[0].get('timestamp', '?')} other programs used six cores or more"
+        with log.open("a") as stream:
+            print(line, file=stream)
+        print(line, flush=True)
+        if repeat:
+            os.truncate(output, offset)  # Cut last so a failed check leaves the launch in place.
+        return repeat
+    except Exception as exc:
+        print(f"busy check for {output.name}: {exc}", file=sys.stderr)
 
 
 def busy_others(exclude_pids=(), log=None):
@@ -232,6 +307,9 @@ def change_records(output, part, words, offset=0, beneath=None):
 
 
 def main():
+    if sys.argv[1:2] == ["judge"]:
+        file, offset, out, repeat, takes = sys.argv[2:]     # exit 75: make the launch again
+        return 75 if judge(Path(file), int(offset), Path(out), int(repeat), float(takes)) else 0
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     snapshot = commands.add_parser("snapshot")

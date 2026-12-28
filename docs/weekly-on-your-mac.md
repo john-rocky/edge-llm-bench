@@ -193,6 +193,10 @@ counts these rows. The page and the weekly text say it too, from half a core on 
 **there a number from such a week is not called slower or faster than one from a quiet week.** The names of your own programs stand
 only in the folder `log` of the results. With `"strict": 1` the run keeps waiting until `end_by`, and says so then. It always waits for a program that uses the GPU.
 
+Within a row or pair the Mac runner repeats a launch once if other programs used six or more cores during at least half the passes with readings.
+It waits up to three minutes for quiet, then saves the launch in `.jsonl.busy` and gives the row its usual rest. A launch keeps its number and gets a mark
+when the Mac does not get quiet, when the repeat is busy too, or when the waits and repeats of the run have taken five minutes.
+
 **After the launch or weekly pair** it reads the totals macOS keeps for every program. It also checks the GPU every 10
 seconds, because macOS forgets a program that has ended. Whether a run counts is decided by what other programs used,
 never by the speed it gave. A launch is set aside when

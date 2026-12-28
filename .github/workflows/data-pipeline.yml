@@ -780,6 +780,9 @@ jobs:
       - name: uzu's records (stand-in package)
         if: ${{ !cancelled() }}
         run: python scripts/test_uzu_mac.py
+      - name: The Mac repeats a busy launch and marks its row if it stays busy (stand-in engines, local post)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_busy_launch.py
       - name: a busy Mac is seen before a run starts
         if: ${{ !cancelled() }}
         run: python scripts/test_mac_host_busy.py

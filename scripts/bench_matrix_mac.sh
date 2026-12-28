@@ -683,7 +683,7 @@ run_et_cell(){
   # are run_cell locals): one runner process per run, records appended to the cell's JSONL.
   # Exit 75 = the cell's inputs or runner are not staged (nothing ran).
   comparison_write_target "$OUT/${slug}.jsonl" || exit 2
-  marked et_env "$ET_PYTHON" "$REPO/scripts/executorch_mac.py" "${et_args[@]}" --pause "${ET_PAUSE:-30}" \
+  BENCH_BUSY_COOL="$cool" marked_once et_env "$ET_PYTHON" "$REPO/scripts/executorch_mac.py" "${et_args[@]}" --pause "${ET_PAUSE:-30}" \
     --timeout "${CELL_TIMEOUT:-1800}" --output "$OUT/${slug}.jsonl" --campaign-dir "$OUT"
 }
 
@@ -758,7 +758,19 @@ leg_close(){ # <handle>
   [ -n "${1:-}" ] || return 0
   python3 "$LEG_MARK" cell-close "$1" >/dev/null 2>&1; echo "leg mark close: $1 rc=$? $(date +%T)"
 }
-marked(){ # <command...>: one capture that run_capture does not start, under a mark of its own -> the command's exit code
+busy_checked(){ # <command...>: one launch. One that other programs disturbed is set aside and made once more (mac_host_busy.py judge) -> its exit code
+  local file="$OUT/$slug.jsonl" offset=0 repeat rc began
+  if [ -f "$file" ]; then offset=$(wc -c < "$file") || { "$@"; return; }; fi
+  for repeat in 1 0; do
+    began=$SECONDS; "$@"; rc=$?
+    python3 "$REPO/scripts/mac_host_busy.py" judge "$file" "$offset" "$OUT" "$repeat" "$((SECONDS - began + ${cool%.*}))"
+    [ "$?" = 75 ] || return "$rc"
+    log "cooldown ${cool}s"; sleep "$cool"; took=$SECONDS
+  done
+}
+marked(){ busy_checked marked_once "$@"; }
+
+marked_once(){ # <command...>: one capture that run_capture does not start, under a mark of its own -> the command's exit code
   local leg="" rc=0
   leg="$(leg_open)"
   "$@" || rc=$?
@@ -881,7 +893,9 @@ run_mlxlm_cell(){
     --output "$OUT/${slug}.jsonl" --campaign-dir "$OUT"
 }
 
-run_capture(){
+run_capture(){ busy_checked capture_once; }
+
+capture_once(){
   # A Core AI stock native-benchmark cell prints YARDSTICK_NATIVE_OK console lines, not records:
   # each launch that printed one gets its UTC start in app-path-native/<slug>.launch_times, which
   # native_import passes to scripts/import_native_benchmark.py (--launch-times counts launches).
@@ -1442,7 +1456,7 @@ captured(){
   local count=$round
   [ -z "${start:-}" ] || count=1
   # Resume-safe: a JSONL that already holds >= runs records (x rounds so far) is a finished cell for this round.
-  [ "${FORCE:-0}" != "1" ] && [ -f "$OUT/${slug}.jsonl" ] \
+  [ "${FORCE:-0}" != "1" ] && [ -s "$OUT/${slug}.jsonl" ] \
     && [ "$(grep -c '"task"' "$OUT/${slug}.jsonl" 2>/dev/null || echo 0)" -ge $((runs * count)) ]
 }
 
@@ -1544,6 +1558,7 @@ cmd_run(){
   shown="$(python3 "$REPO/scripts/list_copy.py" lay "$cells_file" "$OUT")" || shown="${cells_file##*/}"
   { sw_vers; date "+session start %F %T"; echo "cells: $shown"; } >> "$OUT/session_provenance.txt"
 
+  export BENCH_BUSY_FROM="$(wc -c < "$OUT/session_provenance.txt")"
   while IFS= read -r line; do cell_lines+=("$line"); done \
     < <(mac_cells "$cells_file" 2> >(tee -a "$OUT/SKIPPED.txt" >&2))
 
