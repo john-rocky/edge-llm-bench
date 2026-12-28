@@ -359,6 +359,21 @@ class Runner(unittest.TestCase):
                     for metric in ("decode_tps", "prefill_tps"):
                         self.assertEqual(board.order("mac", task, *pair, metric), (ahead, board.SAME_BITS), board.not_ranked("mac", task, *pair, metric))
 
+    def test_the_output_beside_a_private_home(self):
+        account = Path(self.tmp.name).resolve()
+        home = account / "bench" / "home"
+        output = str(home.parent / "out")
+        pwd = unittest.mock.Mock()
+        pwd.getpwuid.return_value.pw_dir = str(account)
+        with unittest.mock.patch.dict(os.environ, HOME=str(home)), unittest.mock.patch.dict(sys.modules, pwd=pwd):
+            self.assertEqual(mlxlm_mac.without_home([str(home / "model"), output, {"outputSample": output}]),
+                             ["~/model", "~/bench/out", {"outputSample": output}])
+            for text, seen in ((f"not in {account}.", "not in ~."), (f"{account}: no", "~: no"), (f"{account}+old/x", f"{account}+old/x"),
+                               (f"{account}.old/x", f"{account}.old/x")):
+                self.assertEqual(mlxlm_mac.without_home(text), seen)
+        with unittest.mock.patch.dict(sys.modules, pwd=None):
+            self.assertEqual(mlxlm_mac.without_home(str(Path.home())), "~")
+
     def test_no_record_names_the_home_folder(self):
         """Everything of the trial lies in the home folder: python, the packages, the repository, the model, the output; an error's text names it."""
         import build_summary
@@ -370,6 +385,10 @@ class Runner(unittest.TestCase):
             r = self.instrument(self.venv_a / "bin" / "python", "--model-id", MODEL, *source, "--task", "short-chat", "--runs", "1",
                                 "--output", str(out), "--campaign-dir", str(out.parent), HOME=str(home), **env)
             self.assertEqual(r.returncode, int(fails), r.stdout + r.stderr)
+        r = self.instrument(self.venv_a / "bin" / "python", "--model-id", MODEL, "--revision", "c" * 40, "--task", "short-chat", "--runs", "1",
+                            "--output", str(out), "--campaign-dir", str(out.parent), HOME=str(home))
+        self.assertIn("NOT STAGED", r.stderr)
+        self.assertNotIn(home.name, r.stderr)
         text, recs = out.read_text(), [json.loads(line) for line in out.read_text().splitlines()]
         self.assertEqual([x["status"] for x in recs], ["ok"] * 5 + ["failed"])
         for words in (text, out.with_suffix(".log").read_text()):

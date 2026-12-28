@@ -384,15 +384,23 @@ def validate(rec):
     return None
 
 
-def without_home(value):
-    """A record's value, or a text, with the home folder as ~ everywhere but in the model's own words."""
+def without_home(value, homes=None):
+    """Hide the run's and the account's home folders except in the model's own words."""
+    if homes is None:
+        paths = {Path.home()}
+        try:
+            import pwd
+            paths.add(Path(pwd.getpwuid(os.getuid()).pw_dir))
+        except (ImportError, KeyError, OSError):  # Windows or no account entry
+            pass
+        homes = sorted({str(p) for path in paths for p in (path, path.resolve()) if p != p.parent}, key=len, reverse=True)
     if isinstance(value, dict):
-        return {k: v if k in ("decodedText", "outputSample") else without_home(v) for k, v in value.items()}
+        return {k: v if k in ("decodedText", "outputSample") else without_home(v, homes) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
-        return [without_home(v) for v in value]
+        return [without_home(v, homes) for v in value]
     if isinstance(value, str):
-        for home in {str(Path.home()), str(Path.home().resolve())} - {os.sep}:
-            value = re.sub(re.escape(home) + r"(?![\w.-])", "~", value)
+        for home in homes:
+            value = re.sub(re.escape(home) + r"(?=[/\s\"'`,:;)\]}>]|\.(?:\s|$)|$)", "~", value)
     return value
 
 
@@ -579,7 +587,7 @@ def main(argv=None):
         versions, libraries = check_environment(entry)
         folder, weights = model_folder(args.model_id, args.file, args.revision)
     except NotStaged as e:
-        print(f"NOT STAGED {RUNTIME} {entry['engine_version']} {args.model_id} {args.task}: {e}", file=sys.stderr)
+        print(f"NOT STAGED {RUNTIME} {entry['engine_version']} {args.model_id} {args.task}: {without_home(str(e))}", file=sys.stderr)
         return EXIT_NOT_STAGED
     if args.dry_run:
         attention = "MLX_SDPA_D512_MIN_KL"
