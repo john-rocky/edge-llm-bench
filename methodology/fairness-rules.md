@@ -1139,7 +1139,8 @@ One runtime is called faster only when all of these hold:
      two sessions of one and the same row have done on that device, place of compute and task (`devices/sittings-differ.json`).
      With fewer than five such pairs of sessions on record there is no order between sessions, but for the case in no. 6. Where
      one side was measured again alone, and the newer numbers neither give an order nor are about the same, the newest session
-     in which both ran gives the order: with the releases, the model files and the context lengths that the rows show, full on
+     in which both ran gives the order: with the releases, the model files and the context lengths that the rows show (or
+     one other length, for an engine whose three numbers move by at most 2 % between lengths: `devices/reserved-context.json`), full on
      both sides, neither of them from before a repair, and only if the newer numbers point the same way. The order says from
      which session it is. A side from before a repair of this bench (`devices/repairs.tsv`) is held to the largest difference of
      all pairs, those from before the repair too. Where the repair moved the number itself, it has no order with another

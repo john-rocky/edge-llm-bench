@@ -4265,11 +4265,11 @@ def of_package(r):
 
 
 def _same_engine_and_file(sess, other):
-    """Did two sessions run the same version of the engine, both Google's package or both our build of it (of_package), and the same model file (by its
-    sha256 where both have one), on one device?"""
-    ran = [{(r["engine_version"] or "", of_package(r), os.path.basename(r.get("model_file") or "")) for r in s} for s in (sess, other)]
+    """Did two sets of runs use the same release and build on one device, with the same model file by SHA-256 or, if missing, repository and name?"""
+    ran = [{(r["engine_version"] or "", of_package(r)) for r in s} for s in (sess, other)]
+    names = [{(r.get("model_id"), os.path.basename(r.get("model_file") or "")) for r in s} for s in (sess, other)]
     sha = [{measured_files.model_sha256(r.get("model_sha256") or "") for r in s} - {""} for s in (sess, other)]
-    return ran[0] == ran[1] and {r.get("device") for r in sess} == {r.get("device") for r in other} and (not all(sha) or sha[0] == sha[1])
+    return ran[0] == ran[1] and {r.get("device") for r in sess} == {r.get("device") for r in other} and (sha[0] == sha[1] if all(sha) else names[0] == names[1])
 
 
 def _of_two_versions(sess):
@@ -4312,14 +4312,42 @@ def _sets(rows, include_cpu_capped=False):
     return sittings
 
 
+def _run_way(r):
+    """The settings that must agree before one set of runs can stand for another."""
+    stamp = r.get("harness_stamp") or ""
+    return _mlx_way(r), tuple(_MLX_CHUNK.findall(stamp))
+
+
 def other_sets(shown, rows, include_cpu_capped=False):
-    """{folder: (its runs, include_cpu_capped)} of the other full sets of a row that shows the runs `shown`: its release, its model file, its context length,
-    and MLX run in the same way. rows: of the row's other sets, or of all. {} where `shown` holds several lengths: each is a row of its own (one_sitting).
-    A newer release that ran beside the pinned one is part of neither (_without_newer)."""
+    """{folder: (its runs, include_cpu_capped)} of the other full sets of a row that shows the runs `shown`: its release, its model file, its context length
+    (any length for an engine that is as fast at every one, _any_length), and MLX run in the same way. rows: of the row's other sets, or of all. {} where `shown`
+    holds several lengths or ways of reading the prompt. A newer release that ran beside the pinned one is part of neither (_without_newer)."""
     shown = _without_newer(shown)
-    lengths, way, found = list(_lengths(shown)), {_mlx_way(r) for r in shown}, {}
-    for s in _sets([r for r in rows if _mlx_way(r) in way and text_prompt(r) == text_prompt(shown[0])]) if len(lengths) == 1 else ():
-        runs = _lengths(_without_newer(s)).get(lengths[0])
+    lengths, way, found = list(_lengths(shown)), {_run_way(r) for r in shown}, {}
+    if len(lengths) != 1 or len(way) != 1:
+        return {}
+
+    def file(r):
+        return r.get("model_id"), os.path.basename(r.get("model_file") or "")
+
+    def digest(r):
+        return measured_files.model_sha256(r.get("model_sha256") or "")
+
+    files, hashes = set(map(file, shown)), set(map(digest, shown)) - {""}
+
+    def same_file(r):
+        sha = digest(r)
+        return sha in hashes if sha and hashes else file(r) in files
+
+    row = shown[0]["runtime"], {"device": shown[0].get("device", "")}
+
+    def at_any_length():        # asked only where a set has another length: the table of lengths is not in every small copy of the repository
+        return os.path.isfile(RESERVED_CONTEXT_JSON) and all(_any_length(shown[0].get("platform", ""), row, metric) for metric in SPEEDS)
+
+    for s in _sets([r for r in rows if same_file(r)
+                    and _run_way(r) in way and text_prompt(r) == text_prompt(shown[0])]):
+        its = _lengths(_without_newer(s))
+        runs = its.get(lengths[0]) or (next(iter(its.values())) if len(its) == 1 and at_any_length() else None)
         if runs and runs[0]["campaign"] not in ("", shown[0]["campaign"]) and _same_engine_and_file(runs, shown) and is_full_and_counted(runs, include_cpu_capped):
             found[runs[0]["campaign"]] = runs, include_cpu_capped
     return found

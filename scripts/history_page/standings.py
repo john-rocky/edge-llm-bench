@@ -214,6 +214,7 @@ def build_lines(folder):
                 r.update(text_check="FAIL:" + ",".join(said["failed"]), _answer=said["answer"])
         groups[(*key, context)][(r["campaign"], r["engine_version"], judge.of_package(r))].append(r)
     lines, both = [], {key[:3] for key in groups if key[7]}
+    every_length = collections.defaultdict(list)       # a line's runs beside those of the same file at other context lengths (_with_other_sets)
     for (platform, device, arm, repo, name, task, own, special, top1, context), sittings in groups.items():
         setting, program = setting_of(arm)
         family, processor, variant = runtime_of(platform, program)
@@ -241,7 +242,8 @@ def build_lines(folder):
                 "runtime": f"{family} ({variant})" if variant else family, "processor": processor, "backend": processor,
                 "repo": repo, "file": name, "task": task, "context": context, "first_seen": first_seen}
         every = sorted(points, key=lambda p: p["time"])   # all sittings: a pair stays one when a later sitting has half of it
-        line.update(points=list(shown.values()), every=every)
+        line.update(points=list(shown.values()), every=every, every_length=every_length[platform, device, arm, repo, name, task, own, special, top1])
+        line["every_length"] += every
         # the newest version, and of that the newest runs, whichever run of the bench measured them, with a number or not: what the
         # leaderboard and the dashboard show, too. latest_session does not read the numbers of llama.cpp (b13500) as versions
         newest = max(version_key(p["engine"]) or () for p in points)
@@ -725,8 +727,9 @@ def no_order(row, runtime, metric):
 
 
 def _with_other_sets(line, point):
-    """A number in the form the judge reads, with the other sets of runs of its line: from one where both sides ran an order can come (render_leaderboard.read_from)."""
-    every = [r for p in line["every"] for r in p["rows"]]
+    """A number in the form the judge reads, with the other sets of runs of its line, at every context length: from one where both sides ran an order can come
+    (render_leaderboard.read_from). Which lengths count beside the shown one is the judge's to say, as in the list of orders (pair_orders.with_sets)."""
+    every = [r for p in line["every_length"] for r in p["rows"]]
     return point["arm"], dict(point["a"], set_rows={}, other_sets=judge.other_sets(point["rows"], every, on_lab_phone(point["rows"][0])))
 
 

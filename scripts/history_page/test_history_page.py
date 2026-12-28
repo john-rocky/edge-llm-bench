@@ -5173,6 +5173,20 @@ class HistoryPage(unittest.TestCase):
         self.assertFalse(judge.rankable_files(a, b))
         self.assertTrue(judge.rankable_files(a, c))
 
+    def test_a_card_looks_for_an_older_set_at_every_context_length(self):
+        """The list of orders hands the judge the older sets of a row whatever length they asked for. The card of the row does the same, or it denies an order of the list."""
+        def at(size):
+            return {"task": "long-context-1024-gen256", "contextTokens": size}
+        both = [("litert-lm-gpu", "v0.21.0", 100, 1000, at(2048)), ("llama.cpp-gpu", "b13500", 80, 800, at(1280))]
+        self.results.session("2026-12-20", both, run="0001")
+        self.results.session("2026-12-23", [(*one[:4], at(4096)) for one in both], run="0002")
+        lines = {(x["arm"], x["context"]): x for x in standings.build_lines(records.read(self.results.path))}
+        for arm, older in (("llama.cpp-gpu", ["2026-12-20"]), ("litert-lm-gpu", [])):       # llama.cpp is as fast at every length, LiteRT-LM is not
+            line = lines[arm, "4096"]
+            with unittest.mock.patch.object(judge, "is_full_and_counted", return_value=True):       # what is asked here is the length alone
+                found = standings._with_other_sets(line, line["current"])[1]["other_sets"]
+            self.assertEqual([os.path.basename(c)[:10] for c in found], older, arm)
+
     def test_an_order_needs_files_of_equal_bits(self):
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800),
                                             ("executorch-vulkan", "v1.5.1", 200, 400)], run="0001")

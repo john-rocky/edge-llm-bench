@@ -2599,6 +2599,38 @@ class SameState(unittest.TestCase):
         # another file, another release, another context length, or a set that is not full, is not what the rows show
         for other in ({"model_file": "other.bin"}, {"context_tokens": "4096"}):
             self.assertEqual(read(pair(there, ours=rows(runs("litert-lm", "05", 20, **other), runs("litert-lm", "20", 21)))), (None, ""), other)
+        # an engine whose cache grows with the text is the same at any length: its older set counts whatever length was asked for
+        longer = runs("mlx-swift", "20", 25, context_tokens="2554")
+        self.assertEqual(read(pair(there, longer, ours=rows(runs("litert-lm", "05", 20)))), (1, "2026-12-05"))
+        self.assertEqual(read(pair(there, runs("mlx-swift", "20", 25, model_file="other.bin"), ours=rows(runs("litert-lm", "05", 20)))), (None, ""))
+        old = [dict(r, harness_stamp="cli+mlx-chunk-1024") for r in there]
+        for stamp in ("cli+mlx-chunk-512", "cli"):
+            with self.subTest(stamp=stamp):
+                self.assertFalse(board.other_sets([dict(r, harness_stamp=stamp) for r in longer], old))
+        with self.subTest("another file"):
+            self.assertTrue(board.other_sets(longer, there + runs("mlx-swift", "05", 24, context_tokens="4096", model_file="b.bin")))
+        def group(model, length, chunk=512, sha="", file="m.gguf", day=None):
+            return runs("mlx-swift", day or ("20" if length >= 4096 else "05"), 25, model_id=model, model_file=file,
+                        context_tokens=str(length), model_sha256=sha, harness_stamp=f"cli+mlx-chunk-{chunk}")
+        a, b = group("a", 2048), group("b", 3072)
+        folder = a[0]["campaign"]
+        with self.subTest("two chunks"):
+            self.assertEqual(board.other_sets(group("a", 8192) + group("a", 8192, 1024), group("a", 4096, 1024, day="05")), {})
+        with self.subTest("two repositories"):
+            self.assertEqual(board.other_sets(group("a", 4096), a + b), {folder: (a, False)})
+        with self.subTest("another repository"):
+            self.assertEqual(board.other_sets(group("b", 4096), a), {})
+        hashed = group("a", 4096, sha="a" * 64)
+        for older, same in ((a, True), (b, False), (group("a", 2048, sha="b" * 64), False),
+                            (group("b", 2048, sha="a" * 64, file="copy.gguf"), True)):
+            with self.subTest(same=same):
+                self.assertEqual(bool(board.other_sets(hashed, older)), same)
+                self.assertEqual(bool(board.other_sets(older, hashed)), same)
+        with self.subTest("no lengths"), patch.object(board, "RESERVED_CONTEXT_JSON", "absent.json"):
+            board._reserved_lines.cache_clear()
+            self.assertFalse(board.other_sets(longer, there))
+        with self.subTest("no runs"):
+            self.assertEqual(board.other_sets([], []), {})
         # a newer release that ran beside the pinned one, in the newest set or in the older one, hides no older set, and its runs are in none
         newer = {day: [dict(r, timestamp=r["timestamp"].replace("T01", "T02")) for r in runs("mlx-swift", day, 40, engine_version="99.0.0")] for day in ("05", "20")}
         with patch.object(board, "newer_than_pin", lambda r: r["engine_version"] == "99.0.0"):
