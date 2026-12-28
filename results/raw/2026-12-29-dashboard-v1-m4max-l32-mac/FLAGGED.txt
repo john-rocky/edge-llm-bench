@@ -1,0 +1,1 @@
+GATE_FAIL llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-32768-gen256 verdict='DEGENERATE 4' (the reply repeats itself — not retried, a re-run repeats it too)

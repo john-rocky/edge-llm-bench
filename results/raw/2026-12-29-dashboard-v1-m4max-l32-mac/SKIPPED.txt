@@ -1,0 +1,4 @@
+CELL_SKIP llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-32768-gen256 reason=another-public-file-of-this-model-runs-here
+CELL_SKIP mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-32768-gen256 reason=another-public-file-of-this-model-runs-here
+CELL_SKIP llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-31744x256 reason=another-public-file-of-this-model-runs-here
+CELL_SKIP mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-31744x256 reason=another-public-file-of-this-model-runs-here

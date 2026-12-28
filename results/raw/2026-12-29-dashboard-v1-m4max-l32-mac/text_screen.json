@@ -1,0 +1,120 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-29T06:12:30+09:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3-1.7B long-context-32768-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user provided a massive block of text that's mostly placeholder text, like \"Lorem ipsum dolor sit amet...\" repeated many times. The user then asked m…",
+   "run_rules": {
+    "3BE49898-7081-446B-9034-59CF5EC198ED": [],
+    "4C618B1D-4630-47F8-BF8D-A04865F11301": [],
+    "834A1052-7F0F-4228-8706-C4698E70D3DD": [],
+    "D63940E4-3461-40DB-9789-4E4BB94B5B98": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-32768-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Location and Traffic Integration**: A cloud model relies on a server in a data center that requires significant bandwidth and latency to process…",
+   "run_rules": {
+    "67C38615-30F0-4C49-9AE4-E65A2EC54056": [],
+    "6D7C4538-3CBC-405A-AE41-761C1E574886": [],
+    "714593F8-3822-47F6-8351-16C626A261DD": [],
+    "C57618B3-3CE7-4A07-983F-CAFA6519E030": []
+   }
+  },
+  "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-32768-gen256 (b13368)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-loop"
+   ],
+   "runs": 4,
+   "runs_off": 4,
+   "detail": "4 of 4 replies a repetition loop",
+   "sample": "1. **Real-time Translation** A cloud model processes data in batches, often requiring a human to pause and translate the entire document at once, whereas a pho…",
+   "run_rules": {
+    "1C4FCE81-C197-4DDB-9A32-C58ACC483EF8": [
+     "reply-loop"
+    ],
+    "583596CF-60E6-48BA-B13F-B6F3B24BDCC9": [
+     "reply-loop"
+    ],
+    "9B841215-ECC7-45EE-BBF7-4F7DE3F53F14": [
+     "reply-loop"
+    ],
+    "F8C2B2D8-E5E9-41FF-9C15-EFEA3DD0A22C": [
+     "reply-loop"
+    ]
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-32768-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things on-device AI lets a phone do that a cloud model can't. Each item needs two full sentences explaining…",
+   "run_rules": {
+    "27B01103-34B9-4920-B6EB-8424DBA53E99": [],
+    "3343645F-0C06-4A6E-A8F6-26036FE8B86C": [],
+    "A9FE0F69-650A-4C1D-933B-F8B108109AC3": [],
+    "E6B166CF-1731-47F0-8A61-D103A96B8807": []
+   }
+  },
+  "mlx-swift Qwen/Qwen3-1.7B-MLX-4bit long-context-32768-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, let's tackle this query. The user provided a lot of filler text, but they want me to list 25 distinct things that on-device AI can do that cloud …",
+   "run_rules": {
+    "156AFF17-5FFD-4608-9167-78DED7A727B0": [],
+    "4B3D6856-F9A2-4EF9-BDE4-C8DD568420DE": [],
+    "D303AC2C-26DB-4C4E-84CD-C5EBF8009268": [],
+    "D528633F-05C5-40E0-8BF3-1BABCCD4C3C9": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "2A0CF521-180A-4875-AC07-392B063FAA9A": [],
+    "2BBBAB61-9624-4675-AB65-086049EF68FC": [],
+    "67470FAA-F4E6-4CC3-9D7F-70F1A7462388": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-32768-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time, Local Data Processing:** A cloud model cannot process the user's input or perform calculations on the device itself; it can only send the final…",
+   "run_rules": {
+    "314D0E39-1999-4686-883B-DB5E8CEB2F54": [],
+    "4FD003FB-832F-45EE-A195-844AFE743B46": [],
+    "62B9F4A8-2A3D-4912-82B7-0EF1E97044FB": [],
+    "7B7651A3-6E6F-402B-900F-F5716BBCE36E": []
+   }
+  }
+ }
+}
