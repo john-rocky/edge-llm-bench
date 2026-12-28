@@ -26,16 +26,27 @@ CHAT_WIDTHS = {("Mac", "CPU"): (5, 10, 10), ("Mac", "GPU"): (5, 25, 20), ("iPhon
 
 @contextlib.contextmanager
 def chat_widths():
-    """The file with CHAT_WIDTHS in it. The widths of the texts are set by hand, so they stay the file's; the lines of your own devices are another file."""
-    stored = widths.lines
-
-    def lines(path=None):
-        if path not in (None, widths.WIDTHS_TSV):
-            return stored(path)
-        numbers = list(widths.NUMBER.values())
-        return {k: dict(line, width_percent=str(CHAT_WIDTHS[k[:2]][numbers.index(k[2])])) if k[3] == widths.CHAT else line for k, line in stored(path).items()}
-    with patch.object(widths, "lines", lines):
-        yield
+    """The file with CHAT_WIDTHS in it, read by the function that reads the real one. The widths of the texts are set by hand, so they stay the file's; the lines of your
+    own devices are another file."""
+    with open(widths.WIDTHS_TSV, newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh, delimiter="\t"))
+    for r in rows:
+        if r["task"] == widths.CHAT and not r["how_counted"].startswith(widths.SPECIAL):
+            r["width_percent"] = str(CHAT_WIDTHS[r["device_kind"], r["processor"]][list(widths.NUMBER.values()).index(r["number"])])
+    with tempfile.TemporaryDirectory() as tmp:
+        with open(Path(tmp, "widths.tsv"), "w", newline="", encoding="utf-8") as fh:
+            out = csv.DictWriter(fh, rows[0], delimiter="\t", lineterminator="\n")
+            out.writeheader()
+            out.writerows(rows)
+        readers = widths.lines, widths.state_lines, widths.sampler_lines, widths.prompt_lines
+        with patch.object(widths, "WIDTHS_TSV", fh.name):
+            for reader in readers:
+                reader.cache_clear()
+            try:
+                yield
+            finally:
+                for reader in readers:
+                    reader.cache_clear()
 
 
 class TheFile(unittest.TestCase):
@@ -69,7 +80,9 @@ class TheFile(unittest.TestCase):
             return []
         with (Path(widths.ROOT) / "results/summary/device-runs.csv").open(newline="", encoding="utf-8") as fh:
             found = list(widths.sets(in_cells(list(csv.DictReader(fh))), widths.left_out()))
-        days = {k: max((x["day"] for x in found if (x["device_kind"], x["processor"], x["number"], x["task"]) == k and x["move"] > limit), default="2026-01-01") for k, limit in far.items()}
+        how = {k: line["how_counted"] for k, line in widths.lines().items()}        # the count takes one kind of sets
+        days = {k: max((x["day"] for x in found if (x["device_kind"], x["processor"], x["number"], x["task"], x["how"]) == (*k, how[k]) and x["move"] > limit), default="2026-01-01")
+                for k, limit in far.items()}
         return [(days[k], f"methodology/widths.tsv: the {k[2]} of a text on {k[0]}, {k[1]}: more than one set in twenty lies past twice the width, and no note says why") for k in far]
 
     def test_a_count_past_twice_the_width_of_a_text_waits_for_its_note(self):
@@ -78,8 +91,9 @@ class TheFile(unittest.TestCase):
         stored, today = widths.lines(), datetime.date.today()
         for days, late in ((0, 0), (new_records.DAYS + 1, 1)):
             day = str(today - datetime.timedelta(days))
-            one = dict(zip(("device_kind", "processor", "number", "task"), key), day=day, move=15.1)
-            with self.subTest(days=days), patch.object(widths, "sets", lambda rows, without: [one, dict(one, day="2026-10-01", move=9.0)]), \
+            one = dict(zip(("device_kind", "processor", "number", "task"), key), day=day, move=15.1, how=stored[key]["how_counted"])
+            others = dict(one, day="2026-10-01", move=9.0), dict(one, day=str(today), how="another kind")
+            with self.subTest(days=days), patch.object(widths, "sets", lambda rows, without: [one, *others]), \
                     contextlib.redirect_stdout(io.StringIO()) as said:
                 gaps = self.without_a_note({key: 10.0})
                 self.assertEqual([d for d, _ in gaps], [day])
@@ -112,10 +126,14 @@ class TheFile(unittest.TestCase):
             self.assertEqual(widths.width("android", "CPU", "decode_tps", "short-chat"), 5)
 
     def test_each_short_chat_is_read_from_its_own_line_of_the_file(self):
-        """The same look-up on the file as it is today, whatever its numbers are."""
+        """The same look-up on the file as it is today, whatever its numbers are: the file is read here without that function."""
+        with open(widths.WIDTHS_TSV, encoding="utf-8") as fh:
+            head, *rows = (ln.rstrip("\n").split("\t") for ln in fh)
+        rows = [dict(zip(head, r)) for r in rows]
         for platform, kind in widths.KIND.items():
-            for (device_kind, place, number, task), line in widths.lines().items():
-                if (device_kind, task) == (kind, widths.CHAT):
+            for line in rows:
+                place, number = line["processor"], line["number"]
+                if (line["device_kind"], line["task"]) == (kind, widths.CHAT) and not line["how_counted"].startswith(widths.SPECIAL):
                     metric = next(m for m, name in widths.NUMBER.items() if name == number)
                     with self.subTest(platform=platform, place=place, metric=metric):
                         self.assertEqual(widths.width(platform, place, metric, "short-chat"), float(line["width_percent"]))

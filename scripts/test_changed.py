@@ -935,6 +935,7 @@ class OneWord(unittest.TestCase):
     restless = "SM-S942Q", "CPU", "llama.cpp", "short-chat", "prefill"
 
     def test_the_limits_are_the_ones_of_the_place(self):
+        self.assertTrue(changed.known(*self.restless), "the file has a count of its own for this phone")
         with moves(entry("SM-S942Q", runtime="llama.cpp", sizes=[24.0] * 5), entry("SM-S942Q", sizes=[60.0] * 5), entry("Another phone", sizes=[90.0] * 5)):
             limit = changed.place_limit(*self.restless)
             self.assertEqual(limit, 24)
