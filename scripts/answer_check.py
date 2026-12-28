@@ -176,7 +176,13 @@ def ask_llama(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, rec
         p.wait(30)
 
 
+# What the chat templates of Qwen3 write where the thought is switched off.
+NO_THOUGHT = "<think>\n\n</think>\n\n"
+
+
 def ask_mlx(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, receive=None) -> tuple[str, list[dict]]:
+    """A chat template without a switch for the thought drops enable_thinking=False without a word, and the file thinks
+    (Qwen/Qwen3-1.7B-MLX-4bit). There the question is asked again, and from then on the prompt ends with the closed empty thought."""
     if backend := getattr(a, "backend", None):
         import mlx.core as mx
         mx.set_default_device(getattr(mx, backend))
@@ -184,12 +190,19 @@ def ask_mlx(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, recei
     plan = settings("mlx", limit, trust=a.trust_remote_code)
     a.conditions = {"engineSettings": plan.record}
     model, tok = load(str(path), **plan.load)
-    out = []
+    out, closed = [], None
     for q, _ in questions:
-        prompt = tok.apply_chat_template([{"role": "user", "content": q}], **plan.template)
-        text, reason = "", None
-        for part in stream_generate(model, tok, prompt, **plan.options):
-            text, reason = text + part.text, part.finish_reason
+        while True:
+            prompt = tok.apply_chat_template([{"role": "user", "content": q}], **plan.template)
+            if closed is not None:
+                prompt = prompt + closed
+            text, reason = "", None
+            for part in stream_generate(model, tok, prompt, **plan.options):
+                text, reason = text + part.text, part.finish_reason
+            if closed is not None or not text.lstrip().startswith("<think>"):
+                break
+            closed = tok.encode(NO_THOUGHT, add_special_tokens=False)
+            print(f"{path.name}: the chat template has no switch for the thought; the prompt now ends with a closed empty one", file=sys.stderr)
         out.append({"text": text, "full": reason == "length"})
         if receive:
             receive(out[-1])

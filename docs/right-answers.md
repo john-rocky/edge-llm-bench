@@ -21,9 +21,11 @@ GSM8K test set the file answered with the right number. Add `--questions all`
 looking at their first counts. Each question starts a new conversation.
 The prompt asks for the steps and a final line beginning with `####`.
 The program takes the most likely token each time and switches thinking
-off where it can. A reply cut at 2,048 tokens counts as wrong. Some files
-also have to fit the question into that space. The record and the results
-page say when.
+off where it can. If an MLX file starts to think all the same, because its
+chat template has no switch for it, the prompt ends with a closed empty
+thought from then on, as the templates of Qwen3 write it.
+A reply cut at 2,048 tokens counts as wrong. Some files also have to fit
+the question into that space. The record and the results page say when.
 
 This checks the final number. It says nothing about whether the steps were
 sound, how well the file writes, or how fast it runs on another device.

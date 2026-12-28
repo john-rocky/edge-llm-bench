@@ -134,6 +134,22 @@ class Answers(unittest.TestCase):
             change.start()
             self.addCleanup(change.stop)
 
+    def test_a_chat_template_without_the_switch_gets_a_closed_thought(self):
+        """Qwen/Qwen3-1.7B-MLX-4bit drops enable_thinking=False without a word: 300 of 300 replies began with a thought."""
+        prompts = []
+
+        def generate(model, tok, prompt, max_tokens):
+            prompts.append(prompt)
+            yield SimpleNamespace(text="#### 7" if prompt.endswith(check.NO_THOUGHT) else "<think>\nOkay, let me see.", finish_reason="stop")
+
+        tok = SimpleNamespace(apply_chat_template=self.template, encode=lambda text, add_special_tokens: text)
+        lm = SimpleNamespace(load=lambda *a, **kw: ("model", tok), stream_generate=generate)
+        with patch.dict(sys.modules, {"mlx_lm": lm}), contextlib.redirect_stderr(io.StringIO()) as words:
+            _, out = check.ask_mlx(self.root, SimpleNamespace(trust_remote_code=False), [("one", 7), ("two", 7)])
+        self.assertEqual([x["text"] for x in out], ["#### 7", "#### 7"])
+        self.assertEqual(prompts, ["one", "one" + check.NO_THOUGHT, "two" + check.NO_THOUGHT])
+        self.assertEqual(words.getvalue().count("no switch for the thought"), 1)
+
     def test_mlx_missing_asks_for_each_pinned_folder_once(self):
         rev, old = "a" * 40, "b" * 40
         folder = dict(self.file("mlx-swift", "Small-1B", ""), revision=rev)
