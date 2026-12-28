@@ -169,3 +169,35 @@ def fetch(build, found, problem, pause=lambda: None):
             why = problem(build._replace(local=str(staged)))
             require(why is None, f"{found.name}: {why}")
             staged.rename(local)
+
+
+def fill(build, pins, found, pause=lambda: None):
+    """Add only absent programs. Check each against the pin before linking it into the existing folder."""
+    import run_cell
+    local = Path(build.local)
+    with open(local.parent / ".fetch.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        missing = run_cell.missing_programs(build, pins)
+        if not missing or run_cell.side_build_problem(build, pins, required=()):
+            return
+        with TemporaryDirectory(prefix=".fetch-", dir=local.parent) as folder:
+            staged = found.get(Path(folder), pause)
+            pause()
+            for copy in run_cell.side_build_files(build._replace(local=str(staged)), pins):
+                if copy.path in missing and copy.local and run_cell.sha256_file(copy.local) == copy.sha:
+                    target = local / copy.path[len(build.path) + 1:]
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    os.link(copy.local, target)
+
+
+def check_programs(build, pins, required, index=None):
+    """Try to complete a release already on this host. A failed fetch costs only the required programs still missing."""
+    import run_cell
+    if os.path.isdir(build.local) and run_cell.missing_programs(build, pins):
+        try:
+            if found := source(build, index):
+                fill(build, pins, found)
+        except Exception:
+            # The local check below names each unavailable program.
+            pass
+    return run_cell.side_build_problem(build, pins, required=required)

@@ -984,17 +984,17 @@ class AndroidTest(SetupCase):
                 patch.object(side_build_fetch, "fetch", lambda build, found, problem: asked.append(("fetch", build.label, found.name))), \
                 patch.object(run_cell, "side_build_witness", lambda tool, serial: said[0]), \
                 patch.object(run_cell, "push_side_build", lambda build, serial: asked.append(("push", build.path, serial))):
-            with patch.object(run_cell, "side_build_problem", lambda build, pins: None):
+            with patch.object(run_cell, "side_build_problem", lambda build, pins, required: None):
                 code, out, err = self.setup_android()
             self.assertEqual((code, err), (0, ""), out)
             self.assert_pinned()
             self.assertEqual(asked, [("fetch", label, f"fetch_llama_android.sh {label}"), ("push", f"{self.PHONE}/engines/{label}", "ONE")])
             self.assertIn(f"llama.cpp b200, llama.cpp {label}.", out)
             said[0] = None      # a second setup: the phone has it, and nothing is sent
-            with patch.object(run_cell, "side_build_problem", lambda build, pins: None):
+            with patch.object(run_cell, "side_build_problem", lambda build, pins, required: None):
                 code, out, err = self.setup_android()
             self.assertEqual((code, err, [x[0] for x in asked]), (0, "", ["fetch", "push", "fetch"]), out)
-            with patch.object(run_cell, "side_build_problem", lambda build, pins: "llama-server is missing"):
+            with patch.object(run_cell, "side_build_problem", lambda build, pins, required: "llama-server is missing"):
                 self.assert_stops(self.setup_android(), f"is not the pinned llama.cpp {label} (llama-server is missing)", "Move that folder away")
 
     def test_a_folder_of_its_own_for_a_test_on_a_phone_in_use(self):

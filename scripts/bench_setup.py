@@ -626,7 +626,7 @@ def own_llama(serial, model, again):
     print(f"This phone runs llama.cpp {label} on its CPU: fetching it when it is not here, and copying what the phone lacks of it", flush=True)
     try:
         side_build_fetch.fetch(build, side_build_fetch.source(build), lambda b: run_cell.side_build_problem(b, pins))
-        problem = run_cell.side_build_problem(build, pins)
+        problem = side_build_fetch.check_programs(build, pins, [f"{build.path}/bin/llama-server"])
         if problem:
             raise Stop(f"{shown(Path(build.local), ROOT)} is not the pinned llama.cpp {label} ({problem}); nothing was changed in it. "
                        f"Move that folder away, then run {again} again.")

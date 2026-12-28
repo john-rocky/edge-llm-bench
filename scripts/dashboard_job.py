@@ -1099,7 +1099,7 @@ def builds_words(tools):
     return ", ".join(tool + (f" ({why})" if why else "") for tool, why in tools.items())
 
 
-def builds_apart(missing, dev):
+def builds_apart(missing, dev, *, sending=False):
     """android_side_builds_missing's answer in two: (what keeps a cells file from running, {cells file: {build
     (beside_guard.build_of): what is wrong}} of the builds that only its beside= rows launch). Those rows are left out and
     the file runs: a newer release never costs the pinned one its run. A file that measures nothing else is not run."""
@@ -1109,8 +1109,10 @@ def builds_apart(missing, dev):
         if only and not any(c["platform"] == "android" and not c["exclude"] and not c["anchor"] and not c["opts"].get("beside")
                             and device_key_of(dev) not in c["exclude_on"] for c in load_cells(os.path.join(ROOT, f))):
             only = set()
+        # Send a newer build last even when one of its programs can already run.
+        running = set() if sending else {tool_build(t) for t in only - tools.keys()}
         for tool, why in tools.items():
-            if tool in only:
+            if tool in only and tool_build(tool) not in running:
                 beside.setdefault(f, {})[tool_build(tool)] = why
             else:
                 stops.setdefault(f, {})[tool] = why
@@ -9354,8 +9356,9 @@ Send = collections.namedtuple("Send", "part copy gb seconds latest drops folder"
 
 # a side build as the evening step sends it, beside run_cell.Copy for a model file: its folder on the phone, this host's
 # folder (None: it cannot be sent, `said` tells why), the bytes to send, where they come from, its run_cell.SideBuild, and,
-# when only rows of a newer release beside the pinned one launch it, its name (beside_guard.build_of)
-BuildCopy = collections.namedtuple("BuildCopy", "path local bytes said build beside", defaults=("",))
+# when only rows of a newer release beside the pinned one launch it, its name (beside_guard.build_of).
+# missing holds the paths of pinned programs this host cannot send.
+BuildCopy = collections.namedtuple("BuildCopy", "path local bytes said build beside missing", defaults=("", frozenset()))
 
 
 class NightBuilds:
@@ -9390,7 +9393,8 @@ class NightBuilds:
         """Why no pair of a first night's or a repeat's list (§20) can be measured tonight: the builds of its lines beside that the
         night leaves out; "" when none is."""
         mine = dict.fromkeys(beside_guard.build_of(c) for c, _ in part_rows(cells_file, dev) if c["opts"].get("beside"))
-        return "; ".join(f"beside {b.split('/', 1)[1]}: {self.out.get(b) or 'left out for what it did before'}" for b in mine if b in self.without(cells_file))
+        return "; ".join(f"beside {b.split('/', 1)[1]}: {self.out.get(b) or self.left.get(cells_file, {}).get(b) or 'left out for what it did before'}"
+                         for b in mine if b in self.without(cells_file))
 
     def leave(self, cells_file, dev, why):
         """Leave the newer releases' builds out of a run -> whether there was one to leave: the run is then asked again."""
@@ -9463,12 +9467,13 @@ class NightBuilds:
         """The copies to send of a newer release's builds (`builds`: builds_apart's, {build: what is wrong}), less those that
         are left out."""
         rc, out = phone_runner(), []
-        folders = {tool_build(t): rc.side_build(t) for t in side_build_tools(cells_file, phone.dev, beside=True)}
+        tools = side_build_tools(cells_file, phone.dev, beside=True)
+        folders = {tool_build(t): rc.side_build(t) for t in tools}
         for name, why in builds.items():
             if name in self.without(cells_file):
                 continue
             copy = self.copy(folders[name], phone.mine)._replace(beside=name)
-            if why:
+            if why and why != NO_TOOL_THERE:
                 self.out[name] = f"on the phone, not as android/engine-pins.json has it, and never written over: {why}"
             elif copy.path in gave_up:
                 self.out[name] = "its send did not go through"
@@ -9476,7 +9481,13 @@ class NightBuilds:
                 if copy.path in self.copies:
                     self.out[name] = f"not on the phone and not to be had here: {copy.said}"
             else:
-                out.append(copy)
+                # A different list may need another program from this same folder.
+                listed = {f"{copy.path}/{n}" for n in rc.side_build_pins(copy.build, self.pins)}
+                needed = {t for t in phone.builds(cells_file) if tool_build(t) == name}
+                if needed & (listed - copy.missing):
+                    out.append(copy)
+                else:
+                    self.left.setdefault(cells_file, {})[name] = f"cannot send {', '.join(sorted(needed))}: {copy.said}"
         return out
 
     def lacks(self, phone, cells_file, gave_up=()):
@@ -9492,15 +9503,21 @@ class NightBuilds:
         else:       # what is not there shows by name: only what was read in a file is carried over
             wrong = {**wrong, **{t: self.read[t] for t in side_build_tools(cells_file, phone.dev)
                                  if t not in wrong and self.read.get(t) not in (None, "", NO_TOOL_THERE)}}
-        wrong, beside = (part.get(cells_file, {}) for part in builds_apart({cells_file: wrong}, phone.dev))
+        wrong, beside = (part.get(cells_file, {}) for part in builds_apart({cells_file: wrong}, phone.dev, sending=True))
         bad = {t: why for t, why in wrong.items() if why not in ("", NO_TOOL_THERE)}
         kept = {side_build(t).path for t in bad}
         builds, copies = {b.path: b for b in map(side_build, (t for t in wrong if t not in bad)) if b.path not in kept}, []
         for b in builds.values():
             listed = phone_runner().side_build_pins(b, self.pins)
-            other = sorted(os.path.basename(t) for t in wrong if t.startswith(b.path + "/") and t[len(b.path) + 1:] not in listed)
-            copies.append(BuildCopy(b.path, None, 0, f"android/engine-pins.json names no {' and no '.join(other)} of it", b)
-                          if listed and other else self.copy(b, phone.mine))
+            needed = {t for t in wrong if t.startswith(b.path + "/")}
+            other = sorted(os.path.basename(t) for t in needed if t[len(b.path) + 1:] not in listed)
+            if listed and other:
+                copies.append(BuildCopy(b.path, None, 0, f"android/engine-pins.json names no {' and no '.join(other)} of it", b))
+                continue
+            copy = self.copy(b, phone.mine)
+            if copy.local and needed <= copy.missing:
+                copy = copy._replace(local=None, bytes=0)
+            copies.append(copy)
         return copies + self.beside_copies(phone, cells_file, beside, gave_up), {
             **bad, **{t: why or "another tool of it differs" for t, why in wrong.items() if t not in bad and side_build(t).path in kept}}
 
@@ -9509,9 +9526,14 @@ class NightBuilds:
         that are there with other files, and those this host has no copy of or that did not go through (`gave_up`). A newer
         release's are not among them: `out` and `left` have those."""
         copies, wrong = self.lacks(phone, cells_file, gave_up)
-        stuck = {c.path: c for c in copies if not c.beside and (c.local is None or c.path in gave_up)}
-        return {**wrong, **{t: stuck[p].said for t in phone.builds(cells_file)
-                            for p in [phone_runner().side_build(t).path] if p in stuck}}, list(stuck.values())
+        by_path = {c.path: c for c in copies if not c.beside}
+        stuck = {}
+        for tool in phone.builds(cells_file):
+            copy = by_path.get(phone_runner().side_build(tool).path)
+            if copy and (not copy.local or copy.path in gave_up or tool in copy.missing):
+                wrong[tool] = copy.said
+                stuck[copy.path] = copy
+        return wrong, list(stuck.values())
 
     def copy(self, build, held=False):
         """The BuildCopy of a build, found once an evening; nothing is fetched while the phone is `held`."""
@@ -9530,14 +9552,12 @@ class NightBuilds:
         rc, home, said = phone_runner(), os.path.relpath(build.local, ROOT), ""
         if not rc.side_build_pins(build, self.pins):
             return BuildCopy(build.path, None, 0, "android/engine-pins.json has no entry for it", build)
-        if not os.path.isdir(build.local):
+        here = os.path.isdir(build.local)
+        if here and (why := rc.side_build_problem(build, self.pins, required=())):
+            return BuildCopy(build.path, None, 0, f"{home}: {why}", build)
+        missing = rc.missing_programs(build, self.pins) if here else set()
+        if not here or missing:
             import side_build_fetch
-            found = side_build_fetch.source(build)
-            if found is None:
-                return BuildCopy(build.path, None, 0, f"not in {home}, and it has no public archive", build)
-            if self.dry:
-                return BuildCopy(build.path, build.local, found.bytes, f"to be fetched: {found.name}, "
-                                 + ("its packed size" if found.bytes else "its size is not known before"), build)
             shown = sys.stdout
 
             def pause():
@@ -9550,16 +9570,35 @@ class NightBuilds:
                     time.sleep(timing.POLL_S)
                 if timing.on():
                     raise TimeoutError(f"{found.name} not fetched, a timing run uses this computer")
-            pause()
-            with contextlib.redirect_stdout(io.StringIO()):
-                side_build_fetch.fetch(build, found, lambda b: rc.side_build_problem(b, self.pins), pause)
-            said = f"fetched: {found.name}"
-            log(f"{copy_name(build)}: {said} -> {home}")
-        why = rc.side_build_problem(build, self.pins)
-        if why:
-            return BuildCopy(build.path, None, 0, f"{home}: {why}", build)
-        return BuildCopy(build.path, build.local, sum(os.path.getsize(c.local) for c in rc.side_build_files(
-            build, self.pins)), said or f"from {home}", build)
+            try:
+                found = side_build_fetch.source(build)
+                if found is None:
+                    if not here:
+                        return BuildCopy(build.path, None, 0, f"not in {home}, and it has no public archive", build)
+                elif self.dry:
+                    return BuildCopy(build.path, build.local, found.bytes, f"to be fetched: {found.name}, "
+                                     + ("its packed size" if found.bytes else "its size is not known before"), build)
+                else:
+                    pause()
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        if here:
+                            side_build_fetch.fill(build, self.pins, found, pause)
+                        else:
+                            side_build_fetch.fetch(build, found, lambda b: rc.side_build_problem(b, self.pins), pause)
+                    said = f"fetched: {found.name}"
+                    log(f"{copy_name(build)}: {said} -> {home}")
+            except Exception as exc:
+                if not here:
+                    raise
+                said = one_line(str(exc), 300)
+            missing = rc.missing_programs(build, self.pins)
+            if missing:
+                said = f"{home}: {', '.join(sorted(map(os.path.basename, missing)))} missing. {said}"
+            required = None if build.path.startswith(f"{rc.DEV_DIR}/flat/") else ()
+            if why := rc.side_build_problem(build, self.pins, required):
+                return BuildCopy(build.path, None, 0, f"{home}: {why}", build)
+        size = sum(os.path.getsize(c.local) for c in rc.side_build_files(build, self.pins) if c.local)
+        return BuildCopy(build.path, build.local, size, said or f"from {home}", build, missing=missing)
 
 
 def send_bytes(copy):
@@ -10009,7 +10048,7 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
                 words[p.tag] = f"not sent ahead: {why}"
                 out.add(p.cells)
                 break
-            engines = [c for c in builds.lacks(phone, p.cells, gave_up)[0] if c.path not in {s.path for s in stuck}]
+            engines = [c for c in builds.lacks(phone, p.cells, gave_up)[0] if c.local and c.path not in gave_up]
             # the anchors' files go first: no run starts without them (send_block), and no list of the night need name them
             named = {c.path for c, _ in lacks} | set(sent)
             first = [(c, s) for c, s in phone.lacks(schedule["anchors"]) or [] if c.local and c.path not in named]

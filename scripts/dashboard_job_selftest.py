@@ -8400,7 +8400,9 @@ def filled(nb, dj, bins, phones, pins, row, there):
             return dj.android_side_builds_missing("NB", [cells], mine=mine).get(cells, {})
         before = said(True)
         builds = dj.NightBuilds(False, datetime.datetime(2099, 1, 2))
-        copies, wrong = builds.lacks(SimpleNamespace(builds=lambda f: said(False), mine=False, dev=None), cells)
+        device = SimpleNamespace(builds=lambda f: said(False), mine=False, dev=None)
+        wrong, _ = builds.lost(device, cells)
+        copies, _ = builds.lacks(device, cells)
         for copy in copies:
             if copy.local:
                 rc.push_side_build(copy.build, "NB")
@@ -8452,6 +8454,78 @@ def programs_that_changed(nb, dj, bins, phones):
            and after == {} and on == {**there, **{f"{folder}/{n}": b for n, b in ours.items()}},
            f"programs: a phone whose ExecuTorch folder lacks the programs that make two passes gets them, the others stay, and the "
            f"{task} row of {model} runs ({before}; {copies}; {after}; {sorted(on)})")
+    # The host got this release before the warm program was added to the pin.
+    import side_build_fetch
+    rows = "\n".join(f"android executorch own-export/Qwen3-0.6B-ET1.5.1-x {task} backend=xnnpack local=1 "
+                     "file=Qwen3-0.6B-ET1.5.1-x.pte recipe=x" for task in ("short-chat", warm))
+    missing = "et_native_warm"
+    tool = f"{rc.DEV_DIR}/{folder}/{missing}"
+    local = Path(bins, folder)
+    (local / missing).unlink()
+    kept = (local / "et_llama_passes").stat().st_ino
+
+    def archive(path, pause):
+        if not contents:
+            raise OSError("offline")
+        for name, data in contents.items():
+            (path / name).write_bytes(data)
+        return path
+
+    source = side_build_fetch.Source("test", 1, archive)
+    with mock.patch.object(side_build_fetch, "source", return_value=source):
+        for contents in ({}, {missing: b"other bytes"}, {**makers, **ours}):
+            _, copies, lost, sent = filled(nb, dj, bins, phones, pins, rows, {})
+            good = contents.get(missing) == ours[missing]
+            ok(set(lost) == (set() if good else {tool}) and f"{folder}/et_llama_passes" in sent
+               and sent.get(f"{folder}/{missing}") == (ours[missing] if good else None)
+               and (local / missing).exists() == good and (local / "et_llama_passes").stat().st_ino == kept,
+               f"programs: only the warm row waits for its program until its bytes match ({copies}, {lost})")
+        host(folder, {missing: b"changed"})
+        _, copies, lost, sent = filled(nb, dj, bins, phones, pins, rows, {})
+        ok(not sent and len(lost) == 2 and (local / missing).read_bytes() == b"changed",
+           "programs: a changed program still stops the build and stays in place")
+    cells = Path(nb.base, "two-tools.cells")
+    plain = "android llama.cpp m/a {} backend=cpu file=a.gguf"
+    cells.write_text("".join(plain.format(task) + more + "\n" for task in ("short-chat", "native-benchmark-1024x256")
+                             for more in ("", " engine-build=b9999 beside=b9999")))
+    missing = {str(cells): {f"{rc.ENGINES_DIR}/b9999/bin/llama-bench": dj.NO_TOOL_THERE}}
+    ok(dj.builds_apart(missing, {}) == (missing, {}),
+       "programs: a missing llama-bench leaves the same release's chat row in the run")
+    path, = missing
+    tool, = missing[path]
+    build = rc.side_build(tool)
+    now = datetime.datetime.now()
+    model = SimpleNamespace(path="a.gguf", local=path)
+    part = dj.Part(path, 1.0, "a", dj.HALF)
+    phone = SimpleNamespace(dev={}, mine=True, free=1, builds=missing.get, lacks=lambda f: [(model, "")])
+    def next_send(seconds, room):
+        end = now + datetime.timedelta(seconds=seconds)
+        phone.free, phone.sizes = room, {}
+        builds = dj.NightBuilds(False, end)
+        copy = dj.BuildCopy(build.path, build.local, 90_000_000, "available", build)
+        builds.pins = {"llama.cpp": {"b9999": {"llama_bench_sha256": "abc", "llama_server_sha256": "xyz"}}}
+        builds.copies[build.path] = copy
+        with mock.patch.multiple(dj, send_pace=lambda key: 1e6, send_bytes=lambda c: 20_000_000 if c is model else c.bytes,
+                                 part_takes=lambda *a: (0, 0.02, ""), builds_that_go=lambda *a: set(), models_of=lambda *a: set()):
+            send = dj.evening_next({"anchors": path, "cells": path}, "NB", {}, [(part, 1)], None, builds, phone, now, end, now=now)[0]
+        ok(send and send.copy is model, f"programs: the pinned model goes first with {seconds} seconds and {room} GB left")
+        return builds, copy
+
+    next_send(100, 1)
+    next_send(200, 0.05)
+    for _ in range(2):
+        builds, copy = next_send(200, 1)
+        builds.copies[build.path] = copy._replace(missing={tool}, said="no benchmark program")
+        ok(not builds.lacks(phone, path)[0] and not builds.lacks(phone, path)[0]
+           and builds.said([part]).count("no benchmark program") == 1,
+           "programs: a second look still sends nothing for a program that neither side has")
+    chat = str(Path(nb.base, "only-chat.cells"))
+    Path(chat).write_text("".join(plain.format("short-chat") + more + "\n" for more in ("", " engine-build=b9999 beside=b9999")))
+    missing[chat] = {tool.replace("llama-bench", "llama-server"): ""}
+    ok(len(builds.lacks(phone, chat)[0]) == 1, "programs: another list needs the program this host does have")
+    builds, copy = next_send(200, 1)
+    del builds.pins["llama.cpp"]["b9999"]["llama_bench_sha256"]
+    ok(not builds.lacks(phone, path)[0], "programs: an unlisted tool cannot be sent")
     # what a run cut short may leave on the phone: every program the rows start, by its name or the 15 characters the kernel keeps
     names = {*map(os.path.basename, rc.KEY_BY_BIN), *makers, *ours}
     unseen = sorted(n for n in names if not (dj.ENGINES_RE.search(n) and dj.ENGINES_RE.search(n[:15])))

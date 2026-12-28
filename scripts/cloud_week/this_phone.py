@@ -19,6 +19,7 @@ import files
 import release
 import run_campaign
 import run_cell
+import side_build_fetch
 import session
 from store import read_doc, write_doc
 
@@ -220,13 +221,16 @@ def programs(ctx, planned):
             k = runtime, label
             if k in normal:
                 builds[k] = normal[k]
-            elif tool and k not in sides:
+            elif tool:
                 build = run_cell.side_build(tool)
-                release.fetch(run_cell.ANDROID_BIN_DIR, runtime, label, ctx.index, ctx.log)
-                if why := run_cell.side_build_problem(build, run_cell.load_pins()):
-                    raise setup.Stop(f"{label} in {build.local} is not the published build ({why}), move it aside and run ./bench cloud-week again.")
-                sides[k] = build
-    return list(builds.values()), list(sides.values())
+                if build not in sides:
+                    release.fetch(run_cell.ANDROID_BIN_DIR, runtime, label, ctx.index, ctx.log)
+                    pins = run_cell.load_pins()
+                    if why := side_build_fetch.check_programs(build, pins, (), ctx.index):
+                        raise setup.Stop(f"{label} in {build.local} is not the published build ({why}), move it aside and run ./bench cloud-week again.")
+                    sides[build] = {}
+                sides[build][row] = tool
+    return list(builds.values()), sides
 
 
 def fetch_all(ctx):
@@ -234,13 +238,15 @@ def fetch_all(ctx):
     try:
         planned = plan(ctx, downloading=True)
         with tempfile.TemporaryDirectory() as scratch, android.extra_pins(planned["extra_pins"], scratch):
-            builds, _ = programs(ctx, planned)
+            builds, sides = programs(ctx, planned)
+            missing = {tool for build, rows in sides.items()
+                       for tool in run_cell.missing_programs(build, run_cell.load_pins()) if tool in rows.values()}
             with setup.staging(Path(run_cell.ANDROID_BIN_DIR)) as stage:
                 for build in builds:
                     setup.host_folder(ROOT, build, stage, AGAIN)
             for part in planned["parts"]:
                 inputs(planned, part, ctx.keep)
-        return planned["lost"]
+        return planned["lost"] + [f"{tool} is missing" for tool in sorted(missing)]
     except ERRORS as exc:
         return [str(exc)]
 
@@ -248,19 +254,23 @@ def fetch_all(ctx):
 def install(ctx, planned, serial, check_space):
     """Check all side builds before changing even a flat build."""
     builds, sides = programs(ctx, planned)
-    missing = []
-    for side in sides:
+    missing, unavailable = [], {}
+    for side, rows in sides.items():
         copies = run_cell.side_build_files(side, run_cell.load_pins())
         names = {c.path[len(side.path) + 1:]: c for c in copies}
         found = setup.phone_files(serial, side.path, names)
         if any((names[n].sha or run_cell.sha256_file(names[n].local)) != sha for n, sha in found.items()):
             raise setup.Stop(f"Another build is in {side.path}, move it aside with adb shell mv {side.path} {side.path}.saved.")
-        if found.keys() != names.keys():
-            missing.append((side, sum(os.path.getsize(c.local) for name, c in names.items() if name not in found)))
+        absent = {c.path for n, c in names.items() if n not in found and not c.local}
+        unavailable.update({row: tool for row, tool in rows.items() if tool in absent})
+        send = [c.local for n, c in names.items() if n not in found and c.local]
+        if send:
+            missing.append((side, sum(map(os.path.getsize, send))))
     setup.install_android(ROOT, serial, builds, AGAIN, weekly=True, bin_dir=Path(run_cell.ANDROID_BIN_DIR), check_space=check_space)
     for side, size in missing:
         check_space(size)
         run_cell.push_side_build(side, serial)
+    return unavailable
 
 
 def models(rows):
@@ -457,10 +467,22 @@ def run(ctx, planned):
                 check_time(ctx, until)
                 make_room(serial, planned["listed"], done + jobs, n, rows)
 
-            install(ctx, planned, serial, space)
+            unavailable = install(ctx, planned, serial, space)
             for part in planned["parts"][len(jobs):]:
-                space(part["bytes"], part["rows"])
-                jobs.append(measure(ctx, planned, part, folder, serial, lock, until))
+                gone = {r: unavailable[r] for r in part["rows"] if r in unavailable}
+                pins = {release.same_row(r)[0]: tool for r, tool in gone.items() if "beside" not in release.options(r)}
+                for row in part["rows"]:
+                    identity, beside = release.same_row(row)
+                    if beside and identity in pins:
+                        gone.setdefault(row, pins[identity])
+                rows = [row for row in part["rows"] if row not in gone]
+                job = {"name": part["name"], "state": "complete", "missing": []}
+                if rows:
+                    space(sizes(planned["listed"][repo][file] for repo, file in set(map(key, rows))), rows)
+                    job = measure(ctx, planned, dict(part, rows=rows), folder, serial, lock, until)
+                job["rows"] = part["rows"]
+                job["missing"].extend({"row": row, "reason": f"{tool} is missing"} for row, tool in gone.items())
+                jobs.append(job)
                 answer = save(ctx, folder, planned, started, jobs, "waiting for the next model" if len(jobs) < len(planned["parts"]) else "")
                 if not answer["open"]:
                     return answer

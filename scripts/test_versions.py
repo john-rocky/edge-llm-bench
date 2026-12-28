@@ -10,6 +10,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import sys
 import tarfile
@@ -77,6 +78,11 @@ def shell(cmd):
         print("\\n".join(p for p in cmd.split()[2:] if p.startswith(DEV) and os.path.exists(mp(p))))
         return 0
     if cmd.startswith("chmod "):
+        return 0
+    if cmd.startswith("mkdir -p ") and " && mv " in cmd:
+        for step in cmd.split(" && "):
+            if shell(step):
+                return 1
         return 0
     if cmd.startswith("mv "):
         os.rename(*map(mp, cmd.split()[1:]))
@@ -307,8 +313,15 @@ class VersionsTest(unittest.TestCase):
             (folder / release.ENTRY).write_text(json.dumps({"llama_cli_sha256": files["llama-cli"], "llama_bench_sha256": files["llama-bench"],
                                                            "so_files": {"libllama.so": files["libllama.so"]}}))
         (self.work / "tiny.gguf").write_text("weights")
+        there = self.state / "dev/engines/b90001"
+        for name in ("bin/llama-cli", "lib/libllama.so"):
+            (there / name).parent.mkdir(parents=True)
+            shutil.copyfile(self.bin / "llama-b90001" / Path(name).name, there / name)
+        cli = there / "bin/llama-cli"
+        kept = cli.stat().st_ino
         self.speeds(b90001=(300, 50), b90002=(300, 46))
         text = self.run_it("b90001", "b90002", code=3, runs=3, model=self.work / "tiny.gguf")
+        self.assertEqual((cli.stat().st_ino, cli.read_text()), (kept, "llama-cli of b90001"))
         self.assertRegex(text, r"Reply speed.*: b90001 (49|50)\.\d .*, b90002 4[56]\.\d .*: not decided yet: 8 % lower; one session cannot judge this")
         self.assertEqual({(r["runtime"], r["engineVersion"]) for r in self.records()}, {("llama.cpp", "b90001"), ("llama.cpp", "b90002")})
 

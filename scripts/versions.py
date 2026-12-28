@@ -243,6 +243,7 @@ def get_builds(runtime, backend, old, new, own, index, folder):
     """Both builds on this computer, checked -> [OLD's label, NEW's label]. A build that android/engine-pins.json does not have gets its entry
     in pins.json of the results folder, which every program of this run reads (BENCH_EXTRA_PINS)."""
     import version_trigger
+    import side_build_fetch
     pins, extra, published = run_cell.load_pins(), {}, index["latest"].get("android-arm64", {})
     if own:
         new_label, entry = own_build(own)
@@ -267,7 +268,7 @@ def get_builds(runtime, backend, old, new, own, index, folder):
     pins = run_cell.load_pins()
     for label in labels:
         build = host_build(runtime, label)
-        if why := run_cell.side_build_problem(build, pins):
+        if why := side_build_fetch.check_programs(build, pins, [f"{build.path}/{TOOL[runtime]}"], index):
             raise Refusal(f"{build.local} is not the published {label} ({why}): move that folder away, then the same command again")
     return labels
 
@@ -305,8 +306,9 @@ def put(runtime, labels, model_id, file, serial):
         with bench_setup.phone_lock(serial, devices):
             for label in labels:
                 build = host_build(runtime, label)
-                if build.path in run_cell.adb(["shell", f"ls -d {build.path} 2>/dev/null; true"], serial).split():
-                    if why := run_cell.side_build_witness(f"{build.path}/{TOOL[runtime]}", serial):
+                tool = f"{build.path}/{TOOL[runtime]}"
+                if tool in run_cell.adb(["shell", f"ls -d {tool} 2>/dev/null; true"], serial).split():
+                    if why := run_cell.side_build_witness(tool, serial):
                         raise Refusal(f"{build.path} on the phone is not {NAMES[runtime]} {label} ({why}). Take it away: "
                                       f"adb -s {serial} shell rm -rf {build.path}, then the same command again")
                     say(f"{NAMES[runtime]} {label}: already on the phone")

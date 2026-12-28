@@ -1231,12 +1231,20 @@ def side_build_files(build, pins):
     return [Copy(f"{build.path}/{name}", None, here(name), sha) for name, sha in sorted(names.items())]
 
 
-def side_build_problem(build, pins):
+def missing_programs(build, pins):
+    """Paths on the phone of pinned programs absent from this host. Libraries are needed by the whole build."""
+    return {c.path for c in side_build_files(build, pins) if not c.local and not c.path.endswith(".so")}
+
+
+def side_build_problem(build, pins, required=None):
     """Why this host's folder is not that build, in words; None when it has every file of the registry's entry, each with
-    the entry's sha256 (the files are read whole)."""
+    the entry's sha256. With required, only those program paths need to be present. Check every file that is here."""
     files = [c for c in side_build_files(build, pins) if c.sha]
     if not files:
         return "android/engine-pins.json has no entry for it"
+    if required is not None:
+        missing = missing_programs(build, pins)
+        files = [c for c in files if c.path not in missing or c.path in required]
     bad = [os.path.basename(c.path) + (" is missing" if c.local is None else " differs from android/engine-pins.json")
            for c in files if c.local is None or sha256_file(c.local) != c.sha]
     return ", ".join(bad) or None
@@ -1257,7 +1265,7 @@ def side_build_witness(tool, serial):
 
 
 def push_side_build(build, serial):
-    """Put this host's copy of a side build on the phone, whole or not at all: its files go into a new folder beside the
+    """Put the available part of a checked side build on the phone: its files go into a new folder beside the
     final one, the phone's sha256 of each is read back, and one rename gives the folder its name. No file of a folder that
     is there under that name is written over: it gets the files it lacks, the tools last (a build laid before its rows began
     to start another of its tools), and none when one of its pinned files has other bytes. The caller has checked this
@@ -1266,6 +1274,7 @@ def push_side_build(build, serial):
     part = f"{build.path}.part"
     files = [(c, part + c.path[len(build.path):], c.sha or sha256_file(c.local))
              for c in side_build_files(build, load_pins(serial))]
+    # Still check any pinned file already on the phone, even if this host lacks it.
 
     def there():
         return adb(["shell", f"ls -d {build.path} {part} 2>/dev/null; true"], serial).split()
@@ -1275,9 +1284,12 @@ def push_side_build(build, serial):
         got = {p[1]: p[0] for p in (line.split() for line in read.splitlines()) if len(p) == 2}
         other = [os.path.basename(c.path) for c, _, _ in files if c.sha and got.get(c.path, c.sha) != c.sha]
         files = [f for f in files if f[0].path not in got]
-        if other or not files:
+        if other or not any(c.local for c, _, _ in files):
             raise SystemExit(f"{build.path} is on the phone already" + (f" with other bytes in {', '.join(other)}" if other
                                                                         else "") + ": not written over")
+    files = [f for f in files if f[0].local]
+    if not files:
+        raise SystemExit(f"{build.path} has no files to send")
     try:
         adb(["shell", f"rm -rf {part}"], serial)
         adb(["shell", "mkdir -p " + " ".join(sorted({os.path.dirname(at) for _, at, _ in files}))], serial)

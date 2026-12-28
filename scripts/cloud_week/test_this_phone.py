@@ -233,6 +233,31 @@ class Week(StandIn):
         self.assertFalse(list(self.results.glob("raw/*/runner.log")))
         self.assertEqual(len(list(self.results.glob("state/*/claim.json"))), 1)
 
+    def test_a_missing_pin_takes_its_twin(self):
+        from unittest.mock import Mock
+        ctx = Mock(settings={"this-phone": {"hours": 1, "start": "00:00", "end_by": "01:00"}, "gpu_memory": False}, scheduled=False)
+        ctx.folder.return_value = self.top / "run"
+        ctx.stopped.return_value = False
+        rows = [r for pin, tag in ((LLAMA, "b99999"), (ROW, "v9.1.0"))
+                for r in (pin + f" engine-build={tag} beside={tag}", pin)]
+        planned = dict(parts=[dict(rows=rows, name="tiny")], model="FakePhone", skips=[], extra_pins={},
+                       listed=json.loads(self.files.read_text()))
+        missing = {LLAMA: "llama-bench", ROW: "litert_lm_advanced_main"}
+        with patch.dict(os.environ, self.env), patch.object(this_phone, "serial_of", return_value="FAKESELF"), \
+                patch.object(this_phone, "shell", return_value="FakePhone"), patch.object(run_campaign, "low_battery", return_value=False), \
+                patch.object(run_campaign, "wait_nominal"), patch.object(this_phone, "install", return_value=missing), \
+                patch.object(this_phone, "make_room"), patch.object(this_phone, "measure", return_value={"missing": []}) as measure, \
+                patch.object(this_phone, "save", return_value={"open": False}) as save:
+            this_phone.run(ctx, planned)
+            measure.assert_not_called()
+            chat = LLAMA.replace("native-benchmark-1024x256", "short-chat")
+            keep = [chat, chat + " engine-build=b99999 beside=b99999"]
+            planned["parts"][0]["rows"] = rows + keep
+            this_phone.run(ctx, planned)
+            self.assertEqual(measure.call_args.args[2]["rows"], keep)
+        self.assertEqual({m["row"]: m["reason"] for m in save.call_args.args[4][0]["missing"]},
+                         {r: missing[pin] + " is missing" for pin in missing for r in rows if r.startswith(pin)})
+
     def test_a_release_runs_beside_the_pin(self):
         import fake_cloud
         import test_week
