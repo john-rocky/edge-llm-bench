@@ -7,6 +7,7 @@ The two commands differ in the engine's own switch alone, the list check refuses
 show what its row asks for counts nowhere, and no table, order or rank takes one kind of row for the other. No device, no network.
 """
 import contextlib
+import datetime
 import difflib
 import hashlib
 import io
@@ -850,6 +851,34 @@ class Apart(Fixture):
         self.assertIn(judge.HELPER_TEXT_NOTE, markdown)
         self.assertIn(judge.HELPER_TEXT_NOTE, shown)
 
+    def test_mlx_lm_memory_in_the_tables(self):
+        results = test_history_page.Results(os.path.join(self.dir, "mlx-lm"))
+        mac = {"modelIdentifier": "Mac16,9", "systemName": "macOS", "systemVersion": "27.0", "ddp": None}
+        with unittest.mock.patch.dict(test_history_page.FILES, {arm: (MLX_TARGET, "", "4bit") for arm in ("mlx-lm", "mlx-swift")}):
+            results.session("2026-12-21", [(arm, version, 51, 1000, {"task": "short-chat"})
+                                           for arm, version in (("mlx-lm", "0.32.5"), ("mlx-swift", "0.33.0"))],
+                            phone=mac, device="this-mac")
+        for path in Path(results.path, "raw").glob("*/*/*_mlx-lm_*.json"):
+            record = json.loads(path.read_text())
+            m = record["metrics"]
+            del m["memoryMedianResidentMB"], m["memoryPeakResidentMB"]
+            m.update(memoryPeakAllocatedMB=1500, memoryMedianMB=1620, memoryPeakDuringDecodeMB=1780, memoryLifetimePeakMB=2100)
+            path.write_text(json.dumps(record))
+        results.summary()
+        folder = records.read(results.path)
+        with unittest.mock.patch.object(judge, "load", lambda name: folder.rows if name == "device-runs.csv" else []), \
+                unittest.mock.patch.object(judge, "_raw_file", self.raw):
+            main = judge.generate()
+            self.assertIn("| 1620.0 |", next(line for line in main.splitlines() if "mlx-lm" in line and MLX_TARGET in line))
+            self.assertIn(">1,780</a>", page.render(news.compute(folder)))
+        cells = write(self.dir, f"mac mlx-lm {MLX_TARGET} short-chat runs=3")
+        today = datetime.date(2026, 12, 21)
+        rows, _ = render_dashboard.build(cells, os.path.join(self.dir, "schedule.json"), 10, today,
+                                         summary_csv=os.path.join(results.path, "summary/device-runs.csv"), raw_dirs=[folder.raw])
+        row, = rows
+        self.assertEqual((row["mem_mb"], row["mem_peak_mb"], row["mem_peak_since_start_mb"]), (1620, 1780, 2100))
+        self.assertIn("| 1620 | 1780 |", render_dashboard.render_md(rows, cells, 10, today))
+
     def test_mlx_vlm_speeds_have_their_own_name_on_both_pages(self):
         results = test_history_page.Results(os.path.join(self.dir, "mlx-vlm"))
         mac = {"modelIdentifier": "Mac16,9", "systemName": "macOS", "systemVersion": "27.0", "ddp": None}
@@ -864,6 +893,13 @@ class Apart(Fixture):
             results.session("2026-12-21", [(a, v, tps, p, {"task": t, **c})
                                            for t in (TEXT, task) for a, v, tps, p, c in runs],
                             phone=mac, device="this-mac")
+        for path in Path(results.path, "raw").glob("*/*/*_mlx-vlm-*.json"):
+            record = json.loads(path.read_text())
+            m = record["metrics"]
+            del m["memoryMedianResidentMB"], m["memoryPeakResidentMB"]
+            m.update(memoryPeakAllocatedMB=1500, memoryMedianMB=975,
+                     memoryPeakDuringDecodeMB=1480 if record["conditions"]["speculativeDecoding"] else 1240)
+            path.write_text(json.dumps(record))
         folder = records.read(results.path)
         with unittest.mock.patch.object(judge, "load", lambda name: folder.rows if name == "device-runs.csv" else []), \
                 unittest.mock.patch.object(judge, "_raw_file", self.raw):
@@ -875,6 +911,7 @@ class Apart(Fixture):
             self.assertIn(f"| `{MLX_TARGET}` + `{MLX_HELPER}` |", line)
             self.assertIn("| 50.8 | 79.7 | 1.57 |", line)       # 51 and 80 count 256 tokens for 255 steps
             self.assertIn("| 75 % | 2.5 |", line)
+            self.assertIn("| 1240 / 1480 |", line)
         self.assertNotIn(arm, judge.SECOND_FORMS)
         data = news.compute(folder)
         self.assertFalse(any(arm in line["arm"] for rows in data["tables"].values() for row in rows for line in row["cells"].values()))
@@ -882,6 +919,9 @@ class Apart(Fixture):
                           if arm in line["arm"]}, {arm + "-drafter-off", arm + "-drafter-on"})
         shown = page.render(data)
         self.assertEqual(shown.count(f'<td class="left">{label}<small>{MLX_TARGET} + {MLX_HELPER}</small></td>'), 2)
+        self.assertEqual(shown.count("<td>1,240 / 1,480</td>"), 2)
+        self.assertIn(f"\n{judge.HELPER_MEMORY}\n", pairs)
+        self.assertIn(f"<p>{page.esc(judge.HELPER_MEMORY)}</p>", shown)
         self.assertIn("<td>50.8</td><td>79.7</td>", shown)
 
     def test_the_page_gives_the_pair_a_table_of_its_own(self):

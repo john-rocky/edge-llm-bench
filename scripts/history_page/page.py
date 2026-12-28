@@ -2021,7 +2021,7 @@ def number_tables(data, rows, dated=False, unfolded=False, all_forms=False):
 
 
 # On a Mac and an iPhone the program's number has what the GPU holds, or has it not, by where the runtime keeps the weights
-APPLE_GPU = {"MLX": "included", "llama.cpp": "not included", "LiteRT-LM": "not included"}
+APPLE_GPU = {"MLX": "included", judge.MLX_VLM_NAME: "included", "llama.cpp": "not included", "LiteRT-LM": "not included"}
 
 
 def gpu_words(row, line):
@@ -2040,8 +2040,8 @@ def memory_words(rows):
         return text + (f", and what the {processor} holds is left out here." if platform == "android" and processor != "CPU" else ".")
     lines = [line for row in rows for line in row["cells"].values()]
     if platform in ("mac", "ios"):
-        for words, one, more in (("included", "keeps the weights in memory of its own, so what the GPU holds is in its number",
-                                  "keep the weights in memory of their own, so what the GPU holds is in their numbers"),
+        for words, one, more in (("included", "keeps the weights in memory of its own, so what the GPU holds is in its number (phys_footprint)",
+                                  "keep the weights in memory of their own, so what the GPU holds is in their numbers (phys_footprint)"),
                                  ("not included", "gives the GPU the weights in a mapped file, so the weights are not in its number",
                                   "give the GPU the weights in a mapped file, so the weights are not in their numbers")):
             names = list(dict.fromkeys(line["family"] for line in lines if gpu_words(rows[0], line) == f"GPU {words}"))

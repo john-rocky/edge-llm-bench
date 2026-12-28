@@ -32,6 +32,35 @@ MODEL = "mlx-community/test-model-4bit"
 CACHED = f"{MODEL}/{REV}"
 LIBS = ("mlx/core.cpython-314-darwin.so", "mlx/lib/libmlx.dylib", "mlx/lib/mlx.metallib")
 
+RUSAGE_STUB = """
+import atexit
+import ctypes
+import errno
+import os
+import sys
+import time
+from types import SimpleNamespace
+
+atexit.register(lambda: print("sampler exited", file=sys.stderr))
+calls = 0
+
+def pid_rusage(pid):
+    global calls
+    assert pid == os.getppid() and "mlx.core" not in sys.modules
+    calls += 1
+    mode = os.getenv("STUB_READ")
+    if mode == "slow":
+        time.sleep(0.4)
+    if mode == "die" and calls == 2:
+        os._exit(1)
+    if mode == "denied":
+        ctypes.set_errno(errno.EACCES)
+        return None
+    return SimpleNamespace(ri_phys_footprint=0 if mode == "zero" else (1000 + calls) << 20,
+                           ri_lifetime_max_phys_footprint=(3000 + calls) << 20)
+"""
+
+
 CORE_STUB = '''
 import os
 if "STUB_EXPECT_SDPA" in os.environ:
@@ -49,6 +78,7 @@ LM_STUB = '''
 import __main__
 import os
 import random
+import time
 from types import SimpleNamespace
 
 class Clock:
@@ -59,7 +89,9 @@ class Clock:
         self.now += seconds
 
 # Only the runner in this subprocess shares the package's clock.
-__main__.time = clock = Clock()
+clock = Clock()
+if os.getenv("STUB_READ") != "slow":  # The slow sampler test measures real time outside the reads.
+    __main__.time = clock
 SPEED = float(open(os.path.join(os.path.dirname(__file__), "speed.txt")).read())
 WORDS = ("on-device AI keeps private data on the phone so replies work offline without any cloud "
          "round trip and a local model answers quickly even in airplane mode while battery use stays "
@@ -87,17 +119,20 @@ def load(path):
     return object(), Tokenizer()
 
 def stream_generate(model, tokenizer, prompt, max_tokens, prefill_step_size):
-    calls = os.path.join(os.path.dirname(__file__), "calls.txt")
-    with open(calls, "a") as fh:
-        fh.write("call\\n")
-    n = sum(1 for _ in open(calls))
-    if os.environ.get("STUB_FAIL_AT") and n == int(os.environ["STUB_FAIL_AT"]):
-        raise RuntimeError("stand-in engine error" + os.environ.get("STUB_ERROR", ""))
+    if os.getenv("STUB_READ") != "slow":  # keep file I/O out of the pass timed against the slow reader
+        calls = os.path.join(os.path.dirname(__file__), "calls.txt")
+        with open(calls, "a") as fh:
+            fh.write("call\\n")
+        n = sum(1 for _ in open(calls))
+        if os.environ.get("STUB_FAIL_AT") and n == int(os.environ["STUB_FAIL_AT"]):
+            raise RuntimeError("stand-in engine error" + os.environ.get("STUB_ERROR", ""))
     import mlx.core
     mlx.core._allocate(1500000000)
     count = len(prompt)
     prompt_s = float(os.environ.get("STUB_PROMPT_S", 0)) or count / (1000.0 * SPEED)
     reply_s = float(os.environ.get("STUB_REPLY_S", 0)) or max_tokens / (100.0 * SPEED)
+    if os.getenv("STUB_READ") == "periodic":
+        time.sleep(prompt_s)  # The separate sampler needs real time between its readings.
     clock.sleep(prompt_s)
     for i in range(max_tokens):
         clock.sleep(reply_s / max_tokens)
@@ -319,6 +354,7 @@ class Runner(unittest.TestCase):
         cls.venv_b, libs_b = fake_venv(root, "mlx0330", "0.33.0", "0.33.0", "0.32.2", 1.1)
         cls.pinned, cls.beside = entry(cls.venv_a, "0.32.5", libs_a), entry(cls.venv_b, "0.33.0", libs_b)
         cls.repo = stage_repo(root, cls.pinned, cls.beside)
+        (cls.repo / "scripts/mac_rusage.py").write_text(RUSAGE_STUB)
         cls.folder = hf_snapshot(root)
         package = cls.venv_b / "site" / "mlx_vlm"
         (package / "speculative" / "drafters").mkdir(parents=True)
@@ -368,6 +404,73 @@ class Runner(unittest.TestCase):
                               "--drafter", "on", "--drafter-file", VLM_HELPER, VLM_CALLS=str(calls), **env)
         return run, out, calls
 
+    def test_sampler_exits_when_the_parent_is_killed(self):
+        # The child inherits stderr. Its exit closes the last writer, even while sampling.
+        code = """from mac_footprint import FootprintSampler
+import time
+with FootprintSampler() as sampler:
+    sampler.begin()
+    assert not sampler.error, sampler.error
+    print('ready', flush=True)
+    time.sleep(20)
+"""
+        for stop in ("kill", "terminate"):
+            with subprocess.Popen([sys.executable, "-c", code], cwd=self.repo / "scripts",
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as parent:
+                self.assertEqual(parent.stdout.readline(), "ready\n")
+                getattr(parent, stop)()
+                _, err = parent.communicate(timeout=5)
+                self.assertIn("sampler exited", err)
+
+    def test_pass_sampling_and_clocks(self):
+        import build_summary
+        import render_leaderboard as board
+        root = Path(self.tmp.name) / "memory"
+        out = root / "raw/2026-12-21-test-mac/runs.jsonl"
+        run = self.instrument(self.venv_a / "bin/python", "--model-id", MODEL, "--revision", REV, "--task",
+                              "short-chat", "--runs", "1", "--output", str(out), STUB_READ="slow")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertEqual(run.stderr.count("sampler exited"), 1)
+        first, later = [json.loads(line) for line in out.read_text().splitlines()]
+        reads = 0
+        for rec in (first, later):
+            m, c = rec["metrics"], rec["conditions"]
+            self.assertLess(c["launchWallSeconds"], 0.3)
+            self.assertLess(m["firstTokenLatencyMS"], 300)
+            self.assertIn("phys_footprint", c["memoryBasis"])
+            self.assertIn("mx.get_peak_memory", c["memoryBasis"])
+            n = m["memorySampleCount"]
+            self.assertGreaterEqual(n, 2)
+            self.assertEqual(m["memoryMedianMB"], 1000 + reads + (n + 1) / 2)
+            reads += n
+            self.assertEqual(m["memoryPeakDuringDecodeMB"], 1000 + reads)
+            self.assertEqual(m["memoryLifetimePeakMB"], 3000 + reads)
+            self.assertEqual(m["memoryPeakAllocatedMB"], 1500)
+            rec["device"]["modelIdentifier"] = "Mac16,9"
+        out.write_text("".join(json.dumps(r) + "\n" for r in (first, later)))
+        summary, _ = build_summary.build_device([str(root / "raw")], str(root / "summary"))
+        with open(summary, newline="", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+        a = board.arm_row(rows)
+        self.assertEqual((a["mem"], a["mem_peak"], a["mem_peak_since_start"]),
+                         (m["memoryMedianMB"], m["memoryPeakDuringDecodeMB"], m["memoryLifetimePeakMB"]))
+        old = dict(later, metrics={k: v for k, v in m.items() if not k.startswith("memory") or k == "memoryPeakAllocatedMB"})
+        row = build_summary.device_row(str(out), old, {})
+        self.assertFalse(any(row[k] for k in ("mem_footprint_peak_mb", "mem_footprint_median_mb", "mem_peak_since_start_mb")))
+
+    def test_missing_footprint_does_not_cost_a_pass(self):
+        for fault, why in (("die", "exited"), ("denied", "Permission denied"), ("zero", "empty")):
+            out = Path(self.tmp.name) / f"{fault}.jsonl"
+            run = self.instrument(self.venv_a / "bin/python", "--model-id", MODEL, "--revision", REV, "--task",
+                                  "short-chat", "--runs", "1", "--output", str(out), STUB_READ=fault)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            recs = [json.loads(line) for line in out.read_text().splitlines()]
+            self.assertEqual([r["status"] for r in recs], ["ok", "ok"])
+            for rec in recs:
+                self.assertIn(why, rec["conditions"]["memoryBasis"])
+                self.assertEqual({k: v for k, v in rec["metrics"].items() if k.startswith("memory")},
+                                 {"memoryPeakAllocatedMB": 1500})
+
     def test_vlm_pair_runs_through_the_mac_matrix_and_keeps_model_stops(self):
         import dashboard_job
         from render_dashboard import load_cells
@@ -411,6 +514,9 @@ class Runner(unittest.TestCase):
                 self.assertEqual(rec["decodedText"], "A Library class can lend every book to one member and record its due date.")
                 self.assertEqual(rec["model"]["file"], CACHED)
                 cond, met = rec["conditions"], rec["metrics"]
+                self.assertIn("mlx_vlm.stream_generate", cond["memoryBasis"])
+                self.assertIn("phys_footprint", cond["memoryBasis"])
+                self.assertGreater(met["memoryPeakDuringDecodeMB"], 1000)
                 self.assertIs(cond["speculativeDecoding"], mode == "on")
                 self.assertIs(cond["stopTokensIgnored"], False)
                 self.assertEqual(cond["engines"]["mlx"], "0.33.0")
@@ -495,9 +601,10 @@ class Runner(unittest.TestCase):
         """With the prompt in it the two clocks of a reply disagree, and it gets no order (render_leaderboard.CLOCKS_APART)."""
         out = Path(self.tmp.name) / "wall.jsonl"
         r = self.instrument(self.venv_a / "bin" / "python", "--model-id", MODEL, "--revision", REV, "--task",
-                            "short-chat", "--runs", "1", "--output", str(out), STUB_PROMPT_S="0.5")
+                            "short-chat", "--runs", "1", "--output", str(out), STUB_PROMPT_S="0.5", STUB_READ="periodic")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         rec = json.loads(out.read_text().splitlines()[-1])
+        self.assertGreaterEqual(rec["metrics"]["memorySampleCount"], 5)
         reply_s = 127 / rec["metrics"]["decodeTokensPerSecondWallClock"]
         self.assertGreater(reply_s, 0)
         self.assertLessEqual(reply_s, rec["conditions"]["launchWallSeconds"] - 0.499)
@@ -650,6 +757,9 @@ class Runner(unittest.TestCase):
         self.assertEqual([x["status"] for x in recs], ["ok", "ok", "failed"], "the first pass and run 1 ok, run 2 raised")
         self.assertIn("run raised: RuntimeError: stand-in engine error", recs[2]["conditions"]["protocolFlags"][-1])
         self.assertEqual(recs[2]["conditions"]["runIndex"], 2)
+        self.assertEqual(r.stderr.count("sampler exited"), 1)
+        self.assertIn("pass did not finish", recs[2]["conditions"]["memoryBasis"])
+        self.assertNotIn("memoryPeakDuringDecodeMB", recs[2]["metrics"])
         for key in ("decodeTokensPerSecond", "generatedTokenCount", "decodeTokensPerSecondWallClock"):
             self.assertNotIn(key, recs[2]["metrics"])
         self.assertEqual(recs[0]["metrics"]["generatedTokenCount"], 128, "short-chat's budget")

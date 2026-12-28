@@ -26,6 +26,8 @@ task budget (prompts/text/budgets.tsv) with the stop tokens emptied, greedy, pre
 The prompt is the task's text (prompts/text/<task>.txt) as one user turn under the model
 folder's own chat template. promptTokensPerSecond (= prefillTokensPerSecond) / decodeTokensPerSecond are
 mlx-lm's prompt_tps / generation_tps; memoryPeakAllocatedMB is mx.get_peak_memory() (reset per run) / 1e6.
+For mlx-lm and mlx-vlm, a child reads the process's phys_footprint every 100 ms from the prompt to the last token
+and reports the peak and median for that pass and the peak since launch in MiB.
 firstTokenLatencyMS is read by our own clock, as in the test app (BenchmarkRunner.swift): from handing the question over,
 before the chat template and the tokenizer, to the first text of the reply.
 
@@ -60,6 +62,7 @@ import uuid
 
 from bench_common import JAPANESE_TASK, TEXT_KINDS, drafter_text_task
 import drafters
+from mac_footprint import FootprintSampler
 import measured_files
 import program_names
 
@@ -79,6 +82,10 @@ PREFILL_STEP = 2048
 EXIT_NOT_STAGED = 75
 HF_REVISION = re.compile(r"^[0-9a-f]{40}$")
 MEMORY_BASIS = "mx.get_peak_memory() after mx.reset_peak_memory() before the run, / 1e6 (MLX allocator high-water)"
+FOOTPRINT_BASIS = ("Child samples the engine process's phys_footprint (proc_pid_rusage RUSAGE_INFO_V4) every 100 ms "
+                   "from prompt to last token. memoryPeakDuringDecodeMB is the highest of memorySampleCount reads, "
+                   "memoryMedianMB their median, omitting the first and last if there are at least three reads. memoryLifetimePeakMB is ri_lifetime_max_phys_footprint since launch. "
+                   "All three in MiB (bytes / 2^20).")
 DEFINITIONS = ("mlx_lm.stream_generate's last response: prompt_tps = prompt tokens / prefill seconds, "
                "generation_tps = generated tokens / decode seconds (mlx_lm benchmark's figures)")
 
@@ -369,11 +376,15 @@ def build_record(args, ctx, index, res, text, first_stop, wall, before, after):
                "memoryPeakAllocatedMB": res["peak_memory_bytes"] / 1e6 if res["peak_memory_bytes"] else None,
                "coldRun": first,
                "harnessStamp": stamp, "initialThermalState": before["thermal"], "finalThermalState": after["thermal"]}
+    metrics.update(res.get("footprint", {}))
+    basis = f"memoryPeakAllocatedMB (decimal MB) from {VLM_MEMORY_BASIS if vlm else MEMORY_BASIS}. {FOOTPRINT_BASIS}"
+    if res.get("footprint_error"):
+        basis += f" Process memory unavailable: {res['footprint_error']}."
     if vlm:
         metrics["stopReason"] = res.get("finish_reason")
     metrics = {k: v for k, v in metrics.items() if v is not None}
     conditions = {"warm": not first, "regime": "cold" if first else "warm", "warmupGenerations": 0, "runIndex": index,
-                  "firstTokenClock": "call to first text",
+                  "memoryBasis": basis, "firstTokenClock": "call to first text",
                   "passState": "first pass" if first else "after a full pass",
                   "sampler": "greedy (mlx_lm stream_generate default sampler, temperature 0)",
                   "maxOutputTokens": budget, "chatTemplate": ctx["chat_template"],
@@ -561,8 +572,9 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights, plan,
     def failed_run(index, what, error, before, tic):
         """A run that raised stays in the capture as a failed record (failed-runs-stay)."""
         wall = time.perf_counter() - tic
+        sampler.end()
         res = {"prompt_tps": None, "generation_tps": None, "prompt_tokens": prompt_count, "generation_tokens": 0,
-               "peak_memory_bytes": None}
+               "peak_memory_bytes": None, "footprint_error": sampler.error or "pass did not finish"}
         rec = build_record(args, ctx, index, res, "", None, wall, before, host_snapshot())
         rec["conditions"].setdefault("protocolFlags", []).append(f"{what}: {type(error).__name__}: {error}"[:500])
         # what the run did before it raised is unknown: no token count, no rate
@@ -579,7 +591,7 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights, plan,
            "quantization": quantization_label(config), "chat_template": chat_template,
            "prompt_version": prompt_version(args.task), "device": device_info(), "log": log_path,
            "load_seconds": load_seconds, "helper": helper[1] if helper else None}
-    with log_path.open("a", encoding="utf-8") as log:
+    with log_path.open("a", encoding="utf-8") as log, FootprintSampler() as sampler:
         log.write(f"{dt.datetime.now().isoformat()} {args.package} {entry['engine_version']} {args.model_id} {args.task} "
                   f"prompt_tokens={prompt_count} budget={budget} load_s={load_seconds} eos={sorted(eos)}\n")
         look = host_look()
@@ -591,6 +603,7 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights, plan,
             reset_peak()
             began = host_beside()
             counted = speculative_stats_snapshot(drafter) if drafter else None
+            sampler.begin()
             tic = time.perf_counter()
             try:
                 last, parts, at_first, first_at, last_at = generate()
@@ -600,12 +613,14 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights, plan,
                 log.write(line + "\n")
                 return 1
             wall = time.perf_counter() - tic
+            footprint = sampler.end()
             beside = host_beside(began) if began else {}
             peak = last.peak_memory * 1e9 if vlm else get_peak()
             after = host_snapshot()
             res = {"prompt_tps": last.prompt_tps, "generation_tps": last.generation_tps,
                    "prompt_tokens": getattr(last, "prompt_tokens", prompt_count),
-                   "generation_tokens": last.generation_tokens, "peak_memory_bytes": peak}
+                   "generation_tokens": last.generation_tokens, "peak_memory_bytes": peak,
+                   "footprint": footprint, "footprint_error": sampler.error}
             if vlm:
                 res.update(finish_reason=last.finish_reason, drafter=helper_stats(*(speculative_stats_since(drafter, counted) if drafter else (0, 0, 0))))
                 text, first_stop, count = "".join(parts), None, last.generation_tokens

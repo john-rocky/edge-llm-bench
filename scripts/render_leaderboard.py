@@ -5936,6 +5936,9 @@ HELPER_COLUMNS = ("device", "model", "question", "program", "without tok/s", "wi
 HELPER = ("A small helper model guesses the next tokens and the main model checks them. Both runs take the likeliest token each time. "
           "The replies can still differ, and how much the helper does depends on the question.")
 HELPER_TEXT_NOTE = 'A “no” in “same text” means that the two speeds are for different replies.'
+HELPER_MEMORY = ("On a Mac the peak memory is the process’s phys_footprint in MiB, from the prompt to the last token. MLX and mlx-vlm keep the "
+                 "weights in memory of their own, so the weights are in their numbers. LiteRT-LM gives the GPU the weights in a mapped file, "
+                 "so they are not in its number.")
 HELPER_UNTIMED = "first token not timed"
 HELPER_LEFT_OUT = "What this table leaves out, and why"
 HELPER_AVAILABILITY = "Which models have a helper model"
@@ -5948,6 +5951,7 @@ def helper_notes():
     fixed = next(line for line in prompt_notes if line.startswith("The words of the four questions were fixed on "))
     return [
         HELPER_TEXT_NOTE,
+        HELPER_MEMORY,
         "“Without” is the same model file with the helper switched off or its separate file left out.",
         f"{fixed.rstrip('.')} ({prompt_file}).",
     ]

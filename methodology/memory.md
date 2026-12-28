@@ -45,6 +45,9 @@ typically **higher** because RSS omits compressed pages, so numbers across the
 two eras are not byte-identical — re-measure a device to compare on one basis.
 `MemoryMonitor.residentMB()` is still available for the RSS reference.
 
+On a Mac, a child process samples `phys_footprint` for `mlx-lm` and `mlx-vlm` with `proc_pid_rusage` every 100 ms
+from the prompt to the last token, reporting the median and peak for each pass and the peak since launch in MiB.
+
 ## Reported values
 
 - `baseline_mb` — before the model is loaded
