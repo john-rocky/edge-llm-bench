@@ -164,7 +164,7 @@ def report(directory):
             arms[row["runtime"], row["model_id"], row["model_file"], row["context_tokens"]].append(row)
         read = compare.warm_arm if platform in ("mac", "linux") else board.arm_row
         # own_run: compare has the files of the runs it has just made at hand. These are stored ones, whose files a reader has to get
-        out.update(answers(platform, task, {arm: (arm[0], dict(compare.with_replies(read(some), (*arm[:2], task), told), own_run=False)) for arm, some in arms.items()}))
+        out.update(answers(platform, task, {arm: (arm[0], dict(compare.with_replies(read(some), compare.record_cell(some[-1]), told), own_run=False)) for arm, some in arms.items()}))
     return out
 
 
@@ -246,6 +246,24 @@ class OneAnswer(unittest.TestCase):
         self.assertTrue(said)
         for pair, (order, why) in said.items():
             self.assertIn("one reply went round in circles", why, pair)
+            self.assertIsNone(order)
+
+    def test_a_row_asked_with_a_text_is_looked_up_by_its_whole_name(self):
+        """A benchmark that read a real text says so in its row's name. What is open about its reply is found all the same."""
+        task = "native-benchmark-4096x256"
+        with tempfile.TemporaryDirectory(prefix="same-answer-") as tmp:
+            folder = Path(tmp, "raw", "2026-12-23-fixture-mac")
+            folder.mkdir(parents=True)
+            for name in ("a", "b"):
+                (folder / f"{name}.jsonl").write_text("".join(json.dumps({
+                    "id": f"{name}{n}", "runtime": "litert-lm", "task": task, "timestamp": f"2026-12-23T01:0{n}:00Z", "engineVersion": "v1",
+                    "model": {"id": "org/m", "file": name}, "conditions": {"iterationIndex": n, "nativePrompt": "text"},
+                    "device": {"modelIdentifier": "Mac16,9", "systemName": "macOS"},
+                    "metrics": {"decodeTokensPerSecond": 100 + n, "coldRun": n == 1}}) + "\n" for n in (1, 2, 3)))
+            said = report(folder)
+        self.assertTrue(said)
+        for pair, (order, why) in said.items():
+            self.assertIn("no answer at this length", why, pair)
             self.assertIsNone(order)
 
 
