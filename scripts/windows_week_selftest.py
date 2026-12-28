@@ -1156,11 +1156,30 @@ Get-GpuEngineUsers"""
 
     def finished_week(self):
         week, state, run, _, _ = self.fetched_list([TASK_LIST.strip().splitlines()[0]])
-        week.state_path = self.tmp / "week.json"
+        week.state_path = self.tmp / f"{KEY}-week.json"
         week.tries_path = self.tmp / "tries.json"
         state.update(sent=True, hold=windows_week.take_hold(self.hold, datetime.datetime.now()))
         week.save(state)
         return week, state, run
+
+    def test_the_hold_stays_until_the_pc_answers(self):
+        week, state, _ = self.finished_week()
+        until = datetime.datetime.now() + datetime.timedelta(hours=1)
+        state["release"] = until.isoformat()
+        week.save(state)
+        with mock.patch.object(windows_week, "host_facts", return_value=self.facts), \
+                mock.patch.object(week, "environment"), mock.patch.object(week, "fetch") as fetch, \
+                mock.patch.object(windows_week, "give_hold") as give:
+            for answer, error in ((OSError, OSError), (KeyboardInterrupt, KeyboardInterrupt), (None, windows_week.End)):
+                with mock.patch.object(week, "attend", side_effect=answer, return_value=None), self.assertRaises(error):
+                    week.close(state, until)
+            with mock.patch.object(week, "attend", return_value="OK"), \
+                    mock.patch.object(windows_week.tempfile, "TemporaryDirectory", side_effect=KeyboardInterrupt), \
+                    self.assertRaises(KeyboardInterrupt):
+                week.close(state, until)
+            fetch.assert_not_called()
+            give.assert_not_called()
+            self.assertEqual(windows_week.read_json(week.state_path), state)
 
     def test_a_failed_post_note_keeps_the_week(self):
         week, state, run = self.finished_week()
@@ -1202,6 +1221,64 @@ Get-GpuEngineUsers"""
             self.assertEqual(self.hold.read_text(), "another job")
             self.assertFalse(week.state_path.exists())
             self.assertTrue((pathlib.Path(run["campaign"]) / "host-logs/one/r00_run1.json").exists())
+
+    def test_a_summary_wait_leaves_only_the_post(self):
+        import argparse
+        week, state, run = self.finished_week()
+        windows_week.write_json(week.tries_path, dict(cause="no answer", count=3, since=week.day))
+        run["campaign"] = "results/raw/done-windows"
+        dj = windows_week.dj
+        args = argparse.Namespace(device="auto", dry_run=False, no_post=False)
+        with mock.patch.object(windows_week, "ROOT", self.repo), \
+                mock.patch.multiple(dj, ROOT=str(self.repo), LOG_DIR=str(self.tmp), NO_POST=False, _LOCKS={}), \
+                mock.patch.object(windows_week, "host_facts", return_value=self.facts) as laptop, \
+                mock.patch.object(week, "environment"), mock.patch.object(week, "attend", return_value="OK"), \
+                mock.patch.object(week, "fetch", return_value=self.tmp), mock.patch.object(week, "line"), \
+                mock.patch.object(dj, "open_log"), mock.patch.object(dj, "phone_gate_env", return_value={}), \
+                mock.patch.object(dj, "post_sitting") as post:
+            week.save(state)
+            with mock.patch.object(dj, "host_stage", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+                week.close(state, None)
+            post.assert_not_called()
+            self.assertFalse(week.state_path.exists())
+            self.assertFalse(week.tries_path.exists())
+            session = windows_week.read_json(self.repo / run["campaign"] / "SESSION.json")
+            self.assertTrue(session["admitted"])
+            self.assertEqual(dj.owed_posts(KEY), [dict(dirs=[run["campaign"]], extra=[], tries=0)])
+            dj._unlock(f".post.lock.{KEY}")
+            laptop.reset_mock()
+            windows_week.leftover(self.schedule, args)
+            laptop.assert_not_called()
+            self.assertEqual(post.call_args.args[1], [run["campaign"]])
+
+    def test_the_night_leaves_a_busy_disabled_or_exhausted_post_alone(self):
+        import argparse
+        import fcntl
+        dj = windows_week.dj
+        args = argparse.Namespace(device="auto", dry_run=False, no_post=False)
+        campaign = "results/raw/done-windows"
+        (self.repo / campaign).mkdir()
+        owed = dict(dirs=[campaign], extra=[], tries=0)
+        lock = self.tmp / f".post.lock.{KEY}"
+        with mock.patch.multiple(dj, ROOT=str(self.repo), LOG_DIR=str(self.tmp), NO_POST=False, _LOCKS={}), \
+                mock.patch.object(dj, "open_log"), mock.patch.object(dj, "post_sitting") as post, \
+                mock.patch.object(dj, "phone_gate_env", return_value={}) as gate:
+            dj._write_owed(KEY, [owed])
+            with lock.open("a+") as other:
+                fcntl.flock(other, fcntl.LOCK_EX)
+                windows_week.leftover(self.schedule, args)
+                post.assert_not_called()
+            with mock.patch.object(dj, "NO_POST", True):
+                windows_week.leftover(self.schedule, args)
+                post.assert_not_called()
+            self.assertEqual(dj.owed_posts(KEY), [owed])
+            used = dict(owed, tries=dj.POST_TRIES)
+            dj._write_owed(KEY, [used])
+            windows_week.leftover(self.schedule, args)
+            post.assert_not_called()
+            gate.assert_not_called()
+            self.assertEqual(dj.owed_posts(KEY), [used])
+            self.assertFalse(dj._LOCKS)
 
     def test_what_a_broken_copy_left_on_the_pc_goes_first(self):
         (self.scene / "cut").touch()
@@ -1442,6 +1519,7 @@ Get-GpuEngineUsers"""
         rule = text[text.index("function Get-TimeLack"):]
         rule = rule[:rule.index("\n}\n") + 3]
         ask = """
+function Get-GpuRest($Launch) { return 0 }
 $launch = [pscustomobject]@{ group = "g"; seconds = 100; longest = 150 }
 $other = [pscustomobject]@{ group = "h"; seconds = 9000; longest = 9000 }
 $runs = @([pscustomobject]@{ launch = $launch; ran = $false }, [pscustomobject]@{ launch = $launch; ran = $false }, [pscustomobject]@{ launch = $launch; ran = $false },
@@ -1457,12 +1535,18 @@ $runs[0].ran = $false
 "d:$(Get-TimeLack $runs[0] $runs)"
 $launch = [pscustomobject]@{ group = $null; seconds = $null }
 "e:$(Get-TimeLack ([pscustomobject]@{ launch = $launch; ran = $false }) $runs)"
+$unknown = [pscustomobject]@{ launch = [pscustomobject]@{ group = "g" }; ran = $false }
+$runs += $unknown
+"f:$(Get-TimeLack $runs[0] $runs)"
+$stopTime = [DateTime]::UtcNow.AddSeconds(1)
+"g:$(Get-TimeLack $unknown $runs)"
+"h:$(Get-TimeLack $unknown @($unknown, $unknown))"
 """
         script = self.tmp / "rule.ps1"
         script.write_text(rule + ask, encoding="utf-8")
         got = subprocess.run([PWSH, "-NoProfile", "-File", str(script)], capture_output=True, text=True, timeout=60 * SLOW)
-        self.assertEqual(got.stdout.split("\n")[:5], ["a:not enough time left: it takes 5 min, 3 were left", "b:", "c:not enough time left: it takes 3 min, 1 were left",
-                                                      "d:", "e:"], got.stderr)
+        self.assertEqual(got.stdout.splitlines(), ["a:not enough time left: it takes 5 min, 3 were left", "b:", "c:not enough time left: it takes 3 min, 1 were left",
+                                                      "d:", "e:", "f:", "g:", "h:"], got.stderr)
 
     def test_the_time_is_up(self):
         (self.scene / "engine-seconds").write_text(str(10 * SLOW), encoding="utf-8")      # both lists together take over three minutes

@@ -995,6 +995,17 @@ class Week:
                 return self.files_line(state, got, done)
             sessions = [(run, self.record(state, run, got)) for run in state["runs"]]
         dirs = []
+        for run, session in sessions:
+            if session:
+                dj.write_session(run["campaign"], session)
+                if session["admitted"]:
+                    dirs.append(run["campaign"])
+        if dirs:
+            self.tries_path.unlink(missing_ok=True)
+        owed, extra = dj.owed_words(dj.owed_posts(self.key)), dj.post_args(self.args, dirs) if self.args else ()
+        if dj.note_posts(self.key, [(dirs, extra)]) is False:
+            raise End(dj.EXIT_DEVICE, "could not save the post, keeping the week for retry")
+        self.drop(state, facts)
         gate = dj.phone_gate_env(self.dev, self.args, after_release=True) if self.args else {}   # a timing on this Mac goes first
         if self.args is not None and self.args.cells and dj.NO_POST:
             dj.log("the summary is not rebuilt: a list by hand without the post leaves that to whoever commits its folders")
@@ -1002,15 +1013,6 @@ class Week:
             with dj.host_stage("summary rebuild", env=gate, logger=dj.log):
                 rc, out = dj.sh([dj.PY, str(ROOT / "scripts" / "build_summary.py")], timeout=1800)
             dj.log(f"build_summary exit {rc}" + ("" if rc == 0 else f": {dj.one_line(out[-400:])}"))
-        for run, session in sessions:
-            if session:
-                dj.write_session(run["campaign"], session)
-                if session["admitted"]:
-                    dirs.append(run["campaign"])
-        owed, extra = dj.owed_words(dj.owed_posts(self.key)), dj.post_args(self.args, dirs) if self.args else ()
-        if dj.note_posts(self.key, [(dirs, extra)]) is False:
-            raise End(dj.EXIT_DEVICE, "could not save the post, keeping the week for retry")
-        self.drop(state, facts)
         code = dj.EXIT_OK if dirs else dj.EXIT_DEVICE
         self.lines(sessions, done, code, owed)
         dj.post_owed(self.key, dirs, extra, gate=gate)
@@ -1049,7 +1051,6 @@ class Week:
         if code != dj.EXIT_OK:
             whys = sorted({d["verdict"] for _, s in sessions if s for d in s["gate_deferred"]})
             raise End(code, "no row gave a record: " + ("; ".join(whys[:3]) or "no list started") + after, "failed")
-        self.tries_path.unlink(missing_ok=True)
         for run, s in sessions:
             if s is None:
                 continue
@@ -1274,16 +1275,28 @@ def leftover(schedule, args):
         week = Week(schedule, key, dev, args)
         week.rebuild = False    # this process is no sitting: a post may be at the same files
         left = read_json(week.state_path)
-        if not left or dj.device_lock(key):
+        if not left and (dj.NO_POST or not any(o["tries"] < dj.POST_TRIES for o in dj.owed_posts(key))):
             continue
-        dj.open_log(key, week.day)
-        dj.log(f"=== {key}: the nightly firing closes the week {left['id']}")
+        if dj.device_lock(key):
+            continue
+        # A post can outlive the firing that held the device lock.
+        post_lock = f".post.lock.{key}"
+        if not dj.NO_POST and dj._try_lock(post_lock) is not None:
+            dj._unlock(f".job.lock.{key}")
+            continue
         try:
-            week.close_left(left, datetime.datetime.now() + datetime.timedelta(minutes=2))
+            dj.open_log(key, week.day)
+            if left:
+                dj.log(f"=== {key}: the nightly firing closes the week {left['id']}")
+                week.close_left(left, datetime.datetime.now() + datetime.timedelta(minutes=2))
+            else:
+                dj.post_owed(key, gate=dj.phone_gate_env(dev, args, after_release=True))
         except End as why:
             week.line(why.code, why.words)
         except Exception as exc:  # noqa: BLE001  never the shared firing's end
             week.line(dj.EXIT_DEVICE, f"{type(exc).__name__}: {dj.one_line(exc, 200)}")
         finally:
+            if not dj.NO_POST:
+                dj._unlock(post_lock)
             dj._unlock(f".job.lock.{key}")
             dj.open_log("auto")
