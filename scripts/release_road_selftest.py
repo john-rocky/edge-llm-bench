@@ -4072,7 +4072,7 @@ def iphone():
 
         stack.enter_context(mock.patch.object(build_summary, "ROOT", str(root)))
         stack.enter_context(mock.patch.multiple(job, ROOT=str(root), LOG_DIR=str(logs), NO_POST=False, _LOCKS={".post.lock.p": 1},
-                            _AFTER=[], post_sitting=post, run_on_phone=run, hold_acquire=lambda *a: True, hold_release=lambda h: None,
+                            _AFTER=[], post_sitting=post, run_on_phone=run, hold_acquire=lambda *a, **kw: True, hold_release=lambda h: None,
                             device_lock=lambda k: None, _unlock=lambda k: None, phone_gate_env=lambda *a, **kw: {}, device_env=lambda d: {}))
         for day in (1, 0):
             shift = datetime.timedelta(days=day)

@@ -729,7 +729,8 @@ def morning(job, schedule, key, now=None, args=None):
 def pairs_of_the_morning(job, schedule, key, root, cells, waiting, now, posts):
     dev = schedule["devices"][key]
     said = dev["beside"]
-    left = clock(said["until"]) - now
+    until = clock(said["until"])
+    left = until - now
     pick = next(((number, runtime) for number, runtime, rows in waiting if enough(rows, left)), None)
     if not waiting:
         return None
@@ -741,7 +742,7 @@ def pairs_of_the_morning(job, schedule, key, root, cells, waiting, now, posts):
         return "a sitting is running on the phone"
     hold = None
     try:
-        hold = job.hold_acquire(schedule, dev)
+        hold = job.hold_acquire(schedule, dev, until=datetime.datetime.fromtimestamp(until))
         if hold is None:
             return "the phone cannot be held on this computer: no app is changed on it" + idle(shelf, pick[0], False, TWICE)
         version = build_ios_apps.app_of(pick[0], root)[1]["beside"].split("=", 1)[1]
@@ -753,7 +754,7 @@ def pairs_of_the_morning(job, schedule, key, root, cells, waiting, now, posts):
         env = {**os.environ, **job.device_env(dev), **job.phone_gate_env(dev, SimpleNamespace(dry_run=False))}
         code = job.run_on_phone(hold, [sys.executable, str(Path(__file__).resolve()), "sit", "--new", pick[0], "--cells", str(cells), "--until", said["until"],
                                        "--device", dev["udid"], "--app-id", dev["app"], "--phone", key, "--root", str(root), "--campaign", name],
-                                env=env, timeout=left + BACK_S)
+                                env=env, timeout=max(0, until - time.time()) + BACK_S)
         if (root / folder / "SESSION.json").is_file():
             posts.append(folder)
         word = {0: "every row has its pair", 1: "not every row has its pair", WAITS: "nothing was begun",

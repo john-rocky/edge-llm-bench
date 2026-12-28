@@ -11896,6 +11896,99 @@ def iphone_leftover_cases(tmp, dj):
        "leftovers: a success breaks the streak, three refusals end cleanup alone")
 
 
+def iphone_restore_cases(tmp, dj):
+    """A different app is on the phone when the job takes its hold."""
+    import iphone_app
+    import iphone_beside
+    st, gb, at = dj.iphone_store, 10**9, datetime.datetime(2099, 1, 5, 5, 30)
+    here, waiting, old = ("20990104.1", "20990104.2", "20990104.3")
+    path, cache = "tmp/CFNetworkDownload_A.tmp", "tmp/litert-test-" + old
+    why = ("the week's app is not on the phone, or the phone does not say so (exit 1, see the log): with the cable in and "
+           "the phone unlocked, by a person: python3 scripts/iphone_app.py back --phone iphone18pro")
+    app = Path(tmp) / "Week.app"
+    (app / "Resources").mkdir(parents=True)
+    for file in ("BenchmarkApp", "Resources/data"):
+        with (app / file).open("wb") as f:
+            f.truncate(gb // 10)
+    need = int(st.START_MARGIN) + gb // 5
+
+    @mock.patch.dict(os.environ, BENCH_IOS_APPS="")
+    def run(name, free=0, more=None, start=at):
+        w = IPhoneWeek(tmp, dj, "restore-" + name, there=("t",))
+        w.dev["parts"] = w.dev["parts"][:1]
+        shelf, phone = iphone_app.Shelf(w.key, w.base), w.iphone
+        shelf.write(shelf.path, {"number": here})
+        for p in list(phone.files):
+            if p.startswith(st.TMP):
+                phone.files[f"tmp/litert-test-{here}/" + p[len(st.TMP):]] = phone.files.pop(p)
+        phone.files.update({f"tmp/litert-test-{n}/m.xnnpack_cache": gb for n in (here, waiting)})
+        phone.files.update({"tmp/litert-unclear/x": gb, "tmp/unrelated": gb, st.HUB + "models--x/blobs/x": gb})
+        phone.files.update(more or {})
+        phone.room += free - phone.free
+        phone.wireless = name == "unknown"
+        lines, calls, fake, real = [], [], phone.call, st.call
+        phone.call = lambda cmd, timeout=st.CALL_S: (real if st.RUN else fake)(cmd, timeout)
+        there = {"number": waiting, "place": "other"}
+
+        def install(*args):
+            if phone.free >= need and name not in ("refused", "enough"):
+                there.update(number=here, place="here")
+            return there.copy(), ""
+
+        def tool(hold, cmd, timeout, out=None):
+            assert hold.names == [w.dev["hold"]] and Path(hold.path).exists()
+            if "settle" in cmd:
+                calls.append(("settle", timeout))
+                w.pass_time(1)
+                return int(bool(iphone_app.settle(shelf, w.dev["udid"], sleep=lambda s: None)))
+            if name == "late" and "rm" in cmd:
+                calls.append(("rm", timeout))
+                w.pass_time(timeout)
+                return 124
+            result, text = fake(cmd, timeout)
+            if "rm" in cmd:
+                w.pass_time(1)
+                if cache in cmd:
+                    phone.room -= gb // 10   # the phone gives back less than the files' sizes
+            calls.append((phone.calls[-1], timeout))
+            out.write(text)
+            return result
+
+        with mock.patch.object(iphone_app.Shelf, "folder", return_value=app), mock.patch.object(iphone_app, "install", install), \
+                mock.patch.object(iphone_app, "installed", lambda *a: there.copy()), mock.patch.object(iphone_app, "launch"), \
+                mock.patch.object(iphone_beside, "due", return_value=[(waiting, "litert-lm", [])]), \
+                mock.patch.object(iphone_app, "log", lines.append):
+            fire = w.an_evening if name == "evening" else w.a_night
+            try:
+                code, said = fire(start, run_on_phone=tool, log=lines.append, device_key_of=lambda dev: w.key, newer_app=lambda *a: None)
+            except dj.NotReady:
+                code, said = dj.EXIT_DEVICE, [r["reason"] for r in w.ledger]
+        assert st.RUN is None and not Path(w.dev["hold"]).exists() and (shelf.open() is None) == (code == dj.EXIT_OK)
+        logs = [line for line in lines if line.startswith(("week's app:", "download leftovers:", "storage: keeping", "drop:"))]
+        print(f"  {name}: {calls} {logs} {said}")
+        return calls, phone.removed, said
+
+    first = [("settle", dj.SETTLE_S)]
+    ask = [("lockdown", st.CALL_S)]
+    read = ask + [("files", st.CALL_S)]
+    remove = [("rm", st.REMOVE_S)] + ask
+    both = {path: gb // 5, cache + "/m.xnnpack_cache": gb * 3}
+    for name, words in (("back", "ok"), ("refused", why + "; 3.1 GB free; freed 3.1 GB")):
+        ok(run(name, more=both) == (first + read + remove * 2 + first, [path, cache], [words]),
+           f"week's app: {name} after the download and only the old cache")
+    ready = run("there", need, both)
+    ok(run("enough", need, both) == (first + ask, [], [why]) and ready == (first, [], ["ok"]),
+       "week's app: at the margin, one try and the same reason, no reading on success")
+    ok(run("unknown", more=both) == (first + ask, [], [why]), "week's app: no free reading, no deletion")
+    ok(run("nothing") == (first + read + first, [], [why + "; 0.0 GB free; freed 0.0 GB"]), "week's app: nothing may go")
+    calls, gone, said = run("late", more=both, start=at.replace(hour=7, minute=19, second=58))
+    ok(calls == [("settle", 2), ("lockdown", 1), ("files", 1), ("rm", 1)] and not gone
+       and said == [why + "; 0.0 GB free before cleanup; amount freed unknown"], "week's app: the morning has two seconds left")
+    calls, gone, said = run("evening", need - 1, {**both, path: 3 * gb}, at.replace(hour=1, minute=49, second=55))
+    ok(calls[:6] == [("settle", 5), ("lockdown", 4), ("files", 4), ("rm", 4), ("lockdown", 3), ("settle", 3)]
+       and gone == [path] and not said, "week's app: a byte short, the download is enough before the evening ends")
+
+
 def iphone_room_cases(tmp, dj):
     """What the morning finds after another list has used the phone."""
     import iphone_app
@@ -14078,6 +14171,7 @@ iphone_missing_case
 iphone_model_file_cases
 iphone_neural_cases
 iphone_reason_cases
+iphone_restore_cases
 iphone_room_cases
 iphone_time_cases
 iphone_weeks_cases
@@ -14135,8 +14229,8 @@ GROUPS = {
     "send-start": (send_start_cases,),
     "long": (long_list_cases, long_night_cases, cut_list_cases),
     "short": (short_list_cases, cut_cases, lost_nights_cases),
-    "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_leftover_cases, iphone_room_cases, iphone_reason_cases, iphone_missing_case,
-               iphone_neural_cases, iphone_model_file_cases, iphone_list_cases, iphone_length_cases, iphone_time_cases),
+    "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_leftover_cases, iphone_restore_cases, iphone_room_cases, iphone_reason_cases,
+               iphone_missing_case, iphone_neural_cases, iphone_model_file_cases, iphone_list_cases, iphone_length_cases, iphone_time_cases),
     "order": (last_night_case, short_estimates_case, release_order_cases),
     "by-day": (day_cases, one_version_nights, public_files_case),
 }

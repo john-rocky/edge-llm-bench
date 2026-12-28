@@ -179,11 +179,14 @@ def name_weekly(shelf, device, number=None, app=None, app_id=APP, tell=None):
 
 # ---------------------------------------------------------------- installs
 
+def app_size(path):
+    return sum(p.stat().st_size for p in path.rglob("*") if p.is_file())
+
+
 def install(device, path, app_id=APP, wait_s=0):
     """One install, marked like every large copy to a phone (host_stage). It waits at most `wait_s` for a measurement of this
     computer to end, and then goes on. (what the phone has afterwards, what the install printed)."""
-    size = sum(p.stat().st_size for p in path.rglob("*") if p.is_file())
-    with host_stage("app install", size, env={**os.environ, RELEASE_BY: str(time.time() + wait_s)}):
+    with host_stage("app install", app_size(path), env={**os.environ, RELEASE_BY: str(time.time() + wait_s)}):
         code, said = devicectl("install", "app", "--device", device, path, timeout=INSTALL_S)
     there = installed(device, app_id)
     if code:

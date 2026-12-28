@@ -365,7 +365,8 @@ class Job:
     def _unlock(self, name):
         self.calls.append("unlock")
 
-    def hold_acquire(self, schedule, dev):
+    def hold_acquire(self, schedule, dev, until=None):
+        assert until.strftime("%H:%M") == dev["beside"]["until"]
         self.calls.append("hold")
         if isinstance(self.hold, Exception):
             raise self.hold

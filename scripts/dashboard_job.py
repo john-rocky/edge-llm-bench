@@ -1456,18 +1456,30 @@ def iphone_untold(rel_path):
             if line.startswith("CELL_SKIP ios ") and line.endswith(f"reason={iphone_store.UNTOLD}")}
 
 
+def iphone_caches(dev, shelf, caches):
+    """The builds still waiting for a comparison and the old caches that can go."""
+    beside, waiting = dev.get("beside"), []
+    if beside:
+        import iphone_beside
+        waiting = iphone_beside.due(Path(ROOT), shelf, Path(ROOT) / beside["cells"], beside["sittings"])
+    numbers, old = {n for n, _, _ in waiting}, []
+    for number, drop in caches:
+        if not number:
+            log(f"storage: keeping {drop.path}: app number unknown")
+        elif number not in numbers:
+            old.append(drop)
+    return waiting, old
+
+
 def iphone_drops(key, dev, week, active, caches, known, keep, shelf):
     """Old caches first, then the evening's order. Even a retake that must wait another night keeps its files."""
     left, done = week
     runs = [iphone_items(dev, p["cells"]) for p in [*done, *reversed(left)]]
-    beside, waiting = dev.get("beside"), []
     try:
         again = regression_watch.pending_retakes(LOG_DIR, key, write=False, root=ROOT, due=datetime.datetime.max)
         wanted = {tuple(e["row"].split()[1:3]) for e in again}
-        if beside:
-            import iphone_beside
-            waiting = iphone_beside.due(Path(ROOT), shelf, Path(ROOT) / beside["cells"], beside["sittings"])
-            wanted.update((r.runtime, r.model) for _, _, rows in waiting for r in rows)
+        waiting, old = iphone_caches(dev, shelf, caches)
+        wanted.update((r.runtime, r.model) for _, _, rows in waiting for r in rows)
     except Exception as e:
         log(f"storage: keeping the app's files: waiting rows unknown ({one_line(e)})")
         return []
@@ -1475,13 +1487,11 @@ def iphone_drops(key, dev, week, active, caches, known, keep, shelf):
     if wanted - {(i.runtime, i.model) for i in protected}:
         log("storage: keeping the app's files: a waiting model is unknown")
         return []
-    numbers, old = {n for n, _, _ in waiting}, []
-    for number, drop in caches:
-        if not number:
-            log(f"storage: keeping {drop.path}: app number unknown")
-        elif number not in numbers:
-            old.append(drop)
     return old + iphone_store.removable(active, [*keep, *protected], known, runs)
+
+
+def phone_seconds(limit, until):
+    return min(limit, (until - datetime.datetime.now()).total_seconds()) if until else limit
 
 
 class IPhoneLeftovers:
@@ -1498,9 +1508,7 @@ class IPhoneLeftovers:
                 break
             if drop.path in self.tried:
                 continue
-            timeout = iphone_store.REMOVE_S
-            if until:
-                timeout = min(timeout, (until - datetime.datetime.now()).total_seconds())
+            timeout = phone_seconds(iphone_store.REMOVE_S, until)
             if timeout < 1:
                 self.stop = ", time limit reached"
                 break
@@ -1524,6 +1532,17 @@ class IPhoneLeftovers:
                 f"{self.failed} failed{self.stop}")
 
 
+def iphone_drop(dev, drop, until):
+    """Whether the entry went, or None if there was no time to try."""
+    timeout = phone_seconds(iphone_store.REMOVE_S, until)
+    if timeout < 1:
+        log("storage: no time for another deletion")
+        return None
+    failed = iphone_store.remove(dev, drop, timeout)
+    log(f"drop: {drop.path} ({drop.size / 1e9:.1f} GB): {failed or 'deleted'}")
+    return not failed
+
+
 def iphone_room(key, dev, env, desk, store, drops, need, until):
     """Try each entry once under the hold. Only a new reading tells how much room the phone gave back."""
     before, previous, deleted = store.free, iphone_store.RUN, False
@@ -1540,16 +1559,11 @@ def iphone_room(key, dev, env, desk, store, drops, need, until):
             cleared = False
             drops = drops[len(batch):]
             for drop in batch:
-                timeout = iphone_store.REMOVE_S
-                if until:
-                    timeout = min(timeout, (until - datetime.datetime.now()).total_seconds())
-                if timeout < 1:
-                    log("storage: no time for another deletion")
+                gone = iphone_drop(dev, drop, until)
+                if gone is None:
                     drops = []
                     break
-                failed = iphone_store.remove(dev, drop, timeout)
-                deleted |= not failed
-                log(f"drop: {drop.path} ({drop.size / 1e9:.1f} GB): {failed or 'deleted'}")
+                deleted |= gone
             fresh = iphone_storage(key, dev, env)
             if fresh is None or fresh.free is None:
                 return store
@@ -4163,7 +4177,7 @@ class PhoneHold:
                 else f"WARN hold release failed: {path}: {out.strip()}")
 
 
-def hold_acquire(schedule, dev, line=None):
+def hold_acquire(schedule, dev, line=None, until=None):
     """The device hold for a sitting -> PhoneHold, None without a hold. `line`: what line_join returned (its phone is
     this process's already), to which the phone's other names are added here. On a refusal nothing stays taken."""
     cli, path = expand(schedule.get("hold_cli")), expand(dev.get("hold"))
@@ -4187,7 +4201,7 @@ def hold_acquire(schedule, dev, line=None):
             check_holds(dev, False, line=False)
         except Busy as e:
             raise Busy(f"{e} (taken while this sitting took {path}: given back)")
-        week_app(dev, h)
+        week_app(dev, h, until)
     except BaseException:
         if h.names:
             hold_release(h)
@@ -4198,7 +4212,58 @@ def hold_acquire(schedule, dev, line=None):
 SETTLE_S = 900      # the way back in three tries, each as long as an install may take
 
 
-def week_app(dev, hold):
+def week_app_room(dev, hold, shelf, until):
+    """Free space for the install. Only a confirmed shortage calls for another try and adds to the reason."""
+    import iphone_app
+    end = datetime.datetime.now() + datetime.timedelta(minutes=10)
+    end = min(end, until) if until else end
+    weekly = shelf.weekly()
+    if not weekly or phone_seconds(iphone_store.CALL_S, end) < 1:
+        return ""
+    try:
+        size = iphone_app.app_size(shelf.folder(weekly))
+    except (iphone_app.Phone, OSError):
+        return ""
+    if not size:
+        return ""
+    need = size + iphone_store.START_MARGIN
+    previous, before = iphone_store.RUN, None
+    try:
+        iphone_store.RUN = phone_tool(hold, end)
+        before = free = iphone_store.read_free(dev)
+        if before is None or before >= need:
+            return ""
+        log(f"week's app: {before:,} bytes free, need {need:,.0f}")
+        store = iphone_store.Store(iphone_store.read_files(dev), before)
+        leftovers = IPhoneLeftovers()
+        if leftovers.clear(dev, store, end):
+            log(leftovers.words())
+            free = iphone_store.read_free(dev)
+        if free is not None and free < need:
+            try:
+                _, drops = iphone_caches(dev, shelf, iphone_store.for_app(store, weekly)[1])
+            except Exception as e:
+                log(f"storage: keeping the caches: waiting builds unknown ({one_line(e)})")
+                drops = []
+            for drop in drops:
+                if iphone_drop(dev, drop, end) is None:
+                    break
+                free = iphone_store.read_free(dev)
+                if free is None or free >= need:
+                    break
+    except (iphone_store.Unread, OSError) as e:
+        log(f"storage: not read: {e}")
+        if before is None:
+            return ""
+        free = None
+    finally:
+        iphone_store.RUN = previous
+    if free is None:
+        return f"{before / 1e9:.1f} GB free before cleanup; amount freed unknown"
+    return f"{free / 1e9:.1f} GB free; freed {max(0, free - before) / 1e9:.1f} GB"
+
+
+def week_app(dev, hold, until=None):
     """The iPhone holds one app of the bench at a time: whoever takes it sees to it first that this is the week's app, before
     a row, a download or a look runs on another version (scripts/iphone_app.py, settle). NotReady when it is not there and
     does not come back."""
@@ -4209,11 +4274,21 @@ def week_app(dev, hold):
     shelf = iphone_app.Shelf(key, ROOT)
     if shelf.open() is None and shelf.weekly() is None:
         return
-    code = run_on_phone(hold, [sys.executable, os.path.join(ROOT, "scripts", "iphone_app.py"), "settle", "--device", dev["udid"],
-                               "--app-id", dev["app"], "--phone", key], timeout=SETTLE_S)
+    cmd = [sys.executable, os.path.join(ROOT, "scripts", "iphone_app.py"), "settle", "--device", dev["udid"],
+           "--app-id", dev["app"], "--phone", key]
+    timeout = phone_seconds(SETTLE_S, until)
+    code = run_on_phone(hold, cmd, timeout=timeout) if timeout >= 1 else 124
+    if not code:
+        return
+    words = week_app_room(dev, hold, shelf, until) if hold else ""
+    if words:
+        timeout = phone_seconds(SETTLE_S, until)
+        log(f"week's app: {words}" + ("; trying again" if timeout >= 1 else ""))
+        if timeout >= 1:
+            code = run_on_phone(hold, cmd, timeout=timeout)
     if code:
         raise NotReady(f"the week's app is not on the phone, or the phone does not say so (exit {code}, see the log): with the cable in and "
-                       f"the phone unlocked, by a person: python3 scripts/iphone_app.py back --phone {key}")
+                       f"the phone unlocked, by a person: python3 scripts/iphone_app.py back --phone {key}" + (f"; {words}" if words else ""))
 
 
 def alias_holds(schedule, dev):
@@ -7070,11 +7145,19 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         info["window_halves"] = True    # one part per sitting: the storage halves, each a part (§13)
     # before the hold: the anchor phase and the first payload run must end by release_by (TooLate)
     fit = window_plan(schedule, key, dev, args, info, deadline) if deadline is not None else None
+    if platform == "iphone" and not dry:
+        until = deadline
+        runs = [p.cells for p in payload_plan(schedule, dev, args, info) if p.cells not in info.get("late", ())]
+        if fit is not None and runs:
+            anchor_s, run_s = first_need(fit, runs[0])
+            until -= datetime.timedelta(seconds=anchor_s + run_s + hold_eta.GATE_RESERVE_S)
     if dry:
         log("plan:")
     if HOLD_KEEPER is not None:
         log(f"hold kept by keeper pid {HOLD_KEEPER} (not acquired / not released by the job)"
             + (" [dry-run]" if dry else ""))
+    elif not dry and platform == "iphone":
+        desk.hold = hold_acquire(schedule, dev, line=line, until=until)
     elif not dry:
         desk.hold = hold_acquire(schedule, dev, line=line)
     hold = desk.hold
@@ -7091,14 +7174,10 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             window_test(fit, first, dev, args, deadline)
     rows_out = {}
     if platform == "iphone" and not dry:
-        runs = [p.cells for p in payload_plan(schedule, dev, args, info) if p.cells not in info.get("late", ())]
         # in a firing that goes on with the next part (own_firing)
         week = week_parts(schedule, key, dev, datetime.datetime.now().astimezone()) if getattr(args, "one_part", False) else None
         others = week and any(p["cells"] not in {*runs, *skip_tonight} for p in week[0])
-        spare = None
-        if fit is not None and runs:
-            anchor_s, run_s = first_need(fit, runs[0])
-            spare = ((deadline - datetime.datetime.now()).total_seconds() - anchor_s - run_s - hold_eta.GATE_RESERVE_S, run_s)
+        spare = ((until - datetime.datetime.now()).total_seconds(), run_s) if fit is not None and runs else None
         retake = bool(getattr(args, "retake", None))
         rows_out = iphone_start(key, dev, runs, schedule["anchors"], env, retake=retake, spare=spare, others=others,
                                 week=week if not args.cells or retake else None, desk=desk)
@@ -11020,7 +11099,7 @@ def iphone_evening_steps(schedule, key, dev, args, start, end, made, note):
         try:
             if not dry:
                 hold = line_join(schedule, dev, end, 15, f"the evening check ends by {end:%H:%M}")
-                hold = hold_acquire(schedule, dev, line=hold)
+                hold = hold_acquire(schedule, dev, line=hold, until=end)
                 iphone_store.RUN = phone_tool(hold) if hold is not None else None
             busy = iphone_runner_busy(dev["udid"], dev)
             if busy:
@@ -11128,11 +11207,15 @@ def iphone_evening_steps(schedule, key, dev, args, start, end, made, note):
     return code
 
 
-def phone_tool(hold):
+def phone_tool(hold, until=None):
     """How iphone_store.call runs a device tool while `hold` is this process's: through run_on_phone, so its process group is
     in the hold before it starts. A job that is killed hard leaves the tool, and the app's launch under it, running: the phone
     then stays taken until they have ended, where a hold of a dead process alone would look free."""
     def run(cmd, timeout):
+        if until:
+            timeout = phone_seconds(timeout, until)
+            if timeout < 1:
+                return 124, "time limit reached"
         with tempfile.TemporaryFile("w+", errors="replace") as out:
             began = time.monotonic()
             rc = run_on_phone(hold, cmd, timeout=timeout, out=out)
