@@ -1526,7 +1526,9 @@ def run_checks(root, workflow, limits, log=None, jobs=1, against=None):
         if jobs == 1:
             tree.lists = [list(range(len(tree.steps)))]
         run_trees([tree], limits, jobs)
-        red = [number for number in sorted(tree.done) if tree.done[number][0] != "PASS" and tree.steps[number][0] not in tree.on_a_mac]
+        # As in Tree.report, a step cut short in a Mac job is unfinished even on another computer.
+        red = [number for number, (status, _) in sorted(tree.done.items())
+               if status != "PASS" and (unended(status) or tree.steps[number][0] not in tree.on_a_mac)]
         if against is None:
             return tree.report(log)
         kinds = {word: [] for word in ("red here only", "red without the change too", "red once, fine alone")}
@@ -1536,29 +1538,30 @@ def run_checks(root, workflow, limits, log=None, jobs=1, against=None):
             base = Tree("", workflow, base_temp, root=against, local=True)
             for number in red:
                 job, step = tree.steps[number]
-                status, output = tree.run(number, limits)
-                tree.lines[number] += [f"again: {status}", *(red_lines(output) if status != "PASS" else [])]
-                if status == "PASS":
+                again, output = tree.run(number, limits)
+                tree.lines[number] += [f"again: {again}", *(red_lines(output) if again != "PASS" else [])]
+                if again == "PASS":
                     kinds["red once, fine alone"].append(title(step))
                 else:
                     base.place(job)
                     failed = False
-                    if "RUNNER_TEMP" in step:
-                        for earlier, (owner, command) in enumerate(base.steps[:number]):
-                            if owner != job or "RUNNER_TEMP" not in command:
-                                continue
-                            if earlier not in base.done:
-                                base.done[earlier] = base.run(earlier, limits)
-                            status, output = base.done[earlier]
-                            if status != "PASS":
-                                failed = True
-                                tree.lines[number] += [f"prerequisite without the change: {status} {title(command)}", *red_lines(output)]
+                    # Earlier steps can leave packages in the job's Python or files in its shared folder.
+                    for earlier, (owner, command) in enumerate(base.steps[:number]):
+                        if owner != job or not ("-m pip " in command or "RUNNER_TEMP" in step and "RUNNER_TEMP" in command):
+                            continue
+                        if earlier not in base.done:
+                            base.done[earlier] = base.run(earlier, limits)
+                        status, output = base.done[earlier]
+                        if status != "PASS":
+                            failed = True
+                            tree.lines[number] += [f"prerequisite without the change: {status} {title(command)}", *red_lines(output)]
                     if failed:
                         kinds["red here only"].append(title(step))
                         continue
                     status, output = base.done[number] = base.run(number, limits)
                     tree.lines[number] += [f"without the change: {status}", *(red_lines(output) if status != "PASS" else [])]
-                    kinds["red here only" if status == "PASS" else "red without the change too"].append(title(step))
+                    different = status == "PASS" or unended(again) != unended(status)
+                    kinds["red here only" if different else "red without the change too"].append(title(step))
         result = tree.report(log, ending=[f"{kind}: {step}" for kind, steps in kinds.items() for step in steps])
         return {**result, "new_failures": kinds["red here only"]}
 

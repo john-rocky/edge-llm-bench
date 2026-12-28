@@ -1702,6 +1702,61 @@ def local_check_prerequisites(temp):
     assert 'prerequisite' in said and 'test -f changed && touch "$RUNNER_TEMP/base"' in said, said
 
 
+def local_check_packages(temp):
+    current, base = temp / "package-current", temp / "package-base"
+    for root in (current, base):
+        # Stand in for pip. Only this checkout's Python can import what it installs.
+        put(root, "pip.py", """from pathlib import Path
+import site
+Path(site.getsitepackages()[0], "package_for_checks.py").touch()
+with open("installs", "a") as out:
+    out.write("x")
+""")
+    put(current, "changed", "")
+    workflow = put(temp, "package-checks.yml", """jobs:
+  together:
+    steps:
+      - run: python -m pip install --no-index package_for_checks
+      - run: touch unrelated
+      - run: python -c 'import package_for_checks' && test ! -f changed
+      - run: python -c 'import package_for_checks' && exit 7
+""")
+    said = run([sys.executable, str(TRIGGER), "checks", str(current), "--workflow", str(workflow), "--against", str(base)],
+               temp, expected=1)
+    assert "red here only: python -c 'import package_for_checks' && test ! -f changed" in said, said
+    assert "red without the change too: python -c 'import package_for_checks' && exit 7" in said, said
+    assert (base / "installs").read_text() == "x" and not (base / "unrelated").exists(), said
+
+
+def local_check_endings(temp):
+    current, base = temp / "slow-current", temp / "slow-base"
+    current.mkdir()
+    base.mkdir()
+    put(current, "changed", "")
+    workflow = put(temp, "slow-checks.yml", """jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - run: test ! -f changed || sleep 30
+      - run: exit 4
+  here:
+    steps:
+      - run: if test -f changed; then sleep 30; else exit 7; fi
+      - run: if test -f changed; then exit 8; else kill -TERM $$; fi
+      - run: sleep 30
+""")
+    said = io.StringIO()
+    with mock.patch.object(version_trigger.sys, "platform", "linux"), contextlib.redirect_stdout(said), \
+            mock.patch.object(version_trigger, "STEP_LIMITS", version_trigger.STEP_LIMITS._replace(look=0.05, wall=0.5)):
+        code = version_trigger.main(["checks", str(current), "--workflow", str(workflow), "--against", str(base)])
+    text = said.getvalue()
+    assert code == 1 and "red here only: test ! -f changed || sleep 30" in text, text
+    assert "cannot run here, CI runs it where it can: exit 4" in text, text
+    assert "red here only: if test -f changed; then sleep 30; else exit 7; fi" in text, text
+    assert "red here only: if test -f changed; then exit 8; else kill -TERM $$; fi" in text, text
+    assert "red without the change too: sleep 30" in text, text
+
+
 def main():
     cases = 0
 
@@ -2090,6 +2145,10 @@ if '--beside' in sys.argv:
         local_checks(temp)
         local_check_prerequisites(temp)
         case("local checks run across jobs, isolate parallel steps and compare what is red")
+        local_check_packages(temp)
+        case("local checks install the job's packages once on the base before comparing failures")
+        local_check_endings(temp)
+        case("local checks count a step cut short on just one side, even in a Mac job on Linux")
 
         log = temp / "checks.txt"
         result = trigger("checks", root, "--log", log, expected=1)
