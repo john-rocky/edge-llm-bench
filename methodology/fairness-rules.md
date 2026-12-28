@@ -1467,7 +1467,8 @@ Not yet, our tables ask for less than this:
   another product, another build, another library on the CPU or another processor. The trial stays in the fold below the table
   with both speeds, the time of the whole task and its day. It has no colour and is in no order. Where it took at
   least 5 % less time for the whole task than the same program with its present setting, its line says so. The last line of
-  `scripts/front_files.py` counts these trials.
+  `scripts/front_files.py` counts these trials. A run that names another setting in its list row (`set=`) appears on its
+  trial's own page under `results/trials` and stays out of this fold.
 - <a id="second-form-rule"></a>A runtime whose maker publishes it as two programs is one runtime, and one of the two forms is
   the counted one. For MLX on the Mac that is the Swift package. Where a pair run in turn has shown the other form more than 5 %
   faster on the whole task for one model, both forms count for that model (`methodology/second-forms.tsv`), and the comparison

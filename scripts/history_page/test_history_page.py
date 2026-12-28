@@ -5197,6 +5197,80 @@ class HistoryPage(unittest.TestCase):
         self.assertRegex(self.digest()[0], r"decode LiteRT-LM 100, ExecuTorch 200 and llama\.cpp 80\.0.*ExecuTorch not ranked: the files are not known to have the same bits")
         self.assertNotIn("higher number", self.digest()[0])     # the five lines say how runtimes stand: an order of own files says nothing there
 
+    def test_explicit_setting_stays_on_its_trial_page(self):
+        trial = {"settings": "onchip:1", "sha": "b" * 64}
+        row = ("llama.cpp-gpu", "b13642", 20, 200, {"sha": "a" * 64})
+        faster = ("llama.cpp-gpu", "b13642", 39, 390, trial)
+        line = f"android llama.cpp {FILES['llama.cpp'][0]} {HEAD} backend=gpu"
+        for case in ("comparison", "releases", "files", "commands", "failure"):
+            with self.subTest(case=case):
+                self.fresh()
+                self.results.session("2026-12-24", [row], run="0001", phone=OWN)
+                rows = [faster] if case in ("comparison", "failure") else [row, faster]
+                if case == "releases":
+                    rows.append(("llama.cpp-gpu", "b13683", 42, 400, trial))
+                name = self.results.session("2026-12-28", rows, run="0002", phone=OWN, cells="list.cells" if case == "commands" else None)
+                path = Path(self.results.path, "raw", name)
+                if case == "comparison":
+                    before = page_module.render(news.compute(records.read(self.results.path)))
+                    (path / "compare.json").write_text("{}")
+                if case == "commands":
+                    (path / "list.cells").write_text(f"{line}\n{line} set=onchip:1\n")
+                if case == "failure":
+                    (path / "FAILURES.txt").write_text(f"FAIL llama.cpp-gpu {FILES['llama.cpp'][0]} {HEAD} rc=139\n")
+                folder = records.read(self.results.path)
+                if case == "failure":
+                    self.assertIn(name, folder.sessions)
+                page = page_module.render(news.compute(folder))
+                if case == "comparison":
+                    self.assertEqual("with onchip:1" in before, "with onchip:1" in page)
+                if case == "commands":
+                    self.assertEqual(len(folder.commands[name]), 2)
+                    self.assertNotIn("a trial of a setting)", page)
+                self.assertNotIn("49 % shorter", page)
+                self.assertNotIn("with onchip:1", page)
+
+    def test_an_onchip_trial_cannot_change_the_shown_rows_or_the_front_file(self):
+        import front_files
+
+        def shown():
+            folder = records.read(self.results.path)
+            data = news.compute(folder)
+            front = [front_files.file_title(row["cells"]["llama.cpp"])
+                     for rows in data["tables"].values() for row in rows if "llama.cpp" in row["cells"]]
+            return front, list(front_files.waiting(data)), folder.rows
+
+        public_file = FILES["llama.cpp"][1]
+        self.results.session("2026-12-24", [("llama.cpp-gpu", "b13642", 80, 800),
+                                            ("litert-lm-gpu", "v0.21.0", 100, 1000)], run="0001", phone=OWN)
+        front, waiting, rows = shown()
+        self.assertEqual(front, [public_file])
+        self.assertEqual(len(rows), 6)
+
+        trial = {"settings": "onchip:1", "openclFaGmem": ["kernel_flash_attn_gmem"],
+                 "source": (FILES["llama.cpp"][0], "Qwen3-0.6B-trial-Q4_0.gguf")}
+        self.results.session("2026-12-25", [("llama.cpp-gpu", "b13642", 800, 8000, trial)], phone=OWN)
+        self.assertEqual(shown(), (front, waiting, rows))
+
+        raw = Path(self.results.path) / "raw"
+        for every in (False, True):
+            path, count = build_summary.build_device(raw_dirs=[raw], out_dir=Path(self.results.path) / "summary", every=every)
+            self.assertEqual(count, len(rows))
+            self.assertNotIn("Qwen3-0.6B-trial-Q4_0.gguf", Path(path).read_text())
+
+    def test_a_record_with_bad_conditions_does_not_stop_history(self):
+        day = "2026-12-24"
+        name = self.results.session(day, [("llama.cpp-gpu", "b13642", 80, 800)], runs=1, phone=OWN)
+        path = Path(self.results.path, "raw", name, "app-path-android", "bad.json")
+        bad = self.results.record("llama.cpp-gpu", "b13642", 80, 800, day + "T10:00:00Z")
+        bad["conditions"] = "broken"
+        path.write_text(json.dumps(bad))
+        folder = records.read(self.results.path)
+        self.assertEqual(len(folder.rows), 1)
+        (unusable,) = folder.unusable
+        self.assertEqual(Path(unusable[0]).name, path.name)
+        self.assertIn("fields do not have the expected form", unusable[1])
+
     def test_a_short_check_run_does_not_replace_a_full_sitting(self):
         """The sitting behind a number is the bench's choice (render_leaderboard.latest_session): of the newest version the newest full
         one, on the same night and on a later one."""

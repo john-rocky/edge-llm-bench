@@ -1833,6 +1833,11 @@ def with_record(row, key):
     return {**row, "source_record": key, **last}
 
 
+def is_engine_trial(record):
+    """A row with an explicit trial setting stays out of results/summary and of the tables of ./bench page."""
+    return bool((record.get("conditions") or {}).get("settings"))
+
+
 def build_device(raw_dirs=None, out_dir=None, every=False):
     """Public device-runs.csv: ordinary device rows under this tree's results/raw
     or the --raw-dir dirs, written into results/summary or --out-dir. `every`: with the
@@ -1842,7 +1847,7 @@ def build_device(raw_dirs=None, out_dir=None, every=False):
     rows = committed_rows(left_out_records(ROOT)) if raw_dirs is None else []
     screens = {}    # campaign dir -> its text_screen.json (text_screen_of)
     for f, d, key in iter_device_records(raw_dirs=raw_dirs, with_source_key=True, exclude_comparisons=not every):
-        if (d.get("conditions") or {}).get("settings"):
+        if is_engine_trial(d):
             continue
         row = device_row(f, d, screens, raw_dirs=raw_dirs)
         if row is not None:

@@ -115,6 +115,8 @@ def read(results, say=lambda words: None):
         waiting.discard(path[len(folder.raw) + 1:].split(os.sep, 1)[0])
         say(f"read {len(seen):,} files of records, of {every - len(waiting):,} of {every:,} folders")
         try:
+            if build_summary.is_engine_trial(record):
+                continue
             row = build_summary.device_row(path, record, screens, raw_dirs=[folder.raw])
             if row is None:
                 folder.unusable.append((_rel(folder, path), "it has no measurements"))
