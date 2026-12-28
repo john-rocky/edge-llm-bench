@@ -16,7 +16,7 @@ mac litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=cpu coo
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-1024-gen256 backend=cpu cooldown=60 context-tokens=2048 turns=qwen3-4b-cpu-1k
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-1024-gen256 backend=cpu cooldown=60 context-tokens=2048 turns=qwen3-4b-cpu-1k beside=b13683
 mac onnxruntime-genai onnx-community/Qwen3-4B-ONNX long-context-1024-gen256 backend=cpu cooldown=60 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048 turns=qwen3-4b-cpu-1k
-mac executorch own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 cooldown=60 context-tokens=2048 turns=qwen3-4b-cpu-1k
+mac executorch own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 cooldown=60 context-tokens=2048 threads=8 turns=qwen3-4b-cpu-1k
 # Qwen3 on the Mac's GPU: the settings of ExecuTorch's LFM2 recipe for MLX, with groups of 64 and a BF16 token table on the GPU.
 # With 0.6B and 1.7B the 1K text took 11 to 12% less time than with the files before (results/trials/2026-12-27-executorch-lfm2-recipe-m4max-gpu).
 mac executorch own-export/Qwen3-4B-ET1.5.1-mlx-4w-g64-bf16-ctx2048 long-context-1024-gen256 backend=mlx local=1 file=Qwen3-4B-ET1.5.1-mlx-4w-g64-bf16-ctx2048.pte recipe=et1.5.1-mlx-4w-g64-bf16 cooldown=60 context-tokens=2048

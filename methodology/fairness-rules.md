@@ -1508,6 +1508,9 @@ Not yet, our tables ask for less than this:
   when runs in turn show the whole task more than 5 % faster with it.
   The Pixel 8a setting selects the four middle cores (`taskset f0`), as LiteRT-LM's guide
   `docs/getting-started/build-and-run.md` advises for benchmarks on Android.
+- On the CPU of the Mac Studio (M4 Max) ExecuTorch runs with 8 threads, half of the cores as its guide suggests. In runs in
+  turn the whole task took less time than with the 16 it takes by itself, while the 1K text is read 10 to 18 % more slowly
+  (`results/trials/2026-12-28-executorch-threads-mac-cpu/`).
 - On a phone's CPU llama.cpp runs its maker's file for Snapdragon chips on the Galaxy S26, the Pixel 11 Pro and the Pixel 8a,
   and its general Android file on any other phone (`android/phone-settings.json`). On a phone's GPU and NPU that file gets the
   number of threads and the poll value that the start script of its own release sets.
@@ -1600,7 +1603,7 @@ And LiteRT-LM on the Galaxy S26's NPU and two cells at 1,024 / 256 run builds of
 | llama.cpp | micro-batch | Snapdragon accelerator chat and NPU bench 1024, Swift 512, GPU bench keeps 512 | 512, Snapdragon script 1024 for chat and NPU bench | maker - follow the Snapdragon script and Swift library defaults |
 | MLX | prompt step | Swift package step unless a trial names 1 to 1023 tokens | model chooses step, balanced chunks | maker - let each model choose its prompt step |
 | ONNX Runtime | passes and rest | Android CPU normally 2 passes with 120 s rest | local runner 1 pass, no rest | same for all - let the CPU cool before repeating the prompt |
-| ExecuTorch | CPU threads | Android CPU 4, on the Galaxy S26 8, optional Mac override | -1 (automatic: one per core, without the slow cores it knows by name. On the Mac Studio (M4 Max) it knows none and takes 16) | maker - follow the mobile recommendation, or a count that was faster in turns |
+| ExecuTorch | CPU threads | Android CPU 4, on the Galaxy S26 8, on the Mac Studio (M4 Max) 8 | -1 (automatic: one per core, without the slow cores it knows by name. On the Mac Studio (M4 Max) it knows none and takes 16) | maker - follow the mobile recommendation, or a count that was faster in turns |
 
 ### 16.9 Versions: official releases, named in our files of pins
 
