@@ -198,6 +198,7 @@ import night_plan as night_notes  # noqa: E402
 import flat_build  # noqa: E402
 from phone_host_gate import MIN_TRANSFER, RELEASE_BY, WAIT_TOOL, host_stage, light_step, window_open  # noqa: E402
 from phone_line import pid_alive, same_pid  # noqa: E402
+from validate_cells import mac_capture_name as capture_name  # noqa: E402
 from validate_cells import MAC_BESIDE_PROGRAMS, MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows, parse_line, sampler_of  # noqa: E402
 import gap_fill  # noqa: E402
 import gone_runs  # noqa: E402
@@ -5877,40 +5878,7 @@ def beside_words(rel_paths):
 
 
 def mac_capture_name(c):
-    """The capture name assigned by bench_matrix_mac.sh's mac_cells and run_cell."""
-    rt, opts = c["runtime"], c["opts"]
-    if rt == "litert-lm" and opts.get("backend") == "npu":
-        rt = "litert-lm-npu"
-    stem = f"{rt}_{c['model_id']}_{c['task']}".replace("/", "_").replace(".", "_")
-    if opts.get("backend"):
-        stem += "_" + opts["backend"]
-    if opts.get("ynnpack") == "1":
-        stem += "_ynnpack"
-    if opts.get("sampler"):
-        stem += "_sampler-" + opts["sampler"]
-    if opts.get("native-prompt") == "text":
-        stem += "_prompt-text"
-    if opts.get("drafter"):
-        stem += "_drafter-" + opts["drafter"]
-    if opts.get("context-tokens"):
-        stem += "_ctx" + opts["context-tokens"]
-    if opts.get("beside"):
-        stem += "_beside" + opts["beside"].replace(".", "_")
-    if opts.get("engine-build"):
-        stem += "_" + opts["engine-build"].replace(".", "_")
-    if rt == "executorch":
-        artifact = f"{opts.get('file', '')}|{opts.get('recipe', '')}"
-    elif rt == "uzu":
-        artifact = f"{opts.get('file', '')}|{opts.get('recipe', '')}|{opts.get('thinking', 'model-default')}"
-    elif rt in ("litert-lm-npu", "onnxruntime-genai", "mlx-lm", "mlx-vlm"):
-        artifact = f"{opts.get('file', '')}|{opts.get('revision', '')}"
-        if rt == "mlx-vlm":
-            artifact += f"|{opts['drafter-file']}"
-    else:
-        artifact = None
-    if artifact is not None:
-        stem += "_" + hashlib.sha256(artifact.encode()).hexdigest()[:12]
-    return stem + ".jsonl"
+    return capture_name(c["runtime"], c["model_id"], c["task"], c["opts"])
 
 
 def matches_model_file(cell, file):

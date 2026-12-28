@@ -16,6 +16,7 @@ of ops/dashboard-v1/schedule.json (--schedule), read only when a row has one.
 Exit 1 on any error; warnings don't fail.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -487,6 +488,44 @@ def sampler_of(row):
     return ""
 
 
+def mac_capture_name(rt, mid, task, opts):
+    """The capture name assigned by bench_matrix_mac.sh's mac_cells and run_cell."""
+    if rt == "litert-lm" and opts.get("backend") == "npu":
+        rt = "litert-lm-npu"
+    stem = f"{rt}_{mid}_{task}".replace("/", "_").replace(".", "_")
+    if opts.get("backend"):
+        stem += "_" + opts["backend"]
+    if opts.get("ynnpack") == "1":
+        stem += "_ynnpack"
+    if opts.get("sampler"):
+        stem += "_sampler-" + opts["sampler"]
+    if opts.get("native-prompt") == "text":
+        stem += "_prompt-text"
+    if opts.get("drafter"):
+        stem += "_drafter-" + opts["drafter"]
+    if opts.get("context-tokens"):
+        stem += "_ctx" + opts["context-tokens"]
+    if opts.get("start"):
+        stem += "_start" + opts["start"]
+    if opts.get("beside"):
+        stem += "_beside" + opts["beside"].replace(".", "_")
+    if opts.get("engine-build"):
+        stem += "_" + opts["engine-build"].replace(".", "_")
+    if rt == "executorch":
+        artifact = f"{opts.get('file', '')}|{opts.get('recipe', '')}"
+    elif rt == "uzu":
+        artifact = f"{opts.get('file', '')}|{opts.get('recipe', '')}|{opts.get('thinking', 'model-default')}"
+    elif rt in ("litert-lm-npu", "onnxruntime-genai", "mlx-lm", "mlx-vlm"):
+        artifact = f"{opts.get('file', '')}|{opts.get('revision', '')}"
+        if rt == "mlx-vlm":
+            artifact += f"|{opts['drafter-file']}"
+    else:
+        artifact = None
+    if artifact is not None:
+        stem += "_" + hashlib.sha256(artifact.encode()).hexdigest()[:12]
+    return stem + ".jsonl"
+
+
 def cell_key(plat, rt, mid, task, opts):
     """The identity of a cell: two lines of one file with the same key are a duplicate cell."""
     # context-tokens is part of the cell identity: the Mac runner keys the
@@ -715,6 +754,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
     anchors_by_platform = set()
     platforms_in_file = set()
     rests = []  # (where, model id, cool-wait) of the ios CPU text rows
+    captures = {}
     halves = {}  # {(a row without its drafter=, its other options): {mode: where}}
     plain_kinds = []
     apple_rows = {"mac": [], "ios": []}  # line number and row in launch order
@@ -1182,6 +1222,11 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 errors.append(f"{where}: {why}")
             elif not fragment and not opts.get("exclude") and opts.get("manual") != "1":
                 if "drafter" in opts:
+                    if plat == "mac":
+                        name = mac_capture_name(rt, mid, task, opts)
+                        first, model = captures.setdefault(name, (where, mid))
+                        if model != mid:
+                            errors.append(f"{where}: {mid} and {first}: {model} share the capture {name}")
                     ignored = ("drafter",) if rt in ("mlx-swift", "mlx-vlm") else ("drafter", "drafter-file")
                     rest = tuple(sorted((k, v) for k, v in opts.items() if k not in ignored))
                     halves.setdefault((plat, rt, mid, task, rest), {})[opts["drafter"]] = where

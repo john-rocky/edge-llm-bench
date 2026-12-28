@@ -143,6 +143,10 @@ class Commands(Fixture):
         self.assertEqual(names, [dashboard_job.mac_capture_name(c) for c in cells])
         self.assertEqual(len(set(names)), 2)
 
+    def test_plain_capture_start(self):
+        self.assertEqual(validate_cells.mac_capture_name("litert-lm", "m", "short-chat", {"start": "2"}),
+                         "litert-lm_m_short-chat_start2.jsonl")
+
     def test_beside_captures_of_both_halves(self):
         for half in ("off", "on"):
             opts = {"drafter": half, "backend": "cpu"}
@@ -300,6 +304,18 @@ class Questions(unittest.TestCase):
 class ListCheck(Fixture):
     def errors(self, *rows):
         return validate_cells.validate_file(write(self.dir, *rows))[0]
+
+    def test_two_files_cannot_share_a_mac_capture(self):
+        models = ["maker/repo/file.1", "maker/repo/file_1"]
+        rows = [f"mac litert-lm {model} short-chat runs=2 drafter={half}" for model in models for half in ("off", "on")]
+        path = write(self.dir, *rows)
+        errors, _ = validate_cells.validate_file(path, mac_week=models)
+        self.assertEqual(len(errors), 2, errors)
+        for error, first in zip(errors, (1, 2)):
+            for word in (*models, f"{path}:{first}", f"{path}:{first + 2}"):
+                self.assertIn(word, error)
+        path = write(self.dir, *rows[:2], *(r + " context-tokens=2048" for r in rows[2:]))
+        self.assertEqual(validate_cells.validate_file(path, mac_week=models)[0], [])
 
     def test_a_pair_passes(self):
         for row in (LITERT_ROW, LLAMA_ROW, MAC_ROW, MLX_ROW):
