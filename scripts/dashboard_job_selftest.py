@@ -11275,6 +11275,9 @@ class FakeIPhone:
 
         def arg(name):
             return cmd[cmd.index(name) + 1]
+        if "processes" in cmd:
+            self.calls.append("processes")
+            return 0, "1   /sbin/launchd"
         what = next((w for w in ("lockdown", "rm", "files", "screenshot", "swiftc", "to", "launch") if w in cmd), "read")
         self.calls.append(what)
         self.under[what] = self.under.get(what, True) and iphone_store.RUN is not None
@@ -11868,23 +11871,29 @@ def iphone_leftover_cases(tmp, dj):
         line = "download leftovers: " + words
         return [line], (dj.EXIT_OK, [f"evening check: {other}{line}; tomorrow: t"])
 
+    for answer in ((0, "123 /Applications/BenchmarkApp.app/BenchmarkApp"), (1, "disconnected"), (0, "")):
+        store = st.Store({paths[0]: gb})
+        with mock.patch.object(st, "call", return_value=answer), mock.patch.object(st, "remove") as remove:
+            dj.IPhoneLeftovers().clear({"udid": "FAKE"}, store, None)
+            ok(not remove.called, f"leftovers: a running or unconfirmed app keeps its download ({answer})")
+
     clean, _, logs, result = evening("none", [])
     full, _, log, got = evening("plenty", [gb, 2 * gb])
     done = summary("2 deleted (3.0 GB), 0 failed")
     ok((log, got) == done and full.removed == paths[:2] and full.under["rm"] and st.RUN is None,
        "leftovers: plenty of room, both files go under the hold")
-    ok((logs, result) == ([], (dj.EXIT_OK, [])) and clean.calls == first and full.calls == first + ["rm", "rm"] + read,
-       "leftovers: five calls without any, nine with two and one fresh reading")
+    ok((logs, result) == ([], (dj.EXIT_OK, [])) and clean.calls == first and full.calls == first + ["processes", "rm", "rm"] + read,
+       "leftovers: five calls without any, ten with two and one fresh reading")
     phone, _, logs, result = evening("enough", [gb, 2 * gb], free=0)
     ok((logs, result) == done and phone.removed == paths[:2] and phone.calls == full.calls,
        "leftovers: the new reading saves the model")
     phone, _, logs, result = evening("short", [gb], free=0)
     ok((logs, result) == summary("1 deleted (1.0 GB), 0 failed", "1 entries deleted (3.0 GB); ")
-       and phone.removed == [paths[0], old.folder[:-1]] and phone.calls == first + (["rm"] + read) * 2,
+       and phone.removed == [paths[0], old.folder[:-1]] and phone.calls == first + ["processes"] + (["rm"] + read) * 2,
        "leftovers: still short, the model goes after the fresh reading")
     phone, limits, logs, result = evening("fetch", [gb, gb], fetch=True, slow=230)
     ok((logs, result) == summary("3 deleted (2.6 GB), 0 failed", brought) and limits == [300, 300, 140]
-       and phone.calls == first + ["rm", "rm", *read, "launch", *read, "rm", *read] and phone.under["rm"],
+       and phone.calls == first + ["processes", "rm", "rm", *read, "launch", *read, "processes", "rm", *read] and phone.under["rm"],
        "leftovers: the new file after a fetch shares the evening's ten minutes")
     phone, limits, logs, result = evening("191", [gb // 10] * 191, fetch=True, slow=4)
     ok((logs, result) == summary("150 deleted (15.0 GB), 0 failed, time limit reached", brought)
@@ -11978,7 +11987,7 @@ def iphone_restore_cases(tmp, dj):
     remove = [("rm", st.REMOVE_S)] + ask
     both = {path: gb // 5, cache + "/m.xnnpack_cache": gb * 3}
     for name, words in (("back", "ok"), ("refused", why + "; 3.1 GB free; freed 3.1 GB")):
-        ok(run(name, more=both) == (first + read + remove * 2 + first, [path, cache], [words]),
+        ok(run(name, more=both) == (first + read + [("processes", st.CALL_S)] + remove * 2 + first, [path, cache], [words]),
            f"week's app: {name} after the download and only the old cache")
     ready = run("there", need, both)
     ok(run("enough", need, both) == (first + ask, [], [why]) and ready == (first, [], ["ok"]),
@@ -11986,10 +11995,10 @@ def iphone_restore_cases(tmp, dj):
     ok(run("unknown", more=both) == (first + ask, [], [why]), "week's app: no free reading, no deletion")
     ok(run("nothing") == (first + read + first, [], [why + "; 0.0 GB free; freed 0.0 GB"]), "week's app: nothing may go")
     calls, gone, said = run("late", more=both, start=at.replace(hour=7, minute=19, second=58))
-    ok(calls == [("settle", 2), ("lockdown", 1), ("files", 1), ("rm", 1)] and not gone
+    ok(calls == [("settle", 2), ("lockdown", 1), ("files", 1), ("processes", 1), ("rm", 1)] and not gone
        and said == [why + "; 0.0 GB free before cleanup; amount freed unknown"], "week's app: the morning has two seconds left")
     calls, gone, said = run("evening", need - 1, {**both, path: 3 * gb}, at.replace(hour=1, minute=49, second=55))
-    ok(calls[:6] == [("settle", 5), ("lockdown", 4), ("files", 4), ("rm", 4), ("lockdown", 3), ("settle", 3)]
+    ok(calls[:7] == [("settle", 5), ("lockdown", 4), ("files", 4), ("processes", 4), ("rm", 4), ("lockdown", 3), ("settle", 3)]
        and gone == [path] and not said, "week's app: a byte short, the download is enough before the evening ends")
 
 

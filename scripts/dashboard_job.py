@@ -1503,6 +1503,7 @@ class IPhoneLeftovers:
     def clear(self, dev, store, until):
         """Whether we tried a deletion and need a fresh reading."""
         before = len(self.tried)
+        checked = False
         for drop in iphone_store.leftovers(store):
             if self.stop:
                 break
@@ -1512,6 +1513,18 @@ class IPhoneLeftovers:
             if timeout < 1:
                 self.stop = ", time limit reached"
                 break
+            if not checked:
+                # A lost console can leave the app downloading after its host process has ended.
+                rc, processes = iphone_store.call(["xcrun", "devicectl", "device", "info", "processes",
+                                                   "--device", dev["udid"]], timeout=min(timeout, iphone_store.CALL_S))
+                if rc or "BenchmarkApp" in processes or not re.search(r"(?m)^\s*\d+\s+/", processes):
+                    log("storage: keeping downloads until the phone confirms the app has stopped")
+                    return False
+                checked = True
+                timeout = phone_seconds(iphone_store.REMOVE_S, until)
+                if timeout < 1:
+                    self.stop = ", time limit reached"
+                    break
             self.tried.add(drop.path)
             try:
                 failed = iphone_store.remove(dev, drop, timeout)
