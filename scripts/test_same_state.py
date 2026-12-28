@@ -3448,6 +3448,16 @@ class SameState(unittest.TestCase):
         with patch.object(board, "load", return_value=mine + ours + runs("litert-lm-cpu", (2, 3), "cli+package")):
             self.assertTrue(board._ran_in_turns(mine))
 
+    def test_two_releases_of_one_runtime_do_not_take_turns_as_one(self):
+        mine = [row("android", "litert-lm-cpu", NATIVE, True, minute=t, **FOUR) for t in (1, 10)]
+        self.addCleanup(board._launches_of_sets.cache_clear)
+        for release, want in (("b2", False), ("b1", True)):
+            other = [row("android", "llama.cpp", NATIVE, True, minute=t, engine_version=v, **PURE)
+                     for t, v in ((4, "b1"), (5, release))]
+            board._launches_of_sets.cache_clear()
+            with patch.object(board, "load", return_value=mine + other):
+                self.assertEqual(board._ran_in_turns(mine), want)
+
     def test_two_files_of_one_runtime_do_not_take_turns_as_one(self):
         def runs(arm, times, file):
             return [row("mac", arm, NATIVE, True, minute=t, model_id="org/Qwen3-0.6B", model_file=file) for t in times]

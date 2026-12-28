@@ -4334,12 +4334,14 @@ def _grade(sess):
 
 @functools.cache
 def _launches_of_sets():
-    """{(folder, device, task, model): {(runtime, package mode, model file): when its launches began}}, of the summary. Two files of one runtime are two programs here:
-    one launch of each does not make the turns that two launches of one file make."""
+    """Launch times by sitting and program. Each release and model file must take its own turns."""
     found = collections.defaultdict(lambda: collections.defaultdict(set))
     for r in load("device-runs.csv"):
         if r.get("made_again") != "again":
-            found[r["campaign"], r["device"], r["task"], form_model(r["model_id"], r.get("model_file") or "")][r["runtime"], of_package(r), r["model_id"], r.get("model_file") or ""].add(r["timestamp"])
+            mid, file = r["model_id"], r.get("model_file") or ""
+            sitting = r["campaign"], r["device"], r["task"], form_model(mid, file)
+            program = r["runtime"], of_package(r), mid, file, r.get("engine_version") or ""
+            found[sitting][program].add(r["timestamp"])
     return found
 
 
