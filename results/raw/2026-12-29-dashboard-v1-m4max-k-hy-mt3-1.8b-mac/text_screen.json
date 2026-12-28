@@ -1,0 +1,40 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-29T02:37:38+09:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time image generation** – A phone can instantly generate and display a new image or video scene directly on the device, without needing to download o…",
+   "run_rules": {
+    "64A4664E-6026-48BC-A638-BD7D888BEF7B": [],
+    "6C422505-D771-484F-AC02-550E1A23D13B": [],
+    "87109636-2F83-42C3-964D-9B340E10A498": [],
+    "A32E608F-215E-4319-9235-BF910726C9B1": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "3F8068AD-EA87-47A6-90EF-131B99E1FE5D": [],
+    "506E0636-1B67-462A-8A87-49EF15F0508E": [],
+    "B83E5C3C-2502-4144-A3F7-CB6C6C72BBD4": []
+   }
+  }
+ }
+}
