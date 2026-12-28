@@ -566,6 +566,11 @@ class TheDevicesSystem(Case):
                  "the PC's system was updated in between (Windows 26200 to Windows 26300)"),
                 (row("windows", "Microsoft Windows 11 Home 10.0.26200"), row("windows", "Microsoft Windows 11 Home 10.0.26200.9711"), "not recorded",
                  "it is not on record whether the PC had the same system both times"),
+                (row("linux", "6.8.0-155-generic", build="#155 SMP"), row("linux", "6.8.0-155-generic", build="#155 SMP"), "yes", ""),
+                (row("linux", "6.8.0-155-generic", build="#155 SMP"), row("linux", "6.8.0-156-generic", build="#156 SMP"), "no",
+                 "the computer's system was updated in between (Linux 6.8.0-155-generic to Linux 6.8.0-156-generic)"),
+                (row("linux", "6.8.0-155-generic"), row("linux", "6.8.0-155-generic", build="#155 SMP"), "not recorded",
+                 "it is not on record whether the computer had the same system both times"),
                 (row("ios", "27.2", campaign="s"), row("ios", "27.2", campaign="s"), "yes", ""), ({}, {}, "not recorded", "it is not on record whether the phone had the same system both times")):
             self.assertEqual((same_way.same_system(old, new), same_way.system_words(old, new)), (answer, words))
             self.assertEqual((same_way.same_system([old, old], [new]), same_way.system_words([old], [new])), (answer, words))      # one row, or all of a side

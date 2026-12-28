@@ -68,11 +68,11 @@ NOT_ON_RECORD = "it is not on record"
 # speed and the time to the first token are shown, and no change of them is called.
 OF_THE_PROMPT = ("prefill_tps", "ttft_ms")
 NOTED = ("system", "gpu library", "build", "gpu programs", "short prompt")      # the parts that step_note judges
-SYSTEMS = {"android": "Android", "ios": "iOS", "mac": "macOS", "windows": "Windows"}
-WHOSE = {"macOS": "the Mac", "Windows": "the PC"}       # else a phone
+SYSTEMS = {"android": "Android", "ios": "iOS", "mac": "macOS", "windows": "Windows", "linux": "Linux"}
+WHOSE = {"macOS": "the Mac", "Windows": "the PC", "Linux": "the computer"}       # else a phone
 WAITS = ("system", "system unknown")       # kinds of step_note that end by themselves: when the older version has run beside the new one
 NO_CHANGE = ("short prompt",)      # kinds of step_note that name no change between the two sides
-UPDATED = re.compile(r"the (phone|Mac|PC)'s system was updated in between|another phone of this kind ran")
+UPDATED = re.compile(r"the (phone|Mac|PC|computer)'s system was updated in between|another phone of this kind ran")
 # parts of the harness stamp: the parts of the way that tell the same, and what the others mean
 TOLD = {"CPU weight cache": ("cpu-weight-cache",), "state": ("two-pass", "three-pass", "four-pass", "five-pass", "litert-one-engine"), "threads": ("threads-",), "room": ("chat-ctx-",)}
 STAMPS = (("text-prompt", "LiteRT-LM reads a text instead of filling the prompt with one token"),
@@ -256,7 +256,8 @@ def fill_in(points):
 
 def system_of(rows):
     """The systems that the device ran in these summary rows, each as (name, version, which one of that version, Android's build): the third is
-    the security patch of an Android version, the build of an iOS or macOS, the last number of a Windows; "" for what a record does not say.
+    the security patch of an Android version, the build of an iOS, a macOS or a Linux kernel, the last number of a Windows; "" for what a
+    record does not say.
     An iPhone's record says "27.2", the name of all of its betas too; its session's file names the build (os_build). A device lab has its iPhones
     under the released version, which is in the phone's name there, so the version of such a record is enough. An update of an Android can
     keep the patch, and its build is on record since 24 December 2026 only: it tells two systems apart where both sides name it."""
@@ -265,6 +266,8 @@ def system_of(rows):
         name, version = SYSTEMS.get(r.get("platform"), r.get("platform") or ""), r.get("os_version") or ""
         if name == "Windows":
             found = re.search(r"(\d+\.\d+\.\d+)(?:\.(\d+))?$", version)
+        elif name == "Linux":
+            found = re.fullmatch(r"(\d\S*)()", version)      # the kernel, "6.8.0-155-generic"
         else:
             found = re.search(r"(\d[\d.]*)(?: \((?:Build )?(\w+)\))?$", version)
         version, which = (found[1], found[2] or "") if found else ("", "")
