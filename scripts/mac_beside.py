@@ -451,6 +451,20 @@ def plan(args, root=ROOT):
     return 0
 
 
+def speeds_of(launches, runs):
+    """What the launches of a refused pair gave, for its line: a release that varies or stops by itself must not hide that it
+    is slower. The middle of each launch's warm runs; "none" where a launch left no such run. They count nowhere."""
+    said = []
+    for side, path in launches:
+        try:
+            rows = sorted(records(path), key=lambda r: r["timestamp"])[-runs:] if path.is_file() else []
+            speed = median(rows, NUMBERS["decode"])
+        except (Refused, KeyError, TypeError, AttributeError):
+            speed = None
+        said.append(f"{side} {speed:.1f}" if speed else f"{side} none")
+    return f"decode by launch, not counted: {', '.join(said)} tok/s"
+
+
 def close(args, root=ROOT):
     """After the launches: the pair counts, and the new release's capture appears whole, or it is refused."""
     _, old_facts, new_facts, differences = look(args, root)
@@ -463,7 +477,8 @@ def close(args, root=ROOT):
         if word != "OK":
             # a wide spread or a warm machine is no fault of the program
             ended = side == "new" and word.split()[0] not in ("SPREAD", "HOT", "COLLAPSE")
-            raise Refused("launch-failed", f"launch {n} of {len(order)} ({side}) says {word}", *(["new"] if ended else []))
+            raise Refused("launch-failed", f"launch {n} of {len(order)} ({side}) says {word}; {speeds_of(order, args.runs)}",
+                          *(["new"] if ended else []))
         launches.append((side, path, sorted(records(path), key=lambda r: r["timestamp"])[-args.runs:]))
     old, new = ([r for s, _, rows in launches if s == side for r in rows] for side in ("old", "new"))
     pinned = (read_json(args.pins, {}).get(args.runtime) or {}).get("version")

@@ -95,7 +95,7 @@ for run in range(int(opt["--runs"]) - do.get("short", 0)):
               "device": {"modelIdentifier": "Mac16,9", "systemVersion": "27.0", "buildConfiguration": "Release"},
               "conditions": {"promptVersion": do.get("prompt_version", "v1"), "protocolFlags": do.get("flags", [])},
               "outputSample": "On-device inference keeps the data of a person on the phone and answers without a network.",
-              "metrics": {"coldRun": run == 0, "decodeTokensPerSecond": do.get("decode", what["decode"]),
+              "metrics": {"coldRun": run == 0, "decodeTokensPerSecond": do.get("decode", what["decode"]) + run * do.get("step", 0),
                           "promptTokensPerSecond": 1000.0, "firstTokenLatencyMS": 50, "memoryPeakTotalMB": 900,
                           "promptTokenCount": do.get("prompt", int(counts.split("x")[0]) if counts else 30),
                           "generatedTokenCount": int(counts.split("x")[1]) if counts else 128, "initialThermalState": do.get("heat", "nominal"),
@@ -429,6 +429,15 @@ class Pair(Checkout):
         self.assertEqual((self.camp / f"{name}.stopped1").read_text(), first)
         self.assertEqual(len(self.captures()[name]), 2 * RUNS)
         self.assertNotIn(self.captures()[name][0]["id"], first)
+
+    def test_a_refused_pair_still_says_what_its_launches_gave(self):
+        slow = {"decode": 80.0, "step": 8.0}
+        told = self.refused("launch-failed", launches={"2": slow, "3": slow})
+        self.assertRegex(told, r"launch 2 of 4 \(new\) says SPREAD \S+; decode by launch, not counted: old 100\.0, new 92\.0, new 92\.0, old 100\.0 tok/s\)")
+        self.assertIn("not counted: old 100.0", self.pairs()[0]["detail"])
+
+    def test_a_refused_pair_names_a_launch_without_a_speed(self):
+        self.assertIn("not counted: old 100.0, new none, ", self.refused("launch-failed", launches={"2": {"exit": 1}}))
 
     def refused(self, word, *cells, count=None, **more):
         """The pair is refused with this word; the pinned capture stands and nothing of the pair is in the campaign."""
