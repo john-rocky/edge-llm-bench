@@ -1,7 +1,7 @@
 """Count missing answers after a Linux measurement or on a free morning, as ./bench answers --missing does.
 
 Replies and the history of failures stay in ~/bench-linux/answers on the host, across weeks and code folders.
-Only deleting a .work file by hand or starting again with changed settings removes those replies.
+A refused count can drop a long run of empty replies after a good start.
 Each queue row has its own output beside the week's folder. Only checked counts and the manifest travel home.
 A model file that a count fetched is removed when the count is whole or given up. The measurement keeps its own copies.
 """

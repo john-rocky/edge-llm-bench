@@ -711,6 +711,17 @@ class Answers(unittest.TestCase):
         _, *rows = map(json.loads, next(self.out.glob("*.work")).read_bytes().splitlines())
         self.assertEqual([row["text"] for row in rows], [reply[0] for reply in replies])
 
+    def test_a_refused_count_retries_only_the_silent_end(self):
+        args = "small", "--runtime", "litert-lm"
+        good = [("#### " + answer, False) for _, answer in self.pairs[:100]]
+        with patch.object(self, "reply", side_effect=good + [(" ", False)] * 200):
+            self.assertIn("BrokenFile", self.command(*args, code=2))
+        path, = self.out.glob("*.work")
+        self.assertEqual(len(path.read_bytes().splitlines()), 101)
+        self.assertFalse(list(self.results.glob("*/*.jsonl")))
+        self.assertIn("300 of 300 right", self.command(*args))
+        self.assertEqual(self.prompts, [q for q, _ in self.pairs[100:]])
+
     def test_cannot_answer(self):
         args = "small", "--runtime", "litert-lm", "--questions", "4"
         with patch.object(self, "reply", side_effect=[("", False)] * 3) as ask:

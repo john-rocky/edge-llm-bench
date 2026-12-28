@@ -205,7 +205,28 @@ def checked(data, known):
     return r
 
 
-def record(file, key, rows, numbers):
+def empty(row):
+    return not row["text"].strip() and not row["full"]
+
+
+def trim_silence(progress, rows, said, cuts, right):
+    """Keep a good start when the program fell silent and the count was refused."""
+    kept = len(rows)
+    while kept and empty(rows[kept - 1]):
+        kept -= 1
+    if kept < 20 or len(rows) - kept < 20:
+        return
+    try:
+        believable(said[:kept], cuts, right[:kept])
+    except BrokenFile:
+        return
+    with progress.open("r+b") as work:
+        for _ in range(kept + 1):  # the header and the replies
+            work.readline()
+        work.truncate()
+
+
+def record(file, key, rows, numbers, progress=None):
     n = len(rows)
     info = question_info(n)
     cuts = [i for i, row in enumerate(rows) if row["full"]]
@@ -217,7 +238,12 @@ def record(file, key, rows, numbers):
             raise ValueError(f"question {i + 1}: the extracted answer is not a plain number")
     right = "".join("01"[not row["full"] and value == want] for row, value, want in zip(rows, said, numbers))
     if n in COUNTS:
-        believable(said, set(cuts), right)
+        try:
+            believable(said, set(cuts), right)
+        except BrokenFile:
+            if progress is not None:
+                trim_silence(progress, rows, said, set(cuts), right)
+            raise
     result = dict(ref=file["ref"], runtime=key["runtime"], sha256=file.get("weight_sha", key["sha256"]),
                   engine=key["engine"], on=key["on"], machine=key["machine"], backend=key["backend"],
                   date=rows[-1]["day"], questions=info, prompt=key["prompt"], how=key["how"], token_limit=key["token_limit"],
@@ -390,9 +416,6 @@ def measure_locked(file, path, args, pairs, deadline, together, progress):
             save_reply(progress, key, row, not written)
             written += 1
 
-    def empty(row):
-        return not row["text"].strip() and not row["full"]
-
     def save(reply):
         nonlocal started
         now = time.monotonic()
@@ -434,7 +457,9 @@ def measure_locked(file, path, args, pairs, deadline, together, progress):
                     if kept == COUNT:
                         print("Saved the first 300 replies as a 300-question record.", flush=True)
         raise
-    return publish(file, args, record(file, key, rows[:n], numbers))
+    # A shorter count must never take later replies out of a longer run.
+    result = record(file, key, rows[:n], numbers, progress if len(rows) == n else None)
+    return publish(file, args, result)
 
 
 def has_prefix(file, key, results):
