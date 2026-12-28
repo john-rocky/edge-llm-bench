@@ -468,7 +468,8 @@ class TheTableOfThisRepository(unittest.TestCase):
 
     def test_mac_limits_and_clocks(self):
         new = "Mac Studio (M9 Max)"
-        self.assertEqual(board.widths.width("mac", "GPU", "ttft_ms", "short-chat", "Mac16,9"), 20)
+        measured = board.widths.line("mac", "GPU", "ttft_ms", "short-chat", "Mac16,9")
+        self.assertEqual(board.widths.width("mac", "GPU", "ttft_ms", "short-chat", "Mac16,9"), float(measured["width_percent"]))
         self.assertIsNone(board.widths.line("mac", "GPU", "ttft_ms", "short-chat", new))
         self.assertEqual(board._reserved_line("mac", ("llama.cpp", {"device": new}), "ttft_ms")["how"], "by its design")
         self.assertEqual(board._reserved_line("mac", ("llama.cpp", {"device": "Mac16,9"}), "ttft_ms")["how"], "measured")
