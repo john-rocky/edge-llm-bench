@@ -42,6 +42,14 @@ class GpuState(unittest.TestCase):
         got = run_cell.gpu_state(console({"heat": f"{cool}\n{level}"}, {"heat": f"{warm}\n{level}"}))
         self.assertEqual(got, {"thermalLevel": 2, "startTempC": 28.0, "endTempC": 53.0})
 
+    def test_same_clock_but_different_counters(self):
+        start = {"temp": "31", "time_in_state": "890000 5000"}
+        end = {"trans_stat": "890000000: 0 9000"}
+        self.assertEqual(run_cell.gpu_state(console(start, end)), {"startTempC": 31})
+        start["trans_stat"] = "890000000: 0 8000"
+        self.assertEqual(run_cell.gpu_state(console(start, end)),
+                         {"startTempC": 31, "topClockMHz": 890, "msAtClockMHz": {"890": 1000}, "clockTimeIncludesRest": True})
+
     def test_a_counter_that_went_down_says_nothing(self):
         got = run_cell.gpu_state(console({**ADRENO, "gpu_clock_stats": "5000 0 0"}, {**ADRENO, "gpu_clock_stats": "4000 0 0"}))
         self.assertNotIn("msAtClockMHz", got)

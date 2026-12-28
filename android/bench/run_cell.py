@@ -2828,32 +2828,41 @@ def gpu_state(console):
             values = [v for v in values if v < 100]
         if values and field not in out:
             out[field] = int(max(values)) if kind == "CoolingDevice" else round(max(values), 1)
-    was, now = gpu_clock_times(start), gpu_clock_times(end)
-    if was and was.keys() == now.keys() and all(now[c] >= was[c] for c in now):
+    after = gpu_clock_times(end)
+    for counter, was in gpu_clock_times(start).items():
+        now = after.get(counter)
+        if not now or was.keys() != now.keys():
+            continue
+        if any(now[c] < was[c] for c in now):
+            break
         spent = {c: now[c] - was[c] for c in sorted(now, reverse=True)}
         total = sum(spent.values())
         out["topClockMHz"] = mhz(max(spent) // 1000)
         if round(total):
             out["msAtClockMHz"] = {str(mhz(c // 1000)): round(ms) for c, ms in spent.items() if round(ms)}
-            if start.get("gpu_clock_stats") or start.get("time_in_state"):
+            if counter != "trans_stat":
                 out["meanClockMHz"] = round(sum(c * ms for c, ms in spent.items()) / total / 1e6)
             else:
                 out["clockTimeIncludesRest"] = True
+        break
     return out
 
 
 def gpu_clock_times(read):
-    """{clock in Hz: ms at it since the phone started} from one read of GPU_READ; {} without one."""
+    """Each counter read by GPU_READ, in order of choice, with {clock in Hz: ms at it since boot}."""
+    counters = {}
     times = read.get("gpu_clock_stats", [""])[0].split()  # Adreno: microseconds at each clock of freq_table_mhz
     clocks = read.get("freq_table_mhz", [""])[0].split()
     if times and len(times) == len(clocks) and all(x.isdigit() for x in times + clocks):
-        return {int(c) * 10**6: int(t) / 1000 for c, t in zip(clocks, times)}
+        counters["gpu_clock_stats"] = {int(c) * 10**6: int(t) / 1000 for c, t in zip(clocks, times)}
     rows = [m.groups() for m in (re.match(r"(\d+)\s+(\d+)$", line) for line in read.get("time_in_state", [])) if m]
     if rows:  # Mali: "<kHz> <ms>"
-        return {int(c) * 1000: int(t) for c, t in rows}
+        counters["time_in_state"] = {int(c) * 1000: int(t) for c, t in rows}
     # devfreq: "* <Hz>: <changes to each clock> <ms>", the star on the clock of now
     rows = [m.groups() for m in (re.match(r"\*?\s*(\d+):.*\s(\d+)$", line) for line in read.get("trans_stat", [])) if m]
-    return {int(c): int(t) for c, t in rows}
+    if rows:
+        counters["trans_stat"] = {int(c): int(t) for c, t in rows}
+    return counters
 
 
 def cpu_caps(policies, maxes, allowed, mask=None):
