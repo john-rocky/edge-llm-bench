@@ -4,6 +4,7 @@
 
   python3 scripts/test_long_inputs.py
 """
+import hashlib
 import copy
 import datetime
 import json
@@ -331,6 +332,54 @@ class FileContext(unittest.TestCase):
             got = lc.summary({"default": 4096, "mask": {length: 1}, "open_mask": False, "prefill": {"p1": 128}, "kv": kv})
             return got["limit"], got["form"]
         self.assertEqual([read(1031, 4124), read(1024, 4096), read(1031, 4096)], [(4124, "sized at load"), (4096, "fixed"), (4096, "fixed")])
+
+    def test_cache_bytes(self):
+        for kind, size in ((18, 128), (99, None), (1, 128)):
+            kv = [["kv_cache_k_0", [1, 128, 64], [], kind]]
+            if kind == 1:
+                kv.append(["kv_cache_idx_block_k_0", [1, 128], [], 2])
+            with self.subTest(kind=kind):
+                got = lc.summary({"default": 128, "mask": {128: 1}, "open_mask": False, "prefill": {}, "kv": kv})
+                self.assertEqual(got["kv_bytes_per_token"], size)
+
+    def test_listed_local_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "model.litertlm"
+            path.write_bytes(b"other")
+            sha = hashlib.sha256(b"listed").hexdigest()
+            with patch.object(lc, "read", return_value={}) as read, patch.object(lc, "summary", return_value={}):
+                got = lc.one(str(path), sha)
+                read.assert_not_called()
+                self.assertIn(sha, got["error"])
+                self.assertIn(hashlib.sha256(b"other").hexdigest(), got["error"])
+
+    def test_cache_types_in_an_existing_entry(self):
+        from test_model_bits_pte import Flat, Memory, u32
+
+        t = Flat(b"TFL3")
+        names = ["kv_cache_k_0", "kv_cache_global_v_0", "kv_cache_idx_block_k_0", "mask"]
+        inputs = [t.table({0: t.string(name), 1: u32(i)}) for i, name in enumerate(names)]
+        tensors = [t.table({0: t.vector([1, 128], "i"), 1: bytes([kind])}) for kind in (1, 9, 2, 0)]
+        sig = t.table({0: t.vector(inputs), 2: t.string("decode")})
+        model = t.finish({2: t.vector([t.table({0: t.vector(tensors)})]), 7: t.vector([sig])})
+        h = Flat(b"")
+        item = h.table({0: h.string("model_type"), 2: h.table({0: h.string("tf_lite_prefill_decode")})})
+        section = h.table({0: h.vector([item]), 1: u32(512), 2: u32(512 + len(model))})
+        header = h.finish({1: h.table({0: h.vector([section])})})
+        file = (b"LITERTLM" + bytes(16) + u32(512) + bytes(4) + header).ljust(512, b"\0") + model
+        with tempfile.TemporaryDirectory() as tmp, patch.object(lc, "TABLE", Path(tmp) / "table.json"):
+            lc.TABLE.write_text('{"sha": {"tokens": 128, "fixed": true, "commits": ["old"]}}')
+            ref = "org/model/test.litertlm"
+            files = {"test.litertlm": {"sha256": "sha", "size": len(file)}}
+            with patch.object(lc, "listed_shas", return_value={ref: "sha"}), patch.object(sys, "argv", ["litertlm_context.py", "--write", ref]), \
+                    patch.object(lc.mb, "hub_files", return_value=("old", files)) as hub, patch.object(lc.mb, "HubFile", return_value=Memory(file)):
+                self.assertEqual(lc.main(), 0)
+                self.assertEqual(lc.main(), 0)
+                with patch.object(sys, "argv", ["litertlm_context.py", "--write", "--need", "129", ref]):
+                    self.assertEqual(lc.main(), 1)
+                hub.assert_called_once_with("org/model")
+            self.assertEqual(lc.listed()["sha"], dict(tokens=128, fixed=True, commits=["old"], read_from=ref,
+                                                      kv_types=["FLOAT16", "INT8"]))
 
     def test_max_num_tokens_of_the_metadata(self):
         # field 1 (bytes, skipped), field 5 = 4096, field 7 = 1

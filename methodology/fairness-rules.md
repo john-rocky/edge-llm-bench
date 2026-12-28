@@ -974,6 +974,11 @@ the reason names the run that would tell. This is the same for every runtime. Tw
 - Where the file fixes the size, as files for an NPU do (1,024 tokens on the Galaxy S26, 4,096 on the Mac and the Windows
   laptop), the size belongs to the file. An order speaks at most of "each runtime's own file" (16.7).
 
+Equal lengths can use different numbers of bits per cached key or value. llama.cpp keeps its default of 16-bit floats,
+MLX uses the types of the keys and values the model produces. A LiteRT-LM file declares the type: 8-bit integers in
+`gemma-4-E2B-it.litertlm` and `gemma-4-E4B-it.litertlm`, floats in the other files that have been read (`kv_types` in
+`models/litertlm-context.json`). The `-gpu` files of Gemma 4 have not been read. How many bits a GPU stores for them is not recorded.
+
 The length of a LiteRT-LM file is read from the file (`models/litertlm-context.json`), and `context_note` has the words for its
 row: "asked for a context of 2,048 tokens, runs with 4,096: its file is built for that length". What a longer length costs the
 other engine stands in `devices/reserved-context.json`, each line measured or read in the engine's source. The same three cases
