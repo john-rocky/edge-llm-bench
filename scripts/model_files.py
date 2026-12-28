@@ -322,15 +322,20 @@ def published_key(f: dict) -> str:
 def weight_files(repo: str, name: str, revision: str = "main") -> tuple[str, dict[str, dict], dict[str, dict]]:
     """The commit, its weight files and its whole listing."""
     commit, files = model_bits.hub_files(repo, revision)
+    return commit, weights_of(name, files), files
+
+
+def weights_of(name, files):
     if name:
         wanted = model_bits.shard_names(name, files)
     else:
         wanted = model_bits.mlx_shards(files)
-    return commit, {f: files[f] for f in sorted(wanted)}, files
+    return {f: files[f] for f in sorted(wanted)}
 
 
 def remember(known: dict, key: str, ref: str, bits: dict) -> None:
     fields = ("format", "bpw", "tied_head", "groups")
+    fields += tuple(k for k in ("helper", "embedding_length", "vocab_size") if k in bits)
     if bits["format"] == "pte":
         fields += ("backend",)
     known[key] = {"read_from": ref, **{k: bits[k] for k in fields}}

@@ -217,6 +217,7 @@ class HubFile:
     tables are megabytes in one piece); a jump goes back to one block (metadata between large weight buffers)."""
 
     def __init__(self, repo: str, name: str, revision: str, size: int):
+        self.name = name
         self.url = f"{HUB}/{repo}/resolve/{revision}/{urllib.parse.quote(name)}"
         self.size = size
         self.blocks: dict[int, bytes] = {}
@@ -497,6 +498,43 @@ def gguf_facts(c: Cursor) -> tuple:
     return n_tensors, facts
 
 
+def gguf_tensors(c, count):
+    """Read the tensor directory after gguf_facts, without touching the weights."""
+    for _ in range(count):
+        name = c.string()
+        shape = [c.num("<Q") for _ in range(c.num("<I"))]
+        kind = c.num("<I")
+        c.num("<Q")  # offset
+        yield name, shape, kind
+
+
+def gguf_dimensions(values):
+    arch = values.get("general.architecture")
+    # An assistant can be narrower than the backbone it projects back to.
+    width = values.get(f"{arch}.embedding_length_out", values.get(f"{arch}.embedding_length"))
+    return {k: v for k, v in (("embedding_length", width), ("vocab_size", values.get(f"{arch}.vocab_size"))) if v}
+
+
+def draft_layers(values):
+    arch = values.get("general.architecture")
+    layers = values.get(f"{arch}.nextn_predict_layers")
+    return layers if arch and type(layers) is int and layers > 0 else 0
+
+
+def gguf_where(values, name="", tensors=()):
+    arch = values.get("general.architecture") or ""
+    if arch.endswith("-assistant") or arch == "dflash" or Path(name).name.startswith("mtp-"):
+        return "beside"
+    # A converter can copy the layer count without copying the draft weights.
+    if draft_layers(values) and any(".nextn." in tensor for tensor, _, _ in tensors):
+        return "inside"
+
+
+def source_name(src):
+    name = src.fh.name if isinstance(src, LocalFile) else getattr(src, "name", "")
+    return name if isinstance(name, (str, Path)) else ""
+
+
 def read_gguf(sources: list) -> dict:
     """`sources`: the shards of one model, in any order."""
     tally, kv, entries = Tally(), {}, []
@@ -504,16 +542,13 @@ def read_gguf(sources: list) -> dict:
         c = Cursor(src)
         n_tensors, facts = gguf_facts(c)
         kv = {**facts, **kv}  # the model's metadata stands in one shard
-        for _ in range(n_tensors):
-            name = c.string()
-            shape = [c.num("<Q") for _ in range(c.num("<I"))]
-            entries.append((name, shape, c.num("<I")))
-            c.num("<Q")
+        entries.extend(gguf_tensors(c, n_tensors))
     arch, expected, tensors = kv.get("general.architecture"), kv.get("split.tensors.count"), len(entries)
     if (kv.get("split.count") or 1) != len(sources):
         raise ValueError(f"{len(sources)} shard(s), the file names {kv['split.count']}")
     # the last `nextn` blocks are a next-token drafter, not the decoder
-    drafts = kv.get(f"{arch}.nextn_predict_layers") or 0
+    location = gguf_where(kv, source_name(sources[0]), entries)
+    drafts = draft_layers(kv) if location else 0
     first_draft = (kv.get(f"{arch}.block_count") or 0) - drafts
     # the last `shared` blocks use an earlier block's keys and values; the file still holds their own projections, which
     # no engine reads and the other formats leave out
@@ -539,7 +574,10 @@ def read_gguf(sources: list) -> dict:
         tally.add(gguf_group(name), n, width, n * bpw, label)
     if expected and expected != tensors:
         raise ValueError(f"{tensors} tensors in {len(sources)} shard(s), the split names {expected}")
-    return tally.result("gguf", architecture=arch)
+    result = tally.result("gguf", architecture=arch, **gguf_dimensions(kv))
+    if location == "inside":
+        result["helper"] = "inside"
+    return result
 
 
 # ---------------------------------------------------------------- MLX (safetensors + config.json)
@@ -987,9 +1025,15 @@ def weight_places(src, sections: list[dict]) -> list[tuple]:
     return sorted(out)
 
 
+def litertlm_helper(sections):
+    if any("mtp_drafter" in str(value).lower() for section in sections for value in section["items"].values()):
+        return "inside"
+
+
 def read_litertlm(src) -> dict:
     tally, stored, sections = Tally(), {}, []
     everything = litertlm_sections(src)
+    extra = {"helper": helper} if (helper := litertlm_helper(everything)) else {}
     for s in everything:
         if src.read(s["begin"] + 4, 4) != b"TFL3":
             continue
@@ -1032,7 +1076,7 @@ def read_litertlm(src) -> dict:
     if ARTISAN_SECTION in sections:
         if others or lookups:
             raise ValueError(f"two decoders in sections {sections}: this form is not read")
-        return tally.result("litertlm", sections=sections)
+        return tally.result("litertlm", sections=sections, **extra)
     if not others:
         raise ValueError(f"no decoder weight with a reader in sections {sections}: this form is not read")
     if not lookups:
@@ -1047,7 +1091,7 @@ def read_litertlm(src) -> dict:
         trimmed = len(w["shape"]) == 2 and any(0.99 * vocab <= a < vocab and b in hidden
                                                for a, b in (w["shape"], w["shape"][::-1]))
         tally.add("head" if vocab in w["shape"] or trimmed else "body", w["n"], w["width"], w["bits"], w["form"])
-    return tally.result("litertlm", sections=sections)
+    return tally.result("litertlm", sections=sections, **extra)
 
 
 # ---------------------------------------------------------------- compiled exports: the count has to close
@@ -1071,9 +1115,12 @@ def _known(maker: str, *also: str) -> None:
     _require(maker in known, f"exported by {maker}: only exports of {', '.join(known)} are read")
 
 
-def repo_json(repo: str, name: str = "config.json", revision: str = "main") -> dict:
+def repo_json(repo: str, name: str = "config.json", revision: str = "main", info=None) -> dict:
     with open_hub(f"{HUB}/{repo}/resolve/{revision}/{urllib.parse.quote(name)}") as r:
-        return json.load(r)
+        data = r.read()
+    if info is not None and not info.get("sha256"):
+        info["sha256"] = hashlib.sha256(data).hexdigest()
+    return json.loads(data)
 
 
 def decoder_shapes(config: dict, fused: bool, head: bool) -> tuple[collections.Counter, collections.Counter]:

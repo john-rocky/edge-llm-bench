@@ -273,6 +273,9 @@ name when the older one leaves.
 
 ### Every day, without a person
 
+Run `python3 scripts/drafters.py find --write` each day for Mac helpers. Add `--reread` once to check the headers of files already listed.
+A person still decides whether to use a helper from another account, replace a registered helper or choose between conflicting numbers of guesses.
+
 `python3 scripts/newest_files.py` is `newer` with the answer check, made for a daily job. It compares sha256, never names.
 
 On a Mac, `python3 scripts/newest_files.py --install-schedule [HH:MM]` starts the search every day at the time you give (default 02:00), and `python3 scripts/newest_files.py --remove-schedule` stops the schedule.

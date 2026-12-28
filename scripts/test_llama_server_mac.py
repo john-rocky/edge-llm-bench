@@ -233,7 +233,8 @@ class ServerTest(unittest.TestCase):
         revision = "c" * 40
         folder = self.home / "hub/models--other--weights/snapshots" / revision
         folder.mkdir(parents=True)
-        gguf(folder / name, [("blk.0.attn.weight", [256, 256], 2), ("blk.1.attn.weight", [256, 256], 8)],
+        gguf(folder / name, [("blk.0.attn.weight", [256, 256], 2), ("blk.1.attn.weight", [256, 256], 8),
+                             ("blk.1.nextn.eh_proj.weight", [256, 256], 8)],
              {"toy.block_count": 2, "toy.nextn_predict_layers": 1})
         data = (folder / name).read_bytes()
         entry = dict(where="inside", model="toy", revision=revision, bytes=len(data), sha256=digest(data), draftMax=6)

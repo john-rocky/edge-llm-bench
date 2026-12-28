@@ -10,11 +10,13 @@ import contextlib
 import datetime
 import difflib
 import hashlib
+import http.client
 import io
 import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -30,6 +32,7 @@ from gen_task_prompts import PROMPTS  # noqa: E402
 import build_summary  # noqa: E402
 import dashboard_job  # noqa: E402
 import drafters  # noqa: E402
+import helper_search  # noqa: E402
 import model_files  # noqa: E402
 import longctx_ab_report  # noqa: E402
 import news  # noqa: E402
@@ -340,7 +343,7 @@ class GeneratedRows(Fixture):
                                for task in HELPER_QUESTIONS for half in ("off", "on")])
 
     def test_lightest_registered_files_and_options(self):
-        mlx = "mlboydaisuke/Qwen3.5-4B-MLX-w4h8"
+        mlx = "mlx-community/Qwen3.5-4B-MLX-4bit"      # mlboydaisuke/Qwen3.5-4B-MLX-w4h8 is lighter and was made for this benchmark
         revision = next(f["revision"] for f in drafters.tracked_models()["qwen3.5-4b"]["files"] if f["repo"] == mlx)
         for _, rt, target, task, opts in self.rows("qwen3.5-4b"):
             self.assertEqual(opts["runs"], "4")
@@ -403,9 +406,24 @@ class GeneratedRows(Fixture):
         for order in (files, files[::-1]):
             self.assertIs(drafters.row_target("mlx-swift", order, drafters.load_table(), None, False)[0], order[0])
 
+    def test_the_fastest_listed_file_comes_first_and_under_four_bits_last(self):
+        files = [dict(repo="a/A", file=name, bytes=size) for name, size in (("A-UD-Q2_K_XL.gguf", 1), ("A-Q4_0.gguf", 2), ("A-Q4_K_M.gguf", 3))]
+        table = {"llama.cpp": {"a/A": {f["file"]: {"where": "inside"} for f in files}}}
+        for fastest, name in ((None, "A-Q4_0.gguf"), ("a/A/A-Q4_K_M.gguf", "A-Q4_K_M.gguf"), ("b/B/B-Q4_0.gguf", "A-Q4_0.gguf")):
+            self.assertEqual(drafters.row_target("llama.cpp", files, table, None, False, fastest)[0]["file"], name)
+        self.assertEqual(drafters.row_target("llama.cpp", files[:1], table, None, False)[0]["file"], "A-UD-Q2_K_XL.gguf")
+
+    def test_a_file_that_others_published_comes_before_one_made_here(self):
+        ours = dict(repo="mlboydaisuke/edge-llm-bench-files", file="A/A-Q4_0-pure.gguf", bytes=1)
+        theirs = [dict(repo="b/B", file="B-Q4_0.gguf", bytes=3), dict(repo="a/A", file="A-Q4_0.gguf", bytes=2)]
+        table = {"llama.cpp": {f["repo"]: {f["file"]: {"where": "inside"}} for f in [ours, *theirs]}}
+        for files, fastest, wanted in (([ours, *theirs], None, theirs[1]), ([ours], None, ours),
+                                       ([ours, *theirs], "mlboydaisuke/edge-llm-bench-files/A/A-Q4_0-pure.gguf", ours)):
+            self.assertIs(drafters.row_target("llama.cpp", files, table, None, False, fastest)[0], wanted)
+
     def test_two_mlx_helpers_need_a_choice(self):
         table = drafters.load_table()
-        entries = table["mlx-swift"]["mlboydaisuke/Qwen3.5-4B-MLX-w4h8"]
+        entries = table["mlx-swift"]["mlx-community/Qwen3.5-4B-MLX-4bit"]
         entries["other/helper"] = entries[MLX_HELPER]
         with unittest.mock.patch.object(drafters, "load_table", return_value=table):
             with self.assertRaisesRegex(SystemExit, "--helper OWNER/NAME"):
@@ -678,6 +696,8 @@ class ListCheck(Fixture):
                 unittest.mock.patch.object(drafters, "TABLE", table), contextlib.redirect_stdout(io.StringIO()):
             config.side_effect = [target, helper]
             drafters.main(args)
+            revision = next(f["revision"] for f in drafters.tracked_models()["qwen3.5-4b"]["files"] if f["repo"] == MLX_TARGET)
+            config.assert_any_call(MLX_TARGET, revision=revision)
             config.assert_called_with(MLX_HELPER, revision=commit)
             with open(table) as fh:
                 self.assertEqual(json.load(fh)["mlx-swift"][MLX_TARGET][MLX_HELPER],
@@ -763,14 +783,8 @@ class ListCheck(Fixture):
             self.assertIn("scripts/drafters.py add litert-lm someone/New-Model-LiteRT New-Model_int8.litertlm", error)
 
     def test_the_table_is_read_from_the_files_headers(self):
-        def gguf(**values):
-            text = lambda s: len(s).to_bytes(8, "little") + s.encode()      # noqa: E731
-            pairs = b"".join(text(k) + ((8).to_bytes(4, "little") + text(v) if isinstance(v, str) else (4).to_bytes(4, "little") + v.to_bytes(4, "little"))
-                             for k, v in values.items())
-            data = b"GGUF" + (3).to_bytes(4, "little") + bytes(8) + len(values).to_bytes(8, "little") + pairs
-            return unittest.mock.Mock(read=lambda pos, size: data[pos:pos + size])
         self.assertEqual(drafters.where(gguf(**{"general.architecture": "gemma4-assistant"})), "beside")
-        self.assertEqual(drafters.where(gguf(**{"general.architecture": "qwen35", "qwen35.nextn_predict_layers": 1})), "inside")
+        self.assertEqual(drafters.where(gguf(NEXT, **{"general.architecture": "qwen35", "qwen35.nextn_predict_layers": 1})), "inside")
         self.assertEqual(drafters.where(gguf(**{"general.architecture": "qwen35", "qwen35.nextn_predict_layers": 1}),
                                         "mtp-Qwen3.5-4B-Q4_0.gguf"), "beside")
         self.assertEqual(drafters.where(gguf(**{"general.architecture": "dflash"})), "beside")
@@ -780,6 +794,418 @@ class ListCheck(Fixture):
                 for entry in (e for files in repos.values() for e in files.values()):
                     self.assertRegex(entry["revision"] + " " + entry["sha256"], r"^[0-9a-f]{40} [0-9a-f]{64}$")
                     self.assertIn(entry["where"], ("inside", "beside"))
+
+
+BODY = "blk.0.ffn.weight"
+NEXT = "blk.2.nextn.eh_proj.weight"
+
+
+def gguf(*tensors, **values):
+    text = lambda s: len(s).to_bytes(8, "little") + s.encode()      # noqa: E731
+    pairs = b"".join(text(k) + ((8).to_bytes(4, "little") + text(v) if isinstance(v, str) else (4).to_bytes(4, "little") + v.to_bytes(4, "little"))
+                     for k, v in values.items())
+    data = b"GGUF" + (3).to_bytes(4, "little") + len(tensors).to_bytes(8, "little") + len(values).to_bytes(8, "little") + pairs
+    for tensor in tensors:
+        data += text(tensor) + struct.pack("<IQQIQ", 2, 1024, 1024, 2, 0)
+    return unittest.mock.Mock(read=lambda pos, size: data[pos:pos + size])
+
+
+def litert_file():
+    """A small LiteRT-LM file with an Artisan decoder and a named drafter section."""
+    import model_bits_selftest as fixture
+
+    def packed(fields, magic=b""):
+        vtable, table = fixture.flat(fields)
+        return struct.pack("<I", 4 + len(magic) + len(vtable)) + magic + vtable + table
+
+    tensors = fixture.dense()
+    graph = packed({2: [{0: [{1: kind, 2: i, 3: name} for i, (name, (kind, size)) in enumerate(tensors.items())]}],
+                    4: [{2: size} for kind, size in tensors.values()]}, b"TFL3")
+    sections = [{0: [{0: "model_type", 2: {0: name}}], 1: start, 2: start + len(graph), 3: 3}
+                for name, start in [(drafters.model_bits.ARTISAN_SECTION, 512), ("tf_lite_mtp_drafter", 512 + len(graph))]]
+    data = b"LITERTLM" + bytes(16) + struct.pack("<Q", 512) + packed({1: {0: sections}})
+    return data.ljust(512, b"\0") + graph + bytes(8)
+
+
+class Find(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.table = Path(self.dir, "drafters.json")
+        self.table.write_text("{}")
+        self.words = Path(self.dir, "helper-words.tsv")
+        self.words.write_text("\t".join(drafters.WORD_COLUMNS) + "\n")
+        self.bits = Path(self.dir, "file-bits.json")
+        self.bits.write_text("{}")
+        self.models, self.repos, self.pages, self.heads = {}, {}, {}, {}
+        self.queries, self.reads = [], []
+        self.commit = "a" * 40
+        self.mb = drafters.model_bits
+        self.stack = contextlib.ExitStack()
+        self.addCleanup(self.stack.close)
+        for obj, key, value in [(drafters, "TABLE", self.table), (drafters, "WORDS_FILE", self.words),
+                                (model_files, "BITS_FILE", self.bits), (drafters, "tracked_models", lambda: self.models),
+                                (self.mb, "hub_page", self.page), (self.mb, "HubFile", self.head),
+                                (self.mb, "open_hub", self.open)]:
+            self.stack.enter_context(unittest.mock.patch.object(obj, key, value))
+        for cache in (drafters.model_index, drafters.inside_models, drafters.load_words):
+            cache.cache_clear()
+            self.addCleanup(cache.cache_clear)
+
+    def listed(self, program="llama.cpp", name="A-Q4_0.gguf", repo="pack/A", mid="a", **facts):
+        sha = hashlib.sha256((repo + name).encode()).hexdigest()
+        f = dict(repo=repo, file=name, runtime=program, revision=self.commit, sha256=sha, bytes=100)
+        self.models.setdefault(mid, dict(id=mid, base="maker/" + mid.upper(), name=mid, files=[]))["files"].append(f)
+        self.bits.write_text(json.dumps({**json.loads(self.bits.read_text()), sha: facts}))
+        self.repos.setdefault(repo, {})
+        return f
+
+    def page(self, url, patient=True):
+        from urllib.parse import urlsplit, parse_qs
+        query = parse_qs(urlsplit(url).query)
+        if "blobs" in query:
+            repo = url.split("/models/")[1].split("/revision/")[0]
+            self.reads.append(repo)
+            return dict(sha=self.commit, siblings=self.siblings(repo)), ""
+        key = query.get("author", query.get("filter"))[0]
+        self.queries.append(key)
+        return [dict(id=repo, siblings=self.siblings(repo), downloads=len(repo)) for repo in self.repos
+                if key.startswith("base_model:") or repo.split("/")[0] == key], ""
+
+    def siblings(self, repo):
+        return [dict(rfilename=name, size=size, lfs=dict(sha256=sha)) for name, (size, sha) in self.repos[repo].items()]
+
+    def head(self, repo, name, revision, size):
+        self.reads.append((repo, name))
+        source = self.heads[repo, name]
+        if isinstance(source, Exception):
+            raise source
+        return source
+
+    def open(self, url):
+        self.reads.append(url)
+        repo, name = "/".join(url.split("/")[3:5]), url.split("/")[-1]
+        data = self.pages.get((repo, name), "")
+        if isinstance(data, Exception):
+            raise data
+        return io.BytesIO(data.encode())
+
+    def find(self, *args, status=0):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = drafters.main(["find", *args])
+        self.assertEqual(code, status, err.getvalue())
+        self.err = err.getvalue()
+        return out.getvalue()
+
+    def helper(self, repo="pack/A", name="mtp-A-Q4.gguf", size=10, **facts):
+        self.repos.setdefault(repo, {})[name] = (size, "b" * 64)
+        self.heads[repo, name] = gguf(**{"general.architecture": "a-assistant", **facts})
+        return name
+
+    def test_intake_remembers_both_formats_in_one_read(self):
+        path = Path(self.dir, "a.litertlm")
+        path.write_bytes(litert_file())
+        known = {}
+        with unittest.mock.patch.object(self.mb, "litertlm_sections", wraps=self.mb.litertlm_sections) as sections:
+            model_files.remember(known, "litert", str(path), self.mb.read_model(str(path)))
+            self.assertEqual(sections.call_count, 1)
+        src = gguf(BODY, NEXT, **{"general.architecture": "a", "a.block_count": 3, "a.nextn_predict_layers": 1})
+        with unittest.mock.patch.object(self.mb, "gguf_facts", wraps=self.mb.gguf_facts) as facts:
+            model_files.remember(known, "gguf", "a.gguf", self.mb.read_gguf([src]))
+            self.assertEqual(facts.call_count, 1)
+        self.assertEqual([v["helper"] for v in known.values()], ["inside", "inside"])
+        src.name = "mtp-A.gguf"
+        self.assertNotIn("helper", self.mb.read_gguf([src]))
+
+    def test_inside_needs_both_the_count_and_the_tensors(self):
+        f = self.listed(helper="inside")
+        for layers, tensors in [(1, [BODY]), (0, [BODY, NEXT])]:
+            with self.subTest(layers=layers):
+                src = gguf(*tensors, **{"general.architecture": "a", "a.block_count": 1, "a.nextn_predict_layers": layers})
+                self.assertIsNone(drafters.where(src))
+                self.assertNotIn("helper", self.mb.read_gguf([src]))
+                self.heads[f["repo"], f["file"]] = src
+                self.assertEqual(self.find("--reread", "--write"), "")
+                self.assertNotIn("helper", json.loads(self.bits.read_text())[f["sha256"]])
+        self.assertEqual(drafters.load_table(), {})
+
+    def test_only_find_loads_the_search(self):
+        code = """import sys, drafters
+assert 'helper_search' not in sys.modules
+drafters.main(['check'])
+assert 'helper_search' not in sys.modules
+try:
+    drafters.main(['find', 'unknown-model'])
+except SystemExit:
+    pass
+assert 'helper_search' in sys.modules
+"""
+        subprocess.run([sys.executable, "-c", code], cwd=Path(drafters.__file__).parent, check=True, capture_output=True)
+
+    def test_reread_without_bits(self):
+        f = self.listed("litert-lm", "a.litertlm")
+        self.bits.write_text("{}")
+        data = litert_file()
+        self.heads["pack/A", f["file"]] = unittest.mock.Mock(read=lambda pos, size: data[pos:pos + size], prefetch=lambda at: None)
+        self.assertIn("a.litertlm", self.find("a", "--reread", "--write"))
+        self.assertEqual(json.loads(self.bits.read_text()), {})
+        self.assertEqual(drafters.load_table()["litert-lm"]["pack/A"][f["file"]]["where"], "inside")
+
+    def test_old_bits_dry_run_reread_and_adaptive(self):
+        f = self.listed("litert-lm", "a.litertlm")
+        data = litert_file()
+        self.heads["pack/A", f["file"]] = unittest.mock.Mock(read=lambda pos, size: data[pos:pos + size], prefetch=lambda at: None)
+        self.pages["pack/A", "README.md"] = "Run with --speculative_decoding=adaptive"
+        before = self.bits.read_bytes()
+        self.assertEqual(self.find(), "")
+        self.assertFalse(self.queries or self.reads)
+        self.assertIn("inside adaptive", self.find("--reread"))
+        self.assertEqual(self.bits.read_bytes(), before)
+        self.assertEqual(self.table.read_text(), "{}")
+        self.find("--reread", "--write")
+        self.assertEqual(json.loads(self.bits.read_text())[f["sha256"]]["helper"], "inside")
+        self.assertEqual(drafters.load_table()["litert-lm"]["pack/A"][f["file"]]["mode"], "adaptive")
+        self.reads.clear()
+        self.assertEqual(self.find("--write"), "")
+        self.assertFalse(self.reads)
+
+    def test_a_file_replaced_by_one_without_a_helper_is_named(self):
+        f = self.listed("litert-lm", "a.litertlm", helper="inside")
+        self.find("--write")
+        f.update(sha256="c" * 64)
+        for bits in ({}, {f["sha256"]: {}}):
+            self.bits.write_text(json.dumps(bits))
+            for found, status in (("inside", 0), (None, 1)):
+                with self.subTest(bits=bits, found=found), unittest.mock.patch.object(helper_search.Search, "listed_head", return_value=({}, found)):
+                    self.find(status=status)
+                    self.assertEqual("without a helper" in self.err, not found)
+
+    def test_an_unlisted_gguf_that_lost_its_helper_is_named(self):
+        self.listed("litert-lm", "a.litertlm")
+        repo, name = "other/A", "a.gguf"
+        old = dict(where="inside", model="a", revision="b" * 40, sha256="d" * 64, bytes=100)
+        self.table.write_text(json.dumps({"llama.cpp": {repo: {name: old}}}))
+        self.repos[repo] = {name: (100, "c" * 64)}
+        self.heads[repo, name] = gguf(BODY, **{"general.architecture": "a"})
+        self.find("--write", status=1)
+        self.assertIn("other/A a.gguf was replaced by a file without a helper", self.err)
+        self.assertEqual(drafters.load_table()["llama.cpp"][repo][name], old)
+
+    def test_reread_gguf_reuses_the_head_and_the_content_key(self):
+        f = self.listed()
+        self.heads["pack/A", f["file"]] = gguf(BODY, NEXT, **{"general.architecture": "a", "a.nextn_predict_layers": 1})
+        self.find("--reread", "--write")
+        self.assertEqual(self.reads.count(("pack/A", f["file"])), 1)
+        self.table.write_text("{}")
+        self.heads.clear()
+        self.queries.clear()
+        self.assertIn("inside", self.find())
+        self.assertFalse(self.queries)
+
+    def test_only_named_or_active_models_and_mac_programs(self):
+        self.listed(helper="inside")
+        self.listed(repo="pack/B", mid="b", helper="inside")
+        self.models["b"]["retired"] = True
+        self.listed("executorch", "ignore.pte", repo="pack/C", mid="c", helper="inside")
+        self.assertEqual(len(self.find().splitlines()), 1)
+        self.assertTrue(self.find("b").startswith("b llama.cpp"))
+        with self.assertRaisesRegex(SystemExit, "Unknown model"):
+            self.find("missing")
+
+    def test_only_a_model_name_and_helper_format_or_bits(self):
+        base = "Qwen/Qwen3.5-4B"
+        for name in ("Qwen3.5-4B-MTP-4bit", "Qwen_Qwen3.5-4B-draft-mlx-bf16", "Qwen3.5-4B-DSpark-GGUF"):
+            self.assertTrue(helper_search.helper_name("a/" + name, base))
+        for name in ("Uni-Merge-Qwen3.5-4B-mtp", "Qwen3.5-4B-heretic-MTP", "Qwen35-4B-MTP", "Qwen3.5-4B-4bit"):
+            self.assertFalse(helper_search.helper_name("a/" + name, base))
+        self.assertFalse(helper_search.helper_name("a/Ornith-1.5-35B-Draft-9B", "ornith-ai/Ornith-1.5-9B"))
+
+    def test_architecture_proves_the_kind_and_both_dimensions_must_match(self):
+        self.listed(embedding_length=16, vocab_size=32)
+        self.helper(name="mtp-A-Q4.gguf", **{"general.architecture": "plain"})
+        self.helper(name="mtp-A-Q5.gguf", **{"a-assistant.embedding_length_out": 17})
+        self.helper(name="mtp-A-Q6.gguf", **{"a-assistant.vocab_size": 31})
+        best = self.helper(name="mtp-A-Q8.gguf", **{"a-assistant.embedding_length_out": 16, "a-assistant.embedding_length": 8})
+        self.find("--write")
+        self.assertEqual(list(drafters.load_table()["llama.cpp"]["pack/A"]), [best])
+        facts = {"general.architecture": "dflash"}
+        self.assertIsNone(helper_search.gguf_spec(facts, "beside"))
+        for key, spec in [("dflash.conv_kernel_size", "draft-dflash2"), ("dflash.has_confidence_head", "draft-dspark")]:
+            self.assertEqual(helper_search.gguf_spec({**facts, key: 1}, "beside"), spec)
+
+    def test_closest_for_each_file_in_a_shared_repo_and_then_stop(self):
+        for width in (4, 8):
+            self.listed(name=f"A-Q{width}.gguf", embedding_length=16)
+            self.helper(name=f"mtp-A-Q{width}.gguf")
+        self.helper("maker/A-MTP")
+        self.find("--write")
+        self.assertNotIn("maker/A-MTP", self.reads)
+        self.assertEqual(sorted(self.queries), ["maker", "pack"])
+        for width in (4, 8):
+            f = f"A-Q{width}.gguf"
+            entries = drafters.load_table()["llama.cpp"]["pack/A"]
+            self.assertEqual([k for k, e in entries.items() if drafters.applies(e, f)], ["mtp-" + f])
+
+    def test_account_order_before_width_and_one_search_per_account(self):
+        self.listed(embedding_length=16)
+        self.listed(repo="other/B", mid="b", embedding_length=16)
+        self.helper("pack/A-MTP", "mtp-A-Q8.gguf")
+        self.helper("maker/A-MTP")
+        self.helper("other/A-MTP")
+        self.assertIn("pack/A-MTP/mtp-A-Q8", self.find())
+        self.assertEqual(self.queries.count("maker"), 1)
+        del self.repos["pack/A-MTP"]
+        self.assertIn("maker/A-MTP/", self.find("a"))
+        del self.repos["maker/A-MTP"]
+        self.assertIn("other/A-MTP/", self.find("a"))
+
+    def test_keep_the_choice_renew_by_content_and_publish_once(self):
+        self.listed(embedding_length=16)
+        key = self.helper(name="mtp-A-Q8.gguf")
+        self.words.write_text(self.words.read_text() + "a\tllama.cpp\tnone found\t2025-01-01\thttps://example.org\t\n")
+        self.pages["pack/A", "README.md"] = "--draft-max 7"
+        self.find("--write")
+        self.assertEqual(drafters.check_words(self.words), 1)
+        self.assertIn(f"published\t{datetime.date.today()}\thttps://huggingface.co/pack/A/blob/main/{key}", self.words.read_text())
+        self.helper()
+        self.commit = "d" * 40
+        before = [path.stat().st_mtime_ns for path in (self.table, self.words, self.bits)]
+        self.assertEqual(self.find("--write"), "")
+        self.assertEqual(before, [path.stat().st_mtime_ns for path in (self.table, self.words, self.bits)])
+        self.repos["pack/A"][key] = (12, "c" * 64)
+        self.assertIn(key + " 7", self.find("--write"))
+        self.assertEqual(self.words.stat().st_mtime_ns, before[1])
+        self.assertEqual(drafters.load_table()["llama.cpp"]["pack/A"][key]["sha256"], "c" * 64)
+
+    def test_mlx_programs_use_their_own_rules_and_the_smallest_fitting_helper(self):
+        self.listed("mlx-swift", "", model_type="gemma4")
+        self.pages["pack/A", "config.json"] = json.dumps(dict(model_type="gemma4", hidden_size=8, vocab_size=16))
+        for size in (4, 5, 8):
+            repo = f"maker/A-assistant-{size}bit"
+            self.pages[repo, "config.json"] = json.dumps(dict(model_type="gemma4_assistant", backbone_hidden_size=8,
+                                                              vocab_size=15 if size == 4 else 16))
+            self.pages[repo, "README.md"] = "--draft-block-size 6"
+            self.repos[repo] = {"config.json": (50, None), "model.safetensors": (size, "b" * 64)}
+        self.find("--write")
+        self.assertEqual(list(drafters.load_table()), ["mlx-vlm"])
+        entry = drafters.load_table()["mlx-vlm"]["pack/A"]["maker/A-assistant-5bit"]
+        self.assertEqual((entry["bytes"], entry["blockSize"]), (5, 6))
+        self.assertFalse(any("8bit/resolve" in url for url in self.reads))
+        self.assertEqual(sum(url.endswith("/config.json") for url in self.reads), 3)
+        self.assertIn(f"https://huggingface.co/pack/A/resolve/{self.commit}/config.json", self.reads)
+
+    def test_guesses_are_only_from_one_value_on_the_helpers_page(self):
+        self.listed(embedding_length=16)
+        self.helper("maker/A-MTP")
+        self.pages["pack/A", "README.md"] = "--draft-max 11"
+        self.pages["maker/A-MTP", "README.md"] = "--spec-draft-n-max 6\n--draft-max 6"
+        self.assertIn(".gguf 6", self.find())
+        self.pages["maker/A-MTP", "README.md"] += "\n--draft-max 5"
+        self.assertIn("default", self.find())
+        self.assertIn("[5, 6]", self.err)
+        self.assertEqual(helper_search.settings("litert-lm", "", "adaptive learning rate"), {})
+
+    def test_same_gguf_keeps_its_number_until_the_page_gives_one(self):
+        self.listed(embedding_length=16)
+        repo = "maker/A-MTP"
+        self.helper(repo)
+        self.pages[repo, "README.md"] = "--draft-max 7"
+        self.find("--write")
+        self.listed(repo="pack/A-8bit", embedding_length=16)
+        for page, count in [("", 7), ("--draft-max 3 and --draft-max 6", 7), ("--draft-max 4", 4)]:
+            self.pages[repo, "README.md"] = page
+            self.assertTrue(self.find().strip().endswith(f".gguf {count}"))
+
+    def test_prefer_the_registered_repository_only_within_its_group(self):
+        self.listed("mlx-swift", "", model_type="gemma4")
+        config = json.dumps(dict(model_type="gemma4", hidden_size=8, vocab_size=16))
+        self.pages["pack/A", "config.json"] = config
+
+        def assistant(repo, size):
+            self.pages[repo, "config.json"] = json.dumps(dict(model_type="gemma4_assistant", backbone_hidden_size=8, vocab_size=16))
+            self.repos[repo] = {"config.json": (50, None), "model.safetensors": (size, "b" * 64)}
+
+        known = "maker/A-assistant-bf16"
+        assistant(known, 16)
+        self.pages[known, "README.md"] = "--draft-block-size 6"
+        self.find("--write")
+        self.listed("mlx-swift", "", "pack/A-8bit", model_type="gemma4")
+        self.pages["pack/A-8bit", "config.json"] = config
+        self.pages[known, "README.md"] += " or --draft-block-size 3"
+        assistant("maker/A-assistant-4bit", 4)
+        self.assertIn(known + " 6", self.find())
+        self.assertNotIn("maker/A-assistant-4bit", self.reads)
+        assistant("pack/A-assistant-8bit", 8)
+        self.assertIn("pack/A-assistant-8bit default", self.find())
+
+    def test_a_registered_helper_still_has_to_fit(self):
+        self.listed(embedding_length=16)
+        known = "maker/A-MTP"
+        self.helper(known, **{"a-assistant.embedding_length": 16})
+        self.pages[known, "README.md"] = "--draft-max 7"
+        self.find("--write")
+        self.listed(repo="pack/A-8bit", embedding_length=32)
+        self.helper("maker/A-assistant", size=5)
+        self.assertIn("maker/A-assistant/mtp-A-Q4.gguf default", self.find())
+
+    def test_named_mlx_miss_explains_the_dimensions(self):
+        self.listed("mlx-swift", "", model_type="gemma4")
+        repo = "maker/A-assistant"
+        self.repos[repo] = {"config.json": (50, None), "model.safetensors": (10, "b" * 64)}
+        self.pages["pack/A", "config.json"] = json.dumps(dict(model_type="gemma4", hidden_size=8, vocab_size=16))
+        self.pages[repo, "config.json"] = json.dumps(dict(model_type="gemma4_assistant", backbone_hidden_size=8, vocab_size=32))
+        self.assertIn("vocabulary", self.find("a"))
+        self.assertEqual(self.find(), "")
+
+    def test_only_a_named_miss_reports_the_accounts_and_closest_failure(self):
+        f = self.listed(embedding_length=16, vocab_size=32)
+        self.helper("maker/AB-MTP")
+        self.assertEqual(self.find(), "")
+        self.assertIn("maker/AB-MTP", self.find("a"))
+        self.assertIn("name", self.find("a"))
+        self.helper(name="mtp-bad.gguf", **{"general.architecture": "plain"})
+        self.assertIn("architecture", self.find("a"))
+        for key, reason in [("embedding_length", "embedding length"), ("vocab_size", "vocabulary")]:
+            name = self.helper(**{"a-assistant." + key: 17})
+            line, = self.find("a").splitlines()
+            for word in ("maker", "pack", name, reason):
+                self.assertIn(word, line)
+        self.heads[f["repo"], f["file"]] = gguf(BODY, **{"general.architecture": "a", "a.nextn_predict_layers": 1})
+        self.assertIn("no .nextn. tensors", self.find("a", "--reread"))
+
+    def test_top_three_outside_accounts_are_for_review_only(self):
+        self.listed(embedding_length=16)
+        for org in ("X", "YYYY", "ZZ", "WWW"):
+            self.helper(org + "/A-MTP")
+        rows = self.find("--write").splitlines()
+        self.assertEqual([row.split()[4].split("/")[0] for row in rows], ["YYYY", "WWW", "ZZ"])
+        self.assertEqual(self.table.read_text(), "{}")
+        self.assertNotIn("X/A-MTP", self.reads)
+        self.helper()
+        self.queries.clear()
+        self.find("--write")
+        self.assertFalse(any(key.startswith("base_model:") for key in self.queries))
+
+    def test_refusal_is_named_good_entries_are_written_and_the_next_start_retries(self):
+        self.listed(helper="inside")
+        self.listed(repo="pack/B", mid="b", embedding_length=16)
+        key = self.helper("pack/B")
+        good = self.heads["pack/B", key]
+        self.heads["pack/B", key] = ConnectionError("offline")
+        self.find("--write", status=1)
+        self.assertIn("pack/B", self.err)
+        self.assertEqual(list(drafters.load_table()["llama.cpp"]), ["pack/A"])
+        self.heads["pack/B", key] = good
+        self.assertTrue(self.find("--write").startswith("b llama.cpp"))
+
+    def test_a_missing_page_is_asked_again(self):
+        self.listed("litert-lm", "a.litertlm", helper="inside")
+        for error in (ConnectionError("offline"), http.client.IncompleteRead(b"MTP", 9)):
+            self.pages["pack/A", "README.md"] = error
+            self.find("--write", status=1)
+        self.pages["pack/A", "README.md"] = "MTP mode: adaptive"
+        self.assertIn("adaptive", self.find("--write"))
+        self.assertEqual(self.find("--write"), "")
 
 
 class HelperWords(Fixture):

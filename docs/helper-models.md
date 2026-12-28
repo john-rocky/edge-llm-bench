@@ -10,7 +10,7 @@ On an Apple silicon Mac with macOS 27 or newer, follow the [setup instructions](
 ./bench helpers gemma-4-e2b-it
 ```
 
-The list shows the files and their sizes before any downloads. Shared files count once in each total. Add `--fetch` to download without measuring. You can name several models, limit the run to one program with `--program litert-lm` (give the option again for a second one), or add `--plain` to include programs that only run that model without a helper.
+The list shows the files and their sizes before any downloads. Shared files count once in each total. Each program runs its fastest file in the [model list](model-list.md) if that file has a helper, otherwise the lightest file that has one. A file that others published comes before one converted for this benchmark. Add `--fetch` to download without measuring. You can name several models, limit the run to one program with `--program litert-lm` (give the option again for a second one), or add `--plain` to include programs that only run that model without a helper.
 
 Plug in the Mac, turn off Low Power Mode and close busy programs. The run starts now. Repeat the command after an interruption. It keeps finished models and starts the interrupted model again so its two replies belong to one sitting. It prints the path to a local page under `~/.cache/edge-llm-bench/compare/`. Use `--out FOLDER` to choose another folder.
 
