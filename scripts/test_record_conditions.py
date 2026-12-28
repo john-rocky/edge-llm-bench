@@ -99,12 +99,18 @@ class New(Folders):
                            f"    open(sys.argv[sys.argv.index('--output') + 1], 'a').write({lines!r})\n")
         program.chmod(0o755)
         cells.write_text("mac litert-lm org/model short-chat runs=3 cooldown=0 context-tokens=2048\n")
+        ps = self.home / "bin/ps"       # the runner waits while a conversion runs, and this computer may have one
+        ps.parent.mkdir()
+        ps.write_text("#!/bin/sh\ncase \"$*\" in *pcpu*) echo '0.0 1 0 init' ;; *) echo 'S init' ;; esac\n")
+        ps.chmod(0o755)
+        (ps.parent / "ioreg").write_text("#!/bin/sh\n")      # nor does another program's GPU work count
+        (ps.parent / "ioreg").chmod(0o755)
         for folder in ("scripts", "android", "models"):    # so that the runner's results go into this folder
             (self.home / "repo").mkdir(exist_ok=True)
             (self.home / "repo" / folder).symlink_to(ROOT / folder)
         run = subprocess.run(["bash", str(self.home / "repo/scripts/bench_matrix_mac.sh"), "run", str(cells)], capture_output=True, text=True,
                              timeout=120, env={**os.environ, "HOME": str(self.home), "YS_BIN": str(program), "CAMPAIGN": "test", "BASE_COOLDOWN": "0",
-                                               "BENCH_LEG_MARK": "0", "GATE_RETRY": "0"})
+                                               "BENCH_LEG_MARK": "0", "GATE_RETRY": "0", "PATH": f"{ps.parent}:{os.environ['PATH']}"})
         found = [json.loads(line) for path in self.home.glob("repo/results/raw/test/*.jsonl") for line in path.read_text().splitlines()]
         self.assertEqual([(r["conditions"]["run"], r["conditions"]["runs"], r["model"]["sha256"]) for r in found],
                          [(1, 3, sha), (2, 3, sha), (3, 3, sha)], run.stdout + run.stderr)
