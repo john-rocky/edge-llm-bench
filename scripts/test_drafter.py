@@ -175,7 +175,7 @@ class ListCheck(Fixture):
                 (f"mac {LITERT.replace('gemma-4-E2B-it-litert-lm', 'Qwen3-0.6B')} short-chat runs=1 drafter=on", "holds no helper model"),
                 ("mac llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat runs=1 drafter=on", "command line tools only"),
                 ("mac mlx-swift mlx-community/gemma-4-e2b-it-4bit short-chat runs=1 drafter=on", "mtpDrafter"),
-                ("mac core-ai x/y short-chat runs=1 drafter=on", "not possible with this version"),
+                ("mac core-ai x/y short-chat runs=1 drafter=on", "has no such loop"),
                 (f"ios {LITERT} short-chat runs=1 drafter=on", "no runner here passes it on")):
             with self.subTest(row=row):
                 self.assertTrue(any(why in e for e in self.errors(row)), self.errors(row))

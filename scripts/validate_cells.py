@@ -132,9 +132,9 @@ NO_DRAFTER = {
     ("mac", "llama.cpp"): "the Mac program runs llama.cpp's library, and its guessing loop is in the command line tools only (b13368 common/speculative.cpp)",
     "mlx-swift": "mlx-swift-lm 3.33.0 has it as a call of its own with a second model (mtpDrafter:), which the Mac program does not make",
     "mlx-lm": "mlx-lm 0.32.2 takes a second whole model (--draft-model) and leaves out the helpers that come with a model",
-    "executorch": "not possible with this version: no runner of ExecuTorch v1.6.0 has it",
-    "onnxruntime-genai": "onnxruntime-genai 0.17 has it in another object (MtpGenerator) than the one the rows run",
-    "core-ai": "not possible with this version of coreai-models (bd3c539)"}
+    "executorch": "ExecuTorch v1.6.0 has such a loop in examples of its own (DFlash helpers), not in the runners these rows use",
+    "onnxruntime-genai": "onnxruntime-genai 0.17 takes a helper that the model's folder names (model.draft) or holds (MtpGenerator), and these rows run the model alone",
+    "core-ai": "coreai-models bd3c539 has no such loop; later versions have one (swift/Sources/CoreAILanguageModels/SpeculativeDecoding)"}
 DRAFTER_SINCE = {"litert-lm": ((0, 19), r"(\d+)\.(\d+)"), "llama.cpp": ((13368,), r"\bb(\d+)")}
 
 
