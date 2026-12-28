@@ -1,0 +1,68 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-29T03:28:01+09:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int8_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Image recognition** – The phone can recognize faces and objects in photos or videos. 2. **Voice assistants** – It can understand spoken commands and respo…",
+   "run_rules": {
+    "0E073D1F-32D5-470A-969E-0C94F3429308": [],
+    "54BF3C26-7E96-4418-A360-6DF79E1D03C8": [],
+    "A3631935-8220-4014-BBA0-46D192D54A3D": [],
+    "EAD2BA62-9FAF-45CA-BF09-1A12F78E1792": []
+   }
+  },
+  "llama.cpp LiquidAI/LFM2.5-230M-GGUF/LFM2.5-230M-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. AI-powered chatbots for customer service 2. Personalized content recommendations 3. Real-time translation tools 4. Voice assistant integration 5. Automated …",
+   "run_rules": {
+    "0BE532C7-1239-4360-B0DA-5E08B7564436": [],
+    "48435497-54B8-415F-A315-F3F3234AB2F2": [],
+    "513A4D5C-0589-469D-AA09-530FE91FF047": [],
+    "D958678D-8EEF-43B6-A9BC-A0FCDEE62F3D": []
+   }
+  },
+  "mlx-swift LiquidAI/LFM2.5-230M-MLX-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Image recognition** A phone can recognize faces, objects, and even text from photos or videos. 2. **Voice assistants** A phone can control smart home devi…",
+   "run_rules": {
+    "1EA8632B-0B71-4FBC-A278-CC7BEBAE05DA": [],
+    "8D7FC0BB-CF09-4D99-81AA-7D135665BA8B": [],
+    "9FC9898A-03C4-41ED-8BBF-8F9219179E8F": [],
+    "C9D47131-DE98-4C82-945F-CAE3F30DF611": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "150BC059-6731-415B-84D2-58C8EF17E99C": [],
+    "8F49DC25-D994-4A01-A1FF-1471CC0B7FD3": [],
+    "F07ACC18-86C4-4848-B96F-CFB6D117A223": []
+   }
+  }
+ }
+}
