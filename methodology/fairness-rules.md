@@ -268,6 +268,9 @@ Other tables show model size, quantization, runtime format and backend. We never
 
 To put a speed gap down to the runtimes, run both with the weights quantized to the same number of bits in every part of the model, embedding tables and output layer included. With the same bits, part by part, no accuracy figure is needed first; the answers of both must still pass the text check (§12). With different bits a speed gap may come from the model files, not the runtimes. The row then gives the accuracy of both files, measured the same way (same questions, prompt, chat-template settings, decoding and scoring), or says that it was not measured (§16.7).
 
+The CPU and WebGPU ONNX files for Qwen3 0.6B, 1.7B and 4B compute vocabulary scores for every prompt token,
+even though only the last token's scores are needed to start the reply.
+
 ## 4. Failed runs stay in the table  <!-- slug: failed-runs-stay -->
 
 If a runtime crashes, OOMs, hangs, or cannot support a configuration, the row stays in the table with a clear failure reason. Hiding failures makes a benchmark useless.
