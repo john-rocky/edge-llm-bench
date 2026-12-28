@@ -19,4 +19,5 @@ ios mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit short-chat context-tokens=2048
 ios mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256
 ios mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit short-chat context-tokens=2048
 ios mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256
-ios mlx-swift mlx-community/Qwen3-4B-4bit short-chat cooldown=300
+ios mlx-swift mlx-community/Qwen3-4B-4bit short-chat cooldown=300 exclude=another-public-file-of-this-model-runs-here
+ios mlx-swift Qwen/Qwen3-4B-MLX-4bit short-chat cooldown=300 context-tokens=2048

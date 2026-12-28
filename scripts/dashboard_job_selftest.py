@@ -11585,7 +11585,7 @@ def iphone_evening_cases(tmp, dj):
        f"bench does not know; part a has all of its own ({w.iphone.removed[:4]}; {said})")
 
     # the same with a retake pending of a model that only a run of this week that is done has: it stays
-    q4b = "mlx-swift mlx-community/Qwen3-4B-4bit"
+    q4b = "mlx-swift Qwen/Qwen3-4B-MLX-4bit"
     gone = {}
     for name, rows in (("none", []), ("retake", [f"ios {q4b} short-chat runs=4"])):
         w2 = IPhoneWeek(tmp, dj, "ipe-retake-" + name, free=4)
@@ -11596,7 +11596,7 @@ def iphone_evening_cases(tmp, dj):
         if rows:
             w2.retake(D(2099, 1, 7, 9), *rows)
         w2.an_evening(D(2099, 1, 7, 20, 30))
-        gone[name] = [p for p in w2.iphone.removed if p.endswith("mlx-community--Qwen3-4B-4bit")]
+        gone[name] = [p for p in w2.iphone.removed if p.endswith(q4b.split()[1].replace("/", "--"))]
     ok(len(gone["none"]) == 1 and gone["retake"] == [], f"evening: a model a pending retake needs does not go ({gone})")
 
     # a box of iOS on the screen: said that evening, what needs no app goes on, no app is started behind it
@@ -12493,7 +12493,7 @@ def iphone_model_file_cases(tmp, dj):
         os.unlink(os.path.join(dj.ROOT, rel, dj.MODEL_FILES))
         dj.iphone_model_files(w.dev, rel, "matrices/dashboard-text-v1-ios-a.cells", {})
         silent = not os.path.exists(os.path.join(dj.ROOT, rel, dj.MODEL_FILES))
-    name = "mlx-swift mlx-community/Qwen3-1.7B-4bit"
+    name = "mlx-swift Qwen/Qwen3-1.7B-MLX-4bit"
     core = files["core-ai core-ai/qwen3-0.6b-4bit-gpu"]["files"]
     ok(files[name] == {"revision": "abc", "files": [{"file": None, "bytes": items[name].size,
                                                       "sha256": hashlib.sha256(name.encode()).hexdigest()}]}

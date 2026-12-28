@@ -83,7 +83,7 @@ verified 2026-07-18, catalog comment).
 
 The Q4_0 files come from `ggml-org/Qwen3-0.6B-GGUF` and `mlboydaisuke/edge-llm-bench-files`. They were the faster ones when both files of a model ran there in turns. The other phones keep the Q4_K_M files.
 
-### iPhone 17 Pro and Mac M4 Max (same ids on both; LiteRT and llama.cpp on Metal, MLX on Metal; Core AI on the GPU engine since v2)
+### iPhone and Mac M4 Max (LiteRT, llama.cpp and MLX on Metal, Core AI on the GPU since v2)
 
 Thought-channel note (2026-09-10): `.litertlm` bundles whose header declares a `thought`
 channel (litert-community's `Qwen3-1.7B_dynamic_wi4b32_afp32`, the 0.6B wi4b32 file, every
@@ -97,14 +97,18 @@ this id keep their recorded values and are read with this note.
 
 | Model | LiteRT-LM | MLX | llama.cpp | Core AI (v2, own export) |
 |---|---|---|---|---|
-| Qwen3 0.6B | `litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32` (`litert-community/Qwen3-0.6B` until 2026-10-19 and for the LiteRT-LM session anchor, section "Qwen3 0.6B LiteRT-LM file (2026-10-19)") | `mlx-community/Qwen3-0.6B-4bit` (session anchor) | `ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0` | `core-ai/qwen3-0.6b-4bit-gpu` — INT4 dynamic, macOS-27-era export (the 26-era one decodes garbage; below) |
-| Qwen3 1.7B | `litert-community/Qwen3-1.7B` (new catalog entry) | `mlx-community/Qwen3-1.7B-4bit` | `mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf` | `core-ai/qwen3-1.7b-gpu` — INT4 dynamic |
+| Qwen3 0.6B | `litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32` (`litert-community/Qwen3-0.6B` until 2026-10-19 and for the LiteRT-LM anchor, section "Qwen3 0.6B LiteRT-LM file (2026-10-19)") | iPhone `Qwen/Qwen3-0.6B-MLX-4bit`, Mac and both anchors `mlx-community/Qwen3-0.6B-4bit` | `ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0` | `core-ai/qwen3-0.6b-4bit-gpu` — INT4 dynamic, macOS-27-era export (the 26-era one decodes garbage; below) |
+| Qwen3 1.7B | `litert-community/Qwen3-1.7B` (new catalog entry) | iPhone `Qwen/Qwen3-1.7B-MLX-4bit`, Mac `mlx-community/Qwen3-1.7B-4bit` | `mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf` | `core-ai/qwen3-1.7b-gpu` — INT4 dynamic |
 | Gemma 4 E2B | `litert-community/gemma-4-E2B-it-litert-lm`, on the GPU of the Mac `litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu` | `mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit` | `unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL` | `core-ai/gemma4-e2b-gpu` — `exclude=ple-bundle-needs-engine-patch` |
-| Qwen3 4B | `litert-community/Qwen3-4B` | `mlx-community/Qwen3-4B-4bit` | `mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf` | `core-ai/qwen3-4b-gpu` — INT4 dynamic |
+| Qwen3 4B | `litert-community/Qwen3-4B` | iPhone `Qwen/Qwen3-4B-MLX-4bit`, Mac `mlx-community/Qwen3-4B-4bit` | `mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf` | `core-ai/qwen3-4b-gpu` — INT4 dynamic |
 | Gemma 4 E4B | `litert-community/gemma-4-E4B-it-litert-lm`, on the GPU of the Mac `litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu` | `mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit` | `unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL` | `core-ai/gemma4-e4b-gpu` — `exclude=ple-bundle-needs-engine-patch` |
 
 Until 2026-12-27 llama.cpp ran unsloth's Q4_K_M files here, and LiteRT-LM on the Mac the first files of Gemma 4. Their rows stay in the lists as `exclude=` rows and keep their last number.
 On the Mac the text lists still run both files of Qwen3 in turns.
+
+For MLX on the iPhone, Qwen's files share one scale across 128 weights. The mlx-community files share one across 64.
+The [iPhone 18 Pro trial](../results/trials/2026-12-28-mlx-groups-of-128-iphone18pro-gpu) compared the two for each model.
+The old iPhone rows keep their last numbers. The 0.6B anchor still runs the mlx-community file.
 
 The first run of a cell is its gate: one that fails stays in the table as an `exclude=` row with the reason
 (`failed-runs-stay`). What is measured by now: [`results/summary/README.md`](../results/summary/README.md#which-runtime-is-measured-on-which-device).

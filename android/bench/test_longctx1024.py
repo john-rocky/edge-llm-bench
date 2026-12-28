@@ -152,7 +152,8 @@ class CellsContract(unittest.TestCase):
             self.assertEqual(len(matches), 1, line)
             paired.add(matches[0][0])
             twin = matches[0][5]
-            for key in ("backend", "engine-build", "file", "cooldown", "exclude"):
+            # the anchor keeps its file when the rows of its model move to another one: then only its 1024 row is left out
+            for key in ("backend", "engine-build", "file", "cooldown") + (() if opts.get("anchor") else ("exclude",)):
                 self.assertEqual(twin.get(key), opts.get(key), f"{key}: {matches[0][0]}")
             self.assertNotIn("anchor", twin)               # the anchor stays the short-chat cell
             self.assertEqual(twin.get("runs"), "3" if rt == "mlx-lm" else None)      # its program warms up before the runs that it counts
@@ -168,7 +169,8 @@ class CellsContract(unittest.TestCase):
         # Then the files that llama.cpp runs on the iPhone in place of the older ones, for five models.
         # Then the files that LiteRT-LM and llama.cpp run on the Mac's GPU in place of the older ones, for three sizes of Gemma 4.
         # Then the files that ExecuTorch ran on the Mac's GPU before its present ones, for three sizes of Qwen3: excluded, for their last numbers.
-        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 4) + 1 + 3 + 2 + 2 * 3 + 4 + 1 + 5 + 2 * 3 + 3)
+        # Three more pairs keep the last numbers of the mlx-community Qwen3 files on the iPhone.
+        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 4) + 1 + 3 + 2 + 2 * 3 + 4 + 1 + 5 + 2 * 3 + 3 + 3)
 
     def test_weekly_rows_are_the_1024_set(self):
         def alone(row):       # as a row that runs in no turns
