@@ -7831,6 +7831,47 @@
   },
   "model_type": "k2_horizon"
  },
+ "5358fbd614088064b0daf651317d4151748e109c5c2ef2cf7e2dd0b76e6f19fa": {
+  "read_from": "litert-community/granite-4.2-8b/granite-4.2-8b_int4_mac_gpu_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 4.664,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 7969177600,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 411041792,
+    "bpw": 8.008,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 411041792,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   }
+  }
+ },
  "538753dd11c8ab9405d259f6399ced8032bdd018b7978b98e7af042de2a2f037": {
   "read_from": "mlx-community/Qwen3.6-35B-A3B-8bit",
   "format": "mlx",

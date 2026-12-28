@@ -12729,6 +12729,27 @@
       }
      },
      "model_type": "granite"
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/granite-4.2-8b",
+     "file": "granite-4.2-8b_int4_mac_gpu_v0200.litertlm",
+     "revision": "f5158e8c2bb28b0ad555412c46db7cd9d0ce6dde",
+     "sha256": "5358fbd614088064b0daf651317d4151748e109c5c2ef2cf7e2dd0b76e6f19fa",
+     "shards": 1,
+     "bytes": 5141250048,
+     "set": "w4e8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "thoughts": 4,
+       "on": "Linux x86_64",
+       "date": "2026-12-28",
+       "record": "results/answer-check/2026-12-28/litert-lm__litert-community_granite-4.2-8b_granite-4.2-8b_int4_mac_gpu_v0200.litertlm__cpu__2026-12-28T113108.537161.json"
+      }
+     }
     }
    ],
    "id": "granite-4.2-8b",
@@ -12777,7 +12798,8 @@
     "w4e8": {
      "litert-lm": [
       "litert-community/granite-4.2-8b/granite-4.2-8b_int4.litertlm",
-      "litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup.litertlm"
+      "litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup.litertlm",
+      "litert-community/granite-4.2-8b/granite-4.2-8b_int4_mac_gpu_v0200.litertlm"
      ],
      "llama.cpp": [
       "mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf"
@@ -12817,6 +12839,9 @@
      "ref": "litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup.litertlm",
      "why": "the same weights as the plain file; its decode graph looks the token up itself"
     }
+   ],
+   "litert_repos": [
+    "litert-community/granite-4.2-8b"
    ]
   },
   {

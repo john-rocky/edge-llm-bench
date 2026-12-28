@@ -1,0 +1,64 @@
+{
+ "ref": "litert-community/granite-4.2-8b/granite-4.2-8b_int4_mac_gpu_v0200.litertlm",
+ "runtime": "litert-lm",
+ "sha256": "5358fbd614088064b0daf651317d4151748e109c5c2ef2cf7e2dd0b76e6f19fa",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-28",
+ "time": "113108.537161",
+ "token_limit": 1024,
+ "engine": "litert-lm 0.21.0",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "\nThe capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 90,
+   "seconds": 59.218,
+   "thought": "Okay, the user is asking for the capital of France and wants a one-short-sentence answer. I need to keep it concise. The capital of France is Paris. So the answer should be \"Paris is the capital of France.\" But maybe even shorter: \"The capital of France is Paris.\" That's one short sentence. Let me confirm: yes, that's correct and short.\n"
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "\n42",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 63,
+   "seconds": 50.665,
+   "thought": "Okay, the user is asking for \"12 plus 30\" and wants the answer with the number only. Let me calculate that. 12 + 30 equals 42. They specified to answer with the number only, so I should just reply \"42\" without any extra text.\n"
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "\nTuesday",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 65,
+   "seconds": 45.888,
+   "thought": "Okay, the user is asking what day comes after Monday and wants the answer in one word. I need to recall the days of the week in order. Monday is followed by Tuesday. So the answer should be \"Tuesday\". They specified one word, so just \"Tuesday\" without any extra words.\n"
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "\nH₂O",
+   "hit_the_limit": false,
+   "right": true,
+   "tokens": 76,
+   "seconds": 50.638,
+   "thought": "Okay, the user is asking for the chemical formula of water and wants only the formula in the answer. I need to recall that water's formula is H₂O. They specified \"answer with the formula only,\" so I should just output \"H₂O\" without any extra text. I'll make sure not to include explanations or greetings.\n"
+  }
+ ],
+ "conditions": {
+  "engineSettings": {
+   "backend": "cpu",
+   "max_num_tokens": 2048,
+   "top_k": 1,
+   "temperature": 0.0,
+   "enable_thinking": false,
+   "max_output_tokens": 1024
+  }
+ },
+ "result": "pass"
+}
