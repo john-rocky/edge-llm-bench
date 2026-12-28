@@ -1,5 +1,5 @@
 # The ways in which a run may be written down. scripts/record_forms.py reads and writes this list; since = the day of the first set of runs written that way, or the day it was tried before.
-number	7
+number	8
 columns	backend_registered battery_state bench_pass beside beside_cores beside_gpu_pct beside_host_cores beside_read campaign cold_run context_tokens counted_pass cpu_cap_drop_pct cpu_cap_start_drop_pct cpu_capped cpu_library cpu_mask cpu_max_freq cpu_threads decode_tps decode_tps_before decode_tps_counted decode_tps_mean decode_tps_wall device energy_j_per_tok engine_artifact engine_cache engine_cache_from engine_stamped engine_version first_ever first_step_in_reply_ms first_step_max_ms first_step_ms first_step_warm_ms gen_tokens gen_tokens_from gpu_mem_counter gpu_mem_not_resident_mb gpu_mem_peak_mb harness_stamp launch_index launch_pass made_again mem_external_median_mb mem_external_peak_mb mem_footprint_median_mb mem_footprint_peak_mb mem_overlap_at_total_peak_mb mem_peak_since_start_mb mem_resident_median_mb mem_resident_peak_mb mem_state mem_total_median_mb mem_total_peak_mb mem_way model_bytes model_disk_mb model_file model_id model_sha256 os_build os_version pass_state platform prefill_tps prefill_tps_counted prefill_tps_mean prompt_tokens prompt_tokens_from prompt_version quantization reply_least_tps reply_most_tps reply_tps run_flags run_settings runtime schema_version security_patch session_rejected source source_record start_to_first_word_ms task text_check thermal_final thermal_initial timestamp ttft_before_ms ttft_clock ttft_engine_ms ttft_how ttft_least_ms ttft_left_out ttft_most_ms ttft_ms
 way	where	what	since
 bits		9	2026-12-25
@@ -324,6 +324,7 @@ flag		login-while-running	2026-11-07
 flag		prompt-clock-early	2026-09-05
 flag		reply-broken	2026-08-26
 flag		reply-does-not-fit-its-input	2026-09-19
+flag		reply-fell-9	2026-12-27
 flag		reply-in-chinese	2026-12-19
 flag		reply-in-portuguese	2026-10-16
 flag		reply-not-an-answer	2026-10-19
@@ -730,6 +731,8 @@ address	LiquidAI/LFM2-2.6B-GGUF/Q4_K_M	LFM2-2.6B	2026-12-04
 address	LiquidAI/LFM2-700M-GGUF	LFM2-700M	2026-12-01
 address	LiquidAI/LFM2-700M-GGUF/LFM2-700M-Q8_0	LFM2-700M	2026-12-26
 address	LiquidAI/LFM2-700M-GGUF/Q4_K_M	LFM2-700M	2026-12-04
+address	LiquidAI/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0	LFM2.5-1.2B-Instruct	2026-12-28
+address	LiquidAI/LFM2.5-1.2B-Instruct-MLX-8bit	LFM2.5-1.2B-Instruct	2026-12-28
 address	LiquidAI/LFM2.5-1.2B-JP-202606-GGUF/LFM2.5-1.2B-JP-202606-Q8_0	LFM2.5-1.2B-JP-202606	2026-12-27
 address	LiquidAI/LFM2.5-1.2B-JP-202606-MLX-8bit	LFM2.5-1.2B-JP-202606	2026-12-27
 address	LiquidAI/LFM2.5-230M-GGUF/LFM2.5-230M-Q8_0	LFM2.5-230M	2026-12-26
@@ -808,6 +811,7 @@ address	litert-community/LFM2-700M/int4_v0200	LFM2-700M	2026-12-01
 address	litert-community/LFM2-700M/int8	LFM2-700M	2026-11-21
 address	litert-community/LFM2.5-1.2B-Instruct	LFM2.5-1.2B-Instruct	2026-08-25
 address	litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200	LFM2.5-1.2B-Instruct	2026-12-25
+address	litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8_v0200	LFM2.5-1.2B-Instruct	2026-12-28
 address	litert-community/LFM2.5-1.2B-Instruct/int4_v0200	LFM2.5-1.2B-Instruct	2026-12-01
 address	litert-community/LFM2.5-1.2B-JP-202606/LFM2.5-1.2B-JP-202606_int8_ekv2048	LFM2.5-1.2B-JP-202606	2026-12-27
 address	litert-community/LFM2.5-230M	LFM2.5-230M	2026-10-19
@@ -1047,7 +1051,7 @@ holds	android litert-lm-cpu-xnnpack counted tokens timed	both speeds or none
 holds	android litert-lm-cpu-xnnpack counted tokens timed	ttft_ms = ttft_engine_ms	
 holds	android litert-lm-cpu-xnnpack text timed	both speeds or none	
 holds	android litert-lm-cpu-ynnpack counted tokens estimate	both speeds or none	
-samples	android litert-lm-cpu-ynnpack counted tokens timed	[["litert-lm-cpu-ynnpack_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-20T16-30-44.706373_run1.json","2026-12-20T16:30:44Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-20T16-45-46.490940_run1.json","2026-12-20T16:45:46Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-20T17-00-49.028291_run1.json","2026-12-20T17:00:49Z",""]]	
+samples	android litert-lm-cpu-ynnpack counted tokens timed	[["litert-lm-cpu-ynnpack_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-20T16-30-44.706373_run1.json","2026-12-20T16:30:44Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-20T16-45-46.490940_run1.json","2026-12-20T16:45:46Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-20T17-00-49.028291_run1.json","2026-12-20T17:00:49Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256__warm_2026-12-27T22-04-19.333728_run1.json","2026-12-27T22:04:19Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256__warm_2026-12-27T22-06-37.268125_run2.json","2026-12-27T22:06:37Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256__warm_2026-12-27T22-26-08.661056_run1.json","2026-12-27T22:26:08Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256__warm_2026-12-27T22-37-22.387816_run1.json","2026-12-27T22:37:22Z",""]]	
 holds	android litert-lm-cpu-ynnpack counted tokens timed	both speeds or none	
 holds	android litert-lm-cpu-ynnpack counted tokens timed	ttft_ms = ttft_engine_ms	
 samples	android litert-lm-cpu-ynnpack text estimate	[["litert-lm-cpu-ynnpack_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_long-context-1024-gen256__ctx2048_filec2934482a8158ab4c20ec1edd704ef4bf9a88d9383d9971933910dc6ded78147_2026-10-20T13-20-56.389768_run1_iter1.json","2026-10-20T13:20:56Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_long-context-1024-gen256__ctx2048_filec2934482a8158ab4c20ec1edd704ef4bf9a88d9383d9971933910dc6ded78147_2026-10-20T13-20-56.389768_run1_iter2.json","2026-10-20T13:20:56Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_long-context-1024-gen256__ctx2048_filec2934482a8158ab4c20ec1edd704ef4bf9a88d9383d9971933910dc6ded78147_2026-10-20T13-31-05.270042_run1_iter1.json","2026-10-20T13:31:05Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_long-context-1024-gen256__ctx2048_filec2934482a8158ab4c20ec1edd704ef4bf9a88d9383d9971933910dc6ded78147_2026-10-20T13-31-05.270042_run1_iter2.json","2026-10-20T13:31:05Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_long-context-1024-gen256__ctx2048_filec2934482a8158ab4c20ec1edd704ef4bf9a88d9383d9971933910dc6ded78147_2026-10-20T13-41-29.814864_run1_iter1.json","2026-10-20T13:41:29Z",""],["litert-lm-cpu-ynnpack_litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_long-context-1024-gen256__ctx2048_filec2934482a8158ab4c20ec1edd704ef4bf9a88d9383d9971933910dc6ded78147_2026-10-20T13-41-29.814864_run1_iter2.json","2026-10-20T13:41:29Z",""]]	
@@ -1076,10 +1080,12 @@ samples	android llama.cpp counted tokens -	*
 holds	android llama.cpp text -	both speeds or none	
 holds	android llama.cpp text timed	both speeds or none	
 holds	android llama.cpp-gpu chat -	both speeds or none	
+holds	android llama.cpp-gpu chat timed	both speeds or none	
 holds	android llama.cpp-gpu counted tokens -	both speeds or none	
 holds	android llama.cpp-gpu text -	both speeds or none	
 holds	android llama.cpp-gpu text timed	both speeds or none	
 holds	android llama.cpp-npu chat -	both speeds or none	
+holds	android llama.cpp-npu chat timed	both speeds or none	
 holds	android llama.cpp-npu counted tokens -	both speeds or none	
 holds	android llama.cpp-npu text -	both speeds or none	
 holds	android onnxruntime-genai-cpu chat timed	both speeds or none	
