@@ -344,7 +344,8 @@ def wait(mac, limits, rest, need, until, say=print, tell=lambda text, goes_on: N
                 words = words[0].upper() + words[1:] + (
                     ". That load is steady, so the run goes on beside it, and every number says so." if goes_on else
                     (". That is too much to measure beside, so the run" if much else ". The run")
-                    + f" waits until they are done, until {time.strftime('%H:%M', time.localtime(until))} at the latest.")
+                    + " waits until they are done" + ("." if until == float("inf") else
+                    f", until {time.strftime('%H:%M', time.localtime(until))} at the latest."))
                 say(words)
                 tell(words, goes_on)
                 warned = True

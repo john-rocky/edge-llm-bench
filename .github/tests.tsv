@@ -180,6 +180,7 @@ apple-driver-selftest	4	python scripts/test_uzu_mac.py	uzu's records (stand-in p
 apple-driver-selftest	95	python scripts/test_busy_launch.py	The Mac repeats a busy launch and marks its row if it stays busy (stand-in engines, local post)
 apple-driver-selftest	1	python scripts/test_mac_host_busy.py	a busy Mac is seen before a run starts
 apple-driver-selftest	7	python scripts/weekly_mac/selftest.py	the Mac's weekly parts (local git origin, stand-in host tools)
+apple-driver-selftest	20	python scripts/test_helpers_command.py	bench helpers on a stand-in Mac, from the list to the page and a second start (no network)
 apple-driver-selftest	195	python scripts/cloud_week/test_this_mac.py	the weekly run on a Mac (stand-in program, files, Mac and schedulers; no Mac program, no model, no network)
 apple-driver-selftest	30	python scripts/test_coreai_first_load.py	the Mac runner loads a Core AI model once, in no record, when this program has not loaded its compiled copy (stand-in program and folders; no Mac, no model)
 apple-driver-selftest	2	python ios/ddp/test_published_app.py	the released iPhone apps as one archive for a lab phone (made-up apps; no Mac, no device, no network)

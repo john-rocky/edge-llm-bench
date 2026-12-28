@@ -411,7 +411,7 @@ def question_rows(targets, question, turn):
             yield row
 
 
-def mac_rows(args, table):
+def mac_rows(args, table, programs=None):
     import model_list
     compiled = model_list.compiled_ids()
     models = tracked_models()
@@ -430,19 +430,22 @@ def mac_rows(args, table):
         files["llama.cpp"].extend(extra[mid])
         targets = {}
         for program in HELPER_PROGRAMS:
+            if programs is not None and program not in programs:
+                continue
             runtime = "mlx-swift" if program == "mlx-vlm" else program
             choice = row_target(program, files[runtime], table, args.helper, args.plain and program != "mlx-vlm")
             if choice:
                 file, helper, mode = choice
                 targets[program] = model_list.catalog_id(file, compiled), file.get("revision"), helper, mode
-        if not args.models and not any(mode for _, _, _, mode in targets.values()):
+        paired = any(mode for _, _, _, mode in targets.values())
+        if not args.models and not paired:
             continue
-        if not targets:
+        if not targets or (programs is not None and not paired):
             raise ValueError(f"{mid} has no registered helper for a Mac program.")
         yield ""
         yield f"# {mid}"
         for program in HELPER_PROGRAMS:
-            if program not in targets:
+            if program not in targets and (programs is None or program in programs):
                 word = helper_word(mid, program)
                 yield f"# {program} omitted: {word}" + (", not registered in models/drafters.json" if word.startswith("published") else "")
         for question in HELPER_QUESTIONS:

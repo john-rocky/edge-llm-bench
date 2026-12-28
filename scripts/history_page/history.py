@@ -88,7 +88,7 @@ class Progress:
             wait = self.NEXT
 
 
-def main(argv=None):
+def main(argv=None, *, helper_rows=None):
     parser = argparse.ArgumentParser(prog="bench", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     page = sub.add_parser("page", help="one HTML file: the newest numbers, their history, what changed")
@@ -135,7 +135,7 @@ def main(argv=None):
         return stop(f"--subject {args.subject}: give one of {', '.join(name for _, name in names.RUNTIMES)}")
     target = os.path.join(records.ROOT, ".dashboard", "history") if mine else os.path.join(results, "page")
     if args.command == "page":
-        args.mine = mine
+        args.mine, args.helper_rows = mine, helper_rows
         with Progress() as say:
             return tell(args, results, subject, target, left_out, mine, atomic_write, say)
     for name in args.run:       # the summary does not say which rows of a run failed, so its own records have to be here
@@ -196,6 +196,12 @@ def tell(args, results, subject, target, left_out, mine, atomic_write, say):
     say(f"read {len(folder.rows):,} runs, now each version against the ones before")
     data = {**news.compute(folder, said[1]["subject"] if said else subject, args.next or "", run, dict(args.next_of)), "gaps": gaps}
     if args.command == "page":
+        if args.helper_rows is not None:
+            # For ./bench helpers even the ordinary --plain runs of the two older questions belong beside the pairs.
+            data["helper_rows"] = args.helper_rows
+            for key, rows in data["tables"].items():
+                data["pairs"].setdefault(key, []).extend(rows)
+            data["tables"] = {}
         code = write_page(args, data, target, atomic_write, say)
     else:
         code = write_digest(args, data, target, atomic_write, said, side_by_side(records.ROOT) if mine and not run else "")
@@ -287,7 +293,8 @@ def write_page(args, data, target, atomic_write, say):
         print("\n".join(first_screen.lines(data)), flush=True)      # nobody has to wait for the page to read them
     say("writing the page")
     write(out, render(data, extra), atomic_write)
-    print(f"wrote {out} ({summary(data)})")
+    if "helper_rows" not in data:
+        print(f"wrote {out} ({summary(data)})")
     return DONE
 
 

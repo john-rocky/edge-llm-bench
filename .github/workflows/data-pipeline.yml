@@ -795,6 +795,9 @@ jobs:
       - name: LiteRT-LM on the Mac's NPU (stand-in program)
         if: ${{ !cancelled() }}
         run: python scripts/test_litertlm_npu_mac.py
+      - name: Mac llama.cpp pairs with a stand-in server and local model files
+        if: ${{ !cancelled() }}
+        run: python scripts/test_llama_server_mac.py
       - name: two versions of mlx-lm in one session (stand-in packages)
         if: ${{ !cancelled() }}
         run: python scripts/test_mlxlm_mac.py
@@ -810,6 +813,9 @@ jobs:
       - name: the Mac's weekly parts (local git origin, stand-in host tools)
         if: ${{ !cancelled() }}
         run: python scripts/weekly_mac/selftest.py
+      - name: bench helpers on a stand-in Mac, from the list to the page and a second start (no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_helpers_command.py
       - name: the weekly run on a Mac (stand-in program, files, Mac and schedulers; no Mac program, no model, no network)
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week/test_this_mac.py

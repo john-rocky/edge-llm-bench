@@ -812,7 +812,8 @@ class Session:
             before, log = self.captures(), self.folder / "runner.log"
             legs = set((self.folder / "beside").glob("*.jsonl")) if twin else set()
             tries, logged = tries + 1, log.stat().st_size if log.exists() else 0
-            self.say(f"{runtime} {mid} {task}" + (f" (launch {tries})" if tries > 1 else ""))
+            half = {"off": " without the helper", "on": " with the helper", "adaptive": " with the helper, adaptive"}.get(opts.get("drafter"), "")
+            self.say(f"{runtime} {mid} {task}{half}" + (f" (launch {tries})" if tries > 1 else ""))
             end = self.run_rows(row, twin, env)
             spent += round(end.awake - start.awake) + rest
             fresh = sorted(self.captures() - before)
@@ -1166,9 +1167,9 @@ def program():
             del os.environ["YS_BIN"]
 
 
-def not_now(chosen, mac):
+def not_now(chosen, mac, *, scheduled=True):
     """Why a start cannot measure anything, or ""."""
-    if os.environ.get(SCHEDULED) == "1" and end_time(chosen, mac.clock(), True) is None:
+    if scheduled and os.environ.get(SCHEDULED) == "1" and end_time(chosen, mac.clock(), True) is None:
         return f"this Mac measures from {chosen['start']} to {chosen['end_by']} only"
     return "" if mac.read().mains else "this Mac runs on its battery"
 
@@ -1376,7 +1377,7 @@ def list_for(ctx, setup=False, look=False):
     with local_index(index):
         done = {job["base"]: job["rows"] for _, session in before for job in session["jobs"]
                 if job["state"] in ("complete", "failed") and accounted(job)}
-        over = cut(items, chosen, chosen["pace"], tag, getattr(ctx, "measured", ()), done)
+        over = not getattr(ctx, "one_off", False) and cut(items, chosen, chosen["pace"], tag, getattr(ctx, "measured", ()), done)
     if tag and not before and not any("beside" in options(row) for item in items for row in item.rows):
         choice["mode"] = "alone"
     # of a list of one's own every model was asked for; of the bench's list a Mac takes what its settings hold, and what is new
@@ -1427,6 +1428,7 @@ def plan(ctx, *, mac=None):
             full = disk_short(item, absent, disk)
             parts.append({"name": item.name, "rows": [row for row in item.rows if not item.why_not(row)],
                           "minutes": round(item.minutes(), 1), "most_minutes": round(TRIES * item.minutes(), 1),
+                          "downloads": [f["ref"] for f in absent],
                           "download_gb": round(sum(f["bytes"] for f in absent) / 1e9, 1),
                           "note": away(absent, ctx.log) or full})
     choice, program_line = chosen["release"], ""
@@ -1557,7 +1559,8 @@ def run(ctx, planned=None, *, mac=None):
     chosen, _ = mac_settings(ctx.settings)
     mac = mac or quiet_mac.Mac()
     limits = quiet_mac.rules(chosen["quiet"], mac.cores)
-    until = end_time(chosen, mac.clock(), os.environ.get(SCHEDULED) == "1")
+    # A one-off comparison has no weekly budget or closing hour.
+    until = float("inf") if getattr(ctx, "one_off", False) else end_time(chosen, mac.clock(), os.environ.get(SCHEDULED) == "1")
     if until is None:
         return answer("partial", not_now(chosen, mac))
     raw = Path(ctx.results) / "raw"
@@ -1570,7 +1573,7 @@ def run(ctx, planned=None, *, mac=None):
             held.enter_context(awake())
             close_ended(raw, local=local)
             before = sessions(raw, ctx.run)
-            if why := not_now(chosen, mac):
+            if why := not_now(chosen, mac, scheduled=not getattr(ctx, "one_off", False)):
                 return answer("partial", why)
             held.enter_context(program())
             chosen, path, anchor, items, catalog = list_for(ctx, setup=True)
@@ -1618,6 +1621,11 @@ def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder, chosen, d
     stopped = ""
     try:
         for item, job in zip(items, session["jobs"]):
+            why = chosen.get("server_error")
+            if why and why in map(item.why_not, item.rows):     # the next run asks for the server again
+                job.update(state="left", reason=why)
+                ctx.log(f"{item.name} is left for the next time: {why}.")
+                continue
             if not item.files:
                 job.update(state="skipped", launches=[item.skipped(row, item.why_not(row)) for row in item.rows])
                 job["reason"] = "; ".join(dict.fromkeys(line["reason"] for line in job["launches"]))
@@ -1673,15 +1681,23 @@ def stamp(mac):
     return datetime.datetime.fromtimestamp(mac.clock()).astimezone().isoformat(timespec="seconds")
 
 
-def show(planned):
+def show(planned, *, details=False):
     """The plan as --dry-run prints it."""
     if planned.get("program"):
         print(planned["program"])
     for part in planned["parts"]:
         print(f"{part['name']}: {len(part['rows'])} launches, about {part['minutes']:.0f} minutes on an M4 Max, "
               f"{part['download_gb']} GB to download" + (f". Not yet: {part['note']}" if part["note"] else ""))
+        if details:
+            print("  " + ", ".join(dict.fromkeys(row.split()[1] for row in part["rows"])))
+            for name in part["downloads"]:
+                print(f"  Download {name}")
     if planned["disk"]:
         print(planned["disk"])
+        if details:
+            if not any(p["note"] for p in planned["parts"]):
+                print("Enough disk space for the model files and caches.")
+            print("The listed launches fit this Mac’s memory limit.")
     if planned.get("turns"):
         print(planned["turns"])
     reasons = {}
@@ -1689,6 +1705,18 @@ def show(planned):
         reasons.setdefault((skip["row"].split()[2], skip["reason"]), []).append(skip["row"])
     for (mid, reason), rows in reasons.items():
         print(f"Left out, {len(rows)} rows of {mid}: {reason}")
+
+
+def local_context(settings, run, results, dry_run):
+    return SimpleNamespace(settings=settings, run=run, date=datetime.date.today().isoformat(), device=DEVICE,
+                           own_list=not (settings.get("lists") or {}).get(DEVICE), older={}, less=[],
+                           results=results, log=lambda line: print(line, flush=True), dry_run=dry_run)
+
+
+def download(ctx):
+    short = fetch_all(ctx)
+    print("\n".join(short) or "Everything is here.")
+    return 1 if short else 0
 
 
 def main(argv=None):
@@ -1703,16 +1731,12 @@ def main(argv=None):
         settings = json.loads(args.settings.read_text())
         results = args.settings.absolute().parent / Path(settings.get("results", "cloud-week-results")).expanduser()
         # what week.py knows besides: is it the bench's own list, and what the run goes without
-        ctx = SimpleNamespace(settings=settings, run=args.run, date=datetime.date.today().isoformat(), device=DEVICE,
-                              own_list=not (settings.get("lists") or {}).get(DEVICE), older={}, less=[],
-                              results=results, log=lambda line: print(line, flush=True), dry_run=args.dry_run)
+        ctx = local_context(settings, args.run, results, args.dry_run)
         if args.dry_run:
             show(plan(ctx))
             return 0
         if args.fetch:
-            short = fetch_all(ctx)
-            print("\n".join(short) or "Everything is here.")
-            return 1 if short else 0
+            return download(ctx)
         result = run(ctx)
     except (OSError, ValueError, bench_setup.Stop, SystemExit) as exc:
         print(exc, file=sys.stderr)

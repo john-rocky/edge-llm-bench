@@ -26,6 +26,9 @@
   ./bench compare <model> [--set w8|w4|...] [--device s26|...] [--dry-run | --fetch] [--now] [--verbose]
                   # one model's files of the same bits across runtimes, on this computer (a Mac, the CPU of a
                   # Linux one, or a Windows PC) or on a phone (docs/compare.md; on Windows type .\\bench.cmd for ./bench)
+  ./bench helpers [MODEL ...] [--dry-run | --fetch] [--program NAME] [--plain] [--out FOLDER]
+                  # on this Mac: reply speed with and without a helper model (speculative decoding, MTP); without MODEL the
+                  # models to choose from (docs/helper-models.md)
   ./bench versions OLD NEW --model <model> [--device PHONE] [--dry-run]   # two versions of one engine, or a release and a
                   # build of your own, in turns on one Android phone, with a verdict at the end (docs/versions.md)
   ./bench cloud-week [--first|--dry-run]    # the same comparison on cloud phones every week, in your own Cloud project (docs/cloud-week.md)
@@ -141,6 +144,7 @@ HELP = """Compare local LLM engines on your own computer or phone. Nothing is bu
   ./bench compare --list                              the models to choose from
   ./bench compare Qwen/Qwen3-0.6B --set w4 --fetch    download the model files
   ./bench compare Qwen/Qwen3-0.6B --set w4            measure, then print the comparison
+  ./bench helpers                                     try a model with and without its helper on a Mac (docs/helper-models.md)
   ./bench doctor                                      what is missing, with the command that fixes it
   ./bench setup android                               the programs for an Android phone on a USB cable
   ./bench versions v0.20.2 v0.21.0 --model qwen3-0.6b is a new version slower on your phone? (docs/versions.md)
@@ -564,8 +568,9 @@ def main():
         os.execv(PY, [PY, os.path.join(ROOT, "scripts", "forms.py"), *forwarded[1:]])
 
     sub.add_parser("compare", help="measure one model in several runtimes, on this computer or a phone")
+    sub.add_parser("helpers", help="measure replies with and without a helper model on this Mac")
     sub.add_parser("answers", help="count right answers to school maths questions")
-    if forwarded and forwarded[0] in ("compare", "answers"):
+    if forwarded and forwarded[0] in ("compare", "helpers", "answers"):
         # This process becomes the command. Waiting for it as a child, bench would kill it 0.25 s after a Ctrl-C, before
         # it has stopped the engine and removed the links to the model files.
         # Windows has no such step: there os.execv starts a second process and ends this one, and the shell goes on.

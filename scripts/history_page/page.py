@@ -1875,9 +1875,10 @@ def drafter_table(data, rows):
 
     def reply(point, value):
         if value is not None:
-            return number("decode_tps", value)
+            word = number("decode_tps", value)
+            return word, word
         why = S.why_empty(point, "decode_tps") if point else "no matching run beside it"
-        return "—" + notes.mark(sentence(why))
+        return "—" + notes.mark(sentence(why)), f"— ({why})"
 
     def measure(point, metric):
         return speed(point, metric, *S.printed(point, metric), compact=metric == "ttft_ms") if point else "—"
@@ -1909,16 +1910,20 @@ def drafter_table(data, rows):
                 first_tokens = [measure(point, "ttft_ms") for point in (off, on)]
                 peaks = [measure(point, "mem_peak_mb") for point in (off, on)]
                 helper, numbers, date = judge.drafter_numbers(off and off["a"], on and on["a"], speeds, first_tokens, peaks, on and on["rows"])
-                without = reply(off, speeds[0])
+                without, before = reply(off, speeds[0])
                 if plain:
                     mid = drafters.tracked_id(model, file, row["model"])
-                    with_speed = esc(drafters.helper_word(mid, engine_of(arm)))
+                    after = drafters.helper_word(mid, engine_of(arm))
+                    with_speed = esc(after)
                 else:
-                    with_speed = reply(on, speeds[1])
+                    with_speed, after = reply(on, speeds[1])
                 if mode == "adaptive":
                     with_speed += f" <small>{ADAPTIVE_WORDS}</small>"
+                    after += f" ({ADAPTIVE_WORDS})"
                 artifact = judge.drafter_artifact(model, file, helper)
                 program = judge.MLX_VLM_NAME if arm == "mlx-vlm" else arm
+                if "helper_rows" in data:
+                    data["helper_rows"][row["task"]].append((row["model"], program, before, after, *numbers))
                 out.append(f'<tr><th class="nb"><a href="#{row["id"]}">{esc(row_label(row))}</a></th>'
                            f'<td class="left">{esc(program)}<small>{esc(artifact)}</small></td><td>{without}</td><td>{with_speed}</td>'
                            + "".join(f"<td>{esc(word)}</td>" for word in numbers) + f'<td class="nb">{esc(date)}</td></tr>')
