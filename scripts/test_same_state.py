@@ -2593,6 +2593,13 @@ class SameState(unittest.TestCase):
         # another file, another release, another context length, or a set that is not full, is not what the rows show
         for other in ({"model_file": "other.bin"}, {"context_tokens": "4096"}):
             self.assertEqual(read(pair(there, ours=rows(runs("litert-lm", "05", 20, **other), runs("litert-lm", "20", 21)))), (None, ""), other)
+        # a newer release that ran beside the pinned one, in the newest set or in the older one, hides no older set, and its runs are in none
+        newer = {day: [dict(r, timestamp=r["timestamp"].replace("T01", "T02")) for r in runs("mlx-swift", day, 40, engine_version="99.0.0")] for day in ("05", "20")}
+        with patch.object(board, "newer_than_pin", lambda r: r["engine_version"] == "99.0.0"):
+            for shown, older in ((runs("mlx-swift", "20", 25) + newer["20"], there), (runs("mlx-swift", "20", 25), there + newer["05"])):
+                found = board.other_sets(shown, shown + older)
+                self.assertEqual({os.path.basename(c): {r["engine_version"] for r in its} for c, (its, _) in found.items()},
+                                 {"2026-12-05-fixture-mac": {there[0]["engine_version"]}})
         self.assertEqual(read(pair(there, ours=rows(runs("litert-lm", "05", 20, engine_version="v0.20.1"), runs("litert-lm", "20", 21, engine_version="v0.21.0")))), (None, ""))
         self.assertEqual(read(pair(there, ours=rows(runs("litert-lm", "05", 20)[:2], runs("litert-lm", "20", 21)))), (None, ""))
         # nor is one from before a repair; an open question of the number shown goes with it

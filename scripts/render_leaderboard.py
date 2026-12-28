@@ -4067,6 +4067,11 @@ def newer_than_pin(r):
     return newer_release(r.get("engine_version"), RELEASE_TAGS.get(pin, pin))       # a pin that is a revision goes by its release
 
 
+def _without_newer(rows):
+    """Runs without those of a newer release than the pinned one (newer_than_pin), or all where there are no others."""
+    return [r for r in rows if not newer_than_pin(r)] or rows
+
+
 # The prompt step of MLX's forced benchmark in the usual rows of the Mac and the iPhone since 23 December 2026, as the stamp names it.
 MLX_STEP = "+mlx-default-step"
 # What a stamp names of an MLX run of these programs: a prompt step (--mlx-native-step), the package's class for text (MLX_TEXT_CLASS),
@@ -4309,10 +4314,12 @@ def _sets(rows, include_cpu_capped=False):
 
 def other_sets(shown, rows, include_cpu_capped=False):
     """{folder: (its runs, include_cpu_capped)} of the other full sets of a row that shows the runs `shown`: its release, its model file, its context length,
-    and MLX run in the same way. rows: of the row's other sets, or of all. {} where `shown` holds several lengths: each is a row of its own (one_sitting)."""
+    and MLX run in the same way. rows: of the row's other sets, or of all. {} where `shown` holds several lengths: each is a row of its own (one_sitting).
+    A newer release that ran beside the pinned one is part of neither (_without_newer)."""
+    shown = _without_newer(shown)
     lengths, way, found = list(_lengths(shown)), {_mlx_way(r) for r in shown}, {}
     for s in _sets([r for r in rows if _mlx_way(r) in way and text_prompt(r) == text_prompt(shown[0])]) if len(lengths) == 1 else ():
-        runs = _lengths(s).get(lengths[0])
+        runs = _lengths(_without_newer(s)).get(lengths[0])
         if runs and runs[0]["campaign"] not in ("", shown[0]["campaign"]) and _same_engine_and_file(runs, shown) and is_full_and_counted(runs, include_cpu_capped):
             found[runs[0]["campaign"]] = runs, include_cpu_capped
     return found
@@ -4510,7 +4517,7 @@ def _sets_in_use(rows, include_cpu_capped=False, out=None):
     rows = told(rows, _with_an_answer(rows), "gave no number there")
     way = min(map(_mlx_way, rows))
     rows = told(rows, [r for r in rows if _mlx_way(r) == way], OLDER_WAY)
-    rows = [r for r in rows if not newer_than_pin(r)] or rows
+    rows = _without_newer(rows)
     releases = {e: n for e in {r["engine_version"] for r in rows} if (n := _release_numbers(e))}
     if releases:
         newest = max(releases.values())
