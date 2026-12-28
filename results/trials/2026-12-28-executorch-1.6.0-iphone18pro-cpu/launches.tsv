@@ -1,0 +1,23 @@
+launch	block	started_jst	model	task	side	release	counted	reason	passes	prompt_tokens	generated_tokens	prompt_tok_s	reply_tok_s	first_token_ms	whole_s	heat
+01	1	2026-12-28T08:11:13+09:00	Qwen3 0.6B	short-chat	P	v1.5.0	yes	-	4	19	127	263.530	194.200	72.0	0.7307	nominal
+02	1	2026-12-28T08:13:17+09:00	Qwen3 0.6B	long-context-1024-gen256	P	v1.5.0	yes	-	4	1355	255	581.499	83.040	2330.0	5.4106	nominal
+03	1	2026-12-28T08:17:56+09:00	Qwen3 0.6B	long-context-1024-gen256	P	v1.5.0	no	a second launch of the same row in this block, made by the tool because the passes of the first lay more than 5 % apart	4	1355	255	578.378	82.868	2343.0	5.4398	nominal
+04	1	2026-12-28T08:20:12+09:00	Qwen3 1.7B	short-chat	P	v1.5.0	yes	-	4	19	127	135.663	77.177	140.0	1.7986	nominal
+05	1	2026-12-28T08:22:24+09:00	Qwen3 1.7B	long-context-1024-gen256	P	v1.5.0	yes	-	4	1355	255	232.992	41.547	5816.0	11.9773	nominal
+06	1	2026-12-28T08:27:28+09:00	Qwen3 1.7B	long-context-1024-gen256	P	v1.5.0	no	a second launch of the same row in this block, made by the tool because the passes of the first lay more than 5 % apart	4	1355	255	233.230	41.704	5810.0	11.9482	nominal
+07	2	2026-12-28T08:30:29+09:00	Qwen3 1.7B	long-context-1024-gen256	N	v1.6.0	yes	-	4	1355	255	244.143	40.753	5550.0	11.8318	nominal
+08	2	2026-12-28T08:35:33+09:00	Qwen3 1.7B	long-context-1024-gen256	N	v1.6.0	no	a second launch of the same row in this block, made by the tool because the passes of the first lay more than 5 % apart	4	1355	255	243.573	40.353	5563.0	11.9071	nominal
+09	2	2026-12-28T08:38:08+09:00	Qwen3 1.7B	short-chat	N	v1.6.0	yes	-	4	19	127	133.056	73.858	143.0	1.8733	nominal
+10	2	2026-12-28T08:40:17+09:00	Qwen3 0.6B	long-context-1024-gen256	N	v1.6.0	yes	-	4	1355	255	659.679	74.527	2054.0	5.4890	nominal
+11	2	2026-12-28T08:44:56+09:00	Qwen3 0.6B	long-context-1024-gen256	N	v1.6.0	no	a second launch of the same row in this block, made by the tool because the passes of the first lay more than 5 % apart	4	1355	255	660.849	77.819	2051.0	5.3401	nominal
+12	2	2026-12-28T08:47:09+09:00	Qwen3 0.6B	short-chat	N	v1.6.0	yes	-	4	19	127	275.710	195.387	69.0	0.7271	nominal
+13	3	2026-12-28T08:47:43+09:00	Qwen3 0.6B	short-chat	N	v1.6.0	yes	-	4	19	127	263.497	195.302	72.0	0.7280	nominal
+14	3	2026-12-28T08:49:47+09:00	Qwen3 0.6B	long-context-1024-gen256	N	v1.6.0	yes	-	4	1355	255	660.728	75.640	2051.0	5.4326	nominal
+15	3	2026-12-28T08:54:25+09:00	Qwen3 0.6B	long-context-1024-gen256	N	v1.6.0	no	a second launch of the same row in this block, made by the tool because the passes of the first lay more than 5 % apart	4	1355	255	661.343	76.115	2049.0	5.4122	nominal
+16	3	2026-12-28T08:56:40+09:00	Qwen3 1.7B	short-chat	N	v1.6.0	yes	-	4	19	127	136.290	74.489	140.0	1.8578	nominal
+17	3	2026-12-28T08:58:54+09:00	Qwen3 1.7B	long-context-1024-gen256	N	v1.6.0	yes	-	4	1355	255	243.217	39.866	5571.0	11.9926	nominal
+18	3	2026-12-28T09:03:58+09:00	Qwen3 1.7B	long-context-1024-gen256	N	v1.6.0	no	a second launch of the same row in this block, made by the tool because the passes of the first lay more than 5 % apart	4	1355	255	242.917	39.604	5578.0	12.0420	nominal
+19	4	2026-12-28T09:12:13+09:00	Qwen3 1.7B	long-context-1024-gen256	P	v1.5.0	yes	-	4	1355	255	230.416	39.819	5881.0	12.3098	nominal
+20	4	2026-12-28T09:14:51+09:00	Qwen3 1.7B	short-chat	P	v1.5.0	yes	-	4	19	127	135.345	72.446	141.0	1.9072	nominal
+21	4	2026-12-28T09:17:05+09:00	Qwen3 0.6B	long-context-1024-gen256	P	v1.5.0	yes	-	4	1355	255	577.153	76.242	2348.0	5.7055	nominal
+22	4	2026-12-28T09:19:23+09:00	Qwen3 0.6B	short-chat	P	v1.5.0	yes	-	4	19	127	264.886	194.001	72.0	0.7351	nominal
