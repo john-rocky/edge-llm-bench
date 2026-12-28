@@ -4333,11 +4333,12 @@ def _grade(sess):
 
 @functools.cache
 def _launches_of_sets():
-    """{(folder, device, task, model): {(runtime, package mode): when its launches began}}, of the summary."""
+    """{(folder, device, task, model): {(runtime, package mode, model file): when its launches began}}, of the summary. Two files of one runtime are two programs here:
+    one launch of each does not make the turns that two launches of one file make."""
     found = collections.defaultdict(lambda: collections.defaultdict(set))
     for r in load("device-runs.csv"):
         if r.get("made_again") != "again":
-            found[r["campaign"], r["device"], r["task"], logical_model(r["model_id"]).split(" (")[0]][r["runtime"], of_package(r)].add(r["timestamp"])
+            found[r["campaign"], r["device"], r["task"], logical_model(r["model_id"]).split(" (")[0]][r["runtime"], of_package(r), r["model_id"], r.get("model_file") or ""].add(r["timestamp"])
     return found
 
 
@@ -4347,7 +4348,7 @@ def _ran_in_turns(sess):
     r = sess[0]
     mine = sorted({r["timestamp"] for r in sess if r.get("made_again") != "again"})
     beside = _launches_of_sets().get((r["campaign"], r.get("device") or "", r.get("task") or "", logical_model(r["model_id"]).split(" (")[0]), {})
-    for (arm, _), times in beside.items():
+    for (arm, *_), times in beside.items():
         if runtime_name(arm) != runtime_name(r["runtime"]):
             theirs, n = sorted(times), min(len(mine), len(times))
             if any(_in_turns({"launches": mine[-k:]}, {"launches": theirs[-k:]}) for k in (0, n)):

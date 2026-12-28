@@ -3412,6 +3412,17 @@ class SameState(unittest.TestCase):
         with patch.object(board, "load", return_value=mine + ours + runs("litert-lm-cpu", (2, 3), "cli+package")):
             self.assertTrue(board._ran_in_turns(mine))
 
+    def test_two_files_of_one_runtime_do_not_take_turns_as_one(self):
+        def runs(arm, times, file):
+            return [row("mac", arm, NATIVE, True, minute=t, model_id="org/Qwen3-0.6B", model_file=file) for t in times]
+
+        mine = runs("litert-lm", (1, 4), "a.litertlm")
+        self.addCleanup(board._launches_of_sets.cache_clear)
+        for beside, want in ((runs("llama.cpp", (2,), "q4_0.gguf") + runs("llama.cpp", (3,), "q4_k_m.gguf"), False), (runs("llama.cpp", (2, 3), "q4_0.gguf"), True)):
+            board._launches_of_sets.cache_clear()
+            with patch.object(board, "load", return_value=mine + beside):
+                self.assertEqual(board._ran_in_turns(mine), want)
+
     @patch.object(board, "_pin", lambda platform, runtime: "v0.22.0")
     def test_a_later_part_of_the_week_leaves_the_row_to_the_launches_in_turns(self):
         """A Mac's week: Qwen3 4B, two launches in turns with llama.cpp and MLX on its first day, one more launch of the same release in another folder days later. The row and its orders stay
