@@ -12051,6 +12051,12 @@ def iphone_room_cases(tmp, dj):
        "the app's largest other folders: Documents/other 9.0 GB, Documents/results 0.0 GB; freed 0.2 GB"],
        "morning room: still full after the last deletion")
 
+    w = week("cache-space")
+    w.iphone.files = {p: n for p, n in w.iphone.files.items() if not p.startswith(st.TMP)}
+    said, drops = run(w, 0, {path: 600_000_000})
+    ok("t" not in w.took and w.low >= 0 and "caches" in said[0],
+       f"morning room: the models are present but their LiteRT caches still need room ({said})")
+
     w = week("caches")
     cache = next(p for p in w.iphone.files if p.startswith(st.TMP))
     w.iphone.files.pop(cache)
@@ -12111,6 +12117,10 @@ def iphone_room_cases(tmp, dj):
        "morning room: the tool ends at the last second left for cleanup")
 
     w = week("waiting")
+    # The installed build has already built its caches in its own folder.
+    for p in list(w.iphone.files):
+        if p.startswith(st.TMP):
+            w.iphone.files[folder(here) + "/" + p[len(st.TMP):]] = w.iphone.files.pop(p)
     pair = next(i for items in w.items.values() for i in items if i.model == "litert-community/Qwen3-4B")
     w.iphone.model(pair)
     w.retake(at, f"ios {x.name} short-chat")

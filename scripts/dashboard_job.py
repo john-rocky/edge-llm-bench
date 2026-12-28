@@ -1645,6 +1645,11 @@ def iphone_start(key, dev, plan, anchors, env, retake=False, spare=None, others=
         if store.free < iphone_store.START_MARGIN:
             raise NotReady(f"the phone's storage is full: {store.free / 1e9:.1f} GB free: a person has to make room; "
                            + iphone_largest(store, known))
+        # Even a list with every model present can fill the phone rebuilding LiteRT caches.
+        resident = [i for i in items.values() if i.cached and i not in missing]
+        required = iphone_store.to_come(active, resident)[1]
+        if store.free < required + iphone_store.START_MARGIN:
+            raise FloorShort(f"the phone has {store.free / 1e9:.1f} GB free and needs {required / 1e9:.1f} GB for LiteRT caches")
     tight, short = [], ""
     if files:
         log(f"storage: {files / 1e9:.1f} GB to download during the run: "
