@@ -3420,6 +3420,16 @@ class SameState(unittest.TestCase):
             with patch.object(board, "_launches_of_sets", lambda: {key: {("litert-lm", "on"): {f"2026-12-20T{t}:00Z" for t in times}}}):
                 self.assertEqual(board._ran_in_turns(rival), want, times)
 
+    def test_a_phones_row_of_a_repository_of_several_models_runs_in_turns_with_its_own_model(self):
+        """The record names the repository alone, so the file says which model it is."""
+        ours = [row("android", "litert-lm-gpu", NATIVE, True, minute=t, model_id="litert-community/Qwen3-1.7B") for t in (1, 10)]
+        theirs = [row("android", "llama.cpp-gpu", NATIVE, True, minute=t, **PURE) for t in (4, 7)]
+        for rival, want in ((theirs, True), ([dict(r, model_file="Qwen3-4B-Q4_0-pure.gguf") for r in theirs], False)):
+            board._launches_of_sets.cache_clear()
+            self.addCleanup(board._launches_of_sets.cache_clear)
+            with patch.object(board, "load", return_value=ours + rival):
+                self.assertEqual(board._ran_in_turns(ours), want, rival[0]["model_file"])
+
     def test_two_windows_programs_do_not_take_turns_as_one(self):
         def runs(arm, times, stamp):
             return [row("windows", arm, NATIVE, True, minute=t, model_id="org/Qwen3-0.6B", harness_stamp=stamp) for t in times]

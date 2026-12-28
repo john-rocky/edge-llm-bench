@@ -219,6 +219,10 @@ class Orders(unittest.TestCase):
         name_of, repo = pair_orders.model_names(), "mlboydaisuke/edge-llm-bench-files"
         self.assertEqual([board._one_model(name_of(f"{repo}/{file}")) for file in ("Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf", "MiniCPM5-2B/a-file-that-no-list-has.gguf")],
                          [board._one_model(name) for name in ("Qwen3-1.7B", "MiniCPM5-2B")])
+        # a phone's row names the repository alone, and the file beside it without its folder
+        self.assertEqual([board._one_model(name_of(repo, file)) for file in ("Qwen3-1.7B-Q4_0-pure.gguf", "MiniCPM5-2B-another-form.gguf")],
+                         [board._one_model(name) for name in ("Qwen3-1.7B", "MiniCPM5-2B")])
+        self.assertEqual(name_of("litert-community/Qwen3-0.6B", "model.litertlm"), name_of("litert-community/Qwen3-0.6B"))
         with open(os.path.join(pair_orders.ROOT, "models", "tracked-models.json"), encoding="utf-8") as fh:
             for m in json.load(fh)["models"]:
                 for f in m["files"]:

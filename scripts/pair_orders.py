@@ -89,7 +89,8 @@ INTEGRATED = "integrated "
 def model_names():
     """-> the model's name by a row's model_id: that of models/tracked-models.json, for a file that is not in the list (Core AI's, an
     export of our own) as well. "Qwen 3 0.6B" and "Qwen3-0.6B" are one model. One repository can hold files of several models
-    (mlboydaisuke/edge-llm-bench-files): there the file says which one, by the list, else by its own name or its folder's."""
+    (mlboydaisuke/edge-llm-bench-files): there the file says which one, by the list, else by its own name or its folder's. A Mac's row has the
+    file in its model_id; a phone's row has the repository alone there, and `file` without the folder."""
     with open(os.path.join(ROOT, "models", "tracked-models.json"), encoding="utf-8") as fh:
         files = [(f["repo"].lower(), f["file"].lower(), m.get("name") or str(m["id"])) for m in json.load(fh)["models"] for f in m["files"]]
     of_repo = collections.defaultdict(set)
@@ -98,8 +99,12 @@ def model_names():
     listed = {repo: name for repo, _, name in files if len(of_repo[repo]) == 1} | {f"{repo}/{file}": name for repo, file, name in files}
     known = {board._one_model(name): name for *_, name in files}
 
-    def name_of(model_id):
-        repo, whole = "/".join(model_id.split("/")[:2]).lower(), logical_model(model_id).split(" (")[0]
+    def name_of(model_id, file=""):
+        repo = "/".join(model_id.split("/")[:2]).lower()
+        if file and model_id.lower() == repo and len(of_repo[repo]) > 1:
+            alone = os.path.basename(file).lower()
+            model_id = next((f"{r}/{f}" for r, f, _ in files if r == repo and os.path.basename(f) == alone), f"{model_id}/{file}")
+        whole = logical_model(model_id).split(" (")[0]
         if whole == model_id and len(of_repo[repo]) > 1 and model_id.count("/") > 2:
             whole = model_id.split("/")[2]
         name = listed.get(model_id.lower()) or listed.get(repo) or whole
@@ -114,7 +119,7 @@ def of_summary(rows):
     for r in rows:
         found[tuple(r[k] for k in ("platform", "device", "task", "runtime", "model_id", "model_file"))].append(r)
     return [({"platform": plat, "device": device, "task": task, "arm": arm, "model_id": model_id, "artifact_file": os.path.basename(file),
-              "context_tokens": context, "model": name_of(model_id)}, runs)
+              "context_tokens": context, "model": name_of(model_id, file)}, runs)
             for (plat, device, task, arm, model_id, file), every in found.items()
             for context, runs in board.one_sitting(every, board.on_lab_phone(every[0])).items()]
 

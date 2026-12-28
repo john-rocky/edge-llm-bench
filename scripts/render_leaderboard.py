@@ -4339,7 +4339,7 @@ def _launches_of_sets():
     found = collections.defaultdict(lambda: collections.defaultdict(set))
     for r in load("device-runs.csv"):
         if r.get("made_again") != "again":
-            found[r["campaign"], r["device"], r["task"], logical_model(r["model_id"]).split(" (")[0]][r["runtime"], of_package(r), r["model_id"], r.get("model_file") or ""].add(r["timestamp"])
+            found[r["campaign"], r["device"], r["task"], form_model(r["model_id"], r.get("model_file") or "")][r["runtime"], of_package(r), r["model_id"], r.get("model_file") or ""].add(r["timestamp"])
     return found
 
 
@@ -4348,7 +4348,7 @@ def _ran_in_turns(sess):
     Where one side has more launches, its first ones may stand before the turns, as one that built a cache does."""
     r = sess[0]
     mine = sorted({r["timestamp"] for r in sess if r.get("made_again") != "again"})
-    beside = _launches_of_sets().get((r["campaign"], r.get("device") or "", r.get("task") or "", logical_model(r["model_id"]).split(" (")[0]), {})
+    beside = _launches_of_sets().get((r["campaign"], r.get("device") or "", r.get("task") or "", form_model(r["model_id"], r.get("model_file") or "")), {})
     for (arm, *_), times in beside.items():
         if runtime_name(arm) != runtime_name(r["runtime"]):
             theirs, n = sorted(times), min(len(mine), len(times))
@@ -4428,7 +4428,7 @@ def _cooled_lists():
     found = collections.defaultdict(lambda: collections.defaultdict(set))
     for r in load("device-runs.csv"):
         if _on_phone_cpu(r["platform"], r["runtime"]):
-            found[r["campaign"], r["device"], r["task"], logical_model(r["model_id"]).split(" (")[0]][runtime_name(r["runtime"])].add(run_flags.COOLED in run_flags.row_flags(r))
+            found[r["campaign"], r["device"], r["task"], form_model(r["model_id"], r.get("model_file") or "")][runtime_name(r["runtime"])].add(run_flags.COOLED in run_flags.row_flags(r))
     return {key for key, arms in found.items() if len(arms) > 1 and all(waited == {True} for waited in arms.values())}
 
 
@@ -4436,7 +4436,7 @@ def _cooled_alone(sess):
     """Did a session wait until the phone was cool while the other engines of its list did not, or without one beside it? Where all of them did, the numbers of the list are alike
     among themselves: they take their rows like any other, and stand in an order with each other only (COOLED_ONE_SIDE)."""
     r = sess[0]
-    return _left_to_cool(sess) and (r["campaign"], r.get("device") or "", r.get("task") or "", logical_model(r["model_id"]).split(" (")[0]) not in _cooled_lists()
+    return _left_to_cool(sess) and (r["campaign"], r.get("device") or "", r.get("task") or "", form_model(r["model_id"], r.get("model_file") or "")) not in _cooled_lists()
 
 
 def _without_cooled(sittings, include_cpu_capped=False):
