@@ -198,7 +198,7 @@ import night_plan as night_notes  # noqa: E402
 import flat_build  # noqa: E402
 from phone_host_gate import MIN_TRANSFER, RELEASE_BY, WAIT_TOOL, host_stage, light_step, window_open  # noqa: E402
 from phone_line import pid_alive, same_pid  # noqa: E402
-from validate_cells import mac_capture_name as capture_name  # noqa: E402
+from validate_cells import mac_capture_name as capture_name, without_mac_build  # noqa: E402
 from validate_cells import MAC_BESIDE_PROGRAMS, MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows, parse_line, sampler_of  # noqa: E402
 import gap_fill  # noqa: E402
 import gone_runs  # noqa: E402
@@ -6167,6 +6167,11 @@ def mac_rung_records(rel_path, cells, ident):
         name = re.sub(r"^native_(.+)_\d+\.json$", r"\1.jsonl", name)
         name = re.sub(r"_trial\d+\.json$", "_trial.json", name)
         matches = captures.get((r["runtime"], r["model_id"], r["task"], name), ())
+        if not matches and "_drafter-" in name:
+            plain = without_mac_build(name, r.get("engine_stamped") or r.get("engine_version"), r.get("engine_artifact"))
+            if plain != name:
+                arm = r["runtime"].replace("-metal-drafter-", "-drafter-")
+                matches = captures.get((arm, r["model_id"], r["task"], plain), ())
         # Options such as runs= are part of the row, but not the capture name.
         # A shared capture cannot establish which of two distinct rows ran.
         if len(matches) == 1:

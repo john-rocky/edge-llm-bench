@@ -148,6 +148,18 @@ class Commands(Fixture):
         self.assertEqual(validate_cells.mac_capture_name("litert-lm", "m", "short-chat", {"start": "2"}),
                          "litert-lm_m_short-chat_start2.jsonl")
 
+    def test_the_mac_rung_recognises_the_programs_metal_build(self):
+        row = MAC_ROW + "on"
+        cells = dashboard_job.mac_rung_cells(write(self.dir, row))
+        cell, = cells.values()
+        name = dashboard_job.mac_capture_name(cell).replace(".jsonl", "_v0_21_0-metal.jsonl")
+        run = dict(runtime="litert-lm-metal-drafter-on", model_id=cell["model_id"], task=cell["task"], device="test",
+                   campaign="night", source=name, engine_version="v0.21.0", engine_artifact="gpu_accelerator=metal")
+        with unittest.mock.patch.object(dashboard_job, "load_rows", return_value=[run]):
+            self.assertEqual(dashboard_job.mac_rung_records("night", cells, "test"), set(cells))
+            run["engine_artifact"] = ""
+            self.assertFalse(dashboard_job.mac_rung_records("night", cells, "test"))
+
     def test_beside_captures_of_both_halves(self):
         for half in ("off", "on"):
             opts = {"drafter": half, "backend": "cpu"}
@@ -317,6 +329,15 @@ class ListCheck(Fixture):
                 self.assertIn(word, error)
         path = write(self.dir, *rows[:2], *(r + " context-tokens=2048" for r in rows[2:]))
         self.assertEqual(validate_cells.validate_file(path, mac_week=models)[0], [])
+
+    def test_one_model_cannot_write_a_helper_capture_twice(self):
+        rows = [MAC_ROW + mode + suffix for suffix in ("", " file=gemma-4-E2B-it.litertlm") for mode in ("off", "on")]
+        self.assertEqual(sum("share the capture" in error for error in self.errors(*rows)), 2)
+
+    def test_a_helper_half_is_never_an_anchor(self):
+        for row in (MAC_ROW, LITERT_ROW, LLAMA_ROW, MLX_ROW):
+            with self.subTest(row=row):
+                self.assertIn("an anchor runs once", " ".join(self.errors(row + "off anchor=1", row + "on")))
 
     def test_a_pair_passes(self):
         for row in (LITERT_ROW, LLAMA_ROW, MAC_ROW, MLX_ROW):

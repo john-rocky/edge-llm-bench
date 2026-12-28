@@ -26,7 +26,7 @@ from functools import partial
 from itertools import groupby
 from pathlib import Path
 
-from bench_common import DRAFTER_MODES, TEXT_KINDS, drafter_text_task
+from bench_common import DRAFTER_MODES, METAL_FLAG, TEXT_KINDS, drafter_text_task
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -192,9 +192,9 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None, drafter_table=None):
         return "drafter= needs a real text: the forced token counts say nothing of a guess, and LiteRT-LM refuses them with it"
     files = drafter_files if drafter_table is None else partial(drafter_files, table=drafter_table)
     own = opts.get("drafter-file")
+    if opts.get("anchor") == "1":
+        return "drafter= needs both halves as measured rows; an anchor runs once"
     if rt in ("mlx-swift", "mlx-vlm"):
-        if opts.get("anchor") == "1":
-            return "drafter= needs both halves as measured rows; an anchor runs once"
         if not own:
             return "drafter= on Mac MLX needs drafter-file=OWNER/NAME on both halves"
         if own not in files(rt, mid, "beside"):
@@ -486,6 +486,15 @@ def sampler_of(row):
                 word.startswith("sampler=model file") for word in (row.get("run_settings") or "").split("; ")):
             return "file"
     return ""
+
+
+def without_mac_build(name, version, artifact):
+    """The name before the runner added the program's own Metal build, if the record confirms it."""
+    if name.startswith("litert-lm_") and version and METAL_FLAG.search(str(artifact or "")):
+        ending = "_" + str(version).replace(".", "_") + "-metal.jsonl"
+        if name.endswith(ending):
+            return name.removesuffix(ending) + ".jsonl"
+    return name
 
 
 def mac_capture_name(rt, mid, task, opts):
@@ -1225,7 +1234,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                     if plat == "mac":
                         name = mac_capture_name(rt, mid, task, opts)
                         first, model = captures.setdefault(name, (where, mid))
-                        if model != mid:
+                        if first != where:
                             errors.append(f"{where}: {mid} and {first}: {model} share the capture {name}")
                     ignored = ("drafter",) if rt in ("mlx-swift", "mlx-vlm") else ("drafter", "drafter-file")
                     rest = tuple(sorted((k, v) for k, v in opts.items() if k not in ignored))

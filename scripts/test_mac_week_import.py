@@ -279,6 +279,30 @@ class MacWeekImport(unittest.TestCase):
         (folder / "SESSION.json").unlink()
         self.refused(folder, "the run never closed this folder")
 
+    def test_the_program_can_supply_the_metal_build(self):
+        rows = [ROWS[0] + " drafter=" + mode for mode in ("off", "on")]
+        folder = self.folder(rows=rows)
+        names = [capture(row).replace(".jsonl", "_v1_2_3-metal.jsonl") for row in rows]
+        for row, name in zip(rows, names):
+            (folder / capture(row)).rename(folder / name)
+        self.change(folder, lambda s: s["jobs"][0].update(captures=names))
+        self.refused(folder, "missing capture")
+        for name in names:
+            path = folder / name
+            records = [dict(json.loads(line), engineArtifact="gpu_accelerator=metal") for line in path.read_text().splitlines()]
+            path.write_text("".join(json.dumps(r) + "\n" for r in records))
+        self.assertIn("OK ", self.call(folder, "--check"))
+        path.write_text(path.read_text().splitlines()[0])
+        self.refused(folder, "fewer runs")
+
+    def test_an_extra_helper_capture_has_no_measured_row(self):
+        rows = [ROWS[0] + " drafter=" + mode for mode in ("off", "on")]
+        folder = self.folder(rows=rows)
+        extra = rows[1].replace("2048", "4096")
+        (folder / capture(extra)).write_text(written(extra, 40).splitlines()[0])
+        self.change(folder, lambda s: s["jobs"][0]["captures"].append(capture(extra)))
+        self.refused(folder, "no measured row")
+
     def test_each_half_needs_its_own_runs_and_stamp(self):
         off, on = (ROWS[0] + " drafter=" + mode for mode in ("off", "on"))
         rows = [ROWS[0].replace("runs=4", "runs=1"), off, on]

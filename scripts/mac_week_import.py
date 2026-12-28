@@ -46,7 +46,7 @@ from cloud_week_import import Refused, bring, clean, committed, git, private_fau
 from dashboard_post import NO_DROPS, UNSEEN
 from mac_program import NAMES as MAC_PROGRAMS
 from session_check import JOB, SESSION_SCHEMA, parse_time
-from validate_cells import mac_capture_name, parse_line
+from validate_cells import mac_capture_name, parse_line, without_mac_build
 
 ROOT = phones.ROOT
 RAW = phones.RAW
@@ -120,19 +120,20 @@ def helper_capture(row):
         return mac_capture_name(*parse_line(row)[1:])
 
 
-def runs_asked(job, capture):
+def runs_asked(job, capture, helpers):
     """A first try holds one launch. Plain rows keep the old minimum for names that begin alike."""
     name = capture.removesuffix(FIRST)
-    rows = collections.Counter(row for row in measured_rows(job) if helper_capture(row) == name)
-    if not rows:
+    rows = collections.Counter(helpers.get(name, ()))
+    if not rows and "_drafter-" not in name:
         rows = collections.Counter(row for row in measured_rows(job) if "drafter=" not in row
                                    and capture.startswith("_".join(row.split()[1:4]).replace("/", "_").replace(".", "_")))
     return min((int(re.search(r"\sruns=(\d+)|$", row)[1] or 4) * (1 if capture.endswith(FIRST) else times) for row, times in rows.items()), default=1)
 
 
-def row_faults(session, sizes, listed):
+def row_faults(session, found, listed):
     """Every capture belongs to a job, and every row of the list has its capture with all its runs, or its reason.
-    sizes: {capture or first try: its records}, listed: the lines of list.cells."""
+    found: {capture or first try: its records}, listed: the lines of list.cells."""
+    sizes = {name: len(records) for name, records in found.items()}
     out, named, measured, there = [], collections.Counter(), 0, {name for name in sizes if not name.endswith(FIRST)}
     for job in session["jobs"]:
         own, those = set(job.get("captures") or []), measured_rows(job)
@@ -141,16 +142,29 @@ def row_faults(session, sizes, listed):
         if job["state"] == "left":
             out += [] if job.get("reason") else [f"{job['name']} was left out without a reason"]
             continue
+        builds = {}
+        for name in sorted(own & there):
+            record = found[name][0]
+            if "_drafter-" in name and isinstance(record, dict):
+                builds[without_mac_build(name, record.get("engineVersion"), record.get("engineArtifact"))] = name
+        helpers = collections.defaultdict(list)
+        for row in those:
+            if name := helper_capture(row):
+                actual = name if name in own else builds.get(name)
+                if not actual:
+                    out.append(f"{job['name']}: missing capture {name} for {row}")
+                else:
+                    helpers[actual].append(row)
+        for name in sorted(own):
+            if "_drafter-" in name and name not in helpers:
+                out.append(f"{job['name']}: no measured row asks for {name}")
         launches = job.get("launches") or []
         if [line.get("row") for line in launches] != job["rows"] or any(
                 line.get("state") != "measured" and not line.get("reason") for line in launches):
             out.append(f"{job['name']}: a row without a number or a reason")
         if (number := len(set(those))) > len(own):
             out.append(f"{job['name']}: {number} different rows have a number, and the job names {len(own)} captures")
-        for row in set(those):
-            if (name := helper_capture(row)) and name not in own:
-                out.append(f"{job['name']}: missing capture {name} for {row}")
-        if cut := [name for name in sizes if name.removesuffix(FIRST) in own and sizes[name] < runs_asked(job, name)]:
+        if cut := [name for name in sizes if name.removesuffix(FIRST) in own and sizes[name] < runs_asked(job, name, helpers)]:
             out.append(f"{job['name']}: {len(cut)} captures have fewer runs than their row asks for ({shown(cut, 1)}): a cut folder")
     if any(number > 1 for number in named.values()):
         out.append("two jobs name the same capture")
@@ -262,7 +276,7 @@ def read_folder(folder):
                 faults.setdefault(fault, []).append(capture)
             records.append((capture, number, rec))
     out = [f"{len(names)} records: {fault} ({shown(set(names), 1)})" for fault, names in faults.items()]
-    out += row_faults(session, {capture: len(those) for capture, those in found.items()}, lines_of(folder, "list.cells"))
+    out += row_faults(session, found, lines_of(folder, "list.cells"))
     if not out:
         ids = [rec["id"] for _, _, rec in records]
         out += [f"{len(ids) - len(set(ids))} records repeat an id of the same folder"] if len(ids) != len(set(ids)) else []
