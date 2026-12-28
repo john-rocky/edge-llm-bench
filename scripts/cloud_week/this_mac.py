@@ -518,6 +518,18 @@ def delete_fetched(files, needed, say):
                     folder.rmdir()
 
 
+def remaining(items, before, keep_files, say):
+    """Check all nights, including models held twice or saved just before a kill."""
+    left = still_open(items, before)
+    if not keep_files and len(left) < len(items):
+        needed = [item.anchor for item in items if item.anchor]
+        done = []
+        for item in items:
+            (needed if item in left else done).extend(item.files)
+        delete_fetched(once(done), needed, say)
+    return left
+
+
 def checked_model_files(files):
     """The model files stage_models verified, with their published addresses when they have them."""
     lines = []
@@ -1504,7 +1516,7 @@ def run(ctx, planned=None, *, mac=None):
                 return answer("partial", why)
             held.enter_context(program())
             chosen, path, anchor, items, catalog = list_for(ctx, setup=True)
-            left = still_open(items, before)
+            left = remaining(items, before, chosen["keep_files"], ctx.log)
             if not left:
                 return whole_run(before)
             timing_window(held, ctx.date)
@@ -1512,11 +1524,12 @@ def run(ctx, planned=None, *, mac=None):
             return answer("partial", str(exc))
         folder = new_folder(raw, mac.clock(), ctx.settings.get("name") or "week")
         session, stopped = sit(ctx, mac, limits, until, left, anchor, catalog, path, folder, chosen, local=local)
+        before = sessions(raw, ctx.run)
+        left = remaining(items, before, chosen["keep_files"], ctx.log)
     why = chosen["release"].get("fallback")
     if why and [True, why] not in ctx.less:
         ctx.less.append([True, why])
-    before = sessions(raw, ctx.run)
-    if left := still_open(items, before):
+    if left:
         return {**answer("partial", told(session["jobs"], stopped, session["problem"]), [folder]), "open_rows": open_rows(left)}
     return whole_run(before)
 

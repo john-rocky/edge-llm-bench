@@ -926,6 +926,18 @@ FAIL litert-lm org/model long-context-1024-gen256 ctx=2048 round=1
                 self.assertEqual((downloads, self.deleted()), ([ref, model_list.ref_of(last)], [model_list.ref_of(last), ref]))
                 self.assertFalse(paths[ref][0].exists())
 
+    def test_resume_after_the_last_save_before_deletion(self):
+        last, _ = self.two_models()
+        paths, downloads = self.crowded(last, free=90)
+        with patch.object(this_mac, "delete_fetched") as asked:
+            self.assertEqual(self.go(keep_files=False)[0]["state"], "complete")
+        self.assertNotIsInstance(getattr(asked.call_args[0][2], "__self__", None), this_mac.Session)    # the last look is over all nights
+        path, = paths[downloads[0]]
+        self.assertTrue(path.exists())
+        self.go(keep_files=False)
+        self.assertFalse(path.exists())
+        self.assertEqual(this_mac.fetched(), {})
+
     def test_the_next_night_finds_the_download_and_deletes_it(self):
         last, (first, *_) = self.two_models(1)
         paths, downloads = self.crowded(first, last)
