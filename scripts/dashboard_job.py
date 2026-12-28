@@ -5902,8 +5902,10 @@ def mac_capture_name(c):
         artifact = f"{opts.get('file', '')}|{opts.get('recipe', '')}"
     elif rt == "uzu":
         artifact = f"{opts.get('file', '')}|{opts.get('recipe', '')}|{opts.get('thinking', 'model-default')}"
-    elif rt in ("litert-lm-npu", "onnxruntime-genai", "mlx-lm"):
+    elif rt in ("litert-lm-npu", "onnxruntime-genai", "mlx-lm", "mlx-vlm"):
         artifact = f"{opts.get('file', '')}|{opts.get('revision', '')}"
+        if rt == "mlx-vlm":
+            artifact += f"|{opts['drafter-file']}"
     else:
         artifact = None
     if artifact is not None:

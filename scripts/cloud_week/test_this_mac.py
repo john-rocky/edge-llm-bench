@@ -237,8 +237,8 @@ class WeekTest(unittest.TestCase):
             models.append(entry)
         return {"models": models, "week": {"max_file_bytes": {"mac": 40 * GB}}}, known
 
-    def go(self, run="0001", **settings):
-        ctx = SimpleNamespace(older={}, less=[], own_list=False, settings={"lists": {"this-mac": str(self.cells)}, "this-mac": settings}, run=run,
+    def go(self, run="0001", newest=False, **settings):
+        ctx = SimpleNamespace(older={}, less=[], own_list=False, new_mac_list=newest, settings={"lists": {"this-mac": str(self.cells)}, "this-mac": settings}, run=run,
                               date="2026-12-23", device="this-mac", results=self.top / "results", log=self.log.append,
                               dry_run=False, tell=lambda text, goes_on: self.notices.append(text))
         self.ctx = ctx
@@ -261,7 +261,16 @@ class WeekTest(unittest.TestCase):
 
     # ------------------------------------------------------------ the whole path
     def test_mlx_helper_is_fetched_checked_counted_and_removed(self):
-        target, helper, revision = "LiquidAI/LFM2.5-2.6B-MLX-4bit", "LiquidAI/LFM2.5-2.6B-DSpark", "b" * 40
+        self.measure_mlx_helper("LiquidAI/LFM2.5-2.6B-DSpark")
+
+    def test_a_helper_only_in_the_newest_commit_is_fetched_and_both_halves_run(self):
+        self.measure_mlx_helper("example/Only-At-Head", newest=True)
+
+    def test_a_helper_goes_after_two_holds(self):
+        self.measure_mlx_helper("LiquidAI/LFM2.5-2.6B-DSpark", held=True)
+
+    def measure_mlx_helper(self, helper, newest=False, held=False):
+        target, revision = "LiquidAI/LFM2.5-2.6B-MLX-4bit", "b" * 40
         more, known = self.model_files({"LiquidAI/LFM2.5-2.6B": ("LFM2.5", [("mlx-swift", target, "")])})
         self.data["models"] += more["models"]
         bits = self.top / "bits.json"
@@ -274,12 +283,40 @@ class WeekTest(unittest.TestCase):
         entry = {"where": "beside", "revision": revision, "bytes": len(weights), "sha256": digest, "shards": 1}
         table = self.top / "drafters.json"
         table.write_text(json.dumps({"mlx-swift": {target: {helper: entry}}}))
+        if newest:
+            local, remote = self.top / "checkout/drafters.json", "https://example.invalid/repo/" + "c" * 40
+            local.parent.mkdir()
+            local.write_text("{}")
+            tables = {"tracked-models.json": json.dumps(self.data).encode(), "file-bits.json": bits.read_bytes(),
+                      "drafters.json": table.read_bytes()}
+            self.assertTrue(this_mac.release.validate_file(self.cells)[0])
+            requested = []
+
+            def get(url, sure):
+                self.assertTrue(sure)
+                requested.append(url)
+                return tables[url.rsplit("/", 1)[-1]]
+
+            with patch.object(this_mac, "DRAFTERS", local):
+                extra = this_mac.newest_tables(self.cells, remote, get)
+            self.assertEqual(requested, [f"{remote}/models/{name}" for name in tables])
+            self.assertEqual(this_mac.release.validate_file(self.cells, **extra)[0], [])
+            table = local
         with patch.object(this_mac, "DRAFTERS", table), patch.object(compare, "fetch_published", self.fetch_published), \
                 patch.object(compare.model_bits, "hub_files", return_value=(revision, {
                     "config.json": {"size": len(content["config.json"])},
                     "model.safetensors": {"size": len(weights), "sha256": shas["model.safetensors"]}})) as hub, \
                 patch.object(compare.model_bits, "open_hub", side_effect=lambda url: io.BytesIO(content[url.rsplit("/", 1)[-1]])):
-            result, folder = self.go(keep_files=False)
+            if held:
+                with patch.object(this_mac.Session, "start_runner", side_effect=quiet_mac.NoMemory("busy")):
+                    self.assertTrue(self.go(keep_files=False)[0]["open"])
+                    paths = list(map(Path, this_mac.fetched()))
+                    self.assertTrue(paths and all(path.exists() for path in paths))
+                    self.assertFalse(self.go(keep_files=False)[0]["open"])
+                    self.assertFalse(any(path.exists() for path in paths))
+                    self.assertEqual(this_mac.fetched(), {})
+                return
+            result, folder = self.go(keep_files=False, newest=newest)
         self.assertEqual(result["state"], "complete", self.log)
         hub.assert_called_once_with(helper, revision)
         session = self.session(folder)
@@ -289,7 +326,7 @@ class WeekTest(unittest.TestCase):
         runs = [json.loads(line) for path in folder.glob("*.jsonl") for line in path.read_text().splitlines()]
         self.assertEqual({r["runtime"] for r in runs}, {"mlx-swift-drafter-off", "mlx-swift-drafter-on"})
         self.assertEqual({r["conditions"]["drafter"]["repo"] for r in runs if r["conditions"]["speculativeDecoding"]}, {helper})
-        self.assertFalse((self.top / "hf/hub/models--LiquidAI--LFM2.5-2.6B-DSpark").exists())
+        self.assertFalse((self.top / "hf/hub" / ("models--" + helper.replace("/", "--"))).exists())
 
     def test_the_page_knows_which_files_the_mac_checked(self):
         rows = [r for r in CELLS.splitlines() if "Qwen3.5-0.8B" in r]
@@ -2234,7 +2271,7 @@ class ListTest(unittest.TestCase):
                             "mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 context-tokens=2048\n"
                             f"mac litert-lm {mid} short-chat runs=4 file=gemma-4-E2B-it.litertlm drafter=on exclude=too-large\n")
             extra = this_mac.newest_tables(path, this_mac.ROOT, lambda name, sure: Path(name).read_bytes())
-            self.assertEqual(extra, {"mac_week": []})
+            self.assertEqual(extra, {"mac_week": [], "drafter_table": this_mac.drafters.load_table(this_mac.DRAFTERS)})
             self.assertEqual(this_mac.release.validate_file(path, **extra)[0], [])
             path.write_text(path.read_text().replace(" exclude=too-large", ""))
             self.assertIn("no helper model", this_mac.release.validate_file(path, **extra)[0][0])

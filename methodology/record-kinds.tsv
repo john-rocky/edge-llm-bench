@@ -5,23 +5,23 @@ engine_artifact	*	core-ai*	*	none		the engine pin records a version only
 engine_artifact	mac	litert-lm	endurance-*	wanted		the app can run without a package pin
 engine_artifact	mac	llama.cpp	*	needed	2026-12-19	
 engine_artifact	linux	*	*	needed	2026-12-26	
-engine_artifact	mac	mlx-lm	*	needed	2026-12-23	
+engine_artifact	mac	mlx-*lm	*	needed	2026-12-23	
 engine_artifact	*	*	*	needed	2026-10-08	
 model_file	*	mlx-swift	*	none		the model ID opens a weight directory
 model_file	*	core-ai*	*	none		the catalog identifies an export, not a file
 model_file	linux	*	*	needed	2026-12-26	
-model_file	mac	mlx-lm	*	needed	2026-12-23	
+model_file	mac	mlx-*lm	*	needed	2026-12-23	
 model_file	*	*	*	needed	2026-10-08	
 harness_stamp	mac	onnxruntime-genai-*	*	wanted		the runner stamps the top level and the summary reads metrics
 harness_stamp	linux	*	*	needed	2026-12-26	
-harness_stamp	mac	mlx-lm	*	needed	2026-12-23	
+harness_stamp	mac	mlx-*lm	*	needed	2026-12-23	
 harness_stamp	*	core-ai*	*	needed	2026-10-08	
 harness_stamp	*	executorch-*	*	needed	2026-10-08	
 harness_stamp	*	litert*	*	needed	2026-10-08	
 harness_stamp	*	llama.cpp*	*	needed	2026-10-08	
 harness_stamp	*	mlx-swift	*	needed	2026-10-08	
 harness_stamp	*	onnxruntime-genai-*	*	needed	2026-10-08	
-model_sha256	mac	mlx-lm	*	none		the runner records a snapshot directory and its weights
+model_sha256	mac	mlx-*lm	*	none		the runner records a snapshot directory and its weights
 model_sha256	*	core-ai-ane	counted tokens	wanted		only a single opened export yields a digest
 model_sha256	ios	core-ai*	*	wanted		the app records the catalog entry and a digest needs one opened export
 model_sha256	mac	core-ai*	*	needed	2026-12-23	
@@ -51,7 +51,7 @@ model_sha256	android	*	*	needed	2026-10-08
 context_tokens	*	*	asr-*	none		the recognizer takes audio without a text KV allocation
 context_tokens	*	*	tts-*	none		the speech runner configures a voice and audio output
 context_tokens	*	*	vl-*	wanted		the runner can leave the allocation at the model file's default
-context_tokens	mac	mlx-lm	*	none		the runner configures generation and chunks without a fixed KV size
+context_tokens	mac	mlx-*lm	*	none		the runner configures generation and chunks without a fixed KV size
 context_tokens	mac	litert-lm-npu	*	needed	2026-12-19	
 context_tokens	*	litert-lm-npu	*	wanted		some NPU model files use the export's allocation without a numeric value
 context_tokens	android	litert-lm-[cg]pu	chat	needed	2026-12-24	
@@ -94,8 +94,8 @@ run_settings	ios	llama.cpp	*	needed	2026-10-19
 run_settings	ios	onnxruntime-genai-*	*	wanted		the app passes runtime conditions and defaults need no override
 run_settings	ios	executorch-*	*	wanted		the app passes runtime conditions and defaults need no override
 run_settings	*	mlx-swift	*	wanted		the app emits settings only for explicit template and memory choices
-run_settings	mac	mlx-lm	counted tokens	wanted		the forced benchmark has no chat template setting
-run_settings	mac	mlx-lm	*	needed	2026-12-24	
+run_settings	mac	mlx-*lm	counted tokens	wanted		the forced benchmark has no chat template setting
+run_settings	mac	mlx-*lm	*	needed	2026-12-24	
 run_settings	mac	llama.cpp	counted tokens	wanted		the native runner records its instrument and pass without a named override
 run_settings	mac	llama.cpp	*	needed	2026-11-07	
 run_settings	mac	litert-lm	*	needed	2026-12-27	

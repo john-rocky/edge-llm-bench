@@ -343,6 +343,16 @@ class SetTest(unittest.TestCase):
             said = self.check()
         self.assertEqual(([m["detail"] for m in said.marks], said.findings), (["record-kinds.tsv is damaged: take it from git again"], []))
 
+    def test_a_run_with_or_without_a_helper_model_follows_its_plain_runtime(self):
+        rules = forms.read_kinds()
+        for column in sorted({rule[0] for rule in rules}):
+            for platform, runtime in (("mac", "mlx-swift"), ("mac", "llama.cpp"), ("mac", "litert-lm"), ("ios", "mlx-swift"), ("android", "litert-lm-gpu")):
+                for half in ("on", "off", "adaptive"):
+                    with self.subTest(column=column, platform=platform, runtime=runtime, half=half):
+                        self.assertEqual(forms.kind_rule(rules, column, (platform, f"{runtime}-drafter-{half}", "chat")),
+                                         forms.kind_rule(rules, column, (platform, runtime, "chat")))
+        self.assertEqual({forms.word_for(column, "mac", f"mlx-vlm-drafter-{half}", "text") for column in ("context_tokens", "model_sha256") for half in ("on", "off")}, {"none"})
+
     def test_a_set_that_cannot_be_read_is_said_and_does_not_end_the_check(self):
         self.write(self.rows)
         with patch.object(forms, "folder_rows", side_effect=KeyError("metrics")):

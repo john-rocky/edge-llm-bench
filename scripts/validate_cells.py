@@ -21,10 +21,11 @@ import os
 import re
 import sys
 from collections import Counter
+from functools import partial
 from itertools import groupby
 from pathlib import Path
 
-from bench_common import DRAFTER_MODES, TEXT_KINDS
+from bench_common import DRAFTER_MODES, TEXT_KINDS, drafter_text_task
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -48,7 +49,7 @@ RUNTIMES = {"mlx-swift", "llama.cpp", "coreml-llm", "litert-lm", "executorch",
             "onnxruntime-genai",
             # Python MLX (mlx + mlx-metal + mlx-lm) in a registered venv, the pinned release and a
             # newer one beside it (Mac only; scripts/mlxlm_mac.py, docs/dashboard-cells-v1.md)
-            "mlx-lm"}
+            "mlx-lm", "mlx-vlm"}
 TASKS = {"short-chat", "long-context-512", "long-context-1024",
          "long-context-1024-gen256", "long-context-2048-gen256", "long-context",
          # the 2048 blocks with a tail that calls them filler (scripts/gen_task_prompts.py
@@ -159,11 +160,13 @@ def drafter_build(runtime, build):
     return bool(tag) and (not build or bool(release) and tuple(map(int, release.groups())) >= since)
 
 
-def drafter_files(runtime, repo, where):
+def drafter_files(runtime, repo, where, table=None):
     """The files of a repository that hold a helper model "inside" the model's own file, or that are one "beside" it
     (models/drafters.json, written by scripts/drafters.py from the files' headers)."""
-    with open(Path(__file__).resolve().parent.parent / "models/drafters.json", encoding="utf-8") as fh:
-        return sorted(name for name, entry in json.load(fh).get(runtime, {}).get(repo, {}).items() if entry["where"] == where)
+    if table is None:
+        import drafters     # here: a list without such a row is checked without it
+        table = drafters.load_table()
+    return sorted(name for name, entry in table.get(runtime, {}).get(repo, {}).items() if entry["where"] == where)
 
 
 def catalog_file(model_id):
@@ -173,24 +176,27 @@ def catalog_file(model_id):
     return entry and entry[1]
 
 
-def drafter_error(plat, rt, mid, task, opts, mac_week=None):
+def drafter_error(plat, rt, mid, task, opts, mac_week=None, drafter_table=None):
     """Why a row with drafter= (or drafter-file=) cannot run, "" = it can."""
     if "drafter" not in opts:
+        if rt == "mlx-vlm":
+            return "mlx-vlm needs drafter=on|off on both halves"
         return "drafter-file= goes with drafter=on|off" if "drafter-file" in opts else ""
     if opts["drafter"] == "adaptive" and rt != "litert-lm":
         return f"drafter=adaptive is for LiteRT-LM only; {rt} cannot switch the helper model on and off as it runs"
     if (why := NO_DRAFTER.get((plat, rt)) or NO_DRAFTER.get(rt)) or (plat, rt) not in (("android", "litert-lm"), ("android", "llama.cpp"),
-                                                                                       ("mac", "litert-lm"), ("mac", "mlx-swift")):
+                                                                                       ("mac", "litert-lm"), ("mac", "mlx-swift"), ("mac", "mlx-vlm")):
         return f"drafter= on {plat} {rt}: {why or 'no runner here passes it on'}"
-    if NATIVE_TASK.match(task) or not task.startswith(("short-chat", "long-context-")):
+    if not drafter_text_task(task):
         return "drafter= needs a real text: the forced token counts say nothing of a guess, and LiteRT-LM refuses them with it"
+    files = drafter_files if drafter_table is None else partial(drafter_files, table=drafter_table)
     own = opts.get("drafter-file")
-    if rt == "mlx-swift":
+    if rt in ("mlx-swift", "mlx-vlm"):
         if opts.get("anchor") == "1":
             return "drafter= needs both halves as measured rows; an anchor runs once"
         if not own:
             return "drafter= on Mac MLX needs drafter-file=OWNER/NAME on both halves"
-        if own not in drafter_files(rt, mid, "beside"):
+        if own not in files(rt, mid, "beside"):
             return f"drafter-file={own}: not a helper model in models/drafters.json (python3 scripts/drafters.py add {rt} {mid} {own})"
         return ""
     if not drafter_build(rt, opts.get("engine-build")):
@@ -203,12 +209,12 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None):
     if plat == "mac":       # its row names the file with the model: an id of the Mac program, else OWNER/NAME/<file> (model_list.catalog_id)
         owner, name, rest = (mid.split("/", 2) + ["", ""])[:3]
         repo, file = f"{owner}/{name}", file or catalog_file(mid) or (rest and rest.removesuffix(".litertlm") + ".litertlm")
-    beside = drafter_files(rt, repo, "beside")
+    beside = files(rt, repo, "beside")
     if own and own not in beside:
         return f"drafter-file={own}: not a helper model in models/drafters.json (python3 scripts/drafters.py add {rt} {repo} {own})"
     if not file:
         return "drafter= needs file=: which model file it is says whether it holds a helper model"
-    if not own and file not in drafter_files(rt, repo, "inside"):
+    if not own and file not in files(rt, repo, "inside"):
         return (f"drafter=: {file} holds no helper model by models/drafters.json"
                 + (f"; name the one beside it: drafter-file={beside[0]}" if beside else f" (python3 scripts/drafters.py add {rt} {repo} {file} reads it)"))
     return ""
@@ -701,7 +707,7 @@ def one_token(rt, mid, task, opts):
         return ""
 
 
-def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAULT_SCHEDULE, *, mac_week=None, fragment=False):
+def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAULT_SCHEDULE, *, mac_week=None, drafter_table=None, fragment=False):
     errors, warnings = [], []
     devices = None  # schedule.json devices, read at the first exclude-on= row
     seen = {}
@@ -865,30 +871,34 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                                       "(quant-per-arm-rule: the recipe travels with the row)")
                     if not local and not HF_REVISION.match(opts.get("revision", "")):
                         errors.append(f"{where}: onnxruntime-genai needs revision=<the 40-hex HF commit of the repo>")
-            elif rt == "mlx-lm":
+            elif rt in ("mlx-lm", "mlx-vlm"):
                 # One local MLX folder per row (file=, absolute or ~) or the HF cache snapshot of one
                 # commit (revision=): the instrument never downloads. The version is the registry's:
                 # the pin, or beside=<a release ops/beside-pins.json registers under mlx-lm>.
                 if plat != "mac":
-                    errors.append(f"{where}: mlx-lm v1 is Mac-only (scripts/mlxlm_mac.py)")
-                if task not in MLXLM_TASKS:
+                    errors.append(f"{where}: {rt} is Mac-only (scripts/mlxlm_mac.py)")
+                if rt == "mlx-lm" and task not in MLXLM_TASKS:
                     errors.append(f"{where}: mlx-lm v1 tasks are {', '.join(sorted(MLXLM_TASKS))} (got {task!r})")
                 if not opts.get("exclude"):
                     has_file, has_rev = bool(opts.get("file")), bool(opts.get("revision"))
-                    if has_file == has_rev:
+                    if rt == "mlx-vlm" and (has_file or not has_rev):
+                        errors.append(f"{where}: mlx-vlm needs revision=<the 40-hex HF commit of the repo>")
+                    elif has_file == has_rev:
                         errors.append(f"{where}: mlx-lm needs exactly one of file=<local MLX folder> or "
                                       "revision=<the 40-hex HF commit of the repo>")
                     elif has_file and not opts["file"].startswith(("/", "~")):
                         errors.append(f"{where}: mlx-lm file= is a local folder path (absolute or ~)")
                     elif has_rev and not HF_REVISION.match(opts["revision"]):
-                        errors.append(f"{where}: mlx-lm revision= must be a 40-hex HF commit")
+                        errors.append(f"{where}: {rt} revision= must be a 40-hex HF commit")
                 for key in ("backend", "context-tokens", "max-tokens", "output-cap", "engine-build", "recipe"):
                     if key in opts:
-                        errors.append(f"{where}: mlx-lm takes no {key}= (one GPU backend, the task budget, "
+                        errors.append(f"{where}: {rt} takes no {key}= (one GPU backend, the task budget, "
                                       "the folder's own allocation)")
                 if int(opts.get("runs", "1")) < 1:
-                    errors.append(f"{where}: mlx-lm runs must be positive")
-                if opts.get("beside"):
+                    errors.append(f"{where}: {rt} runs must be positive")
+                if rt == "mlx-vlm" and opts.get("beside"):
+                    errors.append(f"{where}: mlx-vlm takes no beside= (one registered environment)")
+                elif opts.get("beside"):
                     pinned, registered = mlxlm_versions()
                     if opts["beside"] == pinned:
                         errors.append(f"{where}: beside={opts['beside']} is the pinned mlx-lm release "
@@ -1168,11 +1178,11 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                     errors.append(f"{where}: ynnpack= is read for android litert-lm rows and mac / ios / windows "
                                   "litert-lm backend=cpu rows only (android/bench/run_cell.py "
                                   "--ynnpack, yardstick --litert-ynnpack)")
-            if (why := drafter_error(plat, rt, mid, task, opts, mac_week)):
+            if (why := drafter_error(plat, rt, mid, task, opts, mac_week, drafter_table)):
                 errors.append(f"{where}: {why}")
             elif not fragment and not opts.get("exclude") and opts.get("manual") != "1":
                 if "drafter" in opts:
-                    ignored = ("drafter",) if rt == "mlx-swift" else ("drafter", "drafter-file")
+                    ignored = ("drafter",) if rt in ("mlx-swift", "mlx-vlm") else ("drafter", "drafter-file")
                     rest = tuple(sorted((k, v) for k, v in opts.items() if k not in ignored))
                     halves.setdefault((plat, rt, mid, task, rest), {})[opts["drafter"]] = where
                 elif task in TEXT_KINDS:
@@ -1225,7 +1235,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                                       f"{dev.get('platform')} device; the row is {plat}")
             # uzu and the Mac Python package drivers resolve HF ids themselves (no
             # yardstick catalog); iPhone onnxruntime-genai rows are app catalog entries
-            if (catalog is not None and plat not in ("android", "windows", "linux") and rt not in ("uzu", "mlx-lm")
+            if (catalog is not None and plat not in ("android", "windows", "linux") and rt not in ("uzu", "mlx-lm", "mlx-vlm")
                     and not mac_npu and not (plat == "mac" and rt == "onnxruntime-genai")
                     and opts.get("local") != "1" and opts.get("exclude") is None):
                 if mid not in catalog.get(rt, []):

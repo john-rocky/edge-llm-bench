@@ -39,6 +39,7 @@ import answer_check  # noqa: E402
 import bench_setup  # noqa: E402
 import compare  # noqa: E402
 import compare_screen  # noqa: E402
+import drafters  # noqa: E402
 import mac_beside  # noqa: E402
 import mac_list  # noqa: E402
 import mac_host_busy  # noqa: E402
@@ -164,14 +165,18 @@ def newest_tables(path, where, fetch):
     """Check that the list and the tables at this commit can make every row, including the anchor."""
     for name in ("tracked-models.json", "file-bits.json"):
         (path.parent / name).write_bytes(fetch(f"{where}/models/{name}", sure=True))
-    _, _, catalog = read_list(path, newest=True)
-    if "drafter=" not in path.read_text():
+    if not any("drafter" in options(row) for row in run_mac_matrix.mac_rows(path)):
+        read_list(path, newest=True)
         return {}
-    table = json.loads(fetch(f"{where}/models/drafters.json", sure=True))["litert-lm"]
+    drafter_path = path.parent / DRAFTERS.name
+    drafter_path.write_bytes(fetch(f"{where}/models/{DRAFTERS.name}", sure=True))
+    _, _, catalog = read_list(path, newest=True)
+    table = drafters.load_table(drafter_path)
+    litert = table.get("litert-lm", {})
     helpers = [m["id"] for m in catalog.get("litert-lm", ())
-               if table.get(m["hfRepoId"], {}).get(m["primaryFile"], {}).get("where") == "inside"]
+               if litert.get(m["hfRepoId"], {}).get(m["primaryFile"], {}).get("where") == "inside"]
     write_json(path.parent / "helpers.json", helpers)
-    return {"mac_week": helpers}
+    return {"mac_week": helpers, "drafter_table": table}
 
 
 def read_list(path, newest=False):
@@ -193,7 +198,8 @@ def read_list(path, newest=False):
         if "exclude" in options(row) and mid in models:  # a runtime without a file: its row names the model alone
             items.setdefault(mid, Item(models[mid])).rows.append(row)
             continue
-        key = ("mlx-swift" if runtime == "mlx-lm" else runtime, mid)
+        python_mlx = runtime in ("mlx-lm", "mlx-vlm")
+        key = ("mlx-swift" if python_mlx else runtime, mid)
         if key not in tracked:
             if newest:
                 raise ValueError(f"no file for {runtime} {mid} in tracked-models.json")
@@ -224,7 +230,9 @@ def read_list(path, newest=False):
                        or file["bytes"] <= 0 or file["shards"] < 1 or Path(file["file"]).is_absolute()
                        or ".." in Path(file["file"]).parts):
             raise ValueError(f"bad file for {mid} in tracked-models.json")
-        if runtime == "mlx-lm":
+        if runtime == "mlx-vlm" and options(row).get("revision") != file["revision"] and "exclude" not in options(row):
+            raise ValueError(f"{mid}: mlx-vlm revision= differs from tracked-models.json")
+        if python_mlx:
             file = dict(file, runtime=runtime)
         if (runtime, mid) not in seen:
             seen[runtime, mid] = file["file"]
@@ -233,7 +241,7 @@ def read_list(path, newest=False):
                       "hfFilePatterns": model_list.catalog_patterns(file), "onDiskSizeMB": round(file["bytes"] / 1e6)}
             if model["params_b"]:
                 fields["parameterCountB"] = model["params_b"]
-            if runtime not in ("mlx-swift", "mlx-lm") and model["thinking"] is not None:
+            if runtime != "mlx-swift" and not python_mlx and model["thinking"] is not None:
                 fields["chatTemplateThinking"] = model["thinking"]
             catalog.setdefault(runtime, []).append(fields)
         selected = {**file, "model_id": mid, "ref": model_list.ref_of(file)}
@@ -247,12 +255,12 @@ def read_list(path, newest=False):
             item.files.append(selected)
             if held := mac_list.HELD.get(model_list.ref_of(file)):
                 item.needs[runtime] = held
-        if runtime == "mlx-swift" and "exclude" not in options(row) and (helper := options(row).get("drafter-file")):
+        if runtime in ("mlx-swift", "mlx-vlm") and "exclude" not in options(row) and (helper := options(row).get("drafter-file")):
             if helpers is None:
-                helpers = json.loads(DRAFTERS.read_text()).get("mlx-swift", {})
-            if not (entry := helpers.get(mid, {}).get(helper)):
+                helpers = drafters.load_table(path.parent / DRAFTERS.name if newest else DRAFTERS)
+            if not (entry := helpers.get(runtime, {}).get(mid, {}).get(helper)):
                 raise ValueError(f"{helper} is not a helper for {mid} in models/drafters.json")
-            if all(f["ref"] != helper for f in item.files):
+            if all((f["runtime"], f["ref"]) != (runtime, helper) for f in item.files):
                 item.files.append({**entry, "runtime": runtime, "repo": helper, "file": "", "model_id": helper, "ref": helper})
     if not items:
         raise ValueError(f"{path.name} has no mac rows")
@@ -264,6 +272,11 @@ def read_list(path, newest=False):
 def once(files):
     """Each file once: the two packages of MLX, or a model and the anchor, can share one folder."""
     return list({f["ref"]: f for f in files}.values())
+
+
+def staging_files(files):
+    """The Python tools load the same folder format as MLX Swift."""
+    return once(dict(f, runtime="mlx-swift") if f["runtime"] in ("mlx-lm", "mlx-vlm") else f for f in files)
 
 
 def without_python_mlx(items):
@@ -592,6 +605,7 @@ class Session:
         self.retries, self.keep_files = [], chosen.get("keep_files", True)
         if "helpers" in chosen:
             self.extra["BENCH_WEEK_MAC_DRAFTERS"] = str(chosen["helpers"])
+            self.extra[drafters.WEEK_TABLE] = str(chosen["helpers"].with_name(DRAFTERS.name))
         if self.choice["tag"] and not self.choice.get("fallback"):
             self.extra["BENCH_RELEASES_INDEX"] = str(chosen["index"])
             if self.choice["mode"] == "beside":
@@ -898,8 +912,7 @@ class Session:
         anchor_files = [f for f in anchor_files if f]
         if away(anchor_files, self.say):    # as after an anchor row that gave no record
             anchor_files, self.session["mac"]["anchor"] = [], "none"
-        # Both packages load the same folder format from the staged Hub cache.
-        files = once([dict(f, runtime="mlx-swift") if f["runtime"] == "mlx-lm" else f for f in item.files + anchor_files])
+        files = staging_files(item.files + anchor_files)
         absent = compare.missing_models(files, None)
         gone = away(absent, self.say)
         full = "" if gone else disk_short(item, absent)

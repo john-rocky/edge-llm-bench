@@ -1086,7 +1086,7 @@ SHORT_PROMPT = "In short chat the prompt has too few tokens for a speed. The eng
 
 def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False, gaps=None, after=(), title=None):
     """gaps: scripts/gaps.py's Gaps where every place without a number says why; after: lines on what is not in the table."""
-    out_cells = [c for c in out_cells if c["task"] not in TEXT_KINDS]
+    out_cells = [c for c in out_cells if c["task"] not in TEXT_KINDS and plain_arm(c["arm"]) != "mlx-vlm"]
     L = []
     L.append(f"# Dashboard v1 — {title or _cells_title(cells_path)}")
     L.append("")

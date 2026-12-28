@@ -644,6 +644,36 @@
         },
         "since": "2026-12-23"
       }
+    },
+    "mlx-vlm": {
+      "mac": {
+        "engine_version": "0.8.6",
+        "venv": "~/venvs/mlxvlm086",
+        "python": "3.14.6",
+        "spec": "tools/python-envs/mlxvlm086.requirements.txt",
+        "packages": {
+          "mlx": "0.33.0",
+          "mlx-metal": "0.33.0",
+          "mlx-lm": "0.32.2",
+          "transformers": "5.24.1",
+          "mlx-vlm": "0.8.6"
+        },
+        "engine_libraries": {
+          "mlx/core.cpython-314-darwin.so": {
+            "sha256": "cf8034c8f514af51227621c5c8f49862d9776c4657cbae36d234cf1ea4c09a40",
+            "bytes": 1715512
+          },
+          "mlx/lib/libmlx.dylib": {
+            "sha256": "d656f9e69f6256377eb882db4d30910ceb26ee54fa3479f6b71146569dd3782e",
+            "bytes": 22966192
+          },
+          "mlx/lib/mlx.metallib": {
+            "sha256": "eb85b5953c11ecec1d1ec0b4949c50a7241f1fb67ebc9515f7fd2744e98405a8",
+            "bytes": 229656160
+          }
+        },
+        "built": "PyPI mlx-vlm 0.8.6 with the same MLX core and Metal wheels as mlx-lm 0.33.0 in ops/beside-pins.json."
+      }
     }
   },
   "python_instruments": {

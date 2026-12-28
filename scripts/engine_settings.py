@@ -236,6 +236,19 @@ def mlx(budget, step=None, trust=None, model_id=None, together=1):
     return s
 
 
+def mlx_vlm(budget, model_id, helper=None, kind=None, block_size=None):
+    """mlx-vlm, a Python tool on MLX. It ends a reply at the model's own stop. helper: the loaded helper model of a paired run, or None."""
+    s = mlx_mac(model_id)
+    s.environment(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
+    s.options = s.keywords(max_tokens=budget, temperature=0.0)
+    s.template = s.keywords(tokenize=False, add_generation_prompt=True, enable_thinking=False)
+    if helper is not None:
+        s.options.update(s.keywords(draft_kind=kind), draft_model=helper)
+        if block_size:      # as the helper's own page asks for; without it the helper's config decides
+            s.options.update(s.keywords(draft_block_size=block_size))
+    return s
+
+
 def mlx_native(runtime, args):
     """Complete an iPhone launch, keeping an explicit step from the list or --app-arg."""
     s = Settings(args=list(args))
@@ -902,6 +915,6 @@ ROUTES = {"quality": quality, "endurance": endurance, "asr": asr, "vision": visi
           "android": android, "android-env": android_env, "ddp-et": ddp_et, "adapter": adapter, "phases": phases,
           "windows": lambda *a: flags(_windows(*a)),
           "windows-server": lambda *a: flags(_server_args(*a)),
-          "mlx": mlx, "mlx-native": mlx_native, "mlx-template": mlx_template, "ort": ort, "ort-host": ort_host,
+          "mlx": mlx, "mlx-vlm": mlx_vlm, "mlx-native": mlx_native, "mlx-template": mlx_template, "ort": ort, "ort-host": ort_host,
           "executorch": executorch, "uzu": uzu,
           "server": server, "request": request, "package": package, "conversation": conversation}

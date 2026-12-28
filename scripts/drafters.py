@@ -25,6 +25,17 @@ import model_files
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE = os.path.join(ROOT, "models", "drafters.json")
+WEEK_TABLE = "BENCH_WEEK_MAC_DRAFTER_TABLE"
+# The text MTP families used here, by mlx-vlm 0.8.6's speculative/drafters and models.
+VLM_MTP_TARGETS = {
+    "qwen3_5_mtp": {"qwen3_5", "qwen3_5_text", "qwen3_5_moe", "qwen3_5_moe_text", "qwen3_next"},
+    "gemma4_assistant": {"gemma4", "gemma4_text"},
+}
+
+
+def load_table(path=None):
+    with open(path or os.environ.get(WEEK_TABLE) or TABLE, encoding="utf-8") as fh:
+        return json.load(fh)
 
 
 def where(source):
@@ -47,23 +58,30 @@ def where(source):
     return "inside" if values.get(f"{arch}.nextn_predict_layers") else None
 
 
-def mlx_entry(target, helper, revision):
+def mlx_entry(target, helper, revision, runtime="mlx-swift"):
     if not all(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*", repo) for repo in (target, helper)):
         raise ValueError("MLX target and helper must each be OWNER/NAME")
     commit, weights, files = model_files.weight_files(helper, "", revision)
     config = model_bits.repo_json(target)
     draft = model_bits.repo_json(helper, revision=commit)
     kind, helper_kind = config.get("model_type", ""), draft.get("model_type", "")
-    if any(t.startswith(("gemma4", "gemma_4")) for t in (kind, helper_kind)):
+    if runtime == "mlx-swift" and any(t.startswith(("gemma4", "gemma_4")) for t in (kind, helper_kind)):
         raise ValueError("Gemma 4 helpers require MLXVLM and its Gemma 4 target. The Mac program links MLXLLM.")
     qwen = helper_kind in ("qwen3_5_mtp", "qwen3_8_mtp") and kind in (
         "qwen3_5", "qwen3_5_text", "qwen3_5_moe", "qwen3_8", "qwen3_8_text", "qwen3_8_moe")
-    dspark = (kind in ("lfm2", "lfm2_moe") and helper_kind == "qwen3"
+    dspark = (runtime == "mlx-swift" and kind in ("lfm2", "lfm2_moe") and helper_kind == "qwen3"
               and "Lfm2DSparkDraftModel" in draft.get("architectures", []))
-    if not (qwen or dspark):
+    fits = kind in VLM_MTP_TARGETS.get(helper_kind, ()) if runtime == "mlx-vlm" else qwen or dspark
+    if not fits:
         raise ValueError(f"MLX helper model_type {helper_kind!r} is incompatible with {kind!r}")
-    config, draft = config.get("text_config", config), draft.get("text_config", draft)
-    hidden = draft.get("target_hidden_size", draft.get("hidden_size")) if dspark else draft.get("hidden_size")
+    config = config.get("text_config", config)
+    backbone = draft.get("backbone_hidden_size")
+    draft = draft.get("text_config", draft)
+    hidden = draft.get("hidden_size")
+    if dspark:
+        hidden = draft.get("target_hidden_size", hidden)
+    if helper_kind == "gemma4_assistant":
+        hidden = backbone
     for key, value in (("hidden_size", hidden), ("vocab_size", draft.get("vocab_size"))):
         if type(value) is not int or value <= 0 or value != config.get(key):
             raise ValueError(f"MLX helper {key} {value!r} does not match the target's {config.get(key)!r}")
@@ -74,14 +92,19 @@ def mlx_entry(target, helper, revision):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=["add"])
-    ap.add_argument("runtime", choices=["litert-lm", "llama.cpp", "mlx-swift"])
+    ap.add_argument("runtime", choices=["litert-lm", "llama.cpp", "mlx-swift", "mlx-vlm"])
     ap.add_argument("repo")
     ap.add_argument("file")
     ap.add_argument("--revision", default="main")
+    ap.add_argument("--block-size", type=int, help="mlx-vlm: the --draft-block-size that the helper's own page asks for; without it the helper's config decides")
     args = ap.parse_args(argv)
-    if args.runtime == "mlx-swift":
+    if args.runtime in ("mlx-swift", "mlx-vlm"):
         try:
-            entry = mlx_entry(args.repo, args.file, args.revision)
+            entry = mlx_entry(args.repo, args.file, args.revision, args.runtime)
+            if args.block_size:
+                if args.runtime != "mlx-vlm" or args.block_size < 2:
+                    raise ValueError("--block-size is for mlx-vlm, two tokens or more")
+                entry["blockSize"] = args.block_size
         except ValueError as exc:
             sys.exit(str(exc))
     else:

@@ -917,7 +917,7 @@ capture_once(){
   case "$rt" in
     onnxruntime-genai) run_ort_cell || rc=$? ;;
     litert-lm-npu) run_npu_cell || rc=$? ;;
-    mlx-lm) run_mlxlm_cell || rc=$? ;;
+    mlx-lm|mlx-vlm) run_mlxlm_cell || rc=$? ;;
     *) run_ys_cell || rc=$? ;;
   esac
   leg_close "$leg"
@@ -1069,7 +1069,7 @@ run_cell(){
   local rt mid task rest coreai_copy="" mlx_setting=""
   read -r rt mid task rest <<<"$line"
   case "$rt" in
-    mlx-swift|mlx-lm) mlx_setting="$(mlx_mac_setting)" || return 1 ;;
+    mlx-swift|mlx-lm|mlx-vlm) mlx_setting="$(mlx_mac_setting)" || return 1 ;;
   esac
   # A program built before its records named this variable runs without it, or its rows would pass for the usual ones.
   if [ "$rt" = mlx-swift ] && [ -z "${MLX_SDPA_D512_MIN_KL:-}" ] && [ -f "$YS" ] && ! LC_ALL=C grep -q -a mlx-sdpa-d512-min-kl "$YS"; then
@@ -1097,7 +1097,7 @@ run_cell(){
   case "$task" in short-chat-*-gen256) needed=short-chat-japanese-gen256 ;; esac
   # The Japanese question marks a build that has all four questions and adaptive mode.
   [ "$drafter" != adaptive ] || needed=short-chat-japanese-gen256
-  if { [ -f "$YS" ] || [ "$DRY_RUN" != 1 ]; }; then
+  if [ "$rt" != mlx-vlm ] && { [ -f "$YS" ] || [ "$DRY_RUN" != 1 ]; }; then
     if [ -n "$needed" ] && ! LC_ALL=C grep -qFa -- "$needed" "$YS"; then
       reason="program-too-old (update yardstick to a build supporting ${task}${drafter:+ with drafter=$drafter})"
     elif [ "$rt" = mlx-swift ] && [ -n "$drafter" ] && ! LC_ALL=C grep -qa -- --mlx-drafter-model "$YS"; then
@@ -1252,36 +1252,41 @@ run_cell(){
   fi
   local -a mlx_args=()
   local mlx_py=""
-  if [ "$rt" = "mlx-lm" ]; then
+  if [[ "$rt" = mlx-lm || "$rt" = mlx-vlm ]]; then
     local mlx_file mlx_rev mlx_check mlx_rc
     mlx_file="$(cell_opt file "" ${opts[@]+"${opts[@]}"})"
     mlx_rev="$(cell_opt revision "" ${opts[@]+"${opts[@]}"})"
     # The folder and its HF revision are capture identity beside the version (the beside suffix above).
-    slug="${slug}_$(printf '%s' "$mlx_file|$mlx_rev" | shasum -a 256 | cut -c1-12)"
+    local mlx_identity="$mlx_file|$mlx_rev"
     mlx_args=(--model-id "$mid" --task "$task" --runs "$runs")
+    if [ "$rt" = mlx-vlm ]; then
+      mlx_identity+="|$drafter_file"
+      mlx_args+=(--package "$rt" --drafter "$drafter" --drafter-file "$drafter_file")
+    fi
+    slug="${slug}_$(printf '%s' "$mlx_identity" | shasum -a 256 | cut -c1-12)"
     [ -n "$mlx_file" ] && mlx_args+=(--file "$mlx_file")
     [ -n "$mlx_rev" ] && mlx_args+=(--revision "$mlx_rev")
     [ -n "$beside" ] && mlx_args+=(--beside "$beside")
     # before the cooldown: the registered interpreter, its versions and engine libraries, and a staged
     # folder (the instrument's --dry-run), or the cell takes no session time
-    mlx_py="$(python3 "$REPO/scripts/mlxlm_mac.py" --print-python ${beside:+--beside "$beside"} 2>&1)"
+    mlx_py="$(python3 "$REPO/scripts/mlxlm_mac.py" --package "$rt" --print-python ${beside:+--beside "$beside"} 2>&1)"
     mlx_rc=$?
     if [ "$mlx_rc" = 0 ] && [ -x "$mlx_py" ]; then
       mlx_check="$(env ${mlx_setting:+"$mlx_setting"} "$mlx_py" "$REPO/scripts/mlxlm_mac.py" "${mlx_args[@]}" --output "$OUT/${slug}.jsonl" --dry-run 2>&1)"
       mlx_rc=$?
     else
-      mlx_check="mlx-lm venv missing (${mlx_py})"
+      mlx_check="$rt venv missing (${mlx_py})"
       mlx_rc=75
     fi
     if [ "$DRY_RUN" = 1 ]; then
       printf 'DRY-RUN %s%s%s -> %s.jsonl\n' "$rt" "${beside:+ beside=$beside}" "${mlx_setting:+ $mlx_setting}" "$slug"
       [ "$mlx_rc" = 0 ] && echo "$mlx_check" \
-        || echo "DRY-RUN SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=mlx-lm-not-staged ($mlx_check)"
+        || echo "DRY-RUN SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=$rt-not-staged ($mlx_check)"
       return
     fi
     case "$mlx_rc" in
       0) ;;
-      75) echo "SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=mlx-lm-not-staged ($mlx_check)" \
+      75) echo "SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=$rt-not-staged ($mlx_check)" \
             | tee -a "$OUT/SKIPPED.txt"; return ;;
       *) echo "FAIL $rt $mid $task${beside:+ beside=$beside} preflight (exit $mlx_rc): $mlx_check" \
             | tee -a "$OUT/FAILURES.txt"; return ;;
@@ -1428,8 +1433,8 @@ CHECK_PROMPT
     return ;;
   esac
 
-  if [ "$rt" = "onnxruntime-genai" ] || [ "$rt" = "litert-lm-npu" ] || [ "$rt" = "mlx-lm" ]; then
-    if [ "$rt" = "mlx-lm" ]; then
+  if [[ "$rt" = onnxruntime-genai || "$rt" = litert-lm-npu || "$rt" = mlx-lm || "$rt" = mlx-vlm ]]; then
+    if [[ "$rt" = mlx-lm || "$rt" = mlx-vlm ]]; then
       log "CELL $rt${beside:+ beside=$beside} / $mid / $task runs=$runs round=$round ($(date +%H:%M:%S)) (one engine process: one load, one warm-up, $runs warm runs)"
     else
       log "CELL $rt / $mid / $task backend=$backend ctx=$ctx runs=$runs round=$round ($(date +%H:%M:%S)) (one engine process: run 1 cold, runs 2..$runs warm)"
@@ -1437,7 +1442,7 @@ CHECK_PROMPT
     run_capture
     case "$rt:$?" in
       *:0) ;;
-      litert-lm-npu:75|mlx-lm:75) echo "SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=inputs-not-staged" | tee -a "$OUT/SKIPPED.txt"; return ;;
+      litert-lm-npu:75|mlx-lm:75|mlx-vlm:75) echo "SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=inputs-not-staged" | tee -a "$OUT/SKIPPED.txt"; return ;;
       *) echo "FAIL $rt $mid $task backend=$backend ctx=$ctx round=$round" >> "$OUT/FAILURES.txt" ;;
     esac
     post_capture_gate
@@ -1561,7 +1566,7 @@ cmd_run(){
     done
     return
   fi
-  if mac_cells "$cells_file" 2>/dev/null | awk '{print $1}' | grep -vxE 'uzu|onnxruntime-genai|litert-lm-npu|mlx-lm' >/dev/null; then
+  if mac_cells "$cells_file" 2>/dev/null | awk '{print $1}' | grep -vxE 'uzu|onnxruntime-genai|litert-lm-npu|mlx-lm|mlx-vlm' >/dev/null; then
     check_binary
   else
     echo "yardstick: not needed (every mac cell uses a Python driver)"

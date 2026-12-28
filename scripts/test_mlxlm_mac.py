@@ -110,6 +110,90 @@ def stream_generate(model, tokenizer, prompt, max_tokens, prefill_step_size):
 '''
 
 
+VLM_HELPER = "mlx-community/test-helper"
+VLM_REV = "b" * 40
+VLM_TASK = "short-chat-code-gen256"
+VLM_STUB = r'''
+import json
+import os
+from pathlib import Path
+from types import SimpleNamespace
+
+
+def note(*entry):
+    with open(os.environ["VLM_CALLS"], "a") as out:
+        out.write(json.dumps(entry) + "\n")
+
+
+class Tokenizer:
+    eos_token_ids = [2]
+
+    def apply_chat_template(self, messages, *, tokenize, add_generation_prompt, enable_thinking):
+        assert len(messages) == 1 and messages[0]["role"] == "user"
+        assert not tokenize and add_generation_prompt and not enable_thinking
+        note("template", messages[0]["content"])
+        return "user: " + messages[0]["content"] + "\nassistant:"
+
+
+def load(path):
+    note("load", path)
+    tokenizer = Tokenizer()
+    processor = tokenizer if os.environ.get("VLM_TOKENIZER_ONLY") else SimpleNamespace(tokenizer=tokenizer)
+    return SimpleNamespace(path=path), processor
+
+
+def stream_generate(model, processor, prompt, *, max_tokens, temperature, **kwargs):
+    assert Path(model.path, "config.json").is_file()
+    assert getattr(processor, "tokenizer", processor).eos_token_ids == [2]
+    assert isinstance(prompt, str) and prompt.startswith("user: ") and prompt.endswith("assistant:")
+    assert max_tokens == 256 and temperature == 0.0
+    note("generate", sorted(kwargs))
+    if kwargs:
+        assert set(kwargs) == {"draft_model", "draft_kind", "draft_block_size"} and kwargs["draft_kind"] == "mtp" and kwargs["draft_block_size"] == 4
+        helper = kwargs["draft_model"]
+        assert helper.checked
+        if not os.environ.get("VLM_NO_ROUND"):
+            helper.rounds, helper.took, helper.guessed = helper.rounds + 2, helper.took + 3.0, helper.guessed + 6
+    for part, count, reason in (("A Library class ", 4, None),
+                                ("can lend every book to one member and record its due date.", 23, None),
+                                ("", 24, "stop")):
+        yield SimpleNamespace(text=part, prompt_tokens=42, generation_tokens=count, prompt_tps=100,
+                              generation_tps=70 if kwargs else 50, peak_memory=1.5, finish_reason=reason)
+'''
+
+VLM_COMMON_STUB = '''
+def speculative_stats_snapshot(helper):
+    return helper.rounds, helper.took, helper.guessed
+
+
+def speculative_stats_since(helper, before):
+    if helper.rounds == before[0]:
+        return None, None, None
+    return helper.rounds - before[0], int(round(helper.took - before[1])), helper.guessed - before[2]
+'''
+
+VLM_DRAFTER_STUB = '''
+import os
+from pathlib import Path
+from types import SimpleNamespace
+from mlx_vlm import note
+
+
+def load_drafter(path):
+    assert Path(path, "model.safetensors").is_file()
+    note("load helper", path)
+    return SimpleNamespace(checked=False, rounds=5, took=7.0, guessed=15), "mtp"      # as after an earlier reply
+
+
+def validate_drafter_compatibility(model, drafter, kind):
+    assert model.path and kind == "mtp"
+    note("validate helper")
+    if os.environ.get("VLM_BAD_HELPER"):
+        raise ValueError("helper width differs")
+    drafter.checked = True
+'''
+
+
 def fake_venv(root, name, mlx, metal, lm, speed):
     """A venv stand-in: bin/python runs this interpreter with a site folder holding stand-in mlx and
     mlx_lm packages, their dist-info versions and engine library files -> (venv, {library: sha256})."""
@@ -236,6 +320,24 @@ class Runner(unittest.TestCase):
         cls.pinned, cls.beside = entry(cls.venv_a, "0.32.5", libs_a), entry(cls.venv_b, "0.33.0", libs_b)
         cls.repo = stage_repo(root, cls.pinned, cls.beside)
         cls.folder = hf_snapshot(root)
+        package = cls.venv_b / "site" / "mlx_vlm"
+        (package / "speculative" / "drafters").mkdir(parents=True)
+        (package / "__init__.py").write_text(VLM_STUB)
+        (package / "speculative" / "common.py").write_text(VLM_COMMON_STUB)
+        (package / "speculative" / "drafters" / "__init__.py").write_text(VLM_DRAFTER_STUB)
+        cls.vlm_metadata = package.parent / "mlx_vlm-0.8.6.dist-info" / "METADATA"
+        cls.vlm_metadata.parent.mkdir()
+        cls.vlm_metadata.write_text("Metadata-Version: 2.1\nName: mlx-vlm\nVersion: 0.8.6\n")
+        lock_path = cls.repo / "environment.lock.json"
+        lock = json.loads(lock_path.read_text())
+        lock["arms"]["mlx-vlm"]["mac"] = {**cls.beside, "engine_version": "0.8.6",
+                                          "packages": {**cls.beside["packages"], "mlx-vlm": "0.8.6"}}
+        lock_path.write_text(json.dumps(lock))
+        registry = cls.repo / "models" / "drafters.json"
+        registry.parent.mkdir()
+        registry.write_text(json.dumps({"mlx-vlm": {MODEL: {VLM_HELPER: {"where": "beside", "revision": VLM_REV, "blockSize": 4}}}}))
+        cls.helper = root / "hub" / ("models--" + VLM_HELPER.replace("/", "--")) / "snapshots" / VLM_REV
+        shutil.copytree(cls.folder, cls.helper, ignore=shutil.ignore_patterns("tokenizer.json"))
         # The runner refuses to start beside a heavy export: a stand-in ps keeps this host's own jobs out of the test.
         ps = root / "bin" / "ps"
         ps.parent.mkdir()
@@ -243,7 +345,7 @@ class Runner(unittest.TestCase):
         ps.chmod(0o755)
         cls.env = dict(os.environ, HF_HUB_CACHE=str(root / "hub"), BASE_COOLDOWN="0", GATE_RETRY="0",
                        GUARD_WAIT="0", PATH=f"{ps.parent}:{os.environ['PATH']}")
-        for key in [k for k in cls.env if k.startswith("MLXLM_PYTHON") or k == "BENCH_EXTRA_PINS"]:
+        for key in [k for k in cls.env if k.startswith(("MLXLM_PYTHON", "MLXVLM_PYTHON")) or k in ("BENCH_EXTRA_PINS", "BENCH_WEEK_MAC_DRAFTER_TABLE")]:
             del cls.env[key]
 
     @classmethod
@@ -257,6 +359,103 @@ class Runner(unittest.TestCase):
     def calls(self, venv):
         path = venv / "site" / "mlx_lm" / "calls.txt"
         return len(path.read_text().splitlines()) if path.exists() else 0
+
+    def vlm(self, name, **env):
+        out = Path(self.tmp.name) / f"{name}.jsonl"
+        calls = out.with_suffix(".calls")
+        run = self.instrument(self.venv_b / "bin/python", "--package", "mlx-vlm", "--model-id", MODEL,
+                              "--revision", REV, "--task", VLM_TASK, "--runs", "1", "--output", str(out),
+                              "--drafter", "on", "--drafter-file", VLM_HELPER, VLM_CALLS=str(calls), **env)
+        return run, out, calls
+
+    def test_vlm_pair_runs_through_the_mac_matrix_and_keeps_model_stops(self):
+        import dashboard_job
+        from render_dashboard import load_cells
+
+        root = Path(self.tmp.name)
+        cells, calls = root / "vlm.cells", root / "vlm.calls"
+        cells.write_text("".join(f"mac mlx-vlm {MODEL} {VLM_TASK} revision={REV} runs=2 drafter={mode} drafter-file={VLM_HELPER}\n"
+                                 for mode in ("off", "on")))
+        cmd = ["bash", str(self.repo / "scripts/bench_matrix_mac.sh"), "run", str(cells)]
+        env = dict(self.env, CAMPAIGN="vlm", VLM_CALLS=str(calls), HOME=str(root))
+        # The helper has no tokenizer. Both halves check its folder before the cooldown.
+        self.helper.rename(self.helper.with_name("unstaged"))
+        try:
+            dry = subprocess.run([*cmd, "--dry-run"], capture_output=True, text=True, env=env)
+            self.assertEqual(dry.returncode, 0, dry.stdout + dry.stderr)
+            self.assertEqual(dry.stdout.count("reason=mlx-vlm-not-staged"), 2, dry.stdout)
+            self.assertFalse(calls.exists())
+        finally:
+            self.helper.with_name("unstaged").rename(self.helper)
+        run = subprocess.run(cmd, capture_output=True, text=True, env=env)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertIn("yardstick: not needed", run.stdout)
+        self.assertTrue(calls.exists(), run.stdout + run.stderr)
+        opened = [json.loads(line) for line in calls.read_text().splitlines()]
+        self.assertEqual([x for x in opened if x[0] == "load"], [["load", str(self.folder)]] * 2)
+        self.assertEqual([x for x in opened if "helper" in x[0]], [["load helper", str(self.helper)], ["validate helper"]])
+        self.assertEqual([x[1] for x in opened if x[0] == "generate"], [[]] * 3 + [["draft_block_size", "draft_kind", "draft_model"]] * 3)
+        question = (REPO / "prompts/text" / (VLM_TASK + ".txt")).read_text(encoding="utf-8")
+        self.assertEqual([x[1] for x in opened if x[0] == "template"], [question] * 6)
+        cam = self.repo / "results/raw/vlm"
+        self.addCleanup(shutil.rmtree, cam)
+        self.assertEqual(sorted(p.name for p in cam.glob("*.jsonl")), sorted(map(dashboard_job.mac_capture_name, load_cells(str(cells)))))
+        for mode, counts in (("off", (0, 0, 0, 0)), ("on", (6, 3, 50.0, 2.5))):
+            path, = cam.glob(f"*_drafter-{mode}_*.jsonl")
+            self.assertNotIn(str(root), path.read_text())
+            recs = [json.loads(line) for line in path.read_text().splitlines()]
+            self.assertEqual([r["conditions"]["runIndex"] for r in recs], [0, 1, 2])
+            self.assertEqual([r["metrics"]["coldRun"] for r in recs], [True, False, False])
+            for rec in recs:
+                self.assertEqual((rec["runtime"], rec["engineVersion"], rec["status"]), (f"mlx-vlm-drafter-{mode}", "0.8.6", "ok"))
+                self.assertEqual(rec["decodedText"], "A Library class can lend every book to one member and record its due date.")
+                self.assertEqual(rec["model"]["file"], CACHED)
+                cond, met = rec["conditions"], rec["metrics"]
+                self.assertIs(cond["speculativeDecoding"], mode == "on")
+                self.assertIs(cond["stopTokensIgnored"], False)
+                self.assertEqual(cond["engines"]["mlx"], "0.33.0")
+                self.assertEqual(cond["drafter"], dict(zip(("guessedTokens", "acceptedTokens", "acceptedPct", "tokensPerRound"), counts),
+                                                     repo=VLM_HELPER, revision=VLM_REV, blockSize=4))
+                self.assertEqual((met["stopReason"], met["generatedTokenCount"], met["promptTokenCount"]), ("stop", 24, 42))
+                self.assertEqual((met["memoryPeakAllocatedMB"], met["decodeTokensPerSecond"], met["promptTokensPerSecond"]),
+                                 (1500, 70 if mode == "on" else 50, 100))
+
+    def test_vlm_marks_a_reply_without_one_guess(self):
+        import run_flags
+
+        run, out, _ = self.vlm("rounds", VLM_NO_ROUND="1", VLM_TOKENIZER_ONLY="1")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        for rec in map(json.loads, out.read_text().splitlines()):
+            stats = rec["conditions"]["drafter"]
+            self.assertEqual([stats[k] for k in ("guessedTokens", "acceptedTokens", "acceptedPct", "tokensPerRound")], [0] * 4)
+            self.assertIn("drafter-did-not-run", run_flags.flags_of(rec))
+
+    def test_vlm_question_without_budget(self):
+        task = "long-context-unlisted"
+        (self.repo / "prompts/text" / (task + ".txt")).write_text("A question")
+        run = self.instrument(self.venv_b / "bin/python", "--package", "mlx-vlm", "--model-id", MODEL,
+                              "--revision", REV, "--task", task, "--dry-run", "--output", str(self.repo / "no.jsonl"),
+                              "--drafter", "off", "--drafter-file", VLM_HELPER)
+        self.assertEqual(run.returncode, 2, run.stderr)
+        self.assertIn("budget", run.stderr)
+
+    def test_vlm_refuses_an_incompatible_helper_before_generation(self):
+        run, out, calls = self.vlm("bad-helper", VLM_BAD_HELPER="1")
+        self.assertEqual(run.returncode, 75, run.stdout + run.stderr)
+        self.assertIn("helper width differs", run.stderr)
+        self.assertEqual([json.loads(line)[0] for line in calls.read_text().splitlines()], ["load", "load helper", "validate helper"])
+        self.assertFalse(out.exists())
+
+    def test_vlm_refuses_another_package_version_before_loading(self):
+        good = self.vlm_metadata.read_text()
+        self.vlm_metadata.write_text(good.replace("0.8.6", "0.8.5"))
+        try:
+            run, out, calls = self.vlm("wrong-version")
+        finally:
+            self.vlm_metadata.write_text(good)
+        self.assertEqual(run.returncode, 75, run.stdout + run.stderr)
+        self.assertIn("mlx-vlm 0.8.5 (registered 0.8.6)", run.stderr)
+        self.assertFalse(out.exists() or calls.exists())
 
     def test_registry_and_import_refusals(self):
         """An entry that does not hash every library, or whose versions are not its engine_version, or code

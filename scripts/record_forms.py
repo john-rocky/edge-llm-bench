@@ -51,6 +51,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+from bench_common import plain_arm  # noqa: E402
 from run_flags import INCOMPLETE  # noqa: E402
 LIST_REL, SUMMARY_REL = os.path.join("methodology", "record-forms.tsv"), os.path.join("results", "summary", "device-runs.csv")
 KINDS_REL = os.path.join("methodology", "record-kinds.tsv")
@@ -260,6 +261,9 @@ def read_kinds(top=ROOT):
 
 @functools.lru_cache(maxsize=2048)
 def kind_rule(rules, column, kind):
+    """The word and the day of the first line that fits. A run with or without a helper model follows the line of its plain runtime."""
+    platform, runtime, task = kind
+    kind = platform, plain_arm(runtime), task
     return next(((word, since) for name, p, r, t, word, since, _ in rules or ()
                  if name == column and all(fnmatch.fnmatchcase(value, pattern) for value, pattern in zip(kind, (p, r, t)))), ("", ""))
 

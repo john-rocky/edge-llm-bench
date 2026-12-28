@@ -1442,7 +1442,7 @@ def reply_counts_first_token(d):
     """Does the record's reply speed divide all N tokens by a time that begins at the first of them, which is N - 1 steps? So in the
     Mac and iPhone program for the text tasks of llama.cpp, MLX and Core AI (BenchmarkRunner: tokens / generateTime) and for
     MLX's forced runs, in MLX's Python package (mlx-lm 0.32.2 mlx_lm/generate.py:738-768: n + 1 tokens since the first one, its stop
-    token too), and in ExecuTorch's runner for Gemma 4 (v1.5.1 gemma4_runner.cpp:330-394). For LiteRT-LM's text tasks
+    token too), in mlx-vlm (0.8.6 mlx_vlm/generate/dispatch.py:1141-1214, the same way), and in ExecuTorch's runner for Gemma 4 (v1.5.1 gemma4_runner.cpp:330-394). For LiteRT-LM's text tasks
     there only where the program timed the reply itself, because the engine had no output cap: every text is a token then, and
     the rate is that of the texts' own times (n texts in n - 1 gaps). llama-cli b8999 does it too (server-context.cpp:441-442;
     b11469 and later count the steps), but its records hold no count of tokens, so they stay as they are.
@@ -1457,7 +1457,7 @@ def reply_counts_first_token(d):
             return bool(wall) and tokens == m.get("streamedChunkCount") and abs(rate * (tokens - 1) / tokens / wall - 1) < 1e-3
         if m.get("stopReason") == "stop" and runtime.startswith(("mlx-swift", "llama.cpp")):
             return False
-        return runtime.startswith(("mlx-swift", "mlx-lm")) or bool(wall) and runtime.startswith(("llama.cpp", "core-ai"))
+        return runtime.startswith(("mlx-swift", "mlx-lm", "mlx-vlm")) or bool(wall) and runtime.startswith(("llama.cpp", "core-ai"))
     return (d.get("conditions") or {}).get("executorchRunner") == "gemma4_e2e_runner"
 
 

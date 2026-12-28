@@ -16,7 +16,7 @@ PIVOT = "LiteRT-LM"   # where a runtime ran several files of a model, the rows a
 
 # arm id of the records -> the runtime's name. MLX has two packages, and both are never called by one name.
 RUNTIMES = (("litert-lm", PIVOT), ("llama.cpp", "llama.cpp"), ("mlx-swift", "MLX (Swift package)"),
-            ("mlx-lm", "MLX (Python package)"), ("executorch", "ExecuTorch"), ("onnxruntime-genai", "ONNX Runtime"),
+            ("mlx-lm", "MLX (Python package)"), ("mlx-vlm", judge.MLX_VLM_NAME), ("executorch", "ExecuTorch"), ("onnxruntime-genai", "ONNX Runtime"),
             ("core-ai", "Core AI"), ("uzu", "uzu"))
 PROCESSORS = {"cpu": "CPU", "xnnpack": "CPU", "ynnpack": "CPU", "gpu": "GPU", "igpu": "GPU", "vulkan": "GPU",
               "webgpu": "GPU", "cuda": "GPU", "mlx": "GPU", "npu": "NPU", "ane": "NPU", "qnn": "NPU", "coreml": "Core ML"}

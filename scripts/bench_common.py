@@ -117,6 +117,12 @@ HELPER_QUESTIONS = {
     "long-context-1024-gen256": "Twenty-five examples of what on-device AI can do",
     **TEXT_KINDS,
 }
+
+
+def drafter_text_task(task):
+    return task == "short-chat" or task.startswith("long-context-") or task in TEXT_KINDS
+
+
 DRAFTER_MODES = ("on", "off", "adaptive")
 ADAPTIVE_WORDS = "with a helper model, switched by the program"
 NO_HELPER = "no helper for this model"

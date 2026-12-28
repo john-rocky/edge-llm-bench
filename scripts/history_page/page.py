@@ -1886,7 +1886,7 @@ def drafter_table(data, rows):
                 artifact = (file or model) + (f" + {helper}" if helper else "")
                 question = HELPER_QUESTIONS.get(row["task"], row["task"])
                 out.append(f'<tr><td>{esc(device_words(data, row["device"]))}</td><th><a href="#{row["id"]}">{esc(row_label(row))}</a></th>'
-                           f'<td>{esc(question)}</td><td>{esc(arm)}</td><td>{esc(artifact)}</td><td>{without}</td><td>{with_speed}</td>'
+                           f'<td>{esc(question)}</td><td>{esc(judge.MLX_VLM_NAME if arm == "mlx-vlm" else arm)}</td><td>{esc(artifact)}</td><td>{without}</td><td>{with_speed}</td>'
                            + "".join(f"<td>{esc(word)}</td>" for word in numbers) + "</tr>")
     return "".join(out) + f"</tbody></table></div><p>{esc(judge.HELPER_TEXT_NOTE)}</p>" + "".join(run_details(data, row) for row in rows)
 

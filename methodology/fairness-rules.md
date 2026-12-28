@@ -1477,7 +1477,8 @@ Not yet, our tables ask for less than this:
   reads the one that is faster there. No order stands between the two forms. A row of the form that is not read keeps its
   number, says which one is read, and is in no order. A second form comes in and goes out only by such a pair, never by the
   numbers of one week. The pair is run once for all the models that we follow when either form has a new official release. This
-  is the same for every runtime.
+  is the same for every runtime. `mlx-vlm` is no form of MLX in this sense: others have
+  built it on MLX. It is measured only with and without a helper model, and stands there under its own name.
 - An environment variable is set only in three cases. The maker's own start script sets it. Or the maker's own documentation
   names it, and it passes the test above like a public flag. Or it stands in the released source of the maker's own library and
   passes the test above for a model. The row names it in every case. In the last case it holds for every task of that model, and

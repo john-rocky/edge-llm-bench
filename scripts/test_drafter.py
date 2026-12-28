@@ -293,6 +293,24 @@ class ListCheck(Fixture):
         for row in (LITERT_ROW, LLAMA_ROW, MAC_ROW, MLX_ROW):
             self.assertEqual(self.errors(row + "off", row + "on"), [])
 
+    def test_mlx_vlm_list_words_and_pins(self):
+        target = "mlx-community/Qwen3.5-4B-MLX-4bit"
+        task = next(iter(TEXT_KINDS))
+        row = f"mac mlx-vlm {target} {task} revision={'a' * 40} runs=3 drafter-file={MLX_HELPER}"
+        path = write(self.dir, row + " drafter=off", row + " drafter=on")
+        self.assertEqual(validate_cells.validate_file(path)[0], [])
+        prefetched = prefetch_models.resolve_rows(Path(path), "mac", {})
+        entry = drafters.load_table()["mlx-vlm"][target][MLX_HELPER]
+        self.assertEqual([(r.target.repo, r.target.revision) for r in prefetched],
+                         [(target, "a" * 40), (MLX_HELPER, entry["revision"])] * 2)
+        for text, why in ((row, "needs drafter=on|off"), (row.replace("mac ", "ios ") + " drafter=on", "Mac-only"),
+                          (row + " drafter=adaptive", "for LiteRT-LM only"), (row + " drafter=on", "stands alone"),
+                          (row.replace(MLX_HELPER, "other/helper") + " drafter=on", "not a helper model"),
+                          (row.replace("a" * 40, "main") + " drafter=on", "40-hex"),
+                          (row.replace(task, "native-benchmark-1024x256") + " drafter=on", "needs a real text")):
+            with self.subTest(row=text):
+                self.assertIn(why, "\n".join(self.errors(text)))
+
     def test_each_kind_is_for_a_pair_with_room_for_a_plain_row(self):
         for task in TEXT_KINDS:
             row = MAC_ROW.replace("short-chat", task)
@@ -368,6 +386,34 @@ class ListCheck(Fixture):
                 config.side_effect = [target, {**helper, name: value}]
                 with self.assertRaisesRegex(SystemExit, why):
                     drafters.main(args)
+
+    def test_mlx_vlm_registers_a_gemma_helper_by_its_backbone_width(self):
+        target, helper, commit = "made-up/gemma-4", "made-up/gemma-4-assistant", "d" * 40
+        model_config = Path(write(self.dir, json.dumps({"model_type": "gemma4",
+                                                        "text_config": {"hidden_size": 1536, "vocab_size": 256000}}),
+                                  name="target-config.json"))
+        assistant = {"model_type": "gemma4_assistant", "backbone_hidden_size": 1536,
+                     "text_config": {"hidden_size": 256, "vocab_size": 256000}}
+        draft_config = Path(write(self.dir, json.dumps(assistant), name="helper-config.json"))
+        table = write(self.dir, "{}", name="drafters.json")
+        weights = {"model.safetensors": {"size": 15}}
+        entry = {"where": "beside", "revision": commit, "bytes": 15, "shards": 1, "sha256": "e" * 64}
+
+        def config(repo, revision="main"):
+            self.assertEqual(revision, commit if repo == helper else "main")
+            return json.loads((draft_config if repo == helper else model_config).read_text())
+
+        with unittest.mock.patch.object(drafters.model_files, "weight_files", return_value=(commit, weights, {})), \
+                unittest.mock.patch.object(drafters.model_files, "identity", return_value={"sha256": entry["sha256"]}), \
+                unittest.mock.patch.object(drafters.model_bits, "repo_json", side_effect=config), \
+                unittest.mock.patch.object(drafters, "TABLE", table), contextlib.redirect_stdout(io.StringIO()):
+            drafters.main(["add", "mlx-vlm", target, helper])
+            self.assertEqual(json.loads(Path(table).read_text()), {"mlx-vlm": {target: {helper: entry}}})
+            for changed, why in (({"backbone_hidden_size": 2048}, "hidden_size 2048 does not match"),
+                                 ({"model_type": "qwen3"}, "incompatible")):
+                draft_config.write_text(json.dumps({**assistant, **changed}))
+                with self.assertRaisesRegex(SystemExit, why):
+                    drafters.main(["add", "mlx-vlm", target, helper])
 
     def test_a_file_that_the_mac_program_has_no_name_for(self):
         """Its row names it OWNER/NAME/<file without .litertlm>, or with its folder and the whole name (model_list.catalog_id)."""
@@ -573,6 +619,38 @@ class Apart(Fixture):
             self.assertIn(f"<td>124 / 124</td><td>{same}</td><td>50\u00a0%</td><td>2.5</td>", line)
         self.assertIn(judge.HELPER_TEXT_NOTE, markdown)
         self.assertIn(judge.HELPER_TEXT_NOTE, shown)
+
+    def test_mlx_vlm_speeds_have_their_own_name_on_both_pages(self):
+        results = test_history_page.Results(os.path.join(self.dir, "mlx-vlm"))
+        mac = {"modelIdentifier": "Mac16,9", "systemName": "macOS", "systemVersion": "27.0", "ddp": None}
+        arm, label = "mlx-vlm", "mlx-vlm (runs on MLX)"
+        helper = {"guessedTokens": 4, "acceptedTokens": 3, "tokensPerRound": 2.5, "repo": MLX_HELPER}
+        runs = [(arm + "-drafter-off", "0.8.6", 51, 1000, {"speculativeDecoding": False}),
+                (arm + "-drafter-on", "0.8.6", 80, 1000, {"speculativeDecoding": True, "drafter": helper}),
+                ("mlx-swift", "0.33.0", 40, 1000, {})]
+        task = next(iter(TEXT_KINDS))
+        with unittest.mock.patch.dict(test_history_page.FILES, {arm: (MLX_TARGET, "", "4bit")}):
+            results.session("2026-12-21", [(a, v, tps, p, {"task": t, **c})
+                                           for t in (TEXT, task) for a, v, tps, p, c in runs],
+                            phone=mac, device="this-mac")
+        folder = records.read(results.path)
+        with unittest.mock.patch.object(judge, "load", lambda name: folder.rows if name == "device-runs.csv" else []), \
+                unittest.mock.patch.object(judge, "_raw_file", self.raw):
+            main, pairs = judge.generate().split("## With and without a helper model")
+        self.assertNotIn(arm, main)
+        lines = [line for line in pairs.splitlines() if f"| {label} |" in line]
+        self.assertEqual(len(lines), 2)
+        for line in lines:
+            self.assertIn("| 50.8 | 79.7 | 1.57 |", line)       # 51 and 80 count 256 tokens for 255 steps
+            self.assertIn("| 75 % | 2.5 |", line)
+        self.assertNotIn(arm, judge.SECOND_FORMS)
+        data = news.compute(folder)
+        self.assertFalse(any(arm in line["arm"] for rows in data["tables"].values() for row in rows for line in row["cells"].values()))
+        self.assertEqual({line["arm"] for rows in data["pairs"].values() for row in rows for line in row["cells"].values()
+                          if arm in line["arm"]}, {arm + "-drafter-off", arm + "-drafter-on"})
+        shown = page.render(data)
+        self.assertEqual(shown.count(f"<td>{label}</td>"), 2)
+        self.assertIn("<td>50.8</td><td>79.7</td>", shown)
 
     def test_the_page_gives_the_pair_a_table_of_its_own(self):
         """Every table of the plain rows, the first ones too, reads as if the pair had never run."""

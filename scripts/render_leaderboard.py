@@ -3932,7 +3932,8 @@ def _budgets():
         return {words[0]: int(words[1]) for words in map(str.split, fh) if len(words) == 2 and words[1].isdigit()}
 
 
-ENGINES = {"litert-lm": "LiteRT-LM", "llama.cpp": "llama.cpp", "mlx-swift": "MLX", "mlx-lm": "MLX", "core-ai": "Core AI", "executorch": "ExecuTorch",
+MLX_VLM_NAME = "mlx-vlm (runs on MLX)"      # not MLX's own: it stands under its own name
+ENGINES = {"mlx-vlm": MLX_VLM_NAME, "litert-lm": "LiteRT-LM", "llama.cpp": "llama.cpp", "mlx-swift": "MLX", "mlx-lm": "MLX", "core-ai": "Core AI", "executorch": "ExecuTorch",
            "onnxruntime-genai": "ONNX Runtime"}     # the word for a runtime in a caller's file of questions, by how its arms begin. "MLX" there is
 #                                                     the Swift package, and a page says so (history_page/names.py, mlx_words); another word here finds no line of such a file
 
@@ -4157,7 +4158,7 @@ def _mlx_way(r):
     """Which way a run went, the lowest first: (0, "") the usual one, (1, "") the usual one without its model's variable, (2, "") MLX's
     forced benchmark in a step that our program set, whose stamp names none, (3, what was asked for) a trial."""
     words = _MLX_ASKED.findall(r.get("harness_stamp") or "")
-    takes_it = _mlx_app(r) or r["runtime"] == "mlx-lm"      # MLX's Python package reads the same variable
+    takes_it = _mlx_app(r) or engine_of(r["runtime"]) in ("mlx-lm", "mlx-vlm")      # MLX's Python package, which mlx-vlm runs on, reads the same variable
     variable = mlx_variable(r["model_id"]) if takes_it else None
     if asked := "".join(w for w in words if w not in (MLX_STEP, variable)):
         return 3, asked
@@ -5968,7 +5969,7 @@ def drafter_lines(device_rows):
                 enabled += f" ({ADAPTIVE_WORDS})"
             helper, numbers = drafter_numbers(read.get(off), read.get(mode) if mode else None, (value.get(off), value.get(mode) if mode else None))
             artifact = f"`{file or mid}`" + (f" + `{helper}`" if helper else "")
-            row = (device_name(device), model, HELPER_QUESTIONS.get(task, task), arm, artifact, without, enabled, *numbers)
+            row = (device_name(device), model, HELPER_QUESTIONS.get(task, task), MLX_VLM_NAME if arm == "mlx-vlm" else arm, artifact, without, enabled, *numbers)
             out.append("| " + " | ".join(row) + " |")
     return out + ["", HELPER_TEXT_NOTE, "", *table_notes(details)]
 
@@ -6079,7 +6080,7 @@ def generate():
     tree = {}
     latest_stamp = ""
     for r in device_rows:
-        if drafter_of(r["runtime"]):
+        if drafter_of(r["runtime"]) or r["runtime"] == "mlx-vlm":
             continue    # drafter_lines: a table of their own
         if r["task"] != HEADLINE_TASK or not r["model_id"] or not r["device"]:
             continue

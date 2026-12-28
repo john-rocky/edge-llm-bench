@@ -41,6 +41,7 @@ import validate_cells
 ROOT = watch.ROOT
 TABLE = "methodology/engine-settings.tsv"
 REPOS = {w.name: p[7:] for w in watch.WATCHED for p in w.places if p.startswith("github:")}
+REPOS["mlx-vlm"] = "Blaizzy/mlx-vlm"        # its releases are not watched: it runs only with and without a helper model
 REF = re.compile(r"(?:b\d+|v?\d+(?:\.\d+)+|[a-f0-9]{7,40})")
 Ref = collections.namedtuple("Ref", "name tag path first last")
 Change = collections.namedtuple("Change", "old new before after why")
@@ -55,7 +56,7 @@ def references(row, root):
         path, _, at = location.partition(":")
         if prefix:
             name = row["runtime"].lower()
-            if prefix[0] in ("mlx-lm", "mlx-swift-lm", "GenAI"):
+            if prefix[0] in ("mlx-lm", "mlx-swift-lm", "mlx-vlm", "GenAI"):
                 label = prefix.pop(0)
                 name = "onnxruntime-genai" if label == "GenAI" else label
             tags = " ".join(prefix).split(" and ")

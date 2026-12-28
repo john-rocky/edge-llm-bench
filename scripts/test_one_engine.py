@@ -85,6 +85,7 @@ class OneEngine(unittest.TestCase):
         # MLX's Python package has the variable too, and names no step
         with_it, bare = ([{**r, "runtime": "mlx-lm"} for r in x] for x in (e2b(variable, OLD, "24"), e2b("", NEW, "31")))
         self.assertEqual([rl._mlx_way(x[0])[0] for x in (with_it, bare)], [0, 1])
+        self.assertEqual([rl._mlx_way({**x[0], "runtime": "mlx-vlm-drafter-on"})[0] for x in (with_it, bare)], [0, 1])      # nor does what runs on it
         self.assertEqual(rl.latest_session(with_it + bare)[0], with_it)
         # another model's row with that variable is a trial
         self.assertEqual(rl._mlx_way(mlx(OLD, rl.MLX_STEP + variable, "c")[0]), (3, variable))
