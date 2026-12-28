@@ -73,7 +73,18 @@ for label in iphone_turns([parse_line("ios " + line.strip())[1:] for line in sys
       done
       for ((idx = k; idx <= last; idx++)); do at+=("$idx"); in_round+=(1); done
       [ "$last" -gt "$k" ] || continue
-      for ((idx = last; idx >= k; idx--)); do at+=("$idx"); in_round+=(2); done
+      # Only yardstick pairs need the pinned launch first on the return. Separate packages take turns as usual.
+      for ((idx = last; idx >= k; idx--)); do
+        case "${cell_lines[$idx]}" in
+          litert-lm\ *" beside="*|llama.cpp\ *" beside="*|mlx-swift\ *" beside="*)
+            if [ "$idx" -gt "$k" ]; then
+              at+=("$((idx - 1))" "$idx"); in_round+=(2 2)
+              idx=$((idx - 1))
+              continue
+            fi ;;
+        esac
+        at+=("$idx"); in_round+=(2)
+      done
       [ "${DRY_RUN:-0}" = 1 ] && continue
       log "TURNS ${labels[$k]}: $((last - k + 1)) rows, forwards and then backwards"
       echo "turns: ${labels[$k]} rows=$((last - k + 1)) launches-per-row=2 gate=off" >> "$OUT/session_provenance.txt"

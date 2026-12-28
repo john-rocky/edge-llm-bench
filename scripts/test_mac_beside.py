@@ -665,6 +665,12 @@ class Pair(Checkout):
         self.assertTrue(self.pairs()[0]["counts"], self.told())
         self.assertIn(f"NOTE mlx-swift beside=0.34.0: another build than the one ops/beside-pins.json names, from {'c' * 9}", self.told())
 
+    def test_pairs_in_turns_retry_only_the_missing_pair(self):
+        rows = lines("llama.cpp", "mlx-swift", options=f"runs={RUNS} turns=chat")
+        ran = self.run_cells(*rows, launches={"1": {"exit": 1}})
+        self.assertEqual([r["program"] for r in ran], ["pinned"] * 2 + ["second"] * 2 + ["pinned"] * 3 + ["second"] * 2 + ["pinned"])
+        self.assertEqual(sum(pair["counts"] for pair in self.pairs()), 2)
+
     def test_a_pinned_line_that_failed_has_no_pair(self):
         ran = self.run_cells(*lines("llama.cpp"), launches={"1": {"exit": 1}})
         self.assertEqual(len(ran), 1)
@@ -731,6 +737,28 @@ class Pair(Checkout):
         self.assertIn(f"DRY-RUN beside=b200: after the pinned launch new new old; new = {self.second}, old = {self.pinned}", done.stdout)
         self.assertFalse(self.log.exists())
         self.assertFalse((self.repo / "results/raw/camp").exists())
+
+    def test_weekly_dry_run_counts_pairs_once(self):
+        path = self.work / "x.cells"
+        cells = (REPO / "matrices/dashboard-text-v1-mac-u.cells").read_text()
+        for binary in (self.pinned, self.second, self.own):
+            catalog = binary.with_name("what.json")
+            data = json.loads(catalog.read_text())
+            for rt, model in set(re.findall(r"^mac (\S+) (\S+)", cells, re.M)):
+                data["models"][rt].append(dict(data["models"][rt][0], id=model, hfRepoId=model))
+            catalog.write_text(json.dumps(data))
+            manifest = binary.with_name("BUNDLE.sha256" if binary == self.second else mac_build.FILES)
+            digest = hashlib.sha256(catalog.read_bytes()).hexdigest()
+            manifest.write_text(re.sub(r"(?m)^[a-f0-9]+(?=  (?:\./)?what\.json$)", digest, manifest.read_text()))
+        path.write_text(cells.replace("beside=b13683", "beside=b200").replace("beside=0.33.1", "beside=0.34.0"))
+        done = subprocess.run(["bash", str(self.repo / "scripts/bench_matrix_mac.sh"), "run", str(path), "--dry-run"],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                              env={**os.environ, "CAMPAIGN": "camp", "STANDIN_LOG": str(self.log), "PATH": self.path})
+        self.assertEqual(done.returncode, 0, done.stdout)
+        plans = re.findall(r"after the pinned launch ([a-z ]+);", done.stdout)
+        self.assertEqual(done.stdout.count(" run --runtime ") + sum(len(plan.split()) for plan in plans), 49, done.stdout)
+        self.assertEqual(done.stdout.count("only if a launch is missing"), 8)
+        self.assertFalse(self.log.exists())
 
     def test_dry_run_names_the_launches_of_each_backend(self):
         path = self.work / "x.cells"

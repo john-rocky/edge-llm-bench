@@ -1,8 +1,8 @@
 # M4 Max part u of dashboard-text-v1.cells: Qwen3.8-27B and Gemma 4 26B-A4B.
-# Time estimate: for the 12 large rows the estimate in
-# qwen38-27b-main-mac.cells, sitting 3. Three launches in 12 min with two 300 s gaps give
-# (12 × 60 - 2 × 300) / 3 = 40 s per run. Allow four runs per large row, 137 s for the anchor row (part t), and
-# preflight and anchor phase: (1.3 + 7.1) × 60 + 137 + 12 × (4 × 40 + 60) = 3,281 s, or 0.9 h. The schedule books 1.2 h.
+# Since 2026-12-28 each model and task runs forwards and then backwards. For files of 12 GB or more
+# or of unknown size, a Mac GPU order without turns must still hold if the slower side runs 1.75 times as fast (§16.7).
+# At 2.1 minutes a launch (59 minutes for 28 on 2026-12-28), allow 53 minutes for the anchor and 24 launches,
+# 25 in all. With all eight second releases paired, allow 103 minutes for 49 launches (three more per pair).
 # The rest before a heavy Mac cell is 60 s since 2026-12-19 (300 s before): on 2026-11-19 four heavy cells, eight legs
 # each, gave the same numbers with either rest.
 
@@ -10,32 +10,32 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 
 # --- Qwen3.8-27B ---
 # beside twins (2026-12-27): each line with beside=0.33.1 runs the 0.33.1 release in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "A newer release beside the pinned row"); the pinned line stays on 0.33.0.
-mac mlx-swift mlx-community/Qwen3.8-27B-4bit short-chat cooldown=60
-mac mlx-swift mlx-community/Qwen3.8-27B-4bit short-chat cooldown=60 beside=0.33.1
-mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k short-chat cooldown=60
+mac mlx-swift mlx-community/Qwen3.8-27B-4bit short-chat cooldown=60 turns=qwen3.8-27b-chat
+mac mlx-swift mlx-community/Qwen3.8-27B-4bit short-chat cooldown=60 turns=qwen3.8-27b-chat beside=0.33.1
+mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k short-chat cooldown=60 turns=qwen3.8-27b-chat
 # beside twins (2026-12-25): each line with beside=b13683 runs the b13683 release in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "A newer release beside the pinned row"); the pinned line stays on b13368.
-mac llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M short-chat cooldown=60
-mac llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M short-chat cooldown=60 beside=b13683
-mac mlx-swift mlx-community/Qwen3.8-27B-4bit long-context-1024-gen256 cooldown=60
-mac mlx-swift mlx-community/Qwen3.8-27B-4bit long-context-1024-gen256 cooldown=60 beside=0.33.1
-mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k long-context-1024-gen256 cooldown=60 context-tokens=2048
-mac llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048
-mac llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 beside=b13683
+mac llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M short-chat cooldown=60 turns=qwen3.8-27b-chat
+mac llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M short-chat cooldown=60 turns=qwen3.8-27b-chat beside=b13683
+mac mlx-swift mlx-community/Qwen3.8-27B-4bit long-context-1024-gen256 cooldown=60 turns=qwen3.8-27b-1k
+mac mlx-swift mlx-community/Qwen3.8-27B-4bit long-context-1024-gen256 cooldown=60 turns=qwen3.8-27b-1k beside=0.33.1
+mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=qwen3.8-27b-1k
+mac llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=qwen3.8-27b-1k
+mac llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=qwen3.8-27b-1k beside=b13683
 
 # --- Gemma 4 26B-A4B ---
-mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit short-chat cooldown=60
-mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit short-chat cooldown=60 beside=0.33.1
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit short-chat cooldown=60 turns=gemma-4-26b-chat
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit short-chat cooldown=60 turns=gemma-4-26b-chat beside=0.33.1
 # context-tokens=2048 on the LiteRT-LM Gemma 4 26B short-chat row: the file reads its prompt in one block that does not fit
 # the short task's own context (672 tokens, RESOURCE_EXHAUSTED at the first launch, 2026-12-19).
-mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm short-chat cooldown=60 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
-mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu short-chat cooldown=60 context-tokens=2048
-mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M short-chat cooldown=60 exclude=another-public-file-of-this-model-runs-here
-mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf short-chat cooldown=60
-mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf short-chat cooldown=60 beside=b13683
-mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 cooldown=60
-mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 cooldown=60 beside=0.33.1
-mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-1024-gen256 cooldown=60 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
-mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu long-context-1024-gen256 cooldown=60 context-tokens=2048
-mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
-mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-1024-gen256 cooldown=60 context-tokens=2048
-mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-1024-gen256 cooldown=60 context-tokens=2048 beside=b13683
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm short-chat cooldown=60 context-tokens=2048 turns=gemma-4-26b-chat exclude=another-public-file-of-this-model-runs-here
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu short-chat cooldown=60 context-tokens=2048 turns=gemma-4-26b-chat
+mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M short-chat cooldown=60 turns=gemma-4-26b-chat exclude=another-public-file-of-this-model-runs-here
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf short-chat cooldown=60 turns=gemma-4-26b-chat
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf short-chat cooldown=60 turns=gemma-4-26b-chat beside=b13683
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 cooldown=60 turns=gemma-4-26b-1k
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 cooldown=60 turns=gemma-4-26b-1k beside=0.33.1
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-26b-1k exclude=another-public-file-of-this-model-runs-here
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-26b-1k
+mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-26b-1k exclude=another-public-file-of-this-model-runs-here
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-26b-1k
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-26b-1k beside=b13683

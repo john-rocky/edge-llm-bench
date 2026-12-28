@@ -1253,6 +1253,10 @@ run_cell(){
   fi
   if [ "$DRY_RUN" = 1 ]; then
     if [ "$pair" = 1 ]; then
+      if [ "$round" = 2 ] && [ "${rounds:-1}" = 1 ] && [ -n "$(cell_opt turns "" "${opts[@]}")" ]; then
+        echo "DRY-RUN $rt $mid $task beside=$beside: run the pair again only if a launch is missing"
+        return
+      fi
       python3 "$REPO/scripts/mac_beside.py" plan --dry-run --out "$OUT" --runtime "$rt" --tag "$beside" --model "$mid" \
         --task "$task" --backend "$backend" --slug "${slug%_beside*}" --runs "$runs" --program "$YS" --pins "$BENCH_ENGINE_PINS_FILE"
       return
