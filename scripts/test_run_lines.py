@@ -250,6 +250,13 @@ class TheLine(Case):
         self.note("firing", "auto", "2026-03-11 02:00:04")       # the shared firing came: it takes a phone whose own is switched off
         self.assertEqual(self.one()[3], "complete")
 
+    def test_a_run_by_day_is_no_part_of_the_night(self):
+        self.run_of("s26")
+        self.run_of("pixel8a", started="2026-03-11 08:05:06", ended="2026-03-11 08:50:00", by="by day")
+        self.assertEqual(self.lines(), [f"{DAY}\tlab phone\tschedule\tcomplete\t4"])
+        self.note("firing", "pixel8a", "2026-03-10 02:00:05")         # nor does it stand in for a timer of the night that did not come
+        self.assertEqual(self.one()[2:], ["schedule", "stopped: did not start", "4"])
+
     def test_the_mac_s_timer_is_the_shared_one(self):
         self.note("firing", "auto", "2026-03-10 02:00:04")
         self.assertEqual([ln.split("\t")[1:4] for ln in self.lines()], [["lab phone", "schedule", "stopped: did not start"], ["Mac", "schedule", "stopped: did not start"]])
@@ -388,8 +395,8 @@ class TheJob(unittest.TestCase):
     SCHEDULE = {"slots": [*SLOTS, {"weekday": "tue", "at": "04:00", "device": "auto", "only": "pc"}],
                 "devices": {"s26": {}, "pc": {"release_mornings": {"on": True}}}}
 
-    def who(self, at, label=None, device="auto", only="s26", from_firing=False, began=None):
-        args = argparse.Namespace(device=device, only=only, from_firing=from_firing, started_at=datetime.datetime(2026, 3, 11, *at))
+    def who(self, at, label=None, device="auto", only="s26", from_firing=False, began=None, by_day=False):
+        args = argparse.Namespace(device=device, only=only, from_firing=from_firing, by_day=by_day, started_at=datetime.datetime(2026, 3, 11, *at))
         env = {**({"XPC_SERVICE_NAME": label} if label else {}), **({job.BEGAN_ENV: began} if began else {})}
         with patch.dict(os.environ, env):
             if not label:
@@ -406,6 +413,24 @@ class TheJob(unittest.TestCase):
         self.assertEqual(self.who((2, 21), own, began="2026-03-11 02:00:04"), "schedule")      # it brought its checkout forward first
         self.assertEqual(self.who((3, 10), device="m4max", only=None, from_firing=True), "schedule")      # out of the timing queue
         self.assertEqual(self.who((4, 0, 5), job.firing_label("pc"), only="pc"), "schedule")      # a release morning, on a day without a slot
+
+    def test_the_timer_of_the_day_has_a_word_of_its_own(self):
+        hours = {"s26": [{"days": ["wed"], "at": ["08:05", "14:05"], "until": "19:45", "wait_minutes": 5}]}       # 2026-03-11 is a Wednesday
+        own = f"{job.firing_label('s26')}.day"
+        with patch.object(job, "day_hours", lambda *_: hours):
+            self.assertEqual(self.who((8, 5, 6), own, by_day=True), "by day")
+            self.assertEqual(self.who((14, 5, 9), own, by_day=True), "by day")
+            for words, got in {"no timer": self.who((8, 5, 6), by_day=True), "started again later": self.who((9, 40), own, by_day=True),
+                               "a time of the night": self.who((2, 0, 5), own, by_day=True), "a phone without such hours": self.who((8, 5, 6), own, only="pc", by_day=True)}.items():
+                self.assertEqual(got, "person", words)
+        hours["s26"][0]["days"] = ["thu"]
+        with patch.object(job, "day_hours", lambda *_: hours):
+            self.assertEqual(self.who((8, 5, 6), own, by_day=True), "person", "not a day of its timer")
+
+        def unreadable(*_):
+            raise ValueError("no hours")
+        with patch.object(job, "day_hours", unreadable):
+            self.assertEqual(self.who((8, 5, 6), own, by_day=True), "person", "hours that cannot be read")
 
     def test_a_firing_that_starts_itself_anew_keeps_the_time_it_began(self):
         def anew(*_):

@@ -2269,7 +2269,7 @@ def night_began(schedule, args):
 
 STARTED_BY = "started-by.tsv"       # in LOG_DIR: who started the firings and the ledger's lines (scripts/run_lines.py reads it)
 BY_ENV = "BENCH_JOB_BY"             # this process's word for it; what it starts inherits it, and so does a module loaded a second time
-BY_TIMER, BY_PERSON = "schedule", "person"
+BY_TIMER, BY_DAY, BY_PERSON = "schedule", "by day", "person"      # "by day": the timer of a phone's day (day_clock)
 BEGAN_ENV = "BENCH_JOB_BEGAN"       # when a firing began that started itself anew on origin/main (begin_on_main)
 ON_TIME = datetime.timedelta(minutes=10)        # launchd starts a firing at its time; one that begins later was started again
 NOTED = []                          # the firing this process has noted: its end is noted too
@@ -2277,15 +2277,27 @@ NOTED = []                          # the firing this process has noted: its end
 
 def started_by(schedule, args):
     """"schedule" only where this process can tell: launchd started it under a firing's label at one of the firing's times, or
-    such a firing put it into the timing queue (--from-firing). Everything else is a person."""
+    such a firing put it into the timing queue (--from-firing). "by day" the same way for a firing by day. Everything else is a
+    person."""
     if args.from_firing:
         return BY_TIMER
     began = os.environ.get(BEGAN_ENV)
     at = (datetime.datetime.strptime(began, "%Y-%m-%d %H:%M:%S") if began else args.started_at).astimezone()
-    due = next_firing(slot_times(schedule, args.only) + (release_mornings(schedule, args.only) if args.only else []),
-                      at - ON_TIME) if args.device == "auto" else None
+    times = day_clock(schedule, args.only) if args.by_day else slot_times(schedule, args.only) + (
+        release_mornings(schedule, args.only) if args.only else [])
+    due = next_firing(times, at - ON_TIME) if args.device == "auto" else None
     timer = os.environ.get("XPC_SERVICE_NAME", "").startswith(firing_label(args.only))
-    return BY_TIMER if timer and due and due <= at else BY_PERSON
+    return (BY_DAY if args.by_day else BY_TIMER) if timer and due and due <= at else BY_PERSON
+
+
+def day_clock(schedule, key):
+    """The times of phone KEY's firing by day ("sat 09:00", ...), as its timer has them (scripts/dashboard_plists.py); [] for hours
+    that cannot be read."""
+    try:
+        windows = day_hours(schedule).get(key, ())
+    except ValueError:
+        return []
+    return [f"{d} {t}" for d in DAYS for t in sorted({t for w in windows if d in w["days"] for t in w["at"]})]
 
 
 def note_start(what, device, at=None):

@@ -73,8 +73,7 @@ def day_firings(schedule):
     (dashboard_job.day_hours, docs/dashboard-recurring-job-v1.md §19: `./bench dashboard-job auto --only <key> --by-day`,
     label com.edge-llm-bench.dashboard-v1.<key>.day); none without such hours."""
     import dashboard_job as dj
-    return [(k, [f"{d} {t}" for d in dj.DAYS for t in sorted({t for w in windows if d in w["days"] for t in w["at"]})])
-            for k, windows in dj.day_hours(schedule).items() if windows]
+    return [(k, dj.day_clock(schedule, k)) for k, windows in dj.day_hours(schedule).items() if windows]
 
 
 def all_firings(schedule, repo=ROOT):

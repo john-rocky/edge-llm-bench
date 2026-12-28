@@ -451,8 +451,8 @@ when it reads the week's news there. So what the table says of a night holds for
 
 The reasons: `not reachable`, `too warm`, `no free hour` (another use of the machine went first, also in the middle of a list),
 `file missing`, `engine did not start`, `time limit`, `did not start` (a timer that came on earlier days did not come; one that has not come once is not named), `cause not known`. A night that
-left lists for a later night, as planned, is `complete`. A machine that had nothing left to measure has no line. A line that
-stands is never changed. A phone that was busy at a later start keeps `complete` when its lists had ended. On the Mac, the
+left lists for a later night, as planned, is `complete`. A machine that had nothing left to measure has no line, and what a
+phone measures by day belongs to none. A line that stands is never changed. A phone that was busy at a later start keeps `complete` when its lists had ended. On the Mac, the
 Windows PC and Linux each run is a list of its own, and the ledger does not name the list of a run that found the machine busy
 or had too little time left to start: such a night says `stopped: no free hour`, also when that list ran later the same night.
 `rows` counts what was measured; the checks before a number is shown may hold some of it back, so

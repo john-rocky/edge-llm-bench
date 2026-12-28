@@ -127,7 +127,7 @@ class Nights:
         at = f"{row['started']:%F %T}"
         said = [f[3] for f in self.starts if f[1] == "line" and f[0] == at and f[2] == row["device"]] or [
             f[3] for f in self.starts if f[1] == "firing" and f[2] == row["device"] and abs(self.night.when(f[0]) - row["started"]) < HOUR / 30]
-        return "schedule" if said and set(said) == {"schedule"} else "person"
+        return said[0] if said and set(said) in ({"schedule"}, {self.job.BY_DAY}) else "person"
 
     def numbers(self, name, session):
         """{(device, row)} of a list that got a number, by its own records; the look at the anchor before a list is none."""
@@ -167,8 +167,8 @@ class Nights:
         keys = {k for k, d in self.schedule["devices"].items() if d.get("platform") in MACHINES[machine]}
         times = [t for only in {s.get("only") for s in self.schedule.get("slots") or []} for t in self.due(day, only)]
 
-        def at_night(by, started):
-            return by == "schedule" or any(t - BEFORE <= started <= t + AFTER for t in times)
+        def at_night(by, started):      # what a phone's timer by day starts belongs to no night
+            return by == "schedule" or by != self.job.BY_DAY and any(t - BEFORE <= started <= t + AFTER for t in times)
         rows = [r for r in self.rows if utc_day(r["ended"]) == day and machines_of(r, keys) and at_night(self.by(r), r["started"])]
         began = [(self.night.when(f[0]), f[2], f[3]) for f in self.starts if f[1] == "firing" and f[2] in {*keys, "auto"} and utc_day(self.night.when(f[0])) == day]
         # it began and neither ended nor said a word: the computer went off, or somebody killed it
