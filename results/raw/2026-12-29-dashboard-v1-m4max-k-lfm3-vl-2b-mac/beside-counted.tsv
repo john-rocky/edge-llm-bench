@@ -1,0 +1,4 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-29-dashboard-v1-m4max-k-lfm3-vl-2b-mac	litert-lm_litert-community_LFM3-VL-2B-LiteRT_LFM3-VL-2B_int4_gpu_composite_v0210_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-28T17:46:39Z	2026-12-28T17:46:44Z	3	6	6	1.15	2.39
+2026-12-29-dashboard-v1-m4max-k-lfm3-vl-2b-mac	litert-lm_litert-community_LFM3-VL-2B-LiteRT_LFM3-VL-2B_int4_gpu_composite_v0210_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-28T17:47:37Z	2026-12-28T17:47:41Z	3	5	5	1.67	2.86
+2026-12-29-dashboard-v1-m4max-k-lfm3-vl-2b-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-28T17:42:19Z	2026-12-28T17:42:20Z	2	2	3	0.67	0.87
