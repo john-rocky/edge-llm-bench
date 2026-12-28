@@ -197,12 +197,14 @@ Get-OthersWords @{{ line = 0.5; beforeCores = 0.4; afterCores = 0.1 }} @{{ cores
         self.assertEqual(said, ["3 of 3 rows, 1 disturbed run made again", "3 of 3 rows, 1 disturbed run made again, 2 runs on the processor at a low clock"])
 
     def test_the_wait_is_in_the_time_a_list_takes(self):
-        me = types.SimpleNamespace(takes=lambda row, pause: (60, 60), log_dir=self.repo, key=KEY)
+        self.time_left(30)
+        me = windows_week.Week({}, KEY, {}, None)
+        me.seconds_path = self.repo / "logs" / "dashboard-job" / f"{KEY}-seconds.json"
         took = []
         for n, rows in enumerate(((CPU, GPU), (GPU, CPU))):
             path = self.repo / f"order-{n}.cells"
             path.write_text("\n".join(rows) + "\n", encoding="utf-8")
-            took.append(sum(windows_week.Week.minutes(me, [{"cells": path}])))
+            took.append(sum(me.minutes([{"cells": path}])))
         self.assertAlmostEqual(took[1] - took[0], 1.5)
 
     def test_a_login_is_made_good_twice(self):

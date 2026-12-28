@@ -1147,6 +1147,67 @@ Get-GpuEngineUsers"""
             with self.subTest(left=left):
                 self.assertEqual(windows_week.with_pairs(left, rows), taken)
 
+    def timing_list(self, rows):
+        week = windows_week.Week({}, KEY, self.schedule["devices"][KEY], None)
+        week.log_dir, week.seconds_path = self.tmp, self.tmp / "seconds.json"
+        cells = self.tmp / "rows.cells"
+        cells.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        run = {"cells": str(cells), "pause": 10, "tag": "test", "invocation": "one"}
+        pins = windows_week.read_json(native.rwm.PINS_PATH)["windows_pins"]
+        state = dict(id="test", runs=[run], llama_tag=pins["llama.cpp"], litert_label=pins["litert-lm"])
+        return week, state, week.plan_of(cells, state)
+
+    def launches(self, week, state):
+        now = datetime.datetime.now()
+        with mock.patch.dict(os.environ, {"BENCH_WINDOWS_ROOT": self.facts["root"]}):
+            folder = week.compose(state, self.facts, now, now)
+        return windows_week.read_json(folder / "jobs/one/job.json")["launches"]
+
+    def test_both_releases_allow_time_for_the_slower_one(self):
+        rows = windows_week.windows_rows(ROOT / "matrices/dashboard-windows-native-v1.cells")
+        week, state, plan = self.timing_list(rows[3:5])
+        for row, seconds in zip(plan.rows, (60, 10)):
+            for k in range(1, row.runs + 1):
+                for _, name in row.run_logs(k):
+                    windows_week.write_json(self.tmp / f"{name}.json", {"elapsedSeconds": seconds})
+        for order in (plan.rows, plan.rows[::-1]):
+            week.learn(plan, order, self.tmp)
+            self.assertEqual([week.takes(row, 10)[0] for row in plan.rows], [85, 35])
+            self.assertEqual(week.minutes(state["runs"]), [8.5, 8.5])
+        launches = self.launches(week, state)
+        self.assertEqual(len({x["group"] for x in launches}), 1)
+        self.assertEqual({(x["seconds"], x["longest"]) for x in launches}, {(85, 85)})
+
+    def test_time_from_another_file(self):
+        rows = windows_week.windows_rows(ROOT / "matrices/dashboard-windows-v1.cells")
+        week, state, plan = self.timing_list(rows[3:7])
+        pin, beside, gpu, _ = plan.rows
+        def took(seconds):
+            return dict(seconds=seconds, launches=1, longest=seconds, passes=5)
+        name = pin.stem.replace("ggml-org", "old")
+        windows_week.write_json(week.seconds_path, {pin.stem: dict(launches=1, seconds=5, longest=5)})
+        for row in (pin, beside):
+            self.assertIsNone(week.takes(row, 30))
+        history = {name + "+five-pass": took(50), name.replace("old", "other") + "+four-pass": took(60),
+                   name.replace("0.6B", "1.7B"): took(500), name.replace("short-chat", "another"): took(500)}
+        windows_week.write_json(week.seconds_path, history)
+        self.assertEqual(week.takes(pin, 10), (85, 85))
+        self.assertIsNone(week.takes(gpu, 10))
+        launches = self.launches(week, state)
+        self.assertEqual(len({x["group"] for x in launches}), 2)
+        self.assertEqual([x.get("seconds") for x in launches], [85] * 6 + [None] * 8)
+        cells = self.tmp / "pair.cells"
+        cells.write_text("\n".join(rows[3:5]) + "\n", encoding="utf-8")
+        with mock.patch.object(windows_week.dj, "log") as log:
+            self.assertEqual(week.minutes([dict(cells=str(cells), pause=10)], report=True), [4.25, 4.25])
+        self.assertIn("8.5 min estimated from another file", log.call_args.args[0])
+        history[beside.stem + "+four-pass"] = took(10)
+        windows_week.write_json(week.seconds_path, history)
+        self.assertEqual(week.takes(pin, 10), (35, 35))
+        history[pin.stem + "+four-pass"] = took(20)
+        windows_week.write_json(week.seconds_path, history)
+        self.assertEqual(week.takes(beside, 10), (35, 35))
+
     def test_a_launch_of_more_passes_takes_longer(self):
         """The time a row took is of launches with the passes of that day: with more of them now it is not enough."""
         import argparse

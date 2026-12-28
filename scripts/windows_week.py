@@ -178,9 +178,32 @@ def lacks_release(row, llama_tag):
 
 
 def kept_as(row, passes=TEXT_PASSES):
-    """The name a row's time is kept under: the pinned row's, and behind a llama-server row the passes of its launches, because
-    the times without them are llama-cli's."""
-    return (row.stem.replace(f"__beside{row.beside}", "") if row.beside else row.stem) + (rwm.pass_stamp(row, row.passes or passes) if row.server else "")
+    """Each release keeps its time. A server launch also names its pass count."""
+    return row.stem + (rwm.pass_stamp(row, row.passes or passes) if row.server else "")
+
+
+def timing_entry(row, history):
+    """The row's own time, another release's or another file's, in that order."""
+    own = kept_as(row)
+    if own in history:
+        return history[own], "own"
+
+    def pinned(name):
+        return re.sub(r"__beside.+?(?=__|\+|$)", "", name)
+
+    def same_model(name):
+        if row.server and not name.endswith(tuple(rwm.PASS_STAMP.values())):
+            return False
+        arm, _, rest = name.partition("_")
+        model, task, suffix = rest.rpartition("_" + row.task)
+        return (arm == row.arm and task and (not suffix or suffix.startswith(("__", "+"))) and
+                rwm.bench_common.logical_model(model.replace("_", "/", 1)) == rwm.bench_common.logical_model(row.model_id))
+
+    for matches, source in ((lambda name: pinned(name) == pinned(own), "another release"), (same_model, "another file")):
+        entry = max((v for name, v in history.items() if matches(name)), key=lambda v: v["longest"], default=None)
+        if entry:
+            return entry, source
+    return None, ""
 
 
 def releases_of(rows):
@@ -584,19 +607,34 @@ class Week:
     # ------------------------------------------------------------ what a row takes
 
     def takes(self, row, pause):
-        """(seconds of a launch on average, of its longest one), pause and reads included, or None for a row never measured."""
-        was = read_json(self.seconds_path).get(kept_as(row))
-        if not was:
-            return None
+        """(seconds of a launch on average, of its longest one), pause and reads included, or None without an estimate."""
+        was, _ = timing_entry(row, read_json(self.seconds_path))
+        return self.launch_time(row, pause, was) if was else None
+
+    @staticmethod
+    def launch_time(row, pause, was):
         more = (pause or 30) + BESIDE_ENGINE
         # measured with fewer passes a launch than it makes now: as much longer, the load too, so rather too long than too
         # short. An entry without the number is of launches with two, LiteRT-LM's until it was kept here
         longer = max(1, passes_of(row) / was.get("passes", 2))
         return was["seconds"] / was["launches"] * longer + more, was["longest"] * longer + more
 
-    def minutes(self, runs):
-        """The minutes each row of these lists takes, or None when one of them was never measured."""
-        out = []
+    def estimates(self, rows, pause):
+        """Allow every launch of a pair the slower average and the longer peak."""
+        history = read_json(self.seconds_path)
+        groups = {}
+        for row in rows:
+            was, source = timing_entry(row, history)
+            if not was:
+                continue
+            seconds, longest = self.launch_time(row, pause, was)
+            avg, peak, previous = groups.get(row.cell, (0, 0, ""))
+            groups[row.cell] = max(avg, seconds), max(peak, longest), source if seconds > avg else previous
+        return groups
+
+    def minutes(self, runs, *, report=False):
+        """The minutes each row of these lists takes, or None when a row has no estimate."""
+        out, borrowed = [], collections.Counter()
         for run in runs:
             path = ROOT / run["cells"]
             if "only" in run:
@@ -604,14 +642,21 @@ class Week:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("\n".join(run["only"]) + "\n", encoding="utf-8")
             before = True       # the row before this one is on the processor
-            for row in rwm.load_rows([path]):
-                got = self.takes(row, run.get("pause"))
+            rows = rwm.load_rows([path])
+            estimates = self.estimates(rows, run.get("pause"))
+            for row in rows:
+                got = estimates.get(row.cell)
                 if got is None:
                     return None
                 here = row.stem.startswith(ON_PROCESSOR)
                 wait = AFTER_LONG_GPU if here and not before else 0
                 out.append((got[0] * sum(len(row.run_logs(k)) for k in range(1, row.runs + 1)) + wait) / 60)
+                if got[2] != "own":
+                    borrowed[got[2]] += out[-1] - wait / 60
                 before = here
+        if report:
+            detail = "".join(f", {value:.1f} min estimated from {source}" for source, value in borrowed.items())
+            dj.log(f"{count(len(out), 'row')}, about {sum(out):.0f} min{detail}")
         return out
 
     def learn(self, plan, whole, logs):
@@ -677,11 +722,13 @@ class Week:
                 continue
             plan = self.plan_of(sent, state)
             by_id = {row.row_id: row for row in plan.rows}
+            estimates = self.estimates(plan.rows, run.get("pause"))
             for launch in plan.job["launches"]:
                 row = by_id[launch["id"].split("-")[0]]
-                got = self.takes(row, run.get("pause"))
+                launch["group"] = " ".join(map(str, row.cell))
+                got = estimates.get(row.cell)
                 if got:
-                    launch.update(group=" ".join(map(str, row.cell)), seconds=round(got[0], 1), longest=round(got[1], 1))
+                    launch.update(seconds=round(got[0], 1), longest=round(got[1], 1))
             ex.write_job(plan, job_dir, state["litert_label"])
             for row in plan.rows:
                 f = model_file(row.model_id, row.file_opt)
@@ -1059,9 +1106,7 @@ class Week:
         busy = self.not_free(host_facts(self.key), now, release) if self.new else ""
         if busy:
             raise End(dj.EXIT_BUSY, f"the PC was not free from {now:%H:%M} to {release:%H:%M} ({busy}): nothing was sent", "in use")
-        minutes = self.minutes(runs)
-        if minutes:
-            dj.log(f"{count(len(minutes), 'row')}, about {sum(minutes):.0f} min by what they took the last time")
+        minutes = self.minutes(runs, report=True)
         stop_at = release - datetime.timedelta(minutes=FETCH if minutes else TAIL)
         start_by = min(now + datetime.timedelta(minutes=self.dev.get("start_within_minutes", START_WITHIN)),
                        stop_at - datetime.timedelta(minutes=min(minutes) + 2 if minutes else LEAST))

@@ -999,7 +999,7 @@ class PcTest(test_linux_week.Quiet):
         share = {"Qwen3-0.6B": 96.0, "gemma-4-E2B-it": 70.0, "gemma-4-E4B-it": 90.0}
         self.speed = lambda c, tag, campaign: next((v for name, v in share.items() if name in c["model_id"]), 100.0) if tag else 100.0
         self.morning(9)
-        reckoned = lambda each: patch.object(windows_week.Week, "minutes", lambda week, runs: [each] * sum(len(windows_week.rows_sent(r)[0]) for r in runs))
+        reckoned = lambda each: patch.object(windows_week.Week, "minutes", lambda week, runs, **_: [each] * sum(len(windows_week.rows_sent(r)[0]) for r in runs))
         # nine rows of a list fit: the three of each task for the model that moved most, then those of one task of the next
         for each, sent in ((25, ["gemma-4-E2B-it"] * 6 + ["gemma-4-E4B-it"] * 3), (200, ["gemma-4-E2B-it"] * 3)):
             with self.subTest(each=each), reckoned(each):
