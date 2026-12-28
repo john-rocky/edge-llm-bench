@@ -547,6 +547,12 @@ class Dashboard(unittest.TestCase):
                 _, _, history, page = self.render(line, rows + more)
                 self.assertEqual({h["device"]: (h["decode_tps"], h["context_tokens"]) for h in history if h["model_id"] == "org/moved"}, want)
                 self.assertEqual({f"ctx {c}" in page for _, c in want.values()}, {True})
+        # a row that runs no more: a reason that keeps the last number keeps it with the older allocation too, another reason leaves none
+        for why, want in (("another-public-file-of-this-model-runs-here", {"PHONE-1": (20.0, "672"), "PHONE-2": (30.0, "672")}),
+                          ("ple-bundle-needs-engine-patch", {})):
+            with self.subTest(why):
+                _, _, history, _ = self.render(line.replace("\n", f" exclude={why}\n"), rows)
+                self.assertEqual({h["device"]: (h["decode_tps"], h["context_tokens"]) for h in history if h["model_id"] == "org/moved"}, want)
 
     def test_a_changed_context_keeps_the_older_number_until_the_new_one_is_in(self):
         task = "long-context-1024-gen256"

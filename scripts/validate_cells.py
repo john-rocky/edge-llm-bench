@@ -32,7 +32,7 @@ SIZES_PATH = os.path.join(ROOT, "scripts", "testdata", "phone-week.json")
 EXCEPTIONS_PATH = os.path.join(ROOT, "models", "phone-size-exceptions.json")
 OVER_LIMIT = "file-over-this-device-limit-models-tracked-models-json"
 # exclude= and exclude-on= with one of these reasons stop new runs alone: the last number stays in the tables
-KEEPS_LAST_NUMBER = (OVER_LIMIT, "core-ai-bundle-not-on-the-iphone", "a-faster-public-file-runs-on-this-phone")
+KEEPS_LAST_NUMBER = (OVER_LIMIT, "core-ai-bundle-not-on-the-iphone", "a-faster-public-file-runs-on-this-phone", "another-public-file-of-this-model-runs-here")
 PLATFORMS = {"ios", "mac", "android", "windows", "linux"}
 RUNTIMES = {"mlx-swift", "llama.cpp", "coreml-llm", "litert-lm", "executorch",
             "anemll", "apple-fm", "core-ai", "cactus",

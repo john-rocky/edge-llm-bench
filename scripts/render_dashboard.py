@@ -285,10 +285,11 @@ def context_of(plat, arm, mid, task, opts, rows=None):
     before its context-tokens= was changed: on a device the row stays that one, with its numbers, until any admitted session
     there has a number of it with the new allocation, and is the new one from then on, whatever a later session gives. So a
     changed row is never empty meanwhile, a device that is not measured again keeps its number, and no number stands under
-    an allocation it was not measured with. The row itself is the new one as soon as one device is. rows = the summary's;
-    None = read here, and only for a file that has such a row."""
+    an allocation it was not measured with. The row itself is the new one as soon as one device is. An excluded row is the new
+    one at once, but for a reason that keeps its last number (KEEPS_LAST_NUMBER): that number may have the older allocation.
+    rows = the summary's; None = read here, and only for a file that has such a row."""
     new, was = ctx_key(opts.get("context-tokens")), ctx_key(opts.get("context-was"))
-    if not was or opts.get("exclude"):
+    if not was or opts.get("exclude", "") not in ("", *KEEPS_LAST_NUMBER):
         return new, {}
     row = plat, arm, mid, task, tuple(sorted(opts.items()))
     summary = (SUMMARY_CSV, _stamp_of(SUMMARY_CSV)) if rows is None and os.path.exists(SUMMARY_CSV) else None

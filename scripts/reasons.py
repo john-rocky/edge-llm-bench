@@ -36,6 +36,7 @@ REASONS = {     # any other one is shown as it is written, without its hyphens
     "in-a-list-that-starts-by-itself": "not measured yet; it is in a list that starts by itself",
     "this-row-is-in-a-list-of-its-own": "a list of its own measures this row",
     "the-list-would-take-longer-than-a-night": "with this row the list would take longer than a night",
+    "another-public-file-of-this-model-runs-here": "not measured any more: another public file of this model runs here",
     "a-faster-public-file-runs-on-this-phone": "not measured any more: a faster public file of this model runs on this phone",
     "another-file-of-this-model-runs-on-this-phone": "not measured: another file of this model runs on this phone",
     # the three that version_trigger.py writes at a line of a newer release
@@ -44,8 +45,8 @@ REASONS = {     # any other one is shown as it is written, without its hyphens
     "new-release-not-measured-on-this-phone": "the newer release is not measured on this phone",
     "file-over-this-device-limit-models-tracked-models-json": "not measured any more: the model file is larger than the largest one that this phone loads",
 }
-# These leave out one file of a model on a phone.
-FILE_ONLY = {"a-faster-public-file-runs-on-this-phone", "another-file-of-this-model-runs-on-this-phone"}
+# These leave out one file of a model.
+FILE_ONLY = {"a-faster-public-file-runs-on-this-phone", "another-file-of-this-model-runs-on-this-phone", "another-public-file-of-this-model-runs-here"}
 
 # Reasons that say what a list runs and nothing of the device: they are no remark beside a number that the row has from before.
 LIST_ONLY = {"not-measured-by-this-list", "this-row-is-in-a-list-of-its-own", "the-list-would-take-longer-than-a-night",
