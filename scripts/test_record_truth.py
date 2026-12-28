@@ -299,6 +299,13 @@ class RecordTruth(unittest.TestCase):
             runs = cell("litert-lm", own=own)
             for run in runs: run.ordered = True
             self.assertEqual(truth.two_clocks(runs), said)
+        # 64 rounds of 4 tokens with a helper model are 64 texts after the first: 50 texts a second are 200 tokens
+        for helper, said in ((4, []), (0, ["reply speed 200 by the engine's clock, 50 by the runner's (4.00 times)"])):
+            runs = cell("litert-lm-drafter-on", own=(4600.0, 200.0), clock=(4500.0, 50.0))
+            for run in runs:
+                run.metrics.update(generatedTokenCount=257, streamedChunkCount=65)
+                run.conditions["drafter"] = {"guessedTokens": helper}
+            self.assertEqual(truth.two_clocks(runs), said)
         one = cell("litert-lm")
         one[2].metrics["decodeTokensPerSecond"] = 200.0       # one pass of three is the median's to leave out
         self.assertEqual(truth.two_clocks(one), [])

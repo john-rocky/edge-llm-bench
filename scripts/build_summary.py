@@ -1136,7 +1136,8 @@ def first_text_late(d):
     iPhone can also come so late that it says nothing about the first token.
     Three signs, each far from every other record (2,928 records to 2026-12-23):
     - text held back: tokens picked but not handed over one by one (generatedTokenCount - streamedChunkCount). Qwen3-1.7B in
-      v0.16.0 has 401 and 476 of them (16 records), every other record fewer than 20;
+      v0.16.0 has 401 and 476 of them (16 records), every other record fewer than 20. A round with a helper model hands all its tokens
+      over in one text, so there the rounds are counted;
     - a later pass whose first text comes more than 50 mean steps after the prompt: MiniCPM5-1B in v0.16.0, 71 to 74 steps on
       both devices. No other later pass is above 30. A first pass can wait that long for its start-up, so it keeps its time;
     - more than a minute after the prompt: the program stood still (3 records, about 600 s; the next longest wait is 9 s)."""
@@ -1152,8 +1153,11 @@ def first_text_late(d):
     made, pieces, late = m.get("generatedTokenCount"), m.get("streamedChunkCount"), first - tokens / prompt * 1e3
     if late > STOOD_STILL_MS:
         return f"first text {late / 1e3:.0f} s after the prompt: the program stood still"
+    helper, what = (d.get("conditions") or {}).get("drafter"), "tokens"
+    if made and isinstance(helper, dict) and helper.get("guessedTokens"):
+        made, what = round(1 + (made - 1) / helper["tokensPerRound"]) if helper.get("tokensPerRound") else None, "rounds"
     if made and pieces and made - pieces >= HELD_TOKENS:
-        return f"first text held back: {made - pieces} of {made} tokens came without a text of their own"
+        return f"first text held back: {made - pieces} of {made} {what} came without a text of their own"
     if not m.get("coldRun") and late * decode / 1e3 > LATE_STEPS:
         return f"first text held back: it came {late * decode / 1e3:.0f} average reply steps after the prompt"
     return ""

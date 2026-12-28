@@ -474,11 +474,19 @@ RULES = tuple(name for name, _ in QUESTIONS) + ("two-clocks", "changed-midway")
 
 def two_clocks(runs):
     """The engine's clock and the runner's own give one cell the same speeds -> [words]. Read over the later passes together:
-    a single pass strays further."""
+    a single pass strays further. The runner counts the texts of a reply, and a round with a helper model hands all its tokens
+    over in one text."""
+    def runners(r, name):
+        clock, helper = r.number(name + "WallClock"), r.conditions.get("drafter")
+        texts, tokens = r.number("streamedChunkCount"), r.number("generatedTokenCount")
+        if name == "decodeTokensPerSecond" and clock and isinstance(helper, dict) and helper.get("guessedTokens") and tokens and texts and texts > 1:
+            return clock * (tokens - 1) / (texts - 1)
+        return clock
+
     out = []
     for what, name, least in (("prompt", "promptTokensPerSecond", LONG_PROMPT), ("reply", "decodeTokensPerSecond", 0)):
         both = [(own, clock) for r in runs if r.metrics.get("coldRun") is False and (r.number("promptTokenCount") or 0) >= least
-                and (own := r.number(name)) and (clock := r.number(name + "WallClock"))
+                and (own := r.number(name)) and (clock := runners(r, name))
                 and not (what == "prompt" and r.ordered)
                 and not (what == "prompt" and run_flags.PROMPT_CLOCK_EARLY in run_flags.flags_of(r.record))]
         if both and not TWO_CLOCKS[0] <= (ratio := statistics.median(a / b for a, b in both)) <= TWO_CLOCKS[1]:

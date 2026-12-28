@@ -193,6 +193,19 @@ class Summary(unittest.TestCase):
             with self.subTest(case):
                 self.assertEqual((row(*case)[0], row(*case)[2]), (case[0], None))
 
+    def test_a_round_with_a_helper_model_is_one_text(self):
+        """257 tokens in 65 texts: a first step and 64 rounds of 4 tokens."""
+        def said(texts, **helper):
+            return build_summary.first_text_late({
+                "runtime": "litert-lm-drafter-on", "task": "short-chat", "device": {"modelIdentifier": "Mac16,9", "systemName": "macOS"},
+                "conditions": {"speculativeDecoding": True, "drafter": helper},
+                "metrics": {"firstTokenLatencyMS": 60, "promptTokenCount": 19, "promptTokensPerSecond": 1000.0, "decodeTokensPerSecond": 200.0,
+                            "generatedTokenCount": 257, "streamedChunkCount": texts}})
+        self.assertEqual(said(65, guessedTokens=192, tokensPerRound=4.0), "")
+        self.assertEqual(said(65, guessedTokens=192), "")       # LiteRT-LM did not say how many rounds it made
+        self.assertEqual(said(5, guessedTokens=192, tokensPerRound=4.0), "first text held back: 60 of 65 rounds came without a text of their own")
+        self.assertIn("192 of 257 tokens", said(65, guessedTokens=0))       # the helper did not run: every token has a text
+
     def test_an_empty_time_says_why_on_every_table(self):
         """No time is left in the first model's session: each table that prints the time says why. One is left in the second's."""
         cases = {"org/none": [(8283, 492, 91, 48.5), (7991, 492, 91, 48.5)], "org/one": [(8283, 492, 91, 48.5), (160, 128, 126, 48.5)]}
