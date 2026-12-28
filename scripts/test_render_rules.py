@@ -55,6 +55,7 @@ import session_check  # noqa: E402
 import version_pins  # noqa: E402
 import validate_cells  # noqa: E402
 from render_leaderboard import arm_row  # noqa: E402
+from test_widths import chat_widths  # noqa: E402
 
 OFF = "FAIL:text-empty-or-degenerate"
 TODAY = datetime.date(2026, 10, 6)
@@ -689,6 +690,7 @@ class Dashboard(unittest.TestCase):
                     text = render_leaderboard.generate()
                 self.assertEqual([number in text for number in ("20.0", "90.0", "80.0")], [number in want.values() for number in (20.0, 90.0, 80.0)])
 
+    @chat_widths()
     def test_every_run_cpu_capped_gives_a_number_without_an_order(self):
         # Simulate a cap past the line in every run. Show the middle value with a warning.
         record = {"conditions": {"cpuMaxFreqMHz": {"policy0": {"min": 1800, "hw": 1800, "cpus": "0-3"},

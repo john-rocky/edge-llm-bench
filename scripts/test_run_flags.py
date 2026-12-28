@@ -36,6 +36,7 @@ import render_dashboard_html  # noqa: E402
 import render_leaderboard  # noqa: E402
 import run_flags  # noqa: E402
 from render_leaderboard import arm_row  # noqa: E402
+from test_widths import chat_widths  # noqa: E402
 
 patch.object(render_leaderboard.public_files, "not_public", return_value="").start()      # the made-up records name files that no table has
 
@@ -675,6 +676,7 @@ class Surfaces(unittest.TestCase):
                                               (5, "org/off", "backend-not-registered"))]
         self.rows = rows_of(self.records)
 
+    @chat_widths()
     def test_the_dashboard_marks_the_number_and_names_the_reason(self):
         with tempfile.TemporaryDirectory(prefix="run-flags-dash-") as tmp:
             summary = os.path.join(tmp, "device-runs.csv")

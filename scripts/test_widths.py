@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """The widths inside which two numbers count as about the same (scripts/widths.py, methodology/widths.tsv)."""
+import contextlib
 import csv
+import datetime
+import io
 import os
 from pathlib import Path
 import sys
@@ -9,8 +12,30 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import new_records
 import published_devices
 import widths
+from bench_common import in_cells
+
+# The short chat's widths of one day, for the reply speed, the prompt speed and the time to the first word. The file's own are counted anew with each day's
+# records (widths.counted), so a test that names a number of them reads this table.
+CHAT_WIDTHS = {("Mac", "CPU"): (5, 10, 10), ("Mac", "GPU"): (5, 25, 20), ("iPhone", "CPU"): (5, 15, 5), ("iPhone", "GPU"): (5, 25, 20),
+               ("Windows PC", "CPU"): (5, 10, 10), ("Windows PC", "GPU"): (5, 15, 15), ("Windows PC", "NPU"): (5, 15, 15), ("Linux PC", "CPU"): (5, 5, 5),
+               ("Linux PC", "GPU"): (5, 25, 20), ("Android", "CPU"): (5, 80, 40), ("Android", "GPU"): (15, 20, 15), ("Android", "NPU"): (30, 25, 40)}
+
+
+@contextlib.contextmanager
+def chat_widths():
+    """The file with CHAT_WIDTHS in it. The widths of the texts are set by hand, so they stay the file's; the lines of your own devices are another file."""
+    stored = widths.lines
+
+    def lines(path=None):
+        if path not in (None, widths.WIDTHS_TSV):
+            return stored(path)
+        numbers = list(widths.NUMBER.values())
+        return {k: dict(line, width_percent=str(CHAT_WIDTHS[k[:2]][numbers.index(k[2])])) if k[3] == widths.CHAT else line for k, line in stored(path).items()}
+    with patch.object(widths, "lines", lines):
+        yield
 
 
 class TheFile(unittest.TestCase):
@@ -24,6 +49,7 @@ class TheFile(unittest.TestCase):
                 self.assertEqual(bool(int(line["sets"])), bool(line["measured_on"]))
 
     def test_the_width_is_what_its_count_or_its_neighbours_give(self):
+        far = {}
         for key, line in widths.lines().items():
             with self.subTest(key):
                 if not int(line["sets"]):
@@ -33,8 +59,34 @@ class TheFile(unittest.TestCase):
                 counted = line["one_in_twenty_lies_past_percent"]
                 if key[3] == widths.CHAT:
                     self.assertEqual(line["width_percent"], counted)
-                elif int(counted) > 2 * float(line["width_percent"]):       # the widths of the texts are set by hand, with the count beside them
-                    self.assertTrue(line["note"])
+                elif int(counted) > 2 * float(line["width_percent"]) and not line["note"]:       # the widths of the texts are set by hand, with the count beside them
+                    far[key] = 2 * float(line["width_percent"])
+        self.assertEqual(new_records.overdue(self.without_a_note(far)), [])
+
+    def without_a_note(self, far):
+        """{line: twice its width} -> [(the day of the newest set that lies past it, what is missing)]"""
+        if not far:
+            return []
+        with (Path(widths.ROOT) / "results/summary/device-runs.csv").open(newline="", encoding="utf-8") as fh:
+            found = list(widths.sets(in_cells(list(csv.DictReader(fh))), widths.left_out()))
+        days = {k: max((x["day"] for x in found if (x["device_kind"], x["processor"], x["number"], x["task"]) == k and x["move"] > limit), default="2026-01-01") for k, limit in far.items()}
+        return [(days[k], f"methodology/widths.tsv: the {k[2]} of a text on {k[0]}, {k[1]}: more than one set in twenty lies past twice the width, and no note says why") for k in far]
+
+    def test_a_count_past_twice_the_width_of_a_text_waits_for_its_note(self):
+        """A session can bring such a set at any hour. The test names it at once and fails some days later."""
+        key = "Windows PC", "CPU", "reply speed", widths.TEXT
+        stored, today = widths.lines(), datetime.date.today()
+        for days, late in ((0, 0), (new_records.DAYS + 1, 1)):
+            day = str(today - datetime.timedelta(days))
+            one = dict(zip(("device_kind", "processor", "number", "task"), key), day=day, move=15.1)
+            with self.subTest(days=days), patch.object(widths, "sets", lambda rows, without: [one, dict(one, day="2026-10-01", move=9.0)]), \
+                    contextlib.redirect_stdout(io.StringIO()) as said:
+                gaps = self.without_a_note({key: 10.0})
+                self.assertEqual([d for d, _ in gaps], [day])
+                self.assertEqual(len(new_records.overdue(gaps)), late)
+                self.assertEqual("needs a person" in said.getvalue(), not late)
+        self.assertEqual(self.without_a_note({}), [])
+        self.assertIn(key, stored)
 
     def test_the_readers_ask_by_runtime_or_by_processor(self):
         for platform, at, metric, percent in (("android", "litert-lm-gpu", "decode_tps", 20), ("android", "GPU", "prefill_tps", 30), ("android", "llama.cpp", "ttft_ms", 10),
@@ -51,12 +103,23 @@ class TheFile(unittest.TestCase):
 
     def test_the_short_chat_uses_the_count_of_the_phone_group(self):
         """The CPU and NPU have different counts for the short chat."""
-        for metric, percent in (("prefill_tps", 80), ("ttft_ms", 40)):
-            self.assertEqual(widths.width("android", "litert-lm-cpu", metric, "short-chat"), percent)
-            self.assertEqual(widths.said("android", "CPU", metric, "short-chat"), f"{percent} %")
-            self.assertEqual(widths.width("android", "CPU", metric, "long-context-1024-gen256"), 10)
-            self.assertEqual(widths.width("android", "NPU", metric, "short-chat"), 25 if metric == "prefill_tps" else 40)
-        self.assertEqual(widths.width("android", "CPU", "decode_tps", "short-chat"), 5)
+        with chat_widths():
+            for metric, percent in (("prefill_tps", 80), ("ttft_ms", 40)):
+                self.assertEqual(widths.width("android", "litert-lm-cpu", metric, "short-chat"), percent)
+                self.assertEqual(widths.said("android", "CPU", metric, "short-chat"), f"{percent} %")
+                self.assertEqual(widths.width("android", "CPU", metric, "long-context-1024-gen256"), 10)
+                self.assertEqual(widths.width("android", "NPU", metric, "short-chat"), 25 if metric == "prefill_tps" else 40)
+            self.assertEqual(widths.width("android", "CPU", "decode_tps", "short-chat"), 5)
+
+    def test_each_short_chat_is_read_from_its_own_line_of_the_file(self):
+        """The same look-up on the file as it is today, whatever its numbers are."""
+        for platform, kind in widths.KIND.items():
+            for (device_kind, place, number, task), line in widths.lines().items():
+                if (device_kind, task) == (kind, widths.CHAT):
+                    metric = next(m for m, name in widths.NUMBER.items() if name == number)
+                    with self.subTest(platform=platform, place=place, metric=metric):
+                        self.assertEqual(widths.width(platform, place, metric, "short-chat"), float(line["width_percent"]))
+                        self.assertEqual(widths.said(platform, place, metric, "short-chat"), f"{float(line['width_percent']):g} %" + ("" if int(line["sets"]) else ", not measured yet"))
 
     def test_the_listed_phones_do_not_change_widths_tsv(self):
         listed = published_devices.pattern()

@@ -935,13 +935,14 @@ class OneWord(unittest.TestCase):
     restless = "SM-S942Q", "CPU", "llama.cpp", "short-chat", "prefill"
 
     def test_the_limits_are_the_ones_of_the_place(self):
-        limit = changed.place_limit(*self.restless)
-        self.assertGreater(limit, changed.RESTLESS)
-        nights = [(night(n), side(100, 0.5), side(100 - changed.least(limit, -1) + 2, 0.5)) for n in (1, 2)]
-        found = changed.verdict(nights, "android", self.restless)
-        self.assertEqual((found["sign"], found["limit"], found["each"], found["known"]), (0, limit, limit, True))
-        self.assertEqual(changed.judged(nights, limit)["sign"], -1)       # what a reader would say that left the place's own limit out
-        self.assertEqual(changed.verdict([(at, old, side(100 - changed.least(limit, -1) - 2, 0.5)) for at, old, _ in nights], "android", self.restless)["sign"], -1)
+        with moves(entry("SM-S942Q", runtime="llama.cpp", sizes=[24.0] * 5), entry("SM-S942Q", sizes=[60.0] * 5), entry("Another phone", sizes=[90.0] * 5)):
+            limit = changed.place_limit(*self.restless)
+            self.assertEqual(limit, 24)
+            nights = [(night(n), side(100, 0.5), side(100 - changed.least(limit, -1) + 2, 0.5)) for n in (1, 2)]
+            found = changed.verdict(nights, "android", self.restless)
+            self.assertEqual((found["sign"], found["limit"], found["each"], found["known"]), (0, limit, limit, True))
+            self.assertEqual(changed.judged(nights, limit)["sign"], -1)       # what a reader would say that left the place's own limit out
+            self.assertEqual(changed.verdict([(at, old, side(100 - changed.least(limit, -1) - 2, 0.5)) for at, old, _ in nights], "android", self.restless)["sign"], -1)
 
     def test_a_place_without_a_history_says_so_itself(self):
         found = changed.verdict([(night(1), side(100, 0.5), side(92, 0.5))], "android", ("A new phone", "CPU", "LiteRT-LM", "short-chat", "prefill"))

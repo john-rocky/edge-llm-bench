@@ -41,6 +41,7 @@ import public_files  # noqa: E402
 import render_leaderboard as board  # noqa: E402
 import row_colours  # noqa: E402
 import run_flags  # noqa: E402
+from test_widths import chat_widths  # noqa: E402
 
 # files models/file-bits.json has read: every group at 4 bits, the same for llama.cpp, a 4-bit body with a 6-bit embedding,
 # every group at 8; and one it has not
@@ -2058,7 +2059,7 @@ class SameState(unittest.TestCase):
                     for arm, v, minutes in (("litert-lm-cpu", 112, (1, 4, 5)), ("onnxruntime-genai-cpu", 100, (2, 3, 6)))]
             return board.row_marks("android", SHORT, dict(enumerate(pair))), board.order("android", SHORT, *pair)
 
-        with tempfile.TemporaryDirectory() as folder, patch.object(board, "set_line", SET_LINE):
+        with tempfile.TemporaryDirectory() as folder, patch.object(board, "set_line", SET_LINE), chat_widths():
             local = pathlib.Path(folder) / "widths-local.tsv"
             with patch.object(widths, "LOCAL_TSV", local):
                 self.assertEqual(widths.said(*args, phone), "10 %, not measured yet")
@@ -2105,9 +2106,10 @@ class SameState(unittest.TestCase):
             self.assertEqual([row_colours.width("android", "NPU", "decode_tps", task) for task in ("short-chat", NATIVE)], [50, 5])       # the GPU's
         with patch.object(row_colours.widths, "line", return_value=None):
             self.assertEqual(row_colours.width("a new system", "GPU", "decode_tps"), 5)
-        legend = board.row_legend(SHORT)
-        self.assertIn("within 5 to 25 % (Android phones: 5 to 80 %)", legend)
-        self.assertIn("Android CPU: 5 % for replies, 80 % for prompts, 40 % for the first token.", legend)
+        with chat_widths():
+            legend = board.row_legend(SHORT)
+            self.assertIn("within 5 to 25 % (Android phones: 5 to 80 %)", legend)
+            self.assertIn("Android CPU: 5 % for replies, 80 % for prompts, 40 % for the first token.", legend)
 
     def test_short_words_for_the_reasons_in_the_tables(self):
         """Read the producers, independently of NOTE_WORDS. Keep formatted reasons together, including both arms of a choice."""
@@ -2203,16 +2205,17 @@ class SameState(unittest.TestCase):
     def test_the_short_chat_colours_include_the_edge_of_each_width(self):
         arms = ("litert-lm-cpu", "llama.cpp", "onnxruntime-genai")
         self.assertEqual({board.place("android", arm) for arm in arms}, {"CPU"})
-        self.assertEqual([row_colours.width("android", "CPU", metric, "short-chat") for metric in ("prefill_tps", "ttft_ms")], [80, 40])
-        for metric, values, letters, wide in (("prefill_tps", (181, 181, 100), "ggr", False), ("prefill_tps", (180, 180, 100), "ggg", True), ("prefill_tps", (179, 179, 100), "ggg", True), ("prefill_tps", (181, 104, 100), "gg.", True),
-                                              ("ttft_ms", (100, 100, 141), "ggr", False), ("ttft_ms", (100, 100, 140), "ggg", True), ("ttft_ms", (100, 100, 139), "ggg", True)):
-            line = {arm: cell("android", arm, (v - .1, v, v + .1), NATIVE, cold=False, metric=metric) for arm, v in zip(arms, values)}
-            got = board.row_marks("android", "short-chat", line, metric, estimate=dict(zip(arms, values)))      # the values as they are: the test is about the width
-            with self.subTest(metric=metric, values=values):
-                self.assertEqual("".join({"best": "g", "worst": "r"}.get(got.marks.get(arm), ".") for arm in arms), letters)
-                self.assertEqual(bool(got.wide), wide)
-                self.assertNotIn("not compared", board.table_note({"A": got, "B": got})[0])
-                self.assertIn("worst", board.row_marks("android", NATIVE, line, metric, estimate=dict(zip(arms, values))).marks.values())       # a long text has the small width
+        with chat_widths():
+            self.assertEqual([row_colours.width("android", "CPU", metric, "short-chat") for metric in ("prefill_tps", "ttft_ms")], [80, 40])
+            for metric, values, letters, wide in (("prefill_tps", (181, 181, 100), "ggr", False), ("prefill_tps", (180, 180, 100), "ggg", True), ("prefill_tps", (179, 179, 100), "ggg", True), ("prefill_tps", (181, 104, 100), "gg.", True),
+                                                  ("ttft_ms", (100, 100, 141), "ggr", False), ("ttft_ms", (100, 100, 140), "ggg", True), ("ttft_ms", (100, 100, 139), "ggg", True)):
+                line = {arm: cell("android", arm, (v - .1, v, v + .1), NATIVE, cold=False, metric=metric) for arm, v in zip(arms, values)}
+                got = board.row_marks("android", "short-chat", line, metric, estimate=dict(zip(arms, values)))      # the values as they are: the test is about the width
+                with self.subTest(metric=metric, values=values):
+                    self.assertEqual("".join({"best": "g", "worst": "r"}.get(got.marks.get(arm), ".") for arm in arms), letters)
+                    self.assertEqual(bool(got.wide), wide)
+                    self.assertNotIn("not compared", board.table_note({"A": got, "B": got})[0])
+                    self.assertIn("worst", board.row_marks("android", NATIVE, line, metric, estimate=dict(zip(arms, values))).marks.values())       # a long text has the small width
 
     def test_where_one_file_moves_by_more_than_twice_nothing_is_compared(self):
         def row_of(arms, metric, task="short-chat", change=None):
@@ -2722,8 +2725,8 @@ class SameState(unittest.TestCase):
     def test_a_short_chat_has_lines_of_its_own_and_a_wide_one_on_a_phone_s_processor(self):
         """The first word needs a larger lead in the short chat than in a text. The explanation gives the width."""
         chat, text = "short-chat", LONG
-        with patch.object(board, "set_line", SET_LINE):
-            self.assertGreater(*(board.set_line("mac", "GPU", "ttft_ms", t) for t in (chat, text)))
+        with patch.object(board, "set_line", SET_LINE), chat_widths():
+            self.assertEqual([board.set_line("mac", "GPU", "ttft_ms", t) for t in (chat, text)], [20, 5])
             self.assertEqual([board.set_line("android", "CPU", m, chat) for m in ("decode_tps", "prefill_tps", "ttft_ms")], [5, 80, 40])
             self.assertEqual([board.set_line("android", "CPU", m, text) for m in ("decode_tps", "prefill_tps", "ttft_ms")], [10, 10, 10])
             for task, metric, speed, near in ((chat, "ttft_ms", 13, True), (chat, "ttft_ms", 20, False), (chat, "ttft_ms", 30, False), (chat, "decode_tps", 30, False), (text, "ttft_ms", 20, False)):
@@ -4118,10 +4121,11 @@ class SameState(unittest.TestCase):
                 self.assertEqual(board.runs_apart(plat, arm, a, metric), (100, last) if far else ())
                 self.assertEqual(board.apart_mark(plat, arm, a, metric), f" ⚠ runs 100 to {last}" if far else "")
         self.assertEqual([board.runs_apart("mac", "llama.cpp", {"shown_ranges": {"decode_tps": ends}, "task": LONG}) for ends in (None, [50, 100, 1])], [(), ()])      # no run, or one
-        for metric, last, text, chat in (("prefill_tps", 175, (100, 175), ()), ("ttft_ms", 135, (100, 135), ()), ("decode_tps", 108, (), (100, 108))):      # a short chat has widths of its own
-            for task, want in ((LONG, text), (SHORT, chat)):
-                with self.subTest(metric=metric, task=task):
-                    self.assertEqual(board.runs_apart("android", "llama.cpp", {"shown_ranges": {metric: [100, last, 3]}, "task": task}, metric), want)
+        with chat_widths():
+            for metric, last, text, chat in (("prefill_tps", 175, (100, 175), ()), ("ttft_ms", 135, (100, 135), ()), ("decode_tps", 108, (), (100, 108))):      # a short chat has widths of its own
+                for task, want in ((LONG, text), (SHORT, chat)):
+                    with self.subTest(metric=metric, task=task):
+                        self.assertEqual(board.runs_apart("android", "llama.cpp", {"shown_ranges": {metric: [100, last, 3]}, "task": task}, metric), want)
 
     def test_the_two_ends_beside_a_number_are_those_of_the_number_that_is_shown(self):
         """An order reads a prompt speed by a clock of its own (prompt_speed), and its ends once stood beside the engine's number: 7,889 with "runs 6,976 to 7,633"."""

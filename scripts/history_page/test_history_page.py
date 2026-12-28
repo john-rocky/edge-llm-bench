@@ -49,6 +49,7 @@ from reasons import reason_text  # noqa: E402
 import build_summary  # noqa: E402
 from build_summary import DEVICE_FIELDS  # noqa: E402
 from gsm8k_answer import extract  # noqa: E402
+from test_widths import chat_widths  # noqa: E402
 
 SET_LINE, judge.set_line = judge.set_line, lambda plat, where, metric, task="", device="": judge.APART
 judge.fastest_forms.TABLE = "none"      # the records here are made up, and the repository's own table says nothing of them
@@ -4865,6 +4866,7 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(page.count("runs 50.0 to 66.0"), 1)        # in the entry alone
         self.assertIn("Runs that lie far apart include decode, runs 50.0 to 66.0.", page)
 
+    @chat_widths()
     def test_the_run_range_and_colours_are_the_same_with_both_tables(self):
         task = {"task": "native-benchmark-20x128"}
         stalled = dict(task, each=[(0.5, 100.0), (0.9, 101.0), (0.4, 99.0)])
