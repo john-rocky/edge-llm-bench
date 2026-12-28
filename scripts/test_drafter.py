@@ -656,6 +656,47 @@ class Apart(Fixture):
                 unittest.mock.patch.object(judge, "_raw_file", self.raw):
             return judge.generate()
 
+    def test_both_pages_choose_a_whole_pair(self):
+        def run(mode, speed, version="v0.21.0", **settings):
+            if mode == "on":
+                settings["drafter"] = {"guessedTokens": 10}
+            return ("litert-lm-gpu-drafter-" + mode, version, speed, 1000,
+                    dict(cold=True, spread=0, speculativeDecoding=mode == "on", **settings))
+
+        pair = [run("off", 30), run("on", 60)]
+        cases = {
+            "release": [pair + [run("on", 90, "v0.22.0")]],
+            "day": [[run("off", 10), run("on", 40)], pair, [run("on", 90)]],
+            "pin": [pair, [run("off", 20, "v0.22.0"), run("on", 90, "v0.22.0")]],
+            "length": [pair + [run("off", 10, contextTokens=4096), run("on", 90, contextTokens=4096)]],
+            "prompt": [pair + [run("on", 90, promptVersion="other")]],
+            "text": [pair + [run("on", 90, way="+text-prompt")]],
+            "file": [pair + [run("on", 90, sha="a" * 64)]],
+            "unpaired": [[pair[0], run("on", 90, promptVersion="other")]],
+        }
+        for case, days in cases.items():
+            results = test_history_page.Results(os.path.join(self.dir, case))
+            for day, rows in enumerate(days, 20):
+                results.session(f"2026-12-{day}", rows)
+            folder = records.read(results.path)
+            with unittest.mock.patch.object(judge, "_pin", return_value="v0.21.0" if case == "pin" else None):
+                md = [line.split(" | ")[5:8] for line in judge.drafter_lines(folder.rows) if "| litert-lm-gpu |" in line]
+                html = page.render(news.compute(folder))
+                shown = re.findall(r"<td>litert-lm-gpu</td><td>[^<]*</td><td>([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td>", html)
+                expected = [("30.0", "—", "—"), ("—", "90.0", "—")] if case == "unpaired" else [("30.0", "60.0", "2.00")]
+                for name, found in (("markdown", md), ("history", shown)):
+                    with self.subTest(case=case, page=name):
+                        self.assertCountEqual(map(tuple, found), expected)
+
+    def test_long_input_table_leaves_out_helper_runs(self):
+        rows = [dict(r, task="native-benchmark-4096x256") for r in self.rows if drafter_of(r["runtime"]) and r["task"] == TEXT]
+        self.assertEqual([r["runtime"] for r in judge.long_input_rows(rows)], [])
+
+    def test_the_pin_is_the_plain_programs(self):
+        with unittest.mock.patch.object(judge, "_pin", return_value="v0.21.0") as pin:
+            judge.newer_than_pin({"platform": "mac", "runtime": "litert-lm-drafter-on", "engine_version": "v0.22.0"})
+            pin.assert_called_once_with("mac", "litert-lm")
+
     def test_helper_columns_use_the_printed_first_token_and_peak(self):
         folder = test_history_page.helper_example(os.path.join(self.dir, "helper"))
         main, pair = self.helper_markdown(folder).split("## With and without a helper model", 1)

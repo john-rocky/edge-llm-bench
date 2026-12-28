@@ -1874,19 +1874,19 @@ def drafter_table(data, rows):
         if not (current := S.now(row)):
             continue
         cells = collections.defaultdict(dict)
-        for line in current["cells"].values():
-            point = line["current"]
+        other = [line for line in row["older"] if drafter_of(line["arm"])]
+        for line in (*current["cells"].values(), *other):
             half = drafter_of(line["arm"])
-            key = plain_arm(line["arm"]), point["model_id"], point["file"], half is None
-            cells[key][half] = point
+            for point in line["every"] if half else [line["current"]]:
+                key = plain_arm(line["arm"]), point["model_id"], point["file"], half is None
+                points = cells[key].setdefault(half, {})
+                points[judge.drafter_key(point["rows"][0]) if half else None] = point
         for (arm, model, file, plain), halves in sorted(cells.items()):
-            off = halves.get("off", halves.get(None, {}))
-            for mode in [mode for mode in ("on", "adaptive") if mode in halves] or [None]:
-                on = halves[mode] if mode else {}
+            for mode, off, on in judge.drafter_pairs(halves):
                 speeds = tuple(S.printed(point, "decode_tps")[0] if point else None for point in (off, on))
                 first_tokens = [measure(point, "ttft_ms") for point in (off, on)]
                 peaks = [measure(point, "mem_peak_mb") for point in (off, on)]
-                helper, numbers = judge.drafter_numbers(off.get("a"), on.get("a"), speeds, first_tokens, peaks)
+                helper, numbers = judge.drafter_numbers(off and off["a"], on and on["a"], speeds, first_tokens, peaks)
                 without, with_speed = (number("decode_tps", speed) for speed in speeds)
                 if plain:
                     mid = drafters.tracked_id(model, file, row["model"])

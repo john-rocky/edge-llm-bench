@@ -4140,7 +4140,7 @@ def _pin(platform, runtime):
 def newer_than_pin(r):
     """Is a run (a row of device-runs.csv) of a newer release than the one pinned for its engine on its platform? The pin is the one in
     this tree, not the one of the run's day: a pin that moves, or goes back, changes the answer for every run by itself."""
-    pin = _pin(r.get("platform"), r.get("runtime"))
+    pin = _pin(r.get("platform"), plain_arm(r.get("runtime")))
     return newer_release(r.get("engine_version"), RELEASE_TAGS.get(pin, pin))       # a pin that is a revision goes by its release
 
 
@@ -4718,8 +4718,11 @@ def one_sitting(rows, include_cpu_capped=False):
     newest = latest_session(rows, include_cpu_capped)[0]
     campaign, day, chosen = newest[0]["campaign"], (newest[0]["timestamp"] or "")[:10], program(newest[0])
     found = _lengths(r for r in rows if r["campaign"] == campaign and program(r) == chosen and text_prompt(r) == text_prompt(newest[0]) and (campaign or (r["timestamp"] or "")[:10] == day))
-    found = {length: runs for length, runs in found.items() if length in _lengths(newest)}
+    return _by_length({length: runs for length, runs in found.items() if length in _lengths(newest)})
 
+
+def _by_length(found):
+    """The smallest context that holds the question and answer comes first."""
     def holds(length):
         tokens, need = fnum(length), [(fnum(r.get("prompt_tokens")) or 0) + (fnum(r.get("gen_tokens")) or 0) for r in found[length]]
         return (tokens is None or tokens < max(need), tokens or 0)
@@ -5984,6 +5987,38 @@ def drafter_numbers(without, with_helper, speeds, first_tokens, peaks):
                                 " / ".join(first_tokens), " / ".join(peaks), date)
 
 
+def drafter_key(r):
+    """What two halves of one file must share before their speeds can be compared."""
+    return (r["campaign"], r["engine_version"], r.get("model_sha256") or "", r.get("context_tokens") or "",
+            r.get("prompt_version") or "", text_prompt(r), program(r))
+
+
+def drafter_pairs(halves):
+    """For each mode choose among whole pairs first. A lone half gets a line of its own."""
+    def choose(points):
+        rows = [r for point in points.values() for r in point["rows"]]
+        session, _ = latest_session(rows, on_lab_phone(rows[0]))
+        runs = next(iter(_by_length(_lengths(session)).values()))
+        return drafter_key(max(runs, key=lambda r: r["timestamp"]))
+
+    if None in halves:      # an ordinary run of a question only in this table
+        yield None, halves[None][None], None
+        return
+    off = halves.get("off", {})
+    paired = False
+    for mode in ("on", "adaptive"):
+        if enabled := halves.get(mode):
+            both = {key: point for key, point in off.items() if key[0] and key in enabled}
+            if both:
+                key = choose(both)
+                yield mode, off[key], enabled[key]
+                paired = True
+            else:
+                yield mode, None, enabled[choose(enabled)]
+    if off and not paired:
+        yield None, off[choose(off)], None
+
+
 def drafter_lines(device_rows):
     """The rows with drafter= in their list, on every text task: each model with its helper model beside the same row without it, in no
     other table. A ratio stands there only for two halves of one campaign."""
@@ -5995,33 +6030,35 @@ def drafter_lines(device_rows):
         if (half or r["task"] in TEXT_KINDS) and r["model_id"] and r["device"]:
             key = (r.get("platform") or "?", r["device"], logical_model(r["model_id"]), r["task"],
                    plain_arm(r["runtime"]), r["model_id"], os.path.basename(r.get("model_file") or ""), half is None)
-            cells.setdefault(key, {}).setdefault(half, []).append(r)
+            points = cells.setdefault(key, {}).setdefault(half, {})
+            points.setdefault(drafter_key(r) if half else None, {"rows": []})["rows"].append(r)
     if not cells:
         return []
     out = ["## With and without a helper model", "", HELPER, "",
            "| " + " | ".join(HELPER_COLUMNS) + " |",
            "|" + "---|" * len(HELPER_COLUMNS)]
     details = []
+
+    def measure(point):
+        if not point:
+            return None, None, "—"
+        a = cell_row(point["rows"])
+        value = _headline(point["rows"][0], a)
+        if value:
+            details.append(a)
+        return a, value, marked_value(a, value, fmt(value)) + left_out_note(a)
+
     for (_, device, model, task, arm, mid, file, plain), halves in sorted(cells.items()):
-        read = {half: cell_row(rows) for half, rows in halves.items()}
-        value = {half: _headline(halves[half][0], a) for half, a in read.items()}
-        details.extend(a for k, a in read.items() if value[k])
-
-        def speed(half):
-            return marked_value(read.get(half), value.get(half), fmt(value.get(half))) + (left_out_note(read[half]) if half in read else "")
-
-        for mode in [mode for mode in ("on", "adaptive") if mode in read] or [None]:
-            off = None if plain else "off"
-            without = speed(off)
-            enabled = speed(mode) if mode else "—"
+        for mode, off, on in drafter_pairs(halves):
+            left, before, without = measure(off)
+            right, after, enabled = measure(on)
             if plain:
                 enabled = drafters.helper_word(drafters.tracked_id(mid, file, model), engine_of(arm))
             if mode == "adaptive":
                 enabled += f" ({ADAPTIVE_WORDS})"
-            left, right = read.get(off), read.get(mode) if mode else None
             first_tokens = [marked_value(a, a["ttft"], fmt(a["ttft"])) + helper_clock_note(a) if a else "—" for a in (left, right)]
             peaks = [marked_value(a, a["mem_peak"], dashboard_fmt(a["mem_peak"], 0)) if a else "—" for a in (left, right)]
-            helper, numbers = drafter_numbers(left, right, (value.get(off), value.get(mode) if mode else None), first_tokens, peaks)
+            helper, numbers = drafter_numbers(left, right, (before, after), first_tokens, peaks)
             artifact = f"`{file or mid}`" + (f" + `{helper}`" if helper else "")
             row = (device_name(device), model, HELPER_QUESTIONS.get(task, task), MLX_VLM_NAME if arm == "mlx-vlm" else arm, artifact, without, enabled, *numbers)
             out.append("| " + " | ".join(row) + " |")
@@ -6051,7 +6088,7 @@ def long_input_rows(device_rows):
     lines, answers = {}, long_answers(device_rows)
     for r in device_rows:
         plat = r.get("platform") or "?"
-        if not r["model_id"] or not r["device"]:
+        if not r["model_id"] or not r["device"] or drafter_of(r["runtime"]):
             continue
         if (m := re.match(r"native-benchmark-(\d+)x\d+$", r["task"])) and int(m[1]) >= LONG_CONTEXT_TOKENS:
             if not is_beside_capture(plat, r["runtime"], r["model_id"], r["task"], r.get("source")):

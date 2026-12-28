@@ -212,7 +212,8 @@ def build_lines(folder):
             r = dict(r, _open=said["open"])
             if not said["shown"]:
                 r.update(text_check="FAIL:" + ",".join(said["failed"]), _answer=said["answer"])
-        groups[(*key, context)][(r["campaign"], r["engine_version"], judge.program(r))].append(r)
+        sitting = judge.drafter_key(r) if drafter_of(r["runtime"]) else (r["campaign"], r["engine_version"], judge.program(r))
+        groups[(*key, context)][sitting].append(r)
     lines, both = [], {key[:3] for key in groups if key[7]}
     every_length = collections.defaultdict(list)       # a line's runs beside those of the same file at other context lengths (_with_other_sets)
     for (platform, device, arm, repo, name, task, own, special, top1, context), sittings in groups.items():
@@ -222,7 +223,7 @@ def build_lines(folder):
         variant = ", ".join(filter(None, (variant, own and f"own build {own}", general, top1 and "top-1")))
         program = f"{family} ({variant})" if variant else family
         variant = ", ".join(filter(None, (variant, setting)))
-        points = [make_point(sitting, engine, not_against_itself(judge.one_prompt(rows, on_lab_phone(rows[0])))) for (sitting, engine, _), rows in sittings.items()]
+        points = [make_point(sitting, engine, not_against_itself(judge.one_prompt(rows, on_lab_phone(rows[0])))) for (sitting, engine, *_), rows in sittings.items()]
         # a build under a label (a nightly, a side build) never stands in for a release (latest_session)
         if any(version_key(p["engine"]) for p in points):
             points = [p for p in points if version_key(p["engine"])]
