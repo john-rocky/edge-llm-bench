@@ -373,16 +373,20 @@ REASON = {"kind": "the first runs of their kind", "field": "a value that no run 
           "relation": "a relation between measurements no earlier run broke"}
 
 
-def sentence(way, known=None):
+def sentence(way, known=None, runs=()):
     """One line for a person."""
     name, where, what = way
+    if name == "bits":
+        example = next((r["model_file"] for r in runs if r.get("model_file")), "")
+        if not example and runs:
+            example = runs[0]["quantization"]
+        return f"a file's bits described in another form: {what}" + (f" (for example, {example})" if example else "")
     return {"no word": f"{where}: record-kinds.tsv has no word for {what}",
             "kind": f"the first runs of their kind: {where}",
             "field": f"no run on {where} had a value in {what} before",
             "empty": f"{where}: {what} is empty, and " + ("without it nobody knows which row the run belongs to" if never(way, known) else "every run of this kind had it"),
             "word": f"a new word in {where}: {what}",
             "version": f"{where}: a release named in another form ({what})",
-            "bits": f"a file's bits described in another form: {what}",
             "flag": f"a mark that no run had: {what}",
             "setting": f"a setting that no run named: {what}",
             "two at once": f"two releases of {what} side by side, for the first time on {where}",
@@ -512,10 +516,11 @@ def main(argv=None):
         return 0
     sets = folder_rows(args.folders) if args.folders else {SUMMARY_REL: summary()}
     for folder, rows in sets.items():
-        for way in unlisted(rows, known):
-            new[way].append(os.path.basename(folder.rstrip("/")))
-    for way, names in new.items():
-        print(f"{sentence(way, known)} ({names[0]}{f' and {len(names) - 1} more' if len(names) > 1 else ''})")
+        for way, runs in unlisted(rows, known).items():
+            new[way].append((os.path.basename(folder.rstrip("/")), runs))
+    for way, found in new.items():
+        folder, runs = found[0]
+        print(f"{sentence(way, known, runs)} ({folder}{f' and {len(found) - 1} more' if len(found) > 1 else ''})")
     if not new:
         print(f"every way of {sum(map(len, sets.values()))} runs is in the list")
     if not args.allow:

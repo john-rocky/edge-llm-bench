@@ -305,6 +305,17 @@ class SetTest(unittest.TestCase):
         self.assertEqual(held.marks, [m for m in said.marks if not m["detail"].startswith("the first runs of their kind")])      # the rest is only said
         self.assertTrue(held.marks)
 
+    def test_a_new_bits_notice_names_a_real_file(self):
+        self.write(self.rows)
+        changed = dict(self.rows[0], quantization="UD-Q4_K_XL", model_file="model-UD-Q4_K_XL.gguf")
+        notice = "a file's bits described in another form: UD-Q9_K_XL (for example, model-UD-Q4_K_XL.gguf)"
+        out = io.StringIO()
+        with patch.object(forms, "folder_rows", return_value={self.folder: [changed]}):
+            self.assertIn(f"{notice} (1 run)", [m["detail"] for m in self.check().marks])
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(forms.main([self.folder, "--list", os.path.join(self.top, forms.LIST_REL)]), 1)
+        self.assertIn(notice, out.getvalue())
+
     def test_a_run_that_does_not_say_its_row_has_a_rule_of_its_own(self):
         self.write(self.rows)
         with patch.object(forms, "HOLDS", True), patch.object(forms, "folder_rows", return_value={self.folder: [dict(self.rows[0], os_version="")]}):

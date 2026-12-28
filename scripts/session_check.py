@@ -1141,7 +1141,7 @@ class Check:
             say(f"the summary's reader cannot take its runs ({type(error).__name__}: {short(str(error), 120)})")
             return
         for way, runs in new.items():
-            say(f"{record_forms.sentence(way, known)} ({len(runs)} run{'s' * (len(runs) != 1)})", runs, record_forms.stops(way, known),
+            say(f"{record_forms.sentence(way, known, runs)} ({len(runs)} run{'s' * (len(runs) != 1)})", runs, record_forms.stops(way, known),
                 "row-unknown" if record_forms.never(way, known) else "new-form")
 
     def check_stopped(self):
