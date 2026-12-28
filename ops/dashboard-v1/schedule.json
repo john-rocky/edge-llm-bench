@@ -633,7 +633,7 @@
           "tag": "t",
           "cells": "matrices/dashboard-text-v1-mac-t.cells",
           "mem_gb": 16,
-          "expected_hours": 0.9
+          "expected_hours": 0.7
         },
         {
           "tag": "u",
