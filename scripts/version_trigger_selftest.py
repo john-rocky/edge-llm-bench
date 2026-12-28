@@ -1029,7 +1029,7 @@ def phone_weeks(temp, case):
             return twin(line, build) + f" exclude-on={left}:no-time-in-the-week"
         return (line.replace("v0.20.0-pregpu", build) if "engine-build=" in line else f"{line} engine-build={build}") + " beside=v0.21.0"
 
-    def tree(name, seconds, longs=0, on=None, limit=None, by_day=()):
+    def tree(name, seconds, longs=0, on=None, limit=None, by_day=(), paged=gpu):
         root = temp / name
         pins = engine_pins("v0.21.0")
         pins["android_pins"]["litert-lm"] = "v0.20.0"
@@ -1044,7 +1044,7 @@ def phone_weeks(temp, case):
             "cells": page, "anchors": "matrices/anchors.cells", "slots": [{"at": "02:00", "only": key} for key in seconds],
             "devices": {"pixel8a": phone, "s26": dict(phone, extra_cells=extra)}})
         put(root, "matrices/anchors.cells", "android llama.cpp example/anchor short-chat file=anchor.gguf anchor=1\n")
-        for file, rows in ((page, [cpu, gpu, big, task]), (text, [cpu, gpu, big]), (native, [followed, task]),
+        for file, rows in ((page, [cpu, paged, big, task]), (text, [cpu, gpu, big]), (native, [followed, task]),
                            (stress, [cpu, gpu, task.replace("2048", "4096 exclude-on=s26:no-memory")])):
             put(root, file, "\n".join(rows) + "\n")
         lengths = {key: {"launches": {f"{arm} short-chat|1": [s] for arm in (
@@ -1061,6 +1061,10 @@ def phone_weeks(temp, case):
     assert rows(page) == [cpu, twin(cpu), gpu, twin(gpu, "v0.21.0-pregpu", "pixel8a"), big, task, twin(task)]
     assert rows(native) == [followed, task, twin(task)]
     case("a line beside runs on the phones whose night still holds it, and exclude-on= names the others in every list")
+    paged = f"{gpu} exclude-on=pixel8a:no-memory"
+    root, *_ = tree("two-reasons", {"pixel8a": 1500, "s26": 900}, paged=paged)
+    assert rows(page)[2:4] == [paged, twin(paged, "v0.21.0-pregpu")] and rows(text)[3] == twin(gpu, "v0.21.0-pregpu", "pixel8a"), (rows(page), rows(text))
+    case("a phone that a list leaves out for its own reason is named once there, when another list of the week has no time for the same line")
     assert rows(stress)[:2] == [cpu, gpu] and stress not in files
     assert platforms["android"]["reasons"] == {"a line that gets the new release with the pin move": 4,
                                                "no phone has time for it in its week": 2}

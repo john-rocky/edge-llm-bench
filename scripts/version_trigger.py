@@ -785,10 +785,11 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
                       "no phone that this request is for runs the pinned line" if cell in others else "no phone runs the pinned line")
                 output.append(raw)
                 continue
-            out = [f"{','.join(sorted(set(keys[cell])))}:{why}" for keys, why in ((left, NO_TIME), (others, NOT_NAMED)) if cell in keys]
+            # A phone keeps the reason that this line has for it: LEFT and OTHERS go by the line, whichever list of the phone holds it.
+            own = parse_exclude_on(opts["exclude-on"]) if "exclude-on" in opts else {}
+            out = {key: why for keys, why in ((left, NO_TIME), (others, NOT_NAMED)) for key in sorted(keys.get(cell, ())) if key not in own}
             if out:
-                before = [opts["exclude-on"]] if "exclude-on" in opts else []       # another phone's reason stays its own
-                twin = twin_of(twin, {"exclude-on": ";".join([*before, *out])})
+                twin = with_reasons(twin, {**own, **out})
             if platform == "mac" and number + 1 < len(raw_lines) and older_twin(
                     raw.partition("#")[0].strip(), raw_lines[number + 1].partition("#")[0].strip(), runtime, version):
                 replaced = number + 1
