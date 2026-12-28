@@ -610,7 +610,10 @@ class HistoryPage(unittest.TestCase):
             source = ("litert-community/LFM3-1.7B-LiteRT", f"LFM3-1.7B_{kind}_ekv2048.litertlm")
             return (*self.ours, {"source": source})
 
-        with unittest.mock.patch.object(judge.fastest_forms, "TABLE", "methodology/fastest-forms.tsv"):
+        # The words of the file's maker, whatever the repository's own table says of the gain today.
+        lines = [dict(x, proof=judge.fastest_forms.MAKERS) if x["id"] == "android-gpu-litert-lm-lfm3" else x
+                 for x in judge.fastest_forms.table(os.path.join(records.ROOT, "methodology", "fastest-forms.tsv"))]
+        with unittest.mock.patch.object(judge.fastest_forms, "table", return_value=lines):
             self.results.session("2026-12-23", [file_row("mixed_int4_gpu"), file_row("int8")], run="0001")
             self.results.session("2026-12-23", [file_row("int4_gpu")], run="0001", **self.pixel)
             self.assertIn("it has not been measured here yet", self.page())
