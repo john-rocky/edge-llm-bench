@@ -720,6 +720,9 @@ class ExtraCompareTest(unittest.TestCase):
         for name in ("ps", "pgrep"):  # the runner's look at other heavy programs is no part of these tests
             (tools / name).write_text("#!/bin/sh\necho S idle\n")
             (tools / name).chmod(0o755)
+        # nor is the rest of 60 s that a list gives its rows
+        (tools / "sleep").write_text('#!/bin/sh\n[ "$1" = 60 ] || exec /bin/sleep "$@"\n')
+        (tools / "sleep").chmod(0o755)
         root = self.private / campaign / "raw"
         root.mkdir(parents=True, exist_ok=True)
         return subprocess.run(
