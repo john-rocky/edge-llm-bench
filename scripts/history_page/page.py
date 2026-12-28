@@ -2362,7 +2362,7 @@ def segments(spots):
 
 
 def markers(spots, css, size, above, room):
-    """A dot per version, small dots for its repeats, a red triangle where the number got worse -> (SVG, the version names to
+    """A dot per version, small dots for its repeats, a grey triangle where the number got worse -> (SVG, the version names to
     place: (x, y, text) of the point each version starts at)."""
     out, dense, before = [], len(spots) > 26, None
     labels = []

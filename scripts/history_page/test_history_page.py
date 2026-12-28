@@ -6544,6 +6544,9 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-06", [("litert-lm-gpu", "v0.21.0", 80, 1000)], run="0100")        # and a second day of the new version says the same
         self.assertEqual([(c["direction"], c["change_pct"]) for c in self.digest()[1]["cells"]], [("lower", -20.0)])
         self.assertIn('fill="var(--bad)"', self.page())
+        style = pathlib.Path(__file__).with_name("style.css").read_text(encoding="utf-8")
+        for red, green, blue in (re.findall("..", c) for c in re.findall(r"--(?:bad|bad-tint|solid): #([0-9a-f]{6})", style) if c != "067a19"):
+            self.assertTrue(red == green == blue, "a number that got worse is marked by its triangle, not by red")
 
     def test_an_undecided_number_that_a_later_run_decides_is_news(self):
         for n in range(6):
