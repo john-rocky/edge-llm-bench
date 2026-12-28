@@ -473,6 +473,13 @@ class Week(unittest.TestCase):
         self.assertFalse(session["admitted"])
         self.assertEqual(list(pathlib.Path(run["campaign"]).glob("*.jsonl")), [])
 
+    def test_a_finished_list_without_a_week_log(self):
+        week, state, run, _, logs = self.fetched_list([TASK_LIST.strip().splitlines()[0]])
+        (self.tmp / "job.log").unlink()
+        (logs / "job.done").write_text("OK")
+        session = week.record(state, run, self.tmp)
+        self.assertEqual(session["cells_with_records"], 1)
+
     def test_a_list_cut_at_release_keeps_its_whole_row(self):
         rows = TASK_LIST.strip().splitlines()[:2]
         week, state, run, _, logs = self.fetched_list(rows)

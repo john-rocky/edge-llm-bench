@@ -953,7 +953,8 @@ if (!(Test-Path -LiteralPath '{remote}\\job.log') -and !(Test-Path -LiteralPath 
         # Parse in the temporary download. Only whole rows go into the campaign.
         stage = got / "records" / run["invocation"]
         shutil.copytree(logs, stage / "host-logs" / run["invocation"])
-        shutil.copy2(got / "job.log", stage / "host-logs" / "week.log")
+        if (got / "job.log").is_file():
+            shutil.copy2(got / "job.log", stage / "host-logs" / "week.log")
         clean = total = low = 0
         whole, complete = [], set()
         if candidates:
@@ -1133,7 +1134,7 @@ if (Test-Path -LiteralPath $done) {{ Get-Content -LiteralPath $done -Raw -Encodi
         lost = len(refused) + sum(tool in lacks["tools"] or name in lacks["models"] for tool, name in asked.values())
         why = [f"{name} ({dj.one_line(text, 160)})" for part in ("tools", "models") for name, text in lacks[part].items()]
         why += sorted(set(refused.values()))
-        log = (got / "job.log").read_text(encoding="utf-8", errors="replace")
+        log = (got / "job.log").read_text(encoding="utf-8", errors="replace") if (got / "job.log").is_file() else ""
         fetched = re.findall(r"^\[[^\]]*\] (\S+): fetched\s*$", log, re.MULTILINE)
         words = f"the files for {state['files']}: "
         words += f"{len(why)} cannot be had, {lost} of {count(len(rows), 'row')} would be left out: {'; '.join(why)}" if why else (
