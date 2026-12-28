@@ -1623,8 +1623,14 @@ def first_day_cases(tmp):
     ok(len(w.repeats) == 1 and not mine and w.took, f"first day: the night is the week's: the version has a number of the day on this phone ({mine}; {len(w.took)} lists)")
 
     w = bench("day-tries")
-    codes = [look(w, noon + datetime.timedelta(hours=h)) for h in (-3, 0, 3)]
+    codes, listed = [], []
+    for h in (-3, 0, 3):
+        codes.append(look(w, noon + datetime.timedelta(hours=h)))
+        listed.append({os.path.basename(p): pathlib.Path(p).read_text(encoding="utf-8") for p in glob.glob(os.path.join(w.base, "**", "repeat-day-*.cells"), recursive=True)})
     ok(codes == [0] * 3 and len(w.repeats) == 2 and len(said(w)) == 2 and len(w.owed) == 2, f"first day: two blocks a day, and each later look sends the post that is owed ({len(w.repeats)}; {said(w)}; {len(w.owed)})")
+    first, second = (f"repeat-day-2099-01-06-pixel11pro{x}.cells" for x in ("", "-2"))
+    ok(sorted(listed[0]) == [first] and sorted(listed[-1]) == sorted([first, second]) and listed[-1][first] == listed[0][first] and listed[-1][second] != listed[0][first]
+       and all(map(rm.is_list, listed[-1])), f"first day: each block has a list of its own, so the length of one says nothing of the next ({[sorted(x) for x in listed]})")
 
     # little room on the phone, and nothing there that the week is done with: the pairs that have it run
     rooms, done_with = {}, rm.done_with

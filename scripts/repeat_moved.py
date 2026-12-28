@@ -1319,12 +1319,14 @@ def block_now(dj, schedule, key, dev, args, dues, now, until, minutes, tries, ru
         # a pair that has no room on the phone leaves its place to the next one, and a small block runs where a large one has none
         st = room(path)
         return builds.pairs_lost(path, dev) or (st.why if st.word in (dj.NO_SPACE, dj.UNDER_FLOOR) else "")
+    # each block of a day has a list of its own: the job reckons a list from its last run, and the block before had other rows
+    named = f"{key}-{tries + 1}" if tries else key
     while True:     # the files go in the same minutes
         chosen, _, words = choose(dj, schedule, key, dev, args, dues, (end - now).total_seconds() - hold_eta.GATE_RESERVE_S - sends, minutes, fits)
         if not chosen:
             waits = TIMING in words.values()
             return none(TIMING if waits else next(iter(words.values())), waits)
-        path = write_list(dj, schedule, key, dev, date, chosen, DAY)
+        path = write_list(dj, schedule, named, dev, date, chosen, DAY)
         phone.forget(path)      # the same name with other rows
         (copies, gb), had = lacks(path), sends
         sends = gb * 1e9 / dj.send_pace(key)
@@ -1343,7 +1345,7 @@ def block_now(dj, schedule, key, dev, args, dues, now, until, minutes, tries, ru
         return none(why)
     with state(dj, key) as mine:        # a try counts from its start, so that one that is killed counts too
         mine["day"] = {"date": date, "tries": tries + 1}
-    code, reason, camp, began, _, ok, _ = sit(dj, schedule, key, dev, argparse.Namespace(**dict(vars(args), line=False)), chosen, minutes, date, f"{end:%H:%M}", DAY)
+    code, reason, camp, began, _, ok, _ = sit(dj, schedule, key, dev, argparse.Namespace(**dict(vars(args), line=False)), chosen, minutes, date, f"{end:%H:%M}", DAY, named)
     if not began:
         with state(dj, key) as mine:
             mine["day"] = {"date": date, "tries": tries}
