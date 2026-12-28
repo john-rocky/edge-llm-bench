@@ -484,7 +484,7 @@ def run(files, args, deadline, directory, history=None):
                 pairs = maths.questions(questions_for(f, args))
                 if args.missing and not args.file_plan:
                     left_seconds = deadline - time.monotonic()
-                    if left_seconds <= 0 or left_seconds < 1800 and not saved_replies(f, args)[0]:
+                    if left_seconds <= 0 or left_seconds < min(1800, f["estimate"]) and not saved_replies(f, args)[0]:
                         raise maths.OutOfTime
                 elif len(pairs) != maths.ALL and time.monotonic() + f["estimate"] > deadline:
                     raise maths.OutOfTime

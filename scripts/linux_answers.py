@@ -154,12 +154,20 @@ def guard(folder, deadline):
         os.killpg(parent, signal.SIGKILL)
 
 
+def deadlines(start, hours, until=None):
+    """When the guard stops the group and when to stop asking questions."""
+    end = start + hours * 3600
+    if until is not None:
+        end = min(end, time.monotonic() + (until - time.time()))
+    return end, end - min(900, (end - start) / 2)
+
+
 def count(folder, options, deadline=None):
     work = folder.parent.parent / "answers"
     work.mkdir(parents=True, exist_ok=True)
     args = answers.arguments(["--missing", "--out", str(work), *options])
     if deadline is None:
-        deadline = time.monotonic() + args.hours * 3600
+        _, deadline = deadlines(time.monotonic(), args.hours)
     history = History(work)
     folder.mkdir(parents=True, exist_ok=True)
     args.results = folder
@@ -210,15 +218,13 @@ if __name__ == "__main__":
     if sys.argv[2] == "--read":
         print(json.dumps(export(target)))
     else:
-        options, deadline = sys.argv[2:], None
+        options, until = sys.argv[2:], None
         if options[0] == "--until":
-            end = time.monotonic() + int(options[1]) - time.time()
-            deadline = min(end, STARTED + float(options[options.index("--hours") + 1]) * 3600)
-            if deadline <= time.monotonic() or (target / "stop").exists():
-                sys.exit(0)
-            guard(target, deadline)
-            deadline -= 30   # leave time to write the manifest
-            options = options[2:]
+            until, options = int(options[1]), options[2:]
+        end, deadline = deadlines(STARTED, float(options[options.index("--hours") + 1]), until)
+        if end <= time.monotonic() or (target / "stop").exists():
+            sys.exit(0)
+        guard(target, end)
         # Only another count shares these work files. The queue keeps measurements separate.
         with week.alone(target.name, target.parent.parent / "answers.lock"):
             if not (target / week.MANIFEST).exists():

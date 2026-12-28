@@ -1230,6 +1230,15 @@ class Home(Quiet):
         return sorted(p.name for p in (self.root / "results/raw").iterdir())
 
 
+class AnswerTimeTest(unittest.TestCase):
+    def test_the_guard_leaves_time_for_the_last_reply_and_manifest(self):
+        import linux_answers as linux
+        with patch.object(time, "time", return_value=10000), patch.object(time, "monotonic", return_value=0):
+            self.assertEqual(linux.deadlines(0, 1, 15000), (3600, 2700))
+            self.assertEqual(linux.deadlines(0, 1, 10600), (600, 300))
+            self.assertEqual(linux.deadlines(0, 0.6), (2160, 1260))
+
+
 class CountTest(Home):
     def setUp(self):
         super().setUp()
@@ -1297,7 +1306,7 @@ class CountTest(Home):
         self.assertNotIn("--after", row)
         self.assertEqual(row[row.index("--minutes") + 1], "480")
         self.assertIn("scripts/linux_answers.py", row[-1])
-        self.assertIn("--hours 7.75 --max-gb 4", row[-1])
+        self.assertIn("--hours 8 --max-gb 4", row[-1])
         self.assertEqual(self.calls("free"), [])
         self.assertFalse((self.logs / "linux-cpu-release.json").exists())
 
@@ -1494,12 +1503,12 @@ class CountTest(Home):
         self.assertNotIn("answers", (self.logs / "linux-week.json").read_text())
         self.assertNotIn("answers", self.lines[0])
 
-    def test_a_short_count_keeps_at_least_half_its_time(self):
+    def test_a_short_count_gets_its_full_hours(self):
         self.entry["answers"]["hours"] = 0.125
         self.assertEqual(self.fire()[0], 0)
         count = self.calls("enter")[-1]
         self.assertEqual(count[count.index("--minutes") + 1], "8")
-        self.assertIn("--hours 0.0625 --max-gb 4", count[-1])
+        self.assertIn("--hours 0.125 --max-gb 4", count[-1])
 
     def test_the_queue_keeps_counts_behind_the_exclusive_measurement(self):
         self.queue(answers=["running", "done"])
@@ -1512,7 +1521,7 @@ class CountTest(Home):
         self.assertEqual(count[count.index("--after") + 1], measure[1])
         self.assertEqual(count[1], measure[1] + "-answers")
         self.assertEqual(count[count.index("--minutes") + 1], "480")
-        self.assertIn("--hours 7.75 --max-gb 4", count[-1])
+        self.assertIn("--hours 8 --max-gb 4", count[-1])
         self.assertEqual(self.post.call_args.args[1], [line["campaign"]])
         self.assertFalse((self.root / self.path).exists())
         self.later(days=1)

@@ -751,6 +751,14 @@ class Answers(unittest.TestCase):
             self.command("--missing", "--remove-schedule")
             self.assertFalse(path.exists())
 
+    def test_a_fresh_file_can_fit_in_less_than_half_an_hour(self):
+        file = dict(self.files[0], bytes=700000000)
+        self.files, self.lines = [file], [self.line(file)]
+        self.command("--missing", "--hours", "0.34")
+        self.assertFalse(self.prompts)
+        self.command("--missing", "--hours", "0.35")
+        self.assertEqual(len(self.prompts), 300)
+
     def test_queue_keeps_replies_and_resumes_across_weeks(self):
         import linux_answers as linux
         file = self.files[0]
@@ -762,7 +770,7 @@ class Answers(unittest.TestCase):
                 patch.object(linux.History, "expect", autospec=True, side_effect=linux.History.expect) as expect, \
                 patch.object(linux.History, "settle", autospec=True, side_effect=linux.History.settle) as settle, \
                 contextlib.redirect_stdout(io.StringIO()):
-            for name, hours in (("one", "0.51"), ("two", "2")):
+            for name, hours in (("one", "0.76"), ("two", "2")):
                 folder = self.root / "out" / (name + "-answers")
                 linux.count(folder, ["--hours", hours, "--max-gb", "4"])
                 report = linux.export(folder)
