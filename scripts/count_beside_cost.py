@@ -36,7 +36,7 @@ def rows(summary, trial):
             found[key].append(one_pass(r["launch"], r["others_cores"], r["reply_tps"], r["prompt_tps"], r["prompt_tokens"]))
     files = collections.defaultdict(list)
     for r in in_cells(r for r in summary if r["platform"] == "mac"):
-        if board.place("mac", r["runtime"]) == "CPU":
+        if not bench_common.drafter_of(r["runtime"]) and board.place("mac", r["runtime"]) == "CPU":
             key = (r["device"], board._engine(r["runtime"]), r["cpu_threads"] or "default", r["campaign"],
                    r["engine_version"], r["model_id"], r["model_file"], r["context_tokens"], r["task"])
             files[key, r["source"]].append(r)

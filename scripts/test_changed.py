@@ -446,6 +446,13 @@ class Tree(unittest.TestCase):
         return {when: [(a["median"], b["median"], a["n"]) for a, b in pairs]
                 for when, pairs in found.get(("Phone", "GPU", "LiteRT-LM", "short", "decode"), {}).items()}
 
+    def test_helper_runs_teach_no_limits(self):
+        for day in (1, 2):
+            for mode in ("", "-drafter-off", "-drafter-on", "-drafter-adaptive"):
+                self.sitting(f"dashboard-{day}{mode}", day, 1, 100, runtime="litert-lm-gpu" + mode)
+        self.counted()
+        self.assertEqual({r["runtime"] for r in count_moves.rows_of(self.root)}, {"litert-lm-gpu"})
+
     def test_same_release_with_a_different_fixed_prompt_is_no_move(self):
         for day, speed, suffix in ((1, 100, ""), (2, 50, "+text-prompt"), (3, 60, "+text-prompt")):
             self.sitting(f"2026-12-0{day}-dashboard-a", day, 1, speed, task="native-benchmark-1024x256", harness_stamp="cli" + suffix)

@@ -68,7 +68,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import changed  # noqa: E402
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
-from bench_common import launch_rows, in_cells  # noqa: E402
+from bench_common import drafter_of, launch_rows, in_cells  # noqa: E402
 import build_summary  # noqa: E402
 from build_summary import keyed_jsonl  # noqa: E402
 from list_copy import SPREAD  # noqa: E402
@@ -99,6 +99,8 @@ def timestamp(row):
 def compared(row):
     """The weekly measurements and the Windows laptop's. Out: the Windows measurements that were made to compare two settings,
     and a lab phone's run that does not say so in its device."""
+    if drafter_of(row["runtime"]):
+        return False
     name = os.path.basename(row["campaign"])
     return (("ddp" not in name or "(DDP" in row["device"]) and ("dashboard" in name or row["platform"] == "windows" and "gpuwait" not in name)
             and bool(row["engine_version"]) and bool(row["decode_tps"] or row["prefill_tps"]) and timestamp(row) is not None)
