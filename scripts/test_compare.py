@@ -5332,7 +5332,8 @@ exist in English, and"""
             rc, output, error = self.cli("test/toy", "--device", "linux-cpu", "--file", f"llama.cpp={self.path}")
         self.assertEqual(rc, 0, error)
         run.assert_called_once()
-        self.assertIn(f"llama.cpp b13368, 3 threads: {self.path}", output)
+        pinned = json.loads((Path(compare.__file__).parent.parent / "environment.lock.json").read_text())["arms"]["llama.cpp"]["tag"]
+        self.assertIn(f"llama.cpp {pinned}, 3 threads: {self.path}", output)
         self.assertFalse((self.private_campaign() / "plans/models").exists())  # also when the runner was stopped
 
 
