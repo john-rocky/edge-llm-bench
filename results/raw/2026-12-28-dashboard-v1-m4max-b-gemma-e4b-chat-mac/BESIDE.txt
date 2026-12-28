@@ -1,0 +1,4 @@
+PAIR mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit short-chat beside=0.33.1: decode 95.7 -> 95.0 tok/s (-0.7 %; widest between a release's own launches: +2.9 % and +1.0 %), old new new old, 6 and 6 warm runs
+REFUSED mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat beside=0.33.1 reason=launch-failed (launch 2 of 4 (new) says SPREAD 7.5)
+NOTE llama.cpp beside=b13683: other programs used the CPU beside the launches (old new new old): WindowServer:48%; WindowServer:25%, another app:29%; WindowServer:72%, another app:21%, duetexpertd:94%; WindowServer:37%, another app:28%, another app:31%
+PAIR llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat beside=b13683: decode 99.1 -> 98.4 tok/s (-0.7 %; widest between a release's own launches: -0.9 % and -2.1 %), old new new old, 6 and 6 warm runs

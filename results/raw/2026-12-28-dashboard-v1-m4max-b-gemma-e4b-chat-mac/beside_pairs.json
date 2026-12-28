@@ -1,0 +1,354 @@
+{
+ "schema": 1,
+ "pairs": [
+  {
+   "runtime": "mlx-swift",
+   "model": "mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit",
+   "task": "short-chat",
+   "slug": "mlx-swift_mlx-community_gemma-4-e4b-it-qat-OptiQ-4bit_short-chat_ctx2048",
+   "tag": "0.33.1",
+   "counts": true,
+   "pinned": "0.33.0",
+   "capture": "mlx-swift_mlx-community_gemma-4-e4b-it-qat-OptiQ-4bit_short-chat_ctx2048_beside0_33_1.jsonl",
+   "order": [
+    "old",
+    "new",
+    "new",
+    "old"
+   ],
+   "launches": [
+    {
+     "side": "old",
+     "file": "mlx-swift_mlx-community_gemma-4-e4b-it-qat-OptiQ-4bit_short-chat_ctx2048.jsonl",
+     "started": "2026-12-28T06:06:41Z",
+     "ids": [
+      "7891EA2C-4E1E-46DF-8C98-0673CC7D8B49",
+      "46AEFBCE-DB55-4056-BE96-4A0A124E215D",
+      "FF8C29A1-7266-4E8F-820E-03CD64EE1286",
+      "233C02F1-F601-45FD-8E7C-5302EDFC3F07"
+     ],
+     "busyOthers": [
+      "WindowServer:48%",
+      "another app:108%",
+      "another app:29%",
+      "another app:64%",
+      "another app:92%"
+     ],
+     "decode": 93.18206069172814,
+     "prefill": 492.4598508313858,
+     "ttftMS": 43,
+     "peakMemoryMB": 6713.302665710449,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "mlx-swift_mlx-community_gemma-4-e4b-it-qat-OptiQ-4bit_short-chat_ctx2048_beside0_33_1.jsonl",
+     "started": "2026-12-28T06:08:09Z",
+     "ids": [
+      "E0ED2CB7-D79F-4885-9F93-CE0C4DFD42BB",
+      "5318C597-EF86-40BA-9ADC-AFD76552A102",
+      "30A42174-8F81-4CCC-9519-8EDC51B19860",
+      "9B86C645-5A6E-46B7-81FC-D6A2541DCBFE"
+     ],
+     "busyOthers": [
+      "WindowServer:47%",
+      "another app:24%",
+      "another app:27%"
+     ],
+     "decode": 94.09190555457994,
+     "prefill": 470.58902978834806,
+     "ttftMS": 45,
+     "peakMemoryMB": 6718.115188598633,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "mlx-swift_mlx-community_gemma-4-e4b-it-qat-OptiQ-4bit_short-chat_ctx2048_beside0_33_1.jsonl",
+     "started": "2026-12-28T06:09:33Z",
+     "ids": [
+      "84578CCF-BE20-4563-B962-6FF31701DAC4",
+      "681AA5A2-8273-4A97-B95B-E7E8F9707995",
+      "6B2B705B-5441-40BA-9B56-392DF6CC5525",
+      "3948708A-031F-42DD-8A4D-3136E238A069"
+     ],
+     "busyOthers": [
+      "WindowServer:46%",
+      "another app:71%"
+     ],
+     "decode": 95.07489470624267,
+     "prefill": 485.4585408198415,
+     "ttftMS": 44,
+     "peakMemoryMB": 6729.912086486816,
+     "warmRuns": 3
+    },
+    {
+     "side": "old",
+     "file": "beside/mlx-swift_mlx-community_gemma-4-e4b-it-qat-OptiQ-4bit_short-chat_ctx2048_beside0_33_1.old2.jsonl",
+     "started": "2026-12-28T06:10:58Z",
+     "ids": [
+      "97F79615-4FD1-46CC-88B7-2CF900C10836",
+      "1E7400D3-BBBB-46C6-B20E-8C0A0604FA36",
+      "D69793A8-F3C6-40DE-ADBA-3636EDA5D8C6",
+      "BCDAC567-E9AD-4D5F-906A-B0053215DC23"
+     ],
+     "busyOthers": [
+      "WindowServer:45%",
+      "another app:48%"
+     ],
+     "decode": 95.91527983356394,
+     "prefill": 497.4072814958295,
+     "ttftMS": 43,
+     "peakMemoryMB": 6712.271507263184,
+     "warmRuns": 3
+    }
+   ],
+   "old": {
+    "decode": 95.66035086426518,
+    "prefill": 496.32773057591686,
+    "ttftMS": 43.0,
+    "peakMemoryMB": 6712.748023986816,
+    "warmRuns": 6
+   },
+   "new": {
+    "decode": 94.98460612712779,
+    "prefill": 481.6593630464681,
+    "ttftMS": 44.5,
+    "peakMemoryMB": 6724.138637542725,
+    "warmRuns": 6
+   },
+   "changePct": {
+    "decode": -0.7,
+    "prefill": -3.0,
+    "ttftMS": 3.5,
+    "peakMemoryMB": 0.2
+   },
+   "driftPct": {
+    "old": {
+     "decode": 2.9,
+     "prefill": 1.0,
+     "ttftMS": 0.0,
+     "peakMemoryMB": -0.0
+    },
+    "new": {
+     "decode": 1.0,
+     "prefill": 3.2,
+     "ttftMS": -2.2,
+     "peakMemoryMB": 0.2
+    }
+   },
+   "programs": {
+    "old": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13368",
+     "mlx-swift": "0.33.0",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "2610b0cc36531049562ab048ba9b18b5b403c8f7",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "c11f80107365d53c94b1682d59057fbf6bcb1a53c94786ba1326eff388fc370a",
+     "program_sha256": "ce567345c74b85fb3a7f2491fbb8482fa64ca464ca7ff58c29bb8feebc25d7a8"
+    },
+    "new": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13368",
+     "mlx-swift": "0.33.1",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "2610b0cc36531049562ab048ba9b18b5b403c8f7",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "c11f80107365d53c94b1682d59057fbf6bcb1a53c94786ba1326eff388fc370a",
+     "program_sha256": "9ed3eb3add5f7fa78a3d10b20013430ce3cece4d431485159261588a22484b44",
+     "release": null
+    }
+   },
+   "differences": []
+  },
+  {
+   "runtime": "mlx-swift",
+   "model": "mlx-community/gemma-4-e4b-it-4bit",
+   "task": "short-chat",
+   "slug": "mlx-swift_mlx-community_gemma-4-e4b-it-4bit_short-chat_ctx2048",
+   "tag": "0.33.1",
+   "counts": false,
+   "reason": "launch-failed",
+   "detail": "launch 2 of 4 (new) says SPREAD 7.5"
+  },
+  {
+   "runtime": "llama.cpp",
+   "model": "unsloth/gemma-4-E4B-it-GGUF/Q4_K_M",
+   "task": "short-chat",
+   "slug": "llama_cpp_unsloth_gemma-4-E4B-it-GGUF_Q4_K_M_short-chat_ctx2048",
+   "tag": "b13683",
+   "counts": true,
+   "pinned": "b13368",
+   "capture": "llama_cpp_unsloth_gemma-4-E4B-it-GGUF_Q4_K_M_short-chat_ctx2048_besideb13683.jsonl",
+   "order": [
+    "old",
+    "new",
+    "new",
+    "old"
+   ],
+   "launches": [
+    {
+     "side": "old",
+     "file": "llama_cpp_unsloth_gemma-4-E4B-it-GGUF_Q4_K_M_short-chat_ctx2048.jsonl",
+     "started": "2026-12-28T06:18:05Z",
+     "ids": [
+      "A3F3364F-30C2-4D97-9B7E-F3D2B20F9660",
+      "A536889E-36B3-4B56-885C-FB40C8805631",
+      "0DA5E2CA-FBAE-4A55-BB86-860CBD2ADF93",
+      "83BF38F8-74FD-4A28-BFAD-68CD9D4E2A5C"
+     ],
+     "busyOthers": [
+      "WindowServer:48%"
+     ],
+     "decode": 99.8373695212112,
+     "prefill": 587.6124196627147,
+     "ttftMS": 35,
+     "peakMemoryMB": 5841.911102294922,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "llama_cpp_unsloth_gemma-4-E4B-it-GGUF_Q4_K_M_short-chat_ctx2048_besideb13683.jsonl",
+     "started": "2026-12-28T06:19:36Z",
+     "ids": [
+      "6C3ED70C-13D1-4C51-B247-15BA214B5C24",
+      "3AD07F76-1A9E-4048-B582-212BB408B7B0",
+      "D5BF5174-63C5-4820-AFE0-0C5042FD4BB0",
+      "AF2F9B25-36C2-49E8-B923-B6C26CDB1A5E"
+     ],
+     "busyOthers": [
+      "WindowServer:25%",
+      "another app:29%"
+     ],
+     "decode": 99.13266900321493,
+     "prefill": 599.0194160198231,
+     "ttftMS": 34,
+     "peakMemoryMB": 5811.8173751831055,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "llama_cpp_unsloth_gemma-4-E4B-it-GGUF_Q4_K_M_short-chat_ctx2048_besideb13683.jsonl",
+     "started": "2026-12-28T06:21:00Z",
+     "ids": [
+      "E635320B-BBA1-454F-A59E-B038AFE08A54",
+      "56B15350-18F1-4F66-BBBF-7B870A3D418C",
+      "BC797B10-BE8A-4F02-93F1-5655A5A31161",
+      "59B807B3-35F1-447B-A49D-0FEA80E4C16C"
+     ],
+     "busyOthers": [
+      "WindowServer:72%",
+      "another app:21%",
+      "duetexpertd:94%"
+     ],
+     "decode": 97.00805667644569,
+     "prefill": 582.1743203947506,
+     "ttftMS": 35,
+     "peakMemoryMB": 5800.176704406738,
+     "warmRuns": 3
+    },
+    {
+     "side": "old",
+     "file": "beside/llama_cpp_unsloth_gemma-4-E4B-it-GGUF_Q4_K_M_short-chat_ctx2048_besideb13683.old2.jsonl",
+     "started": "2026-12-28T06:22:29Z",
+     "ids": [
+      "79B9BECC-B8DB-43CC-8A47-4D6428CC6D23",
+      "398726F2-C6B9-4621-B35F-29E97FDC94FE",
+      "D2145520-5A39-402B-A6C0-27235290B097",
+      "3EAD0C9C-7C57-4B5F-BC6F-539FE3163F18"
+     ],
+     "busyOthers": [
+      "WindowServer:37%",
+      "another app:28%",
+      "another app:31%"
+     ],
+     "decode": 98.90792148175741,
+     "prefill": 596.2688275224793,
+     "ttftMS": 34,
+     "peakMemoryMB": 5843.645454406738,
+     "warmRuns": 3
+    }
+   ],
+   "old": {
+    "decode": 99.11475775053046,
+    "prefill": 594.091982773847,
+    "ttftMS": 34.0,
+    "peakMemoryMB": 5842.79390335083,
+    "warmRuns": 6
+   },
+   "new": {
+    "decode": 98.41584820005362,
+    "prefill": 591.267452990166,
+    "ttftMS": 34.5,
+    "peakMemoryMB": 5806.153289794922,
+    "warmRuns": 6
+   },
+   "changePct": {
+    "decode": -0.7,
+    "prefill": -0.5,
+    "ttftMS": 1.5,
+    "peakMemoryMB": -0.6
+   },
+   "driftPct": {
+    "old": {
+     "decode": -0.9,
+     "prefill": 1.5,
+     "ttftMS": -2.9,
+     "peakMemoryMB": 0.0
+    },
+    "new": {
+     "decode": -2.1,
+     "prefill": -2.8,
+     "ttftMS": 2.9,
+     "peakMemoryMB": -0.2
+    }
+   },
+   "programs": {
+    "old": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13368",
+     "mlx-swift": "0.33.0",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "2610b0cc36531049562ab048ba9b18b5b403c8f7",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "c11f80107365d53c94b1682d59057fbf6bcb1a53c94786ba1326eff388fc370a",
+     "program_sha256": "ce567345c74b85fb3a7f2491fbb8482fa64ca464ca7ff58c29bb8feebc25d7a8"
+    },
+    "new": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13683",
+     "mlx-swift": "0.33.0",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "2610b0cc36531049562ab048ba9b18b5b403c8f7",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "c11f80107365d53c94b1682d59057fbf6bcb1a53c94786ba1326eff388fc370a",
+     "program_sha256": "c21d1457061fe5ba5f357d05eb5acf16f1068a174daff58ef9b0f59ae77d997b",
+     "release": null
+    }
+   },
+   "differences": [
+    "other programs used the CPU beside the launches (old new new old): WindowServer:48%; WindowServer:25%, another app:29%; WindowServer:72%, another app:21%, duetexpertd:94%; WindowServer:37%, another app:28%, another app:31%"
+   ]
+  }
+ ]
+}

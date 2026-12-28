@@ -1,0 +1,118 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-28T15:23:11+09:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Imagine your smartphone or computer is not just a **receiver** for information, but also a **smart worker** that can do some of the thinking for itself. **On-D…",
+   "run_rules": {
+    "241D5DF6-3EC5-4356-B8E8-B0B6853F7CA1": [],
+    "2888AFD2-69EA-4AB5-89C1-C14A3B87A0F1": [],
+    "8A87FDBD-5792-49C4-953B-49F9C08407DE": [],
+    "B8E009BE-5E1E-409F-9F8E-7E168F32AABC": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Imagine you have a smart assistant on your phone, like Siri or Google Assistant. **In the old way (Cloud AI):** When you ask a question, your phone has to send…",
+   "run_rules": {
+    "0DA5E2CA-FBAE-4A55-BB86-860CBD2ADF93": [],
+    "83BF38F8-74FD-4A28-BFAD-68CD9D4E2A5C": [],
+    "A3F3364F-30C2-4D97-9B7E-F3D2B20F9660": [],
+    "A536889E-36B3-4B56-885C-FB40C8805631": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat (b13683)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "Imagine you have a smart assistant on your phone, like Siri or Google Assistant. **In the old way (Cloud AI):** When you ask a question, your phone has to send…",
+   "run_rules": {
+    "3AD07F76-1A9E-4048-B582-212BB408B7B0": [],
+    "56B15350-18F1-4F66-BBBF-7B870A3D418C": [],
+    "59B807B3-35F1-447B-A49D-0FEA80E4C16C": [],
+    "6C3ED70C-13D1-4C51-B247-15BA214B5C24": [],
+    "AF2F9B25-36C2-49E8-B923-B6C26CDB1A5E": [],
+    "BC797B10-BE8A-4F02-93F1-5655A5A31161": [],
+    "D5BF5174-63C5-4820-AFE0-0C5042FD4BB0": [],
+    "E635320B-BBA1-454F-A59E-B038AFE08A54": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "0FD5E4D9-6537-4FAB-A4CD-8859843D12B1": [],
+    "737E5E9E-2EB9-46C2-892B-8F40FE535E69": [],
+    "C496F87C-06B6-4B6B-9410-50368FE21BD1": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "## On-Device AI in Simple Terms Imagine you have a really smart little assistant living *inside* your phone, laptop, or smart device, instead of needing to con…",
+   "run_rules": {
+    "86FD0707-A509-4FBC-8987-8C85FB4666CD": [],
+    "99C0D8F6-D625-43D8-9244-C955E88F3D2C": [],
+    "C46E7ABA-837C-4914-8E08-82E0A6423B30": [],
+    "D25A787A-49D4-4ABB-A634-D61D93C1C68C": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit short-chat (0.33.1)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "Imagine you have a really smart assistant, but instead of that assistant needing to constantly call a giant, powerful computer in the cloud (like Google's serv…",
+   "run_rules": {
+    "30A42174-8F81-4CCC-9519-8EDC51B19860": [],
+    "3948708A-031F-42DD-8A4D-3136E238A069": [],
+    "5318C597-EF86-40BA-9ADC-AFD76552A102": [],
+    "681AA5A2-8273-4A97-B95B-E7E8F9707995": [],
+    "6B2B705B-5441-40BA-9B56-392DF6CC5525": [],
+    "84578CCF-BE20-4563-B962-6FF31701DAC4": [],
+    "9B86C645-5A6E-46B7-81FC-D6A2541DCBFE": [],
+    "E0ED2CB7-D79F-4885-9F93-CE0C4DFD42BB": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Imagine you have a really smart assistant, but instead of that assistant needing to constantly call a giant, powerful computer in the cloud (like Google's serv…",
+   "run_rules": {
+    "233C02F1-F601-45FD-8E7C-5302EDFC3F07": [],
+    "46AEFBCE-DB55-4056-BE96-4A0A124E215D": [],
+    "7891EA2C-4E1E-46DF-8C98-0673CC7D8B49": [],
+    "FF8C29A1-7266-4E8F-820E-03CD64EE1286": []
+   }
+  }
+ }
+}
