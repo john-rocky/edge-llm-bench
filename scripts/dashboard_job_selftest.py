@@ -12083,13 +12083,26 @@ def iphone_room_cases(tmp, dj):
            and drops == [f"drop: {a} (3.0 GB): {why}", f"drop: {b} (3.0 GB): deleted"]
            and w.took["t"][0][1] <= at.replace(hour=8, minute=0), f"morning room: a removal that {name}")
 
+    w = week("recheck")
+    limits = []
+    def read(hold, cmd, timeout, out):
+        limits.append(timeout)
+        w.pass_time(timeout)
+        return 124
+    real_call = st.call
+    with w.week_on(at, run_on_phone=read), mock.patch.object(st, "call", real_call):
+        desk = SimpleNamespace(hold=True)
+        dj.iphone_room(w.key, w.dev, {}, desk, st.Store({}, 0), [], gb, at + datetime.timedelta(seconds=2))
+    ok(limits == [2], f"morning room: the last storage reading shares the two seconds left ({limits})")
+
     w = week("last-second")
     call = w.iphone.call
 
     def slow(cmd, timeout=0):
         if "rm" in cmd and a in cmd:
+            result = st.RUN([sys.executable, "-c", "import time; time.sleep(5)"], timeout)
             w.pass_time(timeout)
-            return st.RUN([sys.executable, "-c", "import time; time.sleep(5)"], timeout)
+            return result
         return call(cmd, timeout)
     w.iphone.call = slow
     said, drops = run(w, 0, {a + "/x": gb, b + "/y": 2 * gb}, start=at.replace(hour=7, minute=19, second=59))

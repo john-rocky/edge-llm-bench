@@ -1567,7 +1567,7 @@ def iphone_room(key, dev, env, desk, store, drops, need, until):
     before, previous, deleted = store.free, iphone_store.RUN, False
     desk.room = ""
     try:
-        iphone_store.RUN = phone_tool(desk.hold)
+        iphone_store.RUN = phone_tool(desk.hold, until)
         leftovers = IPhoneLeftovers()
         cleared = leftovers.clear(dev, store, until)
         if cleared:
