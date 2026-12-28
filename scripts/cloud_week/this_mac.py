@@ -1236,15 +1236,18 @@ def add_pairs(item, tag, lock, measured):
     item.rows = rows
 
 
-def cut(items, chosen, speed, tag="", measured=()):
+def cut(items, chosen, speed, tag="", measured=(), done=()):
     """Leave out what the disk and the time of the settings do not hold. The list is in the order of value: each model
     takes its part before the ones below it. -> [(name, reason)] of those left out."""
     room, minutes, over = chosen["disk_gb"] * 1e9, chosen["hours"] * 60, []
     left = chosen.get("beside_models", 0)
     lock = mac_program.read_json(ROOT / "environment.lock.json") if tag else None
-    for item in items:
+    # Charge earlier nights first, even if the limits have since gone down. Keep the list order for the remaining models.
+    for item in sorted(items, key=lambda i: i.base not in done):
+        if item.base in done:
+            item.rows = done[item.base]
         pinned = item.rows
-        if tag and left and item.files:
+        if item.base not in done and tag and left and item.files:
             add_pairs(item, tag, lock, measured)
         size, needs = sum(f["bytes"] for f in once(item.files)), item.minutes() * speed
         if needs > minutes and item.rows != pinned:     # the new release is left out before the model is
@@ -1252,14 +1255,15 @@ def cut(items, chosen, speed, tag="", measured=()):
             needs = item.minutes() * speed
         if not item.files:
             continue
+        if item.base in done or (size <= room and needs <= minutes):
+            room, minutes = room - size, minutes - needs
+            if item.base not in done or any("beside" in options(row) for row in item.rows):
+                left = max(0, left - 1)
+            continue
         if size > room:
             reason = f"left out: {size / 1e9:.0f} GB of files do not fit into what is left of the {chosen['disk_gb']:g} GB of a week (disk_gb)"
-        elif needs > minutes:
-            reason = f"left out: {needs:.0f} minutes do not fit into what is left of the {chosen['hours']:g} hours of a week (hours)"
         else:
-            room, minutes = room - size, minutes - needs
-            left = max(0, left - 1)
-            continue
+            reason = f"left out: {needs:.0f} minutes do not fit into what is left of the {chosen['hours']:g} hours of a week (hours)"
         item.out.update({f["runtime"]: reason for f in item.files})
         item.files, item.later = [], reason
         over.append((item.name, reason))
@@ -1298,7 +1302,9 @@ def list_for(ctx, setup=False, look=False):
     choice = chosen["release"] = {"mode": "pinned", "tag": ""} if look else choose_program(ctx, before, chosen, setup)
     tag = choice["tag"] if choice["mode"] == "beside" and not choice.get("fallback") else ""
     with local_index(index):
-        over = cut(items, chosen, chosen["pace"], tag, getattr(ctx, "measured", ()))
+        done = {job["base"]: job["rows"] for _, session in before for job in session["jobs"]
+                if job["state"] in ("complete", "failed") and accounted(job)}
+        over = cut(items, chosen, chosen["pace"], tag, getattr(ctx, "measured", ()), done)
     if tag and not before and not any("beside" in options(row) for item in items for row in item.rows):
         choice["mode"] = "alone"
     # of a list of one's own every model was asked for; of the bench's list a Mac takes what its settings hold, and what is new

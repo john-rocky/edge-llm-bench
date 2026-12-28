@@ -701,6 +701,29 @@ FAIL litert-lm org/model long-context-1024-gen256 ctx=2048 round=1
             import words    # the page knows these sentences and names the model at its top
         self.assertEqual([words.limit_of(reason) for reason in reasons], ["over the limit of 6 GB of files a week", "over the limit of 0.05 hours a week"])
 
+    def test_a_finished_model_takes_its_share_before_a_skipped_one(self):
+        self.cells.write_text(CELLS.split("\n", 1)[1] + f"mac mlx-swift {ANCHOR} short-chat runs=3\n")
+        self.size("Qwen3.5-0.8B-Q8_0.gguf", 5)
+        self.size("", 1)
+        with patch.object(this_mac.Session, "too_long", side_effect=["", "next night"]):
+            _, folder = self.go(disk_gb=6)
+        self.assertEqual([j["state"] for j in self.session(folder)["jobs"]], ["skipped", "complete", "left"])
+        self.mac.pass_time(86400)
+        result, folder = self.go(disk_gb=8)
+        self.assertEqual([j["name"] for j in self.session(folder)["jobs"]], ["Qwen3-0.6B"])
+        self.assertEqual(result["state"], "complete")
+
+    def test_a_finished_pin_keeps_its_launch_count(self):
+        a, b = [this_mac.Item(dict(name=n, base=n)) for n in "ab"]
+        for item, seconds in ((a, 80), (b, 100)):
+            item.files = [dict(bytes=1, ref=item.base, runtime="litert-lm")]
+            item.rows = [f"mac litert-lm org/{item.name} short-chat runs=4"]
+            item.launch_seconds = seconds - this_mac.REST - this_mac.OVERHEAD
+        limits = dict(hours=421 / 3600, disk_gb=1, beside_models=1)
+        with patch.object(this_mac, "twin", lambda row, tag, lock: row + " beside=" + tag):
+            self.assertEqual(this_mac.cut([a, b], limits, 1, "new", done={"b": b.rows[:]}), [])
+        self.assertEqual([len(i.rows) for i in (a, b)], [2, 1])
+
     def test_a_later_night_rechecks_the_weekly_limits(self):
         self.size("LFM3-1.7B-Q8_0.gguf", 5)
         for run, small, large in (("0001", {"disk_gb": 6}, {"disk_gb": 12}),
