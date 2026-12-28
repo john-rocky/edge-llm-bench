@@ -1592,9 +1592,10 @@ Known faster forms that are not settled yet, so each of these numbers is a span 
   ([several public files of one runtime](#own-file-rule)).
 
 In older rows ExecuTorch ran with its own count of threads on the phones, 8 on the Galaxy S26.
-Since 23 December 2026 the Android CPU runner asks for 4. An older number stays, with its date, and has no order (16.7, no. 2). Beside a
-later number of ExecuTorch with 4 threads it is another setting, so a difference between the two says nothing about a version of
-ExecuTorch.
+Since 23 December 2026 the Android CPU runner asks for 4, and since 27 December for 8 on the Galaxy S26, after trials in turns.
+The older numbers stay with their dates and have no order. The older Galaxy S26 runs meet today's thread count,
+but their model files were never published (§16.7). A change from 8 threads to 4 also changes the setting, so the
+difference between those numbers alone says nothing about a version of ExecuTorch.
 
 And LiteRT-LM on the Galaxy S26's NPU and two cells at 1,024 / 256 run builds of the main branch, not of a release.
 

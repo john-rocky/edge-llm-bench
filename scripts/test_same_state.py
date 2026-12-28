@@ -1202,7 +1202,7 @@ class SameState(unittest.TestCase):
         INT4, Q4 = FOUR["model_file"], "m-Q4_K_M.gguf"
 
         def side(arm, value, minutes, mask="none", threads=None, plat="android"):
-            threads = threads if threads is not None else "4" if arm.startswith(("llama", "exec")) else "default"
+            threads = threads if threads is not None else "4" if arm.startswith("llama") else "8" if arm.startswith("exec") else "default"
             return arm, board.arm_row([
                 row(plat, arm, NATIVE, False, value + i, timestamp=f"2026-12-23T01:{m:02d}:00Z", model_id=FOUR["model_id"], campaign="one",
                     model_file=INT4 if arm.startswith("litert") else Q4, cpu_capped="true", cpu_cap_drop_pct="12", cpu_cap_start_drop_pct="0",
@@ -1241,7 +1241,7 @@ class SameState(unittest.TestCase):
         self.assertEqual(why({"threads": "8"}), [(threads, "8 threads", "")])
         self.assertEqual(why({"threads": "4"}), [])
         self.assertEqual(why({}, {"threads": "default"}), [(threads, "", "no number of threads")])
-        self.assertEqual(why({"threads": "9"}, {}, ("executorch-xnnpack", "llama.cpp")), [(threads, "9 threads", "")])
+        self.assertEqual(why({"threads": "9"}, {}, ("executorch-xnnpack", "llama.cpp")), [(threads + " or the one a trial of ours chose there", "9 threads", "")])
         self.assertEqual(why({}, {}, ("onnxruntime-genai-cpu", "llama.cpp")), [])
         self.assertEqual(why({"threads": "4"}, {}, ("onnxruntime-genai-cpu", "llama.cpp")), [(threads, "4 threads", "")])
         # an older row that does not say is not held to it; one of a runner that names both is, on whatever day
@@ -1251,6 +1251,17 @@ class SameState(unittest.TestCase):
                 self.assertEqual(why(ours, rival), [want] if silent else [])
         # a processor of another kind, or a phone whose programs cannot bind a core, is not asked
         self.assertEqual([w for w, *_ in board.unlike("android", NATIVE, side("litert-lm-gpu", 40, (0, 10)), side("llama.cpp-gpu", 20, (5, 9), "f", "6"))], [])
+
+    def test_executorch_uses_the_thread_count_of_the_phone(self):
+        for phone, want in (("SM-S942Q", "8"), ("Pixel 8a", "4"), ("another", "4")):
+            for n in ("4", "8"):
+                with self.subTest(phone=phone, n=n):
+                    one = "executorch-xnnpack", dict(device=phone, cpu_threads=[n], cpu_masks=["none"])
+                    other = "llama.cpp", dict(device=phone, cpu_threads=["4"], cpu_masks=["none"])
+                    reasons = list(board._cores_and_threads(one, other))
+                    self.assertEqual(bool(reasons), n != want)
+                    if reasons and phone == "SM-S942Q":
+                        self.assertIn("trial", reasons[0][0])
 
     def test_the_summary_says_how_a_phone_cpu_run_was_started(self):
         def said(runtime="llama.cpp", system="Android", soc="Tensor G4", **conditions):

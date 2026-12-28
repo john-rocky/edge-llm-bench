@@ -84,7 +84,7 @@ The tables and the orders of the Mac and the iPhones read `reply_tps` (`scripts/
 - The Windows matrix keeps the empty warm-up of `llama-server` at load, before pass one. The separate Windows PC comparison and Linux runs pass `--no-warmup`.
 - Since 23 December 2026 the Android runner asks `llama-bench` for one prompt repetition and two reply repetitions. Earlier runs with five each count the first prompt and second reply where the log gives them.
 - There is normally no rest inside a 1,024 / 256 launch. Some iPhone lists asked for one, and on Android `BENCH_WARM_REST` sets one.
-- On Android llama.cpp uses four threads on the CPU. Its Snapdragon GPU and NPU runs follow the release script (six for b11469, four for b13368). Since the same day the Android runner asks ExecuTorch for four CPU threads. Its earlier automatic choice was eight on the Galaxy S26.
+- On Android llama.cpp uses four threads on the CPU. Its Snapdragon GPU and NPU runs follow the release script (six for b11469, four for b13368). The Android runner asks ExecuTorch for four CPU threads by default and eight on the Galaxy S26 (SM-S942Q).
 
 ### Total time
 

@@ -310,6 +310,8 @@ SHORTER = {   # its reasons in plain words; one that is not here is shown as it 
     "the cores were not recorded": "the CPU cores of a run were not recorded",
     "an engine ran on other cores than the bench gave it": "one program was held on other CPU cores than it was started on",
     "not the number of threads its maker names for a phone": "one program ran with another number of threads than its maker names for phones",
+    "not the number of threads its maker names for a phone or the one a trial of ours chose there":
+        "one program ran with another number of threads than its maker names for phones or a trial of ours chose for this one",
     "the number of threads was not recorded": "the number of threads was not recorded",
     "the processor's clock at the start was not recorded": "the CPU clock at the start was not recorded",
     "the processor's clock was already lowered at the start": "the phone had lowered its CPU clock before the start",

@@ -1396,15 +1396,15 @@ def _in_turns(a, b):
     return {(0, 1), (1, 0)} <= set(rounds) and not {(0, 0), (1, 1)} & set(rounds)
 
 
-# On an Android phone's CPU: the number of threads each engine's maker names for phones, as a command gives it ("default" = no
-# number in the command: LiteRT-LM then takes 4, ONNX Runtime half the cores)
+# Android CPU threads follow the number the maker names for a phone, or the one a trial of ours chose there.
+# ExecuTorch uses phone_settings.threads. With no number in the command ("default"), LiteRT-LM takes 4, ONNX Runtime half the cores.
 THREADS = {"litert-lm": ("4", "default"), "llama.cpp": ("4",), "executorch": ("4",), "onnxruntime-genai": ("default",)}
 UNSAID = "not recorded"  # build_summary.cpu_setup_of: missing in a record that should have it. "" = an older one, never held to it
 
 
 def _cores_and_threads(one, other):
     """What an order on an Android phone's CPU needs of the bench itself: the same core mask on both sides, and the number of
-    threads each engine's maker names. The cores an engine picks by itself are its maker's setting and take no order away: where
+    threads set for each engine on that phone. The cores an engine picks by itself are its maker's setting and take no order away: where
     its record shows that it did ("none, picked 4-8"), our mask did not count and is not compared, there or missing. An
     engine that never does and yet ran on others than its mask gives was bound by somebody else (build_summary.cpu_setup_of)."""
     sides = one[1], other[1]
@@ -1419,12 +1419,18 @@ def _cores_and_threads(one, other):
         yield "an engine ran on other cores than the bench gave it", *(" and ".join(h) for h in held)
     if any(UNSAID in x["cpu_threads"] for x in sides):
         yield "the number of threads was not recorded", *("threads not recorded" if UNSAID in x["cpu_threads"] else "" for x in sides)
-    wrong = []
+    wrong, chosen = [], False
     for arm, x in (one, other):
-        right = next((n for engine, n in THREADS.items() if arm.startswith(engine)), x["cpu_threads"])
+        if arm.startswith("executorch"):
+            import phone_settings
+            right = (str(phone_settings.threads("executorch", "cpu", x.get("device"))),)
+            chosen |= x.get("device") in phone_settings.EXECUTORCH_CPU
+        else:
+            right = next((n for engine, n in THREADS.items() if arm.startswith(engine)), x["cpu_threads"])
         wrong.append(" and ".join("no number of threads" if n == "default" else "1 thread" if n == "1" else f"{n} threads" for n in x["cpu_threads"] if n not in ("", UNSAID, *right)))
     if any(wrong):
-        yield "not the number of threads its maker names for a phone", *wrong
+        yield ("not the number of threads its maker names for a phone or the one a trial of ours chose there" if chosen else
+               "not the number of threads its maker names for a phone"), *wrong
 
 
 def _phone_cpu_unlike(plat, a, b):
