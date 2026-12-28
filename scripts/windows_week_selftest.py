@@ -2012,6 +2012,18 @@ try { Get-FileSha $to } catch { "$_" }
 [IO.File]::Delete($to)
 """), ["True", "stop.txt was there"])
 
+    def test_a_stop_during_morning_preparation_starts_no_list(self):
+        self.assertEqual(self.file_step("""
+$week | Add-Member NoteProperty models @($file)
+$week.parts = @([pscustomobject]@{ tag = 'one'; invocation = 'one' })
+$null = [IO.Directory]::CreateDirectory((Join-Path $WeekDir 'jobs/one'))
+function Start-Script {}
+function Wait-Free { '' }
+function Install-Model { Write-Utf8 $StopPath ''; Assert-FileTime }
+function Invoke-List { throw 'started after stop.txt' }
+Invoke-Week
+""", evening=False), ["STOPPED stop.txt was there"])
+
     def test_morning_ends_a_list_at_release(self):
         self.assertEqual(self.file_step("""
 $week | Add-Member NoteProperty releaseAt ([DateTime]::UtcNow.AddSeconds(-1))

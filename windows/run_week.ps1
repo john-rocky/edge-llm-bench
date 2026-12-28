@@ -632,6 +632,7 @@ function Invoke-Week {
     foreach ($part in @($week.parts)) {
         if ([DateTime]::UtcNow -ge (Get-Utc $week.stopAt)) { Say "$($part.tag): not started, the time was up"; continue }
         Write-Utf8 (Join-Path (Join-Path (Join-Path $WeekDir "jobs") $part.invocation) "not-ready.json") $notReady
+        if (Test-Path -LiteralPath $StopPath) { return "STOPPED stop.txt was there" }
         Say "$($part.tag): started ($($part.invocation))"
         $done = Invoke-List $part
         Say "$($part.tag): $done"
