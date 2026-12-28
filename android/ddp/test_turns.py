@@ -40,6 +40,7 @@ until mkdir "$PHONE/lock" 2>/dev/null; do /bin/sleep 0.01; done
 now=$(($(cat "$PHONE/now") + ${1%.*}))
 echo "$now" > "$PHONE/now.new"
 mv "$PHONE/now.new" "$PHONE/now"
+echo "$now after a sleep of $1 s" >> "$PHONE/log"
 [ "$now" -lt "$(cat "$PHONE/back")" ] || ceiling rest
 rmdir "$PHONE/lock"
 """,
@@ -66,6 +67,7 @@ esac
 }
 # every engine: on the CPU it lowers the clock's ceiling, which is back $COOL s later; it takes 10 s and prints its speeds
 ENGINE = """#!/bin/sh
+echo "$(cat "$PHONE/now") ${0##*/} $*" >> "$PHONE/log"
 case "$*" in
   *--backend=gpu*|*"--device GPU"*) ;;
   *) until mkdir "$PHONE/lock" 2>/dev/null; do /bin/sleep 0.01; done
@@ -328,7 +330,7 @@ class Unit(Lab):
         waits = [rec["conditions"]["ddp"]["clockWaitSeconds"] for rec in cpu]
         self.assertEqual(waits[0], 100)
         # of the 50 s a launch on the GPU took 10 s, or 20 s where it has two programs, and the launch on the CPU itself 10 s
-        self.assertEqual(waits[1:], [30, 30, 20, 20, 30, 30], [rec["conditions"]["ddp"] for rec in recs])
+        self.assertEqual(waits[1:], [30, 30, 20, 20, 30, 30], "what the stand-in phone did:\n" + read(os.path.join(self.root, "phone", "log")))
         self.assertFalse([rec for rec in recs if rec not in cpu and "clockBack" in rec["conditions"]["ddp"]], "a launch on the GPU does not wait")
         for rec in cpu:
             flags = [flag for flag in rec["conditions"]["protocolFlags"] if flag.startswith("second-program")]
