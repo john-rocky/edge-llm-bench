@@ -111,7 +111,8 @@ class Nights:
         job.device_ids.merge(self.schedule["devices"])
         job.register_devices(self.schedule)
         since = datetime.datetime.strptime(first, "%Y-%m-%d").replace(tzinfo=datetime.timezone.utc).astimezone().replace(tzinfo=None)
-        self.rows = [r for r in night.ledger_rows(since - 24 * HOUR, now) if not night.no_sitting(r)]
+        # a line that says OK and names no folder is no run: a look for empty cells that found no time, for example
+        self.rows = [r for r in night.ledger_rows(since - 24 * HOUR, now) if not night.no_sitting(r) and (r["campaign"] or r["verdict"] != "OK")]
         self.sessions = night.load_sessions(since)
         self.starts = [f for f in (ln.split("\t") for ln in night.read_lines(os.path.join(job.LOG_DIR, job.STARTED_BY))) if len(f) == 4 and night.when(f[0])]
         self.helped = {(utc_day(night.when(f[0])), f[1]) for f in (ln.split("\t") for ln in night.read_lines(os.path.join(job.LOG_DIR, HELPED)))

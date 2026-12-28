@@ -63,7 +63,7 @@ class Case(unittest.TestCase):
             fh.write(f"{at}\t{what}\t{device}\t{by}\n")
 
     def run_of(self, device, started="2026-03-11 02:00:05", ended="2026-03-11 06:30:00", verdict="OK", reason="ok", by="schedule", code=None, lists=("a",),
-               session="COMPLETED", why="anchor nominal", admitted=True, end=True, name="a"):
+               session="COMPLETED", why="anchor nominal", admitted=True, end=True, name="a", folder=True):
         """A firing and its run, as they lie in the files: its notes, its ledger line, a session file per list."""
         if by:
             self.note("firing", device, started, by)
@@ -71,7 +71,7 @@ class Case(unittest.TestCase):
             if end:
                 self.note("end", device, ended, by)
         with open(self.logs / "ledger.tsv", "a") as fh:
-            fh.write("\t".join(map(str, (started, ended, device, f"results/raw/{started[:10]}-{job.DASHBOARD_CAMPAIGN}-{device}-{name}-x", verdict, reason, code if code is not None else {"OK": 0, "CONFIG": 2, "BUSY": 3, "ABORTED": 4, "DEVICE": 5, "TIMEOUT": 6}[verdict], 1, 1))) + "\n")
+            fh.write("\t".join(map(str, (started, ended, device, f"results/raw/{started[:10]}-{job.DASHBOARD_CAMPAIGN}-{device}-{name}-x" if folder else "", verdict, reason, code if code is not None else {"OK": 0, "CONFIG": 2, "BUSY": 3, "ABORTED": 4, "DEVICE": 5, "TIMEOUT": 6}[verdict], 1, 1))) + "\n")
         for cells in lists:
             self.n += 1
             folder = self.top / "results" / "raw" / f"{ended[:10]}-{job.DASHBOARD_CAMPAIGN}-{device}-{self.n}-x"
@@ -268,6 +268,13 @@ class TheLine(Case):
         self.run_of("s26", lists=())
         out, failed = run_lines.new_lines(DAY, "", MORNING)
         self.assertEqual((out, failed), ([], [f"{DAY} lab phone: ValueError: the records of the run of s26 at 2026-03-11 02:00 are not here"]))
+
+    def test_a_line_that_says_nothing_ran_holds_no_night_back(self):
+        self.run_of("s26", lists=("a", "b"))
+        self.run_of("s26", started="2026-03-11 06:30:02", ended="2026-03-11 06:30:09", reason="gap: page of 2026-03-10: a -: no time left tonight", lists=(), folder=False)
+        self.run_of("iphone18pro", started="2026-03-11 05:30:04", ended="2026-03-11 08:10:00")
+        self.run_of("iphone18pro", started="2026-03-11 08:10:03", ended="2026-03-11 08:10:03", reason="gap: nothing run: only on the Android phones", lists=(), folder=False)
+        self.assertEqual(self.lines(), [f"{DAY}\tlab phone\tschedule\tcomplete\t12"])
 
     def test_the_words_of_the_week_on_rented_phones_are_known(self):
         sys.path.insert(0, os.path.join(run_lines.ROOT, "scripts", "cloud_week"))
