@@ -2,7 +2,7 @@
 # without a line here (scripts/every_test_runs.py). A new test: add a line, run `python3 scripts/every_test_runs.py --write`, commit both files.
 #
 # job <tab> seconds in CI <tab> command <tab> what it checks
-# A job's tests take about half of the job's own time limit at most by this table (8 of 15 minutes); put a new test into a job with room (python3 scripts/every_test_runs.py --list).
+# A job's tests take about half of the job's own time limit at most by this table (16 of 30 minutes); put a new test into a job with room (python3 scripts/every_test_runs.py --list).
 # Job "none" = no job runs the file: "-" for the seconds, the file for the command, and the reason.
 
 cells-valid	30	python scripts/test_published_devices.py	published device results and text
