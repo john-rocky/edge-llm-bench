@@ -245,6 +245,21 @@ class MadeAgain(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertFalse(build_summary._twice_on_mac(str(path)))
 
+    def test_a_failed_helper_keeps_the_whole_first_try_out(self):
+        name = "helper.jsonl"
+        self.apple("", 1, (30, 30, 30, 30), system="macOS", file=name + ".attempt1")
+        self.apple("", 10, (30, 30, 30, 30), system="macOS", file=name)
+        path = self.folder.parent / (name + ".attempt1")
+        records = [json.loads(line) for line in path.read_text().splitlines()]
+        records[1]["metrics"]["decodeTokensPerSecond"] = 0
+        path.write_text("".join(json.dumps(r) + "\n" for r in records))
+        self.assertEqual({r["made_again"] for r in self.rows()}, {"first", "again"})
+        for r in records:
+            r.update(runtime="litert-lm-drafter-on", conditions={"speculativeDecoding": True, "drafter": {"guessedTokens": 1}})
+        del records[1]["conditions"]["drafter"]
+        path.write_text("".join(json.dumps(r) + "\n" for r in records))
+        self.assertEqual([r["made_again"] for r in self.rows()], [""] * 4)
+
     def test_a_mac(self):
         apart, alike, row = (30, 30, 35, 40), (30, 31, 31.2, 31.4), "llama_cpp_A.jsonl"
         for name, first, flagged, marks in (("the runner's", apart, "", ["again", "first"]), ("a hand", alike, "", [""]),

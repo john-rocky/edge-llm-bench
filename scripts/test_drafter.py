@@ -562,6 +562,14 @@ class Logs(unittest.TestCase):
                 if code:
                     self.assertIn("drafter-did-not-run", said.getvalue())
 
+    def test_the_runtime_names_the_half_that_was_asked_for(self):
+        for half, conditions, flag in (("on", {}, "did-not-run"), ("on", {"speculativeDecoding": False}, "did-not-run"),
+                                       ("off", {"speculativeDecoding": True}, "ran-unasked"),
+                                       ("off", {"speculativeDecoding": True, "drafter": {"guessedTokens": 3}}, "ran-unasked"),
+                                       ("adaptive", {}, "did-not-run")):
+            with self.subTest(half=half, conditions=conditions):
+                self.assertEqual(run_flags.flags_of({"runtime": "litert-lm-drafter-" + half, "conditions": conditions}), ["drafter-" + flag])
+
     def test_adaptive_can_be_quiet(self):
         arm = "litert-lm-gpu-drafter-adaptive"
         self.assertEqual(drafter_of(arm), "adaptive")
@@ -623,6 +631,13 @@ class Apart(Fixture):
             opts = {"engine-build": "v0.21.0-metal", "drafter": half}
             name = build_summary.record_arm({"runtime": f"litert-lm-drafter-{half}", "engineArtifact": "gpu_accelerator=metal"})
             self.assertEqual(name, render_dashboard.arm_of("mac", "litert-lm", opts))
+
+    def test_a_metal_gate_line_finds_only_its_half_and_build(self):
+        record = {"runtime": "litert-lm-drafter-on", "model": {"id": "m"}, "task": "short-chat", "device": {"systemName": "macOS"}}
+        pair = [("one", record), ("two", dict(record, engineArtifact="gpu_accelerator=metal"))]
+        line = "GATE_FAIL litert-lm m short-chat drafter=on"
+        self.assertEqual(session_check.Check.row_records(line + " engine-build=v0.21.0-metal", pair), pair[1:])
+        self.assertEqual(session_check.Check.row_records(line, pair), pair[:1])
 
     def test_no_order_and_the_difference_is_named(self):
         for one, other, why in (("litert-lm-gpu-drafter-on", "litert-lm-gpu", "helper model that guesses the next tokens"),
@@ -1017,7 +1032,8 @@ class Apart(Fixture):
                                                                            "runs": [{"capped": True}, {"capped": True}, {"capped": False}]}))
             folder = os.path.join(self.dir, arm, "app-path-android")
             os.makedirs(folder)
-            record = self.results.record(arm, "v0.21.0", 50.0, 1000.0, "2026-12-20T10:00:00Z", protocolFlags=["cpu-capped"])
+            ran = {"speculativeDecoding": True, "drafter": {"guessedTokens": 9}} if arm.endswith("-on") else {}
+            record = self.results.record(arm, "v0.21.0", 50.0, 1000.0, "2026-12-20T10:00:00Z", protocolFlags=["cpu-capped"], **ran)
             with open(os.path.join(folder, "0.json"), "w", encoding="utf-8") as fh:
                 json.dump(record, fh)
             row, = longctx_ab_report.load(os.path.dirname(folder), record["task"])

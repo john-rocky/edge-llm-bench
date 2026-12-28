@@ -2061,6 +2061,16 @@ def check_drafter_count(tmp):
         if expected:
             ok("31 tokens without the helper and 35 with it" in check.findings[0]["detail"], "the finding names both token counts")
 
+    on["decodedText"] = reply
+    for part, key in (("model", "sha256"), ("conditions", "promptVersion")):
+        for record, word in ((off, "a"), (on, "b")):
+            record.setdefault(part, {})[key] = word * 64
+            write_jsonl(path, record["runtime"] + ".jsonl", [record])
+            del record[part][key]
+        check = Check(path, {"dir_rows": {}, "screens": {}, "repos": {}})
+        check.check_drafter_counts()
+        ok(not check.findings, f"two halves with different {key} do not form a pair")
+
 
 def main():
     tmp = tempfile.mkdtemp(prefix="session-check-selftest-")

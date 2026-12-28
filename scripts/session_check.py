@@ -78,7 +78,7 @@ from parsers import llama_cpu_part_unsaid, llama_launch_parts, llama_looks, llam
 from dashboard_job import anchor_cells, beside_cell_of, counted_stats, is_beside_capture, load_cells, session_stats  # noqa: E402
 from parsers import GPU_ACCELERATOR_PREBUILT, builds_weight_cache, litert_gpu_accelerator, text_integrity  # noqa: E402
 from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, FIRST_TOKEN_APART, START_DROP, arm_row, cell_row,  # noqa: E402
-                                is_full_and_counted, on_lab_phone, place, program, prompts_unlike, shallow_cap, text_fail_flags)
+                                drafter_key, is_full_and_counted, on_lab_phone, place, program, prompts_unlike, shallow_cap, text_fail_flags)
 import changed  # noqa: E402
 import count_moves  # noqa: E402
 import held_rows  # noqa: E402
@@ -1217,11 +1217,11 @@ class Check:
             arm = row["runtime"]
             if not (half := drafter_of(arm)) or os.path.relpath(path, self.path) in self.incomplete:
                 continue
-            key = (row["platform"], row["device"], plain_arm(arm), row["model_id"], row["model_file"],
-                   row["task"], row["engine_version"], row["context_tokens"])
+            key = (row["platform"], row["device"], plain_arm(arm), row["model_id"], os.path.basename(row["model_file"] or ""),
+                   row["task"], drafter_key(row))
             cells[key][half].append(row)
             records[row["source"], row["source_record"]] = path, rec
-        for (_, _, arm, model, _, task, _, _), halves in cells.items():
+        for (_, _, arm, model, _, task, _), halves in cells.items():
             if "off" not in halves:
                 continue
             read = {half: cell_row(rows)["helper_passes"] for half, rows in halves.items()}
@@ -1415,6 +1415,7 @@ class Check:
         def named(arm):
             if half and drafter_of(arm) != half:
                 return False
+            arm = plain_arm(arm)
             of_build = arm != without_metal(arm)    # LiteRT-LM's Metal build: its line names it, and no other line means it
             return of_build == build and (build or arm == rt.removesuffix("-prompt-text") or arm.startswith(rt + "-") and arm not in side_only)
         near = [(p, r, record_arm(r) or "") for p, r in recs

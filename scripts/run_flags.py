@@ -334,9 +334,15 @@ def flags_of(record):
     draft = conditions.get("drafter")
     guessed = isinstance(draft, dict) and bool(draft.get("guessedTokens"))
     asked_for_draft = conditions.get("speculativeDecoding") is True
-    adaptive = asked_for_draft and drafter_of(record.get("runtime")) == "adaptive"
-    if not adaptive and (guessed != asked_for_draft or (asked_for_draft and draft.get("passthroughReason"))):
-        flags.append("drafter-did-not-run" if asked_for_draft else "drafter-ran-unasked")
+    half = drafter_of(record.get("runtime"))
+    if half == "adaptive":
+        if not asked_for_draft:
+            flags.append("drafter-did-not-run")
+    elif half == "on" or not half and asked_for_draft:
+        if not guessed or draft.get("passthroughReason"):
+            flags.append("drafter-did-not-run")
+    elif guessed or asked_for_draft:
+        flags.append("drafter-ran-unasked")
     asked = NATIVE_COUNTS.fullmatch(str(record.get("task") or ""))
     if asked:
         ran = metrics.get("promptTokenCount"), metrics.get("generatedTokenCount")

@@ -803,7 +803,8 @@ def _gate_says_again(runs, *files):
     said = io.StringIO()
     with contextlib.redirect_stdout(said):
         cell_gate.main(["--runs", str(runs), *files])
-    return said.getvalue().split(" ")[0].strip() in MAKES_AGAIN
+    verdict, *why = said.getvalue().split()
+    return verdict in MAKES_AGAIN and not (verdict == "DEAD" and any(word.startswith("drafter-") for word in why))
 
 
 @functools.lru_cache(maxsize=None)
