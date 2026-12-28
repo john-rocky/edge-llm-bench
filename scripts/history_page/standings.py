@@ -225,7 +225,7 @@ def build_lines(folder):
         variant = ", ".join(filter(None, (variant, setting)))
         points = [make_point(sitting, engine, not_against_itself(judge.one_prompt(rows, on_lab_phone(rows[0])))) for (sitting, engine, *_), rows in sittings.items()]
         # a build under a label (a nightly, a side build) never stands in for a release (latest_session)
-        if any(version_key(p["engine"]) for p in points):
+        if not drafter_of(arm) and any(version_key(p["engine"]) for p in points):
             points = [p for p in points if version_key(p["engine"])]
         # one point a night and build; a UTC day can hold two nights (changed.nights)
         nights, first_seen = collections.defaultdict(list), {}

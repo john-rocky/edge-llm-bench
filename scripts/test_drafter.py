@@ -720,6 +720,12 @@ class Apart(Fixture):
 
         pair = [run("off", 30), run("on", 60)]
         cases = {
+            "short": [pair, [run("off", 40), run("on", 90)]],
+            "new release": [pair, [run("off", 40, "v0.22.0"), run("on", 90, "v0.22.0")]],
+            "cache": [pair, [run("off", 40), run("on", 90)]],
+            "half at the fixed release": [[run("off", 40, "v0.20.0"), *pair]],
+            "label": [[run("off", 40), run("off", 30, "nightly"), run("on", 60, "nightly")]],
+            "fit": [pair + [run("off", 10, contextTokens=1024), run("on", 90, contextTokens=1024)]],
             "release": [pair + [run("on", 90, "v0.22.0")]],
             "day": [[run("off", 10), run("on", 40)], pair, [run("on", 90)]],
             "pin": [pair, [run("off", 20, "v0.22.0"), run("on", 90, "v0.22.0")]],
@@ -734,18 +740,60 @@ class Apart(Fixture):
             for day, rows in enumerate(days, 20):
                 results.session(f"2026-12-{day}", rows)
             folder = records.read(results.path)
-            with unittest.mock.patch.object(judge, "_pin", return_value="v0.21.0" if case == "pin" else None):
+            later = [r for r in folder.rows if r["timestamp"].startswith("2026-12-21") and drafter_of(r["runtime"]) == "on"]
+            if case in ("short", "new release"):
+                for r in later[1:]:
+                    folder.rows.remove(r)
+            if case == "cache":
+                for r in later:
+                    r["first_ever"] = "True"
+            if case == "fit":
+                for r in folder.rows:
+                    r["prompt_tokens"] = "800"
+                    r["gen_tokens"] = "250" if drafter_of(r["runtime"]) == "on" else "200"
+            pin = {"pin": "v0.21.0", "half at the fixed release": "v0.20.0"}.get(case)
+            with unittest.mock.patch.object(judge, "_pin", return_value=pin):
                 md = [line.split(" | ")[4:7] for line in judge.drafter_lines(folder.rows) if "| litert-lm-gpu |" in line]
                 html = page.render(news.compute(folder))
                 shown = re.findall(r'<td class="left">litert-lm-gpu<small>[^<]*</small></td><td>([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td>',
                                    re.sub(r"<sup>\d+</sup>", "", html))
                 expected = [("30.0", "—", "—"), ("—", "90.0", "—")] if case == "unpaired" else [("30.0", "60.0", "2.00")]
+                if case == "label":
+                    md = [[word.rstrip("*") for word in cells] for cells in md]
+                if case == "day":
+                    self.assertEqual(re.findall(r"Measured (\d+ December 2026)", html), ["21 December 2026"] * 2)
                 if case == "unpaired":
                     self.assertIn("—<sup>1</sup>", html)
                     self.assertIn("<li><sup>1</sup> No matching run beside it.</li>", html)
                 for name, found in (("markdown", md), ("history", shown)):
                     with self.subTest(case=case, page=name):
                         self.assertCountEqual(map(tuple, found), expected)
+
+    def test_flat_files_have_no_session(self):
+        for campaign in ("flat", "raw"):
+            rows = [dict(r, campaign=campaign) for r in self.rows if r["task"] == TEXT]
+            with self.subTest(campaign=campaign):
+                self.assertNotIn("| 51.0 | 80.0 |", "\n".join(judge.drafter_lines(rows)))
+
+    def test_the_revision_and_guesses_are_those_of_the_timed_passes(self):
+        rows = [r for r in self.rows if r["task"] == TEXT and drafter_of(r["runtime"])]
+        first, second, third = [r for r in rows if drafter_of(r["runtime"]) == "on"]
+        for r in (first, second, third):
+            path = Path(judge.ROOT, r["source"])
+            record = json.loads(path.read_text())
+            record["modelRevision"] = "b" * 40
+            if r is first:
+                record["conditions"]["drafter"].update(acceptedTokens=0, tokensPerRound=1)
+                r["decode_tps"] = ""
+            path.write_text(json.dumps(record))
+        with unittest.mock.patch.object(judge, "_raw_file", self.raw):
+            line = next(line for line in judge.drafter_lines(rows) if "| litert-lm-gpu |" in line)
+            with self.subTest("revision"):
+                self.assertIn("| not one revision |", line)
+            with self.subTest("speed"):
+                self.assertIn("| 50 % | 2.5 |", line)
+            Path(judge.ROOT, second["source"]).unlink()
+            self.assertIn("| not one revision | — | — |", "\n".join(judge.drafter_lines(rows)))
 
     def test_a_rejected_run_can_still_name_its_helper(self):
         folder = test_history_page.helper_example(os.path.join(self.dir, "unused"), report={"guessedTokens": 0, "file": "draft.gguf"})

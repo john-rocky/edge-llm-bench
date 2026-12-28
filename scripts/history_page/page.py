@@ -1882,19 +1882,25 @@ def drafter_table(data, rows):
     def measure(point, metric):
         return speed(point, metric, *S.printed(point, metric), compact=metric == "ttft_ms") if point else "—"
 
+    details = []
     for row in rows:
-        if not (current := S.now(row)):
-            continue
         cells = collections.defaultdict(dict)
-        other = [line for line in row["older"] if drafter_of(line["arm"])]
-        for line in (*current["cells"].values(), *other):
+        selected = {}
+        # A fixed release can have just one half. Look for pairs before choosing a release.
+        helpers = [line for line in (*row["cells"].values(), *row["older"]) if drafter_of(line["arm"])]
+        current = S.now(row)
+        plain = [line for line in current["cells"].values() if not drafter_of(line["arm"])] if current else []
+        for line in (*helpers, *plain):
             half = drafter_of(line["arm"])
             for point in line["every"] if half else [line["current"]]:
                 key = plain_arm(line["arm"]), point["model_id"], point["file"], half is None
                 points = cells[key].setdefault(half, {})
-                points[judge.drafter_key(point["rows"][0]) if half else None] = point
+                points[judge.drafter_key(point["rows"][0]) if half else None] = dict(point, line=line)
         for (arm, model, file, plain), halves in sorted(cells.items()):
             for mode, off, on in judge.drafter_pairs(halves):
+                for point in (off, on):
+                    if point:
+                        selected[id(point)] = dict(point["line"], current=point, stands=None)
                 speeds = tuple(S.printed(point, "decode_tps")[0] if point else None for point in (off, on))
                 first_tokens = [measure(point, "ttft_ms") for point in (off, on)]
                 peaks = [measure(point, "mem_peak_mb") for point in (off, on)]
@@ -1912,10 +1918,12 @@ def drafter_table(data, rows):
                 out.append(f'<tr><th class="nb"><a href="#{row["id"]}">{esc(row_label(row))}</a></th>'
                            f'<td class="left">{esc(program)}<small>{esc(artifact)}</small></td><td>{without}</td><td>{with_speed}</td>'
                            + "".join(f"<td>{esc(word)}</td>" for word in numbers) + f'<td class="nb">{esc(date)}</td></tr>')
+        if selected:
+            details.append(run_fold(row, [run_block(data, line["runtime"], line) for line in selected.values()]))
     left_out = "".join(f"<li>{esc(line)}</li>" for line in judge.helper_left_out())
     return ("".join(out) + "</tbody></table></div>" + notes.html() + "".join(f"<p>{esc(note)}</p>" for note in judge.helper_notes())
             + f"<details><summary>{judge.HELPER_LEFT_OUT}</summary><ul>{left_out}</ul></details>"
-            + "".join(run_details(data, row) for row in rows))
+            + "".join(details))
 
 
 def helper_availability(data):
@@ -2573,6 +2581,10 @@ def run_details(data, row):
     parts += [run_block(data, rt, line) for rt, line in sorted(row["cells"].items(), key=lambda kv: (kv[0] != data["subject"], kv[0])) if not line.get("unavailable")]
     parts += [run_block(data, line["runtime"], line, " (another model file)") for line in row["older"]]
     parts += [run_block(data, trial["line"]["runtime"], trial["line"], " (a trial of a setting)") for trial in row.get("trials", ())]
+    return run_fold(row, parts)
+
+
+def run_fold(row, parts):
     return (f'<details class="runs" id="{row["id"]}"><summary>{esc(row_label(row))}: commands, runs and earlier numbers</summary>'
             + "".join(parts) + "</details>")
 

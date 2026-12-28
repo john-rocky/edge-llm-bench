@@ -235,6 +235,16 @@ class MadeAgain(unittest.TestCase):
         self.assertIn("Its launch was made when the row was repeated the same night, and none of the first ones counts.", said)
         self.assertEqual([s for s in said if "warm already" in s], ["A run started when the phone was warm already (heat state fair)."])
 
+    def test_a_mac_retry_must_run_the_same_build(self):
+        for key in ("engineVersion", "engineArtifact"):
+            name = key + ".jsonl"
+            self.apple("", 1, (30, 30, 35, 40), system="macOS", file=name + ".attempt1")
+            self.apple("", 10, (30, 31, 31, 31), system="macOS", file=name)
+            path = self.folder.parent / name
+            path.write_text("".join(json.dumps({**json.loads(line), key: "another"}) + "\n" for line in path.read_text().splitlines()))
+            with self.subTest(key=key):
+                self.assertFalse(build_summary._twice_on_mac(str(path)))
+
     def test_a_mac(self):
         apart, alike, row = (30, 30, 35, 40), (30, 31, 31.2, 31.4), "llama_cpp_A.jsonl"
         for name, first, flagged, marks in (("the runner's", apart, "", ["again", "first"]), ("a hand", alike, "", [""]),

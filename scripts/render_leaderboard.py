@@ -5906,7 +5906,11 @@ HELPER_OFF = ("Speculative decoding, where a small helper model guesses the next
 
 
 def drafter_reports(a):
-    return [d for c in _record_conditions(a) if isinstance(d := c.get("drafter"), dict)
+    return _guesses(_record_conditions(a))
+
+
+def _guesses(conditions):
+    return [d for c in conditions if isinstance(d := c.get("drafter"), dict)
             and d.get("guessedTokens") and not d.get("passthroughReason")]
 
 
@@ -5974,34 +5978,41 @@ def helper_clock_note(a):
     return ""
 
 
-def no_helper_guesses(a):
+def no_helper_guesses(conditions):
     """A record explicitly says the enabled helper made no guesses."""
-    conditions = _record_conditions(a) + _record_conditions(a, "helper_rejected")
     return any(isinstance(d := c.get("drafter"), dict) and (d.get("guessedTokens") == 0 or d.get("passthroughReason"))
                for c in conditions)
 
 
 def drafter_numbers(without, with_helper, speeds, first_tokens, peaks, on_rows):
     """The columns shared by the two pages, read from the passes behind the printed speeds."""
-    counts, texts = [], []
+    counts, texts, revisions, conditions = [], [], set(), []
+    missing = False
     for side in (without, with_helper):
         passes = side["helper_passes"] if side else ()
         tokens = [n for _, _, n in passes if n is not None]
         counts.append(f"{statistics.median(tokens):g}" if tokens else "—")
-        texts.append([stored_reply.whole_reply(os.path.join(ROOT, source), rec)
-                      if source and (rec := (_raw_file(source) or {}).get(key)) is not None else None
-                      for source, key, _ in passes])
+        records = [(source, (_raw_file(source) or {}).get(key) if source else None) for source, key, _ in passes]
+        if side is with_helper:
+            missing = any(r is None for _, r in records)
+            conditions = [r.get("conditions") or {} for _, r in records if r]
+        revisions.update(r["modelRevision"] for _, r in records if r and r.get("modelRevision"))
+        texts.append([stored_reply.whole_reply(os.path.join(ROOT, source), r) if r else None for source, r in records])
     ratio = "—"
     if all(speeds):
         ratio = (f"{speeds[1] / speeds[0]:.2f}" if without["campaign"] and without["campaign"] == with_helper["campaign"]
                  else "not one session")
-    did = drafter_reports(with_helper) if with_helper else []
+        if len(revisions) > 1:
+            ratio = "not one revision"
+    did = _guesses(conditions)
     guessed = sum(d["guessedTokens"] for d in did)
     per_round = [d["tokensPerRound"] for d in did if d.get("tokensPerRound") is not None]
     stats = f"{100 * sum(d['acceptedTokens'] for d in did) / guessed:.0f} %" if guessed and all(d.get("acceptedTokens") is not None for d in did) else "—"
-    if not guessed and with_helper and no_helper_guesses(with_helper):
+    if not guessed and with_helper and no_helper_guesses(conditions + _record_conditions(with_helper, "helper_rejected")):
         stats = "none used"
     rounds = f"{statistics.median(per_round):.1f}" if per_round else "—"
+    if missing:
+        stats = rounds = "—"
     date = max(a["date"] for a in (without, with_helper) if a)
     inside = guessed and on_rows and engine_of(on_rows[0]["runtime"]) == "litert-lm"     # the only program whose model file holds its helper
     helper = drafter_names(did) or (HELPER_INSIDE if inside else "")
@@ -6021,9 +6032,20 @@ def drafter_key(r):
 
 def drafter_pairs(halves):
     """For each mode choose among whole pairs first. A lone half gets a line of its own."""
-    def choose(points):
-        rows = [r for point in points.values() for r in point["rows"]]
+    def choose(points, other=None):
+        def strength(rows):
+            return _grade(rows), is_full_and_counted(rows, on_lab_phone(rows[0])), sum(r.get("first_ever") != "True" for r in rows)
+
+        # Let the weaker half stand for each pair, then fit both replies.
+        runs = {key: min(point["rows"], other[key]["rows"], key=strength) if other else point["rows"]
+                for key, point in points.items()}
+        # A check run of a new release must not displace a whole pair.
+        full = {key[0] for key, group in runs.items() if other and _grade(group)}
+        rows = [r for key, group in runs.items() if not full or key[0] in full for r in group]
         session, _ = latest_session(rows, on_lab_phone(rows[0]))
+        if other:
+            keys = dict.fromkeys(map(drafter_key, session))
+            session = [r for key in keys for half in (points, other) for r in half[key]["rows"]]
         runs = next(iter(_by_length(_lengths(session)).values()))
         return drafter_key(max(runs, key=lambda r: r["timestamp"]))
 
@@ -6034,9 +6056,9 @@ def drafter_pairs(halves):
     paired = False
     for mode in ("on", "adaptive"):
         if enabled := halves.get(mode):
-            both = {key: point for key, point in off.items() if key[0] and key in enabled}
+            both = {key: point for key, point in off.items() if key[0] and key[0] not in ("flat", "raw") and key in enabled}
             if both:
-                key = choose(both)
+                key = choose(both, enabled)
                 yield mode, off[key], enabled[key]
                 paired = True
             else:

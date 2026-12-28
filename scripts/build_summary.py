@@ -836,9 +836,9 @@ def _twice_on_mac(standing):
     except OSError:
         pass
     try:
-        with open(aside, encoding="utf-8") as fh:
-            records = [json.loads(line) for line in fh if line.strip()]
-        return bool(records) and all(platform_of(d) == "mac" for d in records) and _gate_says_again(len(records), "--jsonl", aside)
+        records = keyed_jsonl(aside).values()
+        builds = {(r.get("engineVersion"), r.get("engineArtifact")) for r in (*records, *keyed_jsonl(standing).values())}
+        return len(builds) == 1 and bool(records) and all(platform_of(d) == "mac" for d in records) and _gate_says_again(len(records), "--jsonl", aside)
     except (OSError, ValueError, AttributeError, TypeError, KeyError):       # lines of a console, or a record cut short
         return False
 
