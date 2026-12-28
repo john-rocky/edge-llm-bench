@@ -6347,7 +6347,7 @@ def leave_post(key, dev, args, code, dirs):
                            functools.partial(post_noted, key, lot, extra)))
 
 
-def post_sitting(code, dirs, dry, extra=(), *, gate=None):
+def post_sitting(code, dirs, dry, extra=(), *, gate=None, on_start=None):
     """Hand a sitting that exited 0 to scripts/dashboard_post.py over the campaign dirs it wrote
     SESSION.json in (docs/dashboard-autopilot-v1.md) -> the command, or None when there is
     nothing to hand over (another exit code, no dir). A dry run prints the command and runs
@@ -6366,8 +6366,15 @@ def post_sitting(code, dirs, dry, extra=(), *, gate=None):
     import dashboard_post
     try:
         with contextlib.nullcontext() if gate is None else host_stage("post-sitting", env=gate, logger=log):
-            rc = subprocess.run(cmd, cwd=ROOT, stdout=_LOG or None, stderr=subprocess.STDOUT,
-                                timeout=POST_TIMEOUT_S, env=dict(os.environ, PYTHONUNBUFFERED="1")).returncode
+            with subprocess.Popen(cmd, cwd=ROOT, stdout=_LOG or None, stderr=subprocess.STDOUT,
+                                  env=dict(os.environ, PYTHONUNBUFFERED="1")) as process:
+                try:
+                    if on_start:
+                        on_start()
+                    rc = process.wait(timeout=POST_TIMEOUT_S)
+                except BaseException:
+                    process.kill()
+                    raise
     except subprocess.TimeoutExpired:
         rc = 124
     except OSError as e:
@@ -6490,6 +6497,11 @@ def posts_wait(dirs=()):
     return bool(hours)
 
 
+def post_started(key, dirs):
+    """Charge one try only after the post process has started."""
+    _write_owed(key, [dict(o, tries=o["tries"] + (o["dirs"] == list(dirs))) for o in owed_posts(key)])
+
+
 def post_owed(key, dirs=(), extra=(), *, gate=None):
     """The post of this firing's own dirs, then of each list an earlier firing still owes, one post for each: a list that is
     held holds no other."""
@@ -6499,10 +6511,9 @@ def post_owed(key, dirs=(), extra=(), *, gate=None):
         note_posts(key, [(dirs, list(extra))] if dirs else [], dirs)
         return
     for owed in own + [o for o in owed_posts(key) if o["dirs"] != dirs and o["tries"] < POST_TRIES and not NO_POST]:
-        if not NO_POST:
-            _write_owed(key, [dict(o, tries=o["tries"] + (o["dirs"] == owed["dirs"])) for o in owed_posts(key)])
         t0, started = time.time(), time.strftime("%F %T")
-        post_sitting(EXIT_OK, owed["dirs"], False, owed["extra"], gate=gate)
+        post_sitting(EXIT_OK, owed["dirs"], False, owed["extra"], gate=gate,
+                     on_start=functools.partial(post_started, key, owed["dirs"]))
         if not NO_POST:
             own_up(key)
             say_unlooked(key, owed["dirs"], t0, started)
@@ -6532,14 +6543,13 @@ def say_unlooked(key, dirs, t0, started):
 
 
 def post_noted(key, dirs, extra=()):
-    """The post of a sitting that owe_post noted. The try is counted before it starts; the last one that leaves no commit
-    gives the sitting to a person, in a line of its own, once. So does one that sent it out and in which nobody looked for a drop
-    in speed; it is not posted again for that: what is on main is owed no more, whatever the post's exit code."""
+    """Count a try when the process starts. If the last try leaves no commit, tell a person once.
+    Do the same if nobody checked a published sitting for a drop in speed. A sitting on main
+    needs no more posts, whatever the exit code."""
     if posts_wait(dirs):
         return
     t0, started = time.time(), time.strftime("%F %T")
-    _write_owed(key, [dict(o, tries=o["tries"] + (o["dirs"] == list(dirs))) for o in owed_posts(key)])
-    post_sitting(EXIT_OK, dirs, False, extra)
+    post_sitting(EXIT_OK, dirs, False, extra, on_start=functools.partial(post_started, key, dirs))
     own_up(key)
     owed = owed_posts(key)
     _write_owed(key, owed)

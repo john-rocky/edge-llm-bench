@@ -12600,7 +12600,9 @@ def owed_cases(tmp, dj):
         """(what the firing posted, its ledger's verdicts and words); one that is killed leaves its campaign dirs."""
         posts = []
 
-        def sent(code, dirs, dry, extra=()):
+        def sent(code, dirs, dry, extra=(), *, on_start=None):
+            if on_start:
+                on_start()
             posts.append([re.sub(r".*-nb-?|-?android$", "", d) for d in dirs])
             post(nb, dirs)
         with mock.patch.object(shutil, "rmtree", lambda *a, **k: None):     # the bench clears the dirs of a night: here they stay
@@ -12733,8 +12735,9 @@ def owed_cases(tmp, dj):
         os.makedirs(os.path.join(nb.base, rel))
         Path(nb.base, rel, "SESSION.json").write_text("{}")
 
-        def sent(code, dirs, dry, extra=(), gives_up=lambda: not posts):
-            """A post that gives up behind another one leaves no commit; the one after it goes through."""
+        def sent(code, dirs, dry, extra=(), gives_up=lambda: not posts, *, on_start):
+            """A post that gives up behind another one leaves no commit. The next goes through."""
+            on_start()
             if not gives_up():
                 commits(nb, dirs)
             posts.append(list(dirs))
@@ -12773,10 +12776,12 @@ def owed_cases(tmp, dj):
         waits.append(seconds)
         return take(top, seconds / 60000)
 
-    def blocked(code, dirs, dry, extra=()):
+    def blocked(code, dirs, dry, extra=(), *, on_start):
+        on_start()
         return dashboard_post.main([*extra, *(os.path.join(nb.base, d) for d in dirs)])
 
-    def retry(code, dirs, dry, extra=()):
+    def retry(code, dirs, dry, extra=(), *, on_start):
+        on_start()
         posts.append(list(dirs))
         commits(nb, dirs)
 
@@ -12805,7 +12810,7 @@ def owed_cases(tmp, dj):
     nb = bench("main")
     path, posts = os.path.join(nb.base, "schedule.json"), []
     Path(path).write_text(json.dumps(nb.schedule))
-    with nb.on(night, post_sitting=lambda code, dirs, dry, extra=(): posts.append(len(dirs)) or (len(posts) == 1 and commits(nb, dirs)),
+    with nb.on(night, post_sitting=lambda code, dirs, dry, extra=(), **kw: posts.append(len(dirs)) or (len(posts) == 1 and commits(nb, dirs)),
                morning_check_missed=lambda: None, hold_acquire=lambda schedule, dev, line=None: nb.join(schedule, dev, None, 0, "")), \
             mock.patch.object(sys, "argv", ["dashboard_job.py", "nb", "--once", "--no-retake", "--schedule", path]):
         code = dj.main()
@@ -12832,7 +12837,7 @@ def owed_cases(tmp, dj):
         made = [(*how, first[-1], first), (dj.EXIT_OK, "ok", again[-1], again)]
         there, gone = [("nb", nb.dev, [{"key": "nb", "state": "candidate", "detail": "x"}])], (
             None, None, [{"key": "nb", "state": "not-ready", "detail": "gone"}])
-        with nb.on(night, post_sitting=lambda code, dirs, dry, extra=(): posts.append(
+        with nb.on(night, post_sitting=lambda code, dirs, dry, extra=(), **kw: posts.append(
                 [re.sub(r"results/raw/|-nb|-android$", "", d) for d in dirs]) or commits(nb, dirs),
                    sitting_of=mock.Mock(side_effect=made), resolve_device=mock.Mock(side_effect=[*there, gone]),
                    own_firings=lambda *a, **k: {}, queue_sittings=lambda *a, **k: None, _try_lock=lambda n: None,

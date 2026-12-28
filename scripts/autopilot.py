@@ -231,7 +231,7 @@ def job_overrides(dry, cap):
             raise
         return kept["sitting"]
 
-    def hand_over(code, dirs, dry_run, extra=()):
+    def hand_over(code, dirs, dry_run, extra=(), *, on_start=None):
         kept["handed"] = (code, list(dirs))
         return None
 

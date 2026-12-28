@@ -1167,9 +1167,11 @@ class Home(Quiet):
         self.use(patch.object(home, "now", lambda: self.at))
         self.queue()
 
-    def commit(self, code, dirs, dry, extra=(), *, gate=None):
+    def commit(self, code, dirs, dry, extra=(), *, gate=None, on_start=None):
         """What a post that goes through leaves: the dirs in a commit, and its line in the post's ledger."""
         if code == 0 and dirs and not dry and not job.NO_POST:
+            if on_start:
+                on_start()
             subprocess.run("git add -f -- " + " ".join(dirs) + " && git -c user.name=t -c user.email=t@t commit -qm post", shell=True,
                            cwd=self.root, check=True)
             sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.root, check=True, capture_output=True, text=True).stdout.strip()
@@ -1445,7 +1447,7 @@ class CountTest(Home):
         self.assertIn("could not read", self.morning()[1]["reason"])
         self.assertEqual(len(self.calls("enter")), 1)
         down.unlink()
-        self.post.side_effect = None
+        self.post.side_effect = lambda *a, on_start, **kw: on_start()
         line = self.morning()[1]
         self.assertIn("brought home one count; counting for up to 8 hours", line["reason"])
         self.assertEqual(self.post.call_args.args, (0, [self.path], False, ["--answers"]))
@@ -1805,7 +1807,7 @@ class HomeTest(Home):
 
     def test_a_list_nobody_could_post_is_posted_beside_the_next_one_or_beside_a_failure(self):
         first = self.result(rows=2)
-        self.post.side_effect = None   # it gives up behind another post: nothing is committed
+        self.post.side_effect = lambda *a, on_start, **kw: on_start()   # it gives up behind another post: nothing is committed
         self.fire()
         self.later(days=1)
         self.queue(fetch=["done"], measure=["waiting"])
@@ -1820,7 +1822,7 @@ class HomeTest(Home):
 
     def test_a_post_that_never_goes_through_waits_for_a_person(self):
         folder = self.result()
-        self.post.side_effect = None
+        self.post.side_effect = lambda *a, on_start, **kw: on_start()
         for _ in range(4):
             line = self.fire()[1]
             self.later(hours=1)
@@ -1838,7 +1840,7 @@ class HomeTest(Home):
         self.assertEqual(self.post.call_count, 1)
 
     def test_a_trial_stays_one_and_no_later_firing_posts_it(self):
-        self.post.side_effect = None        # nothing is committed
+        self.post.side_effect = lambda *a, on_start, **kw: on_start()        # nothing is committed
         for words in ((), ("--trial",)):
             with self.subTest(words):
                 folder = self.result()
@@ -1891,7 +1893,7 @@ class HomeTest(Home):
                 patch.object(home.Host, "send_kit", sent):
             self.assertEqual(self.fire()[0], 0)
         self.assertEqual(order, [("send the code", gate), "sent", "through"])
-        self.assertEqual(self.post.call_args.kwargs, dict(gate=gate))
+        self.assertEqual(self.post.call_args.kwargs["gate"], gate)
 
     def test_a_lists_post_waits_for_this_computers_timing_and_a_phones_does_not(self):
         """The job's own way to the post, with only the post's program replaced: one wait, held around the program."""
@@ -2095,7 +2097,7 @@ class HomeTest(Home):
 
     def test_a_second_firing_leaves_the_post_to_the_one_at_work(self):
         folder = self.result()
-        self.post.side_effect = None
+        self.post.side_effect = lambda *a, on_start, **kw: on_start()
         self.fire()
         with patch.object(job, "device_lock", return_value=4711):
             code, line = self.fire()

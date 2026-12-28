@@ -379,6 +379,37 @@ class PhoneHostGateTest(unittest.TestCase):
                 self.assertEqual(sent.call_count, 2)
                 job._unlock(".post.lock.pc")
 
+    def test_a_post_counts_when_the_child_starts(self):
+        job = dashboard_job
+        folder = "results/raw/week"
+        self.repository(self.root, folder)
+        post = self.root / "post.py"
+        post.write_text("from pathlib import Path\nPath('started').touch()\nraise SystemExit(1)\n")
+        note = self.root / "pc-post.json"
+        def tries():
+            return json.loads(note.read_text())[0]["tries"]
+        with patch.multiple(job, ROOT=str(self.root), LOG_DIR=str(self.root), POST=str(post), _LOG=None,
+                            _LOCKS={}, NO_POST=False), patch.object(job, "log"), patch.object(job, "posts_wait", return_value=False):
+            job._write_owed("pc", [dict(dirs=[folder], extra=[], tries=0)])
+            with patch.object(job, "host_stage", side_effect=KeyboardInterrupt):
+                for _ in range(3):
+                    with self.assertRaises(KeyboardInterrupt):
+                        job.post_owed("pc", gate={})
+            self.assertEqual(tries(), 0)
+            self.assertFalse((self.root / "started").exists())
+            with patch.object(job, "PY", str(self.root / "no-python")):
+                job.post_owed("pc")
+                job.post_noted("pc", [folder])
+            self.assertEqual(tries(), 0)
+            with patch.object(job, "host_stage", return_value=contextlib.nullcontext()):
+                job.post_owed("pc", gate={})
+            self.assertTrue((self.root / "started").exists())
+            self.assertEqual(tries(), 1)
+            post.write_text("import time\ntime.sleep(30)\n")
+            with patch.object(job, "POST_TIMEOUT_S", 0.1):
+                job.post_noted("pc", [folder])
+            self.assertEqual(tries(), 2)
+
     def test_the_windows_weeks_last_steps_wait(self):
         import windows_week
         session = dict(admitted=True, cells_with_records=1, cells_expected=1, repeated_runs=0, gate_deferred=[])
@@ -397,19 +428,19 @@ class PhoneHostGateTest(unittest.TestCase):
             week = windows_week.Week({}, "pc", {"platform": "windows", "display": "a PC"}, argparse.Namespace(device="auto", cells=None, dry_run=False))
             self.assertEqual(week.close({"id": "w", "runs": [{"campaign": "results/raw/w"}]}, None), 0)
             self.assertEqual(asked, [("summary rebuild", want)])
-            self.assertEqual((post.call_args.args[1], post.call_args.kwargs), (["results/raw/w"], dict(gate=want)))
+            self.assertEqual((post.call_args.args[1], post.call_args.kwargs["gate"]), (["results/raw/w"], want))
             # a firing that dies while its post waits leaves the post to the next one, which has nothing to run
             post.reset_mock()
             post.side_effect = KeyboardInterrupt
             self.repository(dashboard_job.ROOT, "results/raw/w2")
             with self.assertRaises(KeyboardInterrupt):
                 week.close({"id": "w", "runs": [{"campaign": "results/raw/w2"}]}, None)
-            post.side_effect = None
+            post.side_effect = lambda *a, on_start, **kw: on_start()
             with patch.object(windows_week.Week, "run", side_effect=lambda: self.nothing(windows_week)), \
                     patch.object(windows_week.Week, "end", lambda self, why: said.append(why.words) or why.code):
                 for _ in range(4):
                     windows_week.firing({}, "pc", week.dev, argparse.Namespace(device="auto", cells=None, dry_run=False, no_post=False))
-            self.assertEqual([c.args[1] for c in post.call_args_list], [["results/raw/w2"]] * dashboard_job.POST_TRIES)
+            self.assertEqual([c.args[1] for c in post.call_args_list], [["results/raw/w2"]] * (1 + dashboard_job.POST_TRIES))
             self.assertIn("the post of results/raw/w2 had not ended, it follows now", said[0])
             self.assertIn("NOT PUBLIC after 3 posts, a person runs: python3 scripts/dashboard_post.py results/raw/w2", said[-1])
             post.reset_mock()

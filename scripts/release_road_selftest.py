@@ -4056,7 +4056,8 @@ def iphone():
             a = phone.args(root=root, cells=root / short, new=new["number"], campaign=cmd[-1], runner=phone.spoiled(earlier))
             return beside.sit(a, sleep=lambda s: None)
 
-        def post(code, dirs, dry, extra):
+        def post(code, dirs, dry, extra, *, on_start):
+            on_start()
             calls.append(dirs)
             assert not dry and not code and "--no-page-commit" in extra
             if len(calls) == 1:
