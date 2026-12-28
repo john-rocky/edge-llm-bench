@@ -861,6 +861,14 @@ class Apart(Fixture):
         self.assertIn("| first token (ms) (without / with) | peak memory (MB) (without / with) |", pair)
         self.assertIn("| 160.0 / 205.0 | 1240 / 1480 |", pair)
 
+    def test_mac_helper_memory_needs_a_footprint(self):
+        folder = test_history_page.helper_example(os.path.join(self.dir, "resident"))
+        for r in folder.rows:
+            if drafter_of(r["runtime"]) == "on":
+                r.update(mem_footprint_peak_mb="", mem_footprint_median_mb="", mem_resident_peak_mb="777")
+        self.assertIn("| 160.0 / 205.0 | 1240 / — |", self.helper_markdown(folder))
+        self.assertIn("<td>160 / 205</td><td>1,240 / —</td>", page.render(news.compute(folder)))
+
     def test_helper_columns_show_missing_readings(self):
         folder = test_history_page.helper_example(os.path.join(self.dir, "helper"), missing=True)
         self.assertIn("| 160.0 / — (first token not timed) | 1240 / — |", self.helper_markdown(folder))
@@ -932,6 +940,7 @@ class Apart(Fixture):
             anchor = page.task_anchor(self.rows[0]["device"], "GPU", task)
             table = shown.split(f'id="{anchor}"', 1)[1].split(page.HELPER, 1)[1].split("</table>", 1)[0]
             self.assertIn(f"<td>50\u00a0%</td><td>2.5</td><td>124 / 124</td><td>{same}</td>", table)
+        self.assertIn("from the prompt to the end of the reply", judge.HELPER_MEMORY)
         self.assertIn(judge.HELPER_TEXT_NOTE, markdown)
         self.assertIn(judge.HELPER_TEXT_NOTE, shown)
 

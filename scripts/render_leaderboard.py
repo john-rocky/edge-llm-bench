@@ -5343,8 +5343,15 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
     # lacks one of the two is out of both, and the cell says so. Where no counted run holds both, the steady value stands
     # alone, else the peak; no other run stands in for them.
     # A median with the load in it (mem_way "") is no steady value; a summary of before 2026-12-24 does not say it.
-    held = {id(r): [(fnum(r.get(f"mem_footprint_{kind}_mb")) or fnum(r.get(f"mem_resident_{kind}_mb"))) if kind == "peak" or r.get("mem_way", MIDDLE) == MIDDLE else None
-                    for kind in ("median", "peak")] for r in meas}
+    def memory(r, kind):
+        if kind == "median" and r.get("mem_way", MIDDLE) != MIDDLE:
+            return None
+        footprint = fnum(r.get(f"mem_footprint_{kind}_mb"))
+        if r.get("platform") == "mac" and (drafter_of(r["runtime"]) or r["task"] in TEXT_KINDS):
+            return footprint
+        return footprint or fnum(r.get(f"mem_resident_{kind}_mb"))
+
+    held = {id(r): [memory(r, "median"), memory(r, "peak")] for r in meas}
     counted = [held[id(r)] for r in p_runs]
     both = [v for v in counted if all(v)]
     mem = [v[0] for v in both or counted if v[0]]
@@ -5940,7 +5947,7 @@ HELPER_COLUMNS = ("device", "model", "question", "program", "without tok/s", "wi
 HELPER = ("A small helper model guesses the next tokens and the main model checks them. Both runs take the likeliest token each time. "
           "The replies can still differ, and how much the helper does depends on the question.")
 HELPER_TEXT_NOTE = 'A “no” in “same text” means that the two speeds are for different replies.'
-HELPER_MEMORY = ("On a Mac the peak memory is the process’s phys_footprint in MiB, from the prompt to the last token. MLX and mlx-vlm keep the "
+HELPER_MEMORY = ("On a Mac the peak memory is the process’s phys_footprint in MiB, from the prompt to the end of the reply. MLX and mlx-vlm keep the "
                  "weights in memory of their own, so the weights are in their numbers. LiteRT-LM gives the GPU the weights in a mapped file, "
                  "so they are not in its number.")
 HELPER_UNTIMED = "first token not timed"

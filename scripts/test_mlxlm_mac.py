@@ -7,6 +7,7 @@ Stand-in mlx / mlx_lm packages in two stand-in venvs; no GPU, no model, no netwo
 """
 import csv
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -21,6 +22,7 @@ import unittest.mock
 SCRIPTS = Path(__file__).resolve().parent
 REPO = SCRIPTS.parent
 sys.path.insert(0, str(SCRIPTS))
+import mac_footprint  # noqa: E402
 import mlxlm_mac  # noqa: E402
 import public_files  # noqa: E402
 import validate_cells  # noqa: E402
@@ -341,6 +343,38 @@ class Cells(unittest.TestCase):
             self.assertTrue(any(want in e for e in errors), (line, errors))
         _, rows = self.check(f"mac llama.cpp {MODEL} short-chat beside=b13368")
         self.assertEqual(len(rows), 0, "other Mac runtimes' beside rows stay dropped")
+
+
+class Footprint(unittest.TestCase):
+    def test_a_partial_reply_has_the_same_deadline(self):
+        sampler = mac_footprint.FootprintSampler()
+        sampler.error = None
+        sampler.child = unittest.mock.Mock(stdout=io.BytesIO(b"{"))
+        with unittest.mock.patch("select.select", side_effect=[([1], [], []), ([], [], [])]) as ready, \
+                unittest.mock.patch("time.monotonic", side_effect=[1, 1, 4]):
+            self.assertEqual(sampler.exchange(b"+"), {})
+        self.assertEqual(sampler.error, "footprint sampler timed out")
+        self.assertEqual([call.args[-1] for call in ready.call_args_list], [5, 2])
+        sampler.child.kill.assert_called_once()
+        sampler.child.wait.assert_called_once()
+
+    def test_an_open_pipe_does_not_keep_an_orphan_reading(self):
+        with unittest.mock.patch("os.getppid", return_value=2), unittest.mock.patch("os.read", return_value=b"") as read:
+            mac_footprint.sample(1)
+            read.assert_not_called()
+
+    def test_the_first_and_last_readings_count_only_towards_the_peak(self):
+        self.assertIn("at least three", mlxlm_mac.FOOTPRINT_BASIS)
+        for readings, middle in (((90, 10, 20, 80), 15), ((90, 10), 50)):
+            usage = unittest.mock.Mock()
+            usage.pid_rusage.side_effect = [unittest.mock.Mock(ri_phys_footprint=n << 20, ri_lifetime_max_phys_footprint=100 << 20)
+                                           for n in readings]
+            ready = [([0], [], [])] + [([], [], [])] * (len(readings) - 2) + [([0], [], [])] * 2
+            with unittest.mock.patch.dict(sys.modules, mac_rusage=usage), unittest.mock.patch("os.read", side_effect=[b"+", b"-", b""]), \
+                    unittest.mock.patch("select.select", side_effect=ready), unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+                mac_footprint.sample(os.getppid())
+            reply = json.loads(out.getvalue().splitlines()[-1])
+            self.assertEqual((reply["memoryMedianMB"], reply["memoryPeakDuringDecodeMB"]), (middle, 90))
 
 
 class Runner(unittest.TestCase):
