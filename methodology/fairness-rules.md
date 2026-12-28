@@ -818,6 +818,10 @@ Not yet, these rows are measured the older way:
   a GPU or NPU row (`devices/other-programs.tsv`), the number stays with the words "other programs ran beside a launch". What
   that does to an order stands in 16.7, no. 5. Our tables and the weekly page say it beside the number, also where it stands
   alone (`beside_mark`).
+  On Linux `./bench compare --now` starts at once and records the load, busy cores and whether the machine was quiet
+  (`quietHost`). Otherwise other programs may take at most 10 % of the engine's cores at launch. On a quiet machine with
+  eight cores they took 2 to 6 %, up to half a core. Where it looks for an order it first waits up to five minutes for less than
+  half a core. The weekly runs on Linux wait for three readings at or below half a core.
 - Sometimes something else took the computer during a session, and the records of its launches do not show it. Such a session is
   named in `devices/disturbed-runs.tsv`, with the place of compute and the reason. Its numbers of that place stay and say so,
   and they have no order until they are measured again.
