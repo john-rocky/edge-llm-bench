@@ -245,7 +245,9 @@ records have none and get none.
   the largest. A cell that has only runs past the line shows their middle with a note, in no order.
 - The sampler reads busy time from `/proc/stat` and subtracts the engine and GPU driver.
   `conditions.besideCores` gives the average number of cores other programs used during
-  the pass or launch (`besideOver`). `besideEngineCores` counts only cores the engine could use.
+  the pass or launch (`besideOver`). If the samples cover only part of a pass, `besideOver`
+  gives that part as `[from, to]` in seconds since the pass began. Without any overlap the
+  launch readings stand. `besideEngineCores` counts only cores the engine could use.
   Missing readings say nothing about how quiet the phone was. The phone compares process lists
   before and after the launch. It reports the busiest programs, calling apps “another app”
   and marking the runner's helpers “bench”. The lists stay on the phone.

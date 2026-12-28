@@ -2729,8 +2729,8 @@ def beside_cores(console, start=None, end=None):
       besideCores         how many of the phone's cores other programs kept busy, on average. Other programs may run even on an idle phone.
       besideEngineCores   the same on the cores the engine was allowed on during this span: there each of its threads
                           waits for the slowest one, so one busy program can hold up all of them. 1.0 = one whole core
-      besideOver          "pass" or "launch": what the two run over. For a pass, from the last read before it to the first one
-                          after it, so up to half a second on each side counts with it
+      besideOver          "launch", "pass" when reads bracket the pass, or [from, to] in seconds since the pass began
+                          for the part covered. Reads just outside the pass count at either end.
       coreBusyPercent     {core: % of the time it worked}, the engine's own work included
       besideNames         the three programs that took most, of those with 1 % of a core or more, "name:N%" of one core as in a
                           Mac's busyOthers; "bench " before a name = a helper of this launch, not another app
@@ -2749,11 +2749,15 @@ def beside_cores(console, start=None, end=None):
     if engine is None or len(ticks) < 2:
         return {}
     first, last, over = ticks[0], ticks[-1], "launch"
-    if start is not None:
-        before, after = [t for t in ticks if t["at"] <= start], [t for t in ticks if t["at"] >= (end or start)]
-        if end is None or end <= start or not before or (not after and end - last["at"] > 1):
+    if start is not None or end is not None:
+        if start is None or end is None or end <= start:
             return {}
-        first, last, over = before[-1], (after or [last])[0], "pass"
+        first = next((t for t in reversed(ticks) if t["at"] <= start), first)
+        last = next((t for t in ticks if t["at"] >= end), last)
+        since, to = max(start, first["at"]), min(end, last["at"])
+        if since >= to:
+            return {}
+        over = "pass" if since == start and to == end else [round(since - start, 1), round(to - start, 1)]
         lists = [one for one in lists if one["from"] < end and one["to"] > start]
     seconds = last["at"] - first["at"]
     if seconds <= 0:

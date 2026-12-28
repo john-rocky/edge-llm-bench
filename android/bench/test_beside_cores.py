@@ -158,6 +158,15 @@ class AnswerOfAPhone(unittest.TestCase):
         self.assertNotIn("besideOnEngineCores", row)
         self.assertEqual((row["besideCores"], row["besideNames"]), (1.1, ["bench md5sum:50%"]))
 
+    def test_only_the_seconds_seen_in_a_pass(self):
+        for start, end, span in ((110, 120.5, [0, 10]), (98, 110, [2, 12]), (98, 125, [2, 22]), (100, 120, "pass")):
+            self.assertEqual(run_cell.beside_cores(SHARED, start, end)["besideOver"], span)
+        row = run_cell.beside_cores(SHARED)
+        one = run_cell.beside_cores(SHARED, 120, 121)
+        self.assertEqual(one, {})
+        run_cell.apply_pass_conditions(row, one, False)
+        self.assertEqual(row["besideOver"], "launch")
+
     def test_a_helper_that_shares_the_engines_core(self):
         one, two = (run_cell.beside_cores(SHARED, *p) for p in PASSES)
         self.assertAlmostEqual(one["besideEngineCores"], 0.5, delta=0.06)     # the two share one core
