@@ -437,7 +437,7 @@ def post_lines(args, camp, post):
     return L, nxt
 
 
-def screen(args, key, unit, code, kept, post, table, red, reqs):
+def screen(args, key, unit, code, kept, post, table, red, reqs, log_path):
     """The one screen -> its lines."""
     dry = args.dry_run
     sitting = kept.get("sitting") or ()
@@ -454,14 +454,13 @@ def screen(args, key, unit, code, kept, post, table, red, reqs):
                  f"{d.get('results') or ''}, {d.get('device_minutes')} device-min; {s.get('cells_with_records')} of "
                  f"{s.get('cells_expected')} cells with records")
     if code != dj.EXIT_OK:
-        log_hint = f"logs/dashboard-job/{datetime.date.today().isoformat()}-{key}.log"
         if "holds a sitting already" in reason:
             nxt.append(f"a second sitting today takes a suffix: {again(args, ())} --suffix r2")
         elif code == dj.EXIT_TIMEOUT:
-            nxt.append(f"read {log_hint}: a session still running on DDP is resumed with android/ddp/run_ddp.py "
+            nxt.append(f"read {log_path}: a session still running on DDP is resumed with android/ddp/run_ddp.py "
                        "--resume <operation> (ddp/operation-create-<n>.json in the campaign dir)")
         else:
-            nxt.append(f"fix what the reason says (the job log: {log_hint}), then run the same command again")
+            nxt.append(f"fix what the reason says (the job log: {log_path}), then run the same command again")
     if dry:
         sw = dp.load_switch(os.path.join(ROOT, dp.SWITCH_REL))
         L += ["post      would run scripts/dashboard_post.py over the dir: the scrub, scripts/session_check.py, "
@@ -495,7 +494,7 @@ def screen(args, key, unit, code, kept, post, table, red, reqs):
         billed = os.environ.get("BENCH_CLOUD_PROJECT") or "the Cloud project you name"
         nxt.insert(0, f"the run, billed to {billed}: {again(args)}")
     if camp and not dry:
-        L.append(f"log       logs/dashboard-job/{datetime.date.today().isoformat()}-{key}.log; "
+        L.append(f"log       {log_path}; "
                  f"{OUT_REL}/{os.path.basename(camp)}/ (summary.txt, post.txt, red.json, red.md)")
     L += [f"next      {n}" for n in (nxt or ["nothing: the sitting is committed and nothing is pending"])]
     return L
@@ -516,6 +515,7 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true", help="every step's plan; no network, nothing billed")
     ap.add_argument("--no-commit", action="store_true", help="the sitting and the check; nothing committed")
     args = ap.parse_args(argv)
+    day = datetime.date.today().isoformat()
     if args.runs is not None and args.runs < 1:
         ap.error("--runs: 1 or more")
     try:
@@ -536,15 +536,15 @@ def main(argv=None):
         if other:
             print(f"autopilot: a sitting is already running on {key} (pid {other}); exit {dj.EXIT_BUSY}")
             return dj.EXIT_BUSY
-        dj.open_log(key)
+        dj.open_log(key, day)
     print(pays, flush=True)
     try:
-        return run(args, key, unit, notes, on, cap)
+        return run(args, key, unit, notes, on, cap, f"logs/dashboard-job/{day}-{key}.log")
     finally:
         dj._unlock(f".job.lock.{key}")
 
 
-def run(args, key, unit, notes, on, cap):
+def run(args, key, unit, notes, on, cap, log_path):
     dry = args.dry_run
     say(f"lab unit {unit['display']}, key {key}, cells {unit['cells']}" + (" [dry-run: no network, nothing billed]" if dry else ""))
     say(f"steps: {STEPS}")
@@ -561,7 +561,7 @@ def run(args, key, unit, notes, on, cap):
     if note:
         say(note)
     if not dry:
-        say(f"the run's output: logs/dashboard-job/{datetime.date.today().isoformat()}-{key}.log")
+        say(f"the run's output: {log_path}")
     ns = argparse.Namespace(dry_run=dry, post_page_out=None, no_page_commit=False)
     with job_overrides(dry, cap) as kept:
         code = dj.ddp_slot({"devices": {key: unit}}, key, unit, ns, cells=unit["cells"], suffix=args.suffix)
@@ -585,7 +585,7 @@ def run(args, key, unit, notes, on, cap):
         red = red_step(dry, out_dir, camp if not dry else None)
     say("5 requests: logs/dashboard-job/retakes.json, bisect-requests.json")
     reqs = requests_step()
-    lines = screen(args, key, unit, code, kept, post, table, red, reqs)
+    lines = screen(args, key, unit, code, kept, post, table, red, reqs, log_path)
     text = "\n".join(lines) + "\n"
     print("\n" + text, end="", flush=True)
     text = billing.without_names(text)      # what is kept: the command of a next step may hold --project and --bucket

@@ -1471,6 +1471,7 @@ def sit(book, key, dev, args, items, now):
     # the campaign has the number of its list: by it a run that was cut off is judged by its own rows (gap_rows)
     path, n = new_list(dj, schedule, dev, key, date, [r.text for r in book.rows(items)], taken)
     gargs = gap_args(args, path, items, book, key, suffix=gap_tag(n))
+    gargs.campaign_day = date
     t0, started, camp, sitting = time.time(), time.strftime("%F %T"), "", []
     other = dj.device_lock(key)
     if other:

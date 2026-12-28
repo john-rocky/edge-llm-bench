@@ -360,7 +360,8 @@ class Week:
     def __init__(self, schedule, key, dev, args):
         self.schedule, self.key, self.dev, self.args = schedule, key, dev, args
         self.by_hand = args is not None and args.device != "auto"
-        self.t0, self.started = time.time(), time.strftime("%F %T")
+        self.t0, self.started_at = time.time(), datetime.datetime.now()
+        self.day, self.started = f"{self.started_at:%F}", f"{self.started_at:%F %T}"
         self.log_dir = pathlib.Path(dj.LOG_DIR)
         self.state_path = self.log_dir / f"{key}-week.json"
         self.tries_path = self.log_dir / f"{key}-tries.json"
@@ -1012,9 +1013,8 @@ class Week:
         return dj.campaign_rel(stem + (f"-r{n}" if n > 1 else ""), "windows")
 
     def new_state(self, runs, date, release):
-        now = datetime.datetime.now()
         pins = read_json(rwm.PINS_PATH).get("windows_pins") or {}
-        week_id = f"{now:%Y%m%d-%H%M%S}"
+        week_id = f"{self.started_at:%Y%m%d-%H%M%S}"
         for n, run in enumerate(runs, 1):
             run.update(campaign=self.free_campaign(date, run["tag"]), invocation=f"{week_id}-{n}")
         return {"id": week_id, **({"release_morning": self.new.asks} if self.new else {}), **({"trial": True} if dj.TRIAL else {}),
@@ -1038,7 +1038,7 @@ class Week:
         blocked, only = self.waits_for_a_person(), getattr(self.args, "release_morning", False)
         if blocked and not only:
             raise End(dj.EXIT_DEVICE, blocked)
-        date, here = f"{now:%F}", self.morning(now)
+        date, here = self.day, self.morning(now)
         if only and not here:
             raise release_morning.Nothing("the release mornings of this machine are off (ops/dashboard-v1/schedule.json)")
         pending = self.runs_pending(date)
@@ -1087,11 +1087,11 @@ class Week:
         morning = None if self.args.cells else dj.next_firing(dj.release_mornings(self.schedule, self.key), now.astimezone())
         if morning and not (at and at < morning):
             raise End(dj.EXIT_OK, self.morning_ahead(morning))
-        runs = self.runs_pending(f"{at or now:%F}", at)
+        runs = self.runs_pending(f"{at:%F}" if at else self.day, at)
         if not runs:
             raise End(dj.EXIT_OK, "the next slot has nothing to run: no file was looked at")
         until = now + datetime.timedelta(hours=EVENING_HOURS)
-        return self.measure(runs, f"{now:%F}", until, now + datetime.timedelta(minutes=START_WITHIN), until,
+        return self.measure(runs, self.day, until, now + datetime.timedelta(minutes=START_WITHIN), until,
                             files=self.args.cells or f"{at:%a %m-%d %H:%M}")
 
     def measure(self, runs, date, release, start_by, stop_at, files=""):
@@ -1136,10 +1136,10 @@ def show(week):
         said = [f"not measured yet: {cells}: {release_morning.names(new)}" for cells, new in here.due.items()]
         print("; ".join(said + [f"to be decided by another session: {d.name} ({d.why})" for d in here.moved])
               + (f"; no morning now: {here.why_not()}" if here.why_not() else ""))
-    pending = week.runs_pending(time.strftime("%F"))
+    pending = week.runs_pending(week.day)
     runs = pending if not only else week.first_morning(here, pending) if here else []
     if here:
-        runs = week.once_more(here, runs, time.strftime("%F"), (week.back_by(now) - now).total_seconds() / 60 - FETCH)
+        runs = week.once_more(here, runs, week.day, (week.back_by(now) - now).total_seconds() / 60 - FETCH)
     for run in runs:
         rows, later = rows_sent(run)
         lacks = [r for r in rows if not model_file(*(lambda c: (c[2], c[4].get("file", "")))(rwm.validate_cells.parse_line(r)))]
@@ -1157,7 +1157,7 @@ def firing(schedule, key, dev, args):
     week = Week(schedule, key, dev, args)
     if args.dry_run:
         return show(week)
-    dj.open_log(key)
+    dj.open_log(key, week.day)
     other = dj.device_lock(key)
     if other:
         week.line(dj.EXIT_BUSY, f"another firing is at work on it (pid {other}): this one did nothing")
@@ -1208,7 +1208,7 @@ def leftover(schedule, args):
         left = read_json(week.state_path)
         if not left or dj.device_lock(key):
             continue
-        dj.open_log(key)
+        dj.open_log(key, week.day)
         dj.log(f"=== {key}: the nightly firing closes the week {left['id']}")
         try:
             week.close_left(left, datetime.datetime.now() + datetime.timedelta(minutes=2))

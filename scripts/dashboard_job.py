@@ -6793,7 +6793,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
     if dev.get("no_list") and not args.cells:
         raise ConfigError(dev["no_list"])
     platform = dev["platform"]
-    date = datetime.date.today().isoformat()
+    date = getattr(args, "campaign_day", None) or datetime.date.today().isoformat()
     gap = getattr(args, "gap", None)
     suffix = ("-" + args.suffix.strip("-")) if args.suffix else ""   # always one leading dash
     # a device whose weekly set is in parts runs one part per sitting, named in its campaigns
@@ -7584,7 +7584,8 @@ def retake_group(schedule, key, dev, args, entries, catalog, weekly_follows=Fals
     """One retake sitting for rows that share the same entry catalog. more: the firing measures on after it."""
     suffix = catalog_suffix(catalog)
     # the day of the job's clock: the evening before wrote the same name (night_runs)
-    made = retake_file(schedule, key, dev, catalog, entries, datetime.datetime.now().date().isoformat())
+    date = datetime.datetime.now().date().isoformat()
+    made = retake_file(schedule, key, dev, catalog, entries, date)
     if made is None:
         return None
     rel, slug, rows = made
@@ -7592,7 +7593,7 @@ def retake_group(schedule, key, dev, args, entries, catalog, weekly_follows=Fals
     profile, why = regression_watch.profile_plan(dev["platform"], entries)
     rargs = argparse.Namespace(**dict(vars(args), cells=rel, suffix=f"retake-{slug}{suffix}", profile=profile,
                                       retake={"ids": ids, "cells_file": rel, "rows": rows},
-                                      weekly_follows=weekly_follows))
+                                      weekly_follows=weekly_follows, campaign_day=date))
     log(f"=== retake: {len(ids)} pending for {key} ({', '.join(ids)}): one sitting over {rel} before the "
         "weekly set" + (" [dry-run]" if args.dry_run else ""))
     log(f"retake profile: {why}")
@@ -9319,13 +9320,14 @@ def choose_unlock():
     _unlock(".choose.lock")
 
 
-def open_log(name):
+def open_log(name, day=None):
     global _LOG
     if _LOG:
         with contextlib.suppress(OSError):      # what a full disk did not take
             _LOG.close()
     os.makedirs(LOG_DIR, exist_ok=True)
-    _LOG = open(os.path.join(LOG_DIR, f"{datetime.date.today().isoformat()}-{name}.log"), "a")
+    day = day or datetime.date.today().isoformat()
+    _LOG = open(os.path.join(LOG_DIR, f"{day}-{name}.log"), "a")
 
 
 # the evening step (§13): one file of a run's models sent as the runner sends it (run_cell.push_verified), the very file

@@ -1839,6 +1839,50 @@ def case_sittings(tmp):
                 gf, "gap_args", lambda *a, **k: argparse.Namespace(gap={})):
             seconds.append(gf.list_seconds(book, "nb", {}, None, [c])[0] - gf.hold_eta.GATE_RESERVE_S)
     ok(seconds == [840.0, 660.0], f"night: a run is as long as its launches with these rests; the runner's rounds have their own ({seconds})")
+    gap_across_midnight(tmp, b)
+
+
+def gap_across_midnight(tmp, item):
+    start = datetime.datetime(2027, 1, 5, 23, 59, 59)
+    now = start
+    day = start.date().isoformat()
+    next_day = (start + datetime.timedelta(seconds=1)).date().isoformat()
+    key, dev = "phone", {"platform": "android", "display": "Phone", "serial": "FAKE"}
+    for occupied in (f"{day}-dashboard-v1-{key}-gap", f"{next_day}-dashboard-v1-{key}-gap2"):
+        os.makedirs(os.path.join(tmp, dj.campaign_rel(occupied, "android")))
+
+    class Date(datetime.date):
+        @classmethod
+        def today(cls):
+            return now.date()
+
+    def list_text(*_):
+        nonlocal now
+        now = start + datetime.timedelta(seconds=2)
+        return item.row.text + "\n"
+
+    lines = []
+
+    def log(line):
+        lines.append(line)
+        if "campaign base" in line:
+            raise dj.NoRoom("stop at the campaign name")
+
+    args = argparse.Namespace(dry_run=True, cells=None, suffix=None)
+    row = item.row._replace(cells={"task": "short-chat", "platform": "android", "arm": "llama.cpp", "runtime": "llama.cpp"})
+    book = argparse.Namespace(dj=dj, schedule={}, rows=lambda _: [row])
+    book.lengths = argparse.Namespace(row=lambda *_: (None, None, {}))
+    with mock.patch.object(dj.datetime, "date", Date), mock.patch.object(gf, "list_text", list_text), \
+            mock.patch.multiple(dj, ROOT=tmp, LOG_DIR=os.path.join(tmp, "logs"), open_log=mock.Mock(), log=log,
+                                device_lock=mock.Mock(return_value=None), _unlock=mock.Mock(),
+                                ledger=mock.Mock(), leave_post=mock.Mock(), after_phone=mock.Mock(),
+                                sitting_part=mock.Mock(return_value=(None, "")), sitting_left=mock.Mock(return_value=[]),
+                                week_reruns=mock.Mock(return_value={}), phone_gate_env=mock.Mock(return_value={})):
+        gf.sit(book, key, dev, args, [item], start)
+    name = f"{day}-dashboard-v1-{key}-gap2"
+    ok(os.path.isfile(os.path.join(tmp, "logs", f"gap-{day}-{key}.2.cells"))
+       and any(f"campaign base {name} " in line for line in lines),
+       f"a gap sitting across midnight takes {name}: {' | '.join(lines)}")
 
 
 def case_battery(tmp):

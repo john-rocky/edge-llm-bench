@@ -51,6 +51,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -1239,6 +1240,32 @@ def main():
     ok(any("retake profile: none" in ln for ln in lines) and index(lines, "bench profile ") is None,
        "a text-task retake: no profile pair, the reason logged")
     ok(rw.load_state(dj.LOG_DIR, rw.RETAKES)[0]["status"] == "pending", "a dry run leaves the retake pending")
+    start = datetime.datetime(2027, 1, 5, 23, 59, 59)
+    at = start
+    rw.save_state(dj.LOG_DIR, rw.RETAKES, [dict(cpu_entry, created=rw.now_text(start.astimezone()))])
+    real_retake_file = dj.retake_file
+
+    class Clock(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return at.astimezone(tz) if tz else at
+
+    class Day(datetime.date):
+        @classmethod
+        def today(cls):
+            return at.date()
+
+    def retake_file(*args):
+        nonlocal at
+        result = real_retake_file(*args)
+        at += datetime.timedelta(seconds=2)
+        return result
+
+    with mock.patch.multiple(dj.datetime, datetime=Clock, date=Day), mock.patch.object(dj, "retake_file", retake_file):
+        code, lines = job("s26", "--dry-run", "--once")
+    day = start.date().isoformat()
+    ok(code == 0 and f"retake-{day}-s26.cells" in retake_list(lines) and campaign(lines, chat_suffix).startswith(day),
+       "a retake across midnight uses its starting day for the list and the campaign")
     proto_entry = dict(cpu_entry, id="p1", slug="qwen306b-gpu-protocol-1024", row=PROTO_ROW,
                        task="native-benchmark-1024x256", arm="litert-lm-gpu")
     rw.save_state(dj.LOG_DIR, rw.RETAKES, [proto_entry])

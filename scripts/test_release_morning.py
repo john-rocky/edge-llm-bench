@@ -856,6 +856,33 @@ class PcTest(test_linux_week.Quiet):
         self.at = at(day, clock)
         return self.fire("--release-morning")
 
+    def test_the_log_campaign_and_pc_folder_keep_the_starting_day(self):
+        self.at = at(8, "23:59").replace(second=59)
+        start = self.at
+        self.models()
+        run = windows_week.Week.run
+        new_state = windows_week.Week.new_state
+        remote = []
+
+        def after_midnight(week):
+            self.at += datetime.timedelta(seconds=2)
+            return run(week)
+
+        def state(week, *args):
+            got = new_state(week, *args)
+            remote.append(week.remote(got))
+            return got
+
+        with patch.multiple(windows_week.Week, run=after_midnight, new_state=state), \
+                patch.object(windows_week.ex, "root", return_value=self.facts["root"]):
+            code, line = self.fire("by hand")
+        self.assertEqual((code, line["verdict"]), (0, "OK"), line)
+        self.assertTrue((self.logs / f"{start:%F}-{PC}.log").is_file())
+        self.assertTrue(remote[0].endswith(f"\\week-{start:%Y%m%d-%H%M%S}"), remote)
+        campaigns = [path.name for path, _ in release_morning.admitted(PC) if path.name.startswith(f"{start:%F}-")]
+        self.assertTrue(campaigns)
+        self.assertFalse(any(path.name.startswith(f"{self.at:%F}-") for path, _ in release_morning.admitted(PC)))
+
     def booking_calls(self):
         path = self.root / "calls"
         return path.read_text().splitlines() if path.exists() else []

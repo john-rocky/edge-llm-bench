@@ -590,6 +590,39 @@ def fake_sittings(ap, tmp):
         ap.ROOT = real_root
 
 
+
+def log_across_midnight(ap, tmp):
+    dj = ap.dj
+    now = datetime.datetime(2027, 1, 5, 23, 59, 59)
+    day = now.date().isoformat()
+    log_dir = os.path.join(tmp, "logs", "dashboard-job")
+    camp = "results/raw/lab-run"
+
+    class Day(datetime.date):
+        @classmethod
+        def today(cls):
+            return now.date()
+
+    def gtimeout_note(dry):
+        nonlocal now
+        now += datetime.timedelta(seconds=2)
+        return ""
+
+    kept = {"sitting": (dj.EXIT_TIMEOUT, "timeout", camp, [])}
+    with mock.patch.object(ap.datetime, "date", Day), mock.patch.dict(os.environ, {}, clear=True), \
+            mock.patch.multiple(dj, LOG_DIR=log_dir, device_lock=mock.Mock(return_value=None), _unlock=mock.Mock(),
+                                ddp_slot=mock.Mock(return_value=dj.EXIT_TIMEOUT), load_switch=mock.Mock(return_value=(True, 1))), \
+            mock.patch.multiple(ap, ROOT=tmp, lab_unit=mock.Mock(return_value=("lab", {"display": "Lab", "cells": "lab.cells"}, [])),
+                                gtimeout_note=gtimeout_note, job_overrides=lambda *_: contextlib.nullcontext(kept),
+                                requests_step=mock.Mock(return_value=None)):
+        code, lines = run_autopilot(ap, "--ddp", "lab", "--project", "test-project")
+    name = f"{day}-lab.log"
+    path = f"logs/dashboard-job/{name}"
+    ok(code == dj.EXIT_TIMEOUT and os.path.isfile(os.path.join(log_dir, name))
+       and all(has(lines, f"{prefix}{path}") for prefix in ("the run's output: ", "read ", "log       ")),
+       "a lab sitting across midnight names its starting log throughout")
+
+
 def main(argv=None):
     parts = {"sittings": sitting_cases, "billing": billing_cases}
     parser = argparse.ArgumentParser(description="Run the autopilot selftest.")
@@ -602,6 +635,8 @@ def main(argv=None):
         before = len(_fails)
         with mock.patch.dict(os.environ, BENCH_LOCAL_PATHS=os.path.join(tmp, "local-paths.json")):
             parts[name](ap, tmp)
+        if name == "sittings":
+            log_across_midnight(ap, tmp)
         if len(_fails) > before:
             print(f"temp dir kept: {tmp}")
         else:
