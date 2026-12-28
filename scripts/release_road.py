@@ -2672,7 +2672,8 @@ class Road:
         until it says enough. One red step of a single run can be chance, and the other computers' steps were green here before the
         push. So the lines go out only for a step of a job that runs on a Mac, or one that could not run where the checks ran (a computer
         without PowerShell) or ran there on an earlier commit alone (AGAIN_S), that is known to be green on the commit before, and that is
-        red again when GitHub runs it once more. For whatever else is red they stay and a person is told, once; without an answer they
+        red again when GitHub runs it once more. A step that was green where the checks ran is run once more too, and when it is green then,
+        nobody hears of it. For whatever else is red the lines stay and a person is told, once; without an answer they
         stay too, and the evening says so. A job that was cancelled or never began is no answer: the run of a later commit counts then,
         and what is red there is of the lines only when nothing but results came in between. Without one GitHub is asked to run that job
         again, ASKED_AGAIN times at most, once a tick and ASKED_APART; after that the lines stay, and the morning sheet says it once."""
@@ -2730,6 +2731,7 @@ class Road:
                          "other commits came in between" if others else
                          NO_WORD_BEFORE if {"", step[0]} & unknown else "")
         ours = [step for step in found["red"] if not why[step]]
+        chance = [step for step in found["red"] if why[step] == "not a Mac's job"]
         twice = [step for step in ours if second and list(step) in again["steps"]]
         if twice:
             # the commit names the first of the jobs alone, so that its words are the same whatever step it was
@@ -2737,15 +2739,16 @@ class Road:
             first = min((job for job, _ in twice), key=lambda job: jobs.find(f"name: {job}") % (len(jobs) + 1))
             rel.save(github=dict(said="red", why=f"{own} is red, twice: {say(twice)}", reason=f"GitHub's own run is red: {first}"))
             return rel.state["github"]["why"]
-        if ours and not again:
+        asks = [step for step in found["red"] if step in ours or step in chance]
+        if asks and not again:
             if self.dry:
                 return None
-            again = dict(id=found["id"], attempt=found["attempt"], steps=[list(step) for step in ours], refused=self.once_more(repo[1], found["id"], "--failed"))
+            again = dict(id=found["id"], attempt=found["attempt"], steps=[list(step) for step in asks], refused=self.once_more(repo[1], found["id"], "--failed"))
             rel.save(github={**seen, "again": again})
             if not again["refused"]:
-                self.events.append(f"{own} is red, so GitHub runs the failed jobs once more: {say(ours)}")
+                self.events.append(f"{own} is red, so GitHub runs the failed jobs once more: {say(asks)}")
                 return None
-        if not late and (NO_WORD_BEFORE in why.values() or ours and not second and not again["refused"]):
+        if not late and (NO_WORD_BEFORE in why.values() or asks and not second and not again["refused"]):
             return None                 # an answer may still come; until then nothing is taken out
         for step in ours:
             why[step] = ("red the second time only" if second else f"GitHub did not run it again: {again['refused']}" if again["refused"] else

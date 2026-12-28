@@ -849,8 +849,13 @@ def github_again(w):
 def github_stays(w):
     """what is red on another computer than a Mac, was red before, or is not known to have been green takes nothing out; a person is told once"""
     run, commit, before = landed_with_a_mac(w)
-    run(commit, ("linux", "failure", ["another one"]), RED_MAC)
+    red_linux = ("linux", "failure", ["another one"])
+    run(commit, red_linux, RED_MAC)
     run(before, GREEN_LINUX, RED_MAC)
+    said = w.tick()                                                     # it was green where the checks ran: one more run first
+    assert "is red, so GitHub runs the failed jobs once more: linux: another one" in said and "mac:" not in said and not calls(w), said
+    assert "GitHub" not in w.tick() and not calls(w)
+    run(commit, red_linux, RED_MAC, attempt=2)
     said = w.tick()
     assert ("is red, the lines stay: linux: another one (not a Mac's job); mac: the tests of a Mac (red on the commit before too); "
             f"https://github.com/example/lists/actions/runs/{int(commit[:7], 16)}") in said and w.beside() == 3 and not w.state.get("closed"), said
@@ -863,18 +868,30 @@ def github_stays(w):
     run(before, GREEN_LINUX, ("mac", "cancelled", ()))
     assert "GitHub" not in w.tick() and not calls(w)
     anew(w, yesterday=True)
+    asked = (w.temp / "asked").read_text()
     assert "mac: the tests of a Mac (GitHub has no answer about the commit before)" in w.tick() and len(calls(w)) == 1 and w.beside() == 3
-    assert not (w.temp / "asked").exists()
-    # red on Linux alone
-    anew(w)
-    run(commit, ("linux", "failure", ["another one"]), ("mac", "success", ()))
-    said = w.tick()
-    assert "the lines stay: linux: another one (not a Mac's job); " in said and len(calls(w)) == 1 and not (w.temp / "asked").exists(), said
+    assert (w.temp / "asked").read_text() == asked
+    # red on Linux alone: green the second time, so nobody hears of it; red again, so a person does; and GitHub does not run it again
+    for second in (GREEN_LINUX, red_linux, None):
+        anew(w)
+        if second is None:
+            put(w.temp, "refuse", "")
+        run(commit, red_linux, ("mac", "success", ()))
+        said = w.tick()
+        if second:
+            assert "is red, so GitHub runs the failed jobs once more: linux: another one" in said and not calls(w), said
+            run(commit, second, ("mac", "success", ()), attempt=2)
+            said = w.tick()
+        if second is GREEN_LINUX:
+            assert "is green the second time, the first time it was red: linux: another one" in said and not calls(w), said
+        else:
+            assert "the lines stay: linux: another one (not a Mac's job); " in said and len(calls(w)) == 1 and w.beside() == 3, said
+    (w.temp / "refuse").unlink()
     anew(w)
     run(commit, GREEN_LINUX, RED_MAC)
     # one job without an answer says nothing of another
     run(before, GREEN_LINUX, ("mac", "success", ()), ("the later mac", "cancelled", ()))
-    assert "GitHub runs the failed jobs once more" in w.tick() and (w.temp / "asked").exists()
+    assert "GitHub runs the failed jobs once more: mac: the tests of a Mac" in w.tick() and (w.temp / "asked").read_text() != asked
 
 
 JOBS_OF_THAT_DAY = ["every test file is run by one of these jobs",
