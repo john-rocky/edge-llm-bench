@@ -224,6 +224,44 @@ class Ends(Beside):
         self.refused(self.sit(runner=self.spoiled(spoil)), "block 2 of 4: DEVICE_LOST after a row")
         self.assertEqual(len(self.deadlines), 2)
 
+    def test_fault_with_the_other_app_installed(self):
+        def fault(n, folder):
+            if n == 2:
+                raise ValueError("a line\r\nand another " + "x" * 300)
+        code, pairs, _, said = self.sit(runner=self.spoiled(fault))
+        self.assertEqual((code, [p["counts"] for p in pairs]), (4, [False, False]))
+        self.assertEqual((self.now()["number"], self.shelf.open()), ("20261224.3", None))
+        self.assertEqual(said["fault"], ("ValueError: a line and another " + "x" * 300)[:200])
+        self.assertTrue(said["week_app_back"])
+
+    def test_fault_after_four_launches_keeps_the_pairs(self):
+        def fault(n, folder):
+            if n == 4:
+                raise RuntimeError("after the last row")
+        code, pairs, _, said = self.sit(runner=self.spoiled(fault))
+        self.assertEqual((code, [p["counts"] for p in pairs]), (4, [True, True]))
+        self.assertEqual(said["fault"], "RuntimeError: after the last row")
+        self.assertEqual(len(list((self.tmp / "results/raw").glob("*/SESSION.json"))), 1)
+
+    def test_a_fault_on_the_way_back_keeps_the_note(self):
+        with mock.patch.object(b.iphone_app, "back", side_effect=ValueError("restore failed")):
+            code, pairs, _, said = self.sit(runner=self.spoiled(lambda n, folder: n == 2))
+        self.assertEqual((code, [p["counts"] for p in pairs]), (b.LOST, [False, False]))
+        self.assertEqual(said["fault"], "ValueError: restore failed")
+        self.assertIsNotNone(self.shelf.open())
+
+    def test_lost_wins_over_a_fault(self):
+        def fault(n, folder):
+            if n == 2:
+                self.phone(broken="cable")
+                raise TypeError("no reply")
+        with mock.patch.object(b.iphone_app, "PAUSE_S", 0):
+            code, pairs, _, said = self.sit(runner=self.spoiled(fault))
+        self.assertEqual(code, b.LOST)
+        self.assertEqual(said["fault"], "TypeError: no reply")
+        self.assertIsNone(said["week_app_back"])
+        self.assertIsNotNone(self.shelf.open())
+
     def test_the_runner_fails(self):
         self.refused(self.sit(runner=self.spoiled(lambda n, folder: 124 if n == 3 else 0)), "block 3 of 4: the runner ended with 124")
 
@@ -426,6 +464,18 @@ class Morning(Beside):
         self.assertRegex(cmd[-1], r"^20\d\d-\d\d-\d\d-iphone-beside-litert-lm-v2-p$")
         self.assertAlmostEqual(timeout, 90 * 60 + b.BACK_S, delta=62)
 
+    def test_a_fault_calls_a_person_on_the_first_morning(self):
+        day = time.strftime("%F")
+        out = self.tmp / f"results/raw/{day}-iphone-beside-litert-lm-v2-p"
+        out.mkdir(parents=True)
+        (out / "compare.json").write_text(json.dumps({"fault": "TypeError: no reply"}))
+        said = self.morning(code=4)[0]
+        self.assertIn("ended by a fault of the program (TypeError: no reply), by a person: ", said)
+        words = night_report.BY_PERSON.search(said)[1]
+        self.assertTrue(night_report.A_COMMAND.match(words))
+        self.assertIn(f"logs/dashboard-job/{day}-p.log", words)
+        self.assertIn(f"logs/dashboard-job/{day}-auto.log", words)
+
     def test_the_words_when_the_week_app_is_not_back(self):
         said = self.morning(code=b.LOST)[0]
         self.assertIn("THE WEEK'S APP IS NOT ON THE PHONE", said)
@@ -570,12 +620,33 @@ class Hooks(unittest.TestCase):
         with mock.patch.object(b, "week_order", side_effect=AssertionError("asked")):
             self.assertEqual(dashboard_job.parts_in_order(schedule, "iphone18pro", {**dev, "beside": None}, [parts["t"]], {"t": []}, now), [parts["t"]])
 
-    def test_the_day_is_posted_before_another_version_runs(self):
+    def order(self, platform, due):
         did = []
+        dev = dict(platform=platform, beside=dict(cells="list.cells", sittings=2, until="07:00"))
+        morning = b.morning
+
+        def check(*args):
+            did.append("check")
+            return morning(*args)
+
+        def pairs(job, schedule, key, root, cells, waiting, now, posts):
+            if waiting:
+                did.append("pair")
+
         with mock.patch.multiple(dashboard_job, take_owed=lambda *args: None, own_sittings=lambda *args: did.append("day") or 4,
-                                 after_phone=lambda: did.append("posts"), newer_app=lambda *args: did.append("another version")):
-            self.assertEqual(dashboard_job.own_firing({"devices": {"p": {}}}, SimpleNamespace(only="p")), 4)
-        self.assertEqual(did, ["day", "posts", "another version"])
+                                 after_phone=lambda: did.append("posts")), \
+                mock.patch.multiple(b, morning=check, due=lambda *args: due, pairs_of_the_morning=pairs):
+            self.assertEqual(dashboard_job.own_firing({"devices": {"p": dev}}, SimpleNamespace(only="p")), 4)
+        return did
+
+    def test_iphone_due(self):
+        self.assertEqual(self.order("iphone", ["app"]), ["day", "check", "pair", "posts"])
+
+    def test_iphone_none_due(self):
+        self.assertEqual(self.order("iphone", []), ["day", "check", "posts"])
+
+    def test_android(self):
+        self.assertEqual(self.order("android", ["app"]), ["day", "check", "posts"])
 
     def test_the_day_line_of_the_phone_stays_its_last(self):
         with mock.patch.object(b, "morning", lambda *args: "every row has its pair"):
@@ -586,6 +657,71 @@ class Hooks(unittest.TestCase):
             dashboard_job.newer_app({}, "p")
         self.assertEqual([(x["device"], x["verdict"], x["reason"]) for x in self.lines],
                          [("beside-p", "BESIDE", "every row has its pair"), ("beside-p", "BESIDE", "stopped: OSError: no room; by a person: read the phone's log of the day in logs/dashboard-job")])
+
+
+class Posts(Beside):
+    def setUp(self):
+        super().setUp()
+        self.did = []
+        self.dev = dict(platform="iphone", udid=THIS, app="x", beside=dict(cells="list.cells", sittings=2, until=self.args().until))
+        self.args_for_job = SimpleNamespace(only="p", dry_run=False)
+        self.day = "results/raw/day"
+        (self.tmp / self.day).mkdir(parents=True)
+        self.pair = "results/raw/" + b.session_name(time.strftime("%F"), "p", "litert-lm", "v2")
+        patch = mock.patch.multiple(dashboard_job, ROOT=str(self.tmp), LOG_DIR=str(self.tmp / "logs"), _AFTER=[], _LOCKS={},
+                                    NO_POST=False, ledger=lambda row: None, log=lambda text: None, own_sittings=self.day_list,
+                                    phone_gate_env=lambda *a, **kw: {}, window_open=lambda gate: True, device_env=lambda dev: {},
+                                    host_stage=lambda *a, **kw: contextlib.nullcontext(),
+                                    post_noted=lambda key, dirs, extra: self.did.extend(dirs), device_lock=lambda key: None,
+                                    hold_acquire=lambda *a, **kw: "held", hold_release=lambda hold: None)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.addCleanup(dashboard_job._unlock, ".post.lock.p")
+
+    def day_list(self, schedule, args):
+        dashboard_job.leave_summary({})
+        dashboard_job.owe_post("p", args, 0, [self.day])
+        dashboard_job.leave_post("p", self.dev, args, 0, [self.day])
+        dashboard_job.after_phone(more=True)
+        return 0
+
+    def fire(self, run):
+        def phone(*a, **kw):
+            self.did.append("pair")
+            return run()
+        def step(cmd, **kw):
+            self.did.append(Path(cmd[-1]).stem)
+            return 0, ""
+        with mock.patch.multiple(dashboard_job, run_on_phone=phone, sh=step):
+            return dashboard_job.own_firing({"devices": {"p": self.dev}}, self.args_for_job)
+
+    steps = ["build_summary", "render_leaderboard", "render_dashboard"]
+
+    def test_pair_and_day_post_once(self):
+        def ran():
+            (self.tmp / self.pair).mkdir()
+            (self.tmp / self.pair / "SESSION.json").write_text("{}")
+            return 0
+        self.assertEqual(self.fire(ran), 0)
+        self.assertEqual(self.did, ["pair", *self.steps, self.day, self.pair])
+
+    def test_exception_in_the_pair(self):
+        def fault():
+            raise RuntimeError("no reply")
+        self.assertEqual(self.fire(fault), 0)
+        self.assertEqual(self.did, ["pair", *self.steps, self.day])
+
+    def test_stop_in_the_pair_leaves_the_day_for_the_next_firing(self):
+        def stop():
+            os.kill(os.getpid(), signal.SIGTERM)
+        with dashboard_job.stoppable(), self.assertRaises(dashboard_job.Stopped):
+            self.fire(stop)
+        self.assertEqual(self.did, ["pair"])
+        dashboard_job._unlock(".post.lock.p")
+        dashboard_job._AFTER.clear()
+        with mock.patch.object(dashboard_job, "own_sittings", return_value=0), mock.patch.object(b, "due", return_value=[]):
+            self.assertEqual(self.fire(None), 0)
+        self.assertEqual(self.did, ["pair", self.day])
 
 
 class Small(unittest.TestCase):

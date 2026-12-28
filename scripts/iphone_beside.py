@@ -26,7 +26,7 @@ In the weekly job (`morning`): after the day's list of the iPhone, when the phon
 sitting, until each of its rows has N pairs.
 
 Exit 0: every row that ran has its pair; 1: not every one, and the week's app is on the phone; 3: the week's app is NOT on the phone,
-the next run brings it back first; 75: nothing was begun.
+the next run brings it back first; 4: a program fault after the sitting began (see compare.json); 75: nothing was begun.
 """
 import argparse
 import contextlib
@@ -55,7 +55,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNNER = "scripts/bench_matrix_iphone.sh"
 KIND = "two apps on one iPhone"     # compare.json of such a sitting
 BLOCKS = ("old", "new", "new", "old")
-WAITS, LOST = 75, 3
+WAITS, LOST, FAULT = 75, 3, 4
 TWICE, WEEK = 2, 7      # mornings in a row without a run, until a person is called: with time for it, and without
 COOLDOWN = 100        # the runner's own rest before a row without cooldown=
 RUNS = 4              # and its runs in a launch
@@ -537,24 +537,36 @@ def sit(args, sleep=time.sleep):
     except (Refused, Ended, iphone_app.Phone, build_ios_apps.Stop) as exc:
         log(f"nothing is begun: {': '.join(map(str, exc.args))}")
         return WAITS
-    out.mkdir(parents=True)
     said = {"schema": 1, "kind": KIND, "beside": new["beside"], "old": old["number"], "new": new["number"],
             "phone": args.phone, "cells": os.path.relpath(args.cells, args.root), "until": args.until, "rows": [row.line for row in fit], "blocks": []}
-    note(out, said)
-    log(f"{new['beside']} beside {old['engines'][runtime]}: {len(fit)} rows, " + ", ".join(row.name for row in fit))
+    out.mkdir(parents=True)
     code, untold = 0, ""
+
+    def fault(exc):
+        words = f"{type(exc).__name__}: {' '.join(str(exc).split())}"[:200]
+        said.setdefault("fault", words)
+        log(words)
+        note(out, said)
+        return LOST if code == LOST else FAULT
+
     with stoppable() as deaf:
         try:
             with iphone_app.away(shelf, args.device, args.app_id, before=deaf) as way:
                 try:
+                    note(out, said)
+                    log(f"{new['beside']} beside {old['engines'][runtime]}: {len(fit)} rows, " + ", ".join(row.name for row in fit))
                     blocks(out, said, old, new, fit, runtime, shelf, args, until, sleep)
                 except (Ended, iphone_app.Phone) as exc:
                     said["ended"], code = str(exc), 1
                     log(f"the sitting ends here: {exc}")
+                except Exception as exc:
+                    code = fault(exc)
         except Stopped as exc:
             said["ended"], code = str(exc), 1
             log(f"stopped by {exc}")
-        except iphone_app.Phone as exc:
+        except Exception as exc:
+            if not isinstance(exc, iphone_app.Phone):
+                fault(exc)
             said["back"], code = str(exc), LOST
             log(str(exc))
         else:
@@ -562,12 +574,18 @@ def sit(args, sleep=time.sleep):
     said["week_app_back"] = stamp() if code != LOST else None
     if untold:
         said["untold"], code = untold, code or 1
-    note(out, said)
-    if code != LOST and time.time() < until:
-        iphone_app.drop_old_caches(shelf, args.device, args.app_id)
-    counted = close(out, old, new, fit, left)
-    if counted:
-        session(out, said, fit)
+    try:
+        note(out, said)
+        if code != LOST and time.time() < until:
+            iphone_app.drop_old_caches(shelf, args.device, args.app_id)
+    except Exception as exc:
+        code = fault(exc)
+    try:
+        counted = close(out, old, new, fit, left)
+        if counted:
+            session(out, said, fit)
+    except Exception as exc:
+        return fault(exc)
     log(f"{counted} of {len(fit)} rows have their pair")
     return code or (0 if counted == len(fit) else 1)
 
@@ -760,6 +778,9 @@ def pairs_of_the_morning(job, schedule, key, root, cells, waiting, now, posts):
         word = {0: "every row has its pair", 1: "not every row has its pair", WAITS: "nothing was begun",
                 LOST: "THE WEEK'S APP IS NOT ON THE PHONE. The next run brings it back first; sooner, with the cable in and the phone "
                       f"unlocked, by a person: python3 scripts/iphone_app.py back --phone {key}"}
+        if code == FAULT:
+            fault = mac_beside.read_json(root / "results/raw" / name / "compare.json", {}).get("fault", "see log")
+            word[FAULT] = f"ended by a fault of the program ({fault}), by a person: less logs/dashboard-job/{day}-auto.log logs/dashboard-job/{day}-{key}.log"
         # a run that began has its folder, whatever the program gave back; one that broke before it has not begun
         begun = code == LOST or (root / "results/raw" / name).exists()
         return f"{name}: {word.get(code, f'ended with {code}')}" + idle(shelf, pick[0], begun, TWICE)

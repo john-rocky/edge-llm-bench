@@ -2302,9 +2302,12 @@ Each tool of the check runs under the phone's hold, as a sitting's runs do (`pho
 killed hard in the middle of a download, the app's launch lives on until it ends by itself, and the hold names its
 process group: the phone stays taken so long.
 
-**After the morning list and its post**, the 05:30 firing of `iphone18pro` can run
+**After the morning list**, the 05:30 firing of `iphone18pro` can run
 `matrices/iphone-beside-v1.cells` once with a second app. It plans both installs and the return by 07:50, ahead of the
-08:00 handoff. Each row needs two pairs. The new session uses the day's post switches and retry queue and counts
+08:00 handoff. Work that can run without waiting still follows each sitting. The second app gets its turn before
+the job waits for a measurement on this host to end. Any remaining summary and page work runs before the day's
+post, which comes before the pair's post. If the job stops during the pair, the next firing takes up the day's post.
+Each row needs two pairs. The new session uses the day's post switches and retry queue and counts
 for no part of the week. Without a numbered weekly app the step is silent. The morning report names apps that
 have not run yet, and calls once after seven days or when a build stops for good. Run
 `python3 scripts/build_ios_apps.py due` daily outside the Mac's measurement window

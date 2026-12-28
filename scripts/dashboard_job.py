@@ -11282,8 +11282,8 @@ def own_firing(schedule, args):
     host -> its exit code."""
     take_owed(args.only, schedule["devices"][args.only], args)
     code = own_sittings(schedule, args)
+    newer_app(schedule, args.only, args)      # the pair has a deadline, so let it run before waiting for this host
     after_phone()
-    newer_app(schedule, args.only, args)      # the last: what the day left to post does not wait for it
     return code
 
 
