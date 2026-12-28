@@ -552,6 +552,8 @@ class TheDevicesSystem(Case):
                  "another phone of this kind ran, with another system (2025-04-01; before, 2025-02-01)"),
                 (row("ios", "27.0"), row("ios", "27.2"), "no", "the phone's system was updated in between (iOS 27.0 to iOS 27.2)"),
                 (row("ios", "27.2"), row("ios", "27.2.1"), "no", "the phone's system was updated in between (iOS 27.2 to iOS 27.2.1)"),
+                (row("ios", "27.0 (24A437)"), row("ios", "27.2 (24B5099f)"), "no", "the phone's system was updated in between (iOS 27.0 to iOS 27.2 beta 3)"),       # Apple's number of the beta
+                (row("ios", "27.0 (24A5418b)"), row("ios", "27.2 (24C100)"), "no", "the phone's system was updated in between (iOS 27.0 beta to iOS 27.2)"),       # a beta whose number is not in BETAS
                 (row("ios", "27.2"), row("ios", "27.2"), "not recorded", "it is not on record whether the phone had the same system both times"),       # a beta has the same name
                 (row("ios", "27.0"), row("ios", "27.0 (24A437)"), "not recorded", "it is not on record whether the phone had the same system both times"),
                 (row("ios", "18.3.2", device="iPhone17,1 (DDP iphone16pro-18-3)"), row("ios", "18.3.2", device="iPhone17,1 (DDP iphone16pro-18-3)"), "yes", ""),

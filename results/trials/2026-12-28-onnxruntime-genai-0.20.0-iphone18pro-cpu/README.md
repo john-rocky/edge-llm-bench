@@ -1,6 +1,6 @@
 # ONNX Runtime on the CPU of an iPhone: GenAI 0.20.0 beside 0.17.0
 
-iPhone 18 Pro, iOS 27.2, 2026-12-28. A trial of releases: its launches compare with each other only, and they stand in no table of results.
+iPhone 18 Pro, iOS 27.2 beta 3, 2026-12-28. A trial of releases: its launches compare with each other only, and they stand in no table of results.
 
 The middle of two launches a side. Each launch makes one pass that does not count and then three that do, and its value is the middle of those three:
 

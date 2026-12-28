@@ -6917,6 +6917,10 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-23", [("litert-lm-npu", "0.21.0", 40, 400), ("litert-lm-gpu", "v0.21.0", 100, 1000)], run="0001")
         self.assertTrue(self.digest()[0].startswith("LiteRT-LM v0.21.0 on "))
 
+    def test_the_system_of_a_device_is_called_a_beta_where_it_was_one(self):
+        runs = [{"os_version": "27.2", "os_build": "24B5099f"}, {"os_version": "27.0", "os_build": "24A437"}, {"os_version": "16"}, {"os_version": ""}]
+        self.assertEqual(standings.systems_of(runs), ["16", "27.0", "27.2 beta 3"])
+
     def test_a_subject_without_a_number_is_no_error(self):
         self.results.session("2026-12-23", [("llama.cpp-gpu", "b13500", 80, 800)], run="0001")
         self.assertIn("LiteRT-LM (no new number), 23 December 2026", self.digest()[0])

@@ -1,6 +1,6 @@
 # MLX on the GPU of an iPhone: files with one scale for 128 weights beside files with one for 64
 
-iPhone 18 Pro, iOS 27.2, 2026-12-28, MLX's Swift package 3.33.0. A trial of files, each as its maker published it: its launches compare with each other only, and they stand in no table of results.
+iPhone 18 Pro, iOS 27.2 beta 3, 2026-12-28, MLX's Swift package 3.33.0. A trial of files, each as its maker published it: its launches compare with each other only, and they stand in no table of results.
 
 The middle of four launches a side. Each launch makes one pass that does not count and then three that do, and its value is the middle of those three. The whole task is the time for the prompt plus the time for the reply, each from its speed, worked out for every pass:
 

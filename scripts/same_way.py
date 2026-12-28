@@ -275,6 +275,15 @@ def system_of(rows):
     return tuple(sorted((*system, build) for system, builds in out.items() for build in (builds - {""} or {""})))
 
 
+# What Apple calls a build of a system that was not released yet: its list of releases, https://developer.apple.com/news/releases/ (5 October 2026).
+BETAS = {"24B5099f": "beta 3"}
+
+
+def beta(build):
+    """" beta 3", or " beta" for a build whose number of Apple's is not in BETAS: the letter at the end of such a build is a small one. "" for every other build."""
+    return f" {BETAS.get(build, 'beta')}" if re.fullmatch(r"\d\d[A-Z]\d+[a-z]", build or "") else ""
+
+
 def _systems(side):
     """system_of a point, of one summary row or of several, and the session it is of."""
     if isinstance(side, dict) and "way" in side:
@@ -308,7 +317,7 @@ def system_words(old, new):
         return f"{NOT_ON_RECORD} whether {whose} had the same system both times"
     patches = len(a) == len(b) == 1 and a[0][1] == b[0][1]
     builds = patches and a[0][2] == b[0][2]
-    was, now = (" and ".join(build if builds else which if patches else f"{name} {version.removeprefix('10.0.') if name == 'Windows' else version}"
+    was, now = (" and ".join(build if builds else which if patches else f"{name} {version.removeprefix('10.0.') if name == 'Windows' else version}{beta(which)}"
                              for _, version, which, build in side) for side in (a, b))
     which = f"{name} {a[0][1].removeprefix('10.0.')}, build " if patches and (builds or name != "Android") else ""
     if any(one[0].endswith(" in a lab") for one in (*a, *b)):

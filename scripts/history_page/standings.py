@@ -59,6 +59,11 @@ def _read(rows, later, built=True):
     return (a, "warm", a["warm"], a["spread"], a["warm_n"]) if later else (a, *headline(rows[0]["platform"], rows[0]["task"], a))
 
 
+def systems_of(rows):
+    """The versions of the system under these runs. Apple's "27.2" is the name of its betas too, so a beta is called one (same_way.beta)."""
+    return sorted({r["os_version"] + same_way.beta(r.get("os_build")) for r in rows if r["os_version"]})
+
+
 def make_point(sitting, engine, rows, later=False):
     """One line in one set of runs with one version, its numbers by render_leaderboard.arm_row, which also counts the builds under
     that version. The page shows the mark of a capped run with the fall beside the number. later: see later_answers."""
@@ -72,7 +77,7 @@ def make_point(sitting, engine, rows, later=False):
         "build": " / ".join(sorted({r["_build"] for r in rows} - {""})),
         "sha256": " / ".join(sorted({r["_sha256"] for r in rows} - {""})), "commit": " / ".join(sorted({r.get("_commit", "") for r in rows} - {""})),
         "known_by": sorted({r.get("_known_by", "") for r in rows} - {""}),       # what says which file it was, where that is not its own hash
-        "units": sorted({r["_unit"] for r in rows} - {""}), "os": sorted({r["os_version"] for r in rows} - {""}),
+        "units": sorted({r["_unit"] for r in rows} - {""}), "os": systems_of(rows),
         "decode_tps": decode, "prefill_tps": a["prefill"], "ttft_ms": a["ttft"], "mem_peak_mb": a["mem_peak"],
         "mem_apart": a["mem_apart"], "cache_words": cache_words(first["platform"], first["runtime"]) if a.get("cache_launches") else "", "bits": bits_of(rows[-1], a), "file": file_name(rows[-1]), "model_id": rows[-1]["model_id"],
         "cpu_library": cpu_library.of_rows(rows), "arm": first["runtime"], "platform": first["platform"], "device": first["device"], "task": first["task"],
