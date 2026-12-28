@@ -1,0 +1,4 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-29-dashboard-v1-m4max-k-minitranslator-2b-mac	litert-lm_litert-community_MiniTranslator-2B_MiniTranslator-2B_int8_v0200_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-28T19:08:06Z	2026-12-28T19:08:15Z	3	10	8	0.58	1.52
+2026-12-29-dashboard-v1-m4max-k-minitranslator-2b-mac	litert-lm_litert-community_MiniTranslator-2B_MiniTranslator-2B_int8_v0200_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-28T19:09:12Z	2026-12-28T19:09:19Z	3	8	6	0.47	1.40
+2026-12-29-dashboard-v1-m4max-k-minitranslator-2b-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-28T19:07:06Z	2026-12-28T19:07:07Z	2	2	2	0.78	1.32
