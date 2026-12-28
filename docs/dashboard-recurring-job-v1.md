@@ -3496,6 +3496,11 @@ in the checkout, and its next fast-forward brings the tables. A failed push take
 by an interruption. The next morning counts again. The daily import of cloud weeks
 (`--take-weeks`) starts the same renewal when it has taken one in.
 
+The count takes some minutes of a whole computer. Another one can do it, for example after every push of records: run
+`python3 scripts/renew_lines.py --morning` there in a checkout of main, bring the tables back in a folder, under their own paths, and run
+`python3 scripts/send_tables.py DIR COMMIT` here. They go onto main alone, and only while it still has the tables that they were
+counted from. `--dry-run` sends nothing.
+
 For records of your own, run `./bench lines --results DIR`. The folder must hold
 `raw/` and `summary/device-runs.csv`. Keep that summary current. The six files go
 beside `raw/` under their usual names. The page, digest and pair comparisons use

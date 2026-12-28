@@ -2382,11 +2382,13 @@ def campaigns_of(commits):
     return {p.split("/")[2] for _, _, paths in commits for p in paths if p.startswith("results/raw/")}
 
 
-def post_lines(top, sw, tmp):
+def post_lines(top, sw, tmp, counted=None):
     """Under the post lock, count only posted records: HEAD's, or those of origin/main where it holds commits that the checkout lacks, as
     while a sitting runs from here. Then main's own code counts too, and the commit goes onto main alone: no ref and no file moves here, the
     next fast-forward brings it. A held or unfinished sitting never contributes. The addresses of new model files go in a push of their
-    own: a file can stop being open at any time, and a refusal must not hold the other tables."""
+    own: a file can stop being open at any time, and a refusal must not hold the other tables. `counted`: (commit, folder), the tables as
+    another computer counted them from main at that commit (scripts/send_tables.py). They go onto main, and only while it still has the
+    tables that they were counted from."""
     head, branch = rev(top, "HEAD"), branch_of(top)
     if not branch or not head or git_busy(top):
         raise RuntimeError("the checkout is busy or has no branch")
@@ -2394,7 +2396,7 @@ def post_lines(top, sw, tmp):
     if sw["push_bench"]:
         fetch_main(top)         # one that fails: the push says so
         main = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
-        if main and git(top, "merge-base", "--is-ancestor", main, head)[0] == 1:
+        if main and (counted or git(top, "merge-base", "--is-ancestor", main, head)[0] == 1):
             start = main
     index, tree, message = (os.path.join(tmp, name) for name in ("index", "tree", "message"))
 
@@ -2405,11 +2407,20 @@ def post_lines(top, sw, tmp):
         return out
 
     checked("read-tree", start)
-    checked("checkout-index", "-a", f"--prefix={tree}/")
-    p = subprocess.run([sys.executable, "-B", "scripts/renew_lines.py", "--morning"], cwd=tree,
-                       capture_output=True, text=True, timeout=1800)
-    if p.returncode:
-        raise RuntimeError((p.stderr or p.stdout or f"exit {p.returncode}").strip().splitlines()[-1])
+    if counted:
+        commit, tree = counted
+        if git(top, "merge-base", "--is-ancestor", commit, start)[0] or paths_of(top, commit, start, "--", *renew_lines.TABLES):
+            raise RuntimeError("main got other tables since this count")
+        if missing := [f for f in renew_lines.TABLES if not os.path.isfile(os.path.join(tree, f))]:
+            raise RuntimeError(f"no {', '.join(missing)} among the counted tables")
+        said = ""
+    else:
+        checked("checkout-index", "-a", f"--prefix={tree}/")
+        p = subprocess.run([sys.executable, "-B", "scripts/renew_lines.py", "--morning"], cwd=tree,
+                           capture_output=True, text=True, timeout=1800)
+        if p.returncode:
+            raise RuntimeError((p.stderr or p.stdout or f"exit {p.returncode}").strip().splitlines()[-1])
+        said = p.stdout.strip()
     checked(f"--work-tree={tree}", "add", "--", *renew_lines.TABLES)
     paths = set(checked("diff", "--cached", "--name-only", "-z", start).split("\0")) - {""}
     if not paths:
@@ -2467,7 +2478,7 @@ def post_lines(top, sw, tmp):
         raise RuntimeError(why)
 
     sends = send if start == head else send_alone
-    said, addresses = p.stdout.strip(), paths & {renew_lines.ADDRESSES}
+    addresses = paths & {renew_lines.ADDRESSES}
     if paths - addresses:
         start = sends(paths - addresses, start, tmp)
     if addresses:

@@ -3,6 +3,7 @@ import contextlib
 import csv
 import datetime
 import http.server
+import io
 import json
 from pathlib import Path
 import shutil
@@ -325,6 +326,64 @@ class Sending(unittest.TestCase):
         subjects = self.git("log", "--format=%s", f"{sh}..origin/main").splitlines()
         self.assertEqual(subjects.count(self.post.LINES_SUBJECT), 2)
         self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def counted(self, *without):
+        """The tables of main as another computer leaves them after a count: one of them has a new line."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        for path in {*lines.TABLES} - {*without}:
+            file = Path(folder.name, path)
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text("counted" if path == lines.LINES[0] else "old")
+        return folder.name
+
+    def send(self, commit, *without):
+        with tempfile.TemporaryDirectory() as work:
+            return self.post.post_lines(self.top, self.sw, work, (commit, self.counted(*without)))
+
+    def test_tables_counted_on_another_computer(self):
+        on_main = lambda name: self.git("show", "origin/main:" + name)    # noqa: E731
+        self.assertEqual(self.send(self.base), "")
+        self.assertEqual((on_main(lines.LINES[0]), self.table.read_text()), ("counted", "counted"))     # nothing was counted here
+        self.assertEqual((self.git("log", "--format=%s", self.base + "..origin/main"), self.git("status", "--porcelain")), (self.post.LINES_SUBJECT, ""))
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "origin/main"))
+
+    def test_counted_tables_go_out_above_newer_records_and_without_what_waits_here(self):
+        waits = self.commit_night()     # a night of this checkout that is not on main yet
+        self.advance(self.other, "another night", {"results/raw/other/run.jsonl": "{}"})
+        self.send(self.base)
+        on_main = lambda name: self.git("show", "origin/main:" + name)    # noqa: E731
+        self.assertEqual((on_main(lines.LINES[0]), on_main("results/raw/other/run.jsonl")), ("counted", "{}"))
+        self.assertEqual(self.git("log", "--format=%s", self.base + "..origin/main").splitlines(), [self.post.LINES_SUBJECT, "another night"])
+        self.assertEqual((self.git("rev-parse", "HEAD"), self.git("status", "--porcelain"), self.table.read_text()), (waits, "", "old"))
+
+    def test_counted_tables_that_main_has_overtaken(self):
+        self.advance(self.other, "new table", {lines.LINES[1]: "main"})
+        with self.assertRaisesRegex(RuntimeError, "main got other tables since this count"):
+            self.send(self.base)
+        self.assertEqual(self.git("log", "--format=%s", self.base + "..origin/main"), "new table")
+        with self.assertRaisesRegex(RuntimeError, f"no {lines.SYSTEMS} among the counted tables"):     # half of an answer takes no table away
+            self.send(self.git("rev-parse", "origin/main"), lines.SYSTEMS)
+        self.assertEqual(self.git("log", "--format=%s", self.base + "..origin/main"), "new table")
+        self.assertEqual((self.git("rev-parse", "HEAD"), self.git("status", "--porcelain")), (self.base, ""))
+
+    def test_the_command_that_sends_them(self):
+        import send_tables
+        switch = Path(self.top, self.post.SWITCH_REL)
+        switch.parent.mkdir(parents=True, exist_ok=True)
+        folder, said = self.counted(), {}
+        with mock.patch.object(send_tables, "ROOT", self.top):
+            for name, values, more in (("off", {"push_bench": True}, []), ("dry", {"push_bench": True, "renew_lines": True}, ["--dry-run"]),
+                                       ("on", {"push_bench": True, "renew_lines": True}, []), ("again", {"push_bench": True, "renew_lines": True}, [])):
+                switch.write_text(json.dumps(values))
+                commit = self.git("rev-parse", "origin/main") if name == "again" else self.base
+                with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
+                    code = send_tables.main([folder, commit, *more])
+                said[name] = code, out.getvalue().strip(), err.getvalue().strip(), self.git("show", "origin/main:" + lines.LINES[0])
+        counted = "Comparison tables counted. Nothing sent (push_bench off)."
+        self.assertEqual((said["off"], said["dry"]), ((0, counted, "", "old"),) * 2)
+        self.assertEqual(said["on"], (0, f"On main: {self.git('rev-parse', 'origin/main')[:9]}.", "", "counted"))
+        self.assertEqual(said["again"], (0, "Main has these tables.", "", "counted"))
 
     def test_a_checkout_that_could_not_follow_main(self):
         """As while a sitting runs from it: its night is on main as another commit, above newer tables and another count."""
