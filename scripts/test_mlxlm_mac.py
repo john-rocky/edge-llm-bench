@@ -319,6 +319,7 @@ class Runner(unittest.TestCase):
         self.assertTrue(said(rec["metrics"]["harnessStamp"]))
         self.assertTrue(said("yardstick-mac-protocol-r3", "mlx-swift"))
         self.assertFalse(said(rec["metrics"]["harnessStamp"], task="native-benchmark-1024x256"))
+        self.assertTrue(said("mlx-lm-mac-v1-2026-12-25", task="long-context-2048-gen256"), "one set of 2K texts had this clock already")
         for stamp in ("mlx-lm-mac-v1-2026-12-23", "", None):
             self.assertFalse(said(stamp), stamp)
 

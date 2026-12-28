@@ -115,6 +115,8 @@ TIMED, ESTIMATE = "timed", "estimate"       # summary column ttft_how
 FIRST_TEXT = "call to first text"
 PACKAGE_PROMPT = "package prompt time"
 OUR_CLOCK_IN_PYTHON = "mlx-lm-mac-v2-first-text"
+# the same clock under an earlier stamp: the 2K texts of three Qwen3 models of 26 December 2026
+OUR_CLOCKS_IN_PYTHON = (OUR_CLOCK_IN_PYTHON, "mlx-lm-mac-v1-2026-12-25")
 
 
 def as_the_test_app(r):
@@ -122,7 +124,7 @@ def as_the_test_app(r):
     set length hold the package's prompt time in every program of ours for MLX's Python package."""
     stamp = r.get("harness_stamp") or ""
     if r.get("runtime") == "mlx-lm":
-        return not _is_forced(r) and stamp.partition("+")[0] == OUR_CLOCK_IN_PYTHON
+        return not _is_forced(r) and stamp.partition("+")[0] in OUR_CLOCKS_IN_PYTHON
     return "-protocol-r" in stamp
 
 

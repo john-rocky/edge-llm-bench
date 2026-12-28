@@ -364,8 +364,8 @@ mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 revision=<
   that a launch shows where it begins; no number counts it. Each decodes exactly the task budget with the stop tokens emptied, greedy, prefill step
   2048; the prompt is the task's text as one user turn under the folder's chat template. Tasks: `short-chat`,
   `long-context-1024-gen256` and `long-context-2048-gen256`.
-- In `mlx-lm-mac-v2-first-text`, the first-token clock includes the chat template and tokenizer and stops at
-  the first nonempty text. The wall-clock reply rate counts the tokens after that text through the last token.
+- In `mlx-lm-mac-v2-first-text`, and in `mlx-lm-mac-v1-2026-12-25` (one set of 2K texts), the first-token clock includes the
+  chat template and tokenizer and stops at the first nonempty text. The wall-clock reply rate counts the tokens after that text through the last token.
 - Alternate the two versions within the sitting: list the pinned and the beside line of each model next to each
   other and run the file with `ROUNDS=2` (the second round runs the list backwards, so each version is measured first
   once).
