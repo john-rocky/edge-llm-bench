@@ -5655,12 +5655,20 @@ def mac_capture_name(c):
     return stem + ".jsonl"
 
 
-def beside_cell_of(cells, platform, arm, model, task, source):
+def matches_model_file(cell, file):
+    """Old phone records without a file still go by their capture and context."""
+    listed = cell["opts"].get("file")
+    return not file or file == listed or render_dashboard.same_file(cell["platform"], cell["model_id"], listed, file)
+
+
+def beside_cell_of(cells, platform, arm, model, task, source, model_file=None):
     """The declared beside row owning a record's capture, independently of its engine stamp."""
     name = os.path.basename(source or "").removesuffix(".attempt1")
     for c in cells:
         if not c.get("base_arm") or (c["platform"], c["base_arm"], c["model_id"], c["task"]) != (
                 platform, arm, model, task):
+            continue
+        if not matches_model_file(c, model_file):
             continue
         opts = c["opts"]
         tag = opts["beside"]
@@ -5695,9 +5703,10 @@ def beside_cell_of(cells, platform, arm, model, task, source):
 
 
 def measured_cell_key(c):
-    """Beside, sampler and native prompt rows of one arm, model and task each have a separate capture."""
+    """Android lists can repeat an arm, repository and task for different files. Keep each capture slot too."""
     line = c["line"] if c.get("base_arm") or c["opts"].get("sampler") or c["opts"].get("native-prompt") else None
-    return c["arm"], c["model_id"], c["task"], line
+    key = c["arm"], c["model_id"], c["task"], line
+    return (*key, c["opts"].get("file")) if c["platform"] == "android" else key
 
 
 def failed_cells(rel_path, cells_file, dev, out=()):
@@ -5710,7 +5719,7 @@ def failed_cells(rel_path, cells_file, dev, out=()):
              for g in not_run.gate_lines(read_lines(os.path.join(d, sub, "GATE_DEFERRED.txt")))}
     failed = []
     for key in sorted(want - have, key=lambda k: (rows[k]["line"], k[:3])):
-        arm, model, task, _ = key
+        arm, model, task = key[:3]
         runtime = rows[key]["runtime"]
         pick = rows[key]["opts"].get("sampler")
         text = rows[key]["opts"].get("native-prompt") == "text"
@@ -5776,11 +5785,12 @@ def cells_measured(rel_path, cells_file, platform, ident, key=None, numbers=Fals
             if numbers and (not any(float(r.get(n) or 0) > 0 for n in ("decode_tps", "prefill_tps"))
                             or r.get("counted_pass") and r.get("first_ever") == "True"):     # it built a cache: one more is made for it
                 continue
-            c = beside_cell_of(cells, plat, r["runtime"], r["model_id"], r["task"], r.get("source"))
+            file = r.get("model_file")
+            c = beside_cell_of(cells, plat, r["runtime"], r["model_id"], r["task"], r.get("source"), file)
             if c is None and is_beside_capture(plat, r["runtime"], r["model_id"], r["task"], r.get("source")):
                 continue
             slot = c["arm"] if c else r["runtime"], r["model_id"], r["task"]
-            candidates = planned[slot, text_prompt(r)]
+            candidates = [cell for cell in planned[slot, text_prompt(r)] if matches_model_file(cell, file)]
             matches = [cell for cell in candidates
                        if (not c or c["line"] == cell["line"])
                        and (not cell["opts"].get("sampler") or cell["opts"]["sampler"] == sampler_of(r))

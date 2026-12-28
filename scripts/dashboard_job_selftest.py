@@ -2540,6 +2540,27 @@ def beside_count_cases(tmp, dj):
         dj.load_rows = real_rows
     ok(counts == (2, 2), f"cells_with_records: Android beside capture: {counts}")
 
+    # A repeat list can ask for two files of one repository.
+    args = pinned["campaign"], bcells, "android", pinned["device"]
+    for files in (("one/a.gguf", "two/b.gguf"), ("two/b.gguf", "one/a.gguf"), ("one/a.gguf",)):
+        with open(bcells, "w") as fh:
+            for file in files:
+                fh.write(f"{row} file={file} context-tokens=2048\n")
+        for record, expected in (("a.gguf", ["one/a.gguf"]), ("m_A_a.gguf", ["one/a.gguf"]),
+                                 ("two/b.gguf", ["two/b.gguf"] if len(files) == 2 else []),
+                                 ("other.gguf", []), ("", ["one/a.gguf"] if len(files) == 1 else [])):
+            with mock.patch.object(dj, "load_rows", return_value=[dict(pinned, model_file=record, decode_tps="12")]):
+                want, have = dj.cells_measured(*args, numbers=True)
+                ok(len(want) == len(files) and [want[k]["opts"]["file"] for k in have] == expected
+                   and dj.recorded_cells(*args) == (set(want), set(have)), f"only the file in the record counts ({record}, {files})")
+
+    with open(bcells, "w") as fh:
+        for file in ("one/a.gguf", "two/b.gguf"):
+            fh.write(f"{row} file={file} engine-build=b13368 beside=b13368\n")
+    with mock.patch.object(dj, "load_rows", return_value=[dict(beside, model_file="b.gguf")]):
+        want, have = dj.cells_measured(*args)
+        ok([want[k]["opts"]["file"] for k in have] == ["two/b.gguf"], "a newer release also needs its own file")
+
     # A warm capture must never satisfy a cold row, in either file order.
     cold_row = row + " engine-build=b13368 beside=b13368"
     warm_row = cold_row + " regime=warm"
