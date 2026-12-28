@@ -1,0 +1,4 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-28-dashboard-v1-m4max-k-minicpm-v-4.7-1b-mac	litert-lm_litert-community_MiniCPM-V-4_7-1B_MiniCPM-V-4_7-1B-VL_int8_gpu_composite_v0200_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-28T14:03:10Z	2026-12-28T14:03:14Z	3	5	5	1.71	2.41
+2026-12-28-dashboard-v1-m4max-k-minicpm-v-4.7-1b-mac	litert-lm_litert-community_MiniCPM-V-4_7-1B_MiniCPM-V-4_7-1B-VL_int8_gpu_composite_v0200_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-28T14:04:08Z	2026-12-28T14:04:12Z	3	5	5	0.56	1.38
+2026-12-28-dashboard-v1-m4max-k-minicpm-v-4.7-1b-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-28T14:02:14Z	2026-12-28T14:02:15Z	2	2	3	0.95	1.87
