@@ -473,7 +473,11 @@ class SameState(unittest.TestCase):
                 self.assertEqual(board.order("android", NATIVE, here[cold], there), None if want else (1, board.SAME_BITS))
         iphone = [cell("ios", arm, v, NATIVE, device="iPhone19,2", **x) for arm, v, x in (
             ("mlx-swift", (20, 21, 22), {}), ("llama.cpp", (22.5, 23, 23.5), other), ("llama.cpp", (23, 23.2, 24), other))]
-        self.assertEqual([board.order("ios", NATIVE, iphone[0], x) for x in iphone[1:]], [None, (1, board.SAME_BITS)])
+        # The two leads straddle the 10 % minimum. A larger measured difference rules both out.
+        for difference, want in ((2.0, [None, (1, board.SAME_BITS)]), (10.8, [None, None])):
+            measured = {("iPhone19,2", "GPU", NATIVE, "counted"): {"decode_tps": difference}}
+            with self.subTest(difference=difference), patch.object(board, "_sittings_differ", return_value=measured):
+                self.assertEqual([board.order("ios", NATIVE, iphone[0], x) for x in iphone[1:]], want)
         # and nothing where the difference between two sittings is not known
         here = cell("android", "litert-lm-gpu", [20, 21, 22], NATIVE, cold=False)
         far = cell("android", "llama.cpp-gpu", (90, 91, 92), NATIVE, cold=False, **other)

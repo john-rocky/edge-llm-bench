@@ -111,9 +111,20 @@ class TheFile(unittest.TestCase):
                 self.assertEqual(widths.width(platform, at, metric, "native-benchmark-1024x256"), percent)
 
     def test_the_short_chat_has_a_width_of_its_own(self):
-        line = widths.line("android", "litert-lm-gpu", "prefill_tps", "short-chat")
-        self.assertEqual((line["task"], line["processor"], line["how_counted"]), (widths.CHAT, "GPU", widths.NEXT))
-        self.assertNotEqual(widths.width("android", "llama.cpp", "prefill_tps", "short-chat"), widths.width("android", "llama.cpp", "prefill_tps"))
+        # Once enough sets have four launches, the count switches to comparisons inside one set of runs.
+        # Either way, both processors must read the short chat's own line.
+        prompt = widths.NUMBER["prefill_tps"]
+        for how in (widths.NEXT, widths.WITHIN):
+            table = {("Android", "GPU", prompt, widths.CHAT): dict(task=widths.CHAT, processor="GPU", how_counted=how, width_percent="20"),
+                     ("Android", "GPU", prompt, widths.TEXT): dict(task=widths.TEXT, processor="GPU", how_counted=widths.WITHIN, width_percent="30"),
+                     ("Android", "CPU", prompt, widths.CHAT): dict(width_percent="80"),
+                     ("Android", "CPU", prompt, widths.TEXT): dict(width_percent="10")}
+            with self.subTest(how=how), patch.object(widths, "lines", return_value=table):
+                line = widths.line("android", "litert-lm-gpu", "prefill_tps", "short-chat")
+                self.assertEqual((line["task"], line["processor"], line["how_counted"]), (widths.CHAT, "GPU", how))
+                self.assertEqual(widths.width("android", "llama.cpp", "prefill_tps", "short-chat"), 80)
+                self.assertEqual(widths.width("android", "llama.cpp", "prefill_tps"), 10)
+                self.assertNotEqual(widths.width("android", "llama.cpp", "prefill_tps", "short-chat"), widths.width("android", "llama.cpp", "prefill_tps"))
 
     def test_the_short_chat_uses_the_count_of_the_phone_group(self):
         """The CPU and NPU have different counts for the short chat."""
@@ -169,10 +180,18 @@ class TheFile(unittest.TestCase):
                 self.assertTrue(widths.state_lines(local))
 
     def test_the_words_say_where_nobody_measured(self):
-        self.assertEqual(widths.said("linux", "CPU", "decode_tps"), "5 %, not measured yet")
-        self.assertEqual(widths.said("android", "NPU", "decode_tps"), "20 %, not measured yet")
-        self.assertEqual(widths.said("android", "GPU", "decode_tps"), "20 %")
-        self.assertTrue(widths.said("linux", "GPU", "prefill_tps", "short-chat").endswith(" %, not measured yet"))
+        reply, prompt = widths.NUMBER["decode_tps"], widths.NUMBER["prefill_tps"]
+        table = {("Linux PC", "CPU", reply, widths.TEXT): dict(width_percent="5", sets="0"),
+                 ("Android", "NPU", reply, widths.TEXT): dict(width_percent="20", sets="0"),
+                 ("Android", "GPU", reply, widths.TEXT): dict(width_percent="20", sets="5"),
+                 ("Linux PC", "GPU", prompt, widths.CHAT): dict(width_percent="25", sets="0")}
+        with patch.object(widths, "lines", return_value=table):
+            self.assertEqual(widths.said("linux", "CPU", "decode_tps"), "5 %, not measured yet")
+            self.assertEqual(widths.said("android", "NPU", "decode_tps"), "20 %, not measured yet")
+            self.assertEqual(widths.said("android", "GPU", "decode_tps"), "20 %")
+            self.assertTrue(widths.said("linux", "GPU", "prefill_tps", "short-chat").endswith(" %, not measured yet"))
+            table["Linux PC", "CPU", reply, widths.TEXT]["sets"] = "5"
+            self.assertEqual(widths.said("linux", "CPU", "decode_tps"), "5 %")
 
 
 def row(platform, at, cold, runtime="litert-lm", n="", source="one file"):
