@@ -5914,9 +5914,14 @@ def drafter_names(reports):
     return ", ".join(sorted({name for d in reports if (name := d.get("repo") or d.get("file"))}))
 
 
-HELPER_COLUMNS = ("device", "model", "question", "program", "file (+ helper)", "without tok/s", "with tok/s", "with ÷ without",
-                  "tokens written (without / with)", "same text", "guesses accepted", "tokens a round",
-                  "first token (ms) (without / with)", "peak memory (MB) (without / with)", "day")
+def drafter_file(model, file):
+    """A cache snapshot names the repository by its revision."""
+    return file if public_files.named_file(os.path.basename(file).lower()) else model
+
+
+HELPER_COLUMNS = ("device", "model", "question", "program", "without tok/s", "with tok/s", "with ÷ without",
+                  "guesses accepted", "tokens a round", "tokens written (without / with)", "same text",
+                  "first token (ms) (without / with)", "peak memory (MB) (without / with)", "file (+ helper)", "day")
 HELPER = ("A small helper model guesses the next tokens and the main model checks them. Both runs take the likeliest token each time. "
           "The replies can still differ, and how much the helper does depends on the question.")
 HELPER_TEXT_NOTE = 'A “no” in “same text” means that the two speeds are for different replies.'
@@ -5961,7 +5966,7 @@ def no_helper_guesses(a):
                for c in conditions)
 
 
-def drafter_numbers(without, with_helper, speeds, first_tokens, peaks):
+def drafter_numbers(without, with_helper, speeds, first_tokens, peaks, on_rows):
     """The columns shared by the two pages, read from the passes behind the printed speeds."""
     counts, texts = [], []
     for side in (without, with_helper):
@@ -5983,8 +5988,13 @@ def drafter_numbers(without, with_helper, speeds, first_tokens, peaks):
         stats = "none used"
     rounds = f"{statistics.median(per_round):.1f}" if per_round else "—"
     date = max(a["date"] for a in (without, with_helper) if a)
-    return drafter_names(did), (ratio, " / ".join(counts), stored_reply.same_text(*texts), stats, rounds,
-                                " / ".join(first_tokens), " / ".join(peaks), date)
+    helper = drafter_names(did)
+    if on_rows and speeds[1] is None and not helper:
+        # A failed run can name the helper even though none of its passes count.
+        records = [(r.get("source"), r.get("source_record") or "") for r in on_rows]
+        helper = drafter_names(d for c in _record_conditions({"records": records}) if isinstance(d := c.get("drafter"), dict))
+    return helper, (ratio, stats, rounds, " / ".join(counts), stored_reply.same_text(*texts),
+                    " / ".join(first_tokens), " / ".join(peaks)), date
 
 
 def drafter_key(r):
@@ -6028,8 +6038,10 @@ def drafter_lines(device_rows):
     for r in device_rows:
         half = drafter_of(r["runtime"])
         if (half or r["task"] in TEXT_KINDS) and r["model_id"] and r["device"]:
-            key = (r.get("platform") or "?", r["device"], logical_model(r["model_id"]), r["task"],
-                   plain_arm(r["runtime"]), r["model_id"], os.path.basename(r.get("model_file") or ""), half is None)
+            mid, file = r["model_id"], os.path.basename(r.get("model_file") or "")
+            tracked = drafters.tracked_id(mid, file)
+            model = drafters.tracked_models()[tracked]["name"] if tracked else logical_model(mid)
+            key = (r["device"], model, r["task"], plain_arm(r["runtime"]), mid, file, half is None, r.get("platform") or "?")
             points = cells.setdefault(key, {}).setdefault(half, {})
             points.setdefault(drafter_key(r) if half else None, {"rows": []})["rows"].append(r)
     if not cells:
@@ -6048,7 +6060,7 @@ def drafter_lines(device_rows):
             details.append(a)
         return a, value, marked_value(a, value, fmt(value)) + left_out_note(a)
 
-    for (_, device, model, task, arm, mid, file, plain), halves in sorted(cells.items()):
+    for (device, model, task, arm, mid, file, plain, _), halves in sorted(cells.items()):
         for mode, off, on in drafter_pairs(halves):
             left, before, without = measure(off)
             right, after, enabled = measure(on)
@@ -6058,9 +6070,10 @@ def drafter_lines(device_rows):
                 enabled += f" ({ADAPTIVE_WORDS})"
             first_tokens = [marked_value(a, a["ttft"], fmt(a["ttft"])) + helper_clock_note(a) if a else "—" for a in (left, right)]
             peaks = [marked_value(a, a["mem_peak"], dashboard_fmt(a["mem_peak"], 0)) if a else "—" for a in (left, right)]
-            helper, numbers = drafter_numbers(left, right, (before, after), first_tokens, peaks)
-            artifact = f"`{file or mid}`" + (f" + `{helper}`" if helper else "")
-            row = (device_name(device), model, HELPER_QUESTIONS.get(task, task), MLX_VLM_NAME if arm == "mlx-vlm" else arm, artifact, without, enabled, *numbers)
+            helper, numbers, date = drafter_numbers(left, right, (before, after), first_tokens, peaks, on and on["rows"])
+            artifact = f"`{drafter_file(mid, file)}`" + (f" + `{helper}`" if helper else "")
+            row = (device_name(device), model, HELPER_QUESTIONS.get(task, task), MLX_VLM_NAME if arm == "mlx-vlm" else arm,
+                   without, enabled, *numbers, artifact, date)
             out.append("| " + " | ".join(row) + " |")
     return out + ["", *(line for note in helper_notes() for line in (note, "")), f"{HELPER_LEFT_OUT}:", "",
                   *(f"- {line}" for line in helper_left_out()), "", *table_notes(details)]

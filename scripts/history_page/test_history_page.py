@@ -220,6 +220,38 @@ class HelperTableTest(unittest.TestCase):
         with unittest.mock.patch.object(judge, "_raw_file", raw):
             return page_module.render(data)
 
+    def test_device_and_question_stand_above_each_helper_table(self):
+        data = self.data()
+        shown = self.page(data)
+        heading = "FixtureMac1,1, GPU: a Python module for lending books (up to 256 tokens)"
+        self.assertIn(f"<summary>{heading} (2 models)</summary><p><b>With and without a helper model.", shown)
+        data["tables"].clear()   # the helper table is now the first one, without a main table to name the test
+        shown = self.page(data)
+        self.assertIn('<h3 id="fixturemac1-1-gpu-short-chat-code-gen256">FixtureMac1,1, GPU '
+                      '<small>a Python module for lending books (up to 256 tokens)</small></h3><p><b>With and without a helper model.', shown)
+
+    def test_helper_columns_and_count(self):
+        table = self.page(self.data()).split(page_module.HELPER, 1)[1].split("</table>", 1)[0]
+        self.assertEqual(re.findall(r"<th>(.*?)</th>", table),
+                         ["model", "program", "without tok/s", "with tok/s", "with ÷ without", "guesses accepted", "tokens a round",
+                          "tokens written (without / with)", "same text", "first token (ms) (without / with)",
+                          "peak memory (MB) (without / with)", "day"])
+        self.assertEqual([row.count("<td") for row in table.split("<tbody>")[1].split("<tr>")[1:]], [11, 11, 11])
+
+    def test_helper_model_and_day_stay_whole(self):
+        table = self.page(self.data()).split(page_module.HELPER, 1)[1].split("</table>", 1)[0]
+        self.assertEqual(table.count('<th class="nb"><a href="#'), 3)
+        self.assertEqual(table.count('<td class="nb">2026-12-29</td>'), 3)
+
+    def test_empty_helper_speed_keeps_the_file_and_helper_under_the_program(self):
+        shown = self.page(self.data(report={"guessedTokens": 0, "repo": "example/a&b"}))
+        self.assertIn("<td>litert-lm<small>gemma-4-E2B-it.litertlm + example/a&amp;b</small></td>", shown)
+
+    def test_empty_helper_speed_has_the_reason_below_the_table(self):
+        shown = self.page(self.data(report={"guessedTokens": 0}))
+        self.assertIn("<td>51.0</td><td>—<sup>1</sup></td>", shown)
+        self.assertIn('</table></div><div class="notes"><ul><li><sup>1</sup> The runs ended early (drafter-did-not-run', shown)
+
     def test_helper_columns_show_the_main_tables_clock_and_peak(self):
         shown = self.page(self.data())
         self.assertIn("<th>first token (ms) (without / with)</th><th>peak memory (MB) (without / with)</th>", shown)

@@ -110,7 +110,8 @@ class SameState(unittest.TestCase):
             main, pairs = board.generate().split("## With and without a helper model")
         self.assertIn("50.0", main)
         self.assertNotRegex(main, r"82\.0|41\.0")
-        self.assertIn(f"`{target}` + `{helper}` | 41.0 | 82.0 | 2.00 | 256 / 256 | — | 33 % | 2.0", pairs)
+        self.assertIn("| 41.0 | 82.0 | 2.00 | 33 % | 2.0 | 256 / 256 | — |", pairs)
+        self.assertIn(f"| `{target}` + `{helper}` | 2026-12-23 |", pairs)
         self.assertEqual(board.ranks("mac", SHORT, dict(enumerate(
             cell("mac", r["runtime"], [float(r["decode_tps"])] * 3) for r in [plain, *rows]))), {})
 

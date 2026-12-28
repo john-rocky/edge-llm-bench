@@ -649,8 +649,8 @@ class Apart(Fixture):
         main, own = with_pair.split(head)
         self.assertEqual(main.strip(), without.replace(judge.END, "").strip())
         lines = [[c.strip() for c in x.strip("|").split("|")] for x in own.splitlines() if "| litert-lm-gpu |" in x]
-        self.assertEqual([(x[2], *x[5:12]) for x in lines],
-                         [(HELPER_QUESTIONS[task], "51.0", "80.0", "1.57", count, "—", "50 %", "2.5")
+        self.assertEqual([(x[2], *x[4:11]) for x in lines],
+                         [(HELPER_QUESTIONS[task], "51.0", "80.0", "1.57", "50 %", "2.5", count, "—")
                           for task, count in ((TEXT, "256 / 256"), (judge.HEADLINE_TASK, "100 / 100"))])
 
     @unittest.mock.patch.object(drafters, "load_words", lambda: test_history_page.HELPER_WORDS)
@@ -683,6 +683,33 @@ class Apart(Fixture):
                 unittest.mock.patch.object(judge, "_raw_file", self.raw):
             return judge.generate()
 
+    def test_helper_columns_put_the_file_just_before_the_day(self):
+        lines = judge.drafter_lines(self.rows)
+        self.assertEqual(lines[4], "| device | model | question | program | without tok/s | with tok/s | with ÷ without | "
+                         "guesses accepted | tokens a round | tokens written (without / with) | same text | "
+                         "first token (ms) (without / with) | peak memory (MB) (without / with) | file (+ helper) | day |")
+        for line in lines[6:8]:
+            self.assertEqual(line.count("|"), 16)
+            self.assertTrue(line.endswith(f"| `{test_history_page.FILES['litert-lm'][1]}` | 2026-12-20 |"))
+
+    def test_programs_stand_together_under_the_tracked_name(self):
+        rows = [dict(r, runtime=program + "-drafter-off", model_id=repo, model_file=file)
+                for r in self.rows if drafter_of(r["runtime"]) == "off"
+                for size, mlx in (("E2B", "e2b"), ("12B", "12B"))
+                for program, repo, file in [
+                    ("mlx-vlm", f"mlx-community/gemma-4-{mlx}-it-4bit", "a" * 40),
+                    ("litert-lm", f"litert-community/gemma-4-{size}-it-litert-lm", f"gemma-4-{size}-it.litertlm")]]
+        lines = [line.split(" | ")[1:4] for line in judge.drafter_lines(rows) if line.startswith("| ")]
+        self.assertEqual(lines[1:], [[name, HELPER_QUESTIONS[task], program]
+                                     for name in ("Gemma 4 12B", "Gemma 4 E2B")
+                                     for task in (TEXT, judge.HEADLINE_TASK)
+                                     for program in ("litert-lm", judge.MLX_VLM_NAME)])
+
+    def test_an_untracked_model_keeps_its_name(self):
+        mid = "fixture/Unknown-4bit"
+        lines = judge.drafter_lines([dict(r, model_id=mid) for r in self.rows])
+        self.assertIn(f"| {judge.logical_model(mid)} |", lines[6])
+
     def test_both_pages_choose_a_whole_pair(self):
         def run(mode, speed, version="v0.21.0", **settings):
             if mode == "on":
@@ -707,13 +734,21 @@ class Apart(Fixture):
                 results.session(f"2026-12-{day}", rows)
             folder = records.read(results.path)
             with unittest.mock.patch.object(judge, "_pin", return_value="v0.21.0" if case == "pin" else None):
-                md = [line.split(" | ")[5:8] for line in judge.drafter_lines(folder.rows) if "| litert-lm-gpu |" in line]
+                md = [line.split(" | ")[4:7] for line in judge.drafter_lines(folder.rows) if "| litert-lm-gpu |" in line]
                 html = page.render(news.compute(folder))
-                shown = re.findall(r"<td>litert-lm-gpu</td><td>[^<]*</td><td>([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td>", html)
+                shown = re.findall(r"<td>litert-lm-gpu<small>[^<]*</small></td><td>([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td>",
+                                   re.sub(r"<sup>\d+</sup>", "", html))
                 expected = [("30.0", "—", "—"), ("—", "90.0", "—")] if case == "unpaired" else [("30.0", "60.0", "2.00")]
+                if case == "unpaired":
+                    self.assertIn("—<sup>1</sup>", html)
+                    self.assertIn("<li><sup>1</sup> No matching run beside it.</li>", html)
                 for name, found in (("markdown", md), ("history", shown)):
                     with self.subTest(case=case, page=name):
                         self.assertCountEqual(map(tuple, found), expected)
+
+    def test_a_rejected_run_can_still_name_its_helper(self):
+        folder = test_history_page.helper_example(os.path.join(self.dir, "unused"), report={"guessedTokens": 0, "file": "draft.gguf"})
+        self.assertIn("| `gemma-4-E2B-it.litertlm` + `draft.gguf` |", self.helper_markdown(folder))
 
     def test_long_input_table_leaves_out_helper_runs(self):
         rows = [dict(r, task="native-benchmark-4096x256") for r in self.rows if drafter_of(r["runtime"]) and r["task"] == TEXT]
@@ -796,12 +831,12 @@ class Apart(Fixture):
             markdown = "\n".join(judge.drafter_lines(folder.rows))
             shown = page.render(news.compute(folder))
         self.assertIn("| " + " | ".join(judge.HELPER_COLUMNS) + " |", markdown)
-        self.assertIn("".join(f"<th>{page.esc(name)}</th>" for name in judge.HELPER_COLUMNS), shown)
         for task, same in ((TEXT, "no"), (judge.HEADLINE_TASK, "yes")):
             line, = [line for line in markdown.splitlines() if f"| {HELPER_QUESTIONS[task]} |" in line]
-            self.assertIn(f"| 124 / 124 | {same} | 50 % | 2.5 |", line)
-            line, = re.findall(rf"<tr>(?:(?!</tr>).)*<td>{HELPER_QUESTIONS[task]}</td>.*?</tr>", shown)
-            self.assertIn(f"<td>124 / 124</td><td>{same}</td><td>50\u00a0%</td><td>2.5</td>", line)
+            self.assertIn(f"| 50 % | 2.5 | 124 / 124 | {same} |", line)
+            anchor = page.task_anchor(self.rows[0]["device"], "GPU", task)
+            table = shown.split(f'id="{anchor}"', 1)[1].split(page.HELPER, 1)[1].split("</table>", 1)[0]
+            self.assertIn(f"<td>50\u00a0%</td><td>2.5</td><td>124 / 124</td><td>{same}</td>", table)
         self.assertIn(judge.HELPER_TEXT_NOTE, markdown)
         self.assertIn(judge.HELPER_TEXT_NOTE, shown)
 
@@ -814,7 +849,8 @@ class Apart(Fixture):
                 (arm + "-drafter-on", "0.8.6", 80, 1000, {"speculativeDecoding": True, "drafter": helper}),
                 ("mlx-swift", "0.33.0", 40, 1000, {})]
         task = next(iter(TEXT_KINDS))
-        with unittest.mock.patch.dict(test_history_page.FILES, {arm: (MLX_TARGET, "", "4bit")}):
+        revision = "aB" * 20
+        with unittest.mock.patch.dict(test_history_page.FILES, {arm: (MLX_TARGET, f"cache/snapshots/{revision}", "4bit")}):
             results.session("2026-12-21", [(a, v, tps, p, {"task": t, **c})
                                            for t in (TEXT, task) for a, v, tps, p, c in runs],
                             phone=mac, device="this-mac")
@@ -826,6 +862,7 @@ class Apart(Fixture):
         lines = [line for line in pairs.splitlines() if f"| {label} |" in line]
         self.assertEqual(len(lines), 2)
         for line in lines:
+            self.assertIn(f"| `{MLX_TARGET}` + `{MLX_HELPER}` |", line)
             self.assertIn("| 50.8 | 79.7 | 1.57 |", line)       # 51 and 80 count 256 tokens for 255 steps
             self.assertIn("| 75 % | 2.5 |", line)
         self.assertNotIn(arm, judge.SECOND_FORMS)
@@ -834,7 +871,7 @@ class Apart(Fixture):
         self.assertEqual({line["arm"] for rows in data["pairs"].values() for row in rows for line in row["cells"].values()
                           if arm in line["arm"]}, {arm + "-drafter-off", arm + "-drafter-on"})
         shown = page.render(data)
-        self.assertEqual(shown.count(f"<td>{label}</td>"), 2)
+        self.assertEqual(shown.count(f"<td>{label}<small>{MLX_TARGET} + {MLX_HELPER}</small></td>"), 2)
         self.assertIn("<td>50.8</td><td>79.7</td>", shown)
 
     def test_the_page_gives_the_pair_a_table_of_its_own(self):

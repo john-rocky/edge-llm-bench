@@ -24,7 +24,7 @@ import profile_next
 from record_conditions import prompt_words
 import render_leaderboard as judge
 import drafters
-from bench_common import (of_sessions_that_count, ADAPTIVE_WORDS, HELPER_QUESTIONS, TEXT_KINDS, drafter_of, engine_of, plain_arm, KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, build_words, bandwidth_ceiling, share_of_rows, bandwidth_utilization,
+from bench_common import (of_sessions_that_count, ADAPTIVE_WORDS, TEXT_KINDS, drafter_of, engine_of, plain_arm, KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, build_words, bandwidth_ceiling, share_of_rows, bandwidth_utilization,
                           fmt_bw, logical_model)
 import standings as S
 import steps
@@ -1824,7 +1824,9 @@ def device_tables(data, platform, device):
                 block = drafter_table(data, helped)
                 content += f"<p><b>With and without a helper model.</b> {HELPER}</p>{block}"
             if count == 0:
-                out.append(f'<h3 class="t" id="{anchor}">{esc(short)}, {esc(processor)} <small>{esc(lower(heading))}</small></h3>{content}')
+                # On wide screens the main table repeats this heading. A helper table alone needs it in sight.
+                style = '' if helped and not live else ' class="t"'
+                out.append(f'<h3{style} id="{anchor}">{esc(short)}, {esc(processor)} <small>{esc(lower(heading))}</small></h3>{content}')
             else:
                 out.append(f'<details class="task" id="{anchor}"><summary>{esc(short)}, {esc(processor)}: {esc(lower(heading))} ({plural(len(rows or helped), "model")})</summary>{content}</details>')
         blocks[processor] = "\n".join(out)
@@ -1864,8 +1866,16 @@ def newest_versions(rows, runtimes):
 
 
 def drafter_table(data, rows):
-    heads = "".join(f"<th>{esc(word)}</th>" for word in judge.HELPER_COLUMNS)
+    """One device and question, named by device_tables."""
+    heads = "".join(f"<th>{esc(word)}</th>" for word in judge.HELPER_COLUMNS if word not in ("device", "question", "file (+ helper)"))
     out = [f'<div class="scroll"><table><thead><tr>{heads}</tr></thead><tbody>']
+    notes = Notes()
+
+    def reply(point, value):
+        if value is not None:
+            return number("decode_tps", value)
+        why = S.why_empty(point, "decode_tps") if point else "no matching run beside it"
+        return "—" + notes.mark(sentence(why))
 
     def measure(point, metric):
         return speed(point, metric, *S.printed(point, metric), compact=metric == "ttft_ms") if point else "—"
@@ -1886,20 +1896,22 @@ def drafter_table(data, rows):
                 speeds = tuple(S.printed(point, "decode_tps")[0] if point else None for point in (off, on))
                 first_tokens = [measure(point, "ttft_ms") for point in (off, on)]
                 peaks = [measure(point, "mem_peak_mb") for point in (off, on)]
-                helper, numbers = judge.drafter_numbers(off and off["a"], on and on["a"], speeds, first_tokens, peaks)
-                without, with_speed = (number("decode_tps", speed) for speed in speeds)
+                helper, numbers, date = judge.drafter_numbers(off and off["a"], on and on["a"], speeds, first_tokens, peaks, on and on["rows"])
+                without = reply(off, speeds[0])
                 if plain:
                     mid = drafters.tracked_id(model, file, row["model"])
                     with_speed = esc(drafters.helper_word(mid, engine_of(arm)))
-                elif mode == "adaptive":
+                else:
+                    with_speed = reply(on, speeds[1])
+                if mode == "adaptive":
                     with_speed += f" <small>{ADAPTIVE_WORDS}</small>"
-                artifact = (file or model) + (f" + {helper}" if helper else "")
-                question = HELPER_QUESTIONS.get(row["task"], row["task"])
-                out.append(f'<tr><td>{esc(device_words(data, row["device"]))}</td><th><a href="#{row["id"]}">{esc(row_label(row))}</a></th>'
-                           f'<td>{esc(question)}</td><td>{esc(judge.MLX_VLM_NAME if arm == "mlx-vlm" else arm)}</td><td>{esc(artifact)}</td><td>{without}</td><td>{with_speed}</td>'
-                           + "".join(f"<td>{esc(word)}</td>" for word in numbers) + "</tr>")
+                artifact = judge.drafter_file(model, file) + (f" + {helper}" if helper else "")
+                program = judge.MLX_VLM_NAME if arm == "mlx-vlm" else arm
+                out.append(f'<tr><th class="nb"><a href="#{row["id"]}">{esc(row_label(row))}</a></th>'
+                           f'<td>{esc(program)}<small>{esc(artifact)}</small></td><td>{without}</td><td>{with_speed}</td>'
+                           + "".join(f"<td>{esc(word)}</td>" for word in numbers) + f'<td class="nb">{esc(date)}</td></tr>')
     left_out = "".join(f"<li>{esc(line)}</li>" for line in judge.helper_left_out())
-    return ("".join(out) + "</tbody></table></div>" + "".join(f"<p>{esc(note)}</p>" for note in judge.helper_notes())
+    return ("".join(out) + "</tbody></table></div>" + notes.html() + "".join(f"<p>{esc(note)}</p>" for note in judge.helper_notes())
             + f"<details><summary>{judge.HELPER_LEFT_OUT}</summary><ul>{left_out}</ul></details>"
             + "".join(run_details(data, row) for row in rows))
 
