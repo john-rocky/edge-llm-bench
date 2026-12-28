@@ -1552,6 +1552,10 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
     if split and (m.get("promptTokenCount") or 0) > 1024:
         # the same for the chunks in which MLX reads a long prompt: at most 1,024 tokens, and 1,023 since 2026-12-23
         stamp = f"{stamp or ''}+mlx-chunk-{max(map(int, split.split('+')))}"
+    if conditions.get("openclFaGmem"):
+        # and for llama.cpp's attention in the phone's on-chip memory: with it and without it are two programs, and the step between
+        # them is no spread of one
+        stamp = f"{stamp or ''}+onchip-attention"
     resident, loaded = resident_median_of(f, d)
     return {
         "source": source,
@@ -2056,6 +2060,8 @@ def main(argv=None):
             "The `harness_stamp` of an MLX `native-benchmark-<P>x<D>` run of more than 1,024 tokens ends with the largest chunk in\n"
             "which its prompt was read (`+mlx-chunk-1024`, from the record's `conditions.mlxPrefillSplit`). The chunks changed on\n"
             "2026-12-23 and the program's own stamp did not. No median holds two of them and no series is compared across them.\n\n"
+            "The `harness_stamp` of a llama.cpp run whose attention was in the phone's on-chip memory (`conditions.openclFaGmem`) ends\n"
+            "with `+onchip-attention`, so it is never pooled with a run without it, and no spread is counted between the two.\n\n"
             "The flags named `reply-*` are read off the stored reply of a text task when this file is built (2026-12-23,\n"
             "`scripts/stored_reply.py`). `reply-without-its-prompt`, `reply-broken` and `reply-one-word` (the same word over and over):\n"
             "the run pools into no number. `reply-one-word-by-the-model`: every engine that ran the model does it, so the run counts.\n"

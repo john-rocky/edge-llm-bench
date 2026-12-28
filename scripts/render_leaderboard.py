@@ -1143,9 +1143,9 @@ def _stand_ins(front, points, since):
     """({set of runs: point}, {set of runs: words}) of the points of a file: those that may give the numbers of its row, the one in front and the other full ones of its release that are still
     in use, and what keeps each of the others out ("LiteRT-LM" ...). A number that was measured again for a reason never comes back."""
     rows, capped = [r for p in points if p["engine"] == front["engine"] for r in p["rows"]], on_lab_phone(front["rows"][0])
-    full, program = other_sets(front["rows"], rows, capped), of_package(front["rows"][0])
+    full, chosen = other_sets(front["rows"], rows, capped), program(front["rows"][0])
     replaced = {}
-    used, sets, out = {s[0]["campaign"] for s in _sets_in_use(rows, capped, replaced) if of_package(s[0]) == program}, {front["sitting"]: front}, {}
+    used, sets, out = {s[0]["campaign"] for s in _sets_in_use(rows, capped, replaced) if program(s[0]) == chosen}, {front["sitting"]: front}, {}
     for p in points:
         folder = p["sitting"]
         if folder in sets:
@@ -1153,7 +1153,7 @@ def _stand_ins(front, points, since):
         why = ("ran another release there" if p["engine"] != front["engine"] else
                "gave no number there" if not p["decode_tps"] else
                "ran there before the weeks that count" if p["captured"] < since else
-               "ran there from another package" if of_package(p["rows"][0]) != program else
+               "ran another program there" if program(p["rows"][0]) != chosen else
                replaced.get(folder, "was measured again since") if folder not in used else
                "made fewer launches or passes there than a number takes" if not is_full_and_counted(p["rows"], capped) else
                "ran there with another file or another setting" if folder not in full else
@@ -4333,9 +4333,14 @@ def of_package(r):
     return cpu_weights.windows_package(r)
 
 
+def program(r):
+    """What makes two runs of one release and file two programs: whose build it is, and where llama.cpp's attention keeps its data."""
+    return of_package(r), "onchip-attention" in (r.get("harness_stamp") or "").split("+")
+
+
 def _same_engine_and_file(sess, other):
-    """Did two sets of runs use the same release and build on one device, with the same model file by SHA-256 or, if missing, repository and name?"""
-    ran = [{(r["engine_version"] or "", of_package(r)) for r in s} for s in (sess, other)]
+    """Did two sets of runs use the same release, build and attention setting on one device, with the same model file by SHA-256 or, if missing, repository and name?"""
+    ran = [{(r["engine_version"] or "", program(r)) for r in s} for s in (sess, other)]
     names = [{(r.get("model_id"), os.path.basename(r.get("model_file") or "")) for r in s} for s in (sess, other)]
     sha = [{measured_files.model_sha256(r.get("model_sha256") or "") for r in s} - {""} for s in (sess, other)]
     return ran[0] == ran[1] and {r.get("device") for r in sess} == {r.get("device") for r in other} and (sha[0] == sha[1] if all(sha) else names[0] == names[1])
@@ -4363,10 +4368,10 @@ def one_prompt(rows, include_cpu_capped=False):
 
 def _sets(rows, include_cpu_capped=False):
     """The sets of runs of one cell, the newest first, each with the runs that can share a number at one context length. A list that ran Google's
-    package and our build splits by program and cache mode. Of one set with both prompts one stands (one_prompt)."""
+    package and our build splits by program and cache mode. On-chip attention also has its own runs. Of one set with both prompts one stands (one_prompt)."""
     sittings = {}
     for r in rows:
-        sittings.setdefault((r["campaign"] or (r["timestamp"] or "")[:10], of_package(r)), []).append(r)
+        sittings.setdefault((r["campaign"] or (r["timestamp"] or "")[:10], program(r)), []).append(r)
     sittings = {key: one_prompt(s, include_cpu_capped) for key, s in sittings.items()}
 
     def one_way(s):
@@ -4438,14 +4443,14 @@ def _grade(sess):
 
 @functools.cache
 def _launches_of_sets():
-    """Launch times by sitting and program. Each release and model file must take its own turns."""
+    """Launch times by folder and program. Each release and model file must take its own turns."""
     found = collections.defaultdict(lambda: collections.defaultdict(set))
     for r in load("device-runs.csv"):
         if r.get("made_again") != "again":
             mid, file = r["model_id"], r.get("model_file") or ""
             sitting = r["campaign"], r["device"], r["task"], form_model(mid, file)
-            program = r["runtime"], of_package(r), mid, file, r.get("engine_version") or ""
-            found[sitting][program].add(r["timestamp"])
+            key = r["runtime"], program(r), mid, file, r.get("engine_version") or ""
+            found[sitting][key].add(r["timestamp"])
     return found
 
 
@@ -4482,7 +4487,7 @@ def _with_an_answer(rows):
     """The rows of a cell without the sessions that have no such pass (_has_an_answer): they can give it no number, and as the newest version they would empty it. All rows, where none has one."""
     sittings = {}
     for r in rows:
-        sittings.setdefault((r["campaign"] or (r["timestamp"] or "")[:10], of_package(r), text_prompt(r)), []).append(r)
+        sittings.setdefault((r["campaign"] or (r["timestamp"] or "")[:10], program(r), text_prompt(r)), []).append(r)
     return [r for s in sittings.values() if _has_an_answer(s) for r in s] or rows
 
 
@@ -4688,11 +4693,11 @@ def latest_session(rows, include_cpu_capped=False):
 
 def program_rows(rows, include_cpu_capped=False):
     """The settings and individual runs must belong to the program and prompt that gave the number."""
-    def program(r):
-        return of_package(r), text_prompt(r)
-    if len({program(r) for r in rows}) > 1:
-        chosen = program(latest_session(rows, include_cpu_capped)[0][0])
-        return [r for r in rows if program(r) == chosen]
+    def key(r):
+        return program(r), text_prompt(r)
+    if len({key(r) for r in rows}) > 1:
+        chosen = key(latest_session(rows, include_cpu_capped)[0][0])
+        return [r for r in rows if key(r) == chosen]
     return rows
 
 
@@ -4703,8 +4708,8 @@ def one_sitting(rows, include_cpu_capped=False):
     session a row of its own. Several lengths inside the session stay apart, for they were run on purpose. The first one is the length that counts: the
     smallest that holds the question and the answer."""
     newest = latest_session(rows, include_cpu_capped)[0]
-    campaign, day, package = newest[0]["campaign"], (newest[0]["timestamp"] or "")[:10], of_package(newest[0])
-    found = _lengths(r for r in rows if r["campaign"] == campaign and of_package(r) == package and text_prompt(r) == text_prompt(newest[0]) and (campaign or (r["timestamp"] or "")[:10] == day))
+    campaign, day, chosen = newest[0]["campaign"], (newest[0]["timestamp"] or "")[:10], program(newest[0])
+    found = _lengths(r for r in rows if r["campaign"] == campaign and program(r) == chosen and text_prompt(r) == text_prompt(newest[0]) and (campaign or (r["timestamp"] or "")[:10] == day))
     found = {length: runs for length, runs in found.items() if length in _lengths(newest)}
 
     def holds(length):

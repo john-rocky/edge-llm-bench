@@ -1662,6 +1662,25 @@ class SameState(unittest.TestCase):
                 self.assertEqual(sitting_facts.moved_alike("windows", NATIVE, rows, off), [])
                 self.assertEqual(board.program_rows(rows + [dict(r, engine_version="v0.22.0") for r in off])[0]["harness_stamp"], "cli+package")
 
+    def test_attention_medians(self):
+        plain = [row("android", "llama.cpp-gpu", NATIVE, True, 20, i, **Q4_0) for i in range(4)]
+        chip = [dict(r, harness_stamp=r["harness_stamp"] + "+onchip-attention", decode_tps="40",
+                     timestamp=r["timestamp"].replace("T01", "T02")) for r in plain]
+        both = plain + chip
+        self.assertEqual(board.arm_row(both)["cold_median"], 40)
+        self.assertEqual([board.arm_row(s)["cold_median"] for s in board._sets(both)], [40, 20])
+        self.assertEqual(board.program_rows(both), chip)
+        self.assertEqual(board.one_sitting(both), {"2048": chip})
+
+    def test_other_sets_need_the_same_attention(self):
+        shown = [row("android", "llama.cpp-gpu", NATIVE, True, 40, i, device="SM-S942Q", context_tokens="4096",
+                     engine_version="b13642-snapdragon", **Q4_0) for i in range(4)]
+        for old, new in (("", "+onchip-attention"), ("+onchip-attention", "")):
+            older = [dict(r, campaign="before", context_tokens="2048", harness_stamp=r["harness_stamp"] + old) for r in shown]
+            runs = [dict(r, harness_stamp=r["harness_stamp"] + new) for r in shown]
+            self.assertEqual(list(board.other_sets(shown, [dict(r, harness_stamp=shown[0]["harness_stamp"]) for r in older])), ["before"])
+            self.assertEqual(list(board.other_sets(runs, older)), [])
+
     @patch.object(board, "_pin", lambda platform, runtime: "v0.22.0")
     def test_the_makers_package_and_our_build_in_one_list_are_two_numbers(self):
         """2026-12-24: one list on the laptop runs Google's Windows package and our own build of the release in turns, with one model file. No number
@@ -3504,6 +3523,17 @@ class SameState(unittest.TestCase):
             self.addCleanup(board._launches_of_sets.cache_clear)
             with patch.object(board, "load", return_value=ours + rival):
                 self.assertEqual(board._ran_in_turns(ours), want, rival[0]["model_file"])
+
+    def test_attention_programs_take_their_own_turns(self):
+        mine = [row("android", "litert-lm-gpu", NATIVE, True, minute=t, **FOUR) for t in (1, 3, 6, 8)]
+        other = [row("android", "llama.cpp-gpu", NATIVE, True, minute=t, **Q4_0) for t in (2, 4, 5, 7)]
+        self.addCleanup(board._launches_of_sets.cache_clear)
+        for stamp in ("", "+onchip-attention"):
+            board._launches_of_sets.cache_clear()
+            for r in other[2:]:
+                r["harness_stamp"] = "cli" + stamp
+            with patch.object(board, "load", return_value=mine + other):
+                self.assertEqual(board._ran_in_turns(mine), not stamp)
 
     def test_two_windows_programs_do_not_take_turns_as_one(self):
         def runs(arm, times, stamp):

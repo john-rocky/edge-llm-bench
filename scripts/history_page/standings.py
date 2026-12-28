@@ -128,8 +128,8 @@ def behind(points):
     """The one of these points, all of one version, that stands behind a number: the bench's own choice of the session and, where one
     session ran Google's package beside our build, of the program. A shorter check run never replaces a full session."""
     rows = [r for p in points for r in p["rows"]]
-    chosen = {(r["campaign"], judge.of_package(r)) for r in judge.latest_session(rows, on_lab_phone(rows[0]))[0]}
-    return max((p for p in points if (p["sitting"], judge.of_package(p["rows"][0])) in chosen), key=lambda p: p["time"])
+    chosen = {(r["campaign"], judge.program(r)) for r in judge.latest_session(rows, on_lab_phone(rows[0]))[0]}
+    return max((p for p in points if (p["sitting"], judge.program(p["rows"][0])) in chosen), key=lambda p: p["time"])
 
 
 def instant(stamp):
@@ -212,7 +212,7 @@ def build_lines(folder):
             r = dict(r, _open=said["open"])
             if not said["shown"]:
                 r.update(text_check="FAIL:" + ",".join(said["failed"]), _answer=said["answer"])
-        groups[(*key, context)][(r["campaign"], r["engine_version"], judge.of_package(r))].append(r)
+        groups[(*key, context)][(r["campaign"], r["engine_version"], judge.program(r))].append(r)
     lines, both = [], {key[:3] for key in groups if key[7]}
     every_length = collections.defaultdict(list)       # a line's runs beside those of the same file at other context lengths (_with_other_sets)
     for (platform, device, arm, repo, name, task, own, special, top1, context), sittings in groups.items():

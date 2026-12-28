@@ -5258,6 +5258,26 @@ class HistoryPage(unittest.TestCase):
             self.assertEqual(count, len(rows))
             self.assertNotIn("Qwen3-0.6B-trial-Q4_0.gguf", Path(path).read_text())
 
+    def test_two_attention_programs_in_one_folder(self):
+        self.results.session("2026-12-23", [("llama.cpp-gpu", "b13642", 20, 200),
+                                            ("llama.cpp-gpu", "b13642", 40, 400, {"openclFaGmem": ["kernel_flash_attn_gmem"]})],
+                             phone=OWN, runs=4)
+        line, = standings.build_lines(records.read(self.results.path))
+        self.assertEqual(sorted(len(p["rows"]) for p in line["every"]), [4, 4])
+        self.assertEqual({p["decode_tps"] for p in line["every"]}, {20, 40})
+
+    def test_only_the_same_attention_program_can_stand_in(self):
+        chip = {"openclFaGmem": ["kernel_flash_attn_gmem"]}
+        self.results.session("2026-12-23", [("llama.cpp-gpu", "b13642", 20, 200),
+                                            ("llama.cpp-gpu", "b13642", 40, 400, chip)], phone=OWN, runs=4)
+        self.results.session("2026-12-28", [("llama.cpp-gpu", "b13642", 50, 500, chip)], phone=OWN, runs=4)
+        line, = standings.build_lines(records.read(self.results.path))
+        plain, old, front = sorted(line["every"], key=lambda p: p["decode_tps"])
+        sets, _ = judge._stand_ins(front, [plain, old, front], "")
+        self.assertEqual(sets[old["sitting"]]["decode_tps"], 40)
+        _, out = judge._stand_ins(front, [plain, front], "")
+        self.assertIn("another program", out[plain["sitting"]])
+
     def test_a_record_with_bad_conditions_does_not_stop_history(self):
         day = "2026-12-24"
         name = self.results.session(day, [("llama.cpp-gpu", "b13642", 80, 800)], runs=1, phone=OWN)

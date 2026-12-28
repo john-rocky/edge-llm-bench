@@ -78,6 +78,17 @@ def row(platform, runtime, task, speed, minute=0, **extra):
             "device": {"android": "SM-S942Q", "mac": "Mac16,9"}[platform], "harness_stamp": "cli+llama-bench-d1024", **QWEN, **extra}
 
 
+class OnChip(unittest.TestCase):
+    @patch.object(forms, "TABLE", "methodology/fastest-forms.tsv")
+    def test_form_uses_the_stamp(self):
+        for task, factor in ((LONG, 2.01), (NATIVE, 2.05)):
+            for mark, want in (("", factor), ("+onchip-attention", 1)):
+                run = row("android", "llama.cpp-gpu", task, 40, engine_version="b13642-snapdragon", harness_stamp="cli" + mark)
+                one = run["runtime"], board.arm_row([run])
+                with self.subTest(task=task, mark=mark):
+                    self.assertEqual(board.form_answer("android", task, one, "decode_tps").factor, want)
+
+
 class Table(unittest.TestCase):
     """The made-up table in the place of the repository's own."""
 

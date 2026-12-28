@@ -88,7 +88,7 @@ STAMPS = (("text-prompt", "LiteRT-LM reads a text instead of filling the prompt 
           ("threads-", "the number of threads is another one"), ("ddp-route", "it runs on a phone in a device lab"),
           ("litert-one-engine", "all passes of a launch use one loaded model"),
           *((f"{word}-pass", f"each launch does the task {word} times") for word in ("two", "three", "four", "five")))
-SILENT_STAMPS = {"mlx-step-1024", cpu_weights.LEGACY_STAMP}      # already the default or in run_settings
+SILENT_STAMPS = {"mlx-step-1024", "onchip-attention", cpu_weights.LEGACY_STAMP}      # already the default or in run_settings
 
 
 # ---------------------------------------------------------------- what a record says

@@ -419,6 +419,17 @@ class Settings(Repository):
         self.assertEqual(opencl_fa_gmem([decode + "\n" + prefill + "\n" + decode], None), ({field: names}, []))
         self.assertEqual(opencl_fa_gmem([decode, prefill], "1"), ({field: names}, []))
 
+    def test_a_run_with_onchip_attention_is_a_program_of_its_own(self):
+        import build_summary
+        plain = "2026-08-android-cli-v1+llama-bench-d1024"
+        record = dict(runtime="llama.cpp-gpu", task="native-benchmark-1024x256", timestamp="2026-12-28T08:00:00Z", engineVersion="b13642-snapdragon",
+                      device={"systemName": "Android", "modelIdentifier": "SM-S942Q"}, model={"id": "org/Tiny", "file": "m.gguf"},
+                      metrics={"harnessStamp": plain, "decodeTokensPerSecond": 47.7})
+        for programs, wanted in ((None, plain), ([], plain), (["kernel_flash_attn_gmem"], plain + "+onchip-attention")):
+            with self.subTest(programs=programs):      # [] = the switch was on, and the engine's log shows no such program
+                row = build_summary.device_row("/none/r.json", dict(record, conditions={} if programs is None else {"openclFaGmem": programs}), {}, campaign="c")
+                self.assertEqual(row["harness_stamp"], wanted)
+
     def test_opencl_cache_messages_inside_llama_bench_json(self):
         from parsers import parse_llama_bench_json
         cache = "ggml_opencl: cache HIT  [h=1 m=0 s=0] key=904c1bd106557d52 src=5228B opts='-cl-std=CL3.0'"

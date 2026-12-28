@@ -109,6 +109,14 @@ class Conditions(unittest.TestCase):
         kept = sets(60, first=4, **laptop, harness_stamp="cli+package+weight-cache-kept")
         self.assertEqual(self.times(off + kept, place="CPU", device="FIXTURE-WINDOWS"), (1.15, 6, 1))
 
+    def test_llama_cpp_with_attention_on_the_chip_is_another_program(self):
+        phone = {"plat": "android", "arm": "llama.cpp-gpu", "device": "SM-S942Q"}
+        plain, chip = sets(20, 21, 22, 23, **phone), dict(phone, first=4, harness_stamp="cli+onchip-attention")
+        on = {"device": "Galaxy S26"}
+        self.assertEqual(self.times(plain + sets(23, first=4, **phone), **on), (1.15, 10, 1))
+        self.assertEqual(self.times(plain + sets(40, **chip), **on), (1.15, 6, 1), "what the setting gives is no change of a row")
+        self.assertEqual(self.times(plain + sets(40, 50, **chip), **on), (1.25, 7, 1), "its own sets count among themselves")
+
     def test_sets_that_take_no_part(self):
         rows = sets(20, 21, 22, 23, 80)
         self.assertEqual(self.times(rows)[0], 4.0)

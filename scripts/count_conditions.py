@@ -9,7 +9,7 @@ and beside it devices/collapsed-replies.tsv, the sets in which a reply collapsed
 A row = device by the name a page shows, place, runtime, release, model id, model file, task and kind of prompt. A set = its runs in one folder, on one device, with one
 context length; its number is the one a page would show for that set alone (render_leaderboard.cell_row). Two sets of one row are a pair, whatever was not alike between
 them. Paired sets must have the same recorded device identifier. No pair: two known context lengths that differ, two checksums under one file name, Google's package for Windows and our own build of its
-release (render_leaderboard.of_package), which are never one set either, and two known states of the engine (render_leaderboard.state_line has what those are worth, and
+release (render_leaderboard.of_package), llama.cpp with and without its attention in a phone's on-chip memory (both are never one set either), and two known states of the engine (render_leaderboard.state_line has what those are worth, and
 an order allows for it before it reads this table).
 
 The conditions count excludes runs with a DDP device marker and runs from the first unmarked lab folder (render_leaderboard.from_a_lab). The table supplies no fallback orders
@@ -59,14 +59,14 @@ def collapsed(rows):
 
 
 def numbers(rows, out=frozenset()):
-    """{(Row, metric): {(folder, device, context length, is it Google's package): (number, arm_row result, checksums, first start)}}."""
+    """{(Row, metric): {(folder, device, context length, program): (number, arm_row result, checksums, first start)}}."""
     disturbed, moved = board._disturbed_runs(board.DISTURBED_RUNS_TSV), {x["name"] for x in board._repairs(board.REPAIRS_TSV) if x["moved"] == "yes"}
     sets = collections.defaultdict(list)
     for r in rows:
         name, where = os.path.basename(r["campaign"].rstrip("/")), board.place(r["platform"], r["runtime"])
         if not board.from_a_lab(r) and (name, where) not in disturbed and board.before_repair(r) not in moved and not {(name, r["runtime"], "all"), (name, "*", "all")} & out:
             row = Row(board.shown_device(r["device"]), where, r["runtime"], r["engine_version"], r["model_id"], os.path.basename(r["model_file"].rstrip("/")), r["task"], prompt_words(r))
-            sets[row, (name, r["device"], r["context_tokens"], board.of_package(r))].append(r)
+            sets[row, (name, r["device"], r["context_tokens"], board.program(r))].append(r)
     found, fell = collections.defaultdict(dict), collapsed(rows)       # the whole set of a collapsed reply gives its row no number
     for (row, one), runs in sets.items():
         a = board.cell_row(runs)

@@ -199,6 +199,17 @@ def row(platform, at, cold, runtime="litert-lm", n="", source="one file"):
 
 
 class TheCount(unittest.TestCase):
+    def test_attention_programs_have_separate_widths(self):
+        from test_same_state import row, Q4_0, NATIVE, FIRST, FULL
+        plain = [row("android", "llama.cpp-gpu", NATIVE, True, 20, 2 * i, pass_state=FIRST, **Q4_0) for i in range(4)]
+        chip = [dict(r, harness_stamp=r["harness_stamp"] + "+onchip-attention", decode_tps="40",
+                     timestamp=r["timestamp"].replace(":00Z", ":30Z")) for r in plain]
+        with self.subTest("within"):
+            self.assertEqual([x["move"] for x in widths.sets(plain + chip) if x["number"] == "reply speed"], [0, 0])
+        later = [dict(r, campaign="later", pass_state=FULL, cold_run="False") for r in chip]
+        with self.subTest("between"):
+            self.assertFalse(list(widths.state_moves(plain + later)))
+
     def test_two_prompts_count_only_alternating_runs_of_one_file(self):
         from test_same_state import row, FOUR, NATIVE, FULL, FIRST
         from bench_common import in_cells, text_prompt

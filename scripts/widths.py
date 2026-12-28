@@ -278,7 +278,7 @@ def sets(rows, without=frozenset()):
             continue
         name = os.path.basename(r["campaign"])
         if r["timestamp"] and r["engine_version"] and not without & {(name, "*"), (name, r["runtime"]), (name, processor(r["platform"], r["runtime"]))}:
-            groups[tuple(r[k] or "" for k in SET), board.of_package(r), board.text_prompt(r)].append(r)
+            groups[tuple(r[k] or "" for k in SET), board.program(r), board.text_prompt(r)].append(r)
     for (key, mode, _), some in groups.items():
         at = dict(zip(SET, key))
         kind, place, task = KIND.get(at["platform"], at["platform"]), processor(at["platform"], at["runtime"]), task_kind(at["task"])
@@ -375,9 +375,9 @@ def state_moves(rows, without=frozenset()):
     for r in rows:
         name = os.path.basename(r["campaign"])
         if r["timestamp"] and r["engine_version"] and not without & {(name, "*"), (name, r["runtime"]), (name, board.place(r["platform"], r["runtime"]))}:
-            groups[tuple(_settings(r) if k == "run_settings" else r.get(k) or "" for k in alike), board.of_package(r), board.text_prompt(r)][name].append(r)
+            groups[tuple(_settings(r) if k == "run_settings" else r.get(k) or "" for k in alike), board.program(r), board.text_prompt(r)][name].append(r)
     by_file, sha_at = collections.defaultdict(dict), alike.index("model_sha256")
-    for (key, package, text), campaigns in groups.items():
+    for (key, program, text), campaigns in groups.items():
         at, timed = dict(zip(alike, key)), []
         plat, arm, task = at["platform"], at["runtime"], at["task"]
         for name, some in campaigns.items():
@@ -394,8 +394,8 @@ def state_moves(rows, without=frozenset()):
             if board.one_token_prompt(task, arm, a, metric):
                 for *_, values in timed:
                     values[metric] = None
-        by_file[key[:sha_at] + key[sha_at + 1:], package, text][at["model_sha256"]] = [x for x in timed if x[0] in STATES]
-    for (key, package, _), contents in by_file.items():
+        by_file[key[:sha_at] + key[sha_at + 1:], program, text][at["model_sha256"]] = [x for x in timed if x[0] in STATES]
+    for (key, (package, _), _), contents in by_file.items():
         at = dict(zip(alike[:sha_at] + alike[sha_at + 1:], key))
         plat, arm, task = at["platform"], at["runtime"], at["task"]
         order = lambda x: (STATES.index(x[0]), *x[1:3])  # noqa: E731
