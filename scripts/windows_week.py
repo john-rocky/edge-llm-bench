@@ -1077,6 +1077,7 @@ if (Test-Path -LiteralPath $done) {{ Get-Content -LiteralPath $done -Raw -Encodi
         finally:
             if timer:
                 timer.cancel()
+                timer.join()  # A callback already giving the hold back must finish first.
         if done is None:
             if datetime.datetime.now() >= datetime.datetime.fromisoformat(state["release"]):
                 give_hold(facts.get("hold") or "", state.get("hold"))   # its time is over, whatever the PC does

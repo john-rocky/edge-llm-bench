@@ -1671,6 +1671,37 @@ Get-Download $file $to $archive
             week.close_left(state, datetime.datetime.now() + datetime.timedelta(minutes=1))
         self.assertTrue(week.state_path.exists())
 
+    def test_a_timer_at_the_end_cannot_take_the_next_hold(self):
+        import threading
+        week, state, _ = self.finished_week()
+        state["release"] = (datetime.datetime.now() + datetime.timedelta(seconds=0.1)).isoformat()
+        read, resume, stopped = threading.Event(), threading.Event(), threading.Event()
+        main, original = threading.current_thread(), windows_week.hold_text
+
+        def hold(path):
+            text = original(path)
+            if threading.current_thread() is not main:
+                read.set()
+                resume.wait(1)
+            return text
+
+        def answer(*args):
+            self.assertTrue(read.wait(5))
+            return "OK"
+
+        def fetch(*args):
+            self.hold.write_text("another owner")
+            resume.set()
+            self.assertTrue(stopped.wait(5))
+            raise OSError
+
+        with mock.patch.object(windows_week, "host_facts", return_value=self.facts), \
+                mock.patch.object(week, "environment"), mock.patch.object(week, "attend", answer), \
+                mock.patch.object(windows_week, "hold_text", hold), mock.patch.object(week, "fetch", fetch), \
+                mock.patch.object(week, "stop_files", lambda s: stopped.set()), self.assertRaises(windows_week.End):
+            week.close(state, datetime.datetime.now() + datetime.timedelta(minutes=1))
+        self.assertEqual(original(self.hold), "another owner")
+
     def test_the_hold_ends_before_the_last_ssh_session(self):
         week, state, _ = self.finished_week()
         now = datetime.datetime.now()
