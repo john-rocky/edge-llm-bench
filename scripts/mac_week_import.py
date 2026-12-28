@@ -46,6 +46,7 @@ from cloud_week_import import Refused, bring, clean, committed, git, private_fau
 from dashboard_post import NO_DROPS, UNSEEN
 from mac_program import NAMES as MAC_PROGRAMS
 from session_check import JOB, SESSION_SCHEMA, parse_time
+from validate_cells import mac_capture_name, parse_line
 
 ROOT = phones.ROOT
 RAW = phones.RAW
@@ -113,13 +114,20 @@ def captures_of(session):
     return {name for job in session["jobs"] for name in job.get("captures") or []} | ({anchor} if anchor not in (None, "", "none") else set())
 
 
+def helper_capture(row):
+    """The full capture name for either half of a helper pair."""
+    if "drafter=" in row:
+        return mac_capture_name(*parse_line(row)[1:])
+
+
 def runs_asked(job, capture):
-    """How many runs a capture must hold: those its row asks for, as often as the list has that row; a first try holds those of one launch.
-    A capture is named by the runtime, the file and the task of its row (scripts/bench_matrix_mac.sh), then by options; of rows that begin
-    alike the smallest number counts."""
-    rows = collections.Counter(row for row in measured_rows(job)
-                               if capture.startswith("_".join(row.split()[1:4]).replace("/", "_").replace(".", "_")))
-    return min((int(re.search(r" runs=(\d+)|$", row)[1] or 4) * (1 if capture.endswith(FIRST) else times) for row, times in rows.items()), default=1)
+    """A first try holds one launch. Plain rows keep the old minimum for names that begin alike."""
+    name = capture.removesuffix(FIRST)
+    rows = collections.Counter(row for row in measured_rows(job) if helper_capture(row) == name)
+    if not rows:
+        rows = collections.Counter(row for row in measured_rows(job) if "drafter=" not in row
+                                   and capture.startswith("_".join(row.split()[1:4]).replace("/", "_").replace(".", "_")))
+    return min((int(re.search(r"\sruns=(\d+)|$", row)[1] or 4) * (1 if capture.endswith(FIRST) else times) for row, times in rows.items()), default=1)
 
 
 def row_faults(session, sizes, listed):
@@ -139,6 +147,9 @@ def row_faults(session, sizes, listed):
             out.append(f"{job['name']}: a row without a number or a reason")
         if (number := len(set(those))) > len(own):
             out.append(f"{job['name']}: {number} different rows have a number, and the job names {len(own)} captures")
+        for row in set(those):
+            if (name := helper_capture(row)) and name not in own:
+                out.append(f"{job['name']}: missing capture {name} for {row}")
         if cut := [name for name in sizes if name.removesuffix(FIRST) in own and sizes[name] < runs_asked(job, name)]:
             out.append(f"{job['name']}: {len(cut)} captures have fewer runs than their row asks for ({shown(cut, 1)}): a cut folder")
     if any(number > 1 for number in named.values()):
@@ -177,7 +188,8 @@ def of_its_capture(rec, capture):
     for end in range(len(runtime), 0, -1):
         stem = "_".join(("-".join(runtime[:end]), model, task)).replace("/", "_").replace(".", "_")
         if capture.startswith((stem + "_", stem + ".jsonl")):
-            return True
+            half = re.search(r"_drafter-([^_.]+)", capture[len(stem):])
+            return drafter_of(rec["runtime"]) == (half and half[1])
     return False
 
 

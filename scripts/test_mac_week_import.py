@@ -36,6 +36,8 @@ def options(row):
 def capture(row):
     """The name that the runner gives a row's file."""
     name = "_".join(row.split()[1:4]).replace("/", "_").replace(".", "_")
+    if "drafter" in options(row):
+        name += "_drafter-" + options(row)["drafter"]
     if "context-tokens" in options(row):
         name += f"_ctx{options(row)['context-tokens']}"
     if "beside" in options(row):
@@ -45,7 +47,8 @@ def capture(row):
 
 def record(row, number, run, hour=3):
     _, runtime, model, task, *_ = row.split()
-    return {"schemaVersion": 1, "id": f"{number}-{runtime}-{run}", "runtime": runtime, "task": task, "model": {"id": model},
+    arm = runtime + ("-drafter-" + options(row)["drafter"] if "drafter" in options(row) else "")
+    return {"schemaVersion": 1, "id": f"{number}-{runtime}-{run}", "runtime": arm, "task": task, "model": {"id": model},
             "engineVersion": options(row).get("beside", MADE_BY[runtime][0]), "timestamp": f"2099-01-02T{hour:02}:{number % 60:02}:{run:02}Z",
             "device": {"modelIdentifier": MODEL, "systemName": "macOS", "processorCount": 32},
             "metrics": {"decodeTokensPerSecond": 10.0 + run, "coldRun": run == 0}, "conditions": {}}
@@ -275,6 +278,30 @@ class MacWeekImport(unittest.TestCase):
         self.refused(folder, "SESSION.json does not parse")
         (folder / "SESSION.json").unlink()
         self.refused(folder, "the run never closed this folder")
+
+    def test_each_half_needs_its_own_runs_and_stamp(self):
+        off, on = (ROWS[0] + " drafter=" + mode for mode in ("off", "on"))
+        rows = [ROWS[0].replace("runs=4", "runs=1"), off, on]
+        folder = self.folder(rows=rows)
+        self.assertIn("OK ", self.call(folder, "--check"))
+        path = folder / capture(on)
+        whole = path.read_text()
+        with self.subTest("short"):
+            path.write_text(whole.splitlines()[0])
+            self.assertIn("fewer runs", self.call(folder, "--check", code=1))
+        for suffix in ("", "-drafter-off"):
+            with self.subTest(stamp=suffix):
+                path.write_text(whole.replace("-drafter-on", suffix, 1))
+                self.assertIn("does not match its capture name", self.call(folder, "--check", code=1))
+        path.write_text(whole)
+        first = folder / (path.name + week.FIRST)
+        first.write_text(written(on, 50).splitlines()[0])
+        self.assertIn("fewer runs", self.call(folder, "--check", code=1))
+        first.unlink()
+        other = capture(on.replace("2048", "4096"))
+        path.rename(folder / other)
+        self.change(folder, lambda s: s["jobs"][0].update(captures=[capture(rows[0]), capture(off), other]))
+        self.assertIn("missing capture", self.call(folder, "--check", code=1))
 
     def test_each_record_matches_its_capture(self):
         folder = self.folder()
