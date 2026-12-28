@@ -171,6 +171,7 @@ SHORT = "the night ended before all that was planned"
 CLOSES = re.compile(r"(retake: )?(line: no room left|no part left to run now)\b")
 TOO_LATE = "no run left fits before the phone is given back"
 NOT_SENT = "not sent out"
+NEVER_BEGAN = "busy: another post holds"     # the note of a post (scripts/dashboard_post.py) that waited for the lock in vain: it read and committed nothing
 SIGNED_OUT = re.compile(r"gh auth login|HTTP 401|Bad credentials")
 STANDING_DAYS = 3       # so many mornings after its first one a finding that a person was called for counts as taken up by nobody
 MAIL_ONCE = ("release", "request")
@@ -1871,6 +1872,7 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
     week's cells file on Linux, does not stand for the whole one. `cut`: where the last sheet ended. `top`: another checkout, whose sessions, rows and posts these are: the phones fire by themselves from
     this checkout alone, so what is a phone's there was started by hand; what is a computer's is that checkout's work."""
     weekly = weekly_files(schedule)
+    posts = [p for p in posts if not (p.get("note") or "").startswith(NEVER_BEGAN)]      # its sitting is owed as before
     posted = {n: p for p in posts for n in (p.get("dirs") or "").split()}     # the last post that had it
 
     def left_behind(n, d):
