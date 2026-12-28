@@ -800,6 +800,10 @@ class Week:
 
     # ------------------------------------------------------------ this host's side of the shared PC
 
+    def check_sender(self, state):
+        if state.get("files") and read_json(self.state_path).get("id") != state["id"]:
+            raise End(dj.EXIT_BUSY, "another firing took over the evening check")
+
     @contextlib.contextmanager
     def evening_wait(self, state):
         """A sleeping sender must not keep the morning out. Only the current owner may change the note."""
@@ -811,11 +815,9 @@ class Week:
             yield
         finally:
             while dj.device_lock(self.key):
-                if read_json(self.state_path).get("id") != state["id"]:
-                    raise End(dj.EXIT_BUSY, "another firing took over the evening check")
+                self.check_sender(state)
                 time.sleep(1)
-            if read_json(self.state_path).get("id") != state["id"]:
-                raise End(dj.EXIT_BUSY, "another firing took over the evening check")
+            self.check_sender(state)
 
     def wait_turn(self, facts, state, start_by):
         """The hold file taken (state["hold"]) and nothing else of this host on the PC, or End."""
@@ -851,8 +853,10 @@ class Week:
         remote, why = self.remote(state), ""
         while True:
             try:
+                self.check_sender(state)
                 if why:     # what a broken copy left there would take this one in as a folder of its own
                     ex.ssh(f"if (Test-Path -LiteralPath '{remote}') {{ Remove-Item -LiteralPath '{remote}' -Recurse -Force }}")
+                    self.check_sender(state)
                 return ex.scp_up(folder, remote)
             except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
                 if datetime.datetime.now() >= start_by:
@@ -882,9 +886,11 @@ if (!(Test-Path -LiteralPath '{remote}\\job.log') -and !(Test-Path -LiteralPath 
         seen, last, deadline = [], False, until
 
         def stream(command):
+            self.check_sender(state)
             if seen and datetime.datetime.now() >= deadline:
                 raise Over
             for line in ex.ssh_stream(command):
+                self.check_sender(state)
                 if datetime.datetime.now() >= deadline:
                     raise Over
                 if line.split(" ")[0] in ("STARTED", "RUNNING", "CLOSED"):

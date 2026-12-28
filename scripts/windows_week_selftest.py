@@ -1771,6 +1771,31 @@ Get-Download $file $to
         self.assertEqual(spec["releaseAt"], windows_week.utc(release))
         self.assertGreater(spec["releaseAt"], spec["stopAt"])
 
+    def test_a_displaced_evening_stops_retrying_the_transfer_and_start(self):
+        week, state, _ = self.finished_week()
+        state["files"] = "list"
+        until = datetime.datetime.now() + datetime.timedelta(minutes=10)
+        def take_over(seconds):
+            week.save({"id": "morning"})
+
+        week.save(state)
+        with mock.patch.object(week, "remote", return_value="folder"), mock.patch.object(time, "sleep", take_over), \
+                mock.patch.multiple(windows_week.ex, scp_up=mock.Mock(side_effect=[OSError("away"), None]),
+                                    ssh=mock.DEFAULT) as calls:
+            with self.assertRaises(windows_week.End):
+                week.send(self.tmp, state, until)
+            calls["ssh"].assert_not_called()
+
+        week.save(state)
+        wait = windows_week.ex.wait_job
+        def ask(*args, **kwargs):
+            return wait(*args, **kwargs, sleep=take_over)
+        with mock.patch.object(week, "remote", return_value="folder"), mock.patch.object(windows_week.ex, "wait_job", ask), \
+                mock.patch.object(windows_week.ex, "ssh_stream", side_effect=[["STARTED"], ["JOBDONE OK"]]) as ssh:
+            with self.assertRaises(windows_week.End):
+                week.attend(state, until)
+            self.assertEqual(ssh.call_count, 1)
+
     def test_a_late_evening_cannot_drop_the_mornings_state(self):
         week, state, _ = self.finished_week()
         state.update(files="list", sent=True, release=week.started)
