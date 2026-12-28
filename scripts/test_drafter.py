@@ -579,6 +579,12 @@ class Apart(Fixture):
                                           "device": {"systemName": "macOS"}})
         self.assertEqual((drafter_of(metal), plain_arm(metal)), ("adaptive", "litert-lm-metal"))
 
+    def test_metal_halves_match_the_list(self):
+        for half in ("on", "off", "adaptive"):
+            opts = {"engine-build": "v0.21.0-metal", "drafter": half}
+            name = build_summary.record_arm({"runtime": f"litert-lm-drafter-{half}", "engineArtifact": "gpu_accelerator=metal"})
+            self.assertEqual(name, render_dashboard.arm_of("mac", "litert-lm", opts))
+
     def test_no_order_and_the_difference_is_named(self):
         for one, other, why in (("litert-lm-gpu-drafter-on", "litert-lm-gpu", "helper model that guesses the next tokens"),
                                 ("litert-lm-gpu-drafter-on", "litert-lm-gpu-drafter-off", "helper model that guesses the next tokens"),

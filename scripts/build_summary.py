@@ -712,7 +712,8 @@ def record_arm(d):
         runtime = runtime.removesuffix("-prompt-text")
     if (str(runtime or "").startswith("litert-lm") and METAL_FLAG.search(str(d.get("engineArtifact") or ""))
             and (not isinstance(d.get("device"), dict) or platform_of(d) == "mac")):
-        return f"{runtime}-metal"
+        base, marker, mode = runtime.partition("-drafter-")
+        return f"{base}-metal{marker}{mode}"
     return runtime
 
 
