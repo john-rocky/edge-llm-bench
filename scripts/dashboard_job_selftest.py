@@ -12510,8 +12510,24 @@ def iphone_neural_cases(tmp, dj):
         book(*(("2099-01-04 20:30:00", w.key, why) for why in evening[1]))
         env = {}
         with w.week_on(D(2099, 1, 5, 5, 30)):
+            if name == "cleaned":
+                w.iphone.files["tmp/CFNetworkDownload_A.tmp"] = 4 * 10**9
+                w.iphone.room -= w.iphone.free
+                dj.iphone_start(w.key, w.dev, [t], w.schedule["anchors"], env,
+                                week=([], []), desk=SimpleNamespace(hold=True))
+                assert w.iphone.free > st.START_MARGIN and row in env.get("BENCH_ROWS_OUT", "")
             out = dj.iphone_start(w.key, w.dev, [t], w.schedule["anchors"], env)
         return evening[0], evening[1], w.iphone.ran, out, env.get("BENCH_ROWS_OUT", "")
+    _, _, _, out, _ = week("cleaned", 30.0, "ok")
+    ok(row in out, "making room leaves the Neural Engine check due at the next sitting too")
+    w = IPhoneWeek(tmp, dj, "neural-untold")
+    with w.week_on(D(2099, 1, 5, 5, 30)), mock.patch.object(dj, "iphone_storage", lambda *a, **k: None), \
+            mock.patch.object(dj, "iphone_items", lambda dev, cells: [SimpleNamespace(name=row, neural=True)]):
+        env, first = {}, dj.iphone_start(w.key, w.dev, [t], w.schedule["anchors"], {})
+        dj.iphone_notes(w.key, full="2099-01-04")
+        out = dj.iphone_start(w.key, w.dev, [t], w.schedule["anchors"], env)
+    ok(first == {} and row in out and row in env["BENCH_ROWS_OUT"],
+       "a phone that does not tell its files keeps the row out that waits for the check, and nothing else")
     code, said, ran, out, env = week("well", 49.0, "ok")
     ok((code, ran, out, env) == (dj.EXIT_OK, [], {}, ""), f"no full storage: no control run, the row starts ({code} {said} {out})")
     code, said, ran, out, env = week("good", 47.0, f"anchor-short: {st.FULL}: x")

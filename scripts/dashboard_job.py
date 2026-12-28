@@ -1291,6 +1291,8 @@ def iphone_storage(key, dev, env, dry=False):
     except iphone_store.Unread as e:
         log(f"storage: not read: {e}")
         return None
+    if not dry and store.free is not None and store.free < iphone_store.START_MARGIN:
+        iphone_notes(key, full=f"{datetime.datetime.now():%F}")
     copies = iphone_notes(key).get("copies") or {}
     cut = {bundle: sizes for bundle, sizes in copies.items() if not store.whole(bundle, sizes)}
     store.cut = frozenset(cut)
@@ -1354,6 +1356,9 @@ NEURAL_OK = "the Neural Engine gives as before"
 NEURAL_BAND = 0.15      # of the last number: the GPU, where a refused model lands, is further away
 
 
+NEURAL_WAITS = "the phone's storage was full on {}, and no known model has run on the Neural Engine since"
+
+
 def full_since(key):
     """The day of the last firing whose ledger line said that the phone's storage was full, "" when a known bundle has given
     its number since (iphone_neural). After a full storage the Neural Engine can refuse models it took before, and Core AI
@@ -1365,7 +1370,8 @@ def full_since(key):
                 if row["device"] == key and row["reason"]:
                     day = ("" if NEURAL_OK in row["reason"] else
                            row["started"][:10] if iphone_store.FULL_START in row["reason"] else day)
-    return day
+    # Cleanup can restore space before the firing writes its ledger entry.
+    return iphone_notes(key).get("full") or day
 
 
 def iphone_neural(dev, items, day):
@@ -1609,7 +1615,11 @@ def iphone_start(key, dev, plan, anchors, env, retake=False, spare=None, others=
     items = {i.name: i for run in lists for i in run}
     store = iphone_storage(key, dev, env) if items else None
     if store is None:
-        return {}
+        day = full_since(key)
+        out = {i.name: NEURAL_WAITS.format(day) for i in items.values() if i.neural} if day else {}
+        if out:
+            env["BENCH_ROWS_OUT"] = "\n".join(f"{name} {why}" for name, why in out.items())
+        return out
     import iphone_app
     shelf = iphone_app.Shelf(key, ROOT)
     weekly = shelf.weekly() or {}
@@ -1667,8 +1677,7 @@ def iphone_start(key, dev, plan, anchors, env, retake=False, spare=None, others=
     neural = [i.name for i in items.values() if i.neural and i.name not in out]
     day = full_since(key) if neural else ""
     if day:
-        out.update({name: f"the phone's storage was full on {day}, and no known bundle has run on the Neural Engine since"
-                    for name in neural})
+        out.update({name: NEURAL_WAITS.format(day) for name in neural})
     out.update({i.name: f"its model does not fit on the phone, {store.free / 1e9:.1f} GB free: a person has to make room"
                 for i in tight})
     out.update({i.name: "its model is still to download and does not come before the phone goes back: the evening check brings it"
@@ -4225,7 +4234,7 @@ def hold_acquire(schedule, dev, line=None, until=None):
 SETTLE_S = 900      # the way back in three tries, each as long as an install may take
 
 
-def week_app_room(dev, hold, shelf, until):
+def week_app_room(key, dev, hold, shelf, until):
     """Free space for the install. Only a confirmed shortage calls for another try and adds to the reason."""
     import iphone_app
     end = datetime.datetime.now() + datetime.timedelta(minutes=10)
@@ -4247,6 +4256,8 @@ def week_app_room(dev, hold, shelf, until):
         if before is None or before >= need:
             return ""
         log(f"week's app: {before:,} bytes free, need {need:,.0f}")
+        if before < iphone_store.START_MARGIN:
+            iphone_notes(key, full=f"{datetime.datetime.now():%F}")
         store = iphone_store.Store(iphone_store.read_files(dev), before)
         leftovers = IPhoneLeftovers()
         if leftovers.clear(dev, store, end):
@@ -4293,7 +4304,7 @@ def week_app(dev, hold, until=None):
     code = run_on_phone(hold, cmd, timeout=timeout) if timeout >= 1 else 124
     if not code:
         return
-    words = week_app_room(dev, hold, shelf, until) if hold else ""
+    words = week_app_room(key, dev, hold, shelf, until) if hold else ""
     if words:
         timeout = phone_seconds(SETTLE_S, until)
         log(f"week's app: {words}" + ("; trying again" if timeout >= 1 else ""))
@@ -11139,7 +11150,9 @@ def iphone_evening_steps(schedule, key, dev, args, start, end, made, note):
                 if day:
                     passed, words = iphone_neural(dev, neural, day)
                     log(words)
-                    made += [words] if passed else []
+                    if passed:
+                        iphone_notes(key, full="")
+                        made.append(words)
                     trouble.update({} if passed else {"neural": words})
                 break
             words = (f"{len(step.what)} entries of the app go, models {tags(group)} do not need ({step.gb:.1f} GB: "
