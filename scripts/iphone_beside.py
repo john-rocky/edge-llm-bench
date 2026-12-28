@@ -395,6 +395,15 @@ def session_name(day, key, engine, tag):
     return f"{day}-dashboard-v1-{key}-beside-{engine}-{tag}-ios"
 
 
+def named(root, key):
+    """The phone's name and model in the job's schedule, as every other session carries them; nothing for a phone that is not in it."""
+    try:
+        dev = json.loads((root / "ops/dashboard-v1/schedule.json").read_text(encoding="utf-8"))["devices"][key]
+        return dict(device_display=dev["display"], device_identifier=dev["identifier"])
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
 def session(out, said, rows):
     """Publish only complete pairs, by the ids close judged. Stage under compare.json until the last byte is there."""
     engine, tag = said["beside"].split("=")
@@ -423,7 +432,7 @@ def session(out, said, rows):
         shutil.copyfile(out / "BESIDE.txt", folder / "BESIDE.txt")
         reason = "Every row stands between two launches of the pinned version that agree."
         info = dict(schema="dashboard-job-session.v1", job="dashboard-v1", phase="payload", platform="iphone",
-                    device_key=key, campaign=f"results/raw/{name}", cells=said["cells"], beside=said["beside"],
+                    device_key=key, **named(out.parents[2], key), campaign=f"results/raw/{name}", cells=said["cells"], beside=said["beside"],
                     admitted=True, reason=reason, own_anchor=reason, cells_expected=len(pairs), cells_with_records=len(pairs),
                     started=start.replace("T", " "), ended=stamp().replace("T", " "), verdict="COMPLETED", runner_exit=0)
         if failures:

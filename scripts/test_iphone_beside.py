@@ -259,12 +259,22 @@ class Ends(Beside):
         folder, = (self.tmp / "results/raw").glob("*-dashboard-v1-p-beside-litert-lm-v2-ios")
         info = json.loads((folder / "SESSION.json").read_text())
         self.assertEqual((info["device_key"], info["cells"], info["admitted"]), ("p", "list.cells", True))
+        self.assertNotIn("device_display", info)        # this phone is in no schedule
         pair, = json.loads((folder / "beside_pairs.json").read_text())["pairs"]
         self.assertEqual(pair["model"], SMALL)
         sources = {p.name: p.read_bytes() for p in (self.tmp / "results/raw/c1").glob("blocks/*/device-jsonl/*Qwen*.json")}
         copies = {p.name.replace("__besidev2", ""): p.read_bytes() for p in folder.glob("device-jsonl/*.json")}
         self.assertEqual(copies, sources)
         self.assertEqual(len(list(folder.glob("device-jsonl/*__besidev2.json"))), 8)
+
+    def test_the_session_names_the_phone_as_the_schedule_does(self):
+        path = self.tmp / "ops/dashboard-v1/schedule.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"devices": {"p": {"display": "A phone", "identifier": "Phone1,1", "udid": "x"}}}))
+        self.assertEqual(self.sit()[0], 0)
+        folder, = (self.tmp / "results/raw").glob("*-dashboard-v1-p-beside-litert-lm-v2-ios")
+        info = json.loads((folder / "SESSION.json").read_text())
+        self.assertEqual((info["device_display"], info["device_identifier"], "udid" in info), ("A phone", "Phone1,1", False))
 
     def test_a_stop_signal(self):
         self.refused(self.sit(runner=self.spoiled(lambda n, folder: os.kill(os.getpid(), signal.SIGTERM) if n == 2 else 0)), "signal 15")
