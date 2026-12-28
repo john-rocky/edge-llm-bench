@@ -464,11 +464,13 @@ class SameState(unittest.TestCase):
         here = {cold: cell("android", "litert-lm-gpu", [20, 21, 22], NATIVE, cold=cold, **s26) for cold in (True, False)}
         near = "measured in different sessions and no more than 13.8 % apart"
         unknown = "measured in different sessions, and how far two of them differ here by themselves is not known"
-        # the table has first passes of this phone and task, and no later ones
+        # a table with first passes of this phone and task, and no later ones
+        counted = {("SM-S942Q", "GPU", NATIVE, "first"): {"pairs": 20, "programs": 9, "decode_tps": 13.8, "largest": {"decode_tps": 13.8}, "wide": {"decode_tps": 13.8}}}
         for v, cold, extra, want in ((23.9, True, other, None), (23.8, True, other, near), (23, True, {}, None), (23.9, False, other, unknown)):
             there = cell("android", "onnxruntime-genai-gpu", (23, v, 25), NATIVE, cold=cold, **extra, **s26)
-            self.assertEqual(board.not_ranked("android", NATIVE, here[cold], there), [want] if want else [])
-            self.assertEqual(board.order("android", NATIVE, here[cold], there), None if want else (1, board.SAME_BITS))
+            with patch.object(board, "_sittings_differ", lambda: counted):
+                self.assertEqual(board.not_ranked("android", NATIVE, here[cold], there), [want] if want else [])
+                self.assertEqual(board.order("android", NATIVE, here[cold], there), None if want else (1, board.SAME_BITS))
         iphone = [cell("ios", arm, v, NATIVE, device="iPhone19,2", **x) for arm, v, x in (
             ("mlx-swift", (20, 21, 22), {}), ("llama.cpp", (22.5, 23, 23.5), other), ("llama.cpp", (23, 23.2, 24), other))]
         self.assertEqual([board.order("ios", NATIVE, iphone[0], x) for x in iphone[1:]], [None, (1, board.SAME_BITS)])
