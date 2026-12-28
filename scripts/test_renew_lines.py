@@ -343,10 +343,68 @@ class Sending(unittest.TestCase):
 
     def test_tables_counted_on_another_computer(self):
         on_main = lambda name: self.git("show", "origin/main:" + name)    # noqa: E731
-        self.assertEqual(self.send(self.base), "")
-        self.assertEqual((on_main(lines.LINES[0]), self.table.read_text()), ("counted", "counted"))     # nothing was counted here
+        said = self.send(self.base)
+        self.assertEqual(said, f"On main: {self.git('rev-parse', 'origin/main')[:9]}.")
+        self.assertEqual((on_main(lines.LINES[0]), self.table.read_text()), ("counted", "old"))     # nothing was counted here, and nothing moves here
         self.assertEqual((self.git("log", "--format=%s", self.base + "..origin/main"), self.git("status", "--porcelain")), (self.post.LINES_SUBJECT, ""))
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "origin/main"))
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.base)
+
+    def test_counted_tables_wait_for_a_main_that_can_be_read(self):
+        self.commit_night()     # it would go along if the checkout stood in for main
+        self.git("update-ref", "-d", "refs/remotes/origin/main")
+        self.git("remote", "set-url", "origin", str(Path(self.top, "nowhere")))
+        for sends in (True, False):
+            with self.subTest(sends=sends), mock.patch.dict(self.sw, push_bench=sends), mock.patch.object(self.post.time, "sleep"), \
+                    self.assertRaisesRegex(RuntimeError, "main could not be read"):
+                self.send(self.base)
+
+    def test_a_record_arrives_at_push(self):
+        git, pushes = self.post.git, []
+        record = "results/raw/other/run.jsonl"
+
+        def late(top, *args, **kw):
+            if args[0] == "push":
+                if not pushes:
+                    self.advance(self.other, "another run", {record: "{}"})
+                pushes.append(1)
+            return git(top, *args, **kw)
+        with mock.patch.object(self.post, "git", late):
+            self.send(self.base)
+        self.assertEqual([self.git("show", "origin/main:" + name) for name in (record, lines.LINES[0])], ["{}", "counted"])
+        self.assertEqual((len(pushes), self.git("rev-parse", "HEAD")), (2, self.base))
+
+    def test_a_refused_push_with_main_unchanged(self):
+        git, pushes = self.post.git, []
+
+        def refused(top, *args, **kw):
+            if args[0] == "push":
+                pushes.append(1)
+                return 1, "offline"
+            return git(top, *args, **kw)
+        with mock.patch.object(self.post, "git", refused), self.assertRaisesRegex(RuntimeError, "offline"):
+            self.send(self.base)
+        self.assertEqual(len(pushes), 1)
+
+    def test_a_table_that_somebody_writes_during_the_push_stays(self):
+        push, calls = self.post.push, []
+
+        def late(*args, **kw):
+            if not calls:
+                self.advance(self.other, "by hand", {lines.LINES[1]: "by hand"})
+            calls.append(1)
+            return push(*args, **kw)
+        with mock.patch.object(self.post, "push", late), self.assertRaises(RuntimeError):
+            self.send(self.base)
+        self.assertEqual((len(calls), self.git("log", "--format=%s", self.base + "..origin/main")), (1, "by hand"))
+        self.assertEqual((self.git("rev-parse", "HEAD"), self.git("status", "--porcelain")), (self.base, ""))
+
+    def test_a_link_is_no_table(self):
+        folder = self.counted()
+        link = Path(folder, lines.LINES[0])
+        link.rename(Path(folder, "elsewhere"))
+        link.symlink_to(Path(folder, "elsewhere"))
+        with tempfile.TemporaryDirectory() as work, self.assertRaisesRegex(RuntimeError, f"no {lines.LINES[0]} among the counted tables"):
+            self.post.post_lines(self.top, self.sw, work, (self.base, folder))
 
     def test_counted_tables_go_out_above_newer_records_and_without_what_waits_here(self):
         waits = self.commit_night()     # a night of this checkout that is not on main yet
@@ -384,6 +442,30 @@ class Sending(unittest.TestCase):
         self.assertEqual((said["off"], said["dry"]), ((0, counted, "", "old"),) * 2)
         self.assertEqual(said["on"], (0, f"On main: {self.git('rev-parse', 'origin/main')[:9]}.", "", "counted"))
         self.assertEqual(said["again"], (0, "Main has these tables.", "", "counted"))
+
+    def test_the_command_reads_the_switch_when_its_turn_comes_and_says_what_stayed_here(self):
+        import send_tables
+        switch = Path(self.top, self.post.SWITCH_REL)
+        switch.parent.mkdir(parents=True, exist_ok=True)
+        folder, take, push = self.counted(), self.post.take_lock, self.post.push
+        Path(folder, lines.ADDRESSES).write_text("counted")
+
+        def off_meanwhile(*args):
+            switch.write_text(json.dumps({"push_bench": True}))
+            return take(*args)
+
+        def no_addresses(top, sha, *args, **kw):
+            return "refused: not now" if lines.ADDRESSES in self.git("show", "--name-only", "--format=", sha) else push(top, sha, *args, **kw)
+        with mock.patch.object(send_tables, "ROOT", self.top):
+            for lock, pushes, code, words, table in ((off_meanwhile, push, 0, r"^$", "old"),
+                                                     (take, no_addresses, 1, r"^send_tables: On main: \w{9}\. The addresses of new model files were not sent\. refused: not now$", "counted")):
+                switch.write_text(json.dumps({"push_bench": True, "renew_lines": True}))
+                with self.subTest(words), mock.patch.object(self.post, "take_lock", lock), mock.patch.object(self.post, "push", pushes), \
+                        contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+                    self.assertEqual(send_tables.main([folder, self.base]), code)
+                    self.assertRegex(err.getvalue().strip(), words)
+                    self.assertEqual(self.git("show", "origin/main:" + lines.LINES[0]), table)
+        self.assertEqual(self.git("show", "origin/main:" + lines.ADDRESSES), "old")
 
     def test_a_checkout_that_could_not_follow_main(self):
         """As while a sitting runs from it: its night is on main as another commit, above newer tables and another count."""

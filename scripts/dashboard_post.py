@@ -2387,15 +2387,17 @@ def post_lines(top, sw, tmp, counted=None):
     while a sitting runs from here. Then main's own code counts too, and the commit goes onto main alone: no ref and no file moves here, the
     next fast-forward brings it. A held or unfinished sitting never contributes. The addresses of new model files go in a push of their
     own: a file can stop being open at any time, and a refusal must not hold the other tables. `counted`: (commit, folder), the tables as
-    another computer counted them from main at that commit (scripts/send_tables.py). They go onto main, and only while it still has the
-    tables that they were counted from."""
+    another computer counted them from main at that commit (scripts/send_tables.py). They go onto main past this checkout, and only while
+    main still has the tables that they were counted from."""
     head, branch = rev(top, "HEAD"), branch_of(top)
     if not branch or not head or git_busy(top):
         raise RuntimeError("the checkout is busy or has no branch")
     start = head
-    if sw["push_bench"]:
-        fetch_main(top)         # one that fails: the push says so
+    if sw["push_bench"] or counted:
+        rc, out = fetch_main(top)         # one that fails: the push says so
         main = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
+        if counted and (rc or not main):
+            raise RuntimeError(f"main could not be read. {short(out, 160)}")
         if main and (counted or git(top, "merge-base", "--is-ancestor", main, head)[0] == 1):
             start = main
     index, tree, message = (os.path.join(tmp, name) for name in ("index", "tree", "message"))
@@ -2411,7 +2413,7 @@ def post_lines(top, sw, tmp, counted=None):
         commit, tree = counted
         if git(top, "merge-base", "--is-ancestor", commit, start)[0] or paths_of(top, commit, start, "--", *renew_lines.TABLES):
             raise RuntimeError("main got other tables since this count")
-        if missing := [f for f in renew_lines.TABLES if not os.path.isfile(os.path.join(tree, f))]:
+        if missing := [f for f in renew_lines.TABLES if os.path.islink(p := os.path.join(tree, f)) or not os.path.isfile(p)]:
             raise RuntimeError(f"no {', '.join(missing)} among the counted tables")
         said = ""
     else:
@@ -2427,7 +2429,7 @@ def post_lines(top, sw, tmp, counted=None):
         return ""
     if not paths <= set(renew_lines.TABLES):
         raise RuntimeError("the count changed other files")
-    if start == head and (git(top, "status", "--porcelain", "--", *paths) != (0, "") or branch_of(top) != branch):
+    if start == head and not counted and (git(top, "status", "--porcelain", "--", *paths) != (0, "") or branch_of(top) != branch):
         raise RuntimeError("the checkout or a comparison table changed locally")
     if not sw["push_bench"]:
         return "Comparison tables counted. Nothing sent (push_bench off)."
@@ -2471,21 +2473,27 @@ def post_lines(top, sw, tmp, counted=None):
             why = why or push(top, sha, {sha}, True, "bench", reads=ranks_runtimes)
             if why.startswith("pushed"):
                 return sha
+            if why.startswith("push failed:") and fetch_main(top)[0]:
+                break
             was, start = start, rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
             # what came onto main during the count stays under this commit, unless it wrote one of these tables
             if start == was or git(top, "merge-base", "--is-ancestor", was, start)[0] or paths_of(top, was, start, "--", *renew_lines.TABLES):
                 break
         raise RuntimeError(why)
 
-    sends = send if start == head else send_alone
+    sends = send if start == head and not counted else send_alone
     addresses = paths & {renew_lines.ADDRESSES}
     if paths - addresses:
         start = sends(paths - addresses, start, tmp)
+        said = f"On main: {start[:9]}." if counted else said
     if addresses:
         try:
-            sends(addresses, start, tempfile.mkdtemp(dir=tmp))
+            start = sends(addresses, start, tempfile.mkdtemp(dir=tmp))
+            said = f"On main: {start[:9]}." if counted else said
         except Exception as exc:    # the other tables are public by now
             said = (said.rstrip(".") + ". " if said else "") + f"The addresses of new model files were not sent. {short(str(exc), 160)}"
+            if counted:
+                raise RuntimeError(said) from exc
     return said
 
 
