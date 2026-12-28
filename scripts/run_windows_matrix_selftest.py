@@ -754,6 +754,32 @@ class AccountName(Case):
 
 
 class Records(Case):
+    def test_windows_native_prefill(self):
+        import session_check
+        self.records(SIX.strip().splitlines()[1], name="current")
+        items = session_check.measurement_rows(str(self.campaign), "results/raw/current", {})
+        path, _ = build_summary.build_device([str(self.campaign)], str(self.tmp / "summary"))
+        with open(path, newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        self.assertEqual((len(items), len(rows)), (3, 15))
+        when = session_check.parse_time(items[0][2]["timestamp"])
+        for factor, changes, drops in ((2, {}, [50]), (1, {}, []), (2, {"engine_version": "v0.20.0"}, []),
+                                       (2, {"counted_pass": "4"}, [])):
+            check = session_check.Check(str(self.campaign), {
+                "repos": {}, "prefill_seen": [], "hist_cache": {}, "history": None,
+                "sitting_of": lambda raw, name: name, "admission": lambda raw: {}})
+            check.repo._history = [dict(row, campaign="results/raw/last-dashboard-v1-pc-windows",
+                                        timestamp=(when - datetime.timedelta(hours=1)).isoformat(),
+                                        prefill_tps=str(float(row["prefill_tps"]) * factor), **changes) for row in rows]
+            check.check_cell_prefill("gpu", items, when)
+            self.assertEqual([f["drop"] for f in check.falls], drops)
+            self.assertEqual(check.ctx["prefill_seen"][0]["previous"] is None, bool(changes))
+            check.check_release_prefill()
+            self.assertEqual([f["rule"] for f in check.findings], ["prefill-drop"] * len(drops))
+        items[0][1]["conditions"]["launchPasses"][-1].pop("pass")
+        check.check_cell_prefill("gpu", items, when)
+        self.assertIsNone(check.ctx["prefill_seen"][-1]["previous"])
+
     def test_native_prompt_records(self):
         for text in (False, True):
             rows = SIX.replace("regime=warm", "regime=warm native-prompt=text") if text else SIX

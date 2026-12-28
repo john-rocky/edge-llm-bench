@@ -69,7 +69,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
 from build_summary import (REPLY_FELL, TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key_of, context_tokens_of,  # noqa: E402
-                           cpu_cap_drop_of, device_row, campaign_records, two_forms_of, mark_first_ever_launches, platform_of, prompt_version_of, record_arm)
+                           cpu_cap_drop_of, device_row, campaign_records, keyed_jsonl_text, two_forms_of, mark_first_ever_launches, platform_of, prompt_version_of, record_arm)
 from bench_common import prompt_of_record, text_prompt, logical_model, METAL_ARM, without_metal, plain_arm, release_of_stamp  # noqa: E402
 from version_pins import (RELEASE_TAG_RE, block_applies, llama_before, registry_files, registry_pin as pin_for_arm,  # noqa: E402
                           release_of)
@@ -367,28 +367,42 @@ class Repo:
                 self._history = other_repository.history(self.top, self._history)
         return self._history
 
-    def record_sha(self, source, raw):
-        """model.sha256 of the record a summary row names (its source, results/raw/...): the file in
-        the results/raw that holds the checked dirs (raw), in this tree, or as committed at HEAD;
-        None when none of them reads (a .jsonl source holds several records: no one sha)."""
+    def record_sha(self, source, raw, key=""):
+        """Read the model hash for a record. Older rows without a key need one hash common to the file."""
+        def hashes(text):
+            return {k: measured_files.model_sha256((r.get("model") or {}).get("sha256") or None)
+                    for k, r in keyed_jsonl_text(text).items()}
+
         if source not in self._shas:
-            rec = None
+            found = {}
             tail = source[len("results/raw/"):] if source.startswith("results/raw/") else None
-            for c in ([os.path.join(raw, tail)] if tail else []) + ([os.path.join(self.top, source)] if self.top else []):
+            for path in ([os.path.join(raw, tail)] if tail else []) + ([os.path.join(self.top, source)] if self.top else []):
                 try:
-                    with open(c) as fh:
-                        rec = json.load(fh)
-                    break
-                except (OSError, ValueError):
+                    with open(path, encoding="utf-8") as fh:
+                        found = hashes(fh.read())
+                    if found:
+                        break
+                except (OSError, ValueError, AttributeError, TypeError):
                     continue
-            if rec is None and self.top:
+            if not found and self.top:
                 rc, out = run(["git", "-C", self.top, "show", f"HEAD:{source}"])
-                try:
-                    rec = json.loads(out) if rc == 0 else None
-                except ValueError:
-                    rec = None
-            self._shas[source] = measured_files.model_sha256((rec.get("model") or {}).get("sha256") or None) if isinstance(rec, dict) else None
-        return self._shas[source]
+                if rc == 0:
+                    try:
+                        found = hashes(out)
+                    except (ValueError, AttributeError, TypeError):
+                        pass
+            self._shas[source] = found
+        found = self._shas[source]
+        if key:
+            return found.get(key)
+        return next(iter(found.values())) if len(set(found.values())) == 1 else None
+
+    def summary_sha(self, row, raw):
+        """Use the summary's model hash first. Older summaries need the record itself."""
+        sha = row.get("model_sha256")
+        if sha:
+            return measured_files.model_sha256(sha) if measured_files.is_sha256(sha) else None
+        return self.record_sha(row.get("source") or "", raw, row.get("source_record") or "")
 
     def taken(self, session, when):
         """The commit of the version pins a sitting began with, as its SESSION.json says ("pins": the pins of origin/main at its
@@ -2105,7 +2119,7 @@ class Check:
         for camp, t, hrows in self.prefill_index().get(k, []):
             if t is None or (when and t >= when) or self.ctx["sitting_of"](self.raw, camp) == sitting:
                 continue
-            same = lambda rows: [h for h in rows if self.repo.record_sha(h.get("source") or "", self.raw) == sha  # noqa: E731
+            same = lambda rows: [h for h in rows if self.repo.summary_sha(h, self.raw) == sha  # noqa: E731
                                  and (h.get("counted_pass") or "") == counted]
             own = same(h for h in hrows if (h.get("engine_version") or "") == release)
             value = arm_row(own)["prefill"] if alike(own) else None
@@ -2124,7 +2138,7 @@ class Check:
         """prefill-drop: a cell whose prefill (render_leaderboard.arm_row of this sitting's runs, read as
         the summary reads them: build_summary.device_row, as_csv_row) is more than PREFILL_DROP_PCT below the same
         cell's in an earlier admitted sitting of the committed summary (earlier_prefill): same device, arm, model
-        id, model sha256 (read from that set of runs' records), task, context, prompt version and counted pass,
+        id, model sha256, task, context, prompt version and counted pass,
         another set of runs. LiteRT-LM arms only (PREFILL_DROP_ARM_PREFIX), excluding the Mac and iPhone app runners.
         A record without model.sha256 and a cell without such a sitting (a new file, a first sitting, a new
         prompt version) are not compared. One fall per cell; check_release_prefill says which are findings."""
@@ -2144,6 +2158,12 @@ class Check:
                 continue
             release = runs[0][2]["engine_version"]
             prev = self.earlier_prefill(k, sha, release, when, counted=runs[0][2]["counted_pass"], mine=[row for _, _, row in runs])
+            passes = (runs[0][1].get("conditions") or {}).get("launchPasses")
+            last = passes[-1] if isinstance(passes, list) and passes else None
+            if prev is None and k[0] == "windows" and isinstance(last, dict) and last.get("pass"):
+                # The summary expands native launches. Match that pass on this release only.
+                prev = self.earlier_prefill(k, sha, release, when, only=True, counted=str(last["pass"]),
+                                            mine=[row for _, _, row in runs])
             self.ctx["prefill_seen"].append({"dir": self.name, "cell": cell, "device": k[1], "context": k[5],
                                              "sha": sha, "prefill": mine, "previous": prev})
             if prev is None:
@@ -2451,7 +2471,7 @@ class Check:
 
         def content_of(row):
             """The sha256 of the row's model file; from its record where the summary is older than the column."""
-            return row.get("model_sha256") or self.repo.record_sha(row.get("source") or "", self.raw) or ""
+            return self.repo.summary_sha(row, self.raw) or ""
 
         def task_of(row):
             return row.get("task"), str(row.get("context_tokens") or ""), str(row.get("cold_run")).lower()

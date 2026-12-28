@@ -589,6 +589,35 @@ def check_mac_prefill(tmp):
         ok(len(check.falls) == expected, f"{arm} on {rec['device']['systemName']}: only the separate Mac NPU runner records the fall")
 
 
+def check_windows_prefill(tmp):
+    import session_check
+    sha = "a" * 64
+    rec = mac_record("litert-lm-cpu", "fake/model", "v1", cold=True, device={"systemName": "Windows", "modelIdentifier": "PC"})
+    rec["model"].update(sha256=sha, file="model.litertlm")
+    rec["metrics"]["promptTokensPerSecond"] = 500
+    path = os.path.join(tmp, "old.jsonl")
+    with open(path, "w") as fh:
+        for key in ("one", "two"):
+            fh.write(json.dumps(dict(rec, id=key)) + "\n")
+    row = session_check.as_csv_row(session_check.device_row(path, rec, {}, campaign="results/raw/current"))
+    for source, column, expected in (("missing.jsonl", sha, 1), ("old.jsonl", "", 1), ("old.jsonl", "b" * 64, 0)):
+        check = session_check.Check(os.path.join(tmp, "current"), {
+            "repos": {}, "prefill_seen": [], "hist_cache": {}, "history": None,
+            "sitting_of": lambda raw, name: name, "admission": lambda raw: {}})
+        check.repo._history = [dict(row, campaign="results/raw/last-dashboard-v1-pc-windows", timestamp=now(-60),
+                                    source=f"results/raw/{source}", model_sha256=column, prefill_tps="1000")]
+        check.check_cell_prefill("chat", [(path, rec, row)], session_check.parse_time(now()))
+        ok([fall["drop"] for fall in check.falls] == [50] * expected,
+           f"Windows prefill with {source} and hash {column[:4] or 'from records'} gives {expected} fall(s)")
+    text = '\n'.join(json.dumps({"id": key, "model": {"sha256": key * 64}}) for key in ("a", "b"))
+    repo = session_check.Repo(tmp)
+    with patch.object(session_check, "run", return_value=(0, text)):
+        source = "old-from-git.jsonl"
+        ok(repo.record_sha(source, tmp) is None, "different files in one log need a record key")
+        ok(repo.summary_sha(dict(source=source, source_record="b"), tmp) == "b" * 64,
+           "a record key selects the second hash from git")
+
+
 def check_gpu_kernels(tmp):
     """gpu-kernels-builtin: llama.cpp's GPU cells, by the record's gpuKernelLibrary and the build's registry entry."""
     print("--- the kernels of llama.cpp's GPU rows")
@@ -2002,6 +2031,7 @@ def pair_cases(tmp, raw, hist):
 def main():
     tmp = tempfile.mkdtemp(prefix="session-check-selftest-")
     check_mac_prefill(tmp)
+    check_windows_prefill(tmp)
     raw = os.path.join(tmp, "results", "raw")
     os.makedirs(raw)
     from session_check import Check, load_records
