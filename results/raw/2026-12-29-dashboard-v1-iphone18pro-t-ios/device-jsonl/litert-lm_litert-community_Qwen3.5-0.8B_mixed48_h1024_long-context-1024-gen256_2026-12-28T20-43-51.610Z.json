@@ -1,0 +1,88 @@
+{
+  "conditions": {
+    "passState": "after a full pass",
+    "promptVersion": "noref-2026-10-19",
+    "run": 3,
+    "sampler": "model file: top-k 20, top-p 0.95, temperature 0.6",
+    "thinking": false
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "F4E306D9-4627-4E4E-86BE-729F9FD6A844",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 165.20561605521095,
+    "decodeTokensPerSecondWallClock": 165.91591872730538,
+    "finalThermalState": "nominal",
+    "firstTokenDecodedMS": 281.62029199302197,
+    "firstTokenDecodedSlackMS": 2.152000002567267,
+    "firstTokenLatencyMS": 288,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 6.029009819030762,
+    "interTokenLatencyP95MS": 6.2340497970581055,
+    "interTokenLatencyP99MS": 6.464958190917969,
+    "memoryAfterGenerationMB": 397.6586227416992,
+    "memoryAfterLoadMB": 397.6742477416992,
+    "memoryBaselineMB": 397.6742477416992,
+    "memoryFinalResidentMB": 536.09375,
+    "memoryMedianMB": 397.7367477416992,
+    "memoryMedianResidentMB": 536.078125,
+    "memoryPeakDuringDecodeMB": 397.7679977416992,
+    "memoryPeakResidentMB": 536.140625,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1359,
+    "promptTokensPerSecond": 5346.461041906132,
+    "promptTokensPerSecondWallClock": 4720.700292887428,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 1.8250800371170044
+  },
+  "model": {
+    "chatTemplateThinking": false,
+    "displayName": "Qwen3.5 0.8B (.litertlm, mixed int4 / int8, Hadamard 1024; asks for LiteRT-LM 0.20)",
+    "hfFilePatterns": [
+      "Qwen3.5-0.8B_mixed48_h1024.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3.5-0.8B",
+    "id": "litert-community/Qwen3.5-0.8B/mixed48_h1024",
+    "onDiskSizeMB": 487,
+    "parameterCountB": 0.8,
+    "primaryFile": "Qwen3.5-0.8B_mixed48_h1024.litertlm",
+    "quantization": "mixed int4 / int8, Hadamard 1024 (qwen3_5_mixed48_h1024 + dynamic_wi8_afp32): int4 channelwise on the embedding / lm_head, in_proj, gate_up and qkv weights; int8 channelwise on down_proj, out_proj, o_proj and the 1024 x 1024 Hadamard matrices",
+    "sha256": "61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35"
+  },
+  "modelRevision": "3c9bcc8abb15bb26e89ed2b046b9cc800a606760",
+  "outputSample": "1. **Automatic Transcription and Synthesis**: A cloud model often struggles to convert audio directly into text, requiring the user to manually transcribe and then synthesize the audio back into text, which is not always possible without additional processing.\n2. **Real-time Translation**: While a cloud model can translate text, it may fail to recognize and translate speech sounds in real-time during video calls, requiring a second step to convert audio to text before it can translate.\n3. **Image-to-Text and Text-to-Image**: A cloud model can generate images from text, but it cannot reverse this process; it cannot take a generated image and turn it back into text, which is a fundamental capability difference.\n4. **Deep Learning for Video**: Cloud models use deep learning algorithms to analyze video frames, but they cannot understand the semantic meaning or context of the video, meaning they cannot generate new videos from scratch without external input.\n5. **Image Inference**: A cloud model can use image data to generate text, but it cannot use text data to generate images, which is the opposite of the capability.\n6. **Computer Vision**: A cloud model can recognize patterns and objects in images, but it cannot determine the context or meaning of the objects in",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-28T20:43:51Z"
+}
