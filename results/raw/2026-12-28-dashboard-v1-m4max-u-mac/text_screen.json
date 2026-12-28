@@ -1,0 +1,284 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-28T19:07:05+09:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3.8-27B/wi4b32_32k long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "The user wants me to list 25 distinct things that on-device AI (running locally on a phone) can do that a cloud model cannot, with two full sentences of explan…",
+   "run_rules": {
+    "87FE63B7-AF84-4434-96A6-FE2D9CF2C8B6": [],
+    "C2A57272-AA1C-4106-AF93-4F04159008F2": [],
+    "C73A549D-C66D-4788-BB96-7F492D876DEC": [],
+    "DBFCD625-DED9-4A09-8DB4-43E875D03FAF": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.8-27B/wi4b32_32k short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "The user wants a simple explanation of \"on-device AI.\" Let me think about how to explain this clearly without jargon. On-device AI means AI that runs directly …",
+   "run_rules": {
+    "201A0E68-48C7-45AE-AC69-14773F260E42": [],
+    "468120C2-09E8-4856-BB3E-4AF5CA65F1D0": [],
+    "C0FF88E0-3FC6-4463-9637-691AC9BFEC68": [],
+    "C81B73EE-071E-49E0-A420-75F1D621F877": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time transcription of private phone calls. The data never leaves the device, ensuring that sensitive conversations remain completely confidential. A cl…",
+   "run_rules": {
+    "45709743-3C05-419C-9E37-5FFC42CA40F4": [],
+    "6AEFD513-6916-41BD-824C-36F1872003FF": [],
+    "96F2D8BD-947A-452E-A19D-030AA37F6257": [],
+    "A31448AD-6B21-4403-AD49-85F80A22AFD3": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "To understand **on-device AI**, it helps to first look at how most AI (like ChatGPT) works today. ### The Old Way: \"The Cloud\" When you ask a standard AI a que…",
+   "run_rules": {
+    "1B896D47-0F4A-4C73-BDF5-4ACD0826B82B": [],
+    "52146972-A456-441D-8C36-4DEBD8DAF27F": [],
+    "98F849C3-DFCC-49CC-80A1-0780DF02A795": [],
+    "CAEC42FC-12D9-4A41-8A41-EE693577E91F": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need answer user's request. Need produce final: list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give e…",
+   "run_rules": {
+    "4DFD00D8-DCA5-484C-9288-114ED3322CC3": [],
+    "8778F79B-9B3F-40FB-A5BC-9111EDBD4308": [],
+    "8D391E73-5D86-4C39-A3EC-7FAA598C463D": [],
+    "F94F959E-5BC4-419E-A07C-850A9A2C25FC": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M long-context-1024-gen256 (b13683)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "We need answer user's request. Need produce final: list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give e…",
+   "run_rules": {
+    "3DCE1955-FF93-414B-8F42-8AA9F04F67B0": [],
+    "63CD429A-5F68-4CFE-947F-BC14E74E1150": [],
+    "7ED52CE4-D81C-43F0-824E-3D32CDBC7552": [],
+    "84426E4F-F3A1-4A02-BBEC-772350A74169": [],
+    "8DA20C85-8962-48D3-80ED-9411CFC676E3": [],
+    "9D530BFB-25F9-4B2A-BCC4-BD7696E0FCF1": [],
+    "C85D3D6C-437D-485D-954A-A1ED67918821": [],
+    "CE97EB23-38B2-40BC-B50C-946E726F0C82": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to answer user: \"Explain what on-device AI means in simple terms.\" Need produce final simple explanation. Keep concise but helpful. </think> On-device …",
+   "run_rules": {
+    "034CAEAC-ABAF-42AD-A57E-389A919BC4E8": [],
+    "0AEE13CC-2B1C-490F-8AF9-B58A422481E3": [],
+    "1DDCCE1E-D850-401A-85BC-9602F54D368F": [],
+    "C6D71386-7089-47D9-9184-EF6357E39E1A": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M short-chat (b13683)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "We need to answer user: \"Explain what on-device AI means in simple terms.\" Need produce final simple explanation. Keep concise but helpful. </think> On-device …",
+   "run_rules": {
+    "0C86B411-D27E-44AF-A588-9C1DE225EA5F": [],
+    "2C457640-90EF-4298-91A0-796D2BE485F6": [],
+    "2FCBB5F2-0584-456A-857C-A1FC41C985D0": [],
+    "36DF88AB-0FC6-4C45-84B5-7A680F097EA6": [],
+    "55254D70-D27E-4A7B-A281-FD87C2E68DD0": [],
+    "978ACB4A-3F71-47D9-9A97-A5CE662E3176": [],
+    "C123B7B0-C144-4DF4-8713-E9DD3B2411BD": [],
+    "D84A448F-3A4A-4EEA-9B98-B02909E25F2B": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time transcription of live conversations can occur without an internet connection. This ensures that sensitive meetings or private discussions are proc…",
+   "run_rules": {
+    "056D1B0F-2C74-4F88-9D57-B7AD5BF7C843": [],
+    "36729775-E6E5-4920-905C-7F069A4000D4": [],
+    "4CC0AE05-875D-4089-B439-C773F6A41F4B": [],
+    "6228B9AA-AD20-4E48-A8DB-D27EDDF42BD3": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M long-context-1024-gen256 (b13683)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. Real-time transcription of live conversations can occur without an internet connection. This ensures that sensitive meetings or private discussions are proc…",
+   "run_rules": {
+    "393D465C-3A2D-4D0A-BD5D-435A5DCF7FCE": [],
+    "47FFE72A-DB40-412F-9E9C-F5E9EC4268D2": [],
+    "5AA149C7-C445-48EF-A988-E3EA34DBC2FD": [],
+    "5D2BC6AA-E36D-40D9-B516-423FD46FB5D6": [],
+    "5F1C8336-7C38-4C15-912F-15836390E984": [],
+    "9164777A-493D-4A81-AE68-71534E6C765B": [],
+    "C90C041E-9B06-4E38-B6A3-7F11FC00A17D": [],
+    "E74AD1D4-AAEC-4218-81F1-A16CDCFA59E6": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "To understand **on-device AI**, it helps to first understand how most AI (like ChatGPT) currently works. ### The Old Way: \"The Cloud\" Imagine you ask a smart a…",
+   "run_rules": {
+    "2AA8A35F-9197-4DD6-8B51-B03047CB5B89": [],
+    "62F66D67-7DC8-4E26-9081-947ADBA45948": [],
+    "DC279CF3-BC47-4838-8C55-7B10131B9241": [],
+    "F99FAFA7-89E9-4694-984D-5D185FBE582D": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "40B0C2E3-792C-4DB1-B135-53C617B270F9": [],
+    "68FCC0A6-2BCA-4462-93B1-B36896E6C04F": [],
+    "91D9EF9A-F1A7-46B0-AA98-CACB3B86BFF5": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.8-27B-4bit long-context-1024-gen256 (0.33.1)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "We need answer user's request. Need produce final: 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and each two fu…",
+   "run_rules": {
+    "0471BD1F-0BCF-4472-A49A-FDDD25C58798": [],
+    "47FB496E-D4A1-4A8F-827A-3AD076363C59": [],
+    "89F911FD-C24F-49C5-8AB9-60F357B469D6": [],
+    "944DD55D-19A5-481D-8A4F-6BE5FF5E14D5": [],
+    "9781C387-996F-49B8-AD0C-2F3416556373": [],
+    "B41186E3-27D6-40DC-BE01-B80E8FAF130E": [],
+    "E2C52355-AF57-46FF-9011-240AB39BAD65": [],
+    "F383508E-6ADC-45DF-9B28-228916FC77BA": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.8-27B-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need answer user's request. Need produce final: 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and each two fu…",
+   "run_rules": {
+    "95BF0DB6-5049-490F-8573-B577C8DFF614": [],
+    "A6845584-EA1A-406D-939A-91E96C6AB48E": [],
+    "B54EA41D-6FAC-4362-8BE7-F841F1F35E64": [],
+    "C41D1281-37C6-45B7-96D0-C9966C99AE3C": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.8-27B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to answer user: \"Explain what on-device AI means in simple terms.\" Need produce final simple explanation. Need likely mention AI running on your device…",
+   "run_rules": {
+    "5A326DB1-DE15-4BF1-8993-7E08542E2885": [],
+    "7083505E-31C0-4588-ABB5-311CBBE23D78": [],
+    "D5B69EC4-E70E-446B-A657-03F7A05F9B25": [],
+    "E0CA9E60-93CF-4D14-AB2A-D0E7B4862B03": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 (0.33.1)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. Real-time transcription can occur without an internet connection to ensure privacy during sensitive meetings. This allows users to capture text locally with…",
+   "run_rules": {
+    "1534D583-45C0-43B5-911C-6925F628839D": [],
+    "341B4130-3E08-45CA-AFF1-E634E12A8506": [],
+    "3EC9195E-4668-4F4F-960A-B7EDACA4895E": [],
+    "5109782F-0AB2-472B-A1B1-52372A65CB97": [],
+    "5515802D-295E-4F5F-8B73-1FCA42921A2C": [],
+    "72CE61C3-194E-4911-B52B-72EA1F69F25A": [],
+    "A38F55DF-63CF-47D6-A1A9-5871640B8DB1": [],
+    "CE09DA84-139F-4B3B-B70E-86376D5BF1A7": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time transcription can occur without an internet connection to ensure privacy during sensitive meetings. This allows users to capture text locally with…",
+   "run_rules": {
+    "A5FBE7CB-86F8-4765-BED6-5A0BEEFFEF1E": [],
+    "B307EF8A-A68F-43D5-89F5-4AA6B2EDE440": [],
+    "DDCFEC53-C33C-43EA-9B6A-277DB217D7D8": [],
+    "EDFE0865-402D-4EF2-8166-B6BA6F458C23": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "To understand **on-device AI**, it helps to first understand how AI usually works. ### The Old Way: The \"Cloud\" Method Normally, when you ask an AI a question …",
+   "run_rules": {
+    "197BDA94-7242-42B0-AB86-7F25BB5C212F": [],
+    "1AFF6726-9AD7-4B1F-8F4B-79EACA88A3A1": [],
+    "29E791DB-0078-4481-B251-69C84E6DE4B2": [],
+    "C525723B-BC49-43C0-9755-6A55CD1680F0": []
+   }
+  }
+ }
+}
