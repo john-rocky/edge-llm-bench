@@ -60,6 +60,26 @@
     "where": "beside"
    }
   },
+  "bartowski/K2-Horizon-7B-GGUF": {
+   "rolandwhere/K2-Horizon-7B-DSpark-GGUF/K2-Horizon-7B-DSpark-Q8_0.gguf": {
+    "bytes": 923224736,
+    "draftMax": 8,
+    "revision": "ae000bb1e82da3ceebb89ca5560bacc08f8477bc",
+    "sha256": "df4658778eab90a2a5e91274bc04927da88d24f1837d2d57a424ca92946ca2b7",
+    "specType": "draft-dspark",
+    "where": "beside"
+   }
+  },
+  "bartowski/MiniCPM5-2B-GGUF": {
+   "openbmb/MiniCPM5-2B-DSpark-GGUF/MiniCPM5-2.6B-DSpark.gguf": {
+    "bytes": 652730240,
+    "draftMax": 7,
+    "revision": "df2740df74af9b3fea2022f8908b6d73e6f0989b",
+    "sha256": "57df08640f0534a1aac075d1c8bdacdb2b7e5815da6f4e5cfd39ecac3a3f0c26",
+    "specType": "draft-dspark",
+    "where": "beside"
+   }
+  },
   "ggml-org/Qwen3.5-4B-GGUF": {
    "mtp-Qwen3.5-4B-Q4_0.gguf": {
     "bytes": 436417984,
@@ -121,6 +141,7 @@
   "ornith-ai/Ornith-1.5-9B-GGUF": {
    "Ornith-1.5-9B-Q4_K_M.gguf": {
     "bytes": 5780090816,
+    "model": "ornith-1.5-9b",
     "revision": "abdd624b12ebf020b767fff532ff44fe552b28c3",
     "sha256": "70c112196e0b7023803c9762752e46d29e612a92c83f995bc3ba1ceb07e8fab6",
     "where": "inside"
@@ -314,6 +335,42 @@
   }
  },
  "mlx-vlm": {
+  "LiquidAI/LFM2.5-2.6B-MLX-4bit": {
+   "LiquidAI/LFM2.5-2.6B-DSpark": {
+    "bytes": 655421522,
+    "revision": "458cedab07d0f7b2b05700c77e1aa463d43d6f04",
+    "sha256": "38560bfe901aea5a5d92cebb152eaf2a9535724d356165434ff3c793336972d6",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "LiquidAI/LFM2.5-2.6B-MLX-8bit": {
+   "LiquidAI/LFM2.5-2.6B-DSpark": {
+    "bytes": 655421522,
+    "revision": "458cedab07d0f7b2b05700c77e1aa463d43d6f04",
+    "sha256": "38560bfe901aea5a5d92cebb152eaf2a9535724d356165434ff3c793336972d6",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "mlboydaisuke/LFM2.5-2.6B-MLX-w4h8": {
+   "LiquidAI/LFM2.5-2.6B-DSpark": {
+    "bytes": 655421522,
+    "revision": "458cedab07d0f7b2b05700c77e1aa463d43d6f04",
+    "sha256": "38560bfe901aea5a5d92cebb152eaf2a9535724d356165434ff3c793336972d6",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "mlboydaisuke/MiniCPM5-2B-MLX-w4e8": {
+   "openbmb/MiniCPM5-2B-DSpark": {
+    "bytes": 647558522,
+    "revision": "a63eb96b9bba7e999639d3fe3b6d70a0ea38eabd",
+    "sha256": "f9448be1cb9d85ed7b945499a7a6c96cb1d87a8783c34b4cb6eca88a92d8ce2b",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
   "mlboydaisuke/Qwen3.5-4B-MLX-w4h8": {
    "mlx-community/Qwen3.5-4B-MTP-4bit": {
     "bytes": 67859512,
@@ -337,6 +394,24 @@
     "bytes": 238934137,
     "revision": "745ac04da2f19acd24e1f23b88385e3aade93129",
     "sha256": "c7bd808a5a24fae2a888365dba12f70fa30263f727f319cc37528b7f078ff7a6",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "mlx-community/MiniCPM5-2B-8bit": {
+   "openbmb/MiniCPM5-2B-DSpark": {
+    "bytes": 647558522,
+    "revision": "a63eb96b9bba7e999639d3fe3b6d70a0ea38eabd",
+    "sha256": "f9448be1cb9d85ed7b945499a7a6c96cb1d87a8783c34b4cb6eca88a92d8ce2b",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "mlx-community/MiniCPM5-2B-mlx-4Bit": {
+   "openbmb/MiniCPM5-2B-DSpark": {
+    "bytes": 647558522,
+    "revision": "a63eb96b9bba7e999639d3fe3b6d70a0ea38eabd",
+    "sha256": "f9448be1cb9d85ed7b945499a7a6c96cb1d87a8783c34b4cb6eca88a92d8ce2b",
     "shards": 1,
     "where": "beside"
    }
@@ -449,6 +524,15 @@
     "bytes": 159138208,
     "revision": "844e008e06ef5562bdb89428d851d0634d119dcd",
     "sha256": "4d76afce527058249031a03fb1f1122aa54b06b0c61cfd46f576e61edebfca1a",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "openbmb/MiniCPM5-2B-MLX": {
+   "openbmb/MiniCPM5-2B-DSpark": {
+    "bytes": 647558522,
+    "revision": "a63eb96b9bba7e999639d3fe3b6d70a0ea38eabd",
+    "sha256": "f9448be1cb9d85ed7b945499a7a6c96cb1d87a8783c34b4cb6eca88a92d8ce2b",
     "shards": 1,
     "where": "beside"
    }
