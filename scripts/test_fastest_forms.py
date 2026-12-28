@@ -413,6 +413,30 @@ class TheTrialFolders(unittest.TestCase):
 
 
 class TheTableOfThisRepository(unittest.TestCase):
+    def test_swift_release_trial_files(self):
+        line = next(x for x in fastest_forms.table() if x["id"] == "ios-gpu-mlx-3.31")
+        self.assertEqual(line["source"].split("; ")[0], "results/trials/2026-12-28-mlx-swift-lm-3.31.4-iphone18pro-gpu")
+        with open(os.path.join(forms.ROOT, line["source"], "launches.tsv"), encoding="utf-8") as fh:
+            launches = list(csv.DictReader(fh, delimiter="\t"))
+        for model in {r["model"] for r in launches}:
+            rows = [r for r in launches if r["model"] == model]
+            self.assertEqual([r["release"] for r in rows], ["3.33.0", "3.31.4"] * 3)
+            self.assertFalse(board._in_turns(*[dict(launches=[r["started_jst"] for r in rows if r["release"] == release])
+                                               for release in ("3.33.0", "3.31.4")]))
+        self.assertEqual(line["proof"], "measured, not in turns")
+        self.assertIn("3.33.0 ran first each time", line["found"])
+        self.assertTrue(line["trial"].startswith("by hand: "))
+        with self.subTest("trial alone"):
+            self.assertNotIn("results/summary", line["source"])
+            self.assertNotIn("60bd0d78", str(line["shows"]))
+        for model, task, file, other, gain in (
+                ("Qwen3 1.7B", "long-context-1024-gen256", "Qwen/Qwen3-1.7B-MLX-4bit", "mlx-community/Qwen3-1.7B-8bit", 1.089),
+                ("Gemma 4 E2B", "native-benchmark-1024x256", "mlx-community/gemma-4-e2b-it-4bit", "mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit", 1.033)):
+            row = dict(record(), model=model, model_id=file, task=task, place=forms.place_of(line), shown="iPhone 18 Pro", engine_version="ca661dc6885f")
+            self.assertEqual(fastest_forms.known(row, [line]).gains["decode_tps"], gain)
+            with self.subTest(file=other):
+                self.assertIsNone(fastest_forms.known(dict(row, model_id=other), [line]))
+
     def test_mac_file_bound(self):
         lines = forms.load(os.path.join(forms.ROOT, forms.TABLE))
         change = dict(next(x for x in lines if x["id"] == "mac-gpu-llama.cpp-q4_0"), most="Qwen3 4B: decode_tps 1.101",

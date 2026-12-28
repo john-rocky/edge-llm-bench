@@ -1,0 +1,5 @@
+model	task	release	reply_sha256	passes
+Qwen/Qwen3-1.7B-MLX-4bit	long-context-1024-gen256	3.31.4	712f77ba1889677ecabb83db2acb2adcceb07e57a8b33a4bae85683ea2e72429	12
+Qwen/Qwen3-1.7B-MLX-4bit	long-context-1024-gen256	3.33.0	ee9760a885fc12a4f33d8f8dac45b6cb31b75792537208c716fed3de3246853e	12
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	3.31.4	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	12
+mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	3.33.0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	12

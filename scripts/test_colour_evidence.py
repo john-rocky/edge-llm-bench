@@ -134,6 +134,14 @@ class ColourEvidence(unittest.TestCase):
         self.assertEqual((rate.low, rate.high), (0, 100))
         self.assertEqual(keep((100, 80), {"A": [rate]}, "prefill_tps"), {})
 
+    def test_swift_release_trial_has_no_summary_witness(self):
+        board = row_colours.board
+        candidate = next(x for x in board.fastest_forms.table() if x["id"] == "ios-gpu-mlx-3.31")
+        shown = dict(place=("ios", "GPU", "mlx-swift"), task="long-context-1024-gen256", runtime="mlx-swift")
+        point = dict(device="iPhone19,2", engine="ca661dc6885f8603e911746838b60d312439a368",
+                     model_id="mlx-community/Qwen3-1.7B-4bit", model_file="", warm_state=board.FULL_PASS)
+        self.assertIsNone(evidence._form_gain(board, candidate, shown, point, SPEED, 1.089, False))
+
     def test_form_trial_requires_content_machine_and_baseline_release(self):
         candidate = {"id": "android-gpu-llama.cpp-on-chip"}
         point = dict(evidence._GMEM_FILES[0], device="SM-S942Q")
