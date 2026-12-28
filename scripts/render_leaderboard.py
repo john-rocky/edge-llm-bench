@@ -5888,6 +5888,15 @@ HELPER_OFF = ("Speculative decoding, where a small helper model guesses the next
               "That holds also for a model file that brings such a helper, as some Gemma 4 files for LiteRT-LM do (MTP).")
 
 
+def drafter_reports(a):
+    return [d for c in _record_conditions(a) if isinstance(d := c.get("drafter"), dict)
+            and d.get("guessedTokens") and not d.get("passthroughReason")]
+
+
+def drafter_names(reports):
+    return ", ".join(sorted({d["repo"] for d in reports if d.get("repo")}))
+
+
 def drafter_lines(device_rows):
     """The rows with drafter= in their list, on every text task: each model with its helper model beside the same row without it, in no
     other table. A ratio stands there only for two halves of one campaign."""
@@ -5910,10 +5919,10 @@ def drafter_lines(device_rows):
         details.extend(a for k, a in read.items() if value[k])
         both = len(read) == 2 and all(value.values())
         times = (f"{value['on'] / value['off']:.2f}" if read["on"]["campaign"] == read["off"]["campaign"] else "not one session") if both else "—"
-        did = [d["conditions"]["drafter"] for source, key in (read["on"]["records"] if "on" in read else []) if source
-               and (d := (_raw_file(source) or {}).get(key)) and (d.get("conditions") or {}).get("drafter", {}).get("guessedTokens")]
+        did = drafter_reports(read["on"]) if "on" in read else []
         guessed = sum(d["guessedTokens"] for d in did)
-        out.append(f"| {device_name(device)} | {model} | {task} | {arm} | `{mid}` | "
+        helper = f" + `{names}`" if (names := drafter_names(did)) else ""
+        out.append(f"| {device_name(device)} | {model} | {task} | {arm} | `{mid}`{helper} | "
                    + " | ".join(marked_value(read.get(half), value.get(half), fmt(value.get(half))) + (left_out_note(read[half]) if half in read else "") for half in ("off", "on"))
                    + f" | {times} | " + (f"{100 * sum(d['acceptedTokens'] for d in did) / guessed:.0f} % | "
                                          f"{statistics.median(d['tokensPerRound'] for d in did):.1f}" if did else "— | —")

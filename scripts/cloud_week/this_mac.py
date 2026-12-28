@@ -57,6 +57,7 @@ from session import NO_PYTHON_MLX, bench_commit, less_of  # noqa: E402
 from store import Folder, aside, local_doc, sync  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
+DRAFTERS = ROOT / "models/drafters.json"
 WORK = Path.home() / ".cache/edge-llm-bench/week"
 DEVICE = "this-mac"
 SCHEMA = "cloud-week-session.v1"  # scripts/cloud_week/week.py: one form for every device
@@ -184,6 +185,7 @@ def read_list(path, newest=False):
             if file["runtime"] in model_files.RUNTIMES:
                 tracked.setdefault((file["runtime"], model_list.catalog_id(file, compiled)), (model, file))
     anchor, anchor_file, items, catalog, seen = "", None, {}, {}, {}
+    helpers = None
     for row in run_mac_matrix.mac_rows(path):
         _, runtime, mid, task, *_ = row.split()
         if "beside" in options(row):  # this week chooses its own release after the files have been fitted
@@ -245,6 +247,13 @@ def read_list(path, newest=False):
             item.files.append(selected)
             if held := mac_list.HELD.get(model_list.ref_of(file)):
                 item.needs[runtime] = held
+        if runtime == "mlx-swift" and "exclude" not in options(row) and (helper := options(row).get("drafter-file")):
+            if helpers is None:
+                helpers = json.loads(DRAFTERS.read_text()).get("mlx-swift", {})
+            if not (entry := helpers.get(mid, {}).get(helper)):
+                raise ValueError(f"{helper} is not a helper for {mid} in models/drafters.json")
+            if all(f["ref"] != helper for f in item.files):
+                item.files.append({**entry, "runtime": runtime, "repo": helper, "file": "", "model_id": helper, "ref": helper})
     if not items:
         raise ValueError(f"{path.name} has no mac rows")
     for item in items.values():

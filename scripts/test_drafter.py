@@ -8,6 +8,7 @@ show what its row asks for counts nowhere, and no table, order or rank takes one
 """
 import contextlib
 import difflib
+import hashlib
 import io
 import json
 import os
@@ -18,6 +19,7 @@ import sys
 import tempfile
 import unittest
 import unittest.mock
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, *p) for p in (("scripts",), ("android", "bench"), ("android", "ddp"), ("scripts", "history_page"))]
@@ -28,6 +30,7 @@ import longctx_ab_report  # noqa: E402
 import news  # noqa: E402
 import page  # noqa: E402
 import parsers  # noqa: E402
+import prefetch_models  # noqa: E402
 import records  # noqa: E402
 import render_dashboard  # noqa: E402
 import render_leaderboard as judge  # noqa: E402
@@ -46,6 +49,8 @@ HELPER = "mtp-gemma-4-E2B-it.gguf"
 LLAMA_ROW = (f"android llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256 file=gemma-4-E2B-it-Q4_K_M.gguf runs=1 "
              f"context-tokens=2048 drafter-file={HELPER} drafter=")
 MAC_ROW = f"mac {LITERT} short-chat runs=2 drafter="
+MLX_TARGET, MLX_HELPER = "mlx-community/Qwen3.5-4B-4bit", "mlx-community/Qwen3.5-4B-MTP-4bit"
+MLX_ROW = f"mac mlx-swift {MLX_TARGET} short-chat runs=2 drafter-file={MLX_HELPER} drafter="
 
 # LiteRT-LM v0.21.0 runtime/engine/io_types.cc, PrintSummaryLine and the numbers of its own test (io_types_test.cc)
 BLOCK = """\
@@ -132,6 +137,22 @@ class Commands(Fixture):
         self.assertEqual(names, [dashboard_job.mac_capture_name(c) for c in cells])
         self.assertEqual(len(set(names)), 2)
 
+    def test_the_files_of_an_mlx_pair_are_fetched_ahead(self):
+        path = write(self.dir, MLX_ROW + "off", MLX_ROW + "on")
+        rows = prefetch_models.resolve_rows(Path(path), "mac", {("mlx-swift", MLX_TARGET): {"hfRepoId": MLX_TARGET}})
+        self.assertEqual({row.target.repo for row in rows}, {MLX_TARGET, MLX_HELPER})
+        self.assertEqual(dashboard_job.cells_repos([path]), {MLX_TARGET, MLX_HELPER})
+
+    def test_an_old_mac_program_refuses_mlx_pairs(self):
+        path = write(self.dir, MLX_ROW + "off", MLX_ROW + "on")
+        program = write(self.dir, "#!/bin/sh", "exit 0", name="yardstick")
+        os.chmod(program, 0o755)
+        done = subprocess.run(["bash", os.path.join(ROOT, "scripts/bench_matrix_mac.sh"), "run", path, "--dry-run"],
+                              env={**os.environ, "YS_BIN": program, "CAMPAIGN": "test-mlx-drafter"},
+                              capture_output=True, text=True, check=True)
+        self.assertEqual(done.stderr.count("update yardstick to a build supporting --mlx-drafter"), 2)
+        self.assertNotIn("--model-id", done.stdout)
+
     def test_a_row_without_the_word_is_as_before(self):
         plain = run_cell.engine_command("litert-lm", "gpu", "/m", "short-chat", "/p", 128, None, None)
         self.assertNotIn("--sampler_top_k", plain[0])
@@ -159,7 +180,7 @@ class ListCheck(Fixture):
         return validate_cells.validate_file(write(self.dir, *rows))[0]
 
     def test_a_pair_passes(self):
-        for row in (LITERT_ROW, LLAMA_ROW, MAC_ROW):
+        for row in (LITERT_ROW, LLAMA_ROW, MAC_ROW, MLX_ROW):
             self.assertEqual(self.errors(row + "off", row + "on"), [])
 
     def test_what_cannot_run_is_refused_with_the_reason(self):
@@ -174,24 +195,54 @@ class ListCheck(Fixture):
                 (LITERT_ROW + "yes", "want on|off"),
                 (f"mac {LITERT.replace('gemma-4-E2B-it-litert-lm', 'Qwen3-0.6B')} short-chat runs=1 drafter=on", "holds no helper model"),
                 ("mac llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat runs=1 drafter=on", "command line tools only"),
-                ("mac mlx-swift mlx-community/gemma-4-e2b-it-4bit short-chat runs=1 drafter=on", "mtpDrafter"),
+                (MLX_ROW.replace(f" drafter-file={MLX_HELPER}", "") + "on", "needs drafter-file=OWNER/NAME"),
+                (MLX_ROW.replace(MLX_HELPER, "org/unknown") + "on", f"scripts/drafters.py add mlx-swift {MLX_TARGET} org/unknown"),
+                (MLX_ROW.replace("short-chat", "quality") + "on", "needs a real text"),
                 ("mac core-ai x/y short-chat runs=1 drafter=on", "has no such loop"),
                 (f"ios {LITERT} short-chat runs=1 drafter=on", "no runner here passes it on")):
             with self.subTest(row=row):
                 self.assertTrue(any(why in e for e in self.errors(row)), self.errors(row))
 
     def test_one_half_alone_is_refused(self):
-        for row in (LITERT_ROW, MAC_ROW):
+        for row in (LITERT_ROW, MAC_ROW, MLX_ROW):
             for half in ("on", "off"):
                 self.assertTrue(any("stands alone" in e for e in self.errors(row + half)))
         longer = LITERT_ROW.replace("short-chat", "long-context-1024-gen256").replace(" runs=1", " runs=1 context-tokens=2048")
         self.assertEqual(sum("stands alone" in e for e in self.errors(LITERT_ROW + "on", longer + "off")), 2)
+
+        with unittest.mock.patch.object(validate_cells, "drafter_files", return_value=[MLX_HELPER, "org/other"]):
+            on = MLX_ROW.replace(MLX_HELPER, "org/other") + "on"
+            self.assertEqual(sum("stands alone" in e for e in self.errors(MLX_ROW + "off", on)), 2)
 
     def test_the_macs_runner_gets_one_row_of_a_checked_list(self):
         for laid, code in (("1", 0), ("", 1)):      # BENCH_LIST_LAID: scripts/cloud_week/this_mac.py checked the whole list before
             done = subprocess.run([sys.executable, os.path.join(ROOT, "scripts/validate_cells.py"), write(self.dir, MAC_ROW + "on")],
                                   env={**os.environ, "BENCH_LIST_LAID": laid}, capture_output=True, text=True)
             self.assertEqual((done.returncode, "stands alone" in done.stdout), (code, not laid), done.stdout)
+
+    def test_a_helper_repository_is_written_down_like_a_model_and_only_for_a_model_it_fits(self):
+        target = {"model_type": "qwen3_5", "text_config": {"hidden_size": 2560, "vocab_size": 248320}}
+        helper = {"model_type": "qwen3_5_mtp", "hidden_size": 2560, "vocab_size": 248320}
+        commit, sha = "a" * 40, "b" * 64
+        listing = {"config.json": {"size": 2, "sha256": None}, "model.safetensors": {"size": 100, "sha256": sha}}
+        key = drafters.model_bits.content_key({"config.json": hashlib.sha256(b"{}").hexdigest(), "model.safetensors": sha})
+        table = write(self.dir, "{}", name="drafters.json")
+        args = ["add", "mlx-swift", MLX_TARGET, MLX_HELPER]
+        with unittest.mock.patch.object(drafters.model_bits, "hub_files", return_value=(commit, listing)), \
+                unittest.mock.patch.object(drafters.model_bits, "open_hub", side_effect=lambda url: io.BytesIO(b"{}")), \
+                unittest.mock.patch.object(drafters.model_bits, "repo_json") as config, \
+                unittest.mock.patch.object(drafters, "TABLE", table), contextlib.redirect_stdout(io.StringIO()):
+            config.side_effect = [target, helper]
+            drafters.main(args)
+            config.assert_called_with(MLX_HELPER, revision=commit)
+            with open(table) as fh:
+                self.assertEqual(json.load(fh)["mlx-swift"][MLX_TARGET][MLX_HELPER],
+                                 {"where": "beside", "revision": commit, "sha256": key, "bytes": 100, "shards": 1})
+            for name, value, why in (("model_type", "qwen3", "incompatible"), ("model_type", "gemma4_assistant", "require MLXVLM"),
+                                     ("hidden_size", 4096, "hidden_size .* does not match"), ("vocab_size", 1, "vocab_size .* does not match")):
+                config.side_effect = [target, {**helper, name: value}]
+                with self.assertRaisesRegex(SystemExit, why):
+                    drafters.main(args)
 
     def test_a_file_that_the_mac_program_has_no_name_for(self):
         """Its row names it OWNER/NAME/<file without .litertlm>, or with its folder and the whole name (model_list.catalog_id)."""
@@ -266,6 +317,8 @@ class Logs(unittest.TestCase):
         did = {"guessedTokens": 9, "acceptedTokens": 3}
         for conditions, want in (({}, []), ({"speculativeDecoding": False}, []), ({"speculativeDecoding": True, "drafter": did}, []),
                                  ({"speculativeDecoding": True}, ["drafter-did-not-run"]),
+                                 ({"speculativeDecoding": True, "drafter": {**did, "passthroughReason": "could not stage"}},
+                                  ["drafter-did-not-run"]),
                                  ({"speculativeDecoding": True, "drafter": {"file": "h.gguf"}}, ["drafter-did-not-run"]),
                                  ({"speculativeDecoding": False, "drafter": did}, ["drafter-ran-unasked"]), ({"drafter": did}, ["drafter-ran-unasked"])):
             self.assertEqual(run_flags.flags_of({"conditions": conditions}), want)

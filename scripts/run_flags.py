@@ -327,9 +327,11 @@ def flags_of(record):
         flags.append(COOLED)
     if metrics.get("stopReason") not in (None, "", "stop", "length"):
         flags.append(f"stop-{metrics['stopReason']}")
-    guessed = (conditions.get("drafter") if isinstance(conditions.get("drafter"), dict) else {}).get("guessedTokens")
-    if bool(guessed) != (conditions.get("speculativeDecoding") is True):
-        flags.append("drafter-ran-unasked" if guessed else "drafter-did-not-run")
+    draft = conditions.get("drafter")
+    guessed = isinstance(draft, dict) and bool(draft.get("guessedTokens"))
+    asked_for_draft = conditions.get("speculativeDecoding") is True
+    if guessed != asked_for_draft or (asked_for_draft and draft.get("passthroughReason")):
+        flags.append("drafter-did-not-run" if asked_for_draft else "drafter-ran-unasked")
     asked = NATIVE_COUNTS.fullmatch(str(record.get("task") or ""))
     if asked:
         ran = metrics.get("promptTokenCount"), metrics.get("generatedTokenCount")

@@ -2017,6 +2017,8 @@ def cell(data, row, rt, metric, versions, notes, colours):
     elif metric == "decode_tps":
         if old or not versions.get(rt):
             small.append(esc(", ".join([version_name(point["engine"])] * (not versions.get(rt)) + [day(point["captured"], short=True)])))
+    if metric == "decode_tps" and "-drafter-on" in point["arm"] and (helper := judge.drafter_names(judge.drafter_reports(point["a"]))):
+        small.append(esc(helper))
     return rank, inner + gpu + "".join(f"<small>{s}</small>" for s in small)
 
 

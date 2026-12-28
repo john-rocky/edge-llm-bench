@@ -37,5 +37,124 @@
     "where": "beside"
    }
   }
+ },
+ "mlx-swift": {
+  "LiquidAI/LFM2.5-2.6B-MLX-4bit": {
+   "LiquidAI/LFM2.5-2.6B-DSpark": {
+    "bytes": 655421522,
+    "revision": "458cedab07d0f7b2b05700c77e1aa463d43d6f04",
+    "sha256": "38560bfe901aea5a5d92cebb152eaf2a9535724d356165434ff3c793336972d6",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "LiquidAI/LFM2.5-2.6B-MLX-8bit": {
+   "LiquidAI/LFM2.5-2.6B-DSpark": {
+    "bytes": 655421522,
+    "revision": "458cedab07d0f7b2b05700c77e1aa463d43d6f04",
+    "sha256": "38560bfe901aea5a5d92cebb152eaf2a9535724d356165434ff3c793336972d6",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "mlboydaisuke/LFM2.5-2.6B-MLX-w4h8": {
+   "LiquidAI/LFM2.5-2.6B-DSpark": {
+    "bytes": 655421522,
+    "revision": "458cedab07d0f7b2b05700c77e1aa463d43d6f04",
+    "sha256": "38560bfe901aea5a5d92cebb152eaf2a9535724d356165434ff3c793336972d6",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "mlboydaisuke/Qwen3.5-4B-MLX-w4h8": {
+   "mlx-community/Qwen3.5-4B-MTP-4bit": {
+    "bytes": 67859512,
+    "revision": "ab6f59bc6627196c611ab8851638651078170485",
+    "sha256": "126c2872709e4d6e11ba040f271ebe6c97e6f10dbc9463fa5b6e1fa825f4f234",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "mlboydaisuke/Qwen3.5-9B-MLX-w4h8": {
+   "mlx-community/Qwen3.5-9B-MTP-4bit": {
+    "bytes": 136884332,
+    "revision": "222dfd2c23fc9518d7b817e4f8e0cb0571787489",
+    "sha256": "f36cdae9426e565db4bc1beb3b41941da0da66456f17931811d3adccd76fbb52",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "mlboydaisuke/Qwen3.8-27B-MLX-w4h8": {
+   "mlx-community/Qwen3.8-27B-MTP-4bit": {
+    "bytes": 238934137,
+    "revision": "745ac04da2f19acd24e1f23b88385e3aade93129",
+    "sha256": "c7bd808a5a24fae2a888365dba12f70fa30263f727f319cc37528b7f078ff7a6",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "mlx-community/Qwen3.5-4B-4bit": {
+   "mlx-community/Qwen3.5-4B-MTP-4bit": {
+    "bytes": 67859512,
+    "revision": "ab6f59bc6627196c611ab8851638651078170485",
+    "sha256": "126c2872709e4d6e11ba040f271ebe6c97e6f10dbc9463fa5b6e1fa825f4f234",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "mlx-community/Qwen3.5-4B-MLX-4bit": {
+   "mlx-community/Qwen3.5-4B-MTP-4bit": {
+    "bytes": 67859512,
+    "revision": "ab6f59bc6627196c611ab8851638651078170485",
+    "sha256": "126c2872709e4d6e11ba040f271ebe6c97e6f10dbc9463fa5b6e1fa825f4f234",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "mlx-community/Qwen3.5-4B-MLX-8bit": {
+   "mlx-community/Qwen3.5-4B-MTP-4bit": {
+    "bytes": 67859512,
+    "revision": "ab6f59bc6627196c611ab8851638651078170485",
+    "sha256": "126c2872709e4d6e11ba040f271ebe6c97e6f10dbc9463fa5b6e1fa825f4f234",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "mlx-community/Qwen3.5-9B-4bit": {
+   "mlx-community/Qwen3.5-9B-MTP-4bit": {
+    "bytes": 136884332,
+    "revision": "222dfd2c23fc9518d7b817e4f8e0cb0571787489",
+    "sha256": "f36cdae9426e565db4bc1beb3b41941da0da66456f17931811d3adccd76fbb52",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "mlx-community/Qwen3.5-9B-MLX-4bit": {
+   "mlx-community/Qwen3.5-9B-MTP-4bit": {
+    "bytes": 136884332,
+    "revision": "222dfd2c23fc9518d7b817e4f8e0cb0571787489",
+    "sha256": "f36cdae9426e565db4bc1beb3b41941da0da66456f17931811d3adccd76fbb52",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "mlx-community/Qwen3.5-9B-MLX-8bit": {
+   "mlx-community/Qwen3.5-9B-MTP-4bit": {
+    "bytes": 136884332,
+    "revision": "222dfd2c23fc9518d7b817e4f8e0cb0571787489",
+    "sha256": "f36cdae9426e565db4bc1beb3b41941da0da66456f17931811d3adccd76fbb52",
+    "shards": 1,
+    "where": "beside"
+   }
+  },
+  "mlx-community/Qwen3.8-27B-4bit": {
+   "mlx-community/Qwen3.8-27B-MTP-4bit": {
+    "bytes": 238934137,
+    "revision": "745ac04da2f19acd24e1f23b88385e3aade93129",
+    "sha256": "c7bd808a5a24fae2a888365dba12f70fa30263f727f319cc37528b7f078ff7a6",
+    "shards": 1,
+    "where": "beside"
+   }
+  }
  }
 }

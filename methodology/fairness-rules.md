@@ -1040,7 +1040,7 @@ repository that has a stored record decodes one token at a time, with one except
 the iPhone 17 Pro. That version has no public release tag, and we ran it with a change of our own. A number without a record is
 not checked for this. Not yet: the row has not been measured again on a released Core AI. On the phones and on Windows LiteRT-LM
 and llama.cpp are told to guess no tokens, and so is llama.cpp on Linux. The records say it (`conditions.speculativeDecoding` is
-`false`). Our Mac and iPhone app does not write it down yet. Some files bring a small helper model that guesses the next tokens
+`false`). Our Mac and iPhone app writes it down only in rows measured with and without such a model. Some files bring a small helper model that guesses the next tokens
 (Gemma 4 for LiteRT-LM, for example, whose maker recommends it on GPUs), and other engines can load one. A row with such a
 helper stands under a name of its own, and beside other rows with a helper.
 

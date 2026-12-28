@@ -139,10 +139,10 @@ def beside_builds(runtime, backend, tag):
 # to check (speculative decoding). What each engine has in the version the lists run, by its own source and help text:
 #   litert-lm v0.21.0           --speculative_decoding=on, SpeculativeDecodingConfig in the Swift package; the helper lies in the model's file
 #   llama.cpp b13368            llama-cli --spec-type draft-mtp, with -md <file> where the helper is a file of its own
+#   mlx-swift-lm 3.33.0         generate(..., mtpDrafter:) with an MLXLLM helper repository
 # and the others, with why a row cannot have it:
 NO_DRAFTER = {
     ("mac", "llama.cpp"): "the Mac program runs llama.cpp's library, and its guessing loop is in the command line tools only (b13368 common/speculative.cpp)",
-    "mlx-swift": "mlx-swift-lm 3.33.0 has it as a call of its own with a second model (mtpDrafter:), which the Mac program does not make",
     "mlx-lm": "mlx-lm 0.32.2 takes a second whole model (--draft-model) and leaves out the helpers that come with a model",
     "executorch": "ExecuTorch v1.6.0 has such a loop in examples of its own (DFlash helpers), not in the runners these rows use",
     "onnxruntime-genai": "onnxruntime-genai 0.17 takes a helper that the model's folder names (model.draft) or holds (MtpGenerator), and these rows run the model alone",
@@ -176,13 +176,21 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None):
     if "drafter" not in opts:
         return "drafter-file= goes with drafter=on|off" if "drafter-file" in opts else ""
     if (why := NO_DRAFTER.get((plat, rt)) or NO_DRAFTER.get(rt)) or (plat, rt) not in (("android", "litert-lm"), ("android", "llama.cpp"),
-                                                                                       ("mac", "litert-lm")):
+                                                                                       ("mac", "litert-lm"), ("mac", "mlx-swift")):
         return f"drafter= on {plat} {rt}: {why or 'no runner here passes it on'}"
     if NATIVE_TASK.match(task) or not task.startswith(("short-chat", "long-context-")):
         return "drafter= needs a real text: the forced token counts say nothing of a guess, and LiteRT-LM refuses them with it"
+    own = opts.get("drafter-file")
+    if rt == "mlx-swift":
+        if opts.get("anchor") == "1":
+            return "drafter= needs both halves as measured rows; an anchor runs once"
+        if not own:
+            return "drafter= on Mac MLX needs drafter-file=OWNER/NAME on both halves"
+        if own not in drafter_files(rt, mid, "beside"):
+            return f"drafter-file={own}: not a helper model in models/drafters.json (python3 scripts/drafters.py add {rt} {mid} {own})"
+        return ""
     if not drafter_build(rt, opts.get("engine-build")):
         return f"drafter=: engine-build={opts['engine-build']} is older than the engine's words for it, or names no release"
-    own = opts.get("drafter-file")
     if rt == "litert-lm" and own:
         return "drafter-file= is for llama.cpp: LiteRT-LM's helper model lies in the model's own file"
     if plat == "mac" and mac_week is not None:
@@ -1158,7 +1166,8 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
             if (why := drafter_error(plat, rt, mid, task, opts, mac_week)):
                 errors.append(f"{where}: {why}")
             elif "drafter" in opts and not opts.get("exclude") and not fragment:
-                rest = tuple(sorted((k, v) for k, v in opts.items() if k not in ("drafter", "drafter-file")))
+                ignored = ("drafter",) if rt == "mlx-swift" else ("drafter", "drafter-file")
+                rest = tuple(sorted((k, v) for k, v in opts.items() if k not in ignored))
                 halves.setdefault((plat, rt, mid, task, rest), {})[opts["drafter"]] = where
             if opts.get("max-tokens") and plat == "mac":
                 errors.append(f"{where}: the Mac CLI has no --max-tokens flag "

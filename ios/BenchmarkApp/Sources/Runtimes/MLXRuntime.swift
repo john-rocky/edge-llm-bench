@@ -17,6 +17,19 @@ public actor MLXRuntime: LLMRuntime {
 
     public private(set) var loadedModelId: String?
     private var container: ModelContainer?
+    public enum Drafter: String, Sendable { case on, off }
+
+    // The package's drafter keeps target-dependent state in each iterator; shared weights are read-only after load.
+    private struct LoadedDrafter: @unchecked Sendable {
+        let model: any MTPDrafterModel
+        let repo: String
+        let revision: String?
+    }
+
+    private let drafterHalf: Drafter?
+    private let drafterModel: String?
+    private var draft: LoadedDrafter?
+    private var drafterReport: DrafterReport?
 
     /// The wired limit in force during the last generation, in bytes; `nil` = none was asked for.
     private var wiredLimitBytes: Int?
@@ -39,13 +52,21 @@ public actor MLXRuntime: LLMRuntime {
     /// `loadModel` reads and evaluates the weights (mlx-swift-lm 3.33.0 `Load.swift`); it runs no pass.
     public var firstPassState: PassState? { .firstPass }
 
-    public init() {}
+    public init(drafter: Drafter? = nil, drafterModel: String? = nil) {
+        drafterHalf = drafter
+        self.drafterModel = drafterModel
+    }
+
+    public var recordRuntimeLabel: String {
+        kind.rawValue + (drafterHalf.map { "-drafter-\($0.rawValue)" } ?? "")
+    }
 
     public var recordConditions: RunConditions? {
         get async {
-            guard templateThinking != nil || wiredLimitBytes != nil else { return nil }
+            guard templateThinking != nil || wiredLimitBytes != nil || drafterHalf != nil else { return nil }
             return RunConditions(chatTemplate: nil, thinking: templateThinking.map { .passed($0) },
-                                 mlxWiredLimitBytes: wiredLimitBytes)
+                                 mlxWiredLimitBytes: wiredLimitBytes, sampler: drafterHalf.map { _ in "greedy" },
+                                 speculativeDecoding: drafterHalf.map { $0 == .on }, drafter: drafterReport)
         }
     }
 
@@ -69,6 +90,7 @@ public actor MLXRuntime: LLMRuntime {
     /// condition it did not have.
     private func start(_ ticket: WiredMemoryTicket?) async throws {
         wiredLimitBytes = nil
+        drafterReport = nil
         guard let ticket else { return }
         let applied = await ticket.start()
         guard applied == ticket.size else {
@@ -100,6 +122,13 @@ public actor MLXRuntime: LLMRuntime {
                 try await loadModelContainer(
                     from: downloader, using: HFTokenizerLoaderBridge(), configuration: configuration, progressHandler: report)
             }
+            if drafterHalf == .on, let repo = drafterModel {
+                let draft = try await Self.loadDrafter(repo, from: downloader, progress: report)
+                try await container.perform { context in
+                    try draft.model.validateCompatibility(with: context.model)
+                }
+                self.draft = draft
+            }
             // mlx-swift-lm 3.33.0 sends the text a model frames as reasoning (Qwen3's <think>
             // block; Gemma 4's thought channel) as `.reasoning` events, delimiters removed, and
             // leaves it out of `.chunk`; 60bd0d78 sent every decoded token as `.chunk`. A row
@@ -121,8 +150,32 @@ public actor MLXRuntime: LLMRuntime {
         }
     }
 
+    private static func loadDrafter(
+        _ repo: String, from downloader: HubDownloaderBridge, progress: @Sendable @escaping (Foundation.Progress) -> Void
+    ) async throws -> LoadedDrafter {
+        let directory = try await downloader.download(
+            id: repo, revision: nil, matching: ["config.json", "*.safetensors", "*.safetensors.index.json"],
+            useLatest: false, progressHandler: progress)
+        let config = try modelConfig(at: directory)
+        let type = config["model_type"] as? String ?? ""
+        switch type {
+        case "qwen3_5_mtp", "qwen3_8_mtp":
+            await Qwen35TextMTPRegistration.register()
+        case "qwen3" where (config["architectures"] as? [String])?.contains("Lfm2DSparkDraftModel") == true:
+            await LFM2DSparkRegistration.register()
+        case let name where name.hasPrefix("gemma4") || name.hasPrefix("gemma_4"):
+            throw LLMRuntimeError.loadFailed("Gemma 4 helpers require MLXVLM and its Gemma 4 target. The Mac program links MLXLLM.")
+        default:
+            throw LLMRuntimeError.loadFailed("unsupported MLXLLM helper model_type '\(type)'")
+        }
+        let context = try await MTPDrafterModelFactory.shared.load(from: directory, using: HFTokenizerLoaderBridge())
+        return LoadedDrafter(model: context.model, repo: repo, revision: HFDownloader.resolvedRevision(hfRepoId: repo))
+    }
+
     public func unloadModel() async {
         container = nil
+        draft = nil
+        drafterReport = nil
         loadedModelId = nil
         templateThinking = nil
     }
@@ -143,17 +196,24 @@ public actor MLXRuntime: LLMRuntime {
 
                     let mlxParameters = GenerateParameters(
                         maxTokens: parameters.maxTokens,
-                        temperature: parameters.temperature,
+                        temperature: self.drafterHalf == nil ? parameters.temperature : 0,
                         topP: parameters.topP
                     )
 
                     let lmInput = try await container.prepare(input: UserInput(
                         prompt: prompt,
                         additionalContext: await self.templateThinking.map { ["enable_thinking": $0] }))
-                    let stream = try await container.generate(
-                        input: lmInput,
-                        parameters: mlxParameters
-                    )
+                    let draft = await self.draft
+                    let stream: AsyncStream<Generation>
+                    if let draft {
+                        stream = try await container.perform(nonSendable: lmInput) { context, input in
+                            // as many guesses a round as the helper was made for (mlx-swift-lm: Qwen3.5 one, LFM2.5 DSpark nine)
+                            try MLXLMCommon.generate(input: input, parameters: mlxParameters, context: context,
+                                                     mtpDrafter: draft.model, blockSize: draft.model.maximumBlockSize ?? 4)
+                        }
+                    } else {
+                        stream = try await container.generate(input: lmInput, parameters: mlxParameters)
+                    }
 
                     for await event in stream {
                         try Task.checkCancellation()
@@ -161,6 +221,9 @@ public actor MLXRuntime: LLMRuntime {
                         case .chunk(let text):
                             continuation.yield(.chunk(text))
                         case .info(let info):
+                            if let draft {
+                                await self.report(info, draft: draft)
+                            }
                             continuation.yield(.info(GenerationInfo(
                                 promptTokenCount: info.promptTokenCount,
                                 generationTokenCount: info.generationTokenCount,
@@ -198,6 +261,14 @@ public actor MLXRuntime: LLMRuntime {
                 task.cancel()
             }
         }
+    }
+
+    private func report(_ info: GenerateCompletionInfo, draft: LoadedDrafter) {
+        // A round adds the guesses that were right and one token of the model itself. The first token, and a last single one, come without a round.
+        let accepted = info.acceptedDraftTokens ?? 0, rounds = info.speculativeDecodingTelemetry?.roundCount ?? 0
+        drafterReport = DrafterReport(
+            guessed: info.proposedDraftTokens ?? 0, accepted: accepted, emitted: accepted + rounds, rounds: rounds,
+            repo: draft.repo, revision: draft.revision, passthroughReason: info.passthroughReason)
     }
 
     /// The counts and clocks of one `nativeBenchmark` call.

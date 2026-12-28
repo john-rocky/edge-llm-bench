@@ -1431,13 +1431,14 @@ def present(path):
     return path.is_file() and path.stat().st_size > 0
 
 
-def mlx_complete(directory):
-    """Check the model and tokenizer, including every indexed weight shard."""
+def mlx_complete(directory, tokenizer=True):
+    """Check the config and indexed shards, and the tokenizer when required."""
     try:
-        if not all(present(directory / name) for name in ("config.json", "tokenizer_config.json")):
+        if not present(directory / "config.json"):
             return False
-        if not (present(directory / "tokenizer.json") or present(directory / "tokenizer.model")
-                or all(present(directory / name) for name in ("vocab.json", "merges.txt"))):
+        if tokenizer and not (present(directory / "tokenizer_config.json")
+                              and (present(directory / "tokenizer.json") or present(directory / "tokenizer.model")
+                                   or all(present(directory / name) for name in ("vocab.json", "merges.txt")))):
             return False
         names = [p.name for p in directory.iterdir()]
         shards = model_bits.mlx_shards(names)
@@ -1459,7 +1460,7 @@ def verified_source(file, directory):
         if file["runtime"] in model_files.EXTRA_RUNTIMES:
             return compare_extra.verified(file, directory)
         complete = (all(present(directory / name) for name in model_list.shards(file))
-                    if file["file"] else mlx_complete(directory))
+                    if file["file"] else mlx_complete(directory, tokenizer="where" not in file))    # a helper model has none
         return complete and answer_check.content_key(directory / file["file"]) == file["sha256"]
     except (OSError, ValueError):
         return False

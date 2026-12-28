@@ -236,6 +236,8 @@ def resolve_rows(path, platform, catalog, anchors_only=False):
                         round(size * 1e6) if size is not None else None,
                         staged_repo=repo, task=task, backend=opts.get("backend", ""),
                         local_target=target if local else None))
+        if runtime == "mlx-swift" and opts.get("drafter-file"):    # its helper model, a repository of its own
+            rows.append(Row(line, runtime, model, Target(opts["drafter-file"], MLX_PATTERNS, "config.json"), task=task))
     for row in rows:
         row.cell, row.anchor = texts[row.line]
     return rows

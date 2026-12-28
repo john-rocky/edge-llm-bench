@@ -51,8 +51,8 @@ class EngineDefaults(unittest.TestCase):
             counts.update({r.name for r in refs})
             if not refs:
                 bare.append(i)
-        self.assertEqual((len(rows), len(bare)), (117, 46))
-        self.assertEqual(counts, {"litert-lm": 26, "llama.cpp": 25, "executorch": 7, "onnxruntime-genai": 7, "mlx-swift-lm": 3, "mlx-lm": 4})
+        self.assertEqual((len(rows), len(bare)), (118, 46))
+        self.assertEqual(counts, {"litert-lm": 26, "llama.cpp": 25, "executorch": 7, "onnxruntime-genai": 7, "mlx-swift-lm": 4, "mlx-lm": 4})
 
     def test_which_versions(self):
         versions = defaults.versions(defaults.ROOT, {}, fastest_forms.table())

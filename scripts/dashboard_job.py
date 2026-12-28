@@ -1760,7 +1760,11 @@ def cells_files_wanted(cells_files, dev=None):
             known = catalog.get((runtime, model)) or (mac or {}).get((runtime, model)) or {}
             file = measured_files.hub_name(opts.get("file"), opts.get("revision"))
             patterns = [file, file + "/*"] if file else known.get("hfFilePatterns")
-            patterns = patterns and [*patterns, *filter(None, [opts.get("drafter-file")])]
+            helper = opts.get("drafter-file")
+            if helper and runtime == "mlx-swift":
+                wanted[helper] = None    # a repository of its own
+            elif patterns and helper:
+                patterns = [*patterns, helper]
             if runtime != "mlx-swift":  # MLX uses the model id itself for Hub requests
                 model = known.get("hfRepoId", model)
             if "/" in model:

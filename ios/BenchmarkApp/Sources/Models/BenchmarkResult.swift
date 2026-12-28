@@ -231,14 +231,26 @@ public struct DrafterReport: Codable, Sendable {
     /// Tokens a round of guesses and their check added to the reply.
     public let tokensPerRound: Double
 
+    public let repo: String?
+    public let revision: String?
+    public let passthroughReason: String?
+
+    init(guessed: Int, accepted: Int, emitted: Int, rounds: Int, repo: String? = nil,
+         revision: String? = nil, passthroughReason: String? = nil) {
+        guessedTokens = guessed
+        acceptedTokens = accepted
+        acceptedPct = guessed > 0 ? (Double(accepted) / Double(guessed) * 1000).rounded() / 10 : 0
+        tokensPerRound = rounds > 0 ? (Double(emitted) / Double(rounds) * 100).rounded() / 100 : 0
+        self.repo = repo
+        self.revision = revision
+        self.passthroughReason = passthroughReason
+    }
+
     /// From LiteRT-LM's counters of a turn; `nil` where no helper model guessed.
     init?(_ counted: [String: Double]) {
         guard let guessed = counted["mtp_num_draft_tokens"], guessed > 0, let rounds = counted["mtp_rounds"], rounds > 0 else { return nil }
-        let accepted = counted["mtp_num_accepted_tokens"] ?? 0
-        guessedTokens = Int(guessed)
-        acceptedTokens = Int(accepted)
-        acceptedPct = (accepted / guessed * 1000).rounded() / 10
-        tokensPerRound = ((counted["mtp_emitted_tokens"] ?? 0) / rounds * 100).rounded() / 100
+        self.init(guessed: Int(guessed), accepted: Int(counted["mtp_num_accepted_tokens"] ?? 0),
+                  emitted: Int(counted["mtp_emitted_tokens"] ?? 0), rounds: Int(rounds))
     }
 }
 

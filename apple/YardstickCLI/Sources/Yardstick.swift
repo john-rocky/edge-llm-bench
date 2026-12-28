@@ -98,6 +98,8 @@ struct YardstickApp {
         var coreAINativeBenchmark: (prefill: Int, decode: Int)? = nil
         var mlxNativeBenchmark: (prefill: Int, decode: Int)? = nil
         var llamaNativeBenchmark: (prefill: Int, decode: Int)? = nil
+        var mlxDrafter: MLXRuntime.Drafter?
+        var mlxDrafterModel: String?
         // LiteRT-LM compute backend (arm identity). Default gpu = every Apple row so far;
         // `cpu` runs the XNNPACK path and stamps `runtime: litert-lm-cpu` (2026-09-18, the
         // dashboard's long-context column: does decode track the allocated KV on each arm).
@@ -271,6 +273,21 @@ struct YardstickApp {
                     exit(2)
                 }
                 MediaPipeRuntime.drafter = half
+            case "--mlx-drafter":
+                let raw = argv.value(after: &i)
+                guard let half = MLXRuntime.Drafter(rawValue: raw) else {
+                    FileHandle.standardError.write(Data("bad --mlx-drafter '\(raw)' (expected on|off)\n".utf8))
+                    exit(2)
+                }
+                mlxDrafter = half
+            case "--mlx-drafter-model":
+                let raw = argv.value(after: &i)
+                guard raw.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$"#,
+                                options: .regularExpression) != nil else {
+                    FileHandle.standardError.write(Data("--mlx-drafter-model expects OWNER/NAME\n".utf8))
+                    exit(2)
+                }
+                mlxDrafterModel = raw
             case "--output":
                 outputPath = argv.value(after: &i)
             case "--warm":
@@ -321,7 +338,15 @@ struct YardstickApp {
             }
             MediaPipeRuntime.samplerPick = .top1
         }
-        let runtime = try makeRuntime(id: runtimeID, litertBackend: litertBackend)
+        if mlxDrafter != nil || mlxDrafterModel != nil {
+            guard runtimeID == "mlx-swift", nativeFlagsSet == 0, mlxDrafter != nil, mlxDrafterModel != nil,
+                  taskID == "short-chat" || taskID.hasPrefix("long-context-") else {
+                FileHandle.standardError.write(Data("--mlx-drafter on|off and --mlx-drafter-model OWNER/NAME go together on MLX text tasks\n".utf8))
+                exit(2)
+            }
+        }
+        let runtime = try makeRuntime(id: runtimeID, litertBackend: litertBackend,
+                                      mlxDrafter: mlxDrafter, mlxDrafterModel: mlxDrafterModel)
         let task = try makeTask(id: taskID)
         let model = try resolveModel(idOrHF: modelID, runtime: runtime)
 
@@ -1111,10 +1136,11 @@ struct YardstickApp {
     // MARK: - Helpers
 
     static func makeRuntime(id: String,
-                            litertBackend: MediaPipeRuntime.ComputeBackend = .gpu) throws -> any LLMRuntime {
+                            litertBackend: MediaPipeRuntime.ComputeBackend = .gpu,
+                            mlxDrafter: MLXRuntime.Drafter? = nil, mlxDrafterModel: String? = nil) throws -> any LLMRuntime {
         switch id {
         case "mlx-swift", "mlx":
-            return MLXRuntime()
+            return MLXRuntime(drafter: mlxDrafter, drafterModel: mlxDrafterModel)
         // These adapters pull vendored SDKs not yet wired into the SwiftPM macOS
         // build (CoreMLLLM / executorch / llama.xcframework / AnemllCore); the
         // xcodebuild target still ships them. YARDSTICK_SPM is defined only for the
@@ -1226,6 +1252,7 @@ struct YardstickApp {
 
             Usage:
               yardstick run --task <id> --runtime <id> --model <id|hf-repo> [--output <path>] [--warm] [--runs N]
+                MLX text pairs: --mlx-drafter on|off --mlx-drafter-model OWNER/NAME
               yardstick list
               yardstick help
 

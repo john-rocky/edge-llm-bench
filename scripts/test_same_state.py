@@ -95,6 +95,25 @@ class SameState(unittest.TestCase):
         starts.start()
         self.addCleanup(starts.stop)
 
+    def test_mlx_pair_reaches_its_own_table_with_the_helper_name(self):
+        target, helper = "mlx-community/Qwen3.5-4B-4bit", "mlx-community/Qwen3.5-4B-MTP-4bit"
+        draft = {"repo": helper, "guessedTokens": 9, "acceptedTokens": 3, "tokensPerRound": 2.0}
+        runs = {"on": {"conditions": {"speculativeDecoding": True, "drafter": draft}},
+                "off": {"conditions": {"speculativeDecoding": False}}}
+        for half, record in runs.items():
+            record["runtime"] = f"mlx-swift-drafter-{half}"
+        rows = [row("mac", record["runtime"], SHORT, False, speed, model_id=target, source="fixture", source_record=half)
+                for (half, record), speed in zip(runs.items(), (82, 41))]
+        plain = row("mac", "mlx-swift", SHORT, False, 50, model_id=target)
+        with patch.object(board, "load", side_effect=lambda name: [plain, *rows] if name == "device-runs.csv" else []), \
+                patch.object(board, "_raw_file", return_value=runs):
+            main, pairs = board.generate().split("## With and without a helper model")
+        self.assertIn("50.0", main)
+        self.assertNotRegex(main, r"82\.0|41\.0")
+        self.assertIn(f"`{target}` + `{helper}` | 41.0 | 82.0 | 2.00 | 33 % | 2.0", pairs)
+        self.assertEqual(board.ranks("mac", SHORT, dict(enumerate(
+            cell("mac", r["runtime"], [float(r["decode_tps"])] * 3) for r in [plain, *rows]))), {})
+
     def test_state_of_a_row(self):
         for plat, runtime, task, cold, want in (
                 ("android", "litert-lm-cpu", SHORT, True, FIRST), ("android", "litert-lm-gpu", NATIVE, True, FIRST),

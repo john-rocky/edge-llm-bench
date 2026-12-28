@@ -606,7 +606,11 @@ ys_args(){
   # output-cap= on a mac litert-lm row (engine | drain), with or without backend= (a GPU row names none)
   [ -n "$outcap" ] && [ "$rt" = "litert-lm" ] && extra+=(--litert-output-cap "$outcap")
   [ -n "$sampler" ] && extra+=(--litert-sampler "$sampler")
-  [ -n "$drafter" ] && extra+=(--litert-drafter "$drafter")
+  if [ -n "$drafter" ] && [ "$rt" = mlx-swift ]; then
+    extra+=(--mlx-drafter "$drafter" --mlx-drafter-model "$drafter_file")
+  elif [ -n "$drafter" ]; then
+    extra+=(--litert-drafter "$drafter")
+  fi
   case "$task" in native-benchmark-*)
     # The native benchmark runs INSTEAD of a task (yardstick resolves --task
     # before the native branch, so it must still name a real task id): LiteRT-LM's
@@ -1072,7 +1076,7 @@ run_cell(){
     mlx_setting=""
   fi
   read -r -a opts <<<"${rest:-}"
-  local runs cool ctx maxtok backend ynnpack outcap drafter sampler slug beside is_local build
+  local runs cool ctx maxtok backend ynnpack outcap drafter drafter_file sampler slug beside is_local build
   # a row in turns (turns=, cmd_run) has two launches in one capture file: no gate that would move the file away
   [ -z "$(cell_opt turns "" ${opts[@]+"${opts[@]}"})" ] || local GATE_RETRY=0
   runs="$(cell_opt runs "$DEFAULT_RUNS" ${opts[@]+"${opts[@]}"})"
@@ -1088,6 +1092,14 @@ run_cell(){
   native_prompt="$(cell_opt native-prompt "" ${opts[@]+"${opts[@]}"})"
   sampler="$(cell_opt sampler "" ${opts[@]+"${opts[@]}"})"
   drafter="$(cell_opt drafter "" ${opts[@]+"${opts[@]}"})"   # with or without the helper model that guesses the next tokens
+  drafter_file="$(cell_opt drafter-file "" ${opts[@]+"${opts[@]}"})"
+  if [ "$rt" = mlx-swift ] && [ -n "$drafter" ] && { [ -f "$YS" ] || [ "$DRY_RUN" != 1 ]; } &&
+      ! LC_ALL=C grep -qa -- --mlx-drafter-model "$YS"; then
+    local said="SKIPPED $rt-drafter-$drafter $mid $task reason=program-without-mlx-drafter (update yardstick to a build supporting --mlx-drafter and --mlx-drafter-model)"
+    echo "$said" >&2
+    [ "$DRY_RUN" = 1 ] || echo "$said" >> "$OUT/SKIPPED.txt"
+    return 0
+  fi
   build="$(cell_opt engine-build "" ${opts[@]+"${opts[@]}"})"
   # Capture file = cell identity. backend= and context-tokens= are part of it
   # (2026-09-18): the long-context column runs one (arm, model, task) at several

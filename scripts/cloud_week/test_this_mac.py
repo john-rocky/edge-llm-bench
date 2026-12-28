@@ -6,6 +6,7 @@ The Mac runner, the staging of the model files, the gate and the reply check are
 import contextlib
 import datetime
 import errno
+import hashlib
 import importlib.machinery
 import importlib.util
 import io
@@ -94,9 +95,15 @@ if act == "torn":
     sys.exit("error: ended")
 speeds = [90, 100, 80, 100] if act == "spread" else [90, 100, 101, 100]
 half = a.get("--litert-drafter")    # with or without the helper model in LiteRT-LM's file: an arm of its own
+half = a.get("--mlx-drafter", half)
 helped = {"speculativeDecoding": half == "on"} if half else {}
 if half == "on":
     helped["drafter"] = {"guessedTokens": 90, "acceptedTokens": 45, "acceptedPct": 50.0, "tokensPerRound": 2.5}
+if a.get("--mlx-drafter") == "on":
+    helper = a["--mlx-drafter-model"]
+    draft = root.parent / helper.replace("/", "__")
+    assert (draft / "config.json").is_file() and (draft / "model.safetensors").is_file()
+    helped["drafter"]["repo"] = helper
 with open(a["--output"], "a") as out:
     for i in range(int(a["--runs"])):
         if act == "hang" and i == 2:
@@ -181,6 +188,7 @@ class WeekTest(unittest.TestCase):
                        "HF_HOME": str(self.top / "hf"), "HF_HUB_CACHE": str(self.top / "hf/hub"),
                        "BENCH_MODELS_DIR": str(self.top / "models")}
         self.memory, self.disk, self.free = 16 * this_mac.GIB, 1000 * GB, 900 * GB
+        self.fetch_published = compare.fetch_published
         for change in (patch.dict(os.environ, environment), patch.object(this_mac, "WORK", self.top / "work"),
                        patch.object(model_files, "BITS_FILE", bits),
                        patch.object(model_list, "load", lambda: self.data),
@@ -252,6 +260,37 @@ class WeekTest(unittest.TestCase):
         return path.read_text().splitlines() if path.exists() else []
 
     # ------------------------------------------------------------ the whole path
+    def test_mlx_helper_is_fetched_checked_counted_and_removed(self):
+        target, helper, revision = "LiquidAI/LFM2.5-2.6B-MLX-4bit", "LiquidAI/LFM2.5-2.6B-DSpark", "b" * 40
+        more, known = self.model_files({"LiquidAI/LFM2.5-2.6B": ("LFM2.5", [("mlx-swift", target, "")])})
+        self.data["models"] += more["models"]
+        bits = self.top / "bits.json"
+        bits.write_text(json.dumps({**json.loads(bits.read_text()), **known}))
+        self.cells.write_text("".join(f"mac mlx-swift {target} short-chat runs=4 drafter={half} drafter-file={helper}\n"
+                                      for half in ("off", "on")))
+        content = {"config.json": b'{"model_type": "qwen3"}', "model.safetensors": b"helper weights"}
+        shas = {name: hashlib.sha256(data).hexdigest() for name, data in content.items()}
+        weights, digest = content["model.safetensors"], compare.model_bits.content_key(shas)
+        entry = {"where": "beside", "revision": revision, "bytes": len(weights), "sha256": digest, "shards": 1}
+        table = self.top / "drafters.json"
+        table.write_text(json.dumps({"mlx-swift": {target: {helper: entry}}}))
+        with patch.object(this_mac, "DRAFTERS", table), patch.object(compare, "fetch_published", self.fetch_published), \
+                patch.object(compare.model_bits, "hub_files", return_value=(revision, {
+                    "config.json": {"size": len(content["config.json"])},
+                    "model.safetensors": {"size": len(weights), "sha256": shas["model.safetensors"]}})) as hub, \
+                patch.object(compare.model_bits, "open_hub", side_effect=lambda url: io.BytesIO(content[url.rsplit("/", 1)[-1]])):
+            result, folder = self.go(keep_files=False)
+        self.assertEqual(result["state"], "complete", self.log)
+        hub.assert_called_once_with(helper, revision)
+        session = self.session(folder)
+        self.assertEqual(session["rows_with_records"], 2)
+        (job,) = session["jobs"]
+        self.assertEqual([f["sha256"] for f in job["model_files"] if f["repo"] == helper], [digest])
+        runs = [json.loads(line) for path in folder.glob("*.jsonl") for line in path.read_text().splitlines()]
+        self.assertEqual({r["runtime"] for r in runs}, {"mlx-swift-drafter-off", "mlx-swift-drafter-on"})
+        self.assertEqual({r["conditions"]["drafter"]["repo"] for r in runs if r["conditions"]["speculativeDecoding"]}, {helper})
+        self.assertFalse((self.top / "hf/hub/models--LiquidAI--LFM2.5-2.6B-DSpark").exists())
+
     def test_the_page_knows_which_files_the_mac_checked(self):
         rows = [r for r in CELLS.splitlines() if "Qwen3.5-0.8B" in r]
         self.cells.write_text("\n".join(r.split(" exclude=")[0] for r in rows) + "\n")
