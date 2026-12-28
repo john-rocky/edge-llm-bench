@@ -11822,6 +11822,80 @@ def iphone_evening_cases(tmp, dj):
        f"morning: a full phone runs nothing, one line ({said})")
 
 
+def iphone_leftover_cases(tmp, dj):
+    """One part ready for tomorrow, one model that can go if the downloads leave too little room."""
+    st, gb, at = dj.iphone_store, 10**9, datetime.datetime(2099, 1, 4, 20, 31)
+    old = st.Item("mlx-swift", "test/old", 3 * gb, repo="test/old")
+    paths = [f"tmp/CFNetworkDownload_a{n}.tmp" for n in range(191)]
+    read = ["files", "lockdown"]
+    first = ["swiftc", "screenshot", "read", *read]
+    brought = "mlx-community/Qwen3.5-0.8B-MLX-4bit brought (0.6 GB); "
+
+    def evening(name, sizes, free=60, fetch=False, slow=0, failures=()):
+        w = IPhoneWeek(tmp, dj, "left-" + name, there=("t",))
+        w.dev["parts"] = w.dev["parts"][:1]
+        phone, lines, limits = w.iphone, [], []
+        phone.model(old)
+        if fetch:
+            item = next(i for i in w.items[next(iter(w.tags))] if i.runtime == "mlx-swift" and "Qwen3.5" in i.model)
+            phone.files = {p: n for p, n in phone.files.items() if not p.startswith(item.folder)}
+        phone.files.update(zip(paths, sizes))
+        phone.room += free * gb - phone.free
+        call = phone.call
+
+        def tool(cmd, timeout=0):
+            if "rm" in cmd and cmd[cmd.index("rm") + 2].startswith("tmp/CFNetworkDownload_"):
+                limits.append(timeout)
+                w.pass_time(slow if "launch" not in phone.calls else 1)
+                if len(limits) in failures:
+                    return 1, "refused"
+            result = call(cmd, timeout)
+            if "launch" in cmd:
+                w.pass_time(700)  # the fetch spends none of the time for cleanup
+                phone.files["tmp/CFNetworkDownload_new.tmp"] = item.size
+            return result
+        phone.call = tool
+        code, said = w.an_evening(at, log=lines.append, iphone_known=lambda: [old])
+        logs = [line for line in lines if line.startswith("download leftovers:")]
+        print(f"  {name}: {logs} {said} ({len(phone.calls)} calls, {len(limits)} attempts)")
+        return phone, limits, logs, (code, said)
+
+    def summary(words, other=""):
+        line = "download leftovers: " + words
+        return [line], (dj.EXIT_OK, [f"evening check: {other}{line}; tomorrow: t"])
+
+    clean, _, logs, result = evening("none", [])
+    full, _, log, got = evening("plenty", [gb, 2 * gb])
+    done = summary("2 deleted (3.0 GB), 0 failed")
+    ok((log, got) == done and full.removed == paths[:2] and full.under["rm"] and st.RUN is None,
+       "leftovers: plenty of room, both files go under the hold")
+    ok((logs, result) == ([], (dj.EXIT_OK, [])) and clean.calls == first and full.calls == first + ["rm", "rm"] + read,
+       "leftovers: five calls without any, nine with two and one fresh reading")
+    phone, _, logs, result = evening("enough", [gb, 2 * gb], free=0)
+    ok((logs, result) == done and phone.removed == paths[:2] and phone.calls == full.calls,
+       "leftovers: the new reading saves the model")
+    phone, _, logs, result = evening("short", [gb], free=0)
+    ok((logs, result) == summary("1 deleted (1.0 GB), 0 failed", "1 entries deleted (3.0 GB); ")
+       and phone.removed == [paths[0], old.folder[:-1]] and phone.calls == first + (["rm"] + read) * 2,
+       "leftovers: still short, the model goes after the fresh reading")
+    phone, limits, logs, result = evening("fetch", [gb, gb], fetch=True, slow=230)
+    ok((logs, result) == summary("3 deleted (2.6 GB), 0 failed", brought) and limits == [300, 300, 140]
+       and phone.calls == first + ["rm", "rm", *read, "launch", *read, "rm", *read] and phone.under["rm"],
+       "leftovers: the new file after a fetch shares the evening's ten minutes")
+    phone, limits, logs, result = evening("191", [gb // 10] * 191, fetch=True, slow=4)
+    ok((logs, result) == summary("150 deleted (15.0 GB), 0 failed, time limit reached", brought)
+       and len(limits) == 150 and limits[-1] == 4 and phone.removed == paths[:150] and phone.calls[-3:] == ["launch", *read],
+       "leftovers: time runs out after 150 of 191, the fetch still runs")
+    phone, limits, logs, result = evening("failed", [gb] * 4, fetch=True, failures=(1, 2, 3))
+    ok((logs, result) == summary("0 deleted (0.0 GB), 3 failed, stopped after 3 in a row", brought)
+       and len(limits) == 3 and not phone.removed and phone.calls[-3:] == ["launch", *read],
+       "leftovers: three failures stop deletions, the fetch still runs")
+    phone, limits, logs, result = evening("refused", [gb] * 8, fetch=True, failures=(1, 2, 4, 5, 6))
+    ok((logs, result) == summary("1 deleted (1.0 GB), 5 failed, stopped after 3 in a row", brought)
+       and len(limits) == 6 and phone.removed == [paths[2]] and phone.calls[-3:] == ["launch", *read],
+       "leftovers: a success breaks the streak, three refusals end cleanup alone")
+
+
 def iphone_room_cases(tmp, dj):
     """What the morning finds after another list has used the phone."""
     import iphone_app
@@ -11843,9 +11917,19 @@ def iphone_room_cases(tmp, dj):
         phone.room += free - phone.free
         known = [x, y] + [i for items in w.items.values() for i in items]
         code, said = w.a_night(start, log=lines.append, iphone_known=lambda: known, **patches)
-        drops = [line for line in lines if line.startswith(("drop:", "storage: keeping"))]
+        drops = [line for line in lines if line.startswith(("drop:", "storage: keeping", "download leftovers:"))]
         print(f"  {code} {said} {drops} {phone.calls}")
         return said, drops
+
+    path = "tmp/CFNetworkDownload_X7.tmp"
+    w, ready = week("leftovers"), week("ready")
+    more = {path: 3 * gb, a + "/x": 4 * gb}
+    said, drops = run(w, 0, more)
+    kept, quiet = run(ready, gb, more)
+    ok(w.iphone.removed == [path] and w.iphone.under["rm"] and said == ["ok; freed 3.0 GB"]
+       and drops == ["download leftovers: 1 deleted (3.0 GB), 0 failed"] and kept == ["ok"] and not quiet
+       and path in ready.iphone.files and ready.iphone.calls == ["files", "lockdown", "to", "files"],
+       "morning room: leftovers first on a full phone, untouched with room")
 
     w = week("download")
     item = next(i for i in w.items[next(iter(w.tags))] if i.cached)
@@ -13987,6 +14071,7 @@ host_step_cases
 host_wait_cases
 ios_gate_cases
 iphone_evening_cases
+iphone_leftover_cases
 iphone_length_cases
 iphone_list_cases
 iphone_missing_case
@@ -14050,8 +14135,8 @@ GROUPS = {
     "send-start": (send_start_cases,),
     "long": (long_list_cases, long_night_cases, cut_list_cases),
     "short": (short_list_cases, cut_cases, lost_nights_cases),
-    "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_room_cases, iphone_reason_cases, iphone_missing_case, iphone_neural_cases,
-               iphone_model_file_cases, iphone_list_cases, iphone_length_cases, iphone_time_cases),
+    "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_leftover_cases, iphone_room_cases, iphone_reason_cases, iphone_missing_case,
+               iphone_neural_cases, iphone_model_file_cases, iphone_list_cases, iphone_length_cases, iphone_time_cases),
     "order": (last_night_case, short_estimates_case, release_order_cases),
     "by-day": (day_cases, one_version_nights, public_files_case),
 }

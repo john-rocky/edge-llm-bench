@@ -352,11 +352,19 @@ class Phone(unittest.TestCase):
             if left[0]:
                 left[0] -= 1
                 return 1, "ERROR: CoreDeviceError error 3"
-            entries = [{"relativePath": p, "resources": {"isDirectory": p.endswith("/")}, "metadata": {"size": n}}
+            entries = [{"relativePath": p, "resources": {"isDirectory": n is None or p.endswith("/")}, "metadata": {"size": n}}
                        for p, n in (files or {"Documents/": 0, "Documents/a": 5, "tmp/b": 6}).items()]
             Path(cmd[cmd.index("-j") + 1]).write_text(json.dumps({"result": {"files": entries}}))
             return 0, ""
         return mock.patch.object(st, "call", call)
+
+    def test_download_leftovers(self):
+        good = "tmp/CFNetworkDownload_X0y.tmp"
+        other = ("tmp/CFNetworkDownload_x.tmp/file", "Documents/CFNetworkDownload_x.tmp", "tmp/CFNetworkDownload_.txt",
+                 "tmp/CFNetworkDownload_.tmp", "tmp/CFNetworkDownload_x_.tmp", "tmp/CFNetworkDownload_é.tmp",
+                 "tmp/CFNetworkDownload_x.tmp.bak", "tmp/sub/CFNetworkDownload_x.tmp", "tmp/CFNetworkDownload_x.tmp/")
+        with self.listing(0, {good: GB, "tmp/CFNetworkDownload_dir.tmp": None, **dict.fromkeys(other, 3)}):
+            self.assertEqual(st.leftovers(Store(st.read_files(DEV))), [Drop(good, GB)])
 
     def test_a_listing_that_fails_once_is_read_again(self):
         with self.listing(1):

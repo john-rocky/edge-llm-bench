@@ -315,6 +315,11 @@ def bundle_hashes(folder, cache, read=True):
 APP_NUMBER = r"[0-9]{8}\.[1-9][0-9]*"
 
 
+def leftovers(store):
+    """Temporary files left by completed downloads. The listing excludes directories."""
+    return [Drop(p, n) for p, n in store.files.items() if re.fullmatch(r"tmp/CFNetworkDownload_[A-Za-z0-9]+\.tmp", p)]
+
+
 def for_app(store, weekly):
     """The files the week's app sees and the other LiteRT folders by build (None when uncertain)."""
     current, folder = weekly.get("number"), weekly.get("litert_caches")

@@ -1484,14 +1484,60 @@ def iphone_drops(key, dev, week, active, caches, known, keep, shelf):
     return old + iphone_store.removable(active, [*keep, *protected], known, runs)
 
 
+class IPhoneLeftovers:
+    """Try each download once across all turns and report the totals together."""
+
+    def __init__(self):
+        self.tried, self.size, self.failed, self.streak, self.stop = set(), 0, 0, 0, ""
+
+    def clear(self, dev, store, until):
+        """Whether we tried a deletion and need a fresh reading."""
+        before = len(self.tried)
+        for drop in iphone_store.leftovers(store):
+            if self.stop:
+                break
+            if drop.path in self.tried:
+                continue
+            timeout = iphone_store.REMOVE_S
+            if until:
+                timeout = min(timeout, (until - datetime.datetime.now()).total_seconds())
+            if timeout < 1:
+                self.stop = ", time limit reached"
+                break
+            self.tried.add(drop.path)
+            try:
+                failed = iphone_store.remove(dev, drop, timeout)
+            except OSError:
+                failed = True
+            if failed:
+                self.failed += 1
+                self.streak += 1
+                if self.streak == 3:
+                    self.stop = ", stopped after 3 in a row"
+            else:
+                self.streak = 0
+                self.size += drop.size
+        return len(self.tried) > before
+
+    def words(self):
+        return (f"download leftovers: {len(self.tried) - self.failed} deleted ({self.size / 1e9:.1f} GB), "
+                f"{self.failed} failed{self.stop}")
+
+
 def iphone_room(key, dev, env, desk, store, drops, need, until):
     """Try each entry once under the hold. Only a new reading tells how much room the phone gave back."""
     before, previous, deleted = store.free, iphone_store.RUN, False
     desk.room = ""
     try:
         iphone_store.RUN = phone_tool(desk.hold)
+        leftovers = IPhoneLeftovers()
+        cleared = leftovers.clear(dev, store, until)
+        if cleared:
+            log(leftovers.words())
+            deleted = bool(leftovers.size)
         while True:
-            batch = iphone_store.room_for(store, need, drops) or drops
+            batch = [] if cleared else iphone_store.room_for(store, need, drops) or drops
+            cleared = False
             drops = drops[len(batch):]
             for drop in batch:
                 timeout = iphone_store.REMOVE_S
@@ -10955,6 +11001,7 @@ def iphone_evening_steps(schedule, key, dev, args, start, end, made, note):
     bundles = expand(local_path("coreai_bundles"))
     log(f"left this week: {', '.join(p['tag'] for p in left)}; done: {', '.join(p['tag'] for p in done) or 'none'}")
     tried, dropped, trouble, group, stop, heavy, read, box, store = {}, 0, {}, [], None, False, False, None, None
+    leftovers, sweep, budget = IPhoneLeftovers(), True, datetime.timedelta(minutes=10)
     if not dry and not iphone_screen.reader_ready(screen_reader()):
         with host_stage("compile the reader of the screen", MIN_TRANSFER, env=env, logger=log):
             failed = iphone_screen.build_reader(iphone_store.call, screen_reader())
@@ -10982,6 +11029,13 @@ def iphone_evening_steps(schedule, key, dev, args, start, end, made, note):
                 said = iphone_box(key, dev, env)
                 box = box_words(said) if said else ""
             store = iphone_storage(key, dev, env, dry)
+            # The launch has ended and this turn holds the phone again. Only a FETCH can leave another download.
+            if store is not None and hold is not None and sweep:
+                sweep = False
+                began = datetime.datetime.now()
+                if leftovers.clear(dev, store, min(end, began + budget)):
+                    store = iphone_storage(key, dev, env)
+                budget -= datetime.datetime.now() - began
             if store is None:
                 stop = "the phone did not tell its files"
                 break
@@ -11040,6 +11094,7 @@ def iphone_evening_steps(schedule, key, dev, args, start, end, made, note):
                     told.add(path)
                     log(f"model list: {path.name} is with the app")
                 failed = iphone_store.fetch_model(dev, step.item, min(room, 900 + step.gb * 1e9 / 3e6))
+                sweep = True
                 tried[step.item.name] = failed
             log(f"{step.item.name}: " + (f"FAILED: {failed}" if failed else "there"))
             if not failed:
@@ -11050,6 +11105,9 @@ def iphone_evening_steps(schedule, key, dev, args, start, end, made, note):
         finally:
             iphone_store.RUN = None
             hold_release(hold)
+    if leftovers.tried:
+        made.append(leftovers.words())
+        log(made[-1])
     plan = ([f"tomorrow: {tags(group)}"] if group else ["no part has room tomorrow"] if read else []) if by_hand is None else [
         f"part {by_hand} alone, by hand"]
     if plan:
