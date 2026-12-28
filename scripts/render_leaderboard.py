@@ -1349,7 +1349,8 @@ def _heavier_file(one, other):
     bits = [entry and _step_bits(entry) for entry in entries]
     if not all(bits) or max(bits) <= HEAVIER_FILE * min(bits):
         return ""
-    return f"the file of {(one, other)[bits.index(max(bits))][0]} is heavier: a reply step reads {max(bits):.1f} bits a weight against {min(bits):.1f}"
+    name = (one, other)[bits.index(max(bits))][0].split(" ")[0]      # without the release that a line beside the pinned one has in its name: every table says the same words
+    return f"the file of {name} is heavier: a reply step reads {max(bits):.1f} bits a weight against {min(bits):.1f}"
 
 
 def _days(one, other):

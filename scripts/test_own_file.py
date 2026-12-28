@@ -356,6 +356,8 @@ class OwnFile(unittest.TestCase):
             self.assertEqual(board.order("mac", LONG, *two), (who, board.AS_PUBLISHED))
             self.assertIn(words, board.not_ranked("mac", LONG, *two))
             self.assertNotIn(words, board.not_ranked("mac", LONG, *two, "prefill_tps"))     # a prompt is not read a weight at a time
+        # a newer release beside the pinned one has a line of its own in one table, and the words are the same in all
+        self.assertIn(words, board.not_ranked("mac", LONG, (ours[0] + " 0.20.0", ours[1]), mlx))
         # 5.0 against 4.5, and a file that was never read
         for file in ({"model_id": "unsloth/Qwen3-4B-GGUF/Q4_K_M", "model_file": "Qwen3-4B-Q4_K_M.gguf"}, UNREAD):
             self.assertFalse(any("is heavier" in w for w in board.not_ranked("mac", LONG, mlx, number("llama.cpp", 100, file))))
