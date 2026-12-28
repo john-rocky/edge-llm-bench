@@ -1,0 +1,10 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-29-dashboard-v1-m4max-k-gemma-4-26b-a4b-it-1-mac	litert-lm_litert-community_gemma-4-26B-A4B-it-litert-lm_gemma-4-26B-A4B-it-gpu_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-28T20:20:16Z	2026-12-28T20:20:27Z	3	12	12	0.84	2.19
+2026-12-29-dashboard-v1-m4max-k-gemma-4-26b-a4b-it-1-mac	litert-lm_litert-community_gemma-4-26B-A4B-it-litert-lm_gemma-4-26B-A4B-it-gpu_long-context-1024-gen256_ctx2048.jsonl	2	2026-12-28T20:22:00Z	2026-12-28T20:22:10Z	3	11	11	0.86	2.17
+2026-12-29-dashboard-v1-m4max-k-gemma-4-26b-a4b-it-1-mac	litert-lm_litert-community_gemma-4-26B-A4B-it-litert-lm_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-28T20:15:08Z	2026-12-28T20:15:21Z	3	14	14	0.75	1.28
+2026-12-29-dashboard-v1-m4max-k-gemma-4-26b-a4b-it-1-mac	litert-lm_litert-community_gemma-4-26B-A4B-it-litert-lm_long-context-1024-gen256_ctx2048.jsonl	2	2026-12-28T20:26:47Z	2026-12-28T20:27:00Z	3	14	14	0.67	1.83
+2026-12-29-dashboard-v1-m4max-k-gemma-4-26b-a4b-it-1-mac	llama_cpp_mlboydaisuke_edge-llm-bench-files_gemma-4-26B-A4B-it_gemma-4-26B-A4B-it-Q4_0-pure_gguf_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-28T20:16:52Z	2026-12-28T20:17:01Z	3	10	10	1.55	4.10
+2026-12-29-dashboard-v1-m4max-k-gemma-4-26b-a4b-it-1-mac	llama_cpp_mlboydaisuke_edge-llm-bench-files_gemma-4-26B-A4B-it_gemma-4-26B-A4B-it-Q4_0-pure_gguf_long-context-1024-gen256_ctx2048.jsonl	2	2026-12-28T20:25:11Z	2026-12-28T20:25:20Z	3	10	10	0.55	1.51
+2026-12-29-dashboard-v1-m4max-k-gemma-4-26b-a4b-it-1-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-28T20:13:14Z	2026-12-28T20:13:15Z	2	2	3	1.92	2.29
+2026-12-29-dashboard-v1-m4max-k-gemma-4-26b-a4b-it-1-mac	mlx-swift_mlx-community_gemma-4-26b-a4b-it-4bit_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-28T20:18:26Z	2026-12-28T20:18:36Z	3	11	11	1.52	3.01
+2026-12-29-dashboard-v1-m4max-k-gemma-4-26b-a4b-it-1-mac	mlx-swift_mlx-community_gemma-4-26b-a4b-it-4bit_long-context-1024-gen256_ctx2048.jsonl	2	2026-12-28T20:23:33Z	2026-12-28T20:23:43Z	3	11	11	1.66	3.29

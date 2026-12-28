@@ -1,0 +1,98 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-29T05:27:39+09:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. Real-time transcription of private phone calls. The data never leaves the device, ensuring that sensitive conversations remain completely confidential. A cl…",
+   "run_rules": {
+    "1140F44D-CBC3-4184-9879-A07EC746648A": [],
+    "20B746E0-5398-4117-A920-3B8B9B8CF500": [],
+    "22256419-BE42-4CBE-B7B5-552741793426": [],
+    "37F48074-87E5-447B-B5B0-2E3F125CCDA6": [],
+    "48CC17C5-0262-49B2-8D60-72E80339B5C2": [],
+    "6FD785FF-4CFC-419D-8E69-3A41A2D69508": [],
+    "D230DB20-EE52-483E-A228-CC354E09D0D4": [],
+    "DD46EFB1-2FC7-4C4D-9A74-5D17503266F0": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. Real-time voice translation during phone calls. The processing happens locally on the chip so there is no delay or reliance on a stable data connection. Thi…",
+   "run_rules": {
+    "2C9D03A4-8424-419F-9D06-B6E7521E6B3B": [],
+    "38977E18-2DBF-4C04-A329-B26971748582": [],
+    "529B74C8-9098-4158-BD08-63F6CE1A103E": [],
+    "A08116F7-9B50-4632-A728-DA2AACA61A76": [],
+    "E978F706-B2DB-4A11-87F1-9BABB851DDCE": [],
+    "ECF9073C-9935-4799-A257-4D0897CC2B1C": [],
+    "F4FEFAE1-E980-40F2-B028-8A676BC571A8": [],
+    "F780E871-95E7-4797-BD50-45C8D48EA167": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. Real-time transcription can occur without an internet connection, allowing for private and immediate text generation during live conversations. This ensures…",
+   "run_rules": {
+    "04022067-8508-437E-8B01-0BC4F48C8EAB": [],
+    "0DF77AB7-F594-47B1-A43A-CC86C6ED4E72": [],
+    "378FA836-E087-415C-B876-8373C4A20081": [],
+    "4324BEC0-E833-4C89-8ED4-6B3D072421C4": [],
+    "5B4ADF55-E883-44DE-B468-39387E15C5E3": [],
+    "5E5A4988-0FE7-4A79-8EF7-75319292C958": [],
+    "6EF1CF57-02E4-45D1-89A2-BC4E54598EA5": [],
+    "E36C47B1-BAB5-4246-93C2-6DBBC49BB8BC": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "5658F530-CC31-401E-BE49-B5750176E98D": [],
+    "7AD5EA16-AC18-4F38-8873-18EF439C776D": [],
+    "B8F5D4F0-C00E-4478-9293-A64D2AF3400F": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. Real-time transcription can occur without an internet connection to ensure privacy during sensitive meetings. This allows users to capture text locally with…",
+   "run_rules": {
+    "301784CE-07BE-4E1A-B435-46CBAF6F5A28": [],
+    "72CCD88D-AD6F-4299-B6DC-906241058D5D": [],
+    "75126C38-600C-4B31-99A4-58CA48B443EC": [],
+    "876B34DC-52CC-4451-8FC0-D2B37CCC2A64": [],
+    "C10669D0-E852-4073-8A38-1B68EA839357": [],
+    "E61A4423-0D7D-4683-8624-2ADCA3ECF304": [],
+    "FA782A4F-9A13-4CC9-8A10-ED15DF526A22": [],
+    "FCD32E9D-1456-4317-91E1-EC9112E88218": []
+   }
+  }
+ }
+}
