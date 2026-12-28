@@ -1,0 +1,41 @@
+launch	block	started_jst	model	task	side	file	counted	reason	passes	prompt_tokens	generated_tokens	prompt_tok_s	reply_tok_s	first_token_ms	whole_s	heat
+01	1	2026-12-28T10:41:58+09:00	Qwen3 0.6B	native-benchmark-1024x256	P	mlx-community/Qwen3-0.6B-4bit	yes	-	4	1024	256	7192.431	144.193	142.4	1.9178	nominal at start and end
+02	1	2026-12-28T10:44:04+09:00	Qwen3 0.6B	native-benchmark-1024x256	N	Qwen/Qwen3-0.6B-MLX-4bit	yes	-	4	1024	256	7275.210	146.706	140.8	1.8857	nominal at start and end
+03	1	2026-12-28T10:46:09+09:00	Qwen3 0.6B	long-context-1024-gen256	P	mlx-community/Qwen3-0.6B-4bit	yes	-	4	1355	256	5998.098	139.056	232.0	2.0670	nominal
+04	1	2026-12-28T10:48:15+09:00	Qwen3 0.6B	long-context-1024-gen256	N	Qwen/Qwen3-0.6B-MLX-4bit	yes	-	4	1355	256	6016.818	140.615	231.0	2.0412	nominal
+05	1	2026-12-28T10:50:20+09:00	Qwen3 0.6B	short-chat	P	mlx-community/Qwen3-0.6B-4bit	yes	-	4	19	128	599.333	213.189	33.0	0.6327	nominal
+06	1	2026-12-28T10:52:20+09:00	Qwen3 0.6B	short-chat	N	Qwen/Qwen3-0.6B-MLX-4bit	yes	-	4	19	128	586.456	222.165	33.0	0.6085	nominal
+07	1	2026-12-28T10:54:22+09:00	Qwen3 1.7B	short-chat	P	mlx-community/Qwen3-1.7B-4bit	yes	-	4	19	128	296.153	99.531	65.0	1.3505	nominal
+08	1	2026-12-28T10:56:27+09:00	Qwen3 1.7B	short-chat	N	Qwen/Qwen3-1.7B-MLX-4bit	yes	-	4	19	128	297.475	105.145	65.0	1.2812	nominal
+09	1	2026-12-28T10:58:50+09:00	Qwen3 4B	short-chat	P	mlx-community/Qwen3-4B-4bit	yes	-	4	19	128	175.345	44.708	109.0	2.9707	nominal
+10	1	2026-12-28T11:01:19+09:00	Qwen3 4B	short-chat	N	Qwen/Qwen3-4B-MLX-4bit	yes	-	4	19	128	175.672	47.435	109.0	2.8062	nominal
+11	2	2026-12-28T11:02:06+09:00	Qwen3 0.6B	native-benchmark-1024x256	N	Qwen/Qwen3-0.6B-MLX-4bit	yes	-	4	1024	256	7181.631	148.026	142.6	1.8722	nominal at start and end
+12	2	2026-12-28T11:04:10+09:00	Qwen3 0.6B	native-benchmark-1024x256	P	mlx-community/Qwen3-0.6B-4bit	yes	-	4	1024	256	7253.205	144.698	141.2	1.9113	nominal at start and end
+13	2	2026-12-28T11:06:14+09:00	Qwen3 0.6B	long-context-1024-gen256	N	Qwen/Qwen3-0.6B-MLX-4bit	yes	-	4	1355	256	5990.483	140.542	232.0	2.0477	nominal
+14	2	2026-12-28T11:08:21+09:00	Qwen3 0.6B	long-context-1024-gen256	P	mlx-community/Qwen3-0.6B-4bit	yes	-	4	1355	256	5973.555	139.680	233.0	2.0587	nominal
+15	2	2026-12-28T11:10:26+09:00	Qwen3 0.6B	short-chat	N	Qwen/Qwen3-0.6B-MLX-4bit	yes	-	4	19	128	594.324	221.956	33.0	0.6093	nominal
+16	2	2026-12-28T11:12:28+09:00	Qwen3 0.6B	short-chat	P	mlx-community/Qwen3-0.6B-4bit	yes	-	4	19	128	603.961	214.284	32.0	0.6291	nominal
+17	2	2026-12-28T11:14:30+09:00	Qwen3 1.7B	short-chat	N	Qwen/Qwen3-1.7B-MLX-4bit	yes	-	4	19	128	301.038	105.311	64.0	1.2786	nominal
+18	2	2026-12-28T11:16:34+09:00	Qwen3 1.7B	short-chat	P	mlx-community/Qwen3-1.7B-4bit	yes	-	4	19	128	297.638	100.224	65.0	1.3410	nominal
+19	2	2026-12-28T11:18:59+09:00	Qwen3 4B	short-chat	N	Qwen/Qwen3-4B-MLX-4bit	yes	-	4	19	128	174.808	47.493	110.0	2.8028	nominal
+20	2	2026-12-28T11:21:30+09:00	Qwen3 4B	short-chat	P	mlx-community/Qwen3-4B-4bit	yes	-	4	19	128	177.153	44.949	108.0	2.9543	nominal
+21	3	2026-12-28T11:22:18+09:00	Qwen3 0.6B	native-benchmark-1024x256	N	Qwen/Qwen3-0.6B-MLX-4bit	yes	-	4	1024	256	7225.366	146.821	141.7	1.8850	nominal at start and end
+22	3	2026-12-28T11:24:25+09:00	Qwen3 0.6B	native-benchmark-1024x256	P	mlx-community/Qwen3-0.6B-4bit	yes	-	4	1024	256	7258.034	144.909	141.1	1.9077	nominal at start and end
+23	3	2026-12-28T11:26:30+09:00	Qwen3 0.6B	long-context-1024-gen256	N	Qwen/Qwen3-0.6B-MLX-4bit	yes	-	4	1355	256	6002.403	140.744	231.0	2.0450	nominal
+24	3	2026-12-28T11:28:38+09:00	Qwen3 0.6B	long-context-1024-gen256	P	mlx-community/Qwen3-0.6B-4bit	yes	-	4	1355	256	5977.167	139.837	232.0	2.0572	nominal
+25	3	2026-12-28T11:30:43+09:00	Qwen3 0.6B	short-chat	N	Qwen/Qwen3-0.6B-MLX-4bit	yes	-	4	19	128	597.975	223.242	33.0	0.6058	nominal
+26	3	2026-12-28T11:32:44+09:00	Qwen3 0.6B	short-chat	P	mlx-community/Qwen3-0.6B-4bit	yes	-	4	19	128	590.281	214.298	33.0	0.6295	nominal
+27	3	2026-12-28T11:34:47+09:00	Qwen3 1.7B	short-chat	N	Qwen/Qwen3-1.7B-MLX-4bit	yes	-	4	19	128	300.396	105.398	64.0	1.2777	nominal
+28	3	2026-12-28T11:36:51+09:00	Qwen3 1.7B	short-chat	P	mlx-community/Qwen3-1.7B-4bit	yes	-	4	19	128	298.991	100.164	65.0	1.3414	nominal
+29	3	2026-12-28T11:39:17+09:00	Qwen3 4B	short-chat	N	Qwen/Qwen3-4B-MLX-4bit	yes	-	4	19	128	176.086	47.457	109.0	2.8051	nominal
+30	3	2026-12-28T11:41:50+09:00	Qwen3 4B	short-chat	P	mlx-community/Qwen3-4B-4bit	yes	-	4	19	128	177.538	44.963	108.0	2.9549	nominal
+31	4	2026-12-28T11:42:39+09:00	Qwen3 0.6B	native-benchmark-1024x256	P	mlx-community/Qwen3-0.6B-4bit	yes	-	4	1024	256	7300.883	143.857	140.3	1.9188	nominal at start and end
+32	4	2026-12-28T11:44:45+09:00	Qwen3 0.6B	native-benchmark-1024x256	N	Qwen/Qwen3-0.6B-MLX-4bit	yes	-	4	1024	256	7269.730	146.899	140.9	1.8806	nominal at start and end
+33	4	2026-12-28T11:46:51+09:00	Qwen3 0.6B	long-context-1024-gen256	P	mlx-community/Qwen3-0.6B-4bit	yes	-	4	1355	256	5973.636	139.594	233.0	2.0621	nominal
+34	4	2026-12-28T11:48:57+09:00	Qwen3 0.6B	long-context-1024-gen256	N	Qwen/Qwen3-0.6B-MLX-4bit	yes	-	4	1355	256	6007.752	140.853	231.0	2.0427	nominal
+35	4	2026-12-28T11:51:02+09:00	Qwen3 0.6B	short-chat	P	mlx-community/Qwen3-0.6B-4bit	yes	-	4	19	128	591.771	214.132	33.0	0.6299	nominal
+36	4	2026-12-28T11:53:02+09:00	Qwen3 0.6B	short-chat	N	Qwen/Qwen3-0.6B-MLX-4bit	yes	-	4	19	128	592.771	223.161	33.0	0.6052	nominal
+37	4	2026-12-28T11:55:04+09:00	Qwen3 1.7B	short-chat	P	mlx-community/Qwen3-1.7B-4bit	yes	-	4	19	128	294.675	100.286	66.0	1.3423	nominal
+38	4	2026-12-28T11:57:08+09:00	Qwen3 1.7B	short-chat	N	Qwen/Qwen3-1.7B-MLX-4bit	yes	-	4	19	128	301.038	105.345	64.0	1.2782	nominal
+39	4	2026-12-28T11:59:33+09:00	Qwen3 4B	short-chat	P	mlx-community/Qwen3-4B-4bit	yes	-	4	19	128	176.917	44.937	108.0	2.9559	nominal
+40	4	2026-12-28T12:02:04+09:00	Qwen3 4B	short-chat	N	Qwen/Qwen3-4B-MLX-4bit	yes	-	4	19	128	175.802	47.475	109.0	2.8049	nominal
