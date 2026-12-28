@@ -216,12 +216,14 @@ def rule_cases():
     ok((v["spread_n"], v["spread"], v["verdict"]) == (4, 3, "regression")
        and all("verdict" not in comparison for comparison in invalid),
        "NaN and infinities leave no verdict and cannot enter spread")
-    # few counted runs in a sitting: changed.thin has to see the drop too
+    # few counted runs in a sitting: changed.thin has to see the drop too. The limits are made up: those of version_moves.json move with the records, and two machines can have the same one
+    changed_rule._thin.clear()
+    changed_rule._thin.update({("phone", "GPU", "decode"): 30, ("Mac", "GPU", "decode"): 40})
     limit, mac = (changed_rule.thin_limit(platform, "GPU", "decode") for platform in ("android", "mac"))
     far = 100 / (1 + (limit + 20) / 100)        # a loss past the limit; `near`: one that is not
     near = 100 / (1 + (limit - 5) / 100)
     middle = 100 / (1 + (limit + mac) / 200)    # past a phone's limit, not past the Mac's
-    ok(limit < mac, "one version's replies scatter more on the Mac's GPU than on a phone's")
+    ok((limit, mac) == (30, 40), "each kind of machine has a limit of its own")
     for what, old, new, verdict in (
             ("three runs on both sides", [100, 101, 102], [79, 80, 81], "regression"),
             ("two runs, past the limit", [100, 101, 102], [far, far - 1], "regression"),
@@ -239,6 +241,7 @@ def rule_cases():
         apply_verdicts([s], [metric])
         v = point(s, "after")["vs_prev"][metric]
         ok(v["verdict"] == verdict and v["enough_runs"] is (verdict == "regression"), f"-30 % on a changed build, {what}: {verdict}")
+    changed_rule._thin.clear()      # read from the file again
     s = cell([("before", "after", -40, a, ("v2", [""]))])
     apply_verdicts([s], [metric])
     v = point(s, "after")["vs_prev"][metric]
