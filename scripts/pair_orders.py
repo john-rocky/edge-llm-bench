@@ -72,6 +72,7 @@ import itertools
 import json
 import math
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -337,6 +338,11 @@ def untold(line, read, shown):
                 yield "build"
 
 
+def model_label(model):
+    """Keep the full catalog key for grouping. A file's bit label cannot name both sides of a pair."""
+    return re.sub(r" \(Q[0-9][A-Z0-9_]*\)$", "", model)
+
+
 def pairs(numbers, one_runtime=False):
     """numbers: [(cell, arm_row result)] -> the lines. one_runtime: those of one runtime with itself (two files, two forms), in place of two runtimes."""
     return (line for line, _, _ in paired_runs(numbers, one_runtime))
@@ -366,7 +372,7 @@ def paired_runs(numbers, one_runtime=False):
                 step, ahead, sitting = board.by_numbers(plat, task, *sides, metric)
                 why = [w for w in (board.not_ranked if kind else board.why_none)(plat, task, *sides, metric) if (not far or w != far[2]) and not w.startswith(board.UNLIKE_STATES)]       # those two stand in the notes
                 found.append(({"device": device, "platform": plat, "backend": place.removeprefix(INTEGRATED), "unit": place if place.startswith(INTEGRATED) else "",
-                       "model": model, "task": task, "metric": metric,
+                       "model": model_label(model), "task": task, "metric": metric,
                        "rows": [{"runtime": c.get("runtime") or next((n for start, n in board.ENGINES.items() if arm.startswith(start)), arm), "arm": arm,
                                  **{k: c[k] for k in ("model_id", "artifact_file", "context_tokens")}, "context_note": board.context_note(plat, (arm, a)), "engine": a["engine"], "form": board.form_name(arm, a),
                                  "campaign": os.path.basename(a["campaign"]), "value": value} for (c, a), (arm, _), value in zip(two, sides, values)],
@@ -388,7 +394,7 @@ def notes(numbers):
     for (plat, device, model, task), line in sorted(groups.items()):
         for c, a in sorted(line, key=lambda n: [str(n[0][k]) for k in ("arm", "model_id", "artifact_file", "context_tokens")]):
             if said := board.row_notes(plat, task, (c["arm"], a), [(x["arm"], b) for x, b in line]):
-                yield {"device": device, "platform": plat, "model": model, "task": task,
+                yield {"device": device, "platform": plat, "model": model_label(model), "task": task,
                        **{k: c[k] for k in ("arm", "model_id", "artifact_file", "context_tokens")}, "campaign": os.path.basename(a["campaign"]), "notes": said,
                        "beside": board.notes_beside(plat, task, (c["arm"], a))}
 

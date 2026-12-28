@@ -214,6 +214,12 @@ class Orders(unittest.TestCase):
         with mock.patch.object(board, "_blocked", lambda *x: ["not the same prompt"]):
             self.assertEqual(self.pair(NEW, (LITERT, 20), (LLAMA, 20))["same"], "")
 
+    def test_the_model_name_leaves_the_bits_to_each_file(self):
+        lite = ("litert-lm", dict(model_id="litert-community/LFM2.5-350M", model_file="LFM2.5-350M_int8.litertlm"))
+        llama = ("llama.cpp", dict(model_id="LiquidAI/LFM2.5-350M-GGUF", model_file="LFM2.5-350M-Q8_0.gguf"))
+        line = self.lines(runs(NEW, (lite, 100), (llama, 80)))[0]["decode_tps"]
+        self.assertEqual(line["model"], "LFM2.5-350M")
+
     def test_each_file_of_a_collection_has_the_name_of_its_model(self):
         """One repository of the list holds files of several models: a file is never called after another one's model."""
         name_of, repo = pair_orders.model_names(), "mlboydaisuke/edge-llm-bench-files"
