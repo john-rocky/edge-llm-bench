@@ -94,7 +94,7 @@ class FileLeftOut(unittest.TestCase):
         self.write_rows(self.two_repositories())
         with patch.object(dash, "read_files", wraps=dash.read_files) as compare:
             measured = [c for c in self.build() if c["status"] == "measured"]
-        self.assertEqual({c["model"] for c in measured}, {GGUF, MODEL})
+        self.assertEqual([c["model"] for c in measured], [MODEL, MODEL])       # the shared repository holds files of several models: a row goes by its file
         self.assertEqual([len(call.args[2]) for call in compare.call_args_list], [2])
 
     def test_gaps_looks_up_the_other_repository_by_model(self):

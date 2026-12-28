@@ -5899,7 +5899,7 @@ def generate():
     beside = beside_tags()
     from render_dashboard import is_beside_capture    # here: render_dashboard imports this module
 
-    # (platform, device) -> logical model -> (runtime, model_id) -> rows
+    # (platform, device) -> logical model -> (runtime, model_id, file) -> rows
     tree = {}
     latest_stamp = ""
     for r in device_rows:
@@ -5914,9 +5914,10 @@ def generate():
         label = r["runtime"] if plat == "mac" and not marked else beside_label(r, plat, beside)
         if label == r["runtime"] and (marked or newer_than_pin(r)):
             continue    # measured beside the pinned release by a line that is gone, or left out on this device; or the pin went back
-        tree.setdefault((plat, r["device"]), {}) \
-            .setdefault(logical_model(r["model_id"]).split(" (")[0], {}) \
-            .setdefault((label, r["model_id"]), []).append(r)
+        mid, file = r["model_id"], r.get("model_file") or ""
+        # In a collection each file has its own row. A model named by its id keeps its history of replacement files.
+        slot = label, mid, file if logical_model(mid) == mid else ""
+        tree.setdefault((plat, r["device"]), {}).setdefault(form_model(mid, file), {}).setdefault(slot, []).append(r)
 
     lines = [
         BEGIN,
@@ -6000,7 +6001,8 @@ def generate():
                 lines.append("| runtime | artifact | quant | engine | warm tok/s | cold tok/s | bw util | prefill tok/s | TTFT ms | mem MB | GSM8K | captured |")
                 lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|")
                 entries = []
-                for (rt, mid), rows in arms.items():
+                for slot, rows in arms.items():
+                    rt, mid, _ = slot
                     a = cell_row(rows)
                     q = qlook.get((mid, rt.split(" ")[0]))
                     if q:
@@ -6009,22 +6011,23 @@ def generate():
                         qtxt = f"{float(qbest['acc'])*100:.1f}% (n={qbest['n']}, thinking {thinking})"
                     else:
                         qtxt = "—"
-                    entries.append((a["warm"] or 0, rt, mid, a, qtxt))
-                line = {(rt, mid): (rt, a) for _, rt, mid, a, _ in entries if a["warm" if plat != "android" else "cold_median"]}
+                    entries.append((a["warm"] or 0, slot, a, qtxt))
+                line = {slot: (slot[0], a) for _, slot, a, _ in entries if a["warm" if plat != "android" else "cold_median"]}
                 line = read_files(plat, HEADLINE_TASK, line)
                 marks = unlike_marks(plat, HEADLINE_TASK, line)
                 # a number that is in no order for its reply stands below the others
                 last = {key for key, (_, a) in settled(plat, HEADLINE_TASK, line).items()
                         if headline_reply(plat, HEADLINE_TASK, a, "told") and not a.get("every_reply")}
-                entries.sort(key=lambda e: (e[1:3] not in last, e[:3]), reverse=True)
-                for _, rt, mid, a, qtxt in sorted(entries, key=lambda e: PLACES.index(place(plat, e[1]))):
+                entries.sort(key=lambda e: (e[1] not in last, e[:2]), reverse=True)
+                for _, slot, a, qtxt in sorted(entries, key=lambda e: PLACES.index(place(plat, e[1][0]))):
+                    rt, mid, _ = slot
                     warm_txt, cold_txt = (marked_value(a, a[k], fmt(a[k])) for k in ("warm", "cold_median"))
                     headline = a["warm"] if plat != "android" else a["cold_median"]
                     if headline and plat != "android":
                         warm_txt += apart_mark(plat, rt, a)
                     elif headline:
                         cold_txt += apart_mark(plat, rt, a)
-                    mark = " ".join(filter(None, (marks.get((rt, mid)), headline and beside_mark(plat, rt, a))))
+                    mark = " ".join(filter(None, (marks.get(slot), headline and beside_mark(plat, rt, a))))
                     warm_txt += note_beside(beside_words(a, "warm"), mark if plat != "android" else "")
                     cold_txt += note_beside(beside_words(a, "cold"), mark if plat == "android" else "")
                     if mark:
@@ -6040,14 +6043,14 @@ def generate():
                     else:
                         cold_txt += at.get("decode_tps", "")
                     bw = fmt_bw(share_of_rows(headline, rt.split(" ")[0], mid, dev, plat, a["model_file"], a["date"], **a["content"]))
-                    warm_txt, cold_txt = _with_file_note(plat, rt, line.get((rt, mid), (rt, a))[1], warm_txt, cold_txt)
+                    warm_txt, cold_txt = _with_file_note(plat, rt, line.get(slot, (rt, a))[1], warm_txt, cold_txt)
                     lines.append(
                         f"| {with_place(plat, rt)} | `{mid}`{sampler_detail(a)} | {a['quant']} | {engine_words(rt, a['engine'])} | {warm_txt} | "
                         f"{cold_txt} | {bw} | {marked_value(a, a['prefill'], fmt(a['prefill']))}{prompt_note(a['prefill_apart'])}{at.get('prefill_tps', '')} | "
                         f"{marked_value(a, a['ttft'], fmt(a['ttft']))}{ttft_note(a)}{at.get('ttft_ms', '')} | "
-                        f"{marked_value(a, a['mem'], fmt(a['mem']))}{mem_note(a['mem_left_out'])}{mem_note(a['mem_apart'])} | {qtxt} | {a['date']}{note_beside(not_again(arms[rt, mid], a))}{left_out_note(a)} |")
+                        f"{marked_value(a, a['mem'], fmt(a['mem']))}{mem_note(a['mem_left_out'])}{mem_note(a['mem_apart'])} | {qtxt} | {a['date']}{note_beside(not_again(arms[slot], a))}{left_out_note(a)} |")
                 lines.append("")
-                for note in table_notes(a for _, _, _, a, _ in entries):
+                for note in table_notes(a for _, _, a, _ in entries):
                     lines.extend([note, ""])
             if single:
                 details = []
@@ -6056,7 +6059,7 @@ def generate():
                 lines.append("| model | runtime | artifact | quant | engine | warm tok/s | cold tok/s | captured |")
                 lines.append("|---|---|---|---|---|---|---|---|")
                 for model in sorted(single):
-                    for (rt, mid), rows in single[model].items():
+                    for (rt, mid, _), rows in single[model].items():
                         a = cell_row(rows)
                         details.append(a)
                         # same ⚠ as the comparison branch — a wide cell is no

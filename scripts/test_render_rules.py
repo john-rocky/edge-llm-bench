@@ -286,6 +286,29 @@ class LeaderboardColumns(unittest.TestCase):
                                 ttft_ms=str(first), mem_resident_median_mb=str(memory)))
         return out
 
+    def test_a_phone_lists_each_file_of_a_model_collection(self):
+        repo = "org/collection"
+        files = ("Qwen3-1.7B-Q4_0.gguf", "Qwen3-1.7B-Q8_0.gguf", "Qwen3-4B-Q4_0.gguf")
+        rows = [dict(r, model_file=file, decode_tps=str(speed))
+                for file, speed in zip(files, (31, 24, 12)) for r in self.rows("android", "llama.cpp", repo)]
+        with patch.object(render_leaderboard, "load", lambda name: rows if name == "device-runs.csv" else []):
+            text = render_leaderboard.generate()
+        shown = [line for line in text.splitlines() if f"`{repo}`" in line]
+        self.assertEqual(len(shown), 3)
+        self.assertIn("**Qwen 3 1.7B**", text)
+        self.assertIn("| Qwen 3 4B |", text)
+        for speed in ("31.0", "24.0", "12.0"):
+            self.assertTrue(any(speed in line for line in shown), shown)
+
+    def test_model_names_survive_two_files_in_one_slot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "models.cells")
+            with open(path, "w") as fh:
+                for name in ("Qwen3-1.7B/a", "Qwen3-1.7B/b", "Qwen3-4B/c"):
+                    fh.write(f"android llama.cpp org/collection short-chat file={name}.gguf\n")
+            cells = render_dashboard.load_cells(path)
+        self.assertEqual([c["model"] for c in cells], ["Qwen 3 1.7B", "Qwen 3 1.7B", "Qwen 3 4B"])
+
     def test_the_cold_column_is_the_median_of_three_launches(self):
         rows = [r for platform, runtime, model_id in (
             ("android", "litert-lm-gpu", "org/two"), ("android", "litert-lm-cpu", "org/two"), ("android", "litert-lm-gpu", "org/one"),

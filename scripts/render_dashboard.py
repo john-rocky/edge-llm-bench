@@ -88,7 +88,7 @@ from bench_common import (matches_prompt, prompt_key, text_prompt, DEVICE_DISPLA
 from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # noqa: E402,F401
                                 PROTOCOL_TASK_PREFIX, REGIME, SECOND_PASS_PLATFORMS, arm_row,
                                 counts_at_any_fall, headline_regime, rising_reason, run_ended_reason, first_full_pass, prompt_fields, prompt_text, ttft_note, long_answers, long_answer,
-                                would_pool)
+                                would_pool, form_model)
 import set_aside  # noqa: E402
 from reasons import FILE_ONLY, LIST_ONLY, reason_text  # noqa: E402
 from validate_cells import (MAC_BESIDE_PROGRAMS, METAL_BUILD, MAC_BESIDE_RUNTIMES, KEEPS_LAST_NUMBER, is_release, parse_exclude_on,  # noqa: E402
@@ -167,15 +167,20 @@ def _arm_of(plat, runtime, opts):
     return runtime
 
 
-def model_row(mid):
+def model_row(mid, file=""):
     """Dashboard row label = the model block (family + size). LOGICAL_MODELS
     keeps recipe variants apart ("Gemma 4 E2B (QAT OptiQ)") so pivots never
     pool them; here the cell key is (arm, model_id, task, allocation), nothing pools, and the
     recipe travels in the detail table — so the parenthetical comes off the
     row label. load_cells restores it where two cells of one arm would
     otherwise share a row (the CQ4 lineages case)."""
+    return form_model(mid, file)
+
+
+def full_model(mid, file):
+    """Keep recipe names where the id names a model. A collection needs the file as well."""
     name = logical_model(mid)
-    return name.split(" (", 1)[0] if " (" in name else name
+    return name if name != mid else form_model(mid, file)
 
 
 def ctx_key(v):
@@ -342,7 +347,7 @@ def load_cells(path, rows=None):
                 cells.append({
                     "platform": plat, "runtime": rt, "arm": arm,
                     "model_id": mid, "task": task, "opts": opts, "line": lineno,
-                    "model": model_row(mid), "exclude": opts.get("exclude"),
+                    "model": model_row(mid, opts.get("file", "")), "exclude": opts.get("exclude"),
                     # {schedule.json device key: reason}; exclusion() reads it per device
                     "exclude_on": parse_exclude_on(opts["exclude-on"]) if opts.get("exclude-on") else {},
                     "anchor": opts.get("anchor") == "1",
@@ -362,7 +367,7 @@ def load_cells(path, rows=None):
     for group in seen.values():
         if len({(c["model_id"], c["opts"].get("file")) for c in group}) > 1:
             for c in group:
-                c["model"] = logical_model(c["model_id"])
+                c["model"] = full_model(c["model_id"], c["opts"].get("file", ""))
     return cells
 
 
@@ -709,7 +714,7 @@ def last_measured(c):
 def page_model(c):
     """The model of a row whatever its file: two files of one model are two rows of one model."""
     model_id = c["model_id"]
-    name = logical_model(model_id)
+    name = full_model(model_id, c.get("file", ""))
     if name != model_id:
         return name
     from names import model_name
