@@ -717,7 +717,7 @@ class Lengths:
 
     def launch(self, key, c):
         """(seconds of one launch, where the number is from)."""
-        label = f"{hold_eta.launch_label(c['runtime'], c['opts'].get('backend'), c['model_id'], c['task'])}|1"
+        label = f"{hold_eta.launch_row('android', c['runtime'], c['model_id'], c['task'], c['opts']).label}|1"
         mine = self.of.get(key, {})
         if label in mine:
             return mine[label], "log"
@@ -729,14 +729,15 @@ class Lengths:
                 best = max(best or (0.0, ""), (theirs[label] * ratio, f"estimate: {other}'s log x {ratio:.2f}"))
         if best:
             return best
-        task = [s for x, s in mine.items() if x.endswith(f" {c['task']}|1")] or list(mine.values())
+        task = [s for x, s in mine.items() if x.endswith("|1") and " beside=" not in x
+                and x[:-2].partition(" file=")[0].endswith(" " + c["task"])] or list(mine.values())
         return (max(task), "estimate: this phone's longest launch of the task") if task else (
             float(hold_eta.DEFAULT_LAUNCH_S), "estimate: no length on record")
 
     def row(self, key, c):
         """(seconds of all its launches, basis, {label: seconds} the job lacks)."""
         one, basis = self.launch(key, c)
-        label = f"{hold_eta.launch_label(c['runtime'], c['opts'].get('backend'), c['model_id'], c['task'])}|1"
+        label = f"{hold_eta.launch_row('android', c['runtime'], c['model_id'], c['task'], c['opts']).label}|1"
         return one * int(c["opts"].get("runs", "3")), basis, {} if basis == "log" else {label: one}
 
 

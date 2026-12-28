@@ -431,6 +431,13 @@ def case_no_test(tmp):
 def case_jobs(tmp):
     """One model at one bit width is one job: a gap run takes the rows its cell is compared with along."""
     print("--- the rows a number is compared with")
+    lengths = gf.Lengths(tmp, [])
+    lengths.of = {"phone": {"llama.cpp o/A short-chat file=one/a.gguf|1": 320, "llama.cpp o/A other|1": 920}}
+    c = dict(runtime="llama.cpp", model_id="o/A", task="short-chat", opts={"file": "one/a.gguf"})
+    ok(lengths.row("phone", c) == (960, "log", {}), "the gap uses the file's own launches")
+    c["opts"]["file"] = "two/a.gguf"
+    ok(lengths.row("phone", c)[2] == {"llama.cpp o/A short-chat file=two/a.gguf|1": 320},
+       "the estimate uses the same task and names the new file")
     for said, bits in (("wNa8o8 (int2/int4/int8 + int8 activations, QAT)", 4), ("8da4w: int8 dynamic activations x int4", 4),
                        ("INT8 (dynamic_wi8_afp32: int8 weights, FP32 act)", 8), ("INT4 (dynamic, block-32 weights, FP32 act)", 4),
                        ("mixed int4 + int8, Hadamard 1024 (qwen3_5_mixed48_h1024)", 4), ("Q4_K_M", 4), ("Q8_0", 8), ("BF16", 16),

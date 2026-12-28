@@ -66,6 +66,63 @@ class OrderTests(unittest.TestCase):
         self.assertEqual({where["round"]: where["of"] for _, where in launched}, {rnd: len(names) for rnd, names in out.items()})
         return ["".join(names) for _, names in sorted(out.items())]
 
+    def test_launch_labels_in_the_plan_and_gate(self):
+        for file in ("a.gguf", "one/a.gguf"):
+            opts = {"file": file, "beside": "b9", "engine-build": "b9"}
+            c = dict(runtime="llama.cpp", model_id="o/A", task=TASK, opts=opts)
+            label = f"llama.cpp o/A {TASK}" + (" file=one/a.gguf" if "/" in file else "")
+            name = label + " beside=b9"
+            self.assertEqual(campaign.launch_label(c), name)
+            planned = hold_eta.launch_row("android", **c)
+            self.assertEqual(planned.label, name)
+            guard = campaign.beside_guard.Guard([c], print, campaign.arm_of, campaign.launch_label)
+            guard.plan(json.dumps([900, {planned.label: 320}]), [c], campaign.launch_label, lambda _: 120)
+            self.assertEqual(guard.expected[id(c)], 200)
+            sitting = hold_eta.Sitting()
+            sitting.feed("[2099-01-01 01:00:00] $ gtimeout --kill-after=60 900 bench matrix a.cells --platform android")
+            sitting.feed(f"=== {name} (01:00:01)")
+            sitting.feed(f"gate ahead: {label} (LEVEL)")
+            sitting.feed(f"gate plan: re-run 1 of 1 payload cells: {label}")
+            self.assertEqual(sitting.current.launches[0].label, name)
+            self.assertEqual(sitting.current.ahead, [label])
+            self.assertEqual(sitting.current.gate, [label])
+
+    def test_old_launches_need_one_matching_row_in_the_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cells = Path(tmp, "run.cells")
+            label = f"llama.cpp o/A {TASK}"
+            small, large = (label + f" file={n}/a.gguf" for n in ("one", "two"))
+            for files, first, want in ((["one"], label, {small: 320}), (["one", "two"], label, {}),
+                                       (["one", "two"], small, {small: 320})):
+                cells.write_text("".join(f"android {label} file={n}/a.gguf\n" for n in files))
+                Path(tmp, "2099-01-01-phone.log").write_text(
+                    f"[2099-01-01 01:00:00] $ gtimeout --kill-after=60 1800 bench matrix {cells} --platform android\n"
+                    f"=== {first} (01:00:00)\n=== {large} (01:05:20)\n[2099-01-01 01:20:40] bench matrix exit 0\n")
+                h = hold_eta.history(tmp, "phone")
+                expected = {k + "|1": [v] for k, v in {**want, large: 920}.items()}
+                self.assertEqual(h["launches"], expected)
+                self.assertEqual(h["made"][f"matrix|{cells}"], [dict.fromkeys(expected, 1)])
+                self.assertEqual(set(h["replies"]), set(expected))
+                self.assertEqual(set(h["rests"]), set(expected))
+
+    def test_another_file_does_not_lengthen_the_list(self):
+        small, large = (hold_eta.launch_row("android", "llama.cpp", "o/A", TASK, {"file": f"{n}/a.gguf"})
+                        for n in ("one", "two"))
+        other = hold_eta.Row("llama.cpp o/B short-chat", 3, False)
+        stage = hold_eta.Stage("matrix", "one.cells", "one", rows=[small, other])
+        history = {"leads": {}, "stages": {}, "launches": {small.label + "|1": [320] * 3, other.label + "|1": [840] * 3}}
+        self.assertEqual(hold_eta.Sitting([stage], history).start_length(stage), 3510)
+        history["launches"].setdefault(large.label + "|1", [])[:0] = [920] * 3
+        self.assertEqual(hold_eta.Sitting([stage], history).start_length(stage), 3510)
+
+    def test_saved_lengths_from_before_the_log_named_each_file(self):
+        rows = [hold_eta.launch_row("android", "llama.cpp", "o/A", TASK, {"file": f"{n}/a.gguf"}) for n in ("one", "two")]
+        history = {"launches": {f"llama.cpp o/A {TASK}|1": [320]}, "stages": {}, "leads": {}}
+        for plan, expected in ((rows[:1], 320), (rows, None)):
+            stage = hold_eta.Stage("matrix", "one.cells", "one", rows=plan)
+            sitting = hold_eta.Sitting([stage], history)
+            self.assertEqual(sitting._known((rows[0].label, 1), {}), expected)
+
     def test_rounds_of_the_2k_text_ask_for_the_rest_by_name(self):
         """With ROUNDS the runner reads no rest from the rows, so a list of large models must not start with the default one."""
         with tempfile.TemporaryDirectory(prefix="round-order-") as tmp:

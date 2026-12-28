@@ -211,7 +211,7 @@ class Lists(unittest.TestCase):
             self.assertEqual(sitting.length((label, 3), {}, st), takes, (rows, passes))
         # the same evening: the anchor sitting made both replies minutes before the list
         st, sitting = self.plan([ANCHOR, other], {f"{label}|3": 420})
-        before = SimpleNamespace(key=(label, 3), end=1, before_gate=False, passes=2, seconds=lambda: 900)
+        before = SimpleNamespace(key=(label, 3), label=label, end=1, before_gate=False, passes=2, seconds=lambda: 900)
         sitting.stages.insert(0, SimpleNamespace(launches=[before], rows=[]))
         own = sitting.own_lengths()
         self.assertEqual((own[label, 3], sitting.length((label, 3), own, st)), ([900], 900 - 90 - 360))

@@ -554,11 +554,11 @@ def in_turns(cell):
 def launch_label(cell):
     """Launch label with the full arm for an explicit CPU override, runtime[/backend] otherwise; a
     beside= row says its release."""
-    tail = f" beside={cell['opts']['beside']}" if cell["opts"].get("beside") else ""
-    if {"ynnpack", "drafter", "native-prompt"} & cell["opts"].keys():
-        return f"{arm_of(cell)} {cell['model_id']} {cell['task']}{tail}"
-    backend = cell["opts"].get("backend")
-    return f"{cell['runtime']}{'/' + backend if backend else ''} {cell['model_id']} {cell['task']}{tail}"
+    opts = cell["opts"]
+    runtime, backend = cell["runtime"], opts.get("backend")
+    if {"ynnpack", "drafter", "native-prompt"} & opts.keys():
+        runtime, backend = arm_of(cell), None
+    return beside_guard.launch_label(runtime, backend, cell["model_id"], cell["task"], opts.get("file"), opts.get("beside"))
 
 
 def arm_of(cell):

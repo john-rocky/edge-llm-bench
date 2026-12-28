@@ -101,6 +101,14 @@ LONG_TEXT = re.compile(r"^(?:long-context|native-benchmark)-(\d+)")
 ENGINES_RE = re.compile(r"litert_lm|llama|ortgenai_run|model_benchmark|executorch|et_native_|et_gemma4_|gemma4_e2e_")
 
 
+def launch_label(runtime, backend, model_id, task, file="", beside=""):
+    """The runner and its time plan share this label. A folder can hold a separate model."""
+    name = f"{runtime}{'/' + backend if backend else ''} {model_id} {task}"
+    if file and "/" in file and not file.startswith(("/", "~/", "./", "../")):
+        name += f" file={file}"
+    return name + (f" beside={beside}" if beside else "")
+
+
 def build_of(cell):
     """The build a beside= row runs, "<runtime>/<engine-build>"; None for any other row (run_campaign.parse_cells and
     render_dashboard.load_cells rows alike)."""

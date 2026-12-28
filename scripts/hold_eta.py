@@ -69,6 +69,7 @@ import typing
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import beside_guard  # noqa: E402
+from beside_guard import launch_label  # noqa: E402
 import phone_line  # noqa: E402
 from render_dashboard import arm_of, load_cells  # noqa: E402
 
@@ -109,10 +110,11 @@ RELEASED = re.compile(r"^hold released")
 # a beside=<tag> row's launch (a newer release beside the pinned row) has its tag in its label: the release may be slower than
 # the pinned row, or end at once, and must not change what the pinned row is taken to need
 BESIDE = r"(?: beside=\S+)?"
-LAUNCH = re.compile(r"^=== (\S+) (\S+) (\S+)(" + BESIDE + r") \((\d\d):(\d\d):(\d\d)\)\s*$")
+LABEL = r"\S+ \S+ \S+(?: file=\S+)?" + BESIDE
+LAUNCH = re.compile(r"^=== (" + LABEL + r") \((\d\d):(\d\d):(\d\d)\)\s*$")
 RUN_LINE = re.compile(r"^run \d+/(\d+)\b(?:.* passes=(\d+)\s*$)?")
 ROUND = re.compile(r"^--- round (\d+)/(\d+) complete")
-GATE_AHEAD = re.compile(r"^gate ahead: (\S+ \S+ \S+)" + BESIDE + r" \(")
+GATE_AHEAD = re.compile(r"^gate ahead: (" + LABEL + r") \(")
 GATE_PLAN = re.compile(r"^gate plan: re-run (\d+) of \d+ payload cells[^:]*(?::\s*(.*))?$")
 GATE_RERUN = re.compile(r"^gate: .*?(?: cooldown (\d+)s,)? re-run once")
 GATE_DEFER = re.compile(r"^gate: .* re-run deferred")
@@ -128,11 +130,6 @@ HOST_WAIT = re.compile(r"^(?:WARN )?phone host .+?(?:: waited | after )(\d+(?:\.
 IOS_VERDICT = re.compile(r"^pulled=\d+ verdict=(.*)$")
 # scripts/bench_matrix_iphone.sh THERMAL_COOLDOWN / SERIOUS_COOLDOWN: the wait before an iPhone re-run
 IOS_GATE_COOLDOWN_S, IOS_SERIOUS_S = 240, 600
-
-
-def launch_label(runtime, backend, model_id, task):
-    """A cell as the Android runner's launch line names it (run_campaign.launch_label)."""
-    return f"{runtime}{'/' + backend if backend else ''} {model_id} {task}"
 
 
 def block_launches(runs):
@@ -197,6 +194,33 @@ class Replies(typing.NamedTuple):
     then: int           # those of a launch whose run line does not say
 
 
+def _old_labels(rows):
+    """Old labels of a list. An empty value means more than one row could have run."""
+    names = {}
+    for row in rows:
+        old = re.sub(r" file=\S+", "", row.label)
+        names[old] = row.label if old not in names else ""
+    return names
+
+
+def _saved_lengths(stages, lengths):
+    """The oldest saved histories predate per-list launch counts. Use only unique labels in the replay plan."""
+    if "made" in lengths or not any(" file=" in r.label for s in stages for r in s.rows or ()):
+        return lengths
+    names = _old_labels(r for s in stages for r in s.rows or ())
+
+    def renamed(table):
+        out = {}
+        for key, values in table.items():
+            label, sep, runs = key.rpartition("|")
+            name = names.get(label, label)
+            if name:
+                out[name + sep + runs] = values
+        return out
+
+    return {**lengths, **{k: renamed(lengths[k]) for k in ("launches", "rests", "replies") if k in lengths}}
+
+
 class Stage:
     """One run of the sitting: `bench matrix <cells>` (or a retake's `bench profile <cells>`)."""
 
@@ -216,6 +240,7 @@ class Stage:
         self.announced = 0          # re-runs the gate announced (`gate: ... re-run once`)
         self.announced_at = None
         self.cooled = []            # the seconds before each announced re-run, as its line says
+        self.old_labels = None
         self.rests = {}             # {launch label: its row's cooldown=}, of an Android run
         self.deferred = 0           # re-runs the gate did not start (`gate: ... re-run deferred`, release_by)
         self.deferred_late = 0      # of them, announced first (deferred after the cooldown)
@@ -237,6 +262,15 @@ class Stage:
     @property
     def key(self):
         return f"{self.kind}|{self.cells}"
+
+    def resolve(self, label):
+        """Use an old launch only if its list points to one row. Keep its time boundary either way."""
+        if self.old_labels is None:
+            rows = self.rows
+            if rows is None:
+                rows, self.rests = _log_rows(self.cells)
+            self.old_labels = _old_labels(rows)
+        return self.old_labels.get(label, label)
 
     def anchor_runs(self, label):
         return next((r.runs for r in self.rows or () if r.anchor and r.label == label), None)
@@ -269,12 +303,12 @@ class Stage:
 
     def made(self):
         """Counter of the launches made, by Launch.key, the gate's re-runs left out."""
-        return collections.Counter(l.key for l in self.launches if not l.rerun)
+        return collections.Counter(l.key for l in self.launches if l.label and not l.rerun)
 
 
 def _kind(label):
     """(task, engine) of a launch's label."""
-    words = label.split(" ")
+    words = label.partition(" file=")[0].split(" ")
     return words[-1], words[0]
 
 
@@ -290,7 +324,7 @@ class Sitting:
 
     def __init__(self, stages=(), lengths=None, deadline=None, send=None):
         self.stages = list(stages)
-        self.hist = lengths or {"launches": {}, "stages": {}, "leads": {}}
+        self.hist = _saved_lengths(self.stages, lengths) if lengths else {"launches": {}, "stages": {}, "leads": {}}
         self.deadline = deadline
         self.send = dict(send or {})
         # the Android runner's BENCH_GATE_DEADLINE: no gate re-run ends past it
@@ -353,12 +387,12 @@ class Sitting:
             return moved
         m = LAUNCH.match(line)
         if m:
-            t = self._at(int(m.group(5)), int(m.group(6)), int(m.group(7)))
+            t = self._at(int(m.group(2)), int(m.group(3)), int(m.group(4)))
             if t is None:
                 return False
             self._tick(t)
             self._close_launch(t)
-            label = f"{m.group(1)} {m.group(2)} {m.group(3)}{m.group(4)}"
+            label = st.resolve(m.group(1))
             if st.in_gate:
                 runs, rerun, tail = st.runs_of(label), True, True
             elif st.anchor_gate:
@@ -388,12 +422,12 @@ class Sitting:
             return True
         m = GATE_AHEAD.match(line)
         if m:
-            st.ahead.append(m.group(1))
+            st.ahead.append(st.resolve(m.group(1)).split(" beside=")[0])
             self.events += 1
             return True
         m = GATE_PLAN.match(line)
         if m:
-            names = [re.sub(BESIDE + "$", "", x.strip()) for x in (m.group(2) or "").split(" | ") if x.strip()]
+            names = [st.resolve(x.strip()).split(" beside=")[0] for x in (m.group(2) or "").split(" | ") if x.strip()]
             st.gate = names if len(names) == int(m.group(1)) else [None] * int(m.group(1))
             st.in_gate = True
             self._close_launch(self.clock, timed=False)
@@ -571,7 +605,7 @@ class Sitting:
         return out
 
     def _ended(self):
-        return [l for st in self.stages for l in st.launches if l.end is not None and not l.before_gate]
+        return [l for st in self.stages for l in st.launches if l.label and l.end is not None and not l.before_gate]
 
     def _records(self, name, key, st, rests=()):
         """[(a length on record of the launch `name` ("<label>|<runs>"), the replies it says, the seconds a launch of `key` in the
@@ -711,7 +745,7 @@ class Sitting:
 
     def rest(self, label, st=None):
         """Seconds the phone rests in one launch of `label`, by the rows of its list `st`; 0 for a label it has no row of. A
-        label names no file: another list can have the same model at more bits, with a longer rest. Without `st`: the longest
+        label may omit a file. Another list can have the same model at more bits, with a longer rest. Without `st`: the longest
         of the sitting's lists."""
         label = label.split(" beside=")[0]
         return max((r.rest for s in ([st] if st else self.stages) for r in s.rows or ()
@@ -1068,23 +1102,24 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
                 continue    # an older log: the run's own lengths only, the launches' stay the newest logs'
             if st.launches:
                 out["leads"][st.key].append(max((st.launches[0].start - st.start).total_seconds() - st.lead_waited, 0.0))
-            cooldowns = _cooldowns(st.cells)
             for l, then in reversed([*zip(st.launches, [*st.launches[1:], None])]):
-                if l.end is not None and not l.before_gate:
+                if l.label and l.end is not None and not l.before_gate:
                     out["launches"][f"{l.label}|{l.runs}"].append(l.seconds())
                     out["replies"][f"{l.label}|{l.runs}"].append(l.passes)
-                    out["rests"][f"{l.label}|{l.runs}"].append(None if then is None or then.rerun else cooldowns.get(then.label))
+                    out["rests"][f"{l.label}|{l.runs}"].append(None if then is None or then.rerun else st.rests.get(then.label))
     return {k: dict(v) for k, v in out.items()}
 
 
 def launch_row(platform, runtime, model_id, task, opts):
     """The Row of a cells row; a beside=<tag> row's label is its pinned row's with the tag (BESIDE)."""
     backend, engine = opts.get("backend"), runtime
-    if platform == "android" and ("ynnpack" in opts or "drafter" in opts):
+    if platform == "android" and {"ynnpack", "drafter", "native-prompt"} & opts.keys():
         runtime, backend = arm_of(platform, runtime, opts), None
+        if opts.get("native-prompt") == "text":
+            runtime += "-prompt-text"
     # two processes a run: android/bench/run_cell.py llama_bench_two_launch
     processes = 2 if runtime == "llama.cpp" and task.startswith("native-benchmark-") else 1
-    label = launch_label(runtime, backend, model_id, task) + (f" beside={opts['beside']}" if "beside" in opts else "")
+    label = launch_label(runtime, backend, model_id, task, opts.get("file"), opts.get("beside"))
     return Row(label, int(opts.get("runs", "3")), opts.get("anchor") == "1", int(opts.get("cooldown", REST_S)) * processes,
                beside_guard.build_of({"runtime": engine, "opts": opts}))
 
@@ -1136,13 +1171,14 @@ def release_days(cells_path):
     return days
 
 
-def _cooldowns(cells_path):
-    """{launch label: the rest before it} of an Android cells file as it is now; {} when it does not read."""
+def _log_rows(cells_path):
+    """Android rows and rests of the list named by a log. The list may have gone away."""
     try:
-        return {launch_row("android", c["runtime"], c["model_id"], c["task"], c["opts"])[0]: int(c["opts"].get("cooldown", REST_S))
-                for c in load_cells(os.path.join(ROOT, cells_path)) if c["platform"] == "android"}
+        cells = [c for c in load_cells(os.path.join(ROOT, cells_path)) if c["platform"] == "android"]
+        rows = [launch_row("android", c["runtime"], c["model_id"], c["task"], c["opts"]) for c in cells]
+        return rows, {r.label: int(c["opts"].get("cooldown", REST_S)) for r, c in zip(rows, cells)}
     except (OSError, ValueError, KeyError):
-        return {}
+        return [], {}
 
 
 def cache_form(arm, model_file, engine_sum, context):
