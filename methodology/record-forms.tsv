@@ -1,5 +1,5 @@
 # The ways in which a run may be written down. scripts/record_forms.py reads and writes this list; since = the day of the first set of runs written that way, or the day it was tried before.
-number	8
+number	9
 columns	backend_registered battery_state bench_pass beside beside_cores beside_gpu_pct beside_host_cores beside_read campaign cold_run context_tokens counted_pass cpu_cap_drop_pct cpu_cap_start_drop_pct cpu_capped cpu_library cpu_mask cpu_max_freq cpu_threads decode_tps decode_tps_before decode_tps_counted decode_tps_mean decode_tps_wall device energy_j_per_tok engine_artifact engine_cache engine_cache_from engine_stamped engine_version first_ever first_step_in_reply_ms first_step_max_ms first_step_ms first_step_warm_ms gen_tokens gen_tokens_from gpu_mem_counter gpu_mem_not_resident_mb gpu_mem_peak_mb harness_stamp launch_index launch_pass made_again mem_external_median_mb mem_external_peak_mb mem_footprint_median_mb mem_footprint_peak_mb mem_overlap_at_total_peak_mb mem_peak_since_start_mb mem_resident_median_mb mem_resident_peak_mb mem_state mem_total_median_mb mem_total_peak_mb mem_way model_bytes model_disk_mb model_file model_id model_sha256 os_build os_version pass_state platform prefill_tps prefill_tps_counted prefill_tps_mean prompt_tokens prompt_tokens_from prompt_version quantization reply_least_tps reply_most_tps reply_tps run_flags run_settings runtime schema_version security_patch session_rejected source source_record start_to_first_word_ms task text_check thermal_final thermal_initial timestamp ttft_before_ms ttft_clock ttft_engine_ms ttft_how ttft_least_ms ttft_left_out ttft_most_ms ttft_ms
 way	where	what	since
 bits		9	2026-12-25
@@ -760,6 +760,7 @@ address	bartowski/LFM3-1.7B-GGUF	LFM3 1.7B	2026-12-24
 address	bartowski/LFM3-1.7B-GGUF/LFM3-1.7B-Q4_0	LFM3 1.7B	2026-12-26
 address	bartowski/Qwen_Qwen3.5-0.8B-GGUF	Qwen 3.5 0.8B	2026-12-20
 address	bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M	Qwen 3.5 0.8B	2026-12-04
+address	bartowski/Qwen_Qwen3.5-0.8B-GGUF/Qwen_Qwen3.5-0.8B-Q4_0	Qwen 3.5 0.8B	2026-12-27
 address	bartowski/ai9stars_G9v3-3B-GGUF	G9v3-3B	2026-12-02
 address	core-ai/gemma4-e2b-stock-ctx2048	Gemma 4 E2B	2026-10-08
 address	core-ai/gemma4-e4b-stock-ctx2048	Gemma 4 E4B	2026-10-08
@@ -1021,11 +1022,13 @@ address	unsloth/gemma-4-E2B-it-GGUF	Gemma 4 E2B	2026-09-05
 address	unsloth/gemma-4-E2B-it-GGUF/Q4_K_M	Gemma 4 E2B	2026-09-05
 address	unsloth/gemma-4-E2B-it-qat-GGUF	Gemma 4 E2B	2026-12-24
 address	unsloth/gemma-4-E2B-it-qat-GGUF/UD-Q4_K_XL	Gemma 4 E2B	2026-12-24
+address	unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL	Gemma 4 E2B	2026-12-27
 address	unsloth/gemma-4-E2B-it-qat-mobile-GGUF/UD-Q2_K_XL	Gemma 4 E2B	2026-12-25
 address	unsloth/gemma-4-E4B-it-GGUF	Gemma 4 E4B	2026-09-05
 address	unsloth/gemma-4-E4B-it-GGUF/Q4_K_M	Gemma 4 E4B	2026-09-05
 address	unsloth/gemma-4-E4B-it-qat-GGUF	Gemma 4 E4B	2026-12-24
 address	unsloth/gemma-4-E4B-it-qat-GGUF/UD-Q4_K_XL	Gemma 4 E4B	2026-12-24
+address	unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL	Gemma 4 E4B	2026-12-28
 address	unsloth/gemma-4-E4B-it-qat-mobile-GGUF/UD-Q2_K_XL	Gemma 4 E4B	2026-12-25
 samples	android executorch-xnnpack chat estimate	[["executorch-xnnpack_own-export_gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_short-chat_2026-10-07T19-20-39.191061_run1.json","2026-10-07T19:20:39Z",""],["executorch-xnnpack_own-export_gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_short-chat_2026-10-07T19-25-51.186557_run1.json","2026-10-07T19:25:51Z",""],["executorch-xnnpack_own-export_gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_short-chat_2026-10-07T19-31-03.677769_run1.json","2026-10-07T19:31:03Z",""]]	
 holds	android executorch-xnnpack chat estimate	both speeds or none	

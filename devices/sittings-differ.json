@@ -147,8 +147,8 @@
    "place": "GPU",
    "task": "long-context-1024-gen256",
    "state": "counted",
-   "pairs": 285,
-   "programs": 98,
+   "pairs": 304,
+   "programs": 102,
    "counted": "2026-12-28",
    "largest": {
     "decode_tps": 4.8,
@@ -170,60 +170,110 @@
   {
    "device": "Mac16,9",
    "place": "GPU",
+   "task": "long-context-2048-gen256",
+   "state": "counted",
+   "pairs": 17,
+   "programs": 10,
+   "counted": "2026-12-28",
+   "largest": {
+    "decode_tps": 3.1,
+    "prefill_tps": 2.0,
+    "task_ms": 2.4,
+    "ttft_ms": 2.0
+   },
+   "wide": {
+    "decode_tps": 3.1,
+    "prefill_tps": 2.0,
+    "task_ms": 2.4,
+    "ttft_ms": 2.0
+   },
+   "decode_tps": 3.1,
+   "prefill_tps": 2.0,
+   "task_ms": 2.4,
+   "ttft_ms": 2.0
+  },
+  {
+   "device": "Mac16,9",
+   "place": "GPU",
+   "task": "long-context-8192-gen256",
+   "state": "counted",
+   "pairs": 5,
+   "programs": 5,
+   "counted": "2026-12-28",
+   "largest": {
+    "decode_tps": 2.3,
+    "prefill_tps": 0.3,
+    "task_ms": 1.1,
+    "ttft_ms": 0.3
+   },
+   "wide": {
+    "decode_tps": 2.3,
+    "prefill_tps": 0.3,
+    "task_ms": 1.1,
+    "ttft_ms": 0.3
+   },
+   "decode_tps": 2.3,
+   "prefill_tps": 0.3,
+   "task_ms": 1.1,
+   "ttft_ms": 0.3
+  },
+  {
+   "device": "Mac16,9",
+   "place": "GPU",
    "task": "native-benchmark-1024x256",
    "state": "counted",
-   "pairs": 89,
-   "programs": 65,
+   "pairs": 104,
+   "programs": 73,
    "counted": "2026-12-28",
    "largest": {
     "decode_tps": 4.9,
     "prefill_tps": 3.2,
     "task_ms": 4.5,
-    "ttft_ms": 3.1
+    "ttft_ms": 3.3
    },
    "wide": {
     "decode_tps": 4.9,
     "prefill_tps": 3.2,
     "task_ms": 4.5,
-    "ttft_ms": 3.1
+    "ttft_ms": 3.3
    },
-   "decode_tps": 4.9,
-   "prefill_tps": 3.2,
-   "task_ms": 4.5,
-   "ttft_ms": 3.1
+   "decode_tps": 3.7,
+   "prefill_tps": 2.5,
+   "task_ms": 3.3,
+   "ttft_ms": 2.5
   },
   {
    "device": "Mac16,9",
    "place": "GPU",
    "task": "native-benchmark-15360x256",
    "state": "counted",
-   "pairs": 6,
-   "programs": 6,
+   "pairs": 11,
+   "programs": 11,
    "counted": "2026-12-28",
    "largest": {
     "decode_tps": 3.0,
-    "prefill_tps": 0.3,
-    "task_ms": 1.2,
-    "ttft_ms": 0.3
+    "prefill_tps": 2.1,
+    "task_ms": 1.5,
+    "ttft_ms": 2.1
    },
    "wide": {
     "decode_tps": 3.0,
-    "prefill_tps": 0.3,
-    "task_ms": 1.2,
-    "ttft_ms": 0.3
+    "prefill_tps": 2.1,
+    "task_ms": 1.5,
+    "ttft_ms": 2.1
    },
    "decode_tps": 3.0,
-   "prefill_tps": 0.3,
-   "task_ms": 1.2,
-   "ttft_ms": 0.3
+   "prefill_tps": 2.1,
+   "task_ms": 1.5,
+   "ttft_ms": 2.1
   },
   {
    "device": "Mac16,9",
    "place": "GPU",
    "task": "native-benchmark-3072x256",
    "state": "counted",
-   "pairs": 6,
-   "programs": 6,
+   "pairs": 8,
+   "programs": 8,
    "counted": "2026-12-28",
    "largest": {
     "decode_tps": 3.5,
@@ -247,33 +297,33 @@
    "place": "GPU",
    "task": "native-benchmark-31744x256",
    "state": "counted",
-   "pairs": 6,
-   "programs": 6,
+   "pairs": 10,
+   "programs": 10,
    "counted": "2026-12-28",
    "largest": {
-    "decode_tps": 0.7,
-    "prefill_tps": 0.2,
-    "task_ms": 0.2,
-    "ttft_ms": 0.2
+    "decode_tps": 2.3,
+    "prefill_tps": 7.2,
+    "task_ms": 5.9,
+    "ttft_ms": 7.2
    },
    "wide": {
-    "decode_tps": 0.7,
-    "prefill_tps": 0.2,
-    "task_ms": 0.2,
-    "ttft_ms": 0.2
+    "decode_tps": 2.3,
+    "prefill_tps": 7.2,
+    "task_ms": 5.9,
+    "ttft_ms": 7.2
    },
-   "decode_tps": 0.7,
-   "prefill_tps": 0.2,
-   "task_ms": 0.2,
-   "ttft_ms": 0.2
+   "decode_tps": 2.3,
+   "prefill_tps": 7.2,
+   "task_ms": 5.9,
+   "ttft_ms": 7.2
   },
   {
    "device": "Mac16,9",
    "place": "GPU",
    "task": "native-benchmark-7168x256",
    "state": "counted",
-   "pairs": 8,
-   "programs": 8,
+   "pairs": 13,
+   "programs": 13,
    "counted": "2026-12-28",
    "largest": {
     "decode_tps": 2.6,
@@ -297,11 +347,11 @@
    "place": "GPU",
    "task": "short-chat",
    "state": "counted",
-   "pairs": 23100,
-   "programs": 64,
+   "pairs": 24325,
+   "programs": 66,
    "counted": "2026-12-28",
    "largest": {
-    "decode_tps": 16.2,
+    "decode_tps": 17.1,
     "task_ms": 18.8,
     "ttft_ms": 110.5
    },
@@ -310,7 +360,7 @@
     "task_ms": 27.4,
     "ttft_ms": 166.7
    },
-   "decode_tps": 5.9,
+   "decode_tps": 6.1,
    "task_ms": 9.6,
    "ttft_ms": 87.5
   },
