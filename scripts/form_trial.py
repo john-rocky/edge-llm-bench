@@ -225,7 +225,7 @@ def knows(cell, change):
     """Does the engine know the new setting in this task?"""
     if change.get("set", (None, None))[1]:
         try:
-            validate_cells.settings_of(cell.platform, runtime=cell.runtime, task=cell.task, text=change["set"][1])
+            validate_cells.settings_of(cell.platform, cell.runtime, cell.task, change["set"][1], cell.opts.get("backend"))
         except ValueError:
             return False
     return True

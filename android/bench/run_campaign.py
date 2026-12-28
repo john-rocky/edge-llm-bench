@@ -102,6 +102,7 @@ sys.path.append(os.path.join(ROOT, "scripts"))
 import run_cell  # noqa: E402
 import beside_guard  # noqa: E402  (what a newer release beside the pinned row may cost)
 import device_ids  # noqa: E402  (the schedule's ids live on this host: scripts/device_ids.py)
+import run_flags  # noqa: E402
 import list_copy  # noqa: E402
 from bench_common import matches_prompt, prompt_key  # noqa: E402
 from held_rows import WITHHELD, group_text, row_group  # noqa: E402
@@ -658,7 +659,11 @@ def last_sitting(cell, out_dir):
         try:
             with open(path) as fh:
                 rec = json.load(fh)
-            return rec["device"]["modelIdentifier"], (rec.get("model") or {}).get("file"), rec["engineVersion"]
+            if run_flags.wrong_gpu_program(rec):
+                return None
+            conditions = rec.get("conditions") or {}
+            onchip = bool(conditions.get("openclFaGmem")) or (conditions.get("engineSettings") or {}).get("GGML_OPENCL_FA_GMEM") == "1"
+            return rec["device"]["modelIdentifier"], (rec.get("model") or {}).get("file"), rec["engineVersion"], onchip
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             return None
 
@@ -684,7 +689,7 @@ def last_sitting(cell, out_dir):
             # Native captures of different files can have the same stem, even within a night.
             same = [(path, on) for path in before if (on := ran_on(path)) and on[:2] == current[:2]]
             if same:
-                if same[-1][1] != current:      # a change of engine ends the search
+                if same[-1][1] != current:      # a change of engine or attention setting ends the search
                     return []
                 return [path for path, on in same if on == current]
     return []
@@ -910,13 +915,13 @@ def round_place(schedule, rnd, place, of, made):
 
 def cache_builders(payload):
     """One row for each engine cache that the text rows of a list fill, as run_cell.py knows them apart: LiteRT-LM's by file, place of
-    compute, build and context, llama.cpp's on a GPU by file and build. [] without CACHES_FIRST."""
+    compute, build and context, llama.cpp's on a GPU by file, build and trial setting. [] without CACHES_FIRST."""
     rows = {}
     for c in payload if CACHES_FIRST is not None else ():
         opts, litert = c["opts"], c["runtime"] == "litert-lm"
         if counts_second_pass(c["runtime"], c["task"]) and (opts.get("backend") != "npu" if litert else opts.get("backend") == "gpu"):
             rows.setdefault((c["runtime"], c["model_id"], *map(opts.get, ("file", "backend", "engine-build")),
-                             opts.get("context-tokens") if litert else None) + prompt_key(opts), c)
+                             opts.get("context-tokens") if litert else opts.get("set")) + prompt_key(opts), c)
     return list(rows.values())
 
 
@@ -998,7 +1003,7 @@ def planned_command(cell, own_link=True, bench_phase=None, flat_build=None, phon
         record.update(plan.record)
     mask = phone_settings.cpu_mask(cell["runtime"], phone, CPU_MASK)
     affinity = f"taskset {mask} " if mask else ""
-    env = launch_env(engine_dir, opts.get("backend"), cell["runtime"], phone)
+    env = launch_env(engine_dir, opts.get("backend"), cell["runtime"], phone, extra=plan.env)
     return f"cd {start_dir(env)} && {env} {affinity}{command}", binary, sampler
 
 

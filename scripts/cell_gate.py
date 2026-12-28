@@ -7,7 +7,7 @@ spread-rule, same 5% bar as render_leaderboard):
 
   SHORT <n>        fewer records than --runs (crash/timeout — do NOT retry
                    here; failed-runs-stay owns that path)
-  DEAD <n>         a judged record has no decode number (missing key or 0) —
+  DEAD <n>         a judged record has no decode rate or failed the GPU launch check
                    the run completed as a record but not as a measurement
                    (audited 2026-08-27: zero-decode runs silently passed and
                    vanished from the spread list)
@@ -86,6 +86,7 @@ import statistics
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import run_flags  # noqa: E402
 import stored_reply  # noqa: E402
 
 FELL_SAME_TASK = 0.30       # fell(): the bar against the same task's launches
@@ -235,7 +236,7 @@ def main(argv=None):
         return 1
 
     dead = sum(1 for r in recs
-               if not r.get("metrics", {}).get("decodeTokensPerSecond"))
+               if not r.get("metrics", {}).get("decodeTokensPerSecond") or run_flags.wrong_gpu_program(r))
     if dead:
         print(f"DEAD {dead}")
         return 1
@@ -286,7 +287,7 @@ def main(argv=None):
                                                        a.previous[0].endswith(".jsonl")) else [])
         except (OSError, json.JSONDecodeError):
             previous = []
-        previous = judged(previous)
+        previous = [r for r in judged(previous) if not run_flags.wrong_gpu_program(r)]
         ref = reference_level(previous, bool(warm))
         cur = warm if warm else [r["metrics"]["decodeTokensPerSecond"] for r in recs]
         if ref and cur:

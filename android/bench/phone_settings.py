@@ -1,4 +1,4 @@
-"""What the bench itself sets for an engine on an Android phone: its cores, its threads and the start of a launch.
+"""What the bench itself sets for an engine on an Android phone, including its cores, threads and launch settings.
 
 One place for every phone and engine (methodology/android.md, "Cores and threads"). Everything else is the engine's own
 default. What stands here belongs to an engine, a phone and a place of compute (cpu, gpu, npu), never to one model or one task.
@@ -6,6 +6,7 @@ default. What stands here belongs to an engine, a phone and a place of compute (
 import datetime
 import json
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -49,6 +50,44 @@ def llama_cpu():
 
 
 LLAMA_CPU = llama_cpu()
+
+
+ONCHIP_FROM = "b13642"
+
+
+def llama_release_number(build):
+    release = re.fullmatch(r"b([0-9]+)(?:-snapdragon)?", build or "")
+    return int(release[1]) if release else 0
+
+
+def llama_gpu():
+    """{ro.product.model: {"from"}} of PHONES."""
+    with open(PHONES, encoding="utf-8") as fh:
+        phones = json.load(fh).get("llama.cpp on the GPU", {})
+    for phone, options in phones.items():
+        release = options.get("from")
+        if not isinstance(release, str) or not re.fullmatch(r"b[0-9]+", release) \
+                or llama_release_number(release) < llama_release_number(ONCHIP_FROM):
+            raise ValueError(f"{PHONES}: {phone}'s OpenCL on-chip setting needs a 'from' release of {ONCHIP_FROM} or newer. Got {release!r}.")
+    return phones
+
+
+LLAMA_GPU = llama_gpu()
+
+
+def llama_gpu_onchip(runtime, backend, phone, build):
+    """Whether this phone asks for on-chip attention on this release's OpenCL GPU rows."""
+    if (runtime, backend) != ("llama.cpp", "gpu") or phone not in LLAMA_GPU:
+        return False
+    return llama_release_number(build) >= llama_release_number(LLAMA_GPU[phone]["from"])
+
+
+def onchip_problem(options, build=None, beside=None):
+    if "onchip" in options:
+        release = build or beside or llama_release()
+        if llama_release_number(release) < llama_release_number(ONCHIP_FROM):
+            return f"set=onchip:{options['onchip']} requires llama.cpp {ONCHIP_FROM} or newer. This row uses {release}."
+    return None
 
 
 def executorch_cpu():

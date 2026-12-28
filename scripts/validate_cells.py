@@ -90,16 +90,19 @@ BESIDE_TAG = re.compile(r"^(v?\d+(\.\d+)+|b\d+(-snapdragon)?|own-[a-z0-9][a-z0-9
 
 
 # set=: settings of an engine other than the ones that the lists run it with, for a trial of them (scripts/form_trial.py): names and
-# whole numbers, "threads:6" or "threads:6+ubatch:512". {(platform, runtime): {name: (the engine's flag, the smallest number, the largest)}}
-SETTINGS = {("android", "llama.cpp"): {"threads": ("-t {}", 1, 16), "ubatch": ("-ub {}", 1, 8192), "checkpoints": ("--ctx-checkpoints {}", 0, 1024)},
+# whole numbers, "threads:6" or "threads:6+ubatch:512". Each setting has a launch word and a range of numbers.
+SETTINGS = {("android", "llama.cpp"): {"threads": ("-t {}", 1, 16), "ubatch": ("-ub {}", 1, 8192), "checkpoints": ("--ctx-checkpoints {}", 0, 1024),
+                                      "onchip": ("{}", 0, 1)},
             ("android", "executorch"): {"threads": ("--cpu_threads={}", 1, 16)}}
 
 
-def settings_of(platform, runtime, task, text):
-    """The flags that set=<text> asks for, {name: flag}; ValueError where the runner, the engine's tool or the text has none."""
+def settings_of(platform, runtime, task, text, backend=None):
+    """The launch words that set=<text> asks for, keyed by setting name."""
     known, out = SETTINGS.get((platform, runtime), {}), {}
     for part in text.split("+"):
         m = re.fullmatch(r"([a-z]+):(\d{1,5})", part)
+        if m and m[1] == "onchip" and (platform, runtime, backend) != ("android", "llama.cpp", "gpu"):
+            raise ValueError(f"set={text}: onchip is for an android llama.cpp row with backend=gpu only")
         if not m or m[1] not in known or m[1] in out:
             raise ValueError(f"set={text}: {part!r} is no setting of a {platform} {runtime} row (it takes {', '.join(known) or 'none'}, each once, as name:number)")
         flag, low, high = known[m[1]]
@@ -109,6 +112,15 @@ def settings_of(platform, runtime, task, text):
     if task.startswith("native-benchmark-") and (runtime == "executorch" or "checkpoints" in out) or ENDURANCE_TASK.match(task):
         raise ValueError(f"set={text}: the tool of {task} has no such flag")
     return out
+
+
+def android_phone_settings():
+    sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
+    try:
+        import phone_settings
+    finally:
+        sys.path.pop(0)
+    return phone_settings
 
 
 def beside_builds(runtime, backend, tag):
@@ -1057,7 +1069,11 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 mac_line = (rt, mid, task, opts)
             if "set" in opts:
                 try:
-                    settings_of(plat, rt, task, opts["set"])
+                    settings = settings_of(plat, rt, task, opts["set"], opts.get("backend"))
+                    if "onchip" in settings:
+                        problem = android_phone_settings().onchip_problem(settings, opts.get("engine-build"), opts.get("beside"))
+                        if problem:
+                            errors.append(f"{where}: {problem}")
                 except ValueError as e:
                     errors.append(f"{where}: {e}")
                 if os.path.basename(path).startswith("dashboard-"):
@@ -1261,11 +1277,7 @@ def check_forms(root=ROOT, schedule_path=DEFAULT_SCHEDULE):
     pins, lock, windows = read("android", "engine-pins.json"), read("environment.lock.json"), read("windows", "engine-pins.json")
     with open(schedule_path, encoding="utf-8") as fh:
         schedule = json.load(fh)
-    sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
-    try:
-        import phone_settings
-    finally:
-        sys.path.pop(0)
+    phone_settings = android_phone_settings()
     phones = {dev.get("display"): dev.get("identifier") for dev in schedule["devices"].values()}
     planned = [*schedule.get("devices", {}).items(), *schedule.get("for_now", {}).get("devices", {}).items()]
     errors, warnings, rows = [], [], {}

@@ -333,6 +333,109 @@ class Settings(Repository):
             with self.assertRaises(ValueError, msg=wrong):
                 ft.validate_cells.settings_of("android", **wrong)
 
+    def test_onchip_is_only_for_android_llama_cpp_on_the_gpu(self):
+        path = self.root / "trial.cells"
+        row = self.ROW.format(task="short-chat", more=" backend=gpu engine-build=b13642-snapdragon set=onchip:1+ubatch:512")
+        for text, wanted in (
+                (row, None), (row.replace("onchip:1", "onchip:0"), None),
+                (row.replace("onchip:1", "onchip:2"), "onchip is a number from 0 to 1"),
+                (row.replace("backend=gpu", "backend=npu"), "onchip is for an android llama.cpp row with backend=gpu only"),
+                (row.replace(" backend=gpu", ""), "onchip is for an android llama.cpp row with backend=gpu only"),
+                (row.replace("android ", "ios "), "onchip is for an android llama.cpp row with backend=gpu only"),
+                (row.replace("llama.cpp", "litert-lm"), "onchip is for an android llama.cpp row with backend=gpu only")):
+            with self.subTest(row=text):
+                path.write_text(text + "\n")
+                errors, _ = ft.validate_cells.validate_file(path)
+                if wanted:
+                    self.assertIn(wanted, "\n".join(errors))
+                else:
+                    self.assertEqual(errors, [])
+
+    def test_plan_onchip(self):
+        path = self.root / "matrices/a.cells"
+        path.write_text(path.read_text().replace("b100-snapdragon", "b13642-snapdragon"))
+        gpu = " backend=gpu engine-build=b13642-snapdragon"
+        rows = " | ".join(self.ROW.format(task="short-chat", more=gpu + more) for more in ("", " set=onchip:1"))
+        self.write([line("gpu", processor="GPU", release="b13642"),
+                    line("chip", processor="GPU", status="open", form="on-chip", since="-", release="-", proof="not measured", trial=rows)])
+        self.assertEqual(self.plan("chip")[:2], (["chip-forms"], {}))
+        self.assertEqual([ft.cell_of(x).opts.get("set") for x in self.cells("chip-forms")], [None, "onchip:1"] * 3)
+
+    def test_onchip_launch_commands(self):
+        import run_campaign
+        import run_cell
+        opts = dict(backend="gpu", file="m.gguf", **{"engine-build": "b13642-snapdragon"})
+        row = dict(runtime="llama.cpp", model_id="org/Tiny", task="short-chat", opts=opts)
+        with patch.object(run_cell, "TWO_PASS", True):
+            plain, binary, _ = run_campaign.planned_command(row)
+            row["opts"] = dict(opts, set="onchip:1+ubatch:512")
+            command, _, _ = run_campaign.planned_command(row)
+            self.assertEqual(binary, "llama-server")
+            self.assertEqual(command, plain.replace(" sh ", " GGML_OPENCL_FA_GMEM=1 GGML_OPENCL_KERNEL_CACHE_DEBUG=1 sh ").replace("-ub 1024", "-ub 512"))
+        row["task"] = "native-benchmark-1024x256"
+        for phase in ("prefill", "decode"):
+            row["opts"] = opts
+            plain, binary, _ = run_campaign.planned_command(row, bench_phase=phase)
+            self.assertEqual(binary, "llama-bench")
+            for value in ("0", "1"):
+                row["opts"] = dict(opts, set=f"onchip:{value}")
+                with patch.dict(run_cell.phone_settings.LLAMA_GPU, {"Phone": {"from": "b13642"}}):
+                    switched, _, _ = run_campaign.planned_command(row, bench_phase=phase, phone="Phone" if value == "0" else None)
+                self.assertEqual(switched, plain.replace("/clcache ", f"/clcache GGML_OPENCL_FA_GMEM={value} GGML_OPENCL_KERNEL_CACHE_DEBUG=1 ", 1))
+
+    def test_failed_program(self):
+        from run_cell import opencl_fa_gmem
+        name = "kernel_flash_attn_gmem"
+        compiling = "ggml_opencl: compiling " + name
+        failed = "0.04.649.932 I ggml_opencl: fa_cache MISS ms=23 ok=0 tag=" + name
+        for log in (compiling + "\n" + failed, failed + "\n" + compiling):
+            self.assertEqual(opencl_fa_gmem([log], "1"), ({"openclFaGmem": []}, ["opencl-fa-gmem-not-seen"]))
+        for log in (failed + "\n" + failed.replace("ok=0", "ok=1"), compiling + "\n" + failed + "_decode"):
+            self.assertEqual(opencl_fa_gmem([log], "1"), ({"openclFaGmem": [name]}, []))
+
+    def test_unexpected_program(self):
+        from run_cell import opencl_fa_gmem
+        name = "kernel_flash_attn_gmem"
+        self.assertEqual(opencl_fa_gmem(["", "ggml_opencl: compiling " + name], "0"),
+                         ({"openclFaGmem": [name]}, ["opencl-fa-gmem-unexpected"]))
+
+    def test_onchip_evidence(self):
+        from run_cell import opencl_fa_gmem
+        decode = "0.04.649.932 I ggml_opencl: compiling kernel_flash_attn_gmem_decode"
+        prefill = "ggml_opencl: fa_cache HIT ms=1 ok=1 tag=kernel_flash_attn_gmem"
+        ordinary = "ggml_opencl: fa_cache HIT ms=1 ok=1 tag=fa f32_f16 decode512 vec"
+        untrusted = "answer: ggml_opencl: compiling kernel_flash_attn_gmem"
+        failed = "ggml_opencl: fa_cache MISS ms=23 ok=0 tag=kernel_flash_attn_gmem"
+        field, flag = "openclFaGmem", "opencl-fa-gmem-not-seen"
+        self.assertEqual(opencl_fa_gmem([ordinary + "\n" + untrusted + "\n" + failed], None), ({}, []))
+        self.assertEqual(opencl_fa_gmem([ordinary], "0"), ({}, []))
+        self.assertEqual(opencl_fa_gmem([ordinary], "1"), ({field: []}, [flag]))
+        self.assertEqual(opencl_fa_gmem([prefill, ordinary], "1"), ({field: ["kernel_flash_attn_gmem"]}, [flag]))
+        self.assertEqual(opencl_fa_gmem([failed], "1"), ({field: []}, [flag]))
+        cold = "\b-\b\\ggml_opencl: fa_cache MISS ms=163 ok=1 tag=kernel_flash_attn_gmem"
+        warm = "|../." + prefill
+        self.assertEqual(opencl_fa_gmem([cold, warm], "1"), ({field: ["kernel_flash_attn_gmem"]}, []))
+        names = ["kernel_flash_attn_gmem", "kernel_flash_attn_gmem_decode"]
+        self.assertEqual(opencl_fa_gmem([decode + "\n" + prefill + "\n" + decode], None), ({field: names}, []))
+        self.assertEqual(opencl_fa_gmem([decode, prefill], "1"), ({field: names}, []))
+
+    def test_opencl_cache_messages_inside_llama_bench_json(self):
+        from parsers import parse_llama_bench_json
+        cache = "ggml_opencl: cache HIT  [h=1 m=0 s=0] key=904c1bd106557d52 src=5228B opts='-cl-std=CL3.0'"
+        miss = "\b-\b\\ggml_opencl: fa_cache MISS ms=27 ok=1 tag=fa f32_f16 decode512 vec"
+        hit = "|../.ggml_opencl: fa_cache HIT ms=1 ok=1 tag=kernel_flash_attn_gmem"
+        data = '[\n{"n_prompt": 1024, "avg_ts": 100},\n{"n_gen": 256, "avg_ts": 20}\n]'
+        mixed = "\n".join((cache, data.replace("},\n", "},\n" + miss + "\n"), hit))
+        self.assertEqual(parse_llama_bench_json(mixed), parse_llama_bench_json(data))
+        for line in (cache, miss, hit, "ggml_opencl: compiling kernel_flash_attn_gmem"):
+            for stamp in ("", "0.04.649.932 I "):
+                with self.subTest(line=line, stamp=stamp):
+                    inside = data.replace("[\n", "[\n" + stamp + line + "\r\n")
+                    self.assertEqual(parse_llama_bench_json(inside), parse_llama_bench_json(data))
+        compact = '[{"n_prompt": 1024, "avg_ts": 100}]'
+        self.assertEqual(parse_llama_bench_json("\n".join((cache, compact, hit))),
+                         parse_llama_bench_json(compact))
+
     def test_a_setting_that_the_row_has_already(self):
         """The two sides of a trial would be one form."""
         import run_cell

@@ -8,6 +8,9 @@ The program itself writes some of them. fill() adds the others to the records of
 names what a record still lacks (the conditions note in session_check.py), and read() gives all of them for a comparison, for
 records of older runners too, each with what it is known from. None is guessed: what neither the record nor a file of
 its session proves stays absent. Records of the other programs come back unchanged; those programs write their own.
+The Android runner records GGML_OPENCL_FA_GMEM in conditions.engineSettings when a phone's GPU setting or set= supplies it.
+conditions.openclFaGmem contains the OpenCL program names from the engine's log. An empty list means the switch was on and
+the log showed no on-chip attention program.
 
     python3 scripts/record_conditions.py launch OUTPUT.jsonl --offset BYTES --runs N    the Mac runner, after a launch
     python3 scripts/record_conditions.py folder CAMPAIGN/device-jsonl                   the iPhone runner, after a pull

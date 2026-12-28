@@ -344,10 +344,10 @@ def phases(parts):
     return s
 
 
-def with_settings(d, cmd, runtime, task, settings):
-    """A command of engine_command with the flags of set=<settings>: a flag that is there gets the new number, another one is added."""
-    flags, before = d.settings_of("android", runtime, task, settings), cmd
-    same = f"set={settings}: the row runs with that already, so there is nothing to compare"
+def with_settings(d, cmd, runtime, settings, flags):
+    """Replace the flags a command already has and add any missing ones."""
+    if not flags:
+        return cmd
     if runtime == "executorch":
         end = f" 2>{d.EXECUTORCH_STDERR}"
         if "/llama_main " not in cmd or cmd.count(end) != 1:
@@ -355,29 +355,39 @@ def with_settings(d, cmd, runtime, task, settings):
         for flag in flags.values():
             cmd, n = re.subn(rf" {flag.partition('=')[0]}=\d+(?= )", f" {flag}", cmd)
             cmd = cmd if n else cmd.replace(end, f" {flag}{end}")
-        if cmd == before:
-            raise SystemExit(same)
         return cmd
     for flag in flags.values():
         name = re.escape(flag.split()[0])
         cmd, n = re.subn(rf"(?<= ){name} \d+(?= |$)", flag, cmd)
         cmd += "" if n else f" {flag}"
-    if cmd == before:
-        raise SystemExit(same)
     return cmd
 
 
 def android(d, *args, settings=None, **kwargs):
     command = _phone(d, *args, **kwargs)
+    cmd, binname, *rest = command
+    runtime = args[0] if args else kwargs["runtime"]
+    backend = args[1] if len(args) > 1 else kwargs["backend"]
+    # Both sides of a release comparison use the phone's setting for the build they run.
+    default_onchip = "1" if d.phone_settings.llama_gpu_onchip(runtime, backend, kwargs.get("phone"),
+                                                            kwargs.get("engine_build")) else None
+    onchip = default_onchip
     if settings:
-        runtime = args[0] if args else kwargs["runtime"]
         task = args[3] if len(args) > 3 else kwargs["task"]
-        command = (with_settings(d, command[0], runtime, task, settings), *command[1:])
-    words = shlex.split(command[0])
+        options = d.settings_of("android", runtime, task, settings, backend)
+        if problem := d.phone_settings.onchip_problem(options, kwargs.get("engine_build")):
+            raise SystemExit(problem)
+        onchip = options.pop("onchip", default_onchip)
+        cmd = with_settings(d, cmd, runtime, settings, options)
+        if cmd == command[0] and (onchip or "0") == (default_onchip or "0"):
+            raise SystemExit(f"set={settings}: the row runs with that already, so there is nothing to compare")
+    words = shlex.split(cmd)
     if words[:2] == ["sh", "-c"]:
         words = shlex.split(words[2])
     s = flags(words)
-    s.command = command
+    if onchip is not None:
+        s.environment(GGML_OPENCL_FA_GMEM=onchip, GGML_OPENCL_KERNEL_CACHE_DEBUG="1")
+    s.command = (cmd, binname, *rest)
     return s
 
 
@@ -404,8 +414,11 @@ def adapter(preference=None, visible=None):
     return s
 
 
-def android_env(d, *args):
-    s = Settings(command=_environment(d, *args))
+def android_env(d, *args, extra=None):
+    env = _environment(d, *args)
+    if extra:
+        env += "".join(f" {name}={value}" for name, value in extra.items())
+    s = Settings(command=env)
     for pair in shlex.split(s.command):
         name, _, value = pair.partition("=")
         if name.startswith(("GGML_", "ORT_DISABLE_")):

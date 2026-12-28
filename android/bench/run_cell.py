@@ -2043,6 +2043,26 @@ def drafter_path(args):
     return f"{DEV_DIR}/models/{device_name(args.model_id, args.runtime, args.drafter_file)}" if args.drafter == "on" and args.drafter_file else None
 
 
+def opencl_fa_gmem(consoles, onchip):
+    """The OpenCL program names from each launch, and a flag if a launch lacks the requested evidence."""
+    pattern = (rf"^{parsers.OPENCL_PROGRESS}ggml_opencl: (?:compiling |fa_cache (?:HIT|MISS) ms=\d+ ok=([01]) tag=)"
+               r"(kernel_flash_attn_\w*gmem\w*)[ \t]*\r?$")
+
+    def seen(console):
+        by_status = {"": set(), "0": set(), "1": set()}
+        for status, name in re.findall(pattern, console, re.M):
+            by_status[status].add(name)
+        return by_status["1"] | (by_status[""] - by_status["0"])
+
+    programs = [seen(console) for console in consoles]
+    names = sorted(set().union(*programs))
+    if onchip == "1" and (not programs or not all(programs)):
+        return {"openclFaGmem": names}, ["opencl-fa-gmem-not-seen"]
+    if onchip == "0" and names:
+        return {"openclFaGmem": names}, ["opencl-fa-gmem-unexpected"]
+    return ({"openclFaGmem": names} if names else {}), []
+
+
 def dry_run(args, arm, engine_dir):
     """--dry-run: the launch this invocation would make, with no device call — one JSON line
     with the on-device command as run_once starts it (a llama-bench row: each run's two in
@@ -2069,16 +2089,18 @@ def dry_run(args, arm, engine_dir):
     model_cmd = (side_model_path(engine_dir, model_dev)
                  if args.runtime == "litert-lm" and engine_dir and args.backend in ("cpu", "gpu") else model_dev)
     model_cmd = prompt_model_path(model_cmd, args.native_prompt)
-    cmd, binname, sampler, _ = engine_command(args.runtime, args.backend, model_cmd, args.task, prompt_dev,
-                                              budget, args.max_tokens, args.context_tokens,
-                                              engine_dir=engine_dir, ynnpack=args.ynnpack,
-                                              engine_build=args.engine_build, regime=args.regime, native_prompt=args.native_prompt,
-                                              drafter=args.drafter, drafter_dev=drafter_path(args),
-                                              two_pass=counts_second_pass(args.runtime, args.task), settings=args.set, ubatch=args.ubatch,
-                                              phone=phone_settings.phone_of(args.serial), passes=passes_asked(args))
-    mask = phone_settings.cpu_mask(args.runtime, phone_settings.phone_of(args.serial), CPU_MASK)
+    phone = phone_settings.phone_of(args.serial)
+    plan_command = settings("android", sys.modules[__name__],
+                            args.runtime, args.backend, model_cmd, args.task, prompt_dev,
+                            budget, args.max_tokens, args.context_tokens, engine_dir=engine_dir, ynnpack=args.ynnpack,
+                            engine_build=args.engine_build, regime=args.regime, native_prompt=args.native_prompt,
+                            drafter=args.drafter, drafter_dev=drafter_path(args),
+                            two_pass=counts_second_pass(args.runtime, args.task), settings=args.set, ubatch=args.ubatch,
+                            phone=phone, passes=passes_asked(args))
+    cmd, binname, sampler, _ = plan_command.command
+    mask = phone_settings.cpu_mask(args.runtime, phone, CPU_MASK)
     affinity = f"taskset {mask} " if mask else ""
-    env = launch_env(engine_dir, args.backend, args.runtime, phone_settings.phone_of(args.serial))
+    env = launch_env(engine_dir, args.backend, args.runtime, phone, extra=plan_command.env)
 
     def shell(command):
         return f"cd {start_dir(env)} && {env} {affinity}{command} >{DEV_DIR}/run_out.txt 2>&1 </dev/null"
@@ -2089,7 +2111,7 @@ def dry_run(args, arm, engine_dir):
         launches = [{"phase": phase, "command": shell(engine_command(
             args.runtime, args.backend, model_cmd, args.task, prompt_dev, budget, args.max_tokens,
             args.context_tokens, engine_dir=engine_dir, ynnpack=args.ynnpack, engine_build=args.engine_build,
-            bench_phase=phase, settings=args.set, ubatch=args.ubatch)[0])} for phase in LLAMA_BENCH_PHASES]
+            bench_phase=phase, settings=args.set, ubatch=args.ubatch, phone=phone)[0])} for phase in LLAMA_BENCH_PHASES]
     plan.update(command=launches[0]["command"] if launches else shell(cmd),
                 binary=(side_path(engine_dir, SIDE_DIRS[args.runtime][0], binname) if engine_dir
                         else f"{DEV_DIR}/{binname}"), sampler=sampler)
@@ -2117,8 +2139,8 @@ def dry_run(args, arm, engine_dir):
     return 0
 
 
-def launch_env(engine_dir=None, backend=None, runtime="llama.cpp", phone=None):
-    return settings("android-env", sys.modules[__name__], engine_dir, backend, runtime, phone).command
+def launch_env(engine_dir=None, backend=None, runtime="llama.cpp", phone=None, *, extra=None):
+    return settings("android-env", sys.modules[__name__], engine_dir, backend, runtime, phone, extra=extra).command
 
 
 def start_dir(env):
@@ -3058,9 +3080,11 @@ def main():
         ap.error("--beside takes no endurance task: its driver runs the flat pinned build")
     if args.set:
         try:
-            settings_of("android", args.runtime, args.task, args.set)
+            options = settings_of("android", args.runtime, args.task, args.set, args.backend)
         except ValueError as e:
             ap.error(str(e))
+        if problem := phone_settings.onchip_problem(options, args.engine_build, args.beside):
+            ap.error(problem)
     if args.beside and args.engine_build not in beside_builds(args.runtime, args.backend, args.beside):
         ap.error("--beside <tag> runs a side build of that release: pass --engine-build <tag> with the same "
                  "label, <tag>-pregpu for litert-lm on the GPU or <tag>-snapdragon for llama.cpp on the CPU (its android/engine-pins.json entry; the session's "
@@ -3232,6 +3256,7 @@ def main():
         drafter=args.drafter, drafter_dev=drafter_path(args), two_pass=two_pass, settings=args.set, ubatch=args.ubatch,
         phone=dev.get("modelIdentifier"), passes=passes_asked(args))
     cmd, binname, sampler, ctx_note = plan.command
+    launch_extra = plan.env
     if model_bytes is not None:     # a file above this phone's limit that runs by name: only the content its line names
         try:
             line = named_on_phone(size_exceptions(), dev.get("modelIdentifier"), args.runtime, args.backend, f"{args.model_id}/{args.file}", model_bytes, model_sha)
@@ -3255,7 +3280,8 @@ def main():
     if two_launch:
         phases = [settings("android", sys.modules[__name__], args.runtime, args.backend, model_cmd, args.task,
                            prompt_dev, budget, args.max_tokens, args.context_tokens, engine_dir=engine_dir,
-                           ynnpack=args.ynnpack, engine_build=args.engine_build, bench_phase=phase, settings=args.set, ubatch=args.ubatch)
+                           ynnpack=args.ynnpack, engine_build=args.engine_build, bench_phase=phase, settings=args.set, ubatch=args.ubatch,
+                           phone=dev.get("modelIdentifier"))
                   for phase in LLAMA_BENCH_PHASES]
         phase_cmds = [(name, part.command[0]) for name, part in zip(LLAMA_BENCH_PHASES, phases)]
         plan = settings("phases", phases)
@@ -3266,7 +3292,8 @@ def main():
     quantization = None
     if litert_npu:  # the label and the KV cache of an own NPU export, by its sha256
         quantization, ctx_note = own_npu_bundle(model_sha)
-    environment = settings("android-env", sys.modules[__name__], engine_dir, args.backend, args.runtime, dev.get("modelIdentifier"))
+    environment = settings("android-env", sys.modules[__name__], engine_dir, args.backend, args.runtime,
+                           dev.get("modelIdentifier"), extra=launch_extra)
     env = environment.command
     plan.record.update(environment.record)
     if mask:
@@ -3355,11 +3382,12 @@ def main():
     elif engine_dir and args.backend == "gpu" and binname != "llama-bench":
         # The side build's OpenCL program cache (launch_env): the first chat launch compiles
         # the programs into it (17.7 s at load on the S26, 2026-10-07; 40 ms from the cache
-        # after). litert's marker scheme, one marker per (model, arm, build), and a cache
+        # after). litert's marker scheme, one marker per model, build and attention setting, and a cache
         # dir without a program reads as not built whatever the markers say (a re-pushed
         # build). llama-bench compiles at load too, but times after its warmup run.
+        attention = ".onchip" if launch_extra.get("GGML_OPENCL_FA_GMEM") == "1" else ""
         marker = (f"{DEV_DIR}/markers/"
-                  f"{os.path.basename(model_dev)}.{arm}.{engine_artifact}.cachebuilt")
+                  f"{os.path.basename(model_dev)}.{arm}.{engine_artifact}{attention}.cachebuilt")
         out = adb(["shell", f"ls {marker} >/dev/null 2>&1 && ls {engine_dir}/clcache/*.clbin "
                             ">/dev/null 2>&1 && echo present || echo absent"], args.serial)
         cache_built = "present" in out
@@ -3562,8 +3590,7 @@ def main():
             side_cond = {"engineBuild": args.engine_build, "ggmlDevice": device, "nGpuLayers": 99,
                          **script_conditions(shown_cmd),
                          "flashAttn": "auto (llama-bench default)" if bench else "on",
-                         "ubatch": SIDE_UBATCH if not bench or args.backend == "npu"
-                         else "512 (llama-bench default)",
+                         **({"ubatch": "512 (llama-bench default)"} if "-ub" not in plan.record else {}),
                          "engineCommand": shown_cmd,
                          "backendRegistered": lines}
             if not parsers.llama_backend_registered(lines, device, LLAMA_DEVICE_BUFFERS[device],
@@ -3573,6 +3600,11 @@ def main():
                 kernel_cond, kernel_flags = kernel_library_seen(console, len(phase_cmds))
                 side_cond.update(kernel_cond)
                 backend_flags += kernel_flags
+            if args.backend == "gpu":
+                fa_cond, fa_flags = opencl_fa_gmem([launch["console"] for launch in launches],
+                                                  launch_extra.get("GGML_OPENCL_FA_GMEM"))
+                side_cond.update(fa_cond)
+                backend_flags += fa_flags
         # every LiteRT-LM GPU launch, flat or side build: where its GPU accelerator came from, with
         # the engine's line (parsers.litert_gpu_accelerator); scripts/session_check.py holds a GPU
         # row that is not prebuilt-dynamic (gpu-accelerator-static, docs/session-check-v1.md)
@@ -3691,7 +3723,7 @@ def main():
                            # names its commands per launch
                            **({} if two_launch else {"engineCommand": shown_cmd if engine_dir else shown_bare}),
                            **cpu_cond,
-                           **({"ubatch": args.ubatch} if args.ubatch else {}),
+                           **({"ubatch": int(plan.record["-ub"])} if "-ub" in plan.record else {}),
                            "contextTokens": ctx_note,
                            **({"contextTokensBasis": LLAMA_BENCH_CONTEXT_BASIS}
                               if binname == "llama-bench" else {}),
@@ -3960,7 +3992,9 @@ def main():
                      else f"the {arm} launch it asked for ({side_cond.get('backendOffReason')})" if litert_side
                      else LLAMA_DEVICES.get(args.backend, "that everything stayed on the CPU")
                      if "backend-not-registered" in backend_flags
-                     else f"{kernels}, the GPU's own prompt kernels, in the engine's memory")
+                     else f"{kernels}, the GPU's own prompt kernels, in the engine's memory"
+                     if "gpu-kernel-library-not-loaded" in backend_flags
+                     else "the requested OpenCL attention setting in each launch")
             print(f"{', '.join(backend_flags)} {stem}_{stamp}_run{i}: the launch checks did not confirm "
                   f"{shown} — the record stays, no number pools it")
         if cpu_capped:

@@ -217,7 +217,7 @@ def two_builds(a, b):
     return a["opts"].get("engine-build") != b["opts"].get("engine-build")
 
 
-def select_cells(cells_file, device_id, key, all_runtimes=False, gpu=None):
+def select_cells(cells_file, device_id, key, all_runtimes=False, gpu=None, phone=None):
     """-> (kept cells in file order, [(cell, reason, schedule key or None)])."""
     anchors, payload, skipped = run_campaign.parse_cells(cells_file)
     turns.groups(anchors + payload + [cell for cell, _ in skipped])
@@ -236,6 +236,9 @@ def select_cells(cells_file, device_id, key, all_runtimes=False, gpu=None):
             skips.append((cell, "llama.cpp-opencl-needs-an-adreno-gpu", None))
         elif opts.get("anchor"):
             skips.append((cell, "no-session-anchor-on-ddp", None))
+        elif any(word.startswith("onchip:") for word in opts.get("set", "").split("+")) or \
+                run_cell.phone_settings.llama_gpu_onchip(cell["runtime"], opts.get("backend"), phone, opts.get("engine-build")):
+            skips.append((cell, "The lab runner cannot verify OpenCL on-chip attention.", None))
         elif opts.get("set"):
             skips.append((cell, "settings-not-wired-on-ddp", None))
         elif opts.get("battery-max"):
@@ -255,10 +258,12 @@ def select_cells(cells_file, device_id, key, all_runtimes=False, gpu=None):
         kept = [c for c in candidates if not c["opts"].get("exclude-on")]
         skips += [(c, "ddp-device-key-unknown", None) for c in candidates if c["opts"].get("exclude-on")]
     # Do not silently run just one member when a device or runtime filter removes the other.
-    labels = {c["opts"]["pair"] for c, _, _ in skips if "pair" in c["opts"]}
+    skipped_pairs = {c["opts"]["pair"]: (c, reason) for c, reason, _ in skips if "pair" in c["opts"]}
     for c in kept:
-        if c["opts"].get("pair") in labels:
-            raise SystemExit(f"pair={c['opts']['pair']}: only one row is eligible on {device_id}")
+        label = c["opts"].get("pair")
+        if label in skipped_pairs:
+            skipped, reason = skipped_pairs[label]
+            raise SystemExit(f"pair={label}: only one row is eligible on {device_id}.\n{skipped['row']}\n{reason}")
     return kept, skips
 
 
@@ -569,7 +574,7 @@ def plan(cells_file, device_id, campaign, args):
     if not tag:
         raise SystemExit("android/engine-pins.json android_pins has no litert-lm tag")
     all_runtimes = not getattr(args, "litert_only", False) and os.environ.get("BENCH_DDP_ALL_RUNTIMES") != "0"
-    kept, skips = select_cells(cells_file, device_id, key, all_runtimes=all_runtimes, gpu=dev.get("gpu"))
+    kept, skips = select_cells(cells_file, device_id, key, all_runtimes=all_runtimes, gpu=dev.get("gpu"), phone=dev["identifier"])
     # which llama.cpp file and which step a CPU row gets on this phone, as on an attached one
     kept = run_cell.phone_settings.on_phone(kept, dev["identifier"], pins["android_pins"].get("llama.cpp"))
     with open(os.path.join(ROOT, "prompts", "text", "budgets.tsv")) as fh:

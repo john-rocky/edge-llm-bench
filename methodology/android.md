@@ -219,6 +219,18 @@ records have none and get none.
   unless it names the release in `beside=`. That release uses the phone’s file type, except for local `own-` builds.
 - llama.cpp on the CPU uses a default microbatch of 512 tokens. An explicit `ubatch=60` selects
   the plain build and passes `-ub 60`. The record stores the value in `conditions.ubatch`.
+- llama.cpp on the GPU supports OpenCL on-chip attention from b13642. On-chip means memory inside the GPU.
+  To enable it by `ro.product.model`, add `"Phone model": {"from": "b13642"}` under
+  `"llama.cpp on the GPU"` in `android/phone-settings.json`. Both the pinned row and a
+  `beside=` row use the same phone setting whenever their own releases qualify.
+  The engine defaults to off. In a trial, `set=onchip:1` enables it and `set=onchip:0`
+  turns it off even if the phone setting enables it. Both trial values enable cache diagnostics.
+  `conditions.engineSettings.GGML_OPENCL_FA_GMEM` records what the bench requested.
+  `conditions.openclFaGmem` lists the programs reported by the engine. With the switch on,
+  every launch needs a program in its log, including each of the two llama-bench launches.
+  A failed build cancels a compilation notice for that program. With the switch explicitly off,
+  a reported on-chip program also disqualifies the launch. The first text launch for each
+  setting prepares the cache. The lab runner refuses rows that ask for the switch.
 - Thermal: `dumpsys thermalservice` status int; 0 → `"nominal"` so the repo's
   nominal gate works unchanged; the raw int rides along in
   `conditions.thermalRawStatus`. Gate: wait for status 0 up to `THERMAL_WAIT`

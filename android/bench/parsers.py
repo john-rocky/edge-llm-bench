@@ -913,6 +913,12 @@ LLAMA_BENCH_MIDDLE_OF = {"prefill": (1, 3), "decode": (2, 4)}
 LLAMA_BENCH_SAMPLER = "n/a (llama-bench)"
 
 
+OPENCL_PROGRESS = r"(?:[\d.]+ [A-Z] )?[ \t\b./|\\-]*"
+OPENCL_CACHE_LINE = re.compile(
+    rf"^{OPENCL_PROGRESS}ggml_opencl: (?:cache (?:HIT|MISS|SAVE|REJ) +\[|fa_cache (?:HIT|MISS) ms=|compiling kernel_)[^\r\n]*\r?$",
+    re.M)
+
+
 def parse_llama_bench_json(text):
     """llama-bench -o json -> list of per-test dicts {kind, avg_ts, n_prompt, n_gen, n_depth,
     stddev_ts, samples_ts} plus the fields that say where the tests ran (BENCH_DEVICE_FIELDS).
@@ -925,6 +931,8 @@ def parse_llama_bench_json(text):
     lines before it carry brackets of their own (b11469's Hexagon registry logs
     "FASTRPC_GET_DOMAINS[0]: …"), which the first-"[" slice, kept as the fallback, would
     take for the array's start."""
+    # Cache diagnostics go to stderr, which can arrive between lines of the JSON on stdout.
+    text = OPENCL_CACHE_LINE.sub("", text)
     lines = text.splitlines()
     start = next((i for i, line in enumerate(lines) if line.strip() == "["), None)
     end = next((i for i in range(len(lines) - 1, -1, -1) if lines[i].strip() == "]"), None)

@@ -2,6 +2,8 @@
 """phone_settings: the cores, the threads and the start of a launch on a phone, in the commands and in the records. Every device
 function is a stand-in: no phone, no adb."""
 import collections
+from contextlib import redirect_stderr, redirect_stdout
+import io
 import json
 import os
 from pathlib import Path
@@ -31,7 +33,7 @@ def row(runtime, backend=None, task=LONG, file="m.gguf", **opts):
             "opts": {"file": file, "context-tokens": "2048", **({"backend": backend} if backend else {}), **opts}}
 
 
-def bench(cmd):
+def bench(cmd, _env=None):
     """llama-bench's answer to one of the row's two launches."""
     p, g, d = (0, 256, 1024) if " -d 1024 " in cmd else (1024, 0, 0)
     return json.dumps([{"n_prompt": p, "n_gen": g, "n_depth": d, "avg_ts": 50.0, "stddev_ts": 0.5, "samples_ts": [50.0, 50.0],
@@ -156,6 +158,154 @@ class LlamaOnTheCpu(unittest.TestCase):
 
 LITERT_BENCH = ("BenchmarkInfo:\n  Time to first token: 1.2 s\n    Prefill Turn 1: Processed 1024 tokens in 1s duration.\n"
                 "      Prefill Speed: 480.0 tokens/sec.\n    Decode Turn 1: Processed 256 tokens in 1s duration.\n      Decode Speed: 60.0 tokens/sec.\n")
+
+
+class LlamaOnTheGpu(unittest.TestCase):
+    PHONE = "Example GPU Phone"
+    BUILD = "b13642-snapdragon"
+
+    def setUp(self):
+        table = patch.dict(phone_settings.LLAMA_GPU, {self.PHONE: {"from": "b13642"}}, clear=True)
+        table.start()
+        self.addCleanup(table.stop)
+
+    def test_same_setting(self):
+        for phone, value in ((self.PHONE, "1"), ("Other Phone", "0")):
+            one = row("llama.cpp", "gpu", SHORT, **{"engine-build": self.BUILD, "set": f"onchip:{value}"})
+            with self.assertRaisesRegex(SystemExit, "nothing to compare"):
+                campaign.planned_command(one, phone=phone)
+
+    def test_no_gpu_section(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "phone-settings.json"
+            path.write_text("{}")
+            with patch.object(phone_settings, "PHONES", path):
+                self.assertEqual(phone_settings.llama_gpu(), {})
+
+    def test_cache_builders(self):
+        trial = [row("llama.cpp", "gpu", SHORT, **{"engine-build": self.BUILD, "set": f"onchip:{n}"}) for n in (0, 1)]
+        with patch.object(campaign, "CACHES_FIRST", 30), patch.object(cell, "TWO_PASS", True):
+            self.assertEqual(campaign.cache_builders(trial * 2), trial)
+
+    def test_the_phone_setting_starts_at_its_release(self):
+        for build, wanted in ((self.BUILD, True), ("b13643-snapdragon", True), ("b13642", True),
+                              ("b13641-snapdragon", False), ("b9999-snapdragon", False), ("own-build", False), (None, False)):
+            self.assertEqual(phone_settings.llama_gpu_onchip("llama.cpp", "gpu", self.PHONE, build), wanted, build)
+        for runtime, backend, phone in (("llama.cpp", None, self.PHONE), ("llama.cpp", "npu", self.PHONE),
+                                        ("litert-lm", "gpu", self.PHONE), ("llama.cpp", "gpu", "Other Phone")):
+            self.assertFalse(phone_settings.llama_gpu_onchip(runtime, backend, phone, self.BUILD))
+
+    def test_the_plan_uses_the_phone_setting_and_the_list_can_turn_it_off(self):
+        one = row("llama.cpp", "gpu", NATIVE, **{"engine-build": self.BUILD})
+        for phase in ("prefill", "decode"):
+            ordinary, _, _ = campaign.planned_command(one, bench_phase=phase)
+            on, _, _ = campaign.planned_command(one, phone=self.PHONE, bench_phase=phase)
+            self.assertEqual(on, ordinary.replace("/clcache ", "/clcache GGML_OPENCL_FA_GMEM=1 GGML_OPENCL_KERNEL_CACHE_DEBUG=1 "))
+            off = {**one, "opts": {**one["opts"], "set": "onchip:0"}}
+            self.assertEqual(campaign.planned_command(off, phone=self.PHONE, bench_phase=phase)[0],
+                             on.replace("GGML_OPENCL_FA_GMEM=1", "GGML_OPENCL_FA_GMEM=0"))
+        older = row("llama.cpp", "gpu", NATIVE, **{"engine-build": "b13641-snapdragon"})
+        with patch.object(cell, "script_settings", return_value={"threads": 4, "GGML_HEXAGON_OPPOLL": None}):
+            self.assertEqual(campaign.planned_command(older, phone=self.PHONE), campaign.planned_command(older))
+
+    def test_the_gpu_settings_file_requires_a_supported_release(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "phone-settings.json"
+            with patch.object(phone_settings, "PHONES", path):
+                for release in ("b13642", "b13700", "b13368"):
+                    table = {self.PHONE: {"from": release}}
+                    path.write_text(json.dumps({"llama.cpp on the GPU": table}))
+                    if release == "b13368":
+                        with self.assertRaisesRegex(ValueError, "Example GPU Phone.*b13642.*b13368"):
+                            phone_settings.llama_gpu()
+                    else:
+                        self.assertEqual(phone_settings.llama_gpu(), table)
+
+    def test_beside_rows_use_the_same_phone_setting_as_the_pinned_row(self):
+        argv = ["run_cell.py", "--runtime", "llama.cpp", "--backend", "gpu", "--model-id", "org/m",
+                "--task", NATIVE, "--file", "m.gguf", "--out", "/nowhere", "--dry-run"]
+        script = {"threads": 4, "GGML_HEXAGON_OPPOLL": None}
+        with patch.object(phone_settings, "phone_of", return_value=self.PHONE), \
+                patch.object(cell, "script_settings", return_value=script):
+            for release, beside, want in (("b13642", False, True), ("b13700", True, True), ("b13368", True, False)):
+                with self.subTest(release=release):
+                    build = release + "-snapdragon"
+                    opts = {"engine-build": build, **({"beside": release} if beside else {})}
+                    one = row("llama.cpp", "gpu", NATIVE, **opts)
+                    args = [word for key, value in opts.items() for word in ("--" + key, value)]
+                    out = io.StringIO()
+                    with patch.object(sys, "argv", argv + args), redirect_stdout(out):
+                        self.assertEqual(cell.main(), 0)
+                    launches = json.loads(out.getvalue())["launches"]
+                    planned = [campaign.planned_command(one, phone=self.PHONE, bench_phase=phase)[0]
+                               for phase in ("prefill", "decode")]
+                    for cmd in [*planned, *(launch["command"] for launch in launches)]:
+                        self.assertIn(f"/engines/{build}/", cmd)
+                        self.assertEqual("GGML_OPENCL_FA_GMEM=1 " in cmd, want)
+                        self.assertEqual("GGML_OPENCL_KERNEL_CACHE_DEBUG=1 " in cmd, want)
+
+    def test_runner_and_validator_refuse_onchip_on_older_releases(self):
+        from validate_cells import validate_file
+        line = f"android llama.cpp org/m {NATIVE} file=m.gguf backend=gpu"
+        argv = ["run_cell.py", "--runtime", "llama.cpp", "--backend", "gpu", "--model-id", "org/m",
+                "--task", NATIVE, "--file", "m.gguf", "--out", "/nowhere", "--dry-run"]
+        with tempfile.TemporaryDirectory() as folder, \
+                patch.object(phone_settings, "llama_release", return_value="b13368"), \
+                patch.object(cell, "adb", side_effect=AssertionError("unsupported launch called adb")):
+            path = Path(folder) / "onchip.cells"
+            for opts, build in (({}, "b13368"), ({"engine-build": "b11469-snapdragon"}, "b11469-snapdragon"),
+                                ({"engine-build": "b13368-snapdragon", "beside": "b13368"}, "b13368-snapdragon")):
+                args = [word for name, value in opts.items() for word in ("--" + name, value)]
+                words = " ".join(f"{key}={value}" for key, value in opts.items())
+                for value in ("0", "1"):
+                    want = f"set=onchip:{value} requires llama.cpp b13642 or newer. This row uses {build}."
+                    with self.subTest(program="validator", opts=opts, value=value):
+                        path.write_text(f"{line} {words} set=onchip:{value}\n")
+                        errors, _ = validate_file(path)
+                        self.assertIn(want, "\n".join(errors))
+                    with self.subTest(program="runner", opts=opts, value=value):
+                        out = io.StringIO()
+                        with patch.object(sys, "argv", argv + args + ["--set", f"onchip:{value}"]), \
+                                redirect_stdout(io.StringIO()), redirect_stderr(out):
+                            with self.assertRaises(SystemExit) as refused:
+                                cell.main()
+                        self.assertEqual(refused.exception.code, 2)
+                        self.assertIn(want, out.getvalue())
+
+    def test_planner_refuses_onchip_on_an_older_build(self):
+        one = row("llama.cpp", "gpu", NATIVE, **{"engine-build": "b11469-snapdragon", "set": "onchip:1"})
+        with self.assertRaisesRegex(SystemExit, "requires llama.cpp b13642 or newer.*b11469-snapdragon"):
+            campaign.planned_command(one, bench_phase="prefill")
+
+    def test_the_lab_refuses_rows_that_ask_for_the_switch(self):
+        with patch.object(sys, "path", [os.path.join(cell.ROOT, "android", "ddp"), *sys.path]):
+            import run_ddp
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "onchip.cells"
+            line = f"android llama.cpp org/m {NATIVE} file=m.gguf backend=gpu engine-build={self.BUILD}"
+            for text, phone in ((line, self.PHONE), (line + " set=onchip:0", self.PHONE), (line + " set=onchip:1", None)):
+                path.write_text(text + "\n")
+                kept, skips = run_ddp.select_cells(path, "test-lab", None, all_runtimes=True, gpu="adreno", phone=phone)
+                self.assertEqual(kept, [])
+                self.assertEqual([why for _, why, _ in skips], ["The lab runner cannot verify OpenCL on-chip attention."])
+            path.write_text(line + "\n")
+            kept, skips = run_ddp.select_cells(path, "test-lab", None, all_runtimes=True, gpu="adreno")
+            self.assertEqual((len(kept), skips), (1, []))
+
+    def test_the_lab_names_the_onchip_row_in_a_refused_pair(self):
+        with patch.object(sys, "path", [os.path.join(cell.ROOT, "android", "ddp"), *sys.path]):
+            import run_ddp
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "onchip.cells"
+            line = f"android llama.cpp org/m {NATIVE} file=m.gguf backend=gpu pair=old-new"
+            old = line + " engine-build=b13368-snapdragon"
+            new = line + " engine-build=b13642-snapdragon beside=b13642"
+            path.write_text(f"{old}\n{new}\n")
+            with self.assertRaises(SystemExit) as refused:
+                run_ddp.select_cells(path, "test-lab", None, all_runtimes=True, gpu="adreno", phone=self.PHONE)
+            self.assertIn("pair=old-new", str(refused.exception))
+            self.assertIn(new, str(refused.exception))
+            self.assertIn("The lab runner cannot verify OpenCL on-chip attention.", str(refused.exception))
 
 
 class Commands(unittest.TestCase):
@@ -293,7 +443,8 @@ class Commands(unittest.TestCase):
 class Records(unittest.TestCase):
     """run_cell.main with stand-ins for the phone: the launch and the records it leaves."""
 
-    def run_main(self, args, console=bench, phone=S26, mask="", temperatures=(27.5,), ceilings=({},), env=()):
+    def run_main(self, args, console=bench, phone=S26, mask="", temperatures=(27.5,), ceilings=({},), env=(),
+                 adb_output="present"):
         tmp = tempfile.TemporaryDirectory(prefix="phone-settings-")
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
@@ -307,8 +458,9 @@ class Records(unittest.TestCase):
         def battery(_serial):
             return {"batteryLevel": 0.9, "batteryState": "charging", "temperatureC": temps.pop(0) if len(temps) > 1 else temps[0]}
 
-        def launch(cmd, *_, **__):
-            return "===ENGINE_OUTPUT===\n" + (console(cmd) if callable(console) else console) + "EXIT_CODE=0\n", 0, 371.0
+        def launch(cmd, _binary, _serial, _timeout, engine_env, **_):
+            text = console(cmd, engine_env) if callable(console) else console
+            return "===ENGINE_OUTPUT===\n" + text + "EXIT_CODE=0\n", 0, 371.0
 
         argv = ["run_cell", "--model-id", "fixture/model", "--runs", "1", "--file", str(model), "--out", str(folder),
                 "--serial", "NEVER-CONNECT", *args]
@@ -317,7 +469,7 @@ class Records(unittest.TestCase):
              patch.object(cell, "push_prompt", return_value=("/fixture/prompt", 128)), \
              patch.object(cell, "push_two_pass", return_value={}), \
              patch.object(cell, "observed_engine", return_value=("b13368", "fixture-sha")), \
-             patch.object(cell, "adb", return_value="present"), \
+             patch.object(cell, "adb", return_value=adb_output, side_effect=adb_output if callable(adb_output) else None), \
              patch.object(cell, "device_info", return_value={"systemName": "Android", "modelIdentifier": phone}), \
              patch.object(cell, "thermal_status", return_value=(0, "nominal")), \
              patch.object(cell, "screen_conditions", return_value={"screen": "on-usb", "screenSource": "measured"}), \
@@ -332,6 +484,76 @@ class Records(unittest.TestCase):
                 cell.main()
         rows = [json.loads(p.read_text()) for p in sorted(folder.glob("*.json"))]
         return rows, run.call_args_list, folder
+
+    def test_the_gpu_default_uses_the_live_model_name_and_records_the_programs(self):
+        phone, build = LlamaOnTheGpu.PHONE, LlamaOnTheGpu.BUILD
+        plain = ["--runtime", "llama.cpp", "--backend", "gpu", "--engine-build", build, "--task", NATIVE]
+
+        def console(cmd, env):
+            tests = [dict(test, devices="GPUOpenCL", backends="OpenCL,HTP", n_gpu_layers=99) for test in json.loads(bench(cmd))]
+            kernel = ""
+            if {"GGML_OPENCL_FA_GMEM=1", "GGML_OPENCL_KERNEL_CACHE_DEBUG=1"} <= set(env.split()):
+                kernel = "ggml_opencl: fa_cache HIT ms=1 ok=1 tag=kernel_flash_attn_gmem\n"
+            return kernel + json.dumps(tests) + "\n"
+
+        with patch.dict(phone_settings.LLAMA_GPU, {phone: {"from": "b13642"}}, clear=True):
+            for extra, value in (([], "1"), (["--set", "onchip:0"], "0")):
+                rows, runs, _ = self.run_main(plain + extra, phone=phone, console=console)
+                self.assertEqual(len(runs), 2)
+                self.assertTrue(all(f"GGML_OPENCL_FA_GMEM={value}" in run.args[4] for run in runs))
+                (record,) = rows
+                c = record["conditions"]
+                self.assertEqual(c["engineSettings"]["GGML_OPENCL_FA_GMEM"], value)
+                self.assertEqual(c["engineSettings"]["GGML_OPENCL_KERNEL_CACHE_DEBUG"], "1")
+                self.assertEqual(c.get("settings"), extra[-1] if extra else None)
+                self.assertEqual(c.get("openclFaGmem"), ["kernel_flash_attn_gmem"] if value == "1" else None)
+                self.assertFalse(c.get("protocolFlags"), c.get("protocolFlags"))
+
+    def test_cache_switch(self):
+        args = ["--runtime", "llama.cpp", "--backend", "gpu", "--engine-build", LlamaOnTheGpu.BUILD, "--task", SHORT]
+        console = ("llama_prepare_model_devices: using device GPUOpenCL (Adreno)\n"
+                   "load_tensors: offloaded 29/29 layers to GPU\nload_tensors: OpenCL model buffer size = 372.75 MiB\n"
+                   "ggml_opencl: compiling kernel_flash_attn_gmem\n" +
+                   Path(cell.ROOT, "android/bench/testdata/llama/two-pass-b13368-stories260k-short-chat.console.txt").read_text())
+
+        markers = set()
+
+        def adb(cmd, serial):
+            if "&& touch " in cmd[1]:
+                markers.add(cmd[1].split()[-1])
+            if "*.clbin" in cmd[1] and cmd[1].split()[1] not in markers:
+                return "absent"
+            return "present"
+
+        with patch.object(cell, "TWO_PASS", True):
+            self.run_main(args, phone="Other", console=console.replace("gmem", "other"), adb_output=adb)
+            rows, runs, _ = self.run_main(args + ["--set", "onchip:1"], phone="Other", console=console, adb_output=adb)
+            self.assertEqual(len(runs), 2)
+            self.assertEqual([r["metrics"]["firstEver"] for r in rows], [True, True, False, False])
+            self.assertEqual(len(markers), 2)
+            self.assertEqual(sum(m.endswith(".onchip.cachebuilt") for m in markers), 1)      # the other side's name is the one that the phones have already
+            _, again, _ = self.run_main(args + ["--set", "onchip:1"], phone="Other", console=console, adb_output=adb)
+            self.assertEqual(len(again), 1)
+
+    def test_trial_microbatch(self):
+        args = ["--runtime", "llama.cpp", "--backend", "gpu", "--engine-build", LlamaOnTheGpu.BUILD,
+                "--task", SHORT, "--set", "onchip:1+ubatch:512"]
+        console = Path(cell.ROOT, "android/bench/testdata/llama/two-pass-b13368-stories260k-short-chat.console.txt").read_text()
+        with patch.object(cell, "TWO_PASS", True):
+            rows, runs, _ = self.run_main(args, phone="Other", console=console)
+        self.assertIn("-ub 512", runs[0].args[0])
+        self.assertEqual([r["conditions"]["ubatch"] for r in rows], [512, 512])
+
+    def test_the_server_cache_warmup_uses_the_phone_setting(self):
+        phone, build = LlamaOnTheGpu.PHONE, LlamaOnTheGpu.BUILD
+        args = ["--runtime", "llama.cpp", "--backend", "gpu", "--engine-build", build, "--task", SHORT]
+        console = Path(cell.ROOT, "android/bench/testdata/llama/two-pass-b13368-stories260k-short-chat.console.txt").read_text()
+        with patch.dict(phone_settings.LLAMA_GPU, {phone: {"from": "b13642"}}, clear=True), patch.object(cell, "TWO_PASS", True):
+            _, runs, _ = self.run_main(args, phone=phone, console=console, adb_output="absent")
+        self.assertEqual(len(runs), 2)
+        self.assertTrue(all(run.args[1] == "llama-server" and
+                            {"GGML_OPENCL_FA_GMEM=1", "GGML_OPENCL_KERNEL_CACHE_DEBUG=1"} <= set(run.args[4].split())
+                            for run in runs))
 
     def test_the_launch_and_its_record_have_the_mask_of_the_engine(self):
         for args, phone, want in ((["--runtime", "llama.cpp", "--task", SHORT], PIXEL_8A, "f0"),

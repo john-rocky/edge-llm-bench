@@ -82,6 +82,10 @@ TABLE = [
     (r"cpu-threads-mismatch", ENDS, RUN_ENDED, "ExecuTorch's log shows another number of threads than it was asked for, or none"),
     # the device the cell asks for
     (r"backend-not-registered", ENDS, BACKEND, "the engine's own lines do not show the cell's device"),
+    (r"opencl-fa-gmem-not-seen", ENDS, RUN_ENDED,
+     "the engine's log does not show an OpenCL on-chip attention program in every launch"),
+    (r"opencl-fa-gmem-unexpected", ENDS, RUN_ENDED,
+     "the engine reports an OpenCL on-chip attention program with the switch off"),
     (r"gpu-kernel-library-not-loaded", ENDS, RUN_ENDED,
      "the sampler did not find the GPU maker's kernel library in llama.cpp's memory"),
     (r"gpu-preference-not-applied", ENDS, BACKEND, "Windows did not run the tool on the GPU the row asks for"),
@@ -292,6 +296,12 @@ def unknown(runs):
     return [f"run flag {flag!r} is not in TABLE of scripts/run_flags.py, so no number counts its run: say there whether "
             f"it ends the run ({found[0]}" + (f" and {len(found) - 1} more" if found[1:] else "") + ")"
             for flag, found in files.items()]
+
+
+def wrong_gpu_program(r):
+    flags = flags_of(r)
+    return ("opencl-fa-gmem-not-seen" in flags or "opencl-fa-gmem-unexpected" in flags
+            or r.get("runtime") == "llama.cpp-gpu" and "backend-not-registered" in flags)
 
 
 def flags_of(record):

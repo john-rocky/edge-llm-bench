@@ -44,6 +44,59 @@ class GateTests(unittest.TestCase):
             self.said = {p.name: p.read_text().splitlines() for p in Path(tmp).glob("*.txt")}
             return again.call_count, len(list(Path(tmp).glob("*.json"))), len(list(Path(tmp).glob("*.attempt1")))
 
+    def test_gpu_reference(self):
+        cell = dict(runtime="llama.cpp", model_id=LLAMA, task=TASK, opts={"backend": "gpu"})
+        stem = run_campaign.capture_stem("llama.cpp", "gpu", LLAMA, TASK)
+        with tempfile.TemporaryDirectory() as tmp:
+            for day, rate, on in ((1, 50, True), (2, 20, False)):
+                now = Path(tmp, f"2099-01-0{day}-dashboard-v1-phone-set-android", "app-path-android")
+                now.mkdir(parents=True)
+                for i in range(3):
+                    (now / f"{stem}_{i}.json").write_text(json.dumps({
+                        "device": {"modelIdentifier": "phone"}, "engineVersion": "b13642",
+                        "conditions": {"openclFaGmem": ["kernel_flash_attn_gmem"]} if on else {},
+                        "metrics": {"decodeTokensPerSecond": rate}}))
+            self.assertEqual(run_campaign.gate_verdict(cell, str(now), 3), "OK")
+
+    def test_failed_gpu_launch_is_no_reference(self):
+        cell = dict(runtime="llama.cpp", model_id=LLAMA, task=TASK, opts={"backend": "gpu"})
+        stem = run_campaign.capture_stem("llama.cpp", "gpu", LLAMA, TASK)
+
+        def capture(day, rate, **conditions):
+            folder = Path(tmp, f"2026-12-{day}-dashboard-v1-phone-set-android", "app-path-android")
+            folder.mkdir(parents=True, exist_ok=True)
+            for i in range(3):
+                (folder / f"{stem}_{i}.json").write_text(json.dumps({
+                    "runtime": "llama.cpp-gpu", "device": {"modelIdentifier": "phone"}, "engineVersion": "b13642",
+                    "conditions": conditions, "metrics": {"decodeTokensPerSecond": rate}}))
+            return str(folder)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.subTest("earlier runs"):
+                capture(21, 50, protocolFlags=["opencl-fa-gmem-not-seen"], engineSettings={"GGML_OPENCL_FA_GMEM": "1"})
+                now = capture(28, 20, openclFaGmem=["kernel_flash_attn_gmem"])
+                self.assertEqual(run_campaign.gate_verdict(cell, now, 3), "OK")
+                self.assertEqual(run_campaign.last_sitting(cell, now), [])
+            with self.subTest("retry"):
+                before = capture(21, 50, protocolFlags=["opencl-fa-gmem-unexpected"], openclFaGmem=["kernel_flash_attn_gmem"])
+                self.assertEqual(run_campaign.gate_verdict(cell, before, 3), "DEAD 3")
+                now = capture(28, 20)
+                self.assertEqual(run_campaign.gate_verdict(cell, now, 3, run_campaign.cell_records(cell, before)), "OK")
+                capture(21, 50)
+                self.assertEqual(run_campaign.gate_verdict(cell, now, 3), "LEVEL 40")
+
+    def test_wrong_gpu_program(self):
+        cell = dict(runtime="llama.cpp", model_id=LLAMA, task=TASK, opts={"backend": "gpu"})
+        stem = run_campaign.capture_stem("llama.cpp", "gpu", LLAMA, TASK)
+        with tempfile.TemporaryDirectory() as tmp:
+            for flag in ("opencl-fa-gmem-not-seen", "opencl-fa-gmem-unexpected", "backend-not-registered"):
+                with self.subTest(flag=flag):
+                    for i in range(3):
+                        Path(tmp, f"{stem}_{i}.json").write_text(json.dumps({
+                            "runtime": "llama.cpp-gpu", "conditions": {"protocolFlags": [flag]},
+                            "metrics": {"decodeTokensPerSecond": 20}}))
+                    self.assertEqual(run_campaign.gate_verdict(cell, tmp, 3), "DEAD 3")
+
     def test_last_night_skips_other_files_in_the_same_repository(self):
         cell = dict(runtime="llama.cpp", model_id="o/A", task=TASK, opts={"file": "large/l.gguf"})
         stem = run_campaign.capture_stem("llama.cpp", None, "o/A", TASK)

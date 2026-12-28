@@ -245,6 +245,8 @@ def llama_bench(cmd, side):
     head, tests = BENCH_HTP0[:i + 1], json.loads(BENCH_HTP0[i + 1:])
     if not side:
         head, tests = BENCH_CPU_HEAD, [dict(t, **BENCH_CPU_FIELDS) for t in tests]
+    elif "--device GPUOpenCL" in cmd:
+        tests = [dict(t, devices="GPUOpenCL") for t in tests]
     p = int(re.search(r" -p (\\d+)", cmd).group(1))
     n = int(re.search(r" -n (\\d+)", cmd).group(1))
     m = re.search(r" -d (\\d+)", cmd)
@@ -269,7 +271,27 @@ def llama_bench(cmd, side):
                 t["avg_ts"] = sum(t["samples_ts"]) / reps
         if not side:
             t["samples_ts"] = [t["avg_ts"]] * reps
-    sys.stdout.write(head + json.dumps(out, indent=2) + "\\n")
+    payload = json.dumps(out, indent=2)
+    if "GGML_OPENCL_KERNEL_CACHE_DEBUG=1 " in cmd and "--device GPUOpenCL" in cmd:
+        diagnostics = sys.stdout if " 2>&1 " in cmd else sys.stderr
+        print("ggml_opencl: cache HIT  [h=1 m=0 s=0] key=904c1bd106557d52 src=5228B opts='-cl-std=CL3.0'",
+              file=diagnostics, flush=True)
+        first, rest = payload.split("\\n", 1)
+        sys.stdout.write(head + first + "\\n")
+        sys.stdout.flush()
+        print("\\b-\\b\\\\ggml_opencl: fa_cache MISS ms=27 ok=1 tag=fa f32_f16 decode512 vec",
+              file=diagnostics, flush=True)
+        sys.stdout.write(rest + "\\n")
+        sys.stdout.flush()
+        if "GGML_OPENCL_FA_GMEM=1 " in cmd:
+            if p:
+                print("|../.ggml_opencl: fa_cache MISS ms=163 ok=1 tag=kernel_flash_attn_gmem", file=diagnostics)
+            elif not os.path.exists(os.path.join(STATE, "no_gmem_decode")):
+                print("ggml_opencl: fa_cache HIT ms=1 ok=1 tag=kernel_flash_attn_gmem_decode", file=diagnostics)
+            else:
+                print("ggml_opencl: fa_cache MISS ms=68 ok=0 tag=kernel_flash_attn_gmem_decode", file=diagnostics)
+    else:
+        sys.stdout.write(head + payload + "\\n")
 
 
 def engine(cmd):
@@ -2465,15 +2487,23 @@ def check_side_builds():
     # DEV/engines/b11469-snapdragon/{bin,lib}, run on the Hexagon NPU (llama.cpp-npu) or the
     # Adreno GPU through OpenCL (llama.cpp-gpu). The fake files hold the sha256sum the phone
     # prints for the real ones (the pin's), so the witness matches them through the registry.
-    pin = json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))["llama.cpp"]["b11469-snapdragon"]
-    eng = os.path.join(dev, "engines", "b11469-snapdragon")
+    build_pins = json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))["llama.cpp"]
+
+    def stage_llama(build):
+        pin = build_pins[build]
+        folder = os.path.join(dev, "engines", build)
+        for sub in ("bin", "lib"):
+            os.makedirs(os.path.join(folder, sub))
+        files = {"bin/llama-cli": pin["llama_cli_sha256"], "bin/llama-bench": pin["llama_bench_sha256"],
+                 **{f"lib/{lib}": digest for lib, digest in pin["so_files"].items()}}
+        for name, digest in files.items():
+            with open(os.path.join(folder, name), "w") as fh:
+                fh.write("sha256=" + digest)
+        return folder
+
+    pin = build_pins["b11469-snapdragon"]
+    eng = stage_llama("b11469-snapdragon")
     eng_dev = "/data/local/tmp/llmbench/engines/b11469-snapdragon"
-    for sub in ("bin", "lib"):
-        os.makedirs(os.path.join(eng, sub))
-    for name, digest in [("bin/llama-cli", pin["llama_cli_sha256"]), ("bin/llama-bench", pin["llama_bench_sha256"])] + \
-            [(f"lib/{lib}", h) for lib, h in pin["so_files"].items()]:
-        with open(os.path.join(eng, name), "w") as fh:
-            fh.write("sha256=" + digest)
     side_root = os.path.join(tmp, "side")
     side_raw = os.path.join(side_root, "results", "raw")
     cmds = os.path.join(state, "engine_cmds")
@@ -2739,6 +2769,43 @@ def check_side_builds():
     gpu5 = [r for _, r in records(os.path.join(side_raw, "selftest-g5", "app-path-android"), "llama.cpp-gpu_")]
     ok(rc == 0 and [r["metrics"].get("firstEver") for r in gpu5] == [True, False],
        "gpu: an emptied program cache relabels the next launch firstEver even with the marker on the device")
+
+    # Both native launches inherit the trial setting. A missing witness in either launch fails the run.
+    stage_llama("b13642-snapdragon")
+    cells_fa = os.path.join(tmp, "onchip.cells")
+    with open(cells_fa, "w") as fh:
+        fh.write(f"android llama.cpp fake/gguf native-benchmark-1024x256 runs=1 backend=gpu "
+                 f"engine-build=b13642-snapdragon file={gguf_model} set=onchip:1\n")
+    for name, value, missing in (("fa-both", "1", False), ("fa-one", "1", True), ("fa-off", "0", False)):
+        if value == "0":
+            with open(cells_fa) as fh:
+                line = fh.read()
+            with open(cells_fa, "w") as fh:
+                fh.write(line.replace("onchip:1", "onchip:0+threads:6"))
+        if missing:
+            open(os.path.join(state, "no_gmem_decode"), "w").close()
+        out_fa = os.path.join(side_raw, name, "app-path-android")
+        run_campaign(dict(env, CAMPAIGN=name, BENCH_RAW_ROOT=side_raw), cells_fa)
+        got = [r for _, r in records(out_fa, "llama.cpp-gpu_")]
+        names = ["kernel_flash_attn_gmem"] + ([] if missing else ["kernel_flash_attn_gmem_decode"])
+        settings = "onchip:0+threads:6" if value == "0" else "onchip:1"
+        failures = os.path.join(out_fa, "FAILURES.txt")
+        failed = open(failures).read().splitlines() if os.path.isfile(failures) else []
+        wanted = (f"llama.cpp-gpu fake/gguf native-benchmark-1024x256 set={settings} "
+                  f"context-tokens=default file={gguf_model} rc=1")
+        conditions = got[0]["conditions"] if len(got) == 1 else {}
+        ok(len(got) == 1 and conditions.get("openclFaGmem") == (names if value == "1" else None)
+           and conditions.get("settings") == settings
+           and conditions.get("protocolFlags", []) == (["opencl-fa-gmem-not-seen"] if missing else [])
+           and failed == ([wanted] * 2 if missing else [])
+           and len(glob.glob(os.path.join(out_fa, "*.json.attempt1"))) == int(missing)
+           and len(conditions["launches"]) == 2
+           and all(f"GGML_OPENCL_FA_GMEM={value} " in launch["engineCommand"]
+                   and "GGML_OPENCL_KERNEL_CACHE_DEBUG=1 " in launch["engineCommand"]
+                   and " --verbose" not in launch["engineCommand"] for launch in conditions["launches"]),
+           f"llama-bench onchip: both launches receive the setting and diagnostics ({name}, failures {failed})")
+        ok(len(got) == 1 and all(got[0]["metrics"].get(key) for key in ("promptTokensPerSecond", "decodeTokensPerSecond")),
+           f"llama-bench onchip: both JSON measures survive the cache diagnostics ({name})")
 
     # the witness reads the libs: a side build whose libggml-hexagon.so is not the pin's
     # stamps 'unknown' with the lib named; a side build that is not on the device stops
