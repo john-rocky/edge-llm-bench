@@ -1,0 +1,68 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-28T21:46:33+09:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Location and GPS Pinning** A cloud-based AI model can only retrieve location data once the device is connected to an internet connection, which …",
+   "run_rules": {
+    "1324B5EB-1870-4E63-98D7-3CCB110C7DAA": [],
+    "7AEFF463-9262-4DED-B2B9-A157ACF5B1DF": [],
+    "C1C0657A-3D73-45AD-94FD-0D9E80CAAE1A": [],
+    "C66FE0BD-4FB9-469D-8EE4-A0D0F77B7D51": []
+   }
+  },
+  "llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Neural Translation** A cloud model requires a human to manually select a language pair and wait for the translation to complete, whereas a phone…",
+   "run_rules": {
+    "264170F3-467F-4B77-8A35-5ECCB9426B5E": [],
+    "92A04BCE-A05B-46D7-8E69-3B1F2EDD6CFA": [],
+    "9B96254E-37E7-477A-A3E2-704B99C66A5E": [],
+    "F1E60313-8697-4F88-8299-9C311FB94CD5": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "6EA6D044-B4BC-41FB-9D7B-BE44C65E7598": [],
+    "8C365BEE-6F26-47E9-AA1D-A3B365C10DD9": [],
+    "FA60435D-FA33-4C17-BD3B-7AE5DAB29D8F": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Automatic Video Analysis** A cloud model cannot process video streams in real-time without a dedicated server, whereas a phone's built-in camera and AI en…",
+   "run_rules": {
+    "6CA57282-47FA-4E93-888E-9900FB92BC0E": [],
+    "7EA593B3-2ABF-4B7D-99ED-6D20D0E98634": [],
+    "BFD03012-F7AB-4580-ACC4-756F9998DECA": [],
+    "C98B13F9-E056-413F-842E-C7F6A1C50811": []
+   }
+  }
+ }
+}
