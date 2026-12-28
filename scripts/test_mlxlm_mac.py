@@ -46,10 +46,20 @@ def get_peak_memory():
 '''
 
 LM_STUB = '''
+import __main__
 import os
 import random
-import time
 from types import SimpleNamespace
+
+class Clock:
+    now = 0.0
+    def perf_counter(self):
+        return self.now
+    def sleep(self, seconds):
+        self.now += seconds
+
+# Only the runner in this subprocess shares the package's clock.
+__main__.time = clock = Clock()
 SPEED = float(open(os.path.join(os.path.dirname(__file__), "speed.txt")).read())
 WORDS = ("on-device AI keeps private data on the phone so replies work offline without any cloud "
          "round trip and a local model answers quickly even in airplane mode while battery use stays "
@@ -66,7 +76,7 @@ class Tokenizer:
         assert not tokenize and add_generation_prompt
         return "<bos><user>" + messages[0]["content"] + "<model>"
     def encode(self, text, add_special_tokens=True):
-        time.sleep(float(os.environ.get("STUB_TOKENS_S", 0)))
+        clock.sleep(float(os.environ.get("STUB_TOKENS_S", 0)))
         return [1] + [3 + i % 50 for i in range(len(text) // 4)]
     def decode(self, toks):
         mixed = random.Random(0)        # a reply that goes round in circles counts in no order
@@ -85,24 +95,18 @@ def stream_generate(model, tokenizer, prompt, max_tokens, prefill_step_size):
         raise RuntimeError("stand-in engine error" + os.environ.get("STUB_ERROR", ""))
     import mlx.core
     mlx.core._allocate(1500000000)
-    prompt_tps, slow = 1000.0 * SPEED, float(os.environ.get("STUB_PROMPT_S", 0))
-    if slow:        # a prompt that takes its time, and a clock that says so
-        tic = time.perf_counter()
-        time.sleep(slow)
-        prompt_tps = len(prompt) / (time.perf_counter() - tic)
-    reply_tps, slow = 100.0 * SPEED, float(os.environ.get("STUB_REPLY_S", 0))
-    if slow:        # the same for a reply: as long as its clock says
-        reply_tps = max_tokens / slow
-        end = time.perf_counter() + slow
+    count = len(prompt)
+    prompt_s = float(os.environ.get("STUB_PROMPT_S", 0)) or count / (1000.0 * SPEED)
+    reply_s = float(os.environ.get("STUB_REPLY_S", 0)) or max_tokens / (100.0 * SPEED)
+    clock.sleep(prompt_s)
     for i in range(max_tokens):
-        if slow and i == max_tokens - 1:
-            time.sleep(max(0, end - time.perf_counter()))
+        clock.sleep(reply_s / max_tokens)
         tok = 2 if i == 10 else 3 + (i * 7) % 200
         if tok in tokenizer.eos_token_ids:
             return
         text = "" if i < int(os.environ.get("STUB_HELD_BACK", 0)) else " word"      # a tokenizer may hold a text back until it can be read
-        yield SimpleNamespace(token=tok, text=text, prompt_tokens=len(prompt), prompt_tps=prompt_tps,
-                              generation_tokens=i + 1, generation_tps=reply_tps)
+        yield SimpleNamespace(token=tok, text=text, prompt_tokens=count, prompt_tps=count / prompt_s,
+                              generation_tokens=i + 1, generation_tps=max_tokens / reply_s)
 '''
 
 
@@ -311,6 +315,7 @@ class Runner(unittest.TestCase):
             m, wall = rec["metrics"], rec["conditions"]["launchWallSeconds"]
             package_ms = 1000 * m["promptTokenCount"] / m["promptTokensPerSecond"]
             self.assertGreaterEqual(m["firstTokenLatencyMS"], package_ms + 199)
+            self.assertAlmostEqual(m["firstTokenLatencyMS"], 1200 + 200 * (1 + int(held)) / 128, delta=0.1)
             self.assertLessEqual(m["firstTokenLatencyMS"], 1000 * wall - 150, "the reply is not in it")
             reply_s = (127 - int(held)) / m["decodeTokensPerSecondWallClock"]      # the tokens after the first text
             self.assertGreater(reply_s, 0.19)
