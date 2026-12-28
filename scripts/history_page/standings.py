@@ -1218,6 +1218,9 @@ def head_task(tables, platform, device, processor):
 
 # ---------------------------------------------------------------- numbers that are not there, and the clock mark
 
+HELPER_FLAGS = {"drafter-did-not-run": "no helper model was at work", "drafter-ran-unasked": "a helper model was at work"}
+
+
 def why_empty(point, metric):
     """Why a point has no number for a metric, in words."""
     if point.get("unavailable"):
@@ -1242,7 +1245,10 @@ def why_empty(point, metric):
                 and point["task"].startswith("native-benchmark-") and not any(r.get("ttft_ms") for r in point["rows"])):
             return "this llama.cpp test does not report time to the first token"
     if kind == "run-ended" or (not point["decode_tps"] and point["a"].get("run_ended_n")):
-        return f"the runs ended early ({detail or point['a']['run_ended_flags']})"
+        flags = point["a"].get("run_ended_flags")
+        if flags in HELPER_FLAGS:       # these runs did not end early
+            return detail.strip().replace(flags, HELPER_FLAGS[flags]) or HELPER_FLAGS[flags]
+        return f"the runs ended early ({detail or flags})"
     if metric == "prefill_tps" and point["clock_early"]:
         return "the test app measured this number wrongly until 5 December 2026"
     return run_kind_words(point["rows"], metric, point["regime"]) or "the records do not have this number"

@@ -690,7 +690,7 @@ class Apart(Fixture):
                          "first token (ms) (without / with) | peak memory (MB) (without / with) | file (+ helper) | day |")
         for line in lines[6:8]:
             self.assertEqual(line.count("|"), 16)
-            self.assertTrue(line.endswith(f"| `{test_history_page.FILES['litert-lm'][1]}` | 2026-12-20 |"))
+            self.assertTrue(line.endswith(f"| `{test_history_page.FILES['litert-lm'][1]}`, helper inside | 2026-12-20 |"), line)
 
     def test_programs_stand_together_under_the_tracked_name(self):
         rows = [dict(r, runtime=program + "-drafter-off", model_id=repo, model_file=file)
@@ -736,7 +736,7 @@ class Apart(Fixture):
             with unittest.mock.patch.object(judge, "_pin", return_value="v0.21.0" if case == "pin" else None):
                 md = [line.split(" | ")[4:7] for line in judge.drafter_lines(folder.rows) if "| litert-lm-gpu |" in line]
                 html = page.render(news.compute(folder))
-                shown = re.findall(r"<td>litert-lm-gpu<small>[^<]*</small></td><td>([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td>",
+                shown = re.findall(r'<td class="left">litert-lm-gpu<small>[^<]*</small></td><td>([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td>',
                                    re.sub(r"<sup>\d+</sup>", "", html))
                 expected = [("30.0", "—", "—"), ("—", "90.0", "—")] if case == "unpaired" else [("30.0", "60.0", "2.00")]
                 if case == "unpaired":
@@ -749,6 +749,16 @@ class Apart(Fixture):
     def test_a_rejected_run_can_still_name_its_helper(self):
         folder = test_history_page.helper_example(os.path.join(self.dir, "unused"), report={"guessedTokens": 0, "file": "draft.gguf"})
         self.assertIn("| `gemma-4-E2B-it.litertlm` + `draft.gguf` |", self.helper_markdown(folder))
+
+    def test_a_helper_inside_the_model_file_is_named(self):
+        folder = test_history_page.helper_example(os.path.join(self.dir, "inside"))
+        self.assertIn("| `gemma-4-E2B-it.litertlm`, helper inside |", self.helper_markdown(folder))
+
+    def test_only_litert_lm_has_its_helper_inside_the_model_file(self):
+        rows = [r for r in self.rows if drafter_of(r["runtime"])]
+        self.assertIn("helper inside", "".join(judge.drafter_lines(rows)))
+        rows = [dict(r, runtime=r["runtime"].replace("litert-lm", "mlx-swift"), model_id="fixture/Model-4bit", model_file="a" * 40) for r in rows]
+        self.assertNotIn("helper inside", "".join(judge.drafter_lines(rows)))      # a record that forgot to name its helper
 
     def test_long_input_table_leaves_out_helper_runs(self):
         rows = [dict(r, task="native-benchmark-4096x256") for r in self.rows if drafter_of(r["runtime"]) and r["task"] == TEXT]
@@ -871,7 +881,7 @@ class Apart(Fixture):
         self.assertEqual({line["arm"] for rows in data["pairs"].values() for row in rows for line in row["cells"].values()
                           if arm in line["arm"]}, {arm + "-drafter-off", arm + "-drafter-on"})
         shown = page.render(data)
-        self.assertEqual(shown.count(f"<td>{label}<small>{MLX_TARGET} + {MLX_HELPER}</small></td>"), 2)
+        self.assertEqual(shown.count(f'<td class="left">{label}<small>{MLX_TARGET} + {MLX_HELPER}</small></td>'), 2)
         self.assertIn("<td>50.8</td><td>79.7</td>", shown)
 
     def test_the_page_gives_the_pair_a_table_of_its_own(self):

@@ -1867,7 +1867,9 @@ def newest_versions(rows, runtimes):
 
 def drafter_table(data, rows):
     """One device and question, named by device_tables."""
-    heads = "".join(f"<th>{esc(word)}</th>" for word in judge.HELPER_COLUMNS if word not in ("device", "question", "file (+ helper)"))
+    left = {"program": ' class="left"'}
+    heads = "".join(f"<th{left.get(word, '')}>{esc(word)}</th>" for word in judge.HELPER_COLUMNS
+                    if word not in ("device", "question", "file (+ helper)"))
     out = [f'<div class="scroll"><table><thead><tr>{heads}</tr></thead><tbody>']
     notes = Notes()
 
@@ -1905,10 +1907,10 @@ def drafter_table(data, rows):
                     with_speed = reply(on, speeds[1])
                 if mode == "adaptive":
                     with_speed += f" <small>{ADAPTIVE_WORDS}</small>"
-                artifact = judge.drafter_file(model, file) + (f" + {helper}" if helper else "")
+                artifact = judge.drafter_artifact(model, file, helper)
                 program = judge.MLX_VLM_NAME if arm == "mlx-vlm" else arm
                 out.append(f'<tr><th class="nb"><a href="#{row["id"]}">{esc(row_label(row))}</a></th>'
-                           f'<td>{esc(program)}<small>{esc(artifact)}</small></td><td>{without}</td><td>{with_speed}</td>'
+                           f'<td class="left">{esc(program)}<small>{esc(artifact)}</small></td><td>{without}</td><td>{with_speed}</td>'
                            + "".join(f"<td>{esc(word)}</td>" for word in numbers) + f'<td class="nb">{esc(date)}</td></tr>')
     left_out = "".join(f"<li>{esc(line)}</li>" for line in judge.helper_left_out())
     return ("".join(out) + "</tbody></table></div>" + notes.html() + "".join(f"<p>{esc(note)}</p>" for note in judge.helper_notes())

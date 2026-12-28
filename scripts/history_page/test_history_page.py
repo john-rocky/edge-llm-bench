@@ -232,11 +232,18 @@ class HelperTableTest(unittest.TestCase):
 
     def test_helper_columns_and_count(self):
         table = self.page(self.data()).split(page_module.HELPER, 1)[1].split("</table>", 1)[0]
-        self.assertEqual(re.findall(r"<th>(.*?)</th>", table),
+        self.assertEqual(re.findall(r'<th(?: class="left")?>(.*?)</th>', table),
                          ["model", "program", "without tok/s", "with tok/s", "with ÷ without", "guesses accepted", "tokens a round",
                           "tokens written (without / with)", "same text", "first token (ms) (without / with)",
                           "peak memory (MB) (without / with)", "day"])
         self.assertEqual([row.count("<td") for row in table.split("<tbody>")[1].split("<tr>")[1:]], [11, 11, 11])
+        self.assertIn('<th class="left">program</th>', table)
+        self.assertEqual(table.count('<td class="left">'), 3)
+
+    def test_a_helper_inside_the_model_file_is_named(self):
+        shown = self.page(self.data())
+        self.assertIn('<td class="left">litert-lm<small>gemma-4-E2B-it.litertlm, helper inside</small></td>', shown)
+        self.assertEqual(shown.count("helper inside"), 1)       # not beside the row whose file has none
 
     def test_helper_model_and_day_stay_whole(self):
         table = self.page(self.data()).split(page_module.HELPER, 1)[1].split("</table>", 1)[0]
@@ -245,12 +252,21 @@ class HelperTableTest(unittest.TestCase):
 
     def test_empty_helper_speed_keeps_the_file_and_helper_under_the_program(self):
         shown = self.page(self.data(report={"guessedTokens": 0, "repo": "example/a&b"}))
-        self.assertIn("<td>litert-lm<small>gemma-4-E2B-it.litertlm + example/a&amp;b</small></td>", shown)
+        self.assertIn('<td class="left">litert-lm<small>gemma-4-E2B-it.litertlm + example/a&amp;b</small></td>', shown)
 
     def test_empty_helper_speed_has_the_reason_below_the_table(self):
         shown = self.page(self.data(report={"guessedTokens": 0}))
         self.assertIn("<td>51.0</td><td>—<sup>1</sup></td>", shown)
-        self.assertIn('</table></div><div class="notes"><ul><li><sup>1</sup> The runs ended early (drafter-did-not-run', shown)
+        self.assertIn('</table></div><div class="notes"><ul><li><sup>1</sup> No helper model was at work (1 of 1\u00a0runs).</li>', shown)
+        self.assertNotIn("helper inside", shown)
+
+    def test_the_words_of_a_helper_that_ran_unasked(self):
+        point = {"rows": [{"model_file": ""}], "status": "run-ended:drafter-ran-unasked (1 of 1 runs)", "decode_tps": None,
+                 "a": {"run_ended_n": 1, "run_ended_flags": "drafter-ran-unasked"}}
+        with unittest.mock.patch.object(standings.run_flags, "lost_question", return_value=False):
+            self.assertEqual(standings.why_empty(point, "decode_tps"), "a helper model was at work (1 of 1 runs)")
+            point["a"]["run_ended_flags"], point["status"] = "drafter-ran-unasked, timeout", "run-ended:drafter-ran-unasked, timeout (2 of 2 runs)"
+            self.assertEqual(standings.why_empty(point, "decode_tps"), "the runs ended early (drafter-ran-unasked, timeout (2 of 2 runs))")
 
     def test_helper_columns_show_the_main_tables_clock_and_peak(self):
         shown = self.page(self.data())

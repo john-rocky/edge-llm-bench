@@ -5919,6 +5919,17 @@ def drafter_file(model, file):
     return file if public_files.named_file(os.path.basename(file).lower()) else model
 
 
+HELPER_INSIDE = "helper inside"
+
+
+def drafter_artifact(model, file, helper, mark=""):
+    """The model file and its helper, each between marks: a file of its own, or a part of the model file."""
+    name = f"{mark}{drafter_file(model, file)}{mark}"
+    if helper == HELPER_INSIDE:
+        return f"{name}, {helper}"
+    return f"{name} + {mark}{helper}{mark}" if helper else name
+
+
 HELPER_COLUMNS = ("device", "model", "question", "program", "without tok/s", "with tok/s", "with ÷ without",
                   "guesses accepted", "tokens a round", "tokens written (without / with)", "same text",
                   "first token (ms) (without / with)", "peak memory (MB) (without / with)", "file (+ helper)", "day")
@@ -5988,7 +5999,8 @@ def drafter_numbers(without, with_helper, speeds, first_tokens, peaks, on_rows):
         stats = "none used"
     rounds = f"{statistics.median(per_round):.1f}" if per_round else "—"
     date = max(a["date"] for a in (without, with_helper) if a)
-    helper = drafter_names(did)
+    inside = guessed and on_rows and engine_of(on_rows[0]["runtime"]) == "litert-lm"     # the only program whose model file holds its helper
+    helper = drafter_names(did) or (HELPER_INSIDE if inside else "")
     if on_rows and speeds[1] is None and not helper:
         # A failed run can name the helper even though none of its passes count.
         records = [(r.get("source"), r.get("source_record") or "") for r in on_rows]
@@ -6071,7 +6083,7 @@ def drafter_lines(device_rows):
             first_tokens = [marked_value(a, a["ttft"], fmt(a["ttft"])) + helper_clock_note(a) if a else "—" for a in (left, right)]
             peaks = [marked_value(a, a["mem_peak"], dashboard_fmt(a["mem_peak"], 0)) if a else "—" for a in (left, right)]
             helper, numbers, date = drafter_numbers(left, right, (before, after), first_tokens, peaks, on and on["rows"])
-            artifact = f"`{drafter_file(mid, file)}`" + (f" + `{helper}`" if helper else "")
+            artifact = drafter_artifact(mid, file, helper, "`")
             row = (device_name(device), model, HELPER_QUESTIONS.get(task, task), MLX_VLM_NAME if arm == "mlx-vlm" else arm,
                    without, enabled, *numbers, artifact, date)
             out.append("| " + " | ".join(row) + " |")
