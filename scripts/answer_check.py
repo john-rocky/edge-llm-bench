@@ -268,8 +268,10 @@ def ask_mlx(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, recei
     def thinks(text):
         """Whether the reply begins with a thought that no switch has stopped; the next prompts then close it."""
         nonlocal closed
-        if closed is not None or not text.lstrip().startswith("<think>"):
+        if not text.lstrip().startswith("<think>"):
             return False
+        if closed is not None:
+            return True  # several questions can already be in flight
         closed = tok.encode(NO_THOUGHT, add_special_tokens=False)
         print(f"{path.name}: the chat template has no switch for the thought; the prompt now ends with a closed empty one", file=sys.stderr)
         return True
@@ -279,7 +281,7 @@ def ask_mlx(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, recei
             text, reason = "", None
             for part in parts(q):
                 text, reason = text + part.text, part.finish_reason
-            if not thinks(text):
+            if closed is not None or not thinks(text):
                 return {"text": text, "full": reason == "length"}
 
     if together == 1:
@@ -297,7 +299,10 @@ def ask_mlx(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, recei
             break
         from mlx_lm.generate import BatchGenerator
         batch = BatchGenerator(model, stop_tokens=[[t] for t in tok.eos_token_ids], **plan.batch)
-        replies = mlx_together(batch, tok, written, questions, together)
+        # The batch returns replies in question order. Keep the prompts for any that need asking again.
+        questions, prompts = itertools.tee(questions)
+        together_replies = mlx_together(batch, tok, written, questions, together)
+        replies = (ask(q) if thinks(reply["text"]) else reply for reply, (q, _) in zip(together_replies, prompts))
     for reply in replies:
         out.append(reply)
         if receive:

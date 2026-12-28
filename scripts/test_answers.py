@@ -254,6 +254,23 @@ class Answers(unittest.TestCase):
         self.assertEqual([reply["text"] for reply in out], ["#### " + v for _, v in self.pairs[:9]])
         self.assertEqual(words.getvalue().count("no switch for the thought"), 1)
 
+    def test_later_thoughts_in_one_batch_are_each_asked_again_alone(self):
+        lm = sys.modules["mlx_lm"]
+        _, tok = lm.load()
+        tok.encode = lambda text, add_special_tokens: text
+        args = SimpleNamespace(trust_remote_code=False, together=8)
+        questions = [("one", 1), ("two", 2), ("three", 3)]
+        closed = check.NO_THOUGHT
+        replies = {"one": ("1", False), "two": (" <think>9", True), "three": ("<think>8", False),
+                   "two" + closed: ("2", False), "three" + closed: ("3", True)}
+        saved = []
+        with patch.object(self, "reply", side_effect=replies.__getitem__), \
+                patch.object(lm, "stream_generate", wraps=lm.stream_generate) as alone, contextlib.redirect_stderr(io.StringIO()):
+            _, out = check.ask_mlx(self.root, args, iter(questions), 2048, receive=saved.append)
+        self.assertEqual([call.args[2] for call in alone.call_args_list], ["one", "two" + closed, "three" + closed])
+        self.assertEqual(saved, [dict(text="1", full=False), dict(text="2", full=False), dict(text="3", full=True)])
+        self.assertEqual(out, saved)
+
     def test_mlx_missing_asks_for_each_pinned_folder_once(self):
         rev, old = "a" * 40, "b" * 40
         folder = dict(self.file("mlx-swift", "Small-1B", ""), revision=rev)
