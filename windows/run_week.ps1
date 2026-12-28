@@ -655,7 +655,8 @@ switch ($Do) {
         # A full disk can leave an empty file. The sender waits for a nonempty answer.
         $done = Read-Text $DonePath
         if ($done) { "CLOSED $done"; break }
-        if ((Test-Path -LiteralPath $LogPath) -or (Test-Path -LiteralPath $DonePath)) {
+        if ((Test-Path -LiteralPath $LogPath) -or (Test-Path -LiteralPath $DonePath) -or
+            (Test-Path -LiteralPath (Join-Path $WeekDir "model-sha256.json"))) {
             if (-not (Enter-Only)) { "RUNNING"; break }
             Close-Dead "the host restarted, or the week's processes were ended"
             "CLOSED $(Read-Text $DonePath)"

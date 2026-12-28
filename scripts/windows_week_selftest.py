@@ -1614,6 +1614,8 @@ $stopTime = [DateTime]::UtcNow.AddSeconds(1)
         self.assertFalse(week.state_path.exists() or self.hold.exists())
         self.assertEqual(len((self.pc / "ssh.log").read_text().splitlines()), 1)
         self.assertFalse((folder / "started").exists())
+        # A driver the original sender already created must stop when it reaches Invoke-Week.
+        self.assertTrue((folder / "stop.txt").is_file())
 
     def test_the_wait_does_not_move_the_latest_start(self):
         import argparse

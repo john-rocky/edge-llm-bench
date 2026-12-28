@@ -876,11 +876,21 @@ class Week:
         first = (f"& powershell.exe -NoProfile -ExecutionPolicy Bypass -File '{remote}\\run_week.ps1' -WeekDir '{remote}' "
                  "-Do start; if ($LASTEXITCODE -ne 0) { throw 'run_week.ps1 -Do start failed' }")
         if recover:
-            # Even an older driver treats a folder without a log as a request to start.
+            # A detached driver can still be on its way to its first log line.
             first = f"""
-if (!(Test-Path -LiteralPath '{remote}\\job.log') -and !(Test-Path -LiteralPath '{remote}\\job.done')) {{
-    'JOBDONE NOTFREE the upload never started'
-    exit 0
+$ErrorActionPreference = "Stop"
+function Test-WeekStarted {{
+    return (Test-Path -LiteralPath '{remote}\\job.log') -or (Test-Path -LiteralPath '{remote}\\job.done') -or
+           (Test-Path -LiteralPath '{remote}\\model-sha256.json')
+}}
+if (!(Test-WeekStarted)) {{
+    if (Test-Path -LiteralPath '{remote}') {{
+        [IO.File]::WriteAllText('{remote}\\stop.txt', '')
+    }}
+    if (!(Test-WeekStarted)) {{
+        'JOBDONE NOTFREE the upload never started'
+        exit 0
+    }}
 }}
 """ + first
         seen, last, deadline = [], False, until
