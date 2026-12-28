@@ -8524,6 +8524,10 @@ def programs_that_changed(nb, dj, bins, phones):
     missing[chat] = {tool.replace("llama-bench", "llama-server"): ""}
     ok(len(builds.lacks(phone, chat)[0]) == 1, "programs: another list needs the program this host does have")
     builds, copy = next_send(200, 1)
+    ort = rc.ORTGENAI_DIR + "/ortgenai_run"
+    with mock.patch.dict(missing[path], {ort: ""}):
+        candidates = builds.beside_copies(phone, path, {dj.tool_build(tool): dj.NO_TOOL_THERE}, ())
+        ok([c.path for c in candidates] == [build.path], "programs: a missing ONNX tool belongs to a different folder")
     del builds.pins["llama.cpp"]["b9999"]["llama_bench_sha256"]
     ok(not builds.lacks(phone, path)[0], "programs: an unlisted tool cannot be sent")
     # what a run cut short may leave on the phone: every program the rows start, by its name or the 15 characters the kernel keeps

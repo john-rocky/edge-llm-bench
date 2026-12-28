@@ -9702,7 +9702,7 @@ class NightBuilds:
             else:
                 # A different list may need another program from this same folder.
                 listed = {f"{copy.path}/{n}" for n in rc.side_build_pins(copy.build, self.pins)}
-                needed = {t for t in phone.builds(cells_file) if tool_build(t) == name}
+                needed = {t for t in tools if t in phone.builds(cells_file) and tool_build(t) == name}
                 if needed & (listed - copy.missing):
                     out.append(copy)
                 else:
