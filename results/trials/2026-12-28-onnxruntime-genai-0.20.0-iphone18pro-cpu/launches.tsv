@@ -1,0 +1,17 @@
+launch	block	started_jst	model	task	side	release	counted	reason	passes	prompt_tokens	generated_tokens	prompt_tok_s	reply_tok_s	first_token_ms	whole_s	heat
+01	1	2026-12-28T09:21:17+09:00	Qwen3 0.6B	long-context-1024-gen256	P	onnxruntime-genai 0.17.0 (release ios xcframework)	yes	-	4	1355	255	264.427	61.244	5169.0	9.3043	nominal
+02	1	2026-12-28T09:23:45+09:00	Qwen3 0.6B	short-chat	P	onnxruntime-genai 0.17.0 (release ios xcframework)	yes	-	4	19	127	369.063	134.414	93.0	1.0047	nominal
+03	1	2026-12-28T09:26:05+09:00	Qwen3 1.7B	long-context-1024-gen256	P	onnxruntime-genai 0.17.0 (release ios xcframework)	yes	-	4	1355	255	115.085	27.848	11816.0	20.9668	above nominal
+04	1	2026-12-28T09:29:11+09:00	Qwen3 1.7B	short-chat	P	onnxruntime-genai 0.17.0 (release ios xcframework)	yes	-	4	19	127	133.763	47.773	184.0	2.8214	nominal
+05	2	2026-12-28T09:31:05+09:00	Qwen3 1.7B	short-chat	N	onnxruntime-genai 0.20.0 (release ios xcframework)	yes	-	4	19	127	136.821	47.407	180.0	2.8368	nominal
+06	2	2026-12-28T09:33:32+09:00	Qwen3 1.7B	long-context-1024-gen256	N	onnxruntime-genai 0.20.0 (release ios xcframework)	yes	-	4	1355	255	114.400	27.211	11887.0	21.2524	above nominal
+07	2	2026-12-28T09:36:35+09:00	Qwen3 0.6B	short-chat	N	onnxruntime-genai 0.20.0 (release ios xcframework)	yes	-	4	19	127	371.889	131.497	90.0	1.0262	nominal
+08	2	2026-12-28T09:38:45+09:00	Qwen3 0.6B	long-context-1024-gen256	N	onnxruntime-genai 0.20.0 (release ios xcframework)	yes	-	4	1355	255	261.356	59.705	5224.0	9.4722	nominal
+09	3	2026-12-28T09:39:54+09:00	Qwen3 0.6B	long-context-1024-gen256	N	onnxruntime-genai 0.20.0 (release ios xcframework)	yes	-	4	1355	255	255.097	57.815	5353.0	9.7396	above nominal
+10	3	2026-12-28T09:42:22+09:00	Qwen3 0.6B	short-chat	N	onnxruntime-genai 0.20.0 (release ios xcframework)	yes	-	4	19	127	321.519	129.310	96.0	1.0496	nominal
+11	3	2026-12-28T09:44:43+09:00	Qwen3 1.7B	long-context-1024-gen256	N	onnxruntime-genai 0.20.0 (release ios xcframework)	yes	-	4	1355	255	114.327	27.310	11894.0	21.2259	above nominal
+12	3	2026-12-28T09:47:48+09:00	Qwen3 1.7B	short-chat	N	onnxruntime-genai 0.20.0 (release ios xcframework)	yes	-	4	19	127	129.538	46.895	185.0	2.8762	above nominal
+13	4	2026-12-28T09:49:42+09:00	Qwen3 1.7B	short-chat	P	onnxruntime-genai 0.17.0 (release ios xcframework)	yes	-	4	19	127	127.077	47.633	187.0	2.8368	nominal
+14	4	2026-12-28T09:52:09+09:00	Qwen3 1.7B	long-context-1024-gen256	P	onnxruntime-genai 0.17.0 (release ios xcframework)	yes	-	4	1355	255	113.608	26.974	11963.0	21.4176	above nominal
+15	4	2026-12-28T09:55:13+09:00	Qwen3 0.6B	short-chat	P	onnxruntime-genai 0.17.0 (release ios xcframework)	yes	-	4	19	127	318.129	128.588	97.0	1.0552	above nominal
+16	4	2026-12-28T09:57:23+09:00	Qwen3 0.6B	long-context-1024-gen256	P	onnxruntime-genai 0.17.0 (release ios xcframework)	yes	-	4	1355	255	260.047	59.983	5253.0	9.4785	nominal
