@@ -1726,6 +1726,18 @@ function Enter-Only { $true }
 function Stop-Lists {}
 """, start=True), ["CLOSED FAILED the host restarted, or the week's processes were ended"])
 
+    def test_a_late_guard_keeps_the_new_weeks_marks(self):
+        self.assertEqual(self.file_step("""
+$Do = "guard"
+$DriverPid = 2147483647
+Write-Utf8 $DonePath ''
+$week | Add-Member NoteProperty label 'bench'
+$week | Add-Member NoteProperty busyFile $to
+Write-Utf8 $to 'bench next week'
+function Enter-Only { $false }
+function Clear-Marks { 'cleared another week' }
+""", start=True), [])
+
     def test_a_full_log_disk_does_not_keep_the_other_mark(self):
         self.assertEqual(self.file_step("""
 $week | Add-Member NoteProperty label "bench"

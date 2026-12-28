@@ -549,7 +549,7 @@ function Get-NotReady {
 # Ends every process a list of this week left running: its run_job.ps1 and the shell of an engine both have this week's
 # logs in their command line; what they started goes with them. Then no graphics preference is left on a tool, unless
 # another uses the host by now: it may be that one's, and run_job.ps1 removes a leftover before it runs the tool.
-function Stop-Lists {
+function Stop-Lists([switch]$PrivateOnly) {
     if ($week.filesOnly) { return }     # no list ran, and one that another program runs is not ours to clear
     $ErrorActionPreference = "Continue"
     $logs = Join-Path $WeekDir "logs"
@@ -566,7 +566,7 @@ function Stop-Lists {
             Clear-PackageWeights $jobDir (Get-Content -LiteralPath (Join-Path $jobDir 'job.json') -Raw -Encoding UTF8 | ConvertFrom-Json)
         } catch { Say "CPU weight cache cleanup failed: $_" }
     }
-    if (@(Get-OtherMarks).Count) { return }
+    if ($PrivateOnly -or @(Get-OtherMarks).Count) { return }
     foreach ($dir in @(Get-ChildItem -LiteralPath $week.engineDir -Directory | Where-Object { $_.Name -like "litert*" })) {
         $exe = Join-Path $dir.FullName "litert_lm_advanced_main_windows.exe"
         if ($null -ne (Get-GpuPreference $exe)) { Say "graphics preference on $($dir.Name): $(if (Remove-GpuPreference $exe) { 'removed' } else { 'STILL SET' })" }
@@ -686,6 +686,9 @@ switch ($Do) {
     }
     "guard" {
         try { (Get-Process -Id $DriverPid -ErrorAction Stop).WaitForExit() } catch { }
+        if (Read-Text $DonePath) { break }
+        # The next driver can already hold marks with the same label.
+        if (-not (Enter-Only)) { Stop-Lists -PrivateOnly; break }
         if (-not (Read-Text $DonePath)) { Close-Dead "its process was ended" }
     }
     "look" {
