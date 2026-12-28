@@ -8486,9 +8486,12 @@ class HistoryPage(unittest.TestCase):
 
     def waits(self, *args):
         """(the exit code, the lines) of scripts/front_files.py over this folder, and the first row of its page."""
-        self.data = news.compute(records.read(self.results.path))
+        folder = records.read(self.results.path)
+        self.data = news.compute(folder)
         out = io.StringIO()
-        with unittest.mock.patch.object(front_files.news, "compute", return_value=self.data), contextlib.redirect_stdout(out):
+        with unittest.mock.patch.object(front_files.records, "read", return_value=folder), \
+                unittest.mock.patch.object(front_files, "left_out_records", return_value=[]), \
+                unittest.mock.patch.object(front_files.news, "compute", return_value=self.data), contextlib.redirect_stdout(out):
             code = front_files.main(args)
         return code, out.getvalue().splitlines()
 
