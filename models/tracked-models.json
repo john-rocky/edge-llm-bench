@@ -14073,7 +14073,15 @@
    "skip": {},
    "unread": [],
    "weekly_round": false,
-   "base_revision": "489cb97981b8654bcfcf30ce1f94ed1b62e07b53"
+   "base_revision": "489cb97981b8654bcfcf30ce1f94ed1b62e07b53",
+   "choose": [
+    {
+     "on": "mac",
+     "set": "w4h8",
+     "ref": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4_gpu_composite_v0200.litertlm",
+     "why": "the row keeps this file until the one that computes in fp16 has been compared with it"
+    }
+   ]
   },
   {
    "id": "qwen3.5-9b",
@@ -14497,7 +14505,15 @@
     "921388ae832dad358e3198a7db45f292095beb644cee8b719ee3aadd64565afc": "2026-12-25",
     "95c31415693586ad03c18c613864829ff65be277294c1427900349a405268a83": "2026-12-25",
     "8eea13b2ba54685fc376cef8a8b5d2b171ee2e3094362a576484394c27614e93": "2026-12-25"
-   }
+   },
+   "choose": [
+    {
+     "on": "mac",
+     "set": "w4h8",
+     "ref": "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0200.litertlm",
+     "why": "the row keeps this file until the one that computes in fp16 has been compared with it"
+    }
+   ]
   },
   {
    "id": "gemma-4-12b-it",
