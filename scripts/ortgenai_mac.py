@@ -687,7 +687,7 @@ def run_cell(args, prompt, budget, quant, libs):
                 f"{env.get('ORTGENAI_ORT_VERBOSE_LOGGING', '(unset)')}\n")
         f.flush()
         proc = subprocess.Popen(cmd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=f,
-                                text=True, bufsize=1)
+                                text=True, errors="replace", bufsize=1)
         sampler = Sampler(proc.pid)
         sampler.start()
         watch = LsofWatch(proc.pid, out / f"{stem}.lsof.txt") if args.lsof_watch else None

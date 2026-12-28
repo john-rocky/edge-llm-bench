@@ -318,7 +318,7 @@ def one_run(args, ctx, cell, run_idx, log, idle_before, warmup=False):
     mt = threading.Thread(target=mem_poll, daemon=True); mt.start()
     try:
         p = subprocess.run(["adb", "-s", serial, "shell", cmd], stdin=subprocess.DEVNULL,
-                           capture_output=True, text=True, timeout=args.timeout)
+                           capture_output=True, text=True, errors="replace", timeout=args.timeout)
         inst_out, timed_out = p.stdout + p.stderr, False
     except subprocess.TimeoutExpired as e:
         inst_out, timed_out = (e.stdout or b"").decode("utf-8", "replace") + "\n# TIMEOUT\n", True

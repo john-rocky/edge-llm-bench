@@ -239,7 +239,7 @@ def install(runtime, asset, directory, again="./bench setup"):
     binary = directory / f"llama-{tag}" / "llama-server"
     try:
         output = subprocess.check_output([binary, "--version"], env=engine_env(runtime, binary),
-                                         text=True, stderr=subprocess.STDOUT, timeout=30)
+                                         text=True, errors="replace", stderr=subprocess.STDOUT, timeout=30)
     except subprocess.CalledProcessError as exc:  # a small system without a library, or one that is too old
         said = (exc.output or str(exc)).strip()
         if lacks := re.search(r"error while loading shared libraries: (\S+): cannot open shared object file", said):

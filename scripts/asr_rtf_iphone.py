@@ -55,7 +55,7 @@ DEFAULT_BUNDLE = "com.daisukemajima.asrbench"
 
 def devicectl(args, timeout=600, check=True):
     cmd = ["xcrun", "devicectl"] + args
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    p = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout)
     if check and p.returncode != 0:
         raise RuntimeError(f"{' '.join(cmd)}\n{p.stdout}\n{p.stderr}")
     return p
@@ -112,7 +112,7 @@ def one_run(args, ctx, cell, run_idx, log):
               "--audio", ctx["stream_name"]]
     wall0 = dt.datetime.now(dt.timezone.utc)
     t0 = time.monotonic()
-    p = subprocess.run(["xcrun", "devicectl"] + launch, capture_output=True, text=True, timeout=args.timeout)
+    p = subprocess.run(["xcrun", "devicectl"] + launch, capture_output=True, text=True, errors="replace", timeout=args.timeout)
     console = p.stdout + p.stderr
     logs = os.path.join(args.out, "logs"); os.makedirs(logs, exist_ok=True)
     with open(os.path.join(logs, f"{slug}_run{run_idx}.console.log"), "w") as f:

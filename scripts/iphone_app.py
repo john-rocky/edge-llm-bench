@@ -67,7 +67,7 @@ def devicectl(*args, timeout=ASK_S):
     """(exit code, what it said) of one call; 124 when it did not end in time."""
     try:
         ran = subprocess.run(["xcrun", "devicectl", "device", *map(str, args)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                             stdin=subprocess.DEVNULL, text=True, timeout=timeout)
+                             stdin=subprocess.DEVNULL, text=True, errors="replace", timeout=timeout)
         return ran.returncode, ran.stdout
     except subprocess.TimeoutExpired:
         return 124, f"no answer in {timeout} s"

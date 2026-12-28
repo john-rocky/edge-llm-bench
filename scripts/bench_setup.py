@@ -78,7 +78,7 @@ def output(command):
     """The command's output, or None when it cannot run or fails."""
     try:
         done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-                              text=True, timeout=60)
+                              text=True, errors="replace", timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return done.stdout.strip() if done.returncode == 0 else None
@@ -209,7 +209,7 @@ def program_version(path, pins):
     """What `yardstick version` says: the proof that the program starts on this Mac."""
     try:
         ran = subprocess.run([str(path), "version"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                             stdin=subprocess.DEVNULL, text=True, timeout=120,
+                             stdin=subprocess.DEVNULL, text=True, errors="replace", timeout=120,
                              env={**os.environ, "BENCH_ENGINE_PINS_FILE": str(pins)})
         lines, code = ran.stdout.strip().splitlines(), ran.returncode
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -465,7 +465,7 @@ def adb(serial, *command, timeout=600):
     """(exit code, output) of one adb command to the phone."""
     try:
         done = subprocess.run(["adb", "-s", serial, *command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              stdin=subprocess.DEVNULL, text=True, timeout=timeout)
+                              stdin=subprocess.DEVNULL, text=True, errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired:
         return 124, f"no answer in {timeout} s"
     return done.returncode, done.stdout.replace("\r", "").strip()
@@ -641,7 +641,7 @@ def reset_caches(root, serial, build):
     """After another LiteRT-LM build: the engine caches of the old one go, by the script that every pin move uses."""
     done = subprocess.run(["bash", str(root / "android/scripts/deploy_litert_lm_android.sh"), build.label, serial,
                            "--check", "--reset-caches"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                          stdin=subprocess.DEVNULL, text=True)
+                          stdin=subprocess.DEVNULL, text=True, errors="replace")
     if done.returncode:
         raise Stop(f"The check on the phone failed: {(done.stdout.strip().splitlines() or ['no output'])[-1]}")
 

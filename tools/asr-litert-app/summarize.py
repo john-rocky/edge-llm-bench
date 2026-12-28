@@ -65,7 +65,7 @@ def sampler_footer(path, probe_path):
         return {}
     probe = json.load(open(probe_path)).get("cpufreq", {}) if os.path.exists(probe_path) else {}
     cols, rss, hwm, cpus, mins = [], 0, 0, set(), {}
-    for line in open(path):
+    for line in open(path, errors="replace"):
         if line.startswith("#"):
             cols = [c.split(" (")[0] for c in line.lstrip("# ").rstrip("\n").split("\t")]
             continue

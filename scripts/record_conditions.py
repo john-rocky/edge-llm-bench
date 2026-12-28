@@ -440,7 +440,7 @@ def bundle_on_phone(model_id, device, app):
             to = Path(temp, os.path.basename(name))
             ran = subprocess.run(["xcrun", "devicectl", "device", "copy", "from", "--device", device, "--domain-type", "appDataContainer",
                                   "--domain-identifier", app, "--source", f"{folder}/{name}", "--destination", str(to)],
-                                 capture_output=True, text=True, timeout=120)
+                                 capture_output=True, text=True, errors="replace", timeout=120)
             if ran.returncode or not to.is_file():
                 raise ValueError(f"{folder}/{name} was not read from the phone: {(ran.stderr or ran.stdout).strip()[-200:]}")
             return to.read_bytes()
@@ -449,7 +449,7 @@ def bundle_on_phone(model_id, device, app):
             to = Path(temp, "files.json")
             ran = subprocess.run(["xcrun", "devicectl", "device", "info", "files", "--device", device, "--domain-type", "appDataContainer",
                                   "--domain-identifier", app, "--subdirectory", f"{folder}/{directory}", "-j", str(to)],
-                                 capture_output=True, text=True, timeout=120)
+                                 capture_output=True, text=True, errors="replace", timeout=120)
             found = [] if ran.returncode else json.loads(to.read_text(encoding="utf-8"))["result"]["files"]
             if not found:       # an asset has files: an empty list is no answer
                 raise ValueError(f"the files of {folder}/{directory} were not listed: {(ran.stderr or ran.stdout).strip()[-200:]}")

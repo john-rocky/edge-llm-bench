@@ -407,7 +407,7 @@ class Adb(Phone):
 
     def adb(self, *argv, timeout=None, check=True):
         try:
-            r = subprocess.run(["adb", "-s", self.dev["serial"], *argv], capture_output=True, text=True, stdin=subprocess.DEVNULL,
+            r = subprocess.run(["adb", "-s", self.dev["serial"], *argv], capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL,
                                timeout=timeout or ANSWER_S)
         except subprocess.TimeoutExpired:
             if check:

@@ -1075,7 +1075,7 @@ def main():
     # doomed anyway and the shared 'default' key is the safe fallback.
     lock_key = SERIAL
     if not lock_key:
-        r = subprocess.run(["adb", "get-serialno"], capture_output=True, text=True)
+        r = subprocess.run(["adb", "get-serialno"], capture_output=True, text=True, errors="replace")
         got = r.stdout.strip()
         lock_key = got if r.returncode == 0 and got and got != "unknown" else "default"
     # exclude-on= is per device: the device is the one this driver locks

@@ -455,7 +455,7 @@ def answer(f: dict, path: Path, start: tuple[list[str], dict, list[str]], thread
     out = out or ROOT / "results" / "answer-check" / datetime.date.today().isoformat()
     check = subprocess.Popen([*python, str(ROOT / "scripts" / "answer_check.py"), f["runtime"], str(path), "--ref",
                               model_list.ref_of(f), "--out", str(out), "--threads", str(threads), *more],
-                             env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+                             env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True)
     try:
         said, errors = check.communicate(timeout=longest)
     except BaseException:       # too long, or Ctrl-C: the engine that the check started ends with it

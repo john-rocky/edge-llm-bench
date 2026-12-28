@@ -23,6 +23,9 @@ SCRIPTS = Path(__file__).resolve().parent
 # `xcrun devicectl device ...` against one file: the phone. It holds the app that is installed, what is broken, and every call.
 # broken: "cable" = no call gets through; "cut" = the cable goes in the middle of the next install: it fails, and nobody can ask
 # until the test puts the cable back; "refused" = installs fail and change nothing; "gone" = the install fails and the app is away.
+# llama.cpp can cut a character in half when it shortens a list of tokens.
+METADATA = (b'llama_model_loader: - kv  34:                      tokenizer.ggml.tokens arr[str,128000]  = ["\xc4\x8a\xc4\x8a\xc4\x8a\xc4\x8a\xc4\x8a\xc4\x8a\xc4\x8a\xc4\x8a\xc4\x8a\xc4\x8a", "\xc4\x8a\xc4\x8a\xc4\x8a\xc4\x8a\xc4\x8a\xc4...\r\n'
+            b'llama_model_loader: - kv  36:                      tokenizer.ggml.merges arr[str,293320]  = ["\xc4\x8a\xc4\x8a\xc4\x8a\xc4\x8a\xc4\x8a\xc4\x8a\xc4\x8a\xc4\x8a\xc4\x8a \xc4\x8a", "\xc4\x8a\xc4\x8a\xc4\x8a\xc4\x8a\xc4\x8a...\r\n')
 PHONE = r'''#!%s
 import json, os, pathlib, plistlib, sys, time, uuid
 args = sys.argv[1:]
@@ -65,10 +68,11 @@ elif args[:2] == ["info", "files"]:
 elif args[:2] == ["process", "launch"]:
     if not phone["number"]:
         no("The application is not installed.")
+    sys.stdout.buffer.write(%r)
     launched(args)
     print("YARDSTICK_RUN_OK run=1")
 save()
-''' % sys.executable
+''' % (sys.executable, METADATA)
 THIS = "UDID-1"
 
 
@@ -99,7 +103,16 @@ class Base(unittest.TestCase):
         self.file = self.tmp / "phone.json"
         (self.tmp / "bin").mkdir()
         (self.tmp / "bin/xcrun").write_text(self.PHONE)
-        for where, name, stand_in in ((a, "devicectl", lambda *args, timeout=0: inside(self.PHONE, ["xcrun", "devicectl", "device", *args])),
+        real = a.devicectl
+
+        def ask(*args, timeout=a.ASK_S):
+            # Every launch goes through the same decoder as the phone's console.
+            if args[:2] == ("process", "launch"):
+                with mock.patch.dict(os.environ, self.env):     # another fixture's xcrun may stand first on the PATH
+                    return real(*args, timeout=timeout)
+            return inside(self.PHONE, ["xcrun", "devicectl", "device", *args])
+
+        for where, name, stand_in in ((a, "devicectl", ask),
                                       (iphone_store, "call", lambda cmd, timeout=0: inside(self.PHONE, cmd))):
             patch = mock.patch.object(where, name, stand_in)
             patch.start()
@@ -400,6 +413,16 @@ class WayBack(Base):
 
 class Tool(unittest.TestCase):
     """devicectl() itself, with a program of that name."""
+
+    def test_cut_metadata_before_the_run(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"PATH": folder, "FAKE_PHONE": folder + "/phone"}):
+            tool = Path(folder) / "xcrun"
+            tool.write_text(PHONE)
+            tool.chmod(0o755)
+            (Path(folder) / "phone").write_text(json.dumps(dict(number="7", calls=[], broken="")))
+            code, said = a.devicectl("process", "launch", "--console", "--")
+            self.assertEqual(code, 0)
+            self.assertEqual(said.splitlines(), METADATA.decode("utf-8", "replace").splitlines() + ["YARDSTICK_RUN_OK run=1"])
 
     def test_what_comes_back(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"PATH": f"{folder}:/usr/bin:/bin"}):

@@ -123,7 +123,7 @@ def engine_missing(runtime: str, server: str) -> str:
     if runtime == "llama.cpp":
         want = lock["llama.cpp"]["tag"].removeprefix("b")
         try:
-            said = subprocess.run([server, "--version"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60).stdout
+            said = subprocess.run([server, "--version"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=60).stdout
         except (OSError, subprocess.TimeoutExpired):
             said = ""
         have = re.search(r"\b(?:build:? |b)(\d+)", said)

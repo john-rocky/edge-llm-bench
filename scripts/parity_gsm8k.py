@@ -242,7 +242,7 @@ def run_coreai(qs, bundle, max_tokens, raw_dir=None, thinking=False):
                 cmd += ["--prompt", q + COT]
             if raw_dir:
                 cmd += ["--raw-dir", raw_dir]
-            p_ = subprocess.run(cmd, capture_output=True, text=True, timeout=900, env=env)
+            p_ = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=900, env=env)
             # Isolate the generated text: llm-runner frames it between "Generating..." and
             # its perf summary. Feeding raw stdout to extract() would pick up the summary's
             # numbers (tokens/sec, ms) as the answer.
@@ -320,7 +320,7 @@ def run_litertlm(qs, litertlm, max_tokens, greedy=False, thinking=False):
         said = ""
         try:
             cmd = [VERIFY, litertlm, q + COT, *plan.args]
-            p = subprocess.run(cmd, capture_output=True, text=True, timeout=400)
+            p = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=400)
             m = re.search(r"^OUTPUT: \[(.*)\]$", p.stdout + "\n" + p.stderr, re.M)
             txt = m.group(1).replace("⏎", "\n") if m else ""
             said = f"exit {p.returncode}: {(p.stderr or p.stdout).strip()[-200:]}"

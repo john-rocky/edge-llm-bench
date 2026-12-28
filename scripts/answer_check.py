@@ -132,7 +132,7 @@ def ask_litert(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, re
 
 
 def llama_version(server):
-    version = subprocess.run([server, "--version"], capture_output=True, text=True)
+    version = subprocess.run([server, "--version"], capture_output=True, text=True, errors="replace")
     return next((x for x in (version.stdout + version.stderr).splitlines() if x.startswith("version")), "unknown")
 
 

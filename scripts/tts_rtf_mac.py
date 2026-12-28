@@ -135,7 +135,7 @@ def round_trip(wav24, out16, asr_runner_dir, asr_model_dir, asr_model_path, log_
            "--model_path", asr_model_path, "--cache_dir", asr_model_dir,
            *plan.args, "--audio_path", out16]
     env = dict(os.environ, DYLD_LIBRARY_PATH=asr_runner_dir)
-    p = subprocess.run(cmd, cwd=asr_runner_dir, env=env, capture_output=True, text=True, timeout=600)
+    p = subprocess.run(cmd, cwd=asr_runner_dir, env=env, capture_output=True, text=True, errors="replace", timeout=600)
     with open(log_path, "w") as f:
         f.write(f"# cmd: {' '.join(cmd)}\n# exit={p.returncode}\n{p.stderr}")
     return re.sub(r"\s+", " ", p.stdout).strip(), p.returncode, " ".join(cmd), plan.record
@@ -159,7 +159,7 @@ def one_run(args, ctx, run_idx):
     t0 = time.monotonic()
     wall0 = dt.datetime.now(dt.timezone.utc)
     p = subprocess.Popen(cmd, cwd=ctx["pipeline_dir"], stdin=subprocess.DEVNULL,
-                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
     peak_rss_kb = 0
     while p.poll() is None:
         rss = sh(["ps", "-o", "rss=", "-p", str(p.pid)])

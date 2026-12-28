@@ -62,7 +62,7 @@ def sampler(path):
     if not pathlib.Path(path).exists():
         return None, {}
     cols, hw, hwm, mins = [], {}, None, {}
-    for line in open(path):
+    for line in open(path, errors="replace"):
         if line.startswith("# epoch"):
             cols = line[2:].split()
         elif line.startswith("# cpuinfo_max_freq_kHz"):

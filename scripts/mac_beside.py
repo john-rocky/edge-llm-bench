@@ -82,7 +82,7 @@ def slug_of(tag):
 def output_of(program, *args):
     try:
         ran = subprocess.run([str(program), *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                             stdin=subprocess.DEVNULL, text=True, timeout=120)
+                             stdin=subprocess.DEVNULL, text=True, errors="replace", timeout=120)
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return ran.stdout if ran.returncode == 0 else ""

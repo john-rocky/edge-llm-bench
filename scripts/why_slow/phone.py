@@ -197,7 +197,7 @@ def lock(args):
     """run_campaign's lock, one driver a phone: whether it was free. Fills in args.serial."""
     if not shutil.which("adb"):
         raise legs_mod.CannotProfile(run_cell.NO_ADB)
-    args.serial = args.serial or subprocess.run(["adb", "get-serialno"], capture_output=True, text=True).stdout.strip()
+    args.serial = args.serial or subprocess.run(["adb", "get-serialno"], capture_output=True, text=True, errors="replace").stdout.strip()
     if not args.serial or args.serial == "unknown":
         raise legs_mod.CannotProfile("no phone, or more than one: `adb devices` lists them, --serial <serial> picks one")
     with open(f"/tmp/edge-llm-bench-android-{args.serial}.lock", "w") as fh:

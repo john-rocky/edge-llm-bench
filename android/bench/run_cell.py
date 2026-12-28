@@ -1142,7 +1142,7 @@ def push_verified(local, dev_path, serial, want_sha=None):
         want = os.path.getsize(local)
         have = subprocess.run(["adb"] + (["-s", serial] if serial else []) +
                               ["shell", f"stat -c %s {dev_path}"],
-                              capture_output=True, text=True,
+                              capture_output=True, text=True, errors="replace",
                               **({"timeout": 30} if os.environ.get("BENCH_SITTING") == "1" else {}))
         if have.returncode or have.stdout.strip() != str(want):
             raise SystemExit(f"strict smoke requires pre-staged matching model: {dev_path}")
