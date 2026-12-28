@@ -344,7 +344,106 @@ def a_newer_program(root, env, dry_env, worktree, rungs):
     print("PASS stack newer program: a rung whose rows the old one did not know is queued once more, on a later day, and holds back no monthly list")
 
 
-def main(root):
+def held_sessions(root, env, worktree):
+    """Run the commands the queue received, including the job's pending check after the move."""
+    sys.path.insert(0, str(SCRIPTS.parent))
+    import dashboard_post as post
+    import once_more
+
+    raw = worktree / "results/raw"
+    log = Path(env["WEEKLY_MAC_LOG"])
+    write(Path(env["WEEKLY_MAC_QUEUE_FILE"]), "")
+    adds = root / "adds.jsonl"
+    env.update(TEST_SCRIPTS=str(SCRIPTS.parent), TEST_HOUR="22", TEST_DAY="22", TEST_PENDING="none")
+
+    def named(day):
+        said = io.StringIO()
+        with mock.patch.object(once_more, "ROOT", str(worktree)), mock.patch.dict(os.environ, env), contextlib.redirect_stdout(said):
+            assert once_more.main([f"2026-12-{day}"]) == 0
+        return [line.split("\t")[1] for line in said.getvalue().splitlines()]
+
+    def hold(tag, cells, day=21):
+        folder = raw / f"2026-12-{day}-dashboard-v1-m4max-{tag}-mac"
+        anchor = folder.with_name(folder.name[:-4] + "-anchor-mac")
+        write(folder / "SESSION.json", json.dumps(dict(ended=f"2026-12-{day}T08:00:00", cells=cells, admitted=True)))
+        write(anchor / "SESSION.json", "{}")
+        dirs = [str(d.relative_to(worktree)) for d in (anchor, folder)]
+        finding = dict(severity="HOLD", rule="cell-moved", detail="anchor speed changed")
+        post.write_reviews(str(worktree), dirs, [dict(name=anchor.name, findings=[finding])],
+                           {anchor.name: "HOLD", folder.name: "PASS"}, "anchor held")
+        return folder, anchor
+
+    def stack(**extra):
+        write(adds, "")
+        run(env, "stack.sh", **extra)
+        return [json.loads(line) for line in adds.read_text().splitlines()]
+
+    # Keep one eligible review beside each exclusion so an empty answer cannot pass.
+    good, blocked = "matrices/d.cells", "matrices/b.cells"
+    folder, anchor = hold("d", good)
+    other, ref = hold("b", blocked)
+    review = other / "REVIEW.md"
+    original = review.read_text()
+    answers = {"Monday": named(21)}
+    review.write_text(original + "\n| HOLD | `engine-stamp` | unknown build | check |\n")
+    answers["mixed rules"] = named(22)
+    review.write_text(original + "\n| FAIL | `file-unknown` | other bytes | check |\n")
+    answers["a failure"] = named(22)
+    review.write_text("A person is checking this.\n" + original)
+    answers["personal review"] = named(22)
+    review.write_text(original)
+    (ref / "REVIEW.md").rename(ref / "saved")
+    answers["no findings"] = named(22)
+    (ref / "saved").rename(ref / "REVIEW.md")
+    answers["two holds"] = named(22)
+    git(worktree, env, "add", str(other / "SESSION.json"))
+    answers["staged"] = named(22)
+    git(worktree, env, "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "commit", "-m", "Post the session")
+    git(worktree, env, "push", "origin", "HEAD:refs/heads/published")
+    answers["later post"] = named(22)
+    assert answers == {"Monday": [], "mixed rules": [good], "a failure": [good], "personal review": [good], "no findings": [good],
+                       "two holds": [blocked, good], "staged": [blocked, good], "later post": [good]}, answers
+    git(root / "origin", env, "merge", "--ff-only", "published")
+    assert not stack(TEST_DAY="21")
+    own, = stack(TEST_PENDING="c")
+    assert "weekly-mac-part-c" in own and "after the week's own lists" in log.read_text()
+    assert "cell-moved" in log.read_text() and "left rows out" not in log.read_text()
+
+    for tag, cells in (("d", good), ("a-r1", "matrices/m4max-a-r1.cells"), ("m1", "matrices/month.cells"), ("c", "matrices/c.cells")):
+        if tag != "d":
+            folder, anchor = hold(tag, cells)
+        if tag == "a-r1":
+            (folder / "REVIEW.md").unlink()  # only the anchor has a review
+        if tag == "m1":
+            assert not stack(TEST_HOUR="09")
+        (root / "held" / f"20261220-2300-{tag}").mkdir(parents=True)
+        args, = stack()
+        command = args[args.index("--") + 1:]
+        assert "WEEKLY_MAC_ONCE_MORE=1" in command and command[-1] == tag, command
+        new = folder.name.replace("2026-12-21", "2026-12-22")
+        again = tag == "c"
+        session = json.dumps(dict(ended="2026-12-22T22:15:00", cells=cells, admitted=True))
+        result = subprocess.run(command, cwd=root, env={**env, "TEST_CAMPAIGN": new, "TEST_RESULT": session,
+                                "TEST_JOB_OUTCOME": "held" if again else "success"}, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        assert result.returncode == (4 if again else 0), (tag, result.stdout, log.read_text())
+        archive = root / "held" / f"20261222-2200-{tag}"
+        assert all(not d.exists() and (archive / d.name / "SESSION.json").exists() for d in (folder, anchor))
+        assert not (root / "once-more.tsv").exists()
+        job = json.loads((root / "jobs.jsonl").read_text().splitlines()[-1])
+        options = ["--cells", cells, "--suffix", tag, "--no-retake"] if tag == "a-r1" else ["--part", tag]
+        assert job["args"] == ["m4max", "--once", *options], job
+        if again:
+            hold(tag, cells, 22)
+            assert not named(23) and not stack(TEST_DAY="23")
+            archive.rename(archive.with_name(archive.name + "x"))
+            assert named(23) == [cells]
+        else:
+            assert f"committed and pushed: {new}" in result.stdout, result.stdout
+            git(worktree, env, "cat-file", "-e", f"origin/main:results/raw/{new}/SESSION.json")
+    print("PASS held sessions moved and measured once on a later day, behind weekly lists, for a part, a rung and a monthly list")
+
+
+def main(root, holds=False):
     root = root.resolve()
     tools = root / "bin"
     origin = root / "origin"
@@ -398,6 +497,7 @@ echo "disk 100 50 $TEST_FREE_GB 50% /"
 day=${TEST_DAY:-21}       # of the week that begins on Monday 21
 case "$*" in
   '+%F') echo 2026-12-$day ;;
+  '+%Y%m%d-%H%M') echo 202612${day}-2200 ;;
   "-j -f %F 2026-12-$day +%u") echo $((day - 20)) ;;
   "-j -v-$((day - 21))d -f %F 2026-12-$day +%F") echo 2026-12-21 ;;
   '+%F %T')
@@ -440,6 +540,9 @@ esac
     ]}}}
     month = "matrices/month.cells"
     schedule["devices"]["m4max"]["monthly"] = [{"tag": "m1", "expected_hours": 0.6, "cells": month}, {"tag": "m2", "expected_hours": 0.7, "cells": month}]
+    if holds:
+        schedule["devices"]["m4max"]["monthly"].pop()
+        schedule["devices"]["m4max"]["parts"][0]["rungs"] = [rung1]
     write(origin / month, "mac executorch model short-chat file=model.pte recipe=int4 backend=cpu\n")
     write(origin / "ops/dashboard-v1/schedule.json", json.dumps(schedule))
     cell = "mac executorch model short-chat file=model.pte recipe=int4 backend=cpu\n"
@@ -462,7 +565,18 @@ esac
 from pathlib import Path
 if '--dry-run' in sys.argv:
     assert sys.argv[1:] == ['m4max', '--dry-run', '--no-retake']
-    print('pending: ' + os.environ.get('TEST_PENDING', 'a, b, c'))
+    if os.environ.get('TEST_CAMPAIGN'):
+        import datetime
+        sys.path.insert(0, os.environ['TEST_SCRIPTS'])
+        import dashboard_job as dj
+        dj.ROOT = os.getcwd()
+        parts = dj.device_parts(json.loads(Path('ops/dashboard-v1/schedule.json').read_text())['devices']['m4max'])
+        docs = {str(f.parent): json.loads(f.read_text()) for f in Path('results/raw').glob('*/SESSION.json')}
+        ran = [(datetime.datetime.fromisoformat(d['ended']), name) for name, d in docs.items() if d.get('admitted') and d.get('ended')]
+        covered = dj.part_sessions(parts, ran, {name: d.get('cells') for name, d in docs.items()}, 'matrices/week.cells')
+        print('pending: ' + ', '.join(dj.parts_pending(parts, covered, datetime.datetime(2026, 12, 21))))
+    else:
+        print('pending: ' + os.environ.get('TEST_PENDING', 'a, b, c'))
     if 'release' in os.environ.get('TEST_PENDING', ''):
         path = Path('logs/dashboard-job/release-2026-12-21-m4max.cells')
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -477,7 +591,7 @@ else:
     outcome = os.environ.get('TEST_JOB_OUTCOME', 'failed')
     if outcome == 'failed':
         sys.exit(17)
-    campaign = '2026-12-21-dashboard-v1-m4max-b-mac'
+    campaign = os.environ.get('TEST_CAMPAIGN', '2026-12-21-dashboard-v1-m4max-b-mac')
     anchor = campaign.removesuffix('-mac') + '-anchor-mac'
     ledger = Path('logs/dashboard-job/autopilot-ledger.tsv')
     ledger.parent.mkdir(parents=True, exist_ok=True)
@@ -503,7 +617,7 @@ else:
         origin = Path(os.environ['TEST_ROOT']) / 'origin'
         result = origin / 'results/raw' / campaign / 'SESSION.json'
         result.parent.mkdir(parents=True)
-        result.write_text('{"admitted": true}')
+        result.write_text(os.environ.get('TEST_RESULT', '{"admitted": true}'))
         subprocess.run(['git', 'add', 'results/raw/' + campaign], cwd=origin, check=True)
         subprocess.run(['git', '-c', 'user.name=Weekly Mac Selftest', '-c',
                         'user.email=fixture@example.invalid', 'commit', '-m', 'fixture result'],
@@ -572,6 +686,8 @@ sys.exit(int(os.environ.get('TEST_ONCE_MORE_STATUS', '0')))
     git(origin, env, "-c", "user.name=Weekly Mac Selftest", "-c", "user.email=fixture@example.invalid", "commit", "-m", "fixture")
     git(root, env, "clone", str(origin), str(worktree))
     git(worktree, env, "checkout", "-b", "weekly-test")
+    if holds:
+        return held_sessions(root, env, worktree)
     day = "20261221"   # the fake date's day (tools/date above)
     records = [{"rec": "add", "id": "1", "label": "weekly-mac-part-c"},
                {"rec": "add", "id": "2", "label": "weekly-mac-rung-a-r2"},
@@ -1027,6 +1143,8 @@ sys.exit(int(os.environ.get('TEST_ONCE_MORE_STATUS', '0')))
 
 
 if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="weekly-mac-held-") as tmp:
+        main(Path(tmp), holds=True)
     with tempfile.TemporaryDirectory(prefix="weekly-mac-selftest-") as tmp:
         main(Path(tmp))
     print("weekly Mac selftest passed")

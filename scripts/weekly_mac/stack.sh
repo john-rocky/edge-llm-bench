@@ -135,9 +135,10 @@ pending=$(printf '%s\n' "$plan" | grep -o 'pending: [a-z0-9, ]*' | head -1 | sed
 # once no other list of the week waits or runs: what is queued later would stand behind it
 more=$(run "$PY" "$D/once_more.py" "$(date +%F)" 2>> "$L") || { log "cannot tell which lists left rows out that could be measured now"; more=; }
 again=" "
-while IFS=$'\t' read -r tag cells _; do
+while IFS=$'\t' read -r tag cells why; do
   [ -n "$tag" ] || continue
-  log "$cells left rows out this week, and what they lacked is here or can be fetched now: to be measured once more"
+  [[ "$why" = held* ]] || why="left rows out this week, and what they lacked is here or can be fetched now"
+  log "$cells $why: to be measured once more"
   case "$again" in *" $tag "*) ;; *) again="$again$tag " ;; esac
 done <<< "$more"
 if [ -z "${pending// /}${again// /}" ]; then log "nothing pending this week"; exit 0; fi

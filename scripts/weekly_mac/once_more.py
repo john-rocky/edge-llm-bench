@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Mac's lists that are to be measured once more this week, because what they lacked has come: model files, or a newer program.
+"""The Mac's lists that are to be measured once more this week, after missing files, an old program or a hold.
 
   python3 scripts/weekly_mac/once_more.py YYYY-MM-DD      # today; one line "<part tag><tab><cells file><tab><row>; <row>" for each
 
@@ -24,6 +24,7 @@ import glob
 import io
 import json
 import os
+from pathlib import Path
 import re
 import sys
 import tempfile
@@ -55,7 +56,7 @@ def newer_program(session):
 
 
 def sessions(today):
-    """{cells file: [(ended, admitted, its rows left out, SESSION.json)]} of the sessions of the week of `today`, in their order."""
+    """{cells file: [(ended, admitted, its rows left out, SESSION.json, folder)]} of the sessions of the week of `today`, in their order."""
     monday, out = today - datetime.timedelta(days=today.weekday()), {}
     for f in glob.glob(os.path.join(ROOT, "results", "raw", "*-dashboard-v1-m4max-*-mac", "SESSION.json")):
         try:
@@ -65,7 +66,7 @@ def sessions(today):
         except (AttributeError, OSError, ValueError):
             continue
         if monday <= day <= today:
-            out.setdefault(d.get("cells"), []).append((str(d["ended"]), d.get("admitted") is True, left_out(os.path.dirname(f)), d))
+            out.setdefault(d.get("cells"), []).append((str(d["ended"]), d.get("admitted") is True, left_out(os.path.dirname(f)), d, Path(f).parent))
     return {cells: sorted(got, key=lambda s: s[:2]) for cells, got in out.items()}
 
 
@@ -97,6 +98,22 @@ def ready(rows, catalog):
     return rc == 0 and not short
 
 
+def repeatable_hold(folder, tag, today):
+    rules = set()
+    for path in (folder, folder.with_name(folder.name.removesuffix("-mac") + "-anchor-mac")):
+        if (review := path / "REVIEW.md").is_file():
+            import dashboard_post as post
+            with review.open(encoding="utf-8", errors="replace") as fh:
+                if fh.readline().strip() != post.REVIEW_MARK:
+                    return
+                rules.update(line.split("|")[2].strip(" `") for line in fh if line.startswith(("| HOLD |", "| FAIL |")))
+    if rules and rules.issubset(post.held.REPEAT) and not post.rev(ROOT, f"HEAD:{folder.relative_to(ROOT)}/SESSION.json"):
+        archive = Path(os.environ.get("WEEKLY_MAC_LOG") or ".").parent / "held"
+        monday = today - datetime.timedelta(days=today.weekday())
+        if not any(f"{monday:%Y%m%d}" <= p.name[:8] <= f"{today:%Y%m%d}" for p in archive.glob(f"????????-????-{tag}") if p.is_dir()):
+            return ", ".join(sorted(rules))
+
+
 def main(argv):
     today = datetime.date.fromisoformat(argv[0])
     with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
@@ -111,12 +128,15 @@ def main(argv):
             later, days = got[first + 1:], tries.get(cells, [])     # tries of a hand count too
             if first == len(got) or any(s[1] for s in later) or max(len(later), len(days)) >= TRIES or f"{today}" in (got[-1][0][:10], *days):
                 continue
+            tag = Path(cells).stem.removeprefix("m4max-") if part.get("rungs") else part["tag"]
             rows = got[first][2]
             old = for_the_program(got[first][3]) if part.get("rungs") else []
             if old and (later or days or not newer_program(got[first][3])):
                 continue
             if (rows or old) and (not rows or ready(rows, part.get("extra_catalog") or (dev.get("env") or {}).get("BENCH_EXTRA_CATALOG"))):
                 print(f"{part['tag']}\t{cells}\t{'; '.join([*rows, *old])}")
+            elif rules := repeatable_hold(got[first][4], tag, today):
+                print(f"{part['tag']}\t{cells}\theld by the post for {rules}")
     return 0
 
 

@@ -99,7 +99,7 @@ for d in results/raw/*-dashboard-v1-m4max-*-mac; do
   case "$n" in *-anchor-mac|*-retake-*) continue ;; esac
   committed "$d/SESSION.json" && continue
   admitted "$d"; rc=$?; [ "$rc" = 2 ] && stop "cannot read $n/SESSION.json"; [ "$rc" = 0 ] || continue
-  t=${n#*-dashboard-v1-m4max-}; t=${t%-mac}; t=${t%%-r[0-9]*}
+  t=${n#*-dashboard-v1-m4max-}; t=${t%-mac}; [ "$t" = "$TAG" ] || t=${t%-r[0-9]*}
   held=0   # an admitted session of the same part this week already in the commit
   for c in results/raw/*-dashboard-v1-m4max-"$t"-mac results/raw/*-dashboard-v1-m4max-"$t"-r[0-9]*-mac; do
     [ -e "$c/SESSION.json" ] || continue; cn=$(basename "$c"); inweek "${cn:0:10}" || continue
@@ -107,7 +107,7 @@ for d in results/raw/*-dashboard-v1-m4max-*-mac; do
   done
   [ "$held" = 1 ] && continue
   # Leave held results from other parts available for review without blocking this part.
-  if [ -e "$d/REVIEW.md" ]; then
+  if [ -e "$d/REVIEW.md" ] || [ -e "${d%-mac}-anchor-mac/REVIEW.md" ]; then
     if [ "$t" = "$TAG" ]; then
       # A queued retake archives its own held result and anchor before measuring again.
       [ "$DRY" = 1 ] && { log "(dry) would move the held $n aside and retake"; continue; }

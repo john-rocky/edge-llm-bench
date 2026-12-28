@@ -148,6 +148,10 @@ An entry that still waits when a new week begins is measured as that week's own 
 rung whose part was measured whole is not measured once more. A rung with such a row
 does not count as measured.
 
+When the post holds a whole session, including its anchor, the list gets one more try on a later day that week, behind the week's own lists.
+Every hold in the post's reviews must be one that another measurement can settle, such as a change in the anchor's speed.
+Moving both folders to `held/` beside the weekly log uses up that try, even if the post holds the new session too.
+
 A row whose option the program on this Mac does not know (`program-too-old` in
 `SESSION.json`) is left out too, and its rung counts as measured until a program that
 knows the option is here. Then `stack.sh` queues the rung once more, whole, by the rules
