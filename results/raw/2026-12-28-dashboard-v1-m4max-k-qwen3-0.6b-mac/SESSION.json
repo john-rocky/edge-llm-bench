@@ -1,0 +1,114 @@
+{
+ "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-k-qwen3-0.6b-mac",
+ "phase": "payload",
+ "cells": "matrices/rungs/m4max-k-qwen3-0.6b.cells",
+ "device_key": "m4max",
+ "device_display": "Mac Studio (M4 Max)",
+ "device_identifier": "Mac16,9",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-28 21:13:08",
+ "ended": "2026-12-28 21:33:14",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 0.983 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "verdict": "COMPLETED",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 507.2098885232129,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-k-qwen3-0.6b-anchor-mac",
+     "median": 516.1887909383797,
+     "n": 4,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-k-qwen3-0.6b-anchor-mac",
+     "median": 516.1887909383797,
+     "n": 4,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-k-qwen3-0.6b-anchor-mac",
+     "median": 516.1887909383797,
+     "n": 4,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 0.982605390560992
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-k-qwen3-0.6b-anchor-mac",
+     "median": 435.5399561324238,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-k-qwen3-0.6b-anchor-mac",
+     "median": 435.5399561324238,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-28-dashboard-v1-m4max-k-qwen3-0.6b-anchor-mac",
+     "median": 435.5399561324238,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-28-dashboard-v1-m4max-k-qwen3-0.6b-anchor-mac",
+ "runner_exit": 0,
+ "cells_expected": 13,
+ "cells_with_records": 13,
+ "rung_rows": [
+  "mac litert-lm litert-community/Qwen3-0.6B/dynamic_int8 long-context-1024-gen256 context-tokens=2048 runs=4",
+  "mac litert-lm litert-community/Qwen3-0.6B/dynamic_int8 native-benchmark-1024x256 context-tokens=2048 runs=4",
+  "mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 context-tokens=2048 runs=4",
+  "mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 context-tokens=2048 runs=4",
+  "mac llama.cpp Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0 long-context-1024-gen256 context-tokens=2048 runs=4",
+  "mac llama.cpp Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0 native-benchmark-1024x256 context-tokens=2048 runs=4",
+  "mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-1024-gen256 context-tokens=2048 runs=4",
+  "mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 native-benchmark-1024x256 context-tokens=2048 runs=4",
+  "mac mlx-swift Qwen/Qwen3-0.6B-MLX-4bit long-context-1024-gen256 context-tokens=2048 runs=4",
+  "mac mlx-swift Qwen/Qwen3-0.6B-MLX-4bit native-benchmark-1024x256 context-tokens=2048 runs=4",
+  "mac mlx-swift Qwen/Qwen3-0.6B-MLX-8bit long-context-1024-gen256 context-tokens=2048 runs=4",
+  "mac mlx-swift Qwen/Qwen3-0.6B-MLX-8bit native-benchmark-1024x256 context-tokens=2048 runs=4"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}
