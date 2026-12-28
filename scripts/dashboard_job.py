@@ -1456,7 +1456,71 @@ def iphone_untold(rel_path):
             if line.startswith("CELL_SKIP ios ") and line.endswith(f"reason={iphone_store.UNTOLD}")}
 
 
-def iphone_start(key, dev, plan, anchors, env, retake=False, spare=None, others=False):
+def iphone_drops(key, dev, week, active, caches, known, keep, shelf):
+    """Old caches first, then the evening's order. Even a retake that must wait another night keeps its files."""
+    left, done = week
+    runs = [iphone_items(dev, p["cells"]) for p in [*done, *reversed(left)]]
+    beside, waiting = dev.get("beside"), []
+    try:
+        again = regression_watch.pending_retakes(LOG_DIR, key, write=False, root=ROOT, due=datetime.datetime.max)
+        wanted = {tuple(e["row"].split()[1:3]) for e in again}
+        if beside:
+            import iphone_beside
+            waiting = iphone_beside.due(Path(ROOT), shelf, Path(ROOT) / beside["cells"], beside["sittings"])
+            wanted.update((r.runtime, r.model) for _, _, rows in waiting for r in rows)
+    except Exception as e:
+        log(f"storage: keeping the app's files: waiting rows unknown ({one_line(e)})")
+        return []
+    protected = [i for run in [known, *runs] for i in run if (i.runtime, i.model) in wanted]
+    if wanted - {(i.runtime, i.model) for i in protected}:
+        log("storage: keeping the app's files: a waiting model is unknown")
+        return []
+    numbers, old = {n for n, _, _ in waiting}, []
+    for number, drop in caches:
+        if not number:
+            log(f"storage: keeping {drop.path}: app number unknown")
+        elif number not in numbers:
+            old.append(drop)
+    return old + iphone_store.removable(active, [*keep, *protected], known, runs)
+
+
+def iphone_room(key, dev, env, desk, store, drops, need, until):
+    """Try each entry once under the hold. Only a new reading tells how much room the phone gave back."""
+    before, previous, deleted = store.free, iphone_store.RUN, False
+    desk.room = ""
+    try:
+        iphone_store.RUN = phone_tool(desk.hold)
+        while True:
+            batch = iphone_store.room_for(store, need, drops) or drops
+            drops = drops[len(batch):]
+            for drop in batch:
+                timeout = iphone_store.REMOVE_S
+                if until:
+                    timeout = min(timeout, (until - datetime.datetime.now()).total_seconds())
+                if timeout < 1:
+                    log("storage: no time for another deletion")
+                    drops = []
+                    break
+                failed = iphone_store.remove(dev, drop, timeout)
+                deleted |= not failed
+                log(f"drop: {drop.path} ({drop.size / 1e9:.1f} GB): {failed or 'deleted'}")
+            fresh = iphone_storage(key, dev, env)
+            if fresh is None or fresh.free is None:
+                return store
+            store = fresh
+            desk.room = f"; freed {(store.free - before) / 1e9:.1f} GB" if deleted and store.free > before else ""
+            if not drops or store.free >= need:
+                return store
+    finally:
+        iphone_store.RUN = previous
+
+
+def iphone_largest(store, known):
+    largest = iphone_store.largest_others(store, known)
+    return "the app's largest other folders: " + (", ".join(f"{f} {s / 1e9:.1f} GB" for f, s in largest) or "none")
+
+
+def iphone_start(key, dev, plan, anchors, env, retake=False, spare=None, others=False, week=None, desk=None):
     """Before the anchor phase of an iPhone sitting (§17), with the phone held -> {row name: why} of the rows that stay out:
     their model is not on the phone and nothing brings it during a run (a Core AI bundle, a side-loaded file), or it is
     still to download and does not fit, on the phone or, with `spare` ((the seconds left until the phone goes back beyond
@@ -1466,16 +1530,38 @@ def iphone_start(key, dev, plan, anchors, env, retake=False, spare=None, others=
     made this morning ready for another run (iphone_notes), and for a retake, which is done or not done as a whole; for want
     of time also while `others` of the week are left to make: the evening check brings the models, and the run is made whole.
     NotReady when the storage is full whatever runs. A phone that does not tell its files keeps nothing out."""
-    first = {i.name for i in iphone_items(dev, anchors)}
-    items = {i.name: i for f in dict.fromkeys([anchors, *plan]) for i in iphone_items(dev, f)}
+    until = datetime.datetime.now() + datetime.timedelta(seconds=spare[0]) if spare else None
+    lists = [iphone_items(dev, f) for f in dict.fromkeys([anchors, *plan])]
+    first = {i.name for i in lists[0]}
+    items = {i.name: i for run in lists for i in run}
     store = iphone_storage(key, dev, env) if items else None
     if store is None:
         return {}
-    if store.free is not None and store.free < iphone_store.START_MARGIN:
-        raise NotReady(f"the phone's storage is full: {store.free / 1e9:.1f} GB free: a person has to make room")
-    missing = iphone_store.lacks(store, items.values())
-    files, _ = iphone_store.to_come(store, [i for i in missing if i.repo])
-    _, caches = iphone_store.to_come(store, [i for i in items.values() if i.repo or i not in missing])
+    import iphone_app
+    shelf = iphone_app.Shelf(key, ROOT)
+    weekly = shelf.weekly() or {}
+
+    def needs(store):
+        active, other = iphone_store.for_app(store, weekly)
+        missing = iphone_store.lacks(store, items.values())
+        coming = [i for i in items.values() if i.repo or i not in missing]
+        return active, other, missing, *iphone_store.to_come(active, coming)
+
+    active, other_caches, missing, files, caches = needs(store)
+    if store.free is not None and store.free < files + caches + iphone_store.START_MARGIN:
+        known = iphone_known()
+        if retake and week and week[0]:
+            lists.append(iphone_items(dev, week[0][0]["cells"]))  # the weekly part follows the retake
+        if week and plan and desk and desk.hold and all(lists) and shelf.open() is None:
+            keep = [i for run in lists for i in run]
+            drops = iphone_drops(key, dev, week, active, other_caches, known, keep, shelf)
+            store = iphone_room(key, dev, env, desk, store, drops, files + caches + iphone_store.MARGIN, until)
+            active, other_caches, missing, files, caches = needs(store)
+            if spare:
+                spare = ((until - datetime.datetime.now()).total_seconds(), spare[1])
+        if store.free < iphone_store.START_MARGIN:
+            raise NotReady(f"the phone's storage is full: {store.free / 1e9:.1f} GB free: a person has to make room; "
+                           + iphone_largest(store, known))
     tight, short = [], ""
     if files:
         log(f"storage: {files / 1e9:.1f} GB to download during the run: "
@@ -1485,7 +1571,7 @@ def iphone_start(key, dev, plan, anchors, env, retake=False, spare=None, others=
                      f"still to download and {caches / 1e9:.1f} GB for the engines' caches: a person has to make room")
             ready = iphone_notes(key).get("morning") or {}
             other = ready.get("day") == f"{datetime.datetime.now():%F}" and ready.get("cells") not in plan
-            tight = iphone_store.no_room(store, list(items.values()), first, iphone_store.START_MARGIN)
+            tight = iphone_store.no_room(active, list(items.values()), first, iphone_store.START_MARGIN)
             if retake or other or any(i.name in first for i in tight):
                 raise FloorShort(short)
     late = []
@@ -6784,6 +6870,7 @@ def last_launch(since):
 class Desk:
     """What a sitting has taken that must go back however it ends (attempt)."""
     hold = None     # PhoneHold
+    room = None     # the ledger suffix after an iPhone storage check
 
 
 def attempt(schedule, key, dev, attempt_no, args):
@@ -6798,7 +6885,11 @@ def attempt(schedule, key, dev, attempt_no, args):
         try:
             got = sitting_of(schedule, key, dev, attempt_no, args, desk)
             owe_post(key, args, got[0], got[3])      # before the ledger says that it is done
-            return got
+            return (got[0], got[1] + desk.room, got[2], got[3]) if desk.room else got
+        except (NotReady, FloorShort, TooLate, Busy) as e:
+            if desk.room:
+                e.args = (str(e) + desk.room,)
+            raise
         finally:
             hold_release(desk.hold)
 
@@ -6955,16 +7046,19 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
     rows_out = {}
     if platform == "iphone" and not dry:
         runs = [p.cells for p in payload_plan(schedule, dev, args, info) if p.cells not in info.get("late", ())]
+        # in a firing that goes on with the next part (own_firing)
+        week = week_parts(schedule, key, dev, datetime.datetime.now().astimezone()) if getattr(args, "one_part", False) else None
+        others = week and any(p["cells"] not in {*runs, *skip_tonight} for p in week[0])
         spare = None
         if fit is not None and runs:
             anchor_s, run_s = first_need(fit, runs[0])
             spare = ((deadline - datetime.datetime.now()).total_seconds() - anchor_s - run_s - hold_eta.GATE_RESERVE_S, run_s)
-        # in a firing that goes on with the next part (own_firing)
-        others = getattr(args, "one_part", False) and any(
-            p["cells"] not in {*runs, *skip_tonight} for p in week_parts(schedule, key, dev, datetime.datetime.now().astimezone())[0])
-        rows_out = iphone_start(key, dev, runs, schedule["anchors"], env, retake=bool(getattr(args, "retake", None)), spare=spare,
-                                others=others)
+        retake = bool(getattr(args, "retake", None))
+        rows_out = iphone_start(key, dev, runs, schedule["anchors"], env, retake=retake, spare=spare, others=others,
+                                week=week if not args.cells or retake else None, desk=desk)
         iphone_tell(key, dev, runs, env)
+        if desk.room is not None and spare and (deadline - datetime.datetime.now()).total_seconds() < anchor_s + run_s:
+            raise TooLate("the anchor phase and the first run no longer fit after making room")
     for name, why in rows_out.items():
         log(f"{name}: does not start: {why}")
     created = []
@@ -10769,10 +10863,8 @@ def iphone_next(store, left, done, items, anchors, known, bundles, tried, keep=(
                      f"{caches / 1e9:.1f} GB for the engine's caches, {iphone_store.MARGIN / 1e9:.0f} GB spare) and "
                      f"the bench can make {(store.free + sum(d.size for d in drops)) / 1e9:.1f} GB free")
     if short:
-        others = iphone_store.largest_others(store, known)
-        trouble["room"] = (f"the phone's storage is short, {store.free / 1e9:.1f} GB free: {'; '.join(short)}; the app's "
-                           "largest other folders: " + (", ".join(f"{f} {s / 1e9:.1f} GB" for f, s in others) or "none")
-                           + "; a person has to make room")
+        trouble["room"] = (f"the phone's storage is short, {store.free / 1e9:.1f} GB free: {'; '.join(short)}; "
+                           f"{iphone_largest(store, known)}; a person has to make room")
     if not group or step is not None:
         return step, group, trouble
     spare = float("inf") if store.free is None else store.free - sum(iphone_store.to_come(store, mine)) - iphone_store.MARGIN

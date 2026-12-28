@@ -49,6 +49,7 @@ BUNDLE_CACHE_RATIO = 1.0
 MARGIN = 2.0e9          # records, logs, the other engines' caches
 START_MARGIN = 0.5e9    # what a run's downloads must leave at its start
 CALL_S = 120
+REMOVE_S = 300
 # What the app downloads at least: 8.7 MB/s was the slowest of the iPhone 18 Pro's first launches since 2026-10 (1.44 GB in
 # 165 s, 2026-12-19); the others had 12 MB/s and more.
 DOWNLOAD_BPS = 8.0e6
@@ -311,6 +312,33 @@ def bundle_hashes(folder, cache, read=True):
 
 # ---------------------------------------------------------------- what may go
 
+APP_NUMBER = r"[0-9]{8}\.[1-9][0-9]*"
+
+
+def for_app(store, weekly):
+    """The files the week's app sees and the other LiteRT folders by build (None when uncertain)."""
+    current, folder = weekly.get("number"), weekly.get("litert_caches")
+    certain = re.fullmatch(APP_NUMBER, str(current)) and (not folder or folder.endswith("-" + current))
+    files, sizes = {}, {}
+    for path, size in store.files.items():
+        if not path.startswith(TMP) or (path.count("/") == 1 and not current):
+            files[path] = size
+        elif path.startswith(TMP + "litert-") and path.count("/") > 1:
+            parent = TMP + path.split("/")[1]
+            sizes[parent] = sizes.get(parent, 0) + size
+    others = []
+    for parent, size in sorted(sizes.items()):
+        # EnginePins.liteRTCaches ends in the build number. The engine itself can contain dashes.
+        match = re.fullmatch(rf"tmp/litert-[\w.-]+-({APP_NUMBER})", parent)
+        number = match[1] if match and certain else None
+        if number and number == current:
+            if not folder or parent == TMP + folder:
+                files.update(store.under(parent + "/"))
+        else:
+            others.append((number, Drop(parent, size)))
+    return Store(files, store.free, store.cut), others
+
+
 def removable(store, keep, others, done):
     """[Drop] in the order they may go: first the models the bench has run and no weekly run names (`others`), then those
     of the runs this week has made (`done`: a list per run, the one needed again last first), each with its caches; never
@@ -442,11 +470,11 @@ def read_files(dev):
     raise Unread(why)
 
 
-def remove(dev, drop):
+def remove(dev, drop, timeout=REMOVE_S):
     """Delete one entry of the container -> '' or what went wrong. Only what `removable` can name."""
     if ".." in drop.path or not (drop.path.startswith(HUB + "models--") or drop.path.startswith(TMP)) or drop.path == TMP:
         return f"{drop.path} is not the bench's to delete"
-    rc, out = call([usb_tool(), "apps", "rm", dev["app"], drop.path, "--udid", dev["udid"]], timeout=300)
+    rc, out = call([usb_tool(), "apps", "rm", dev["app"], drop.path, "--udid", dev["udid"]], timeout=timeout)
     return "" if rc == 0 else " ".join(out.split())[-160:] or f"exit {rc}"
 
 

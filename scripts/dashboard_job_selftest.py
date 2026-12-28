@@ -11760,7 +11760,7 @@ def iphone_evening_cases(tmp, dj):
 
     # the morning of a part whose models do not all fit: the rows that do run, the others are named
     t_cells = "matrices/dashboard-text-v1-ios-t.cells"
-    w = IPhoneWeek(tmp, dj, "ipm-room", free=3.0, there=("b1", "b2", "a"))
+    w = IPhoneWeek(tmp, dj, "ipm-room", free=3.0, there=())
     all_t = {(i.runtime, i.model, "short-chat", None) for i in w.items[t_cells]}
     code, said = w.a_night(morning, recorded_cells=lambda rel, f, *a: (all_t, set()) if "-t-" in rel else (set(), set()))
     out = [line.split(" its model does not fit")[0] for line in w.missed["t"][0]]
@@ -11775,11 +11775,7 @@ def iphone_evening_cases(tmp, dj):
 
     # ... passed over when only its anchors would run, or when the evening made the morning ready for another run
     for name, free, ready in (("none", 0.6, None), ("evening", 3.0, "matrices/dashboard-text-v1-ios-b1.cells"), ("old", 3.0, "old")):
-        w = IPhoneWeek(tmp, dj, "ipm-" + name, free=free, there=("b1", "b2", "a"))
-        if name == "none":      # nothing of part t is there
-            own = [i for i in w.items[t_cells] if i not in w.items[w.schedule["anchors"]]]
-            w.iphone.files = {p: n for p, n in w.iphone.files.items() if not p.startswith(tuple(i.folder for i in own if i.repo))}
-            w.iphone.room = sum(w.iphone.files.values()) + free * 1e9
+        w = IPhoneWeek(tmp, dj, "ipm-" + name, free=free, there=())
         with w.week_on(morning):
             if ready:
                 dj.iphone_notes(w.key, morning={"day": "2099-01-05" if ready != "old" else "2099-01-04",
@@ -11819,10 +11815,121 @@ def iphone_evening_cases(tmp, dj):
         ok(ran == [sorted(w.tags.values())] * 3 and len(rows) == 3 and min(rows) >= 13 and w.low > 0,
            f"three weeks without the evening check, {free} GB free at first: every run every week ({ran}), part k with {rows} of its "
            f"{len(w.items[k_cells])} models, rows out of the others {others}, least free {w.low:.1f} GB")
-    w = IPhoneWeek(tmp, dj, "ipm-full", free=0.2)
+    w = IPhoneWeek(tmp, dj, "ipm-full", free=0.2, there=("t",))
     code, said = w.a_night(morning)
-    ok(code == dj.EXIT_DEVICE and said == ["the phone's storage is full: 0.2 GB free: a person has to make room"] and not w.took,
+    ok(code == dj.EXIT_DEVICE and said == ["the phone's storage is full: 0.2 GB free: a person has to make room; "
+                                          "the app's largest other folders: Documents/results 0.0 GB"] and not w.took,
        f"morning: a full phone runs nothing, one line ({said})")
+
+
+def iphone_room_cases(tmp, dj):
+    """What the morning finds after another list has used the phone."""
+    import iphone_app
+    import iphone_beside
+    st, gb, at = dj.iphone_store, 10**9, datetime.datetime(2099, 1, 5, 5, 30)
+    old, here, next_app = "20990104.1", "20990105.1", "20990105.2"
+    def folder(n):
+        return f"tmp/litert-test-build-{n}"
+
+    x, y = [st.Item("mlx-swift", m, repo="test/" + m) for m in ("x", "y")]
+    a, b = (i.folder[:-1] for i in (x, y))
+
+    def week(name):
+        return IPhoneWeek(tmp, dj, "room-" + name, there=("t",))
+
+    def run(w, free, more, start=at, **patches):
+        phone, lines = w.iphone, []
+        phone.files.update(more)
+        phone.room += free - phone.free
+        known = [x, y] + [i for items in w.items.values() for i in items]
+        code, said = w.a_night(start, log=lines.append, iphone_known=lambda: known, **patches)
+        drops = [line for line in lines if line.startswith(("drop:", "storage: keeping"))]
+        print(f"  {code} {said} {drops} {phone.calls}")
+        return said, drops
+
+    w = week("download")
+    item = next(i for i in w.items[next(iter(w.tags))] if i.cached)
+    w.iphone.files = {p: n for p, n in w.iphone.files.items() if not p.startswith((item.folder, st.TMP + item.cached))}
+    said, drops = run(w, gb, {a + "/x": gb, b + "/y": 2 * gb})
+    ok(said == ["ok; freed 3.0 GB"] and w.iphone.removed == [a, b] and not w.missed["t"][0]
+       and w.iphone.calls[:6] == ["files", "lockdown", "rm", "rm", "files", "lockdown"] and w.iphone.under["rm"] and st.RUN is None,
+       "morning room: the download and its cache fit with the evening margin")
+
+    w = week("short")
+    said, drops = run(w, 0, {a + "/x": gb // 5, "Documents/other/x": 9 * gb})
+    ok(not w.took and w.iphone.removed == [a] and said == ["the phone's storage is full: 0.2 GB free: a person has to make room; "
+       "the app's largest other folders: Documents/other 9.0 GB, Documents/results 0.0 GB; freed 0.2 GB"],
+       "morning room: still full after the last deletion")
+
+    w = week("caches")
+    cache = next(p for p in w.iphone.files if p.startswith(st.TMP))
+    w.iphone.files.pop(cache)
+    for p in list(w.iphone.files):
+        if p.startswith(st.TMP):
+            w.iphone.files[folder(here) + "/" + p[len(st.TMP):]] = w.iphone.files.pop(p)
+    with mock.patch.object(iphone_app.Shelf, "weekly", return_value={"number": here}), mock.patch.object(iphone_beside, "due", return_value=[]):
+        said, drops = run(w, gb, {folder(old) + "/" + cache[len(st.TMP):]: 2 * gb, folder(old) + "/m.xnnpack_cache": gb,
+                                  "tmp/litert-unclear/m.xnnpack_cache": gb, folder(here) + "/m.xnnpack_cache": gb})
+    ok(w.iphone.removed == [folder(old)] and said == ["ok; freed 3.0 GB"] and
+       "storage: keeping tmp/litert-unclear: app number unknown" in drops, "morning room: only old caches can go")
+
+    for name in ("failed", "hung"):
+        w = week(name)
+        call, limits = w.iphone.call, []
+
+        def tool(cmd, timeout=0):
+            if "rm" in cmd:
+                limits.append(timeout)
+                if len(limits) == 1:
+                    if name == "hung":
+                        w.pass_time(timeout)
+                        return 124, f"no answer in {timeout:.0f} s"
+                    return 1, "refused"
+            return call(cmd, timeout)
+        w.iphone.call = tool
+        said, drops = run(w, 0, {a + "/x": 3 * gb, b + "/y": 3 * gb})
+        why = "refused" if name == "failed" else "no answer in 300 s"
+        ok(said == ["ok; freed 3.0 GB"] and limits == [300, 300] and w.iphone.removed == [b]
+           and drops == [f"drop: {a} (3.0 GB): {why}", f"drop: {b} (3.0 GB): deleted"]
+           and w.took["t"][0][1] <= at.replace(hour=8, minute=0), f"morning room: a removal that {name}")
+
+    w = week("last-second")
+    call = w.iphone.call
+
+    def slow(cmd, timeout=0):
+        if "rm" in cmd and a in cmd:
+            w.pass_time(timeout)
+            return st.RUN([sys.executable, "-c", "import time; time.sleep(5)"], timeout)
+        return call(cmd, timeout)
+    w.iphone.call = slow
+    said, drops = run(w, 0, {a + "/x": gb, b + "/y": 2 * gb}, start=at.replace(hour=7, minute=19, second=59))
+    ok(drops == [f"drop: {a} (1.0 GB): no answer in 1 s"] and not w.took and not w.iphone.removed
+       and w.iphone.calls == ["files", "lockdown"] * 2 and st.RUN is None,
+       "morning room: the tool ends at the last second left for cleanup")
+
+    w = week("waiting")
+    pair = next(i for items in w.items.values() for i in items if i.model == "litert-community/Qwen3-4B")
+    w.iphone.model(pair)
+    w.retake(at, f"ios {x.name} short-chat")
+    row = iphone_beside.Row(f"ios {pair.name} short-chat")
+    with mock.patch.object(iphone_app.Shelf, "weekly", return_value={"number": here}), \
+            mock.patch.object(iphone_beside, "due", return_value=[(next_app, row.runtime, [row])]):
+        said, drops = run(w, 0, {a + "/x": gb, b + "/y": gb, folder(next_app) + "/" + pair.cached + "_cache.bin": gb,
+                                  folder(old) + "/m.xnnpack_cache": gb // 2}, retake_sitting=lambda *a, **k: None, newer_app=lambda *a: None)
+    ok(w.iphone.removed == [folder(old), b] and w.has(pair) and said == ["ok; freed 1.5 GB"],
+       "morning room: the second app and a pending retake keep their files")
+
+    w = week("unknown")
+    gone = folder(old) + "/m.xnnpack_cache"
+    said, drops = run(w, 0, {gone: 4 * gb, a + "/x": 2 * gb, st.HUB + "models--unknown--model/blobs/x": 6 * gb})
+    ok(w.iphone.removed == [a] and gone in w.iphone.files and said == ["ok; freed 2.0 GB"]
+       and f"storage: keeping {folder(old)}: app number unknown" in drops, "morning room: no installed number to compare")
+
+    w, less = week("enough"), week("one-less")
+    said, drops = run(w, st.START_MARGIN, {a + "/x": 3 * gb})
+    run(less, st.START_MARGIN - 1, {a + "/x": 3 * gb})
+    ok(said == ["ok"] and not drops and w.iphone.calls == ["files", "lockdown", "to", "files"] and less.iphone.removed == [a],
+       "morning room: four calls at the margin, cleanup one byte below")
 
 
 def iphone_missing_case(tmp, dj):
@@ -13886,6 +13993,7 @@ iphone_missing_case
 iphone_model_file_cases
 iphone_neural_cases
 iphone_reason_cases
+iphone_room_cases
 iphone_time_cases
 iphone_weeks_cases
 line_cases
@@ -13942,7 +14050,7 @@ GROUPS = {
     "send-start": (send_start_cases,),
     "long": (long_list_cases, long_night_cases, cut_list_cases),
     "short": (short_list_cases, cut_cases, lost_nights_cases),
-    "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_reason_cases, iphone_missing_case, iphone_neural_cases,
+    "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_room_cases, iphone_reason_cases, iphone_missing_case, iphone_neural_cases,
                iphone_model_file_cases, iphone_list_cases, iphone_length_cases, iphone_time_cases),
     "order": (last_night_case, short_estimates_case, release_order_cases),
     "by-day": (day_cases, one_version_nights, public_files_case),
