@@ -1,0 +1,68 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-29T03:11:15+09:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Edge AI for Real-Time Processing** On-device AI enables models to run locally, reducing latency and bandwidth usage. Unlike cloud models, it avoids the ne…",
+   "run_rules": {
+    "5522DF8E-6232-430F-B70B-B977B383F0AA": [],
+    "5A9175E2-78FD-4C60-8D93-602EDD4F6D6A": [],
+    "C62E5C7E-04FA-4D3A-A3C3-C6F2E5FD68E6": [],
+    "ED949D3B-5187-43EC-8E3A-EA0675179CE0": []
+   }
+  },
+  "llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Neural Search**: On-device AI uses a lightweight neural network to quickly search through vast datasets, enabling real-time responses without relying on c…",
+   "run_rules": {
+    "2268D2A2-E36B-4790-B4FD-F4F3240C2A73": [],
+    "72343D37-8387-43E9-BCB7-62A633E7D073": [],
+    "AB700AD2-8AB4-46DC-B537-6F0A30F79350": [],
+    "FFBC1BE6-0016-44AA-B2C9-67BB3F06ED86": []
+   }
+  },
+  "mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Neural Search**: On-device AI uses a lightweight neural network to quickly search through vast datasets, enabling real-time responses without relying on c…",
+   "run_rules": {
+    "390CE9E1-C55D-4264-8A9C-DD8A4A18BA3D": [],
+    "50973F42-B353-4BA1-A1EA-E5603AD3D9B2": [],
+    "A8763108-F0EA-4237-B30A-72DD1A241E25": [],
+    "E0664383-83C6-47BC-8C4A-49D9273514DC": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "7C076C39-57EE-4DDB-B516-B701B8F67BEA": [],
+    "BDCC7146-D752-434F-A5B9-4F5298576075": [],
+    "D5F25FEF-9359-4DE9-81F2-22BE628B0D9B": []
+   }
+  }
+ }
+}
