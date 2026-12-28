@@ -730,7 +730,14 @@ def collect(board, plat, task, where, line, values, metric, spans):
                        board._out_of_reach(a), board._older(plat, arm, a)):
             if reason:
                 doubts[k].append(reason)
-        if found := a.get("few_beside", {}).get(metric):
+        # A load from the list of programs cannot move a colour against a whole-machine reading.
+        alike = all(not board.unlike_loads(a, b) for _, b in line.values())
+        if alike and "pass_limits" in a and (cost := board.beside_cost(plat, one, metric)):
+            factor = 1 + exact(cost) / 100
+            best = value / factor if metric == "ttft_ms" else value * factor
+            add("other programs", value, best, "the losses measured at these loads allow a better reading",
+                "a run with the machine to itself")
+        elif alike and (found := a.get("few_beside", {}).get(metric)):
             best = max(found["ends"][:2]) if metric.endswith("_tps") else min(found["ends"][:2])
             if (best > value if metric.endswith("_tps") else 0 < best < value):
                 add("other programs", value, best, "its own less busy launches allow a better reading",

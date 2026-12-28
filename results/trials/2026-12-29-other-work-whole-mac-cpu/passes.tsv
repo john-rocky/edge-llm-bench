@@ -1,0 +1,431 @@
+set	launch	engine	version	model	task	threads	pass	cold	others_cores	engine_cores	read	reply_tps	prompt_tps	first_ms	prompt_tokens	reply_tokens
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_long-context-1024-gen256_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	1	1	1.77	3.666	pass	60.831	805.880	1748	1355	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_long-context-1024-gen256_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	2	0	1.852	3.618	pass	59.113	844.969	1669	1355	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_long-context-1024-gen256_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	3	0	2.129	3.627	pass	59.483	843.212	1672	1355	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_long-context-1024-gen256_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	4	0	2.233	3.621	pass	59.363	836.152	1690	1355	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_long-context-1024-gen256_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	1	1	2.207	3.622	pass	58.860	804.938	1750	1355	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_long-context-1024-gen256_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	2	0	2.139	3.625	pass	59.146	843.290	1676	1355	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_long-context-1024-gen256_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	3	0	1.874	3.615	pass	59.213	838.683	1681	1355	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_long-context-1024-gen256_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	4	0	1.959	3.622	pass	59.240	843.734	1671	1355	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_long-context-1024-gen256_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	1	1	2.158	3.633	pass	59.076	807.573	1745	1355	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_long-context-1024-gen256_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	2	0	1.557	3.627	pass	59.608	839.501	1679	1355	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_long-context-1024-gen256_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	3	0	1.542	3.63	pass	59.657	841.721	1675	1355	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_long-context-1024-gen256_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	4	0	2.995	3.61	pass	59.011	842.477	1674	1355	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_long-context-1024-gen256_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	1	1	1.742	3.514	pass	59.418	698.284	2008	1355	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_long-context-1024-gen256_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	2	0	1.818	3.628	pass	59.376	841.331	1675	1355	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_long-context-1024-gen256_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	3	0	1.785	3.625	pass	59.431	839.628	1680	1355	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_long-context-1024-gen256_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	4	0	1.18	3.635	pass	59.731	846.876	1666	1355	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	1	1	3.641	3.413	pass	70.698	702.854	1471.062	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	2	0	3.208	3.579	pass	71.043	904.076	1146.724	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	3	0	2.759	3.583	pass	71.135	906.719	1143.404	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	4	0	1.695	3.588	pass	71.160	910.776	1138.368	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	1	1	1.254	3.441	pass	71.324	706.454	1463.512	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	2	0	1.129	3.587	pass	71.369	914.363	1133.917	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	3	0	1.533	3.596	pass	71.629	916.125	1131.713	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	4	0	1.626	3.59	pass	71.131	915.201	1132.938	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	1	1	1.965	3.587	pass	70.565	852.426	1215.449	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	2	0	2.341	3.579	pass	70.885	907.626	1142.326	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	3	0	1.283	3.589	pass	71.383	910.094	1139.167	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	4	0	1.47	3.586	pass	71.364	902.278	1148.918	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	1	1	2.883	3.441	pass	71.326	710.953	1454.340	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	2	0	2.657	3.582	pass	71.118	903.933	1146.889	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	3	0	2.874	3.58	pass	70.968	900.920	1150.707	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	4	0	3.465	3.583	pass	71.550	906.640	1143.421	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	1	1	2.17	3.229	pass	162.581	119.268	183	19	128
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	2	0	1.882	2.998	pass	163.224	154.769	146	19	128
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	3	0	2.597	2.965	pass	158.561	149.913	149	19	128
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	4	0	2.117	2.99	pass	163.828	155.245	145	19	128
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	1	1	2.236	3.216	pass	159.330	127.789	175	19	128
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	2	0	2.213	2.981	pass	161.455	154.685	146	19	128
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	3	0	2.868	2.978	pass	158.728	154.039	147	19	128
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	4	0	1.897	3	pass	163.447	154.701	145	19	128
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	1	1	4.32	3.189	pass	154.889	119.801	184	19	128
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	2	0	6.293	2.859	pass	144.140	151.776	151	19	128
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	3	0	4.081	2.972	pass	158.309	153.611	149	19	128
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	4	0	3.868	2.977	pass	160.097	154.219	145	19	128
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	1	1	2.683	3.276	pass	162.748	123.992	177	19	128
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	2	0	3.95	2.958	pass	158.775	146.621	158	19	128
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	3	0	1.96	2.991	pass	163.144	154.800	146	19	128
+2026-12-26-sampler-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	4	0	2.154	3	pass	163.454	153.085	147	19	128
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_long-context-1024-gen256_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	1	1	1.979	2.786	pass	34.309	801.829	1490	1123	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_long-context-1024-gen256_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	2	0	1.607	2.787	pass	34.634	829.244	1414	1123	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_long-context-1024-gen256_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	3	0	1.806	2.815	pass	35.774	824.761	1419	1123	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_long-context-1024-gen256_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	4	0	1.673	2.796	pass	34.900	824.399	1420	1123	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_long-context-1024-gen256_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	1	1	1.694	2.729	pass	33.864	805.349	1480	1123	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_long-context-1024-gen256_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	2	0	1.55	2.783	pass	34.632	837.651	1400	1123	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_long-context-1024-gen256_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	3	0	1.402	2.784	pass	34.603	836.549	1402	1123	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_long-context-1024-gen256_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	4	0	2.046	2.781	pass	34.456	839.645	1396	1123	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_long-context-1024-gen256_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	1	1	1.565	2.78	pass	34.394	808.792	1475	1123	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_long-context-1024-gen256_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	2	0	1.3	2.788	pass	34.671	826.167	1419	1123	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_long-context-1024-gen256_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	3	0	1.523	2.78	pass	34.615	832.265	1409	1123	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_long-context-1024-gen256_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	4	0	2.471	2.78	pass	34.448	833.159	1408	1123	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_long-context-1024-gen256_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	1	1	1.65	2.58	pass	32.825	612.811	2147	1123	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_long-context-1024-gen256_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	2	0	2.531	2.804	pass	35.496	818.356	1432	1123	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_long-context-1024-gen256_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	3	0	2.336	2.793	pass	35.009	814.560	1438	1123	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_long-context-1024-gen256_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	4	0	2.195	2.79	pass	34.454	821.228	1427	1123	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	1	1	1.628	2.683	pass	33.439	697.488	1498.030	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	2	0	1.944	2.794	pass	34.669	839.009	1249.331	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	3	0	1.49	2.779	pass	34.649	848.246	1236.058	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	4	0	1.727	2.785	pass	34.680	842.872	1243.729	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	1	1	1.565	2.674	pass	33.846	697.172	1498.338	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	2	0	2.345	2.758	pass	34.665	826.089	1268.424	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	3	0	2.566	2.797	pass	34.373	822.568	1273.975	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	4	0	3.437	2.715	pass	34.839	810.338	1292.374	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	1	1	2.893	2.671	pass	33.941	690.632	1512.163	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	2	0	2.967	2.776	pass	35.092	807.593	1296.462	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	3	0	2.852	2.78	pass	35.123	824.763	1270.040	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	4	0	4.157	2.789	pass	35.069	817.074	1281.768	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	1	1	2.947	2.69	pass	33.209	682.408	1530.680	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	2	0	1.867	2.79	pass	34.627	819.158	1278.943	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	3	0	2.068	2.782	pass	34.539	837.888	1251.073	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	4	0	2.24	2.772	pass	34.600	826.761	1267.470	1024	256
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	1	1	0.942	2.704	pass	34.472	142.859	225	20	128
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	2	0	2.919	2.713	pass	34.383	157.414	185	20	128
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	3	0	1.484	2.689	pass	34.719	159.960	183	20	128
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_cpu_sampler-file_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	4	0	1.478	2.692	pass	34.553	157.874	185	20	128
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	1	1	1.257	2.7	pass	34.429	145.311	224	20	128
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	2	0	1.291	2.695	pass	34.627	146.998	195	20	128
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	3	0	1.899	2.704	pass	34.480	153.959	189	20	128
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_cpu_sampler-file_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	4	0	1.404	2.705	pass	34.669	148.357	193	20	128
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	1	1	2.077	2.708	pass	34.350	144.079	226	20	128
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	2	0	1.697	2.688	pass	34.604	157.814	185	20	128
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	3	0	1.478	2.678	pass	34.435	149.161	193	20	128
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_cpu_sampler-top1_ctx2048.jsonl#1	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	4	0	1.178	2.703	pass	34.737	148.300	194	20	128
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	1	1	1.361	2.696	pass	34.473	144.642	224	20	128
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	2	0	1.384	2.709	pass	34.730	152.034	190	20	128
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	3	0	2.074	2.717	pass	34.541	156.734	188	20	128
+2026-12-26-sampler-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_short-chat_cpu_sampler-top1_ctx2048.jsonl#2	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	4	0	1.691	2.704	pass	34.576	158.118	185	20	128
+2026-12-27-onnxruntime-genai	1	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	short-chat	default	1	1	1.495	7.924	pass	249.369	1047.181	95.360	19	128
+2026-12-27-onnxruntime-genai	1	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	short-chat	default	2	0	1.728	7.944	pass	251.974	1123.346	19.144	19	128
+2026-12-27-onnxruntime-genai	1	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	short-chat	default	3	0	5.206	7.787	pass	225.624	1142.691	19.062	19	128
+2026-12-27-onnxruntime-genai	1	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	short-chat	default	4	0	7.119	7.699	pass	222.147	1132.601	19.013	19	128
+2026-12-27-onnxruntime-genai	2	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	short-chat	default	1	1	1.784	7.935	pass	254.430	1053.926	97.010	19	128
+2026-12-27-onnxruntime-genai	2	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	short-chat	default	2	0	5.389	7.557	pass	216.413	1099.065	19.717	19	128
+2026-12-27-onnxruntime-genai	2	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	short-chat	default	3	0	5.247	7.818	pass	231.261	785.117	26.640	19	128
+2026-12-27-onnxruntime-genai	2	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	short-chat	default	4	0	4.951	7.905	pass	240.375	1108.408	19.548	19	128
+2026-12-27-onnxruntime-genai	3	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	short-chat	default	1	1	4.636	7.78	pass	231.238	1064.632	87.281	19	128
+2026-12-27-onnxruntime-genai	3	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	short-chat	default	2	0	3.063	7.92	pass	255.897	1126.588	19.196	19	128
+2026-12-27-onnxruntime-genai	3	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	short-chat	default	3	0	3.309	7.923	pass	251.716	1126.168	19.230	19	128
+2026-12-27-onnxruntime-genai	3	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	short-chat	default	4	0	3.614	7.947	pass	249.356	1117.954	19.235	19	128
+2026-12-27-onnxruntime-genai	4	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	short-chat	default	1	1	2.794	7.933	pass	252.579	1057.803	83.038	19	128
+2026-12-27-onnxruntime-genai	4	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	short-chat	default	2	0	2.837	7.936	pass	254.185	1112.220	19.350	19	128
+2026-12-27-onnxruntime-genai	4	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	short-chat	default	3	0	3.251	7.92	pass	248.517	1139.376	19.130	19	128
+2026-12-27-onnxruntime-genai	4	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	short-chat	default	4	0	2.618	7.956	pass	253.940	1127.658	19.257	19	128
+2026-12-27-onnxruntime-genai	5	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	short-chat	default	1	1	4.483	7.798	pass	231.048	1041.293	83.900	19	128
+2026-12-27-onnxruntime-genai	5	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	short-chat	default	2	0		7.77		238.146	1014.833	20.908	19	128
+2026-12-27-onnxruntime-genai	5	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	short-chat	default	3	0	5.874	7.869	pass	223.992	1062.014	20.319	19	128
+2026-12-27-onnxruntime-genai	5	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	short-chat	default	4	0	5.397	7.892	pass	232.661	1119.846	19.208	19	128
+2026-12-27-onnxruntime-genai	6	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	short-chat	default	1	1	5.333	7.868	pass	230.156	1058.695	87.454	19	128
+2026-12-27-onnxruntime-genai	6	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	short-chat	default	2	0	5.434	7.719	pass	219.795	1087.937	19.728	19	128
+2026-12-27-onnxruntime-genai	6	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	short-chat	default	3	0	4.457	7.766	pass	228.054	1127.800	19.157	19	128
+2026-12-27-onnxruntime-genai	6	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	short-chat	default	4	0	5.339	7.957	pass	256.214	1126.407	19.308	19	128
+2026-12-27-onnxruntime-genai	7	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	long-context-1024-gen256	default	1	1	4.242	7.877	pass	145.650	855.872	1651.775	1355	256
+2026-12-27-onnxruntime-genai	7	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	long-context-1024-gen256	default	2	0	3.494	7.91	pass	155.507	861.725	1574.942	1355	256
+2026-12-27-onnxruntime-genai	7	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	long-context-1024-gen256	default	3	0	2.571	7.958	pass	157.552	880.758	1541.104	1355	256
+2026-12-27-onnxruntime-genai	7	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	long-context-1024-gen256	default	4	0	4.54	7.929	pass	140.810	897.451	1512.257	1355	256
+2026-12-27-onnxruntime-genai	8	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	long-context-1024-gen256	default	1	1	4.41	7.827	pass	131.584	862.999	1637.616	1355	256
+2026-12-27-onnxruntime-genai	8	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	long-context-1024-gen256	default	2	0	5.113	7.685	pass	123.291	870.363	1559.351	1355	256
+2026-12-27-onnxruntime-genai	8	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	long-context-1024-gen256	default	3	0	3.07	7.95	pass	150.834	882.628	1537.874	1355	256
+2026-12-27-onnxruntime-genai	8	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	long-context-1024-gen256	default	4	0	4.529	7.891	pass	148.694	822.626	1649.628	1355	256
+2026-12-27-onnxruntime-genai	9	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	long-context-1024-gen256	default	1	1	2.855	7.925	pass	147.573	849.763	1668.357	1355	256
+2026-12-27-onnxruntime-genai	9	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	long-context-1024-gen256	default	2	0	3.802	7.928	pass	145.156	864.955	1569.208	1355	256
+2026-12-27-onnxruntime-genai	9	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	long-context-1024-gen256	default	3	0	2.291	7.964	pass	152.131	895.213	1515.981	1355	256
+2026-12-27-onnxruntime-genai	9	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	long-context-1024-gen256	default	4	0	2.054	7.966	pass	151.026	911.009	1489.812	1355	256
+2026-12-27-onnxruntime-genai	10	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	long-context-1024-gen256	default	1	1	1.848	7.972	pass	157.411	894.282	1584.490	1355	256
+2026-12-27-onnxruntime-genai	10	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	long-context-1024-gen256	default	2	0	2.316	7.905	pass	144.540	919.031	1476.768	1355	256
+2026-12-27-onnxruntime-genai	10	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	long-context-1024-gen256	default	3	0	2.116	7.956	pass	151.793	929.762	1459.732	1355	256
+2026-12-27-onnxruntime-genai	10	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	long-context-1024-gen256	default	4	0	2.25	7.935	pass	151.795	904.347	1500.690	1355	256
+2026-12-27-onnxruntime-genai	11	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	long-context-1024-gen256	default	1	1	2.763	7.891	pass	157.456	807.545	1716.466	1355	256
+2026-12-27-onnxruntime-genai	11	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	long-context-1024-gen256	default	2	0	2.21	7.94	pass	154.659	901.527	1505.425	1355	256
+2026-12-27-onnxruntime-genai	11	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	long-context-1024-gen256	default	3	0	1.637	7.974	pass	157.081	918.216	1478.110	1355	256
+2026-12-27-onnxruntime-genai	11	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 0.6B	long-context-1024-gen256	default	4	0	2.494	7.965	pass	156.457	885.451	1532.979	1355	256
+2026-12-27-onnxruntime-genai	12	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	long-context-1024-gen256	default	1	1	3.008	7.949	pass	148.082	873.316	1622.819	1355	256
+2026-12-27-onnxruntime-genai	12	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	long-context-1024-gen256	default	2	0	4.103	7.916	pass	140.381	870.994	1558.169	1355	256
+2026-12-27-onnxruntime-genai	12	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	long-context-1024-gen256	default	3	0	3.341	7.871	pass	148.734	833.198	1629.131	1355	256
+2026-12-27-onnxruntime-genai	12	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 0.6B	long-context-1024-gen256	default	4	0	2.153	7.954	pass	153.132	874.389	1552.365	1355	256
+2026-12-27-onnxruntime-genai	13	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	short-chat	default	1	1	3.328	7.812	pass	115.122	468.232	82.055	19	128
+2026-12-27-onnxruntime-genai	13	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	short-chat	default	2	0	2.011	7.959	pass	124.146	489.883	41.089	19	128
+2026-12-27-onnxruntime-genai	13	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	short-chat	default	3	0	3.579	7.839	pass	114.217	486.157	41.190	19	128
+2026-12-27-onnxruntime-genai	13	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	short-chat	default	4	0	2.749	7.951	pass	121.650	489.878	41.216	19	128
+2026-12-27-onnxruntime-genai	14	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	short-chat	default	1	1	3.915	7.854	pass	117.122	476.966	77.084	19	128
+2026-12-27-onnxruntime-genai	14	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	short-chat	default	2	0	6.522	7.751	pass	101.769	452.024	44.552	19	128
+2026-12-27-onnxruntime-genai	14	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	short-chat	default	3	0	5.18	7.812	pass	111.569	451.370	44.568	19	128
+2026-12-27-onnxruntime-genai	14	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	short-chat	default	4	0	6.324	7.471	pass	99.631	450.467	44.598	19	128
+2026-12-27-onnxruntime-genai	15	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	short-chat	default	1	1	2.122	7.951	pass	122.195	430.075	97.815	19	128
+2026-12-27-onnxruntime-genai	15	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	short-chat	default	2	0	2.669	7.932	pass	119.897	485.999	41.351	19	128
+2026-12-27-onnxruntime-genai	15	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	short-chat	default	3	0	3.852	7.822	pass	109.724	493.808	40.681	19	128
+2026-12-27-onnxruntime-genai	15	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	short-chat	default	4	0	3.695	7.916	pass	115.696	483.256	41.763	19	128
+2026-12-27-onnxruntime-genai	16	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	short-chat	default	1	1	2.756	7.903	pass	118.759	475.159	112.828	19	128
+2026-12-27-onnxruntime-genai	16	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	short-chat	default	2	0	2.736	7.928	pass	118.885	492.626	40.987	19	128
+2026-12-27-onnxruntime-genai	16	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	short-chat	default	3	0	2.159	7.947	pass	124.162	494.281	40.837	19	128
+2026-12-27-onnxruntime-genai	16	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	short-chat	default	4	0	3.567	7.935	pass	115.135	491.435	41.154	19	128
+2026-12-27-onnxruntime-genai	17	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	short-chat	default	1	1	3.901	7.842	pass	113.047	476.074	77.292	19	128
+2026-12-27-onnxruntime-genai	17	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	short-chat	default	2	0	2.683	7.951	pass	121.127	487.223	41.326	19	128
+2026-12-27-onnxruntime-genai	17	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	short-chat	default	3	0	3.976	7.946	pass	118.372	482.681	41.610	19	128
+2026-12-27-onnxruntime-genai	17	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	short-chat	default	4	0	4.562	7.873	pass	113.850	430.301	46.308	19	128
+2026-12-27-onnxruntime-genai	18	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	short-chat	default	1	1	3.562	7.904	pass	117.269	479.121	75.852	19	128
+2026-12-27-onnxruntime-genai	18	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	short-chat	default	2	0	1.534	7.979	pass	125.914	487.431	41.378	19	128
+2026-12-27-onnxruntime-genai	18	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	short-chat	default	3	0	1.879	7.967	pass	124.940	495.598	40.583	19	128
+2026-12-27-onnxruntime-genai	18	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	short-chat	default	4	0	3.875	7.8	pass	110.682	491.610	40.887	19	128
+2026-12-27-onnxruntime-genai	19	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	long-context-1024-gen256	default	1	1	3.243	7.865	pass	90.831	430.522	3187.277	1355	256
+2026-12-27-onnxruntime-genai	19	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	long-context-1024-gen256	default	2	0	2.959	7.897	pass	89.345	440.489	3078.489	1355	256
+2026-12-27-onnxruntime-genai	19	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	long-context-1024-gen256	default	3	0	2.125	7.961	pass	91.496	450.014	3013.428	1355	256
+2026-12-27-onnxruntime-genai	19	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	long-context-1024-gen256	default	4	0	2.558	7.958	pass	91.097	451.841	3001.481	1355	256
+2026-12-27-onnxruntime-genai	20	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	long-context-1024-gen256	default	1	1	2.803	7.911	pass	88.140	445.499	3082.255	1355	256
+2026-12-27-onnxruntime-genai	20	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	long-context-1024-gen256	default	2	0	1.917	7.973	pass	93.213	453.585	2989.888	1355	256
+2026-12-27-onnxruntime-genai	20	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	long-context-1024-gen256	default	3	0	3.622	7.897	pass	86.480	439.789	3083.729	1355	256
+2026-12-27-onnxruntime-genai	20	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	long-context-1024-gen256	default	4	0	2.308	7.95	pass	91.837	450.448	3010.628	1355	256
+2026-12-27-onnxruntime-genai	21	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	long-context-1024-gen256	default	1	1	2.437	7.935	pass	91.728	444.013	3092.301	1355	256
+2026-12-27-onnxruntime-genai	21	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	long-context-1024-gen256	default	2	0	2.164	7.954	pass	94.489	446.786	3035.194	1355	256
+2026-12-27-onnxruntime-genai	21	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	long-context-1024-gen256	default	3	0	2.641	7.959	pass	92.999	439.857	3083.178	1355	256
+2026-12-27-onnxruntime-genai	21	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	long-context-1024-gen256	default	4	0	2.394	7.941	pass	91.621	449.404	3017.481	1355	256
+2026-12-27-onnxruntime-genai	22	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	long-context-1024-gen256	default	1	1	3.153	7.961	pass	90.823	441.010	3113.317	1355	256
+2026-12-27-onnxruntime-genai	22	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	long-context-1024-gen256	default	2	0	2.449	7.961	pass	95.432	441.344	3072.883	1355	256
+2026-12-27-onnxruntime-genai	22	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	long-context-1024-gen256	default	3	0	1.968	7.963	pass	94.657	444.155	3053.414	1355	256
+2026-12-27-onnxruntime-genai	22	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	long-context-1024-gen256	default	4	0	2.044	7.967	pass	94.007	447.936	3027.449	1355	256
+2026-12-27-onnxruntime-genai	23	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	long-context-1024-gen256	default	1	1	3.075	7.935	pass	92.280	438.757	3163.371	1355	256
+2026-12-27-onnxruntime-genai	23	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	long-context-1024-gen256	default	2	0	1.979	7.955	pass	92.675	449.364	3017.789	1355	256
+2026-12-27-onnxruntime-genai	23	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	long-context-1024-gen256	default	3	0	1.648	7.976	pass	95.807	453.146	2992.609	1355	256
+2026-12-27-onnxruntime-genai	23	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 1.7B	long-context-1024-gen256	default	4	0	2.812	7.938	pass	92.560	436.841	3104.370	1355	256
+2026-12-27-onnxruntime-genai	24	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	long-context-1024-gen256	default	1	1	3.817	7.865	pass	89.682	426.757	3248.930	1355	256
+2026-12-27-onnxruntime-genai	24	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	long-context-1024-gen256	default	2	0	3.016	7.928	pass	91.439	443.665	3056.533	1355	256
+2026-12-27-onnxruntime-genai	24	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	long-context-1024-gen256	default	3	0	2.884	7.866	pass	90.595	436.709	3105.143	1355	256
+2026-12-27-onnxruntime-genai	24	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 1.7B	long-context-1024-gen256	default	4	0	2.715	7.914	pass	93.637	434.589	3120.672	1355	256
+2026-12-27-onnxruntime-genai	25	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	short-chat	default	1	1	2.723	7.926	pass	60.181	203.330	171.677	19	128
+2026-12-27-onnxruntime-genai	25	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	short-chat	default	2	0	4.166	7.773	pass	55.618	209.165	95.716	19	128
+2026-12-27-onnxruntime-genai	25	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	short-chat	default	3	0	3.826	7.81	pass	56.474	199.909	100.423	19	128
+2026-12-27-onnxruntime-genai	25	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	short-chat	default	4	0	4.004	7.876	pass	57.312	207.792	96.570	19	128
+2026-12-27-onnxruntime-genai	26	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	short-chat	default	1	1	1.832	7.976	pass	62.665	204.219	136.791	19	128
+2026-12-27-onnxruntime-genai	26	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	short-chat	default	2	0	2.608	7.935	pass	60.957	202.463	99.068	19	128
+2026-12-27-onnxruntime-genai	26	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	short-chat	default	3	0	4.523	7.854	pass	54.689	202.012	99.875	19	128
+2026-12-27-onnxruntime-genai	26	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	short-chat	default	4	0	3.781	7.885	pass	58.355	199.158	101.087	19	128
+2026-12-27-onnxruntime-genai	27	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	short-chat	default	1	1	1.874	7.971	pass	62.124	204.926	135.600	19	128
+2026-12-27-onnxruntime-genai	27	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	short-chat	default	2	0	2.658	7.954	pass	60.433	210.611	95.326	19	128
+2026-12-27-onnxruntime-genai	27	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	short-chat	default	3	0	3.227	7.946	pass	58.000	207.790	96.687	19	128
+2026-12-27-onnxruntime-genai	27	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	short-chat	default	4	0	2.782	7.895	pass	59.802	208.175	97.009	19	128
+2026-12-27-onnxruntime-genai	28	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	short-chat	default	1	1	3.356	7.958	pass	57.009	209.211	136.450	19	128
+2026-12-27-onnxruntime-genai	28	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	short-chat	default	2	0	2.948	7.93	pass	60.088	209.670	95.620	19	128
+2026-12-27-onnxruntime-genai	28	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	short-chat	default	3	0	1.634	7.986	pass	62.910	205.813	97.601	19	128
+2026-12-27-onnxruntime-genai	28	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	short-chat	default	4	0	2.906	7.943	pass	60.477	209.459	95.739	19	128
+2026-12-27-onnxruntime-genai	29	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	short-chat	default	1	1	1.979	7.978	pass	62.747	208.285	137.628	19	128
+2026-12-27-onnxruntime-genai	29	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	short-chat	default	2	0	1.993	7.974	pass	62.229	210.896	95.121	19	128
+2026-12-27-onnxruntime-genai	29	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	short-chat	default	3	0	2.793	7.946	pass	60.427	198.708	101.032	19	128
+2026-12-27-onnxruntime-genai	29	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	short-chat	default	4	0	3.328	7.944	pass	59.347	207.378	97.577	19	128
+2026-12-27-onnxruntime-genai	30	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	short-chat	default	1	1	2.283	7.946	pass	61.500	207.733	135.888	19	128
+2026-12-27-onnxruntime-genai	30	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	short-chat	default	2	0	2.148	7.963	pass	62.479	206.789	97.513	19	128
+2026-12-27-onnxruntime-genai	30	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	short-chat	default	3	0	4.656	7.93	pass	55.598	205.115	97.898	19	128
+2026-12-27-onnxruntime-genai	30	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	short-chat	default	4	0	2.747	7.954	pass	60.749	210.098	95.672	19	128
+2026-12-27-onnxruntime-genai	31	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	long-context-1024-gen256	default	1	1	2.929	7.835	pass	45.689	191.039	7138.639	1355	256
+2026-12-27-onnxruntime-genai	31	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	long-context-1024-gen256	default	2	0	3.313	7.86	pass	46.486	190.766	7108.549	1355	256
+2026-12-27-onnxruntime-genai	31	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	long-context-1024-gen256	default	3	0	2.777	7.861	pass	45.177	193.444	7010.364	1355	256
+2026-12-27-onnxruntime-genai	31	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	long-context-1024-gen256	default	4	0	2.155	7.92	pass	47.310	195.855	6924.472	1355	256
+2026-12-27-onnxruntime-genai	32	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	long-context-1024-gen256	default	1	1	3.289	7.875	pass	45.837	191.527	7152.218	1355	256
+2026-12-27-onnxruntime-genai	32	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	long-context-1024-gen256	default	2	0	2.674	7.893	pass	45.364	194.279	6980.586	1355	256
+2026-12-27-onnxruntime-genai	32	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	long-context-1024-gen256	default	3	0	2.542	7.891	pass	46.553	192.776	7034.140	1355	256
+2026-12-27-onnxruntime-genai	32	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	long-context-1024-gen256	default	4	0	2.761	7.859	pass	46.032	192.218	7055.200	1355	256
+2026-12-27-onnxruntime-genai	33	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	long-context-1024-gen256	default	1	1	2.594	7.905	pass	45.268	193.760	7034.541	1355	256
+2026-12-27-onnxruntime-genai	33	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	long-context-1024-gen256	default	2	0	2.557	7.885	pass	46.204	193.148	7020.648	1355	256
+2026-12-27-onnxruntime-genai	33	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	long-context-1024-gen256	default	3	0	2.152	7.92	pass	47.403	194.457	6973.448	1355	256
+2026-12-27-onnxruntime-genai	33	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	long-context-1024-gen256	default	4	0	2.873	7.898	pass	45.518	193.666	7002.200	1355	256
+2026-12-27-onnxruntime-genai	34	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	long-context-1024-gen256	default	1	1	2.998	7.867	pass	46.043	191.626	7133.616	1355	256
+2026-12-27-onnxruntime-genai	34	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	long-context-1024-gen256	default	2	0	3.206	7.819	pass	46.859	188.972	7176.072	1355	256
+2026-12-27-onnxruntime-genai	34	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	long-context-1024-gen256	default	3	0	2.271	7.928	pass	47.391	194.943	6956.083	1355	256
+2026-12-27-onnxruntime-genai	34	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	long-context-1024-gen256	default	4	0	3.034	7.878	pass	44.390	193.755	6998.493	1355	256
+2026-12-27-onnxruntime-genai	35	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	long-context-1024-gen256	default	1	1	2.655	7.899	pass	46.075	193.175	7072.879	1355	256
+2026-12-27-onnxruntime-genai	35	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	long-context-1024-gen256	default	2	0	3.164	7.891	pass	45.903	193.367	7012.595	1355	256
+2026-12-27-onnxruntime-genai	35	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	long-context-1024-gen256	default	3	0	4.136	7.825	pass	43.851	192.365	7049.349	1355	256
+2026-12-27-onnxruntime-genai	35	onnxruntime-genai	onnxruntime-genai 0.17.1 + onnxruntime 1.30.0	Qwen3 4B	long-context-1024-gen256	default	4	0	4.484	7.735	pass	42.054	188.122	7208.564	1355	256
+2026-12-27-onnxruntime-genai	36	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	long-context-1024-gen256	default	1	1	4.172	7.796	pass	44.300	188.122	7286.607	1355	256
+2026-12-27-onnxruntime-genai	36	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	long-context-1024-gen256	default	2	0	4.411	7.808	pass	42.006	190.449	7120.079	1355	256
+2026-12-27-onnxruntime-genai	36	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	long-context-1024-gen256	default	3	0	3.575	7.866	pass	46.927	191.115	7095.452	1355	256
+2026-12-27-onnxruntime-genai	36	onnxruntime-genai	onnxruntime-genai 0.20.0 + onnxruntime 1.32.0	Qwen3 4B	long-context-1024-gen256	default	4	0	4.69	7.75	pass	45.872	186.700	7263.414	1355	256
+2026-12-28-executorch-1	1	executorch	unknown	Qwen3 0.6B	long-context-1024-gen256	8	1	1	6.238	5.25	launch	52.806	1321.951	1025	1355	255
+2026-12-28-executorch-1	1	executorch	unknown	Qwen3 0.6B	long-context-1024-gen256	8	2	0	4.226	6.017	launch	65.101	1305.395	1038	1355	255
+2026-12-28-executorch-1	1	executorch	unknown	Qwen3 0.6B	long-context-1024-gen256	8	3	0	2.927	6.144	launch	66.684	1352.295	1002	1355	255
+2026-12-28-executorch-1	1	executorch	unknown	Qwen3 0.6B	long-context-1024-gen256	8	4	0	3.852	5.97	launch	66.182	1389.744	975	1355	255
+2026-12-28-executorch-1	2	executorch	unknown	Qwen3 0.6B	short-chat	8	1	1	4.556	3.111	launch	119.924	633.333	30	19	127
+2026-12-28-executorch-1	2	executorch	unknown	Qwen3 0.6B	short-chat	8	2	0	4.904	4.299	launch	134.392	703.704	27	19	127
+2026-12-28-executorch-1	2	executorch	unknown	Qwen3 0.6B	short-chat	8	3	0	4.339	4.421	launch	128.934	678.571	28	19	127
+2026-12-28-executorch-1	2	executorch	unknown	Qwen3 0.6B	short-chat	8	4	0	6.647	4.065	launch	120.722	593.75	32	19	127
+2026-12-28-executorch-2	1	executorch	v1.6.0	Qwen3 0.6B	long-context-1024-gen256	8	1	1	5.3	5.805	launch	58.500	1336.292	1014	1355	255
+2026-12-28-executorch-2	1	executorch	v1.6.0	Qwen3 0.6B	long-context-1024-gen256	8	2	0	5.3	5.805	launch	57.047	1253.469	1081	1355	255
+2026-12-28-executorch-2	1	executorch	v1.6.0	Qwen3 0.6B	long-context-1024-gen256	8	3	0	5.3	5.805	launch	61.579	1281.930	1057	1355	255
+2026-12-28-executorch-2	1	executorch	v1.6.0	Qwen3 0.6B	long-context-1024-gen256	8	4	0	5.3	5.805	launch	64.443	1283.144	1056	1355	255
+2026-12-28-executorch-2	2	executorch	v1.6.0	Qwen3 0.6B	short-chat	8	1	1	3.351	4.431	launch	122.233	575.758	33	19	127
+2026-12-28-executorch-2	2	executorch	v1.6.0	Qwen3 0.6B	short-chat	8	2	0	3.351	4.431	launch	128.934	760	25	19	127
+2026-12-28-executorch-2	2	executorch	v1.6.0	Qwen3 0.6B	short-chat	8	3	0	3.351	4.431	launch	124.632	703.704	27	19	127
+2026-12-28-executorch-2	2	executorch	v1.6.0	Qwen3 0.6B	short-chat	8	4	0	3.351	4.431	launch	131.606	730.769	26	19	127
+2026-12-27-cpu-1	1	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	1	?	3.493	3.467	launch	69.419	897.306	2071.746	1024	256
+2026-12-27-cpu-1	1	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	2	0	3.493	3.467	launch	70.339	892.935	6925.309	1024	256
+2026-12-27-cpu-1	1	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	3	0	3.493	3.467	launch	71.370	892.437	11714.923	1024	256
+2026-12-27-cpu-1	1	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	4	0	3.493	3.467	launch	69.609	896.517	16444.003	1024	256
+2026-12-27-cpu-1	2	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	1	?	2.841	3.542	launch	70.179	897.222	1674.765	1024	256
+2026-12-27-cpu-1	2	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	2	0	2.841	3.542	launch	69.907	887.086	6494.066	1024	256
+2026-12-27-cpu-1	2	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	3	0	2.841	3.542	launch	70.848	891.975	11304.132	1024	256
+2026-12-27-cpu-1	2	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	4	0	2.841	3.542	launch	68.856	886.120	16074.784	1024	256
+2026-12-27-cpu-1	3	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	1	?	3.926	3.417	launch	74.468	901.428	2063.574	1024	256
+2026-12-27-cpu-1	3	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	2	0	3.926	3.417	launch	70.537	888.990	6701.275	1024	256
+2026-12-27-cpu-1	3	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	3	0	3.926	3.417	launch	69.334	896.057	11474.475	1024	256
+2026-12-27-cpu-1	3	litert-lm	v0.21.0	Qwen3 0.6B	native-benchmark-1024x256	4	4	0	3.926	3.417	launch	69.454	880.496	16330.134	1024	256
+2026-12-27-cpu-1	4	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	1	?	3.543	3.529	launch	58.988	832.364	2564.144	1359	256
+2026-12-27-cpu-1	4	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	2	0	3.543	3.529	launch	58.931	814.165	8608.138	1359	256
+2026-12-27-cpu-1	4	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	3	0	3.543	3.529	launch	59.536	823.718	14603.123	1359	256
+2026-12-27-cpu-1	4	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	4	0	3.543	3.529	launch	58.918	834.600	20533.947	1359	256
+2026-12-27-cpu-1	5	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	1	?	3.893	3.517	launch	59.430	833.609	2568.600	1359	256
+2026-12-27-cpu-1	5	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	2	0	3.893	3.517	launch	58.485	830.762	8565.294	1359	256
+2026-12-27-cpu-1	5	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	3	0	3.893	3.517	launch	59.052	838.995	14564.171	1359	256
+2026-12-27-cpu-1	5	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	4	0	3.893	3.517	launch	58.908	831.700	20535.126	1359	256
+2026-12-27-cpu-1	6	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	1	?	3.425	3.520	launch	59.805	837.532	2541.184	1359	256
+2026-12-27-cpu-1	6	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	2	0	3.425	3.520	launch	59.067	826.697	8522.144	1359	256
+2026-12-27-cpu-1	6	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	3	0	3.425	3.520	launch	59.445	827.004	14501.830	1359	256
+2026-12-27-cpu-1	6	litert-lm	v0.21.0	Qwen3 0.6B	long-context-1024-gen256	4	4	0	3.425	3.520	launch	59.024	843.000	20422.290	1359	256
+2026-12-27-cpu-1	7	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	1	?	3.749	2.500	launch	151.779	183.640	1038.780	23	87
+2026-12-27-cpu-1	7	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	2	0	3.749	2.500	launch	165.393	168.759	1767.654	23	87
+2026-12-27-cpu-1	7	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	3	0	3.749	2.500	launch	162.641	187.321	2417.105	23	87
+2026-12-27-cpu-1	7	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	4	0	3.749	2.500	launch	163.069	187.644	3075.533	23	87
+2026-12-27-cpu-1	8	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	1	?	3.195	2.552	launch	167.983	184.060	1049.275	23	87
+2026-12-27-cpu-1	8	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	2	0	3.195	2.552	launch	166.649	170.095	1745.967	23	87
+2026-12-27-cpu-1	8	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	3	0	3.195	2.552	launch	170.822	187.364	2391.468	23	87
+2026-12-27-cpu-1	8	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	4	0	3.195	2.552	launch	168.189	187.774	3023.975	23	87
+2026-12-27-cpu-1	9	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	1	?	3.926	2.543	launch	165.980	182.434	1065.754	23	87
+2026-12-27-cpu-1	9	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	2	0	3.926	2.543	launch	159.589	170.565	1744.825	23	87
+2026-12-27-cpu-1	9	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	3	0	3.926	2.543	launch	167.307	187.150	2413.763	23	87
+2026-12-27-cpu-1	9	litert-lm	v0.21.0	Qwen3 0.6B	short-chat	4	4	0	3.926	2.543	launch	166.522	187.000	3058.037	23	87
+2026-12-27-cpu-1	10	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	1	?	2.375	2.628	launch	33.397	758.681	4276.777	1024	256
+2026-12-27-cpu-1	10	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	2	0	2.375	2.628	launch	34.603	797.451	12581.317	1024	256
+2026-12-27-cpu-1	10	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	3	0	2.375	2.628	launch	34.514	825.045	21221.191	1024	256
+2026-12-27-cpu-1	10	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	4	0	2.375	2.628	launch	34.680	816.611	29892.656	1024	256
+2026-12-27-cpu-1	11	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	1	?	2.304	2.675	launch	32.724	763.179	3721.555	1024	256
+2026-12-27-cpu-1	11	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	2	0	2.304	2.675	launch	34.291	798.752	12164.560	1024	256
+2026-12-27-cpu-1	11	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	3	0	2.304	2.675	launch	34.611	818.842	20880.846	1024	256
+2026-12-27-cpu-1	11	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	4	0	2.304	2.675	launch	34.316	816.922	29531.262	1024	256
+2026-12-27-cpu-1	12	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	1	?	2.921	2.675	launch	33.147	758.541	3712.342	1024	256
+2026-12-27-cpu-1	12	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	2	0	2.921	2.675	launch	34.241	802.787	12084.087	1024	256
+2026-12-27-cpu-1	12	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	3	0	2.921	2.675	launch	34.471	818.073	20812.405	1024	256
+2026-12-27-cpu-1	12	litert-lm	v0.21.0	Gemma 4 E2B	native-benchmark-1024x256	4	4	0	2.921	2.675	launch	34.019	805.626	29511.509	1024	256
+2026-12-27-cpu-1	13	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	1	?	4.204	2.572	launch	31.120	630.306	4760.840	1123	256
+2026-12-27-cpu-1	13	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	2	0	4.204	2.572	launch	34.740	784.101	13782.192	1123	256
+2026-12-27-cpu-1	13	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	3	0	4.204	2.572	launch	34.624	803.779	22550.058	1123	256
+2026-12-27-cpu-1	13	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	4	0	4.204	2.572	launch	34.464	804.353	31344.000	1123	256
+2026-12-27-cpu-1	14	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	1	?	4.003	2.581	launch	32.392	627.065	4762.352	1123	256
+2026-12-27-cpu-1	14	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	2	0	4.003	2.581	launch	34.655	774.623	13479.352	1123	256
+2026-12-27-cpu-1	14	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	3	0	4.003	2.581	launch	34.557	790.192	22289.468	1123	256
+2026-12-27-cpu-1	14	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	4	0	4.003	2.581	launch	34.809	810.126	31087.435	1123	256
+2026-12-27-cpu-1	15	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	1	?	3.919	2.596	launch	32.427	641.004	4713.051	1123	256
+2026-12-27-cpu-1	15	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	2	0	3.919	2.596	launch	34.732	782.890	13406.858	1123	256
+2026-12-27-cpu-1	15	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	3	0	3.919	2.596	launch	34.670	795.990	22190.327	1123	256
+2026-12-27-cpu-1	15	litert-lm	v0.21.0	Gemma 4 E2B	long-context-1024-gen256	4	4	0	3.919	2.596	launch	34.745	794.239	30990.245	1123	256
+2026-12-27-cpu-1	16	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	1	?	3.358	2.358	launch	29.712	85.628	3143.754	20	128
+2026-12-27-cpu-1	16	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	2	0	3.358	2.358	launch	35.092	156.130	6942.596	20	128
+2026-12-27-cpu-1	16	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	3	0	3.358	2.358	launch	34.537	156.094	10720.870	20	128
+2026-12-27-cpu-1	16	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	4	0	3.358	2.358	launch	34.764	153.372	14557.347	20	128
+2026-12-27-cpu-1	17	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	1	?	3.281	2.352	launch	29.872	85.302	3199.391	20	128
+2026-12-27-cpu-1	17	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	2	0	3.281	2.352	launch	34.925	158.241	6971.173	20	128
+2026-12-27-cpu-1	17	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	3	0	3.281	2.352	launch	34.463	161.011	10762.713	20	128
+2026-12-27-cpu-1	17	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	4	0	3.281	2.352	launch	34.543	152.570	14609.199	20	128
+2026-12-27-cpu-1	18	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	1	?	2.472	2.466	launch	30.487	102.594	2564.672	20	128
+2026-12-27-cpu-1	18	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	2	0	2.472	2.466	launch	34.323	158.434	6228.396	20	128
+2026-12-27-cpu-1	18	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	3	0	2.472	2.466	launch	34.385	157.278	10086.606	20	128
+2026-12-27-cpu-1	18	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	4	0	2.472	2.466	launch	34.680	157.886	13936.292	20	128
+2026-12-27-cpu-1	19	executorch	v1.6.0	Qwen3 0.6B	long-context-1024-gen256	8	1	0	2.791	6.038	launch	78.704	1456.99	930	1355	255
+2026-12-27-cpu-1	20	executorch	v1.6.0	Qwen3 0.6B	long-context-1024-gen256	8	1	0	3.097	6.041	launch	75.600	1464.86	925	1355	255
+2026-12-27-cpu-1	21	executorch	v1.6.0	Qwen3 0.6B	long-context-1024-gen256	8	1	0	2.836	6.126	launch	75.915	1477.64	917	1355	255
+2026-12-27-cpu-1	22	executorch	v1.6.0	Qwen3 0.6B	short-chat	8	1	0	2.756	4.042	launch	158.157	760	25	19	127
+2026-12-27-cpu-1	23	executorch	v1.6.0	Qwen3 0.6B	short-chat	8	1	0	1.985	4.032	launch	154.878	703.704	27	19	127
+2026-12-27-cpu-1	24	executorch	v1.6.0	Qwen3 0.6B	short-chat	8	1	0	1.524	4.079	launch	158.75	730.769	26	19	127
+2026-12-27-cpu-1	25	executorch	v1.6.0	Qwen3 1.7B	long-context-1024-gen256	8	1	0	1.969	6.275	launch	61.034	710.54	1907	1355	255
+2026-12-27-cpu-1	26	executorch	v1.6.0	Qwen3 1.7B	long-context-1024-gen256	8	1	0	3.233	6.169	launch	59.028	707.203	1916	1355	255
+2026-12-27-cpu-1	27	executorch	v1.6.0	Qwen3 1.7B	long-context-1024-gen256	8	1	0	3.490	6.194	launch	58.959	700.62	1934	1355	255
+2026-12-27-cpu-1	28	executorch	v1.6.0	Qwen3 1.7B	short-chat	8	1	0	2.775	4.263	launch	92.296	452.381	42	19	127
+2026-12-27-cpu-1	29	executorch	v1.6.0	Qwen3 1.7B	short-chat	8	1	0	1.319	4.385	launch	102.502	452.381	42	19	127
+2026-12-27-cpu-1	30	executorch	v1.6.0	Qwen3 1.7B	short-chat	8	1	0	3.211	4.252	launch	100.954	431.818	44	19	127
+2026-12-27-cpu-2	1	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	1	?	2.511	2.377	launch	29.176	88.059	3142.267	20	128
+2026-12-27-cpu-2	1	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	2	0	2.511	2.377	launch	34.163	158.577	7005.048	20	128
+2026-12-27-cpu-2	1	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	3	0	2.511	2.377	launch	34.492	155.532	10881.542	20	128
+2026-12-27-cpu-2	1	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	4	0	2.511	2.377	launch	34.416	156.993	14720.106	20	128
+2026-12-27-cpu-2	2	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	1	?	3.299	2.446	launch	30.063	109.529	2564.266	20	128
+2026-12-27-cpu-2	2	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	2	0	3.299	2.446	launch	34.107	156.751	6276.287	20	128
+2026-12-27-cpu-2	2	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	3	0	3.299	2.446	launch	33.947	154.439	10159.985	20	128
+2026-12-27-cpu-2	2	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	4	0	3.299	2.446	launch	33.832	154.365	14062.024	20	128
+2026-12-27-cpu-2	3	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	1	?	3.200	2.454	launch	29.929	104.788	2569.740	20	128
+2026-12-27-cpu-2	3	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	2	0	3.200	2.454	launch	34.083	149.566	6336.241	20	128
+2026-12-27-cpu-2	3	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	3	0	3.200	2.454	launch	34.432	152.535	10223.716	20	128
+2026-12-27-cpu-2	3	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	4	0	3.200	2.454	launch	33.999	155.830	14070.371	20	128
+2026-12-27-cpu-2	4	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	1	?	4.147	2.444	launch	30.666	107.013	2597.705	20	128
+2026-12-27-cpu-2	4	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	2	0	4.147	2.444	launch	34.813	153.108	6258.862	20	128
+2026-12-27-cpu-2	4	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	3	0	4.147	2.444	launch	34.459	153.527	10067.281	20	128
+2026-12-27-cpu-2	4	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	4	0	4.147	2.444	launch	34.892	153.009	13913.219	20	128
+2026-12-27-cpu-2	5	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	1	?	4.020	2.350	launch	29.682	81.849	3207.110	20	128
+2026-12-27-cpu-2	5	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	2	0	4.020	2.350	launch	34.880	156.489	7022.098	20	128
+2026-12-27-cpu-2	5	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	3	0	4.020	2.350	launch	34.633	154.675	10824.656	20	128
+2026-12-27-cpu-2	5	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	4	0	4.020	2.350	launch	34.756	160.803	14643.874	20	128
+2026-12-27-cpu-2	6	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	1	?	4.331	2.339	launch	29.482	84.240	3193.245	20	128
+2026-12-27-cpu-2	6	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	2	0	4.331	2.339	launch	33.854	149.112	7040.268	20	128
+2026-12-27-cpu-2	6	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	3	0	4.331	2.339	launch	34.957	120.602	10993.79	20	128
+2026-12-27-cpu-2	6	litert-lm	v0.21.0	Gemma 4 E2B	short-chat	4	4	0	4.331	2.339	launch	34.994	159.036	14776.934	20	128
+2026-12-27-cpu-2	7	litert-lm	v0.21.0	Qwen3 1.7B	long-context-1024-gen256	4	1	?	4.691	3.019	launch	37.941	217.093	8697.449	1359	256
+2026-12-27-cpu-2	7	litert-lm	v0.21.0	Qwen3 1.7B	long-context-1024-gen256	4	2	0	4.691	3.019	launch	39.072	237.381	20867.389	1359	256
+2026-12-27-cpu-2	7	litert-lm	v0.21.0	Qwen3 1.7B	long-context-1024-gen256	4	3	0	4.691	3.019	launch	38.560	238.853	33111.762	1359	256
+2026-12-27-cpu-2	7	litert-lm	v0.21.0	Qwen3 1.7B	long-context-1024-gen256	4	4	0	4.691	3.019	launch	39.258	239.136	45434.576	1359	256
+2026-12-27-cpu-2	8	litert-lm	v0.21.0	Qwen3 1.7B	long-context-1024-gen256	4	1	?	4.454	3.014	launch	37.311	214.508	8991.816	1359	256
+2026-12-27-cpu-2	8	litert-lm	v0.21.0	Qwen3 1.7B	long-context-1024-gen256	4	2	0	4.454	3.014	launch	39.368	237.975	21240.026	1359	256
+2026-12-27-cpu-2	8	litert-lm	v0.21.0	Qwen3 1.7B	long-context-1024-gen256	4	3	0	4.454	3.014	launch	39.430	242.972	33336.420	1359	256
+2026-12-27-cpu-2	8	litert-lm	v0.21.0	Qwen3 1.7B	long-context-1024-gen256	4	4	0	4.454	3.014	launch	39.698	240.896	45472.421	1359	256
+2026-12-27-cpu-2	9	litert-lm	v0.21.0	Qwen3 1.7B	long-context-1024-gen256	4	1	?	3.111	3.112	launch	38.245	219.847	7513.520	1359	256
+2026-12-27-cpu-2	9	litert-lm	v0.21.0	Qwen3 1.7B	long-context-1024-gen256	4	2	0	3.111	3.112	launch	39.417	237.421	19621.553	1359	256
+2026-12-27-cpu-2	9	litert-lm	v0.21.0	Qwen3 1.7B	long-context-1024-gen256	4	3	0	3.111	3.112	launch	38.391	241.987	31735.170	1359	256
+2026-12-27-cpu-2	9	litert-lm	v0.21.0	Qwen3 1.7B	long-context-1024-gen256	4	4	0	3.111	3.112	launch	38.498	240.850	44051.969	1359	256
+2026-12-27-cpu-2	10	litert-lm	v0.21.0	Qwen3 1.7B	short-chat	4	1	?	3.143	2.863	launch	41.811	29.185	2158.942	23	128
+2026-12-27-cpu-2	10	litert-lm	v0.21.0	Qwen3 1.7B	short-chat	4	2	0	3.143	2.863	launch	38.394	42.768	5436.982	23	101
+2026-12-27-cpu-2	10	litert-lm	v0.21.0	Qwen3 1.7B	short-chat	4	3	0	3.143	2.863	launch	39.085	44.185	8589.295	23	128
+2026-12-27-cpu-2	10	litert-lm	v0.21.0	Qwen3 1.7B	short-chat	4	4	0	3.143	2.863	launch	39.484	43.671	12390.954	23	106
+2026-12-27-cpu-2	11	litert-lm	v0.21.0	Qwen3 1.7B	short-chat	4	1	?	2.861	2.821	launch	36.773	28.782	2134.313	23	128
+2026-12-27-cpu-2	11	litert-lm	v0.21.0	Qwen3 1.7B	short-chat	4	2	0	2.861	2.821	launch	39.643	41.927	5853.490	23	104
+2026-12-27-cpu-2	11	litert-lm	v0.21.0	Qwen3 1.7B	short-chat	4	3	0	2.861	2.821	launch	39.397	44.295	8997.330	23	118
+2026-12-27-cpu-2	11	litert-lm	v0.21.0	Qwen3 1.7B	short-chat	4	4	0	2.861	2.821	launch	39.226	42.181	12540.146	23	128
+2026-12-27-cpu-2	12	litert-lm	v0.21.0	Qwen3 1.7B	short-chat	4	1	?	3.090	2.809	launch	36.274	28.508	2214.651	23	112
+2026-12-27-cpu-2	12	litert-lm	v0.21.0	Qwen3 1.7B	short-chat	4	2	0	3.090	2.809	launch	39.597	42.645	5525.051	23	128
+2026-12-27-cpu-2	12	litert-lm	v0.21.0	Qwen3 1.7B	short-chat	4	3	0	3.090	2.809	launch	39.103	44.185	9280.042	23	128
+2026-12-27-cpu-2	12	litert-lm	v0.21.0	Qwen3 1.7B	short-chat	4	4	0	3.090	2.809	launch	38.701	44.158	13073.961	23	96
+2026-12-27-cpu-2	13	litert-lm	v0.21.0	Gemma 4 E4B	long-context-1024-gen256	4	1	?	2.759	2.909	launch	17.704	321.527	6720.880	1123	256
+2026-12-27-cpu-2	13	litert-lm	v0.21.0	Gemma 4 E4B	long-context-1024-gen256	4	2	0	2.759	2.909	launch	18.205	411.132	23539.831	1123	256
+2026-12-27-cpu-2	13	litert-lm	v0.21.0	Gemma 4 E4B	long-context-1024-gen256	4	3	0	2.759	2.909	launch	18.114	415.873	40304.615	1123	256
+2026-12-27-cpu-2	13	litert-lm	v0.21.0	Gemma 4 E4B	long-context-1024-gen256	4	4	0	2.759	2.909	launch	18.143	408.456	57188.766	1123	256
+2026-12-27-cpu-2	14	litert-lm	v0.21.0	Gemma 4 E4B	long-context-1024-gen256	4	1	?	2.991	2.969	launch	18.076	348.027	5182.281	1123	256
+2026-12-27-cpu-2	14	litert-lm	v0.21.0	Gemma 4 E4B	long-context-1024-gen256	4	2	0	2.991	2.969	launch	18.166	403.601	21759.057	1123	256
+2026-12-27-cpu-2	14	litert-lm	v0.21.0	Gemma 4 E4B	long-context-1024-gen256	4	3	0	2.991	2.969	launch	18.156	411.390	38581.642	1123	256
+2026-12-27-cpu-2	14	litert-lm	v0.21.0	Gemma 4 E4B	long-context-1024-gen256	4	4	0	2.991	2.969	launch	18.145	411.326	55414.429	1123	256
+2026-12-27-cpu-2	15	litert-lm	v0.21.0	Gemma 4 E4B	long-context-1024-gen256	4	1	?	2.823	2.958	launch	17.709	351.162	5140.895	1123	256
+2026-12-27-cpu-2	15	litert-lm	v0.21.0	Gemma 4 E4B	long-context-1024-gen256	4	2	0	2.823	2.958	launch	18.207	401.090	22033.574	1123	256
+2026-12-27-cpu-2	15	litert-lm	v0.21.0	Gemma 4 E4B	long-context-1024-gen256	4	3	0	2.823	2.958	launch	18.152	409.239	38839.209	1123	256
+2026-12-27-cpu-2	15	litert-lm	v0.21.0	Gemma 4 E4B	long-context-1024-gen256	4	4	0	2.823	2.958	launch	18.194	409.653	55685.717	1123	256
+2026-12-27-cpu-2	16	litert-lm	v0.21.0	Gemma 4 E4B	short-chat	4	1	?	2.912	2.852	launch	17.390	39.394	2464.477	20	128
+2026-12-27-cpu-2	16	litert-lm	v0.21.0	Gemma 4 E4B	short-chat	4	2	0	2.912	2.852	launch	18.181	75.042	9725.331	20	128
+2026-12-27-cpu-2	16	litert-lm	v0.21.0	Gemma 4 E4B	short-chat	4	3	0	2.912	2.852	launch	18.003	76.553	17027.588	20	128
+2026-12-27-cpu-2	16	litert-lm	v0.21.0	Gemma 4 E4B	short-chat	4	4	0	2.912	2.852	launch	17.938	74.877	24406.523	20	128
+2026-12-27-cpu-2	17	litert-lm	v0.21.0	Gemma 4 E4B	short-chat	4	1	?	2.512	2.856	launch	17.544	40.560	2490.397	20	128
+2026-12-27-cpu-2	17	litert-lm	v0.21.0	Gemma 4 E4B	short-chat	4	2	0	2.512	2.856	launch	18.221	75.650	9681.506	20	128
+2026-12-27-cpu-2	17	litert-lm	v0.21.0	Gemma 4 E4B	short-chat	4	3	0	2.512	2.856	launch	18.171	75.297	16974.452	20	128
+2026-12-27-cpu-2	17	litert-lm	v0.21.0	Gemma 4 E4B	short-chat	4	4	0	2.512	2.856	launch	18.298	76.593	24280.200	20	128
+2026-12-27-cpu-2	18	litert-lm	v0.21.0	Gemma 4 E4B	short-chat	4	1	?	1.889	2.862	launch	17.683	39.870	2502.511	20	128
+2026-12-27-cpu-2	18	litert-lm	v0.21.0	Gemma 4 E4B	short-chat	4	2	0	1.889	2.862	launch	18.239	76.371	9623.907	20	128
+2026-12-27-cpu-2	18	litert-lm	v0.21.0	Gemma 4 E4B	short-chat	4	3	0	1.889	2.862	launch	18.339	76.059	16906.126	20	128
+2026-12-27-cpu-2	18	litert-lm	v0.21.0	Gemma 4 E4B	short-chat	4	4	0	1.889	2.862	launch	18.195	75.863	24150.021	20	128
+2026-12-28-cpu	1	executorch	v1.6.0	Qwen3 0.6B	long-context-1024-gen256	8	1	0	3.494	6.005	launch	74.583	1463.28	926	1355	255
+2026-12-28-cpu	2	executorch	v1.6.0	Qwen3 0.6B	long-context-1024-gen256	8	1	0	4.350	4.672	launch	72.238	1311.71	1033	1355	255
+2026-12-28-cpu	3	executorch	v1.6.0	Qwen3 0.6B	long-context-1024-gen256	8	1	0	3.558	5.978	launch	74.344	1435.38	944	1355	255
+2026-12-28-cpu	4	executorch	v1.6.0	Qwen3 0.6B	short-chat	8	1	0	3.374	4.044	launch	161.372	760	25	19	127
+2026-12-28-cpu	5	executorch	v1.6.0	Qwen3 0.6B	short-chat	8	1	0	3.043	4.053	launch	153.939	760	25	19	127
+2026-12-28-cpu	6	executorch	v1.6.0	Qwen3 0.6B	short-chat	8	1	0	3.165	4.080	launch	155.257	703.704	27	19	127
+2026-12-28-cpu	7	executorch	v1.6.0	Qwen3 1.7B	long-context-1024-gen256	8	1	0	3.945	4.158	launch	58.919	692.033	1958	1355	255
+2026-12-28-cpu	8	executorch	v1.6.0	Qwen3 1.7B	long-context-1024-gen256	8	1	0	3.172	6.197	launch	59.761	701.346	1932	1355	255
+2026-12-28-cpu	9	executorch	v1.6.0	Qwen3 1.7B	long-context-1024-gen256	8	1	0	3.017	6.221	launch	59.593	688.866	1967	1355	255
+2026-12-28-cpu	10	executorch	v1.6.0	Qwen3 1.7B	short-chat	8	1	0	2.939	4.283	launch	101.115	422.222	45	19	127
+2026-12-28-cpu	11	executorch	v1.6.0	Qwen3 1.7B	short-chat	8	1	0	5.632	4.275	launch	100	441.86	43	19	127
+2026-12-28-cpu	12	executorch	v1.6.0	Qwen3 1.7B	short-chat	8	1	0	2.391	4.307	launch	99.686	441.86	43	19	127
+2026-12-28-cpu	13	executorch	v1.6.0	Qwen3 4B	long-context-1024-gen256	8	1	0	2.880	6.546	launch	30.067	286.469	4730	1355	255
+2026-12-28-cpu	14	executorch	v1.6.0	Qwen3 4B	long-context-1024-gen256	8	1	0	3.163	6.527	launch	29.940	289.53	4680	1355	255
+2026-12-28-cpu	15	executorch	v1.6.0	Qwen3 4B	long-context-1024-gen256	8	1	0	3.033	4.567	launch	29.891	284.963	4755	1355	255
+2026-12-28-cpu	16	executorch	v1.6.0	Qwen3 4B	short-chat	8	1	0	3.164	4.486	launch	55.726	142.857	133	19	127
+2026-12-28-cpu	17	executorch	v1.6.0	Qwen3 4B	short-chat	8	1	0	2.415	4.559	launch	55.922	218.391	87	19	127
+2026-12-28-cpu	18	executorch	v1.6.0	Qwen3 4B	short-chat	8	1	0	2.742	4.525	launch	54.577	213.483	89	19	127

@@ -327,6 +327,14 @@ def left_out_here(*paths, root=_ROOT):
     return f"this clone leaves out {' and '.join(absent)}: {get_records(absent)}" if absent else None
 
 
+LOAD_READ = "whole machine"
+
+
+def load_read(read):
+    """A look before the launch and a log of the passes both count from the list of programs."""
+    return LOAD_READ if read == LOAD_READ else "programs"
+
+
 OTHER_PROGRAMS_TSV = _os.path.join(_ROOT, "devices", "other-programs.tsv")
 
 
@@ -334,16 +342,18 @@ OTHER_PROGRAMS_TSV = _os.path.join(_ROOT, "devices", "other-programs.tsv")
 def _other_programs(path):
     with open(path, encoding="utf-8") as fh:
         rows = [line.rstrip("\n").split("\t") for line in fh if line.strip() and not line.startswith("#")]
-    return {(platform, place): float(cores) for platform, place, cores, *_ in rows[1:]}
+    return {(platform, place, reading): float(cores) for platform, place, cores, *_, reading in rows[1:]}
 
 
-def cores_beside(platform, place):
-    """How many processor cores other programs may keep busy beside a launch before it says so (OTHER_PROGRAMS_TSV): one number for the check before a run and for
-    an order. place: "CPU", "GPU", "NPU" or "integrated GPU". A platform without a line of its own, a phone for one, has that of the
+def cores_beside(platform, place, read=""):
+    """How many processor cores other programs may keep busy beside a launch before it says so (OTHER_PROGRAMS_TSV): by the reading.
+    The check before a run goes by the list of programs. place: "CPU", "GPU", "NPU" or "integrated GPU". A platform without a line of its own, a phone for one, has that of the
     Mac: nothing was measured there. A launch is kept either way, with what ran beside it."""
     lines = _other_programs(OTHER_PROGRAMS_TSV)
     where = place.split(" ")[-1]
-    return lines[(platform, where) if (platform, where) in lines else ("mac", where)]
+    if (platform, where) == ("mac", "CPU"):
+        return lines[platform, where, load_read(read)]
+    return lines.get((platform, where, "programs"), lines["mac", where, "programs"])
 
 
 def _load_json(path):

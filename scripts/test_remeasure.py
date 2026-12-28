@@ -104,9 +104,12 @@ class Reasons(unittest.TestCase):
                 elif isinstance(node, ast.Name) and isinstance(getattr(judge, node.id, None), str) and node.id.isupper():
                     found.add(getattr(judge, node.id))
         found = {words for words in found if " " in words.strip() and not words.startswith("0")}       # not a table's mark, nor what goes on behind a phrase
-        found -= {judge.SAME_BITS, judge.AS_PUBLISHED}       # the two kinds of an order
+        found -= {judge.SAME_BITS, judge.AS_PUBLISHED, judge.LOAD_READ}       # the two kinds of an order, and a row's name for its reading of the load
         self.assertGreater(len(found), 40)
         self.assertEqual(sorted(words for words in found if remeasure.classify(words)[0] == "unknown"), [])
+
+    def test_another_program_on_the_gpu_is_settled_by_a_quiet_run(self):
+        self.assertEqual(remeasure.classify(f"{judge.GPU_SHARED} beside a launch (8 % of the time)")[0], "sitting")
 
     def test_a_state_is_settled_only_where_both_would_be_timed_alike(self):
         self.assertEqual(remeasure.classify("not timed in the same state (a / b)", True)[0], "sitting")

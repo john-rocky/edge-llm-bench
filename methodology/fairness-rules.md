@@ -240,7 +240,7 @@ Two numbers side by side come from one set of runs, measured in turns, where the
 (`render_leaderboard.one_set`). Where no set has every runtime of the row, the row starts from the newest set with LiteRT-LM and the fastest other
 runtime, by its reply speed, because this page asks where LiteRT-LM stands against that one. A set with these two also goes before the one
 with every runtime where it is the newer of the two, other programs worked beside that one by the line of
-`devices/other-programs.tsv`, and no record says so of the newer one. An older set never takes the place of a newer one because it was quiet.
+`devices/other-programs.tsv`, and the same reading says no such thing of the newer one. An older set never takes the place of a newer one because it was quiet.
 It is not there to make a number better: the choice never asks in which set a number is higher.
 The model entry gives its name and bits. The other files appear below the table with their bits.
 
@@ -814,7 +814,7 @@ Not yet, these rows are measured the older way:
   (LiteRT-LM, the 1K text, the middle of 20 like pairs). So a lab number is marked, and it never stands in one order or one
   median with a number of our own phone. Where the ceiling was lowered from the start, the number stays with words such as "the
   lab's phone started with its big cores' clock ceiling at 66 to 72 % of the maximum" (§13).
-- Other work beside a launch, on the Mac, Linux and Windows. From half a core on beside a CPU row, from one full core on beside
+- Other work beside a launch, on the Mac, Linux and Windows. From half a core on beside a CPU row (2.5 where the whole Mac is read), from one core on beside
   a GPU or NPU row (`devices/other-programs.tsv`), the number stays with the words "other programs ran beside a launch". What
   that does to an order stands in 16.7, no. 5. Our tables and the weekly page say it beside the number, also where it stands
   alone (`beside_mark`).
@@ -826,8 +826,10 @@ Not yet, these rows are measured the older way:
   named in `devices/disturbed-runs.tsv`, with the place of compute and the reason. Its numbers of that place stay and say so,
   and they have no order until they are measured again.
 - On the Mac's CPU a row measured since the evening of 22 December 2026 has no order unless its record says how busy the whole
-  machine was. Its number stays and says that the load is not known. Not yet: newer records hold that load
-  (`beside_host_cores` in the summary), but no order reads it, so today no such row can have an order.
+  machine was. Without that reading the number stays and says the load is not known. With it, the order reads the time of
+  all processors less the engine's own, over the pass or the launch (`beside_host_cores` in the summary, also
+  `beside_cores` with `whole machine` in `beside_read`). Two sets with different readings say nothing about which was busier
+  or whether a version changed the speed.
 - A run with the system's Low Power Mode on is in no number (`low-power-mode`, §14): the mode holds the processors down.
 - A Windows launch counts also when somebody logged in over the network while it ran, and the number says so (§14). A login
   starts programs of its own for some seconds. What they cost is read like any other work beside a launch.
@@ -856,16 +858,15 @@ Not yet:
   passes. On the iPhones a list can ask for a rest in the text tasks since 2026-12-23 (`cool-wait=`, §9). No text row of our
   lists asks for one yet.
 - 21 of our 40 iPhone lists with 1,024 / 256 rows let them rest before each pass, for 15 to 240 s.
-- What other programs did while the counted passes ran is known only for some launches on the Mac: those that a log with one
-  line a second has (`devices/beside-counted.tsv`, and `beside-counted.tsv` in a set's own folder, which
-  `scripts/beside_log.py` writes when the runs are posted). There the order reads the average over that time (`beside_cores` in the
+- On the Mac's GPU and Neural Engine and in older CPU runs, only some launches have a log of other programs with one
+  line a second (`devices/beside-counted.tsv`, and `beside-counted.tsv` in a set's own folder, which
+  `scripts/beside_log.py` writes when the runs are posted). There the order reads the average over the counted passes (`beside_cores` in the
   summary; `beside_read` says from what). For the seconds that the log misses, the larger of that average and the look just
   before the launch counts. The log has to have at least three seconds, and half of the time. Counted passes of less than three
   seconds are read from up to two seconds before them on. A program below a fifth of a core is not in the log, nor is one that
-  lived for a moment only. So the number is a lower bound, and it can be far too low. Our runners on the Mac can also record the
-  time of all processors less the engine's own, and how long the GPU worked for other programs (`beside_host_cores`,
-  `beside_gpu_pct`). Both are empty where a record has no such reading, and that is not zero. No order reads the first. The second counts in 16.7, no. 5.
-- Every other launch on a computer has one look. On the Mac and on Linux it is just before the launch. On Windows it is the
+  lived for a moment only. So the number can be far too low. How long the GPU worked for other programs
+  (`beside_gpu_pct`) counts in 16.7, no. 5. An empty column means that nobody measured it.
+- Without either reading a launch on a computer has one look. On the Mac and on Linux it is just before the launch. On Windows it is the
   second before and the second after it; the counters over the whole launch hold the engine's own work too. Such a look can miss
   a program that started later, and it can name one that had ended. So the words say when a number is from a look. On Linux the
   runner also reads in every run what other programs took of the engine's cores, and repeats a round in which it was more than
@@ -1272,7 +1273,15 @@ One runtime is called faster only when all of these hold:
      one of the slower row with that loss added. The loss goes by the machine, the engine, its number of threads, the number
      and the task (`devices/beside-cost.tsv`), and it counts from five launches on. Where no such loss is on record, the row is
      never called the slower one.
-   - Where fewer than half of a number's launches had other programs beside them, nobody has to know what those cost. The order
+   - Newer records of a Mac's CPU say how busy the whole machine was in each pass (`whole machine` in `beside_read`). There every
+     pass of the slower row is first raised by the loss at its own load that nineteen of twenty passes stayed within, or by the
+     largest one where there are fewer than twenty ([how it was counted](../results/trials/2026-12-29-other-work-whole-mac-cpu/)).
+     So a runtime that is measured more often gets no more room than another one. Below 2.5 cores a pass counts as it was timed,
+     and where no loss is on record there is no limit. The middle of the launches, raised like this, still has to stay behind by
+     the usual distance. In the comparison of the slowest launch with the fastest one a launch without a known loss counts as it
+     was timed.
+   - Where the load comes from a list of programs and fewer than half of a number's launches had other programs beside them,
+     nobody has to know what those cost. The order
      also stands if it holds with those launches taken as infinitely fast on the slower side, and as infinitely slow on the
      faster one: the number is the middle one of its launches, and with fewer than half of them taken so it is still read from
      launches that ran alone. A launch without a reading counts among them. The lead is then the usual distance. On a CPU
@@ -1296,7 +1305,7 @@ One runtime is called faster only when all of these hold:
      With four threads it once replied 21.3 % faster alone. With eight threads, llama.cpp gained up to 21 % in prompt
      speed and 7 % in reply speed when it ran alone.
      The Linux runs behind these figures are not in this repository. The first token of a short chat differs
-     by up to 28.9 % between quiet launches on the Mac's CPU, so nobody can tell there what other programs do to it.
+     by up to 28.9 % between quiet launches on the Mac's CPU. The prompt line stands for it too.
    - A phone's number that a known fault of a release or a setting of ours holds down says so. It is never called the slower
      one, because nobody knows how much faster the row would be. It may still be called the faster one. Two cases are known
      (`known_low`), both on the CPU: ONNX Runtime 1.30.0 reads a prompt of 1,024 tokens or more too slowly, and ExecuTorch ran

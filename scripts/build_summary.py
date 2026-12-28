@@ -32,7 +32,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from bench_common import (TEXT_PROMPT, text_prompt, of_sessions_that_count, GET_ALL_RECORDS, METAL_FLAG, MIDDLE, size_by_sha256, arm_of_record, plain_arm, KNOWN_WRONG, KNOWN_WRONG_HEAD, logical_model, engine_of, atomic_write, corrected_engine,  # noqa: E402
-                          current_label, left_out_records)
+                          current_label, left_out_records, LOAD_READ)
 import cell_gate  # noqa: E402
 import changed  # noqa: E402
 import cpu_library  # noqa: E402
@@ -599,6 +599,8 @@ def beside_of(f, d):
     the computer with one line a second (devices/beside-counted.tsv; since 2026-12-26 beside-counted.tsv in the set's own folder,
     scripts/beside_log.py) says it for the counted passes themselves; where it has the launch, it is asked. The record's own look (beside_cores_of) can miss both ways: a program that was busy then has ended, or another one came.
     For the seconds that the log misses the larger of the two stands."""
+    if platform_of(d) == "mac" and changed.processor("mac", plain_arm(d.get("runtime"))) == "CPU" and (host := beside_host_of(d)) is not None:
+        return host, LOAD_READ
     cores, (folder, name) = beside_cores_of(d), os.path.split(str(f))
     key = os.path.basename(folder), name
     for first, last, missed, mean in (*_beside_counted(BESIDE_COUNTED).get(key, ()),
@@ -610,12 +612,21 @@ def beside_of(f, d):
 
 def beside_host_of(d):
     """How many cores the whole Mac kept busy beside record d, less the engine's own (conditions.hostLoad): for the pass where the record
-    has it, else for the whole launch. None = not on record: a look before the launch alone is not enough. It is a number to look at, and no order reads it.
-    What an order asks beside other programs was counted on beside_cores, a list of programs that leaves out what takes less than 20 % of a core or lives for
-    a moment, so a limit found on the one is no limit for the other."""
+    has it, else for the whole launch. None = not on record: a look before the launch alone is not enough. On the CPU it takes the place of the log."""
     c = d.get("conditions") if isinstance(d.get("conditions"), dict) else {}
     host = c.get("hostLoad") if isinstance(c.get("hostLoad"), dict) else {}
-    return next((x for part in ("pass", "launch") if isinstance(x := (host.get(part) or {}).get("othersCores"), (int, float))), None)
+    for part in ("pass", "launch"):
+        load = host.get(part) or {}
+        if not isinstance(load, dict) or load.get("othersCores") is None:
+            continue
+        cores, ticks = load["othersCores"], load.get("ticks")
+        capacity = (d.get("device") or {}).get("processorCount")
+        if type(cores) not in (int, float) or not 0 <= cores < float("inf"):
+            return None
+        if isinstance(capacity, int) and capacity > 0 and cores > capacity:
+            return None
+        return None if ticks is not None and (not isinstance(ticks, dict) or not any(ticks.values())) else cores
+    return None
 
 
 def beside_gpu_of(d):
@@ -638,7 +649,7 @@ def beside_unread(rows):
     for r in rows:
         folder = os.path.basename(r["campaign"] or "")
         if r["platform"] == "mac" and folder[:10] >= BESIDE_SINCE:
-            sets.setdefault(folder, []).append(r["beside_read"] != BESIDE_PASSES)
+            sets.setdefault(folder, []).append(r["beside_read"] not in (BESIDE_PASSES, LOAD_READ))
     return {folder: (sum(without), len(without)) for folder, without in sorted(sets.items()) if any(without)}
 
 
@@ -2176,12 +2187,12 @@ def main(argv=None):
             "beside the launch, and `beside_read` what says it. `counted passes`: on average while the counted passes ran\n"
             "(`devices/beside-counted.tsv` or `beside-counted.tsv` in the set's folder, a log of a Mac with one line a second; for seconds\n"
             "that it misses the larger of its average and the look before the start). `before the start`: one look just before the launch\n"
-            "(Mac and Linux). `before and after` (Windows): the larger of one second before it and one second after it. On a Mac only\n"
+            "(Mac and Linux). `before and after` (Windows): the larger of one second before it and one second after it. In a Mac's list only\n"
             "programs at 20 % of a core or more are counted. Empty: not on record, which is not zero.\n"
             "`beside_host_cores` and `beside_gpu_pct` are empty, which is not zero, where the record has no such reading: no `pass` and no `launch` in\n"
             "`conditions.hostLoad`, or in `conditions.hostGpu`. A look before the launch alone does not fill them. `beside_host_cores` (Mac): the time of all processors less the engine's own, for the pass, or for a launch\n"
-            "that makes one pass and ends (`conditions.hostLoad`). No order reads it. It has every program in it and can be above\n"
-            "`beside_cores`. `beside_gpu_pct`: how long a Mac's GPU worked for other programs, in % of the pass or of the launch, at least\n"
+            "that makes one pass and ends (`conditions.hostLoad`). On a Mac's CPU the order reads this number as\n"
+            "`beside_cores` (`whole machine`). `beside_gpu_pct`: how long a Mac's GPU worked for other programs, in % of the pass or of the launch, at least\n"
             "(`conditions.hostGpu`); from `render_leaderboard.BESIDE_GPU_PCT` on the number of a GPU row is in no order.\n\n"
             "`prompt_tokens_from`, `gen_tokens_from` (before `source_record`, 2026-12-23): where `prompt_tokens` and `gen_tokens` come\n"
             "from; empty = the record itself. Filled on llama.cpp's text runs on Android and Windows, where the record has no lengths.\n"

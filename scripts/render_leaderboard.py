@@ -56,7 +56,7 @@ from engine_settings import MLX_VARIABLE, mlx_variable  # noqa: E402,F401
 from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RISE_LIMIT, VERSION_NIGHT, in_cells, artifact_entry, atomic_write, engine_of,  # noqa: E402
                           bandwidth_utilization, corrected_quant, drafter_of, file_is, fmt_bw, launch_rows, logical_model, other_pass,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD, plain_arm, without_metal, without_short_launches,
-                          cores_beside, engine_words, share_of_rows, SLOWED, slowed_down, TEXT_PROMPT, text_prompt)
+                          cores_beside, load_read, LOAD_READ, engine_words, share_of_rows, SLOWED, slowed_down, TEXT_PROMPT, text_prompt)
 from regression_rule import SPREAD_FLAG as SPREAD_FLAG  # noqa: E402
 from reasons import reason_text  # noqa: E402
 import cpu_weights  # noqa: E402
@@ -455,13 +455,13 @@ MARK_LEGEND = (
     "On an iPhone also `battery at the start: N %`, where a run started with less than 20 %. `tokens drawn at temperature N`: the task asked for the most likely token. "
     "Read no order into a difference between them (same-state-rule). "
     "⚠ other programs ran beside a launch = while its counted passes ran, or, where the words say so, just before it (on Windows also just "
-    "after it), they kept half a core or more busy (a CPU row) "
+    "after it), they kept half a core or more busy (a CPU row, 2.5 cores for a reading of the whole Mac) "
     "or one core or more (a GPU or NPU row). On a GPU or NPU such a number is called the faster one only with a lead of more than 10 %. It is called the slower "
     "one only on a Mac's GPU or Neural Engine and beside at most four cores, where the other number leads by more than 10 %, or by more than "
     "16 % from two cores on (the prompt speed and the first token of a short chat: by more than 25 %); elsewhere never, because it could have been the faster one. Where a Mac's log has both "
     "numbers of a pair in one set of runs, the difference counts: what ran beside both asks for no larger lead. On a CPU only the slower one owes something: the most that so much other work "
-    "was seen to cost on this machine, with this engine and its number of threads, on top of the usual distance (`devices/beside-cost.tsv`). Where nobody has measured it on five launches, it is never called the slower one. "
-    "Where fewer than half of a number's launches had other programs beside them, an order also stands if it holds with those launches taken as infinitely fast on the slower side, and as "
+    "was seen to cost on this machine, with this engine and its number of threads, on top of the usual distance (`devices/beside-cost.tsv`). Where a record has the load of the whole Mac, each pass is raised by the loss of its own load, and the middle of the launches has to have such a limit. "
+    "For the list of programs, where fewer than half of a number's launches had other programs beside them, an order also stands if it holds with those launches taken as infinitely fast on the slower side, and as "
     "infinitely slow on the faster one. "
     f"⚠ {GPU_SHARED} beside a launch = a Mac's GPU worked for other programs for {BESIDE_GPU_PCT:g} % of the time or more. Nobody has measured what that costs, so the number is in no order. "
     "⚠ the phone was left to cool before the start = each launch waited until the phone was below a set temperature, which hardly any launch here does. Such a number may be higher "
@@ -1136,7 +1136,7 @@ def file_colours(plat, task, front, others, metrics, number, colours, since=""):
 def _beside_others(plat, point):
     """Did other programs run beside a launch of this number, by the line from which the page says so (cores_beside, devices/other-programs.tsv)? A load that is not on record says nothing."""
     cores = point["a"].get("beside_cores")
-    return cores is not None and cores >= cores_beside(plat, place(plat, point["arm"]))
+    return cores is not None and cores >= cores_beside(plat, place(plat, point["arm"]), point["a"].get("beside_read"))
 
 
 def _stand_ins(front, points, since):
@@ -1190,7 +1190,8 @@ def _of_one_set(plat, task, stand_ins, front):
     whole = [folder for folder, found in there.items() if len(found) == len(columns)]
     leaders = [folder for folder in there if second is not None and alike(first, second, folder)]
     base = max(whole or leaders, key=when, default=None) or max(there, key=lambda folder: (len(there[folder]), when(folder)), default=None)
-    calmer = [folder for folder in leaders if quiet[folder] and when(folder) > when(base)] if whole and not quiet[base] else []
+    calmer = [folder for folder in leaders if quiet[folder] and when(folder) > when(base)
+              and not any(unlike_loads(found[base]["a"], found[folder]["a"]) for found in columns.values() if folder in found)] if whole and not quiet[base] else []
     base = max(calmer, key=when, default=base)
     out = {}
     for k in columns:
@@ -2059,12 +2060,13 @@ def prompt_allowance(plat, task, one, other, metric):
     return 0 if alike else repeated_token_gain(plat, task, one, metric)
 
 
-def _ends(plat, task, one, metric, beside=None, sized=False, few=False):
+def _ends(plat, task, one, metric, beside=None, sized=False, few=False, in_lead=False):
     """One number as ((value, [lowest, highest, count] of its runs), the same at its worst, the same at its best), where
     worst and best are how far an open question (with_questions), the state of the number it stands `beside`
     (_state_effect), its longer prompt (_text_effect), a device that slowed down within the launches (_of_each_launch), and for a prompt speed or a first token its clock (prompt_clock.of_runs, first_token) let it truly be; None = no number, or one that is
     held against nothing. sized: only what has a size; an effect without one (0 or infinite) is left out. few: the launches with other programs beside them count as
-    the worst and the best that a launch can be (arm_row, few_beside), in the place of what so much other work was seen to cost."""
+    the worst and the best that a launch can be (arm_row, few_beside), in the place of what so much other work was seen to cost.
+    in_lead: held_back already includes the middle's loss in the required lead. Apply it only once."""
     arm, a = one
     value, runs, asked = ordered_number(plat, task, one, metric), a["ranges"][metric], _asked(plat, task, arm, a, metric)
     if value is None or asked.get("times", 1) is None:
@@ -2082,13 +2084,25 @@ def _ends(plat, task, one, metric, beside=None, sized=False, few=False):
     if few:         # the middle one alone: its lowest and its highest launch stay those that were timed
         found = a["few_beside"][metric]["ends"]
         low, high = (found[0], low[1]), (found[2 if metric == "prefill_tps" and most > 1 else 1], high[1])
+    if metric in a.get("pass_limits", {}) and (not beside or not unlike_loads(a, beside[1])):
+        cost, fastest = a["pass_limits"][metric]
+        middle, span = high
+        if not in_lead:
+            if cost is not None:
+                middle = at(1 + cost / 100, high)[0]
+            elif not sized:
+                middle = 0 if metric == "ttft_ms" else math.inf
+        if span and fastest:
+            slow, fast, count = span
+            span = [min(slow, fastest), fast, count] if metric == "ttft_ms" else [slow, max(fast, fastest), count]
+        high = middle, span
     if early := _hidden_tag_ms(plat, task, one, beside, metric):
         middle, span = high
         high = middle - early, span and [span[0] - early, span[1] - early, span[2]]
     slower, faster = beside and _text_effect(plat, one, beside, metric) or (1, 1)     # the longer prompt of the other side
     heat, reserve = (_heat_effect(plat, one, beside) or 1, _reserve_effect(plat, task, one, beside, metric) or 1) if beside else (1, 1)
     warm = beside and _warm_start_effect(plat, one, beside, metric) or 1
-    if beside and not few and high[1] and place(plat, arm) == "CPU" and (cost := beside_cost(plat, one, metric)):     # its fastest launch may have been faster still; held_back asks it of the medians
+    if beside and not few and high[1] and place(plat, arm) == "CPU" and a.get("beside_read") != LOAD_READ and not unlike_loads(a, beside[1]) and (cost := beside_cost(plat, one, metric)):
         middle, (slowest, fastest, count) = high
         high = middle, [slowest, fastest * (1 + cost / 100), count] if metric.endswith("_tps") else [slowest / (1 + cost / 100), fastest, count]
     alone = _second_pass_effect(plat, one, metric) if beside and _engine(beside[0]) != _engine(arm) else 1
@@ -2138,19 +2152,25 @@ def _disturbed_runs(path):
 
 
 # A look at the programs beside a run misses those that live only a moment: from then on up to 14 of a Mac's 16 cores were busy where it saw less than one
-LOAD_SINCE, LOAD_READ = "2026-12-22T13:00", "whole machine"
+LOAD_SINCE = "2026-12-22T13:00"
+LOAD_UNKNOWN = "how busy the computer was is not known"
+
+
+def unlike_loads(a, b):
+    """The list of programs and the whole machine cannot say which of two runs was busier."""
+    return load_read(a.get("beside_read")) != load_read(b.get("beside_read"))
 
 
 def _load_unread(r):
     """Does a run on a Mac's CPU, since LOAD_SINCE, say of the work beside it only what a look at the programs saw (beside_read)? A report of `./bench compare` stays as it is."""
     return (r.get("platform") == "mac" and place("mac", r["runtime"]) == "CPU" and (r.get("timestamp") or "") >= LOAD_SINCE
-            and (r.get("beside_read") or LOAD_READ) != LOAD_READ and "-compare-" not in os.path.basename(r.get("campaign") or ""))
+            and (r.get("beside_read") != LOAD_READ or fnum(r.get("beside_cores")) is None) and "-compare-" not in os.path.basename(r.get("campaign") or ""))
 
 
 def _disturbed(plat, arm, a):
     """Why the numbers of a set of runs have no order: its line in DISTURBED_RUNS_TSV, or that nothing says how busy the whole computer was; "" = neither."""
     return (_disturbed_runs(DISTURBED_RUNS_TSV).get((os.path.basename(a["campaign"]), place(plat, arm)), "")
-            or ("how busy the computer was is not known" if a.get("load_unread") else ""))
+            or (LOAD_UNKNOWN if a.get("load_unread") else ""))
 
 
 @functools.cache
@@ -2205,7 +2225,7 @@ def use_results(folder):
         return
     import memory_moves
     changed.OWN_TABLES.clear()
-    for read in (_conditions, _lines_of, _other_sittings, widths.lines, widths.sampler_lines, widths.prompt_lines,
+    for read in (_conditions, _lines_of, _other_sittings, _beside_costs, widths.lines, widths.sampler_lines, widths.prompt_lines,
                  widths.state_lines, memory_moves._kept, changed.folder_moves):
         read.cache_clear()
     summary = os.path.join(folder, "summary", "device-runs.csv")
@@ -2613,14 +2633,49 @@ def _beside_costs(path):
 def beside_cost(plat, one, metric):
     """How many % other programs beside its launches have cost such a number on a processor at most (BESIDE_COST_TSV); 0 = too few of them ran, None = no such loss is on
     record for this machine, engine, number of threads and so many cores."""
-    arm, a = one
-    if a["beside_cores"] is None or a["beside_cores"] < cores_beside(plat, "CPU"):
+    _, a = one
+    if a["beside_cores"] is None or a["beside_cores"] < cores_beside(plat, "CPU", a.get("beside_read")):
         return 0
-    asks = {"platform": plat, "machine": a["device"], "engine": _engine(arm), "number": "reply" if metric == "decode_tps" else "prompt",
-            "task": "1K and longer" if (a["prompt_tokens"] or 0) >= 1000 else "short chat"}
+    if "pass_limits" in a:
+        return a["pass_limits"][metric][0]
+    return _load_cost(plat, one, metric, a["beside_cores"])
+
+
+def _load_cost(plat, one, metric, cores):
+    runtime, a = one
+    asks = {"reading": load_read(a.get("beside_read")), "platform": plat, "machine": a["device"], "engine": _engine(runtime),
+            "number": "reply" if metric == "decode_tps" else "prompt"}
+    task = "1K and longer" if (a["prompt_tokens"] or 0) >= 1000 else "short chat"
     threads = set(a["cpu_threads"]) - {""} or {"default"}
-    return max((float(r["cost_pct"]) for r in _beside_costs(BESIDE_COST_TSV) if {r["threads"]} == threads and asks.items() <= r.items()
-                and float(r["cores_from"]) <= a["beside_cores"] < float(r["cores_to"])), default=None)
+    lines = _beside_costs(changed.table_for(a["device"], BESIDE_COST_TSV))
+    return max((float(r["cost_pct"]) for r in lines if {r["threads"]} == threads and asks.items() <= r.items()
+                and r["task"] in (task, "any") and float(r["cores_from"]) <= cores < float(r["cores_to"])), default=None)
+
+
+def _pass_limits(one, launched, metric, number, quiet):
+    """Loss in % of the middle and the fastest launch at its best. An open launch still counts as timed in the spread."""
+    time = metric == "ttft_ms"
+
+    def limits(r):
+        if not (v := number(r)):
+            return None
+        cores = fnum(r.get("beside_cores"))
+        cost = None if cores is None else 0 if cores < quiet else _load_cost("mac", one, metric, cores)
+        if cost is None:
+            return v, -math.inf if time else math.inf
+        factor = 1 + cost / 100
+        return v, v / factor if time else v * factor
+
+    passes = _by_launch(launched, metric, limits)
+    if not passes:
+        return None, None
+    launches = [tuple(map(statistics.median, zip(*group))) for group in passes]
+    timed, best = map(statistics.median, zip(*launches))
+    loss = 100 * ((timed / best if time else best / timed) - 1) if math.isfinite(best) else None
+    # As in prompt_clock.middle, a single launch gives the spread of its passes.
+    span = launches if len(launches) > 1 else passes[0]
+    fastest = (min if time else max)(b if math.isfinite(b) else v for v, b in span)
+    return loss, fastest
 
 
 def held_back(plat, task, one, metric, beside=None, few=False):
@@ -2633,10 +2688,10 @@ def held_back(plat, task, one, metric, beside=None, few=False):
     of its launches had other programs beside them, and _ends holds them at the worst and the best they can be, so they ask for no lead. A login beside a launch is work beside it as well: the number says it (login_note), and what was counted beside that launch decides here."""
     arm, a = one
     out = [(rising_reason(a, metric), "{} was still getting faster", 0, None)] if rising_reason(a, metric) else []
-    cores, on_cpu, least = a["beside_cores"], place(plat, arm) == "CPU", cores_beside(plat, place(plat, arm))
+    cores, on_cpu, least = a["beside_cores"], place(plat, arm) == "CPU", cores_beside(plat, place(plat, arm), a.get("beside_read"))
     if low := known_low(plat, arm, a):
         out.append((low, "{} may read too low", 0, None))
-    if cores is None or cores < least:
+    if cores is None or cores < least or beside and unlike_loads(a, beside[1]):
         return out      # a load that is not on record says nothing
     why, says, amount = "other programs ran beside a launch ({})", "other programs ran beside {}", f"{cores:.1f} cores{BESIDE_SEEN.get(a['beside_read'], '')}"
     short = task == HEADLINE_TASK and metric != "decode_tps"      # a short chat's prompt is over in a moment
@@ -2661,11 +2716,17 @@ def held_back(plat, task, one, metric, beside=None, few=False):
 
 def _beside_words(plat, arm, a):
     """From which lead on a number on a processor is called the slower one with other programs beside its launches: its reply, then its prompt speed and first token."""
-    reply, prompt = (next((behind for why, _, _, behind in held_back(plat, "", (arm, a), m) if why.startswith("other programs")), 0) for m in ("decode_tps", "prefill_tps"))
-    if reply is None and prompt is None:
+    task = HEADLINE_TASK if a.get("beside_read") == LOAD_READ and (a["prompt_tokens"] or 0) < 1000 else ""
+    def needed(metric):
+        return next((behind for why, _, _, behind in held_back(plat, task, (arm, a), metric) if why.startswith("other programs")), 0)
+
+    reply, prompt = needed("decode_tps"), needed("prefill_tps")
+    first = needed("ttft_ms") if "pass_limits" in a and a["ttft"] else prompt
+    if reply is None and prompt is None and first is None:
         return f"called the slower one only {words}" if (words := _few_words(a)) else "never called the slower one"
     than = lambda lead: "never" if lead is None else f"only where the other leads by more than {lead:g} %"  # noqa: E731
-    return f"its reply is called the slower one {than(reply)}, its prompt speed and first token {than(prompt)}" + (f", or {words}" if (words := _few_words(a)) else "")
+    both = f"and first token {than(prompt)}" if first == prompt else f"{than(prompt)}, its first token {than(first)}"
+    return f"its reply is called the slower one {than(reply)}, its prompt speed {both}" + (f", or {words}" if (words := _few_words(a)) else "")
 
 
 def _few_words(a):
@@ -2843,6 +2904,8 @@ def _blocked(plat, task, one, other, metric):
     """What keeps two numbers from having an order at all, whatever they are: phrases a reader can see, [] = nothing."""
     a, b, where = one[1], other[1], [place(plat, x[0]) for x in (one, other)]
     out = [f"not computed at the same place ({where[0]} / {where[1]})"] if where[0] != where[1] else []
+    if plat == "mac" and where == ["CPU", "CPU"] and unlike_loads(a, b) and not (a.get("load_unread") or b.get("load_unread")):
+        out.append(LOAD_UNKNOWN)
     if plat == "android" and (why := _rest_apart(one, other)):
         out.append(why)
     if release_mark(a) or release_mark(b):
@@ -3139,7 +3202,7 @@ def _ways_to_hold(plat, task, one, other, metric):
     at what they were seen to cost. Where fewer than half of a number's launches had them, the others take those launches at the worst and the best a launch can be: the middle
     one is then still one that ran alone, and nobody has to know what the programs cost."""
     pair = (one, other), (other, one)
-    return [([_ends(plat, task, x, metric, y, few=f) for (x, y), f in zip(pair, few)], [held_back(plat, task, x, metric, y, few=f) for (x, y), f in zip(pair, few)])
+    return [([_ends(plat, task, x, metric, y, few=f, in_lead=True) for (x, y), f in zip(pair, few)], [held_back(plat, task, x, metric, y, few=f) for (x, y), f in zip(pair, few)])
             for few in itertools.product(*((False, True) if metric in x[1]["few_beside"] else (False,) for x, _ in pair))]
 
 
@@ -3345,7 +3408,7 @@ def by_numbers(plat, task, one, other, metric="decode_tps", digits=2):
         return "open", None, False
     shown = [(v, x[1]["ranges"][metric] or [v, v, 1]) for v, x in zip(values, bare)]
     who = next((w for w in (0, 1) if _ahead(shown[w], shown[1 - w], metric, digits, (1, APART, 0))), None)
-    ends = [_ends(plat, task, x, metric, y, sized=True) for x, y in (bare, bare[::-1])]
+    ends = [_ends(plat, task, x, metric, y, sized=True, in_lead=True) for x, y in (bare, bare[::-1])]
     if who is None or None in ends:
         return "open", None, False
     leads = [lead for *_, lead, _ in held_back(plat, task, bare[who], metric, bare[1 - who])] + [lead for *_, lead in held_back(plat, task, bare[1 - who], metric, bare[who])]
@@ -3410,7 +3473,7 @@ def not_ranked(plat, task, one, other, metric="decode_tps", digits=2, plain=Fals
         reasons.append(_state_note(plat, task, one, other, metric) if not plain and _lead(plat, task, one, other, metric, digits) else _whys([("not timed in the same state", *states)])[0])
     asked = [_asked(plat, task, *x, metric) for x in (one, other)]
     shut = list(dict.fromkeys(w for q in asked if q.get("times", 1) is None for w in q["words"]))
-    a, b = (_ends(plat, task, x, metric, y) for x, y in ((one, other), (other, one)))
+    a, b = (_ends(plat, task, x, metric, y, in_lead=True) for x, y in ((one, other), (other, one)))
     if a and b:
         (v, runs), (w, others) = a[0], b[0]
         if needs[0] > 2 and min((r or [0, 0, 0])[2] for r in (runs, others)) < needs[0]:
@@ -3554,7 +3617,7 @@ def _launch_notes(plat, task, two, metric, names, notes, older=False):
         if None not in charge and charge[0] != charge[1]:
             start.append("the lowest battery level at the start of a counted pass was " +
                          " and ".join(f"{level} % for {name}" for level, name in zip(charge, names)))
-    loads = [before_launch(a, metric) for _, a in two]
+    loads = [before_launch(a, metric) if a.get("beside_read") != LOAD_READ else None for _, a in two]
     if starts_apart(loads):
         high = loads.index(max(loads))
         if older or not any("other programs" in why for why, *_ in held_back(plat, task, two[high], metric, two[1 - high])):
@@ -4860,7 +4923,7 @@ def row_notes(plat, task, one, line=()):
     a table has beside the number itself (headline_reply, beside_mark, left_out_note) are in it too, so a page asks for the notes here alone."""
     arm, a = one
     where, notes = place(plat, arm), [NO_RELEASE if release_mark(a) else "", a.get("sampler"), thinking_note(a), _our_build(plat, one)[1]]
-    cores, least = a["beside_cores"], cores_beside(plat, where)
+    cores, least = a["beside_cores"], cores_beside(plat, where, a["beside_read"])
     if cores is not None and cores >= least:
         when = {"before the start": "just before one of its runs", "before and after": "just before or after one of its runs"}.get(a["beside_read"], "while it was timed")
         means = [(x["beside_mean"], x["campaign"]) for other_arm, x in line if x is not a and place(plat, other_arm) == where]
@@ -5232,10 +5295,13 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         return shown and ((*found[::-1], found[0]) if found else (shown,) * 3)
 
     few = {}
+    # A launch may stand for several passes. Use the highest load of the counted passes, and its own reading.
+    loads = heat_runs if plats == {"mac"} else p_runs
+    cores, read = max(((v, r.get("beside_read") or "") for r in loads if (v := fnum(r.get("beside_cores"))) is not None), default=(None, ""))
     # Without a single reading every launch counts as busy, so the limit cannot change the answer.
-    if p_runs and any(fnum(r.get("beside_cores")) is not None for x in p_launched for r in x.get(COUNTED_PASSES) or [x]):
+    if read != LOAD_READ and p_runs and any(fnum(r.get("beside_cores")) is not None for r in heat_runs):
         platform = p_runs[0].get("platform") or ""
-        least = cores_beside(platform, place(platform, p_runs[0]["runtime"]))
+        least = cores_beside(platform, place(platform, p_runs[0]["runtime"]), read)
         few = {metric: found for metric, ends in (("decode_tps", reply_most), ("prefill_tps", prompt_most), ("ttft_ms", first_most))
                if (found := _few_beside(p_launched, metric, ends, least))}
     # why no time to first token is left, though runs were made (build_summary.first_text_late); .get: older summaries
@@ -5290,7 +5356,7 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
     apple = plats <= {"mac", "ios"}
     programs = sorted({(r.get("engine_artifact") or "").rpartition("sha256:")[2] for r in p_runs})
     reply_ends = ([min(cold), max(cold), len(cold)] if cold else None) if p_regime == "cold" else warm_ends
-    return {
+    result = {
         "package": of_package(sess[0]) if sess else "",
         # of the runs of the headline numbers: when each launch began, how far below its maximum the CPU's clock ceiling stood
         # then, least and most (None: not recorded for every run), and whether llama-bench timed the reply from an empty context, as
@@ -5302,12 +5368,12 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         # those of them that were made when the row was made a second time that night (build_summary.made_again); .get: older summaries
         "launches_again": sorted({r["timestamp"] for r in p_launched if r.get("made_again") == "again"}),
         # of the launches that count the one with the most, and what says it (build_summary.beside_of)
-        **dict(zip(("beside_cores", "beside_read"), max(((v, r.get("beside_read") or "") for r in p_runs if (v := fnum(r.get("beside_cores"))) is not None), default=(None, "")))),
+        "beside_cores": cores, "beside_read": read,
         # the largest share of the time of one of them that a Mac's GPU worked for other programs (build_summary.beside_gpu_of); None = no record says it
         "beside_gpu": max((v for r in p_runs if (v := fnum(r.get("beside_gpu_pct"))) is not None), default=None),
         # on average over them, where a log has the counted passes of every one; None = it has not
         "beside_mean": statistics.mean(fnum(r["beside_cores"]) for r in p_runs) if p_runs and all(r.get("beside_read") == "counted passes" for r in p_runs) else None,
-        "load_unread": any(map(_load_unread, p_runs)),
+        "load_unread": any(map(_load_unread, heat_runs)),
         "few_beside": few,      # {metric: _few_beside}
         # each pass records the heat it started at, and a launch started at that of its first pass; where none is marked as the
         # first, that of the runs behind the number
@@ -5465,6 +5531,15 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         # runs their device lines kept out of the pool (backend-not-registered)
         "backend_off_n": len(backend_off),
     }
+    if read == LOAD_READ and cores >= (quiet := cores_beside("mac", "CPU", read)):
+        def prompt_value(r):
+            speed = prompt_speed(r)
+            return speed and (speed.value or speed.engines)
+
+        one = p_runs[0]["runtime"], result
+        numbers = {"decode_tps": lambda r: fnum(r["decode_tps"]), "prefill_tps": prompt_value, "ttft_ms": first_text}
+        result["pass_limits"] = {m: _pass_limits(one, p_launched, m, value, quiet) for m, value in numbers.items()}
+    return result
 
 
 def long_answers(rows):

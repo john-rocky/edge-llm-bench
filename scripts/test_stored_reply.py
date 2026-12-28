@@ -820,8 +820,8 @@ class Stored(unittest.TestCase):
 
     def test_the_tables_show_both(self):
         def rows(name, **over):
-            return [dict(self.row(i, model={"id": f"org/{name}", "quantization": "int4"}, **over), campaign=f"results/raw/c-{name}")
-                    for i in range(2)]
+            return [dict(self.row(i, model={"id": f"org/{name}", "quantization": "int4"}, **over), campaign=f"results/raw/c-{name}",
+                         beside_read="whole machine", beside_cores="0.4") for i in range(2)]
         every = [*rows("short", made=58, decodedText=GOOD), *rows("stuck", decodedText=STUCK_LIST), *rows("lost", tokens=9, decodedText=STORY),
                  *rows("mixed", decodedText=GOOD)[:1], *rows("mixed", decodedText="!!!!")[1:]]
         cells, summary = os.path.join(self.tmp.name, "x.cells"), os.path.join(self.tmp.name, "device-runs.csv")

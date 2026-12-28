@@ -912,7 +912,9 @@ class AppleStarts:
                 if number in starts or not 1 <= number <= self.rounds:
                     self.missing.append(f"{name}, unexpected start {number}.")
                     continue
-                busy = any(float(row.get("beside_cores") or 0) > render_leaderboard.BESIDE_MOST for _, row in passes)
+                # Whole-machine CPU readings go by the measured losses in the order, not the limit on the list of programs.
+                busy = any(row.get("beside_read") != render_leaderboard.LOAD_READ and float(row.get("beside_cores") or 0) > render_leaderboard.BESIDE_MOST
+                           for _, row in passes)
                 if busy and first["platform"] == "mac":
                     self.missing.append(f"{name}, start {number} did not count because the Mac was busy.")
                     starts[number] = None
@@ -965,6 +967,8 @@ class AppleStarts:
         a, b = self.sides[one], self.sides[other]
         if self.missing or self.failed:
             return "a start did not count"
+        if len({bench_common.load_read(r.get("beside_read")) for cell in (one, other) for r in self.rows[cell]}) > 1:
+            return "nobody could tell whether the Mac was busy"
         if no_winner.heavy(a.file) or no_winner.heavy(b.file):
             return no_winner.HEAVY_MAC
         if any(not row["timestamp"] or not row["gen_tokens"] or not row["prompt_tokens"] for side in (a, b) for row in side.runs):

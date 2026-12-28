@@ -20,8 +20,9 @@ import public_files
 
 ROOT = Path(__file__).resolve().parents[1]
 SYSTEMS = "methodology/device-systems.tsv"
+COST = "devices/beside-cost.tsv"
 LINES = ("devices/conditions-differ.tsv", "devices/collapsed-replies.tsv", "devices/sittings-differ.json",
-         "methodology/widths.tsv", "scripts/data/memory_moves.json", "scripts/data/version_moves.json")
+         "methodology/widths.tsv", "scripts/data/memory_moves.json", "scripts/data/version_moves.json", COST)
 ADDRESSES = "models/public-files.tsv"     # an order needs both files in reach of every reader, so a new file needs its line
 ASK_S = 300         # for all questions about them: what has no answer by then is asked the next time
 TABLES = (SYSTEMS, *LINES, ADDRESSES)
@@ -89,14 +90,15 @@ def prepare(work, folder):
             if source.is_file():
                 shutil.copyfile(source, results / source.name)
         return own_summary(folder, summary / "device-runs.csv")
+    (results / "trials").symlink_to(ROOT / "results/trials", target_is_directory=True)
     run(ROOT, "build_summary.py", "--out-dir", summary)
     return True
 
 
-def orders(root):
+def orders(root, *args):
     """One winner per comparison, including separate comparisons at 4 and 8 bits."""
     found = {}
-    for line in run(root, "pair_orders.py", "--counted").splitlines():
+    for line in run(root, "pair_orders.py", "--counted", *args).splitlines():
         p = json.loads(line)
         names = [r["runtime"] for r in p["rows"]]
         key = (p["device"], p["platform"], p["unit"] or p["backend"], p["model"], p["task"], p["metric"],
@@ -125,12 +127,16 @@ def lines(path):
     if not path.exists():
         return {}
     with path.open(encoding="utf-8", newline="") as f:
-        rows = json.load(f) if path.suffix == ".json" else list(csv.DictReader(f, delimiter="\t"))
+        rows = json.load(f) if path.suffix == ".json" else list(csv.DictReader((line for line in f if not line.startswith("#")), delimiter="\t"))
     out = {}
     if path.name == "conditions-differ.tsv":
         for r in rows:
             out[key(r, "device place task number")] = (float(r["times"]),
                 "{runtime} {release} {model_file}, {set_a} {value_a} and {set_b} {value_b}".format(**r))
+    elif path.name == "beside-cost.tsv":
+        for r in rows:
+            if r["reading"] == "whole machine":
+                out[key(r, "machine engine threads number task cores_from cores_to")] = float(r["cost_pct"]), r["from"]
     elif path.name in SEEN:
         for r in rows:
             out[key(r, SEEN[path.name])] = (0, "")
@@ -234,7 +240,11 @@ def renew(work, check, morning=False, folder=None):
     if not prepare(work, folder):
         print(UNCHANGED)
         return 0
-    before, said = orders(work), []
+    costs = run(work, "count_beside_cost.py", "--write", "--sources", *(["--own"] if folder else []))
+    # Read the old limits from the checkout against exactly the same summary.
+    before, said = orders(ROOT, "--summary", work / "results/summary/device-runs.csv"), []
+    if folder:
+        shutil.copyfile(work / COST, work / "results/beside-cost.tsv")
     if not folder and not check:
         try:
             said = run(work, "public_files.py", "--add-open", "--summary", work / "results/summary/device-runs.csv", limit=ASK_S).splitlines()
@@ -248,15 +258,19 @@ def renew(work, check, morning=False, folder=None):
             shutil.copyfile(fresh, systems)
     run(work, "count_conditions.py", "--write")
     sources = {}
-    for script in ("count_sittings_differ.py", "widths.py", "memory_moves.py", "count_moves.py"):
-        args = [] if script == "widths.py" else ["--write"]
-        if folder and script in ("count_sittings_differ.py", "widths.py"):
-            args.append("--own")
-        output = run(work, script, "--sources", *args)
+
+    def remember(output):
         for line in output.splitlines():
             if line.startswith("SOURCE "):
                 *k, text = json.loads(line[7:])
                 sources[tuple(k)] = text
+
+    remember(costs)
+    for script in ("count_sittings_differ.py", "widths.py", "memory_moves.py", "count_moves.py"):
+        args = [] if script == "widths.py" else ["--write"]
+        if folder and script in ("count_sittings_differ.py", "widths.py"):
+            args.append("--own")
+        remember(run(work, script, "--sources", *args))
     files = [(ROOT / f, work / f) for f in (LINES if folder else TABLES)]
     if folder:
         # Read the new files through the same selection as the page, keeping the shared ones intact.

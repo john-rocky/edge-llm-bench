@@ -1248,7 +1248,7 @@ def load_beside(point):
 
 
 def _load_line(point):
-    return judge.cores_beside(point["platform"], judge.place(point["platform"], point["arm"]))
+    return judge.cores_beside(point["platform"], judge.place(point["platform"], point["arm"]), point["a"].get("beside_read"))
 
 
 def loads_apart(old, new):
@@ -1256,6 +1256,8 @@ def loads_apart(old, new):
     always runs, moves neither against the other; one that is not on record says nothing."""
     if shared := [name for name, p in (("newer", new), ("older", old)) if judge.gpu_shared(p["platform"], p["arm"], p["a"])]:
         return f"{judge.GPU_SHARED} beside the {shared[0]} number"
+    if judge.unlike_loads(old["a"], new["a"]) or any(p["a"].get("load_unread") for p in (old, new)):
+        return judge.LOAD_UNKNOWN
     cores = [p["a"].get("beside_cores") for p in (old, new)]
     if None in cores or abs(cores[0] - cores[1]) < _load_line(new):
         return ""

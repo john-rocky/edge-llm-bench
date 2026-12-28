@@ -1,36 +1,47 @@
 # Other work on a computer's CPU. scripts/render_leaderboard.py uses the loss on the slower side.
-# cost_pct is the largest percentage by which the quiet median exceeded a launch's speed in this range, or zero if none was slower.
+# cost_pct is the largest percentage by which the quiet median exceeded the speed of a launch or pass in this range, or zero if none was slower.
 # The first token uses the prompt line. "default" means the record gives no thread count. "1K and longer" starts at 1,000 prompt tokens.
 # The range includes cores_from and excludes cores_to. launches counts launches in that range with a quiet comparison.
-# Quiet means less than half a core. Match the device, runtime, release, threads, model file, task and context in the same session.
-# On the Mac alone, if that session has no quiet launch, use up to three quiet launches of that row nearest in time.
+# List of programs: quiet means less than half a core. Match the device, runtime, release, threads, model file, task and context in the same set of runs.
+# On the Mac alone, if that set has no quiet launch, use up to three quiet launches of that row nearest in time.
 # The trial in results/trials/2026-12-24-other-work-m4max has no quiet launch. Even in the rests about two cores were busy.
+# Whole machine: scripts/count_beside_cost.py compares counted passes of one row in one set of runs. The reply line ("any") covers every task. cost_pct is the loss that nineteen of twenty passes stayed within, and the largest one below twenty passes. See devices/other-programs.tsv for quiet.
 # A loss counts from five launches on. The Linux lines count runs. The runs behind them are not in this repository.
-platform	machine	engine	threads	number	task	cores_from	cores_to	launches	cost_pct	from
-mac	Mac16,9	executorch	default	reply	1K and longer	0.5	1	7	9.6	before the start
-mac	Mac16,9	executorch	default	reply	1K and longer	1	2	36	52.4	32 before the start and 4 from the log
-mac	Mac16,9	executorch	default	reply	short chat	0.5	1	11	3.2	7 before the start and 4 from the log
-mac	Mac16,9	executorch	default	reply	short chat	1	2	18	3.7	before the start
-mac	Mac16,9	executorch	default	prompt	1K and longer	0.5	1	7	16.0	before the start
-mac	Mac16,9	onnxruntime-genai	default	reply	1K and longer	1	2	11	9.3	largest reading before a counted pass
-mac	Mac16,9	onnxruntime-genai	default	reply	short chat	0.5	1	4	1.4	2 before a counted pass and 2 from the log
-mac	Mac16,9	onnxruntime-genai	default	reply	short chat	1	2	13	7.4	largest reading before a counted pass
-mac	Mac16,9	onnxruntime-genai	default	prompt	1K and longer	1	2	11	2.3	largest reading before a counted pass
-mac	Mac16,9	litert-lm	default	reply	1K and longer	1	2	10	0.3	a log of the counted passes
-mac	Mac16,9	litert-lm	default	prompt	1K and longer	1	2	10	2.0	a log of the counted passes
-windows	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	litert-lm	4	reply	1K and longer	1	2	3	5.6	1,024 / 256, 23 December 2026
-windows	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	litert-lm	4	prompt	1K and longer	1	2	3	2.5	the same launches
-windows	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	llama.cpp	16	reply	1K and longer	0.5	1	6	5.4	1,024 / 256, 16 threads, 23 December 2026
-windows	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	llama.cpp	16	reply	1K and longer	1	2	2	0.6	1,024 / 256, 16 threads, 23 December 2026
-linux	AMD Ryzen 7 5800X 8-Core Processor	litert-lm	4	reply	1K and longer	0.5	1	7	4.4	Linux runs and a trial of 24 December 2026
-linux	AMD Ryzen 7 5800X 8-Core Processor	litert-lm	4	reply	1K and longer	1	2	5	21.3	the same; 21.3 in one run beside a real program, at most 0.7 in the trial
-linux	AMD Ryzen 7 5800X 8-Core Processor	litert-lm	4	prompt	1K and longer	0.5	1	6	1.5	the same
-linux	AMD Ryzen 7 5800X 8-Core Processor	litert-lm	4	prompt	1K and longer	1	2	6	3.2	the same
-linux	AMD Ryzen 7 5800X 8-Core Processor	litert-lm	6	reply	1K and longer	0.5	1	8	2.2	the same
-linux	AMD Ryzen 7 5800X 8-Core Processor	litert-lm	6	prompt	1K and longer	0.5	1	8	5.1	the same
-linux	AMD Ryzen 7 5800X 8-Core Processor	litert-lm	6	reply	1K and longer	1	2	6	0.2	the trial of 24 December 2026
-linux	AMD Ryzen 7 5800X 8-Core Processor	litert-lm	6	prompt	1K and longer	1	2	7	11.1	Linux runs and a trial of 24 December 2026
-linux	AMD Ryzen 7 5800X 8-Core Processor	llama.cpp	8	reply	1K and longer	0.5	1	11	7.0	the same
-linux	AMD Ryzen 7 5800X 8-Core Processor	llama.cpp	8	reply	1K and longer	1	2	6	7.0	the same
-linux	AMD Ryzen 7 5800X 8-Core Processor	llama.cpp	8	prompt	1K and longer	0.5	1	8	20.2	the same; quiet runs differ by 15.4
-linux	AMD Ryzen 7 5800X 8-Core Processor	llama.cpp	8	prompt	1K and longer	1	2	7	21.0	the same
+platform	machine	engine	threads	number	task	cores_from	cores_to	launches	cost_pct	from	reading
+mac	Mac16,9	executorch	default	reply	1K and longer	0.5	1	7	9.6	before the start	programs
+mac	Mac16,9	executorch	default	reply	1K and longer	1	2	36	52.4	32 before the start and 4 from the log	programs
+mac	Mac16,9	executorch	default	reply	short chat	0.5	1	11	3.2	7 before the start and 4 from the log	programs
+mac	Mac16,9	executorch	default	reply	short chat	1	2	18	3.7	before the start	programs
+mac	Mac16,9	executorch	default	prompt	1K and longer	0.5	1	7	16.0	before the start	programs
+mac	Mac16,9	onnxruntime-genai	default	reply	1K and longer	1	2	11	9.3	largest reading before a counted pass	programs
+mac	Mac16,9	onnxruntime-genai	default	reply	short chat	0.5	1	4	1.4	2 before a counted pass and 2 from the log	programs
+mac	Mac16,9	onnxruntime-genai	default	reply	short chat	1	2	13	7.4	largest reading before a counted pass	programs
+mac	Mac16,9	onnxruntime-genai	default	prompt	1K and longer	1	2	11	2.3	largest reading before a counted pass	programs
+mac	Mac16,9	litert-lm	default	reply	1K and longer	1	2	10	0.3	a log of the counted passes	programs
+mac	Mac16,9	litert-lm	default	prompt	1K and longer	1	2	10	2.0	a log of the counted passes	programs
+windows	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	litert-lm	4	reply	1K and longer	1	2	3	5.6	1,024 / 256, 23 December 2026	programs
+windows	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	litert-lm	4	prompt	1K and longer	1	2	3	2.5	the same launches	programs
+windows	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	llama.cpp	16	reply	1K and longer	0.5	1	6	5.4	1,024 / 256, 16 threads, 23 December 2026	programs
+windows	Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	llama.cpp	16	reply	1K and longer	1	2	2	0.6	1,024 / 256, 16 threads, 23 December 2026	programs
+linux	AMD Ryzen 7 5800X 8-Core Processor	litert-lm	4	reply	1K and longer	0.5	1	7	4.4	Linux runs and a trial of 24 December 2026	programs
+linux	AMD Ryzen 7 5800X 8-Core Processor	litert-lm	4	reply	1K and longer	1	2	5	21.3	the same; 21.3 in one run beside another program, at most 0.7 in the trial	programs
+linux	AMD Ryzen 7 5800X 8-Core Processor	litert-lm	4	prompt	1K and longer	0.5	1	6	1.5	the same	programs
+linux	AMD Ryzen 7 5800X 8-Core Processor	litert-lm	4	prompt	1K and longer	1	2	6	3.2	the same	programs
+linux	AMD Ryzen 7 5800X 8-Core Processor	litert-lm	6	reply	1K and longer	0.5	1	8	2.2	the same	programs
+linux	AMD Ryzen 7 5800X 8-Core Processor	litert-lm	6	prompt	1K and longer	0.5	1	8	5.1	the same	programs
+linux	AMD Ryzen 7 5800X 8-Core Processor	litert-lm	6	reply	1K and longer	1	2	6	0.2	the trial of 24 December 2026	programs
+linux	AMD Ryzen 7 5800X 8-Core Processor	litert-lm	6	prompt	1K and longer	1	2	7	11.1	Linux runs and a trial of 24 December 2026	programs
+linux	AMD Ryzen 7 5800X 8-Core Processor	llama.cpp	8	reply	1K and longer	0.5	1	11	7.0	the same	programs
+linux	AMD Ryzen 7 5800X 8-Core Processor	llama.cpp	8	reply	1K and longer	1	2	6	7.0	the same	programs
+linux	AMD Ryzen 7 5800X 8-Core Processor	llama.cpp	8	prompt	1K and longer	0.5	1	8	20.2	the same; quiet runs differ by 15.4	programs
+linux	AMD Ryzen 7 5800X 8-Core Processor	llama.cpp	8	prompt	1K and longer	1	2	7	21.0	the same	programs
+mac	Mac16,9	executorch	8	prompt	1K and longer	2.5	4	7	1.9	least load	whole machine
+mac	Mac16,9	executorch	8	reply	any	2.5	4	10	4.1	least load and quiet	whole machine
+mac	Mac16,9	litert-lm	4	prompt	1K and longer	2.5	4	13	2.5	least load and quiet	whole machine
+mac	Mac16,9	litert-lm	4	prompt	short chat	2.5	4	15	9.8	least load and quiet	whole machine
+mac	Mac16,9	litert-lm	4	reply	any	2.5	4	28	3.0	least load and quiet	whole machine
+mac	Mac16,9	litert-lm	4	reply	any	4	6	7	3.2	least load and quiet	whole machine
+mac	Mac16,9	onnxruntime-genai	default	prompt	1K and longer	2.5	4	12	7.4	quiet	whole machine
+mac	Mac16,9	onnxruntime-genai	default	prompt	short chat	2.5	4	8	4.9	quiet	whole machine
+mac	Mac16,9	onnxruntime-genai	default	reply	any	2.5	4	20	13.3	quiet	whole machine
+mac	Mac16,9	onnxruntime-genai	default	reply	any	4	6	7	23.4	quiet	whole machine

@@ -961,7 +961,7 @@ class SameState(unittest.TestCase):
                 ("android", "executorch-qnn", "NPU"), ("android", "executorch-vulkan", "GPU")):
             self.assertEqual(board.place(plat, arm), want, (plat, arm))
         # one best number a place, and none across
-        line = {arm: cell("mac", arm, [v, v, v], NATIVE) for arm, v in (
+        line = {arm: cell("mac", arm, [v, v, v], NATIVE, day="2026-12-21") for arm, v in (
             ("mlx-swift", 90), ("llama.cpp", 80), ("onnxruntime-genai-cpu", 30), ("llama.cpp-cpu", 20), ("core-ai-ane", 50))}
         for _, a in line.values():
             a["launches"] = ["first", "second"]
@@ -1020,7 +1020,7 @@ class SameState(unittest.TestCase):
     def test_where_one_launch_a_side_is_not_enough(self):
         def app(plat, arm, value, launches=(0,), **extra):
             """A Mac's or an iPhone's number: each launch a cold pass and three counted ones."""
-            return arm, board.arm_row([row(plat, arm, LONG, n == 0, value, timestamp=f"2026-12-23T01:{m:02d}:{n:02d}Z",
+            return arm, board.arm_row([row(plat, arm, LONG, n == 0, value, timestamp=f"2026-12-21T01:{m:02d}:{n:02d}Z",
                                            **{**FOUR, **extra}) for m in launches for n in range(4)])
         why = lambda plat, *two: board.not_ranked(plat, LONG, *two)  # noqa: E731
         single = "one side has a single launch, and here one launch a side gave false orders"
@@ -1945,7 +1945,7 @@ class SameState(unittest.TestCase):
             path.write_text(f"campaign\tplace\twhy\n2026-07-30-fixture-mac\tCPU\t{why}\n", encoding="utf-8")
             for arms, campaign, stands in ((("litert-lm-cpu", "llama.cpp-cpu"), "2026-07-30-fixture-mac", False), (("litert-lm-cpu", "llama.cpp-cpu"), "2026-07-31-fixture-mac", True),
                                            (("mlx-swift", "llama.cpp"), "2026-07-30-fixture-mac", True)):       # the row measured again, and another place
-                pair = [cell("mac", arm, (v - .1, v, v + .1), SHORT, campaign=f"results/raw/{campaign}") for arm, v in zip(arms, (21, 42))]
+                pair = [cell("mac", arm, (v - .1, v, v + .1), SHORT, day=campaign[:10], campaign=f"results/raw/{campaign}") for arm, v in zip(arms, (21, 42))]
                 pair = [(arm, {**a, "launches": a["launches"] * 2}) for arm, a in pair]
                 self.assertEqual(board.order("mac", SHORT, *pair)[0], 1)
                 with patch.object(board, "DISTURBED_RUNS_TSV", str(path)):
@@ -2845,33 +2845,33 @@ class SameState(unittest.TestCase):
     def test_what_other_programs_cost_on_a_processor_goes_by_machine_engine_and_threads(self):
         """The slower side owes the largest loss on record for its machine, engine, threads, number, task and cores, times the usual 5 %; the faster one owes nothing."""
         line = lambda threads, number, cost, engine="litert-lm": dict(platform="mac", machine="Mac16,9", engine=engine, threads=threads, number=number, task="1K and longer",  # noqa: E731
-                                                                      cores_from="0.5", cores_to="1", launches="7", cost_pct=cost)
+                                                                      reading="whole machine", cores_from="2.5", cores_to="4", launches="7", cost_pct=cost)
         costs = [line("default", "reply", "7"), line("default", "prompt", "20"), line("4", "reply", "30"), line("default", "reply", "90", "executorch")]
 
-        def pair(lead, slow="0.6", fast="", top=.1, threads="", task=LONG, **more):
-            out = [cell("mac", arm, (v - .1, v, v + up), task, **{"ttft_ms": str(first), "harness_stamp": "2026-07-30-protocol-r4", "device": "Mac16,9", "cpu_threads": threads, "beside_cores": c,
-                                                                  "beside_read": c and "whole machine", **more})
+        def pair(lead, slow="2.6", fast="", top=.1, threads="", task=LONG, **more):
+            out = [cell("mac", arm, (v - .1, v, v + up), task, **{"ttft_ms": str(first), "harness_stamp": "2026-07-30-protocol-r4", "device": "Mac16,9", "cpu_threads": threads, "beside_cores": c or "0",
+                                                                  "beside_read": "whole machine", **more})
                    for arm, v, first, c, up in (("litert-lm-cpu", 21, 1000 + 10 * lead, slow, top), ("llama.cpp-cpu", 21 * (1 + lead / 100), 1000, fast, .1))]
             return [(arm, {**a, "launches": a["launches"] * 2}) for arm, a in out]
         with patch.object(board, "_beside_costs", lambda path: costs):
             for lead, more, metric, want in (
-                    (12, {}, "decode_tps", None), (13, {}, "decode_tps", 1), (13, {"fast": "0.6"}, "decode_tps", 1),       # 1.05 x 1.07
+                    (12, {}, "decode_tps", None), (13, {}, "decode_tps", 1), (13, {"fast": "2.6"}, "decode_tps", 1),       # 1.05 x 1.07
                     (25, {}, "ttft_ms", None), (27, {}, "ttft_ms", 1),                                                     # 1.05 x 1.2
-                    (6, {"slow": "", "fast": "0.6"}, "decode_tps", 1), (6, {"slow": "", "fast": "9.2"}, "ttft_ms", 1),     # beside the faster one
+                    (6, {"slow": "", "fast": "2.6"}, "decode_tps", 1), (6, {"slow": "", "fast": "9.2"}, "ttft_ms", 1),     # beside the faster one
                     (36, {"threads": "4"}, "decode_tps", None), (37, {"threads": "4"}, "decode_tps", 1),                   # another number of threads, another size
-                    (95, {"threads": "8"}, "decode_tps", None), (95, {"slow": "1.0"}, "decode_tps", None), (95, {"device": "Mac14,3"}, "decode_tps", None),     # no size on record
+                    (95, {"threads": "8"}, "decode_tps", None), (95, {"slow": "4.0"}, "decode_tps", None), (95, {"device": "Mac14,3"}, "decode_tps", None),     # no size on record
                     (95, {"prompt_tokens": "19", "task": SHORT}, "decode_tps", None),
                     (13, {"top": 1.5}, "decode_tps", None), (13, {"top": 1.5, "slow": ""}, "decode_tps", 1)):              # its fastest launch with the loss added reaches the other side
                 two = pair(lead, **more)
                 task = more.get("task", LONG)
                 self.assertEqual([(board.order("mac", task, *x, metric) or [None])[0] for x in (two, two[::-1])], [want, want and 1 - want], (lead, more, metric))
                 self.assertEqual(any("other programs" in w for w in board.not_ranked("mac", task, *two, metric)), want is None, (lead, more, metric))
-            self.assertIn("other programs ran beside a launch (0.6 cores), and a lead of 12.4 % or less proves nothing then", board.not_ranked("mac", LONG, *pair(12)))
+            self.assertIn("other programs ran beside a launch (2.6 cores), and a lead of 12.4 % or less proves nothing then", board.not_ranked("mac", LONG, *pair(12)))
             self.assertEqual(board.order_words("mac", LONG, *pair(13), names=("A", "B")), "B is faster (same bits); other programs ran beside A; the lead is larger than what they are known to cost")
-            self.assertEqual(board.order_words("mac", LONG, *pair(13, slow="", fast="0.6"), names=("A", "B")), "B is faster (same bits); other programs ran beside B; it was faster all the same")
-            says = "⚠ other programs ran beside a launch (0.6 cores); its reply is called the slower one only where the other leads by more than {} %, its prompt speed and first token {}"
+            self.assertEqual(board.order_words("mac", LONG, *pair(13, slow="", fast="2.6"), names=("A", "B")), "B is faster (same bits); other programs ran beside B; it was faster all the same")
+            says = "⚠ other programs ran beside a launch (2.6 cores); its reply is called the slower one only where the other leads by more than {} %, its prompt speed and first token {}"
             for threads, words in (("", says.format(12.4, "only where the other leads by more than 26 %")), ("4", says.format(36.5, "never")),
-                                   ("8", "⚠ other programs ran beside a launch (0.6 cores); never called the slower one")):
+                                   ("8", "⚠ other programs ran beside a launch (2.6 cores); never called the slower one")):
                 self.assertEqual(board.beside_mark("mac", *pair(12, threads=threads)[0]), words)
 
     def test_fewer_than_half_of_the_launches_beside_other_programs_need_no_measured_loss(self):
@@ -2916,6 +2916,25 @@ class SameState(unittest.TestCase):
         self.assertEqual(board.beside_mark("windows", *pair(seven, two * 2 + quiet[:3])[0]), "⚠ other programs ran beside a launch (1.1 cores); never called the slower one")
         self.assertLess(board.doubt("windows", NATIVE, *one), 1.2)
 
+    def test_a_quiet_whole_mac_has_its_order_and_colour(self):
+        def number(runtime, speed, load):
+            rows = [row("mac", runtime, LONG, n == 0, speed, 4 * i + n, **FOUR, device="Mac16,9", cpu_threads="4",
+                        beside_read="whole machine", beside_cores=str(cores)) for i, cores in enumerate(load) for n in range(4)]
+            return runtime, board.arm_row(rows)
+
+        fast = number("llama.cpp-cpu", 40, [1, 2, 1])
+        for loads, wins in (([2.49] * 3, True), ([3.2] * 3, True), ([9, 1, 2], True), ([9, 9, 2], False)):
+            slow = number("litert-lm-cpu", 20, loads)
+            self.assertEqual(bool(board.order("mac", LONG, slow, fast)), wins)
+            self.assertEqual(bool(board.beside_mark("mac", *slow)), max(loads) >= 2.5)
+            if max(loads) < 2.5:
+                self.assertEqual(board.ranks("mac", LONG, dict(a=slow, b=fast)), {"b": "best"})
+                self.assertNotIn("other programs", " ".join(board.row_notes("mac", LONG, slow)).lower())
+        old = fast[0], dict(fast[1], campaign="old", beside_read="counted passes")
+        self.assertIsNone(board.order("mac", LONG, slow, old))
+        self.assertIn(board.LOAD_UNKNOWN, board.not_ranked("mac", LONG, slow, old))
+        self.assertFalse(board.held_back("mac", LONG, slow, "decode_tps", old))
+
     def test_the_table_of_what_other_programs_cost(self):
         """devices/beside-cost.tsv: every line names its launches, and one with fewer than five of them counts for nothing."""
         with open(board.BESIDE_COST_TSV, encoding="utf-8", newline="") as fh:
@@ -2925,7 +2944,7 @@ class SameState(unittest.TestCase):
         self.assertLess(len(counted), len(lines))
         for x in lines:
             self.assertIn(x["number"], ("reply", "prompt"))
-            self.assertIn(x["task"], ("1K and longer", "short chat"))
+            self.assertIn(x["task"], ("1K and longer", "short chat", "any"))
             self.assertEqual(x["engine"], board._engine(x["engine"] + "-cpu"))
             self.assertLessEqual(board.cores_beside(x["platform"], "CPU"), float(x["cores_from"]))
             self.assertLess(float(x["cores_from"]), float(x["cores_to"]))
@@ -4702,8 +4721,8 @@ class SameState(unittest.TestCase):
         """On a Mac's CPU too, where the words for other programs go by how many cores they took: none may be on record."""
         low = "a release that reads a long prompt too slowly"
         with patch.object(board, "known_low", lambda *x: low):
-            for cores, more in (("", ""), ("0.2", ""), ("1.2", "(1.2 cores); never called the slower one")):
-                mark = board.beside_mark("mac", *cell("mac", "litert-lm-cpu", (20, 20.1, 20.2), SHORT, beside_cores=cores, beside_read=cores and "whole machine"))
+            for cores, more in (("", ""), ("0.2", ""), ("1.2", ""), ("3.2", "(3.2 cores); never called the slower one")):
+                mark = board.beside_mark("mac", *cell("mac", "litert-lm-cpu", (20, 20.1, 20.2), SHORT, day="2026-12-25" if cores else "2026-12-21", beside_cores=cores, beside_read=cores and "whole machine"))
                 self.assertTrue(mark.startswith(f"⚠ {low}; never called the slower one"), mark)
                 self.assertEqual((mark.count("⚠"), mark.endswith(more)), (2 if more else 1, True), mark)
 

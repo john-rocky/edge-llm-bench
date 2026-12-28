@@ -92,6 +92,8 @@ REASONS = (
     (r"not the same context length", "maybe", "the list has to set one context length for both"),
     (r"not the same kind of number", "sitting", "both counted the same way"),
     (r"other programs ran beside", "sitting", "on a machine where nothing else runs"),
+    (r"another program used the GPU", "sitting", "on a machine where nothing else runs"),
+    (r"how busy the computer was is not known", "sitting", "runs whose records say how busy the whole computer was"),
     (r"started with less than 20 % of the battery", "sitting", "with a charged battery"),
     (r"not started on the same cores|the cores were not recorded|ran on other cores than the bench gave it", "sitting",
      "both on the same cores, on record"),

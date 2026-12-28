@@ -152,6 +152,9 @@ jobs:
       - name: how far two sets of runs of one program lie apart, and which runs are left out of that count
         if: ${{ !cancelled() }}
         run: python scripts/test_count_sittings_differ.py
+      - name: what other work on a Mac costs a CPU pass and how it affects an order
+        if: ${{ !cancelled() }}
+        run: python scripts/test_count_beside_cost.py
       - name: a LiteRT-LM file that runs with a context length of its own, and the orders beside it
         if: ${{ !cancelled() }}
         run: python scripts/test_context_length.py
