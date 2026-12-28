@@ -1,0 +1,50 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-29T07:23:41+09:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-loop"
+   ],
+   "runs": 4,
+   "runs_off": 4,
+   "detail": "4 of 4 replies a repetition loop",
+   "sample": "1. 手机可以实时查看视频通话，无需等待。 2. 手机可以实时查看视频通话，无需等待。 3. 手机可以实时查看视频通话，无需等待。 4. 手机可以实时查看视频通话，无需等待。 5. 手机可以实时查看视频通话，无需等待。 6. 手机可以实时查看视频通话，无需等待。 7. 手机可以实时查看视频通话，无需等待。 8. 手机…",
+   "run_rules": {
+    "6CA27FD7-3EF3-4DFF-8505-37D94EC33F8E": [
+     "reply-loop"
+    ],
+    "821E4695-2E88-42CD-8C7A-E2CF9CDE4DB5": [
+     "reply-loop"
+    ],
+    "C703CDDC-05DE-4BE6-BCF9-DBDA494C99E4": [
+     "reply-loop"
+    ],
+    "E549F155-E40F-4307-B895-C2A5CAC60305": [
+     "reply-loop"
+    ]
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "03F3B57B-E76D-46A4-B4A3-05C46F8099D1": [],
+    "4B18E1E2-5E3D-4267-BB40-B0489EA2A13E": [],
+    "F5222D41-0D91-4CDF-94E9-FFF849F82D05": []
+   }
+  }
+ }
+}
