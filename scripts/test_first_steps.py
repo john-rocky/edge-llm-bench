@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The first-step table, from timed passes and the stored limits."""
 import contextlib
+import datetime
 import io
 import json
 from pathlib import Path
@@ -9,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 import first_steps
+import new_records
 import prompt_clock
 from test_first_step import TWO
 
@@ -126,6 +128,7 @@ class FirstSteps(unittest.TestCase):
             self.assertFalse(first_steps.check_line(line, recounted, True))
             self.assertFalse(first_steps.check_line(line, dict(recounted, whole="261"), True))
             self.assertTrue(first_steps.check_line(line, dict(recounted, whole="262"), True))
+            self.assertFalse(first_steps.check_line(line, dict(recounted, whole="210"), True))       # back at the stored value
             self.assertFalse(first_steps.check_line(line, dict(recounted, whole_lowest="170"), True))
             self.assertTrue(first_steps.check_line(line, dict(recounted, whole_lowest="169"), True))
             self.assertFalse(first_steps.check_line(line, dict(recounted, models="99", **{"measured on": "9999 timed runs"}), True))
@@ -133,6 +136,21 @@ class FirstSteps(unittest.TestCase):
         self.assertIn("whole: 210 -> 262 (expected 238)", out.getvalue())
         self.assertIn("whole_lowest: 188 -> 170\n", out.getvalue())
         self.assertIn("whole_lowest: 188 -> 169 (expected 188)", out.getvalue())
+
+    def test_a_value_that_new_runs_move_is_named_some_days_before_it_fails(self):
+        def day(ago):
+            return f"{datetime.date.today() - datetime.timedelta(ago)}T00:00:00Z"
+
+        first = run(timestamp=day(20))
+        line, = first_steps.Calibration([first], [prompt_clock.first_steps()[0]]).table()
+        for ago, more, code in ((1, {}, 0), (new_records.DAYS + 1, {}, 1), (1, {"measured on": line["measured on"].replace("1 timed", "9 timed", 1)}, 1)):
+            rows = [first, *(run(timestamp=day(ago), first_step_ms="300", first_step_in_reply_ms="240") for _ in range(2))]
+            with self.subTest(ago=ago, more=more), patch.object(first_steps, "summary", lambda numbers=None: rows), patch.object(first_steps, "RAW", "no folder"), \
+                    patch.object(first_steps, "DIFFERENCES", {}), patch.object(prompt_clock, "first_steps", lambda: [dict(line, **more)]), \
+                    contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(first_steps.main(["--check"]), code)
+            self.assertIn("whole: 200 -> 300 (expected 200)", out.getvalue())
+            self.assertEqual("needs a person" in out.getvalue(), not code)
 
     def test_the_table_names_the_limits(self):
         rows = first_steps.summary()

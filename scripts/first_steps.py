@@ -17,6 +17,7 @@ import statistics
 import sys
 
 import cpu_weights
+import new_records
 from build_summary import _log_first_steps, file_records, iter_device_records, platform_of, raw_log_of, record_arm, session_rejected_of, two_forms_of
 import prompt_clock
 from bench_common import DEVICE_DISPLAY, atomic_write, in_cells
@@ -243,6 +244,16 @@ class Calibration:
         return {**line, **sizes, "models": str(len({model for _, _, model, _, _ in samples})),
                 "measured on": measured_on(line, runs, self.raw)}, runs, graphs
 
+    def moved_since(self, line):
+        """The first day from which on the runs so far give another value than the ones written down for the line."""
+        samples, since = self.samples[kind(line)], ""
+        for day in sorted({(row.get("timestamp") or "")[:10] for _, row, *_ in samples}, reverse=True):
+            _, moved, _, _ = differences(line, self._count(line, [s for s in samples if (s[1].get("timestamp") or "")[:10] <= day])[0], self.raw)
+            if not moved:
+                break
+            since = day
+        return since or "2026-01-01"
+
     def recount_with_graphs(self, without=()):
         """(Stored line, new line, its passes, files timed with the prompt) for each kind."""
         hidden = {id(row) for row in without}
@@ -318,8 +329,9 @@ def close(counted, expected):
     return counted == expected or bool(counted and expected and abs(Decimal(counted) - Decimal(expected)) <= abs(Decimal(expected)) / 10)
 
 
-def check_line(old, new, raw):
-    """Print each difference. True when a value lies more than a tenth away from what is written down for it, or a count has fallen by more than a tenth. The counts grow with the records."""
+def differences(old, new, raw):
+    """(The changed fields in words, whether a value lies more than a tenth away both from the stored one and from the one written down for it, whether a count
+    has fallen by more than a tenth, and why the values differ). The counts grow with the records."""
     stored, counted = figures(old), figures(new)
     expected = DIFFERENCES.get(kind(old))
     if expected:
@@ -329,23 +341,33 @@ def check_line(old, new, raw):
         was, want = was.split(), want.split()
     else:
         was, want, reason = stored, stored, ""
-    failed = False
-    differences = []
+    moved = fallen = False
+    words = []
     for field, a, b, x, y in zip((*SIZES, "models", "runs"), stored, counted, was, want):
         if Decimal(a or "0") != Decimal(x or "0"):
             y = a
-        known = 10 * int(b or 0) >= 9 * int(y or 0) if field in ("models", "runs") else close(b, y)
+        if field in ("models", "runs"):
+            known = 10 * int(b or 0) >= 9 * int(y or 0)
+            fallen |= not known
+        else:
+            known = close(b, y) or close(b, a)
+            moved |= not known
         if a != b or not known:
             expected_value = f" (expected {y or 'blank'})" if not known else ""
-            differences.append(f"  {field}: {a or 'blank'} -> {b or 'blank'}{expected_value}")
-        failed |= not known
-    if differences:
-        status = "Changed" if failed else "Known difference"
+            words.append(f"  {field}: {a or 'blank'} -> {b or 'blank'}{expected_value}")
+    return words, moved, fallen, reason
+
+
+def check_line(old, new, raw):
+    """Print each difference. True when one of them is not known."""
+    words, moved, fallen, reason = differences(old, new, raw)
+    if words:
+        status = "Changed" if moved or fallen else "Known difference"
         print(f"{kind_text(old)}. {status}. {new['measured on'] if new else 'No timed runs'}")
         if reason:
             print(f"  {reason}")
-        print("\n".join(differences))
-    return failed
+        print("\n".join(words))
+    return moved or fallen
 
 
 def show_run(row, numbers):
@@ -367,7 +389,8 @@ def main(argv=None):
         print("No results/raw folder. First GPU passes are counted from the summary only.", file=sys.stderr)
     numbers = {}
     rows = summary(numbers=numbers if args.runs else None)
-    recounted = list(Calibration(rows, raw=raw).recount_with_graphs())
+    count = Calibration(rows, raw=raw)
+    recounted = list(count.recount_with_graphs())
     if not (args.check or args.runs):
         with open(TABLE, encoding="utf-8") as fh:
             head = [line for line in fh if line.startswith("#")]
@@ -377,7 +400,7 @@ def main(argv=None):
             writer = csv.DictWriter(fh, FIELDS, delimiter="\t", lineterminator="\n")
             writer.writeheader()
             writer.writerows(new for _, new, _, _ in recounted if new is not None)
-    changed = False
+    changed, moved = False, []
     notes = sys.stdout if args.check or args.runs else sys.stderr
     for old, new, runs, graphs in recounted:
         if bound_only(old):
@@ -386,8 +409,12 @@ def main(argv=None):
             print(f"{kind_text(old)}. {new['measured on'] if new else 'No timed runs'}")
             for row in runs:
                 show_run(row, numbers)
-        elif args.check:
-            changed |= check_line(old, new, raw)
+        elif args.check and check_line(old, new, raw):
+            if differences(old, new, raw)[2]:
+                changed = True
+            else:
+                moved.append((count.moved_since(old), f"methodology/first-steps.tsv: {kind_text(old)}: the runs give another value than the stored one. "
+                              "Read them with scripts/first_steps.py --runs and write the reason into DIFFERENCES"))
         for file, samples in sorted(graphs.items()):
             print(f"{kind_text(old)}. {file}: {len(samples)} runs with the first token in the prompt.", file=notes)
             changed |= args.check
@@ -395,6 +422,7 @@ def main(argv=None):
                 for row in samples:
                     show_run(row, numbers)
     if args.check:
+        changed |= bool(new_records.overdue(moved))
         for missing in sorted(DIFFERENCES.keys() - {kind(line) for line, _, _, _ in recounted}):
             print(f"Missing line: {', '.join(part for part in missing if part)}")
             changed = True
