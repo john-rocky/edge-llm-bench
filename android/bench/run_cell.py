@@ -2559,6 +2559,15 @@ def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, c
     return passes, checks
 
 
+def apply_pass_conditions(conditions, one, first_ever):
+    """Keep the launch's readings only where the pass has no span of its own."""
+    if "besideCores" in one:
+        for key in ("besideEngineCores", "besideOnEngineCores", "coreBusyPercent",
+                    "besideNames", "besideNamesSeconds", "besideBenchPercent"):
+            conditions.pop(key, None)
+    conditions.update(one, launchFirstEver=first_ever)
+
+
 def pass_cpu_flags(one, launch_flags):
     """cpu-cap-rule's flags of one pass (two_pass_launch): cpu-capped by the ceilings of that pass, the launch's where they
     were not read; the start gate's flag is the launch's."""
@@ -2672,22 +2681,29 @@ def memory_parts(console, passes=()):
 
 def beside_reads(console):
     """BESIDE_READ's lines of one launch -> (ticks, lists, engine). ticks = {"at", "busy": seconds the cores had worked, without
-    the engine's and the GPU driver's, "engine", "faults", "cores": {core: seconds it had worked, the engine's included}} in order;
+    the engine's and the GPU driver's, "engine", "faults", "allowed": the mask read with this tick or None,
+    "cores": {core: seconds it had worked, the engine's included}} in order;
     lists = {"from", "to": the time between two lists of the processes, "used": [(seconds, name, core it last ran on, a helper of
     this launch?, pid)], "bench": seconds of all those helpers}; engine = (pid, name), None where another process or only the shell or
     the time limit around it was found."""
     ticks, lists, engine = [], [], None
+    pending = None  # The BUSY line after a status read gives its time.
     for line in console.split("===ENGINE_OUTPUT===", 1)[0].splitlines():
         words = line.split()
         try:
-            if words[:1] == ["BUSY"] and len(words) >= 11:
+            if words[:1] == ["Cpus_allowed_list:"] and len(words) == 2:
+                pending = cpu_set(words[1])
+            elif words[:1] == ["BUSY"]:
+                allowed, pending = pending, None
+                if len(words) < 11:
+                    continue
                 if words[8] == "-":     # not started yet: it has used nothing; later: it is gone
                     if ticks:
                         continue
                     words[8] = "0"
                 now = [float(w) for w in words[1:11]]
                 ticks.append({"at": now[0], "busy": (sum(now[1:7]) - now[7] - now[8]) / 100, "engine": now[7] / 100,
-                              "faults": int(now[9]),
+                              "faults": int(now[9]), "allowed": allowed,
                               "cores": {int(k): int(v) / 100 for k, v in (w.split(":") for w in words[11:])}})
             elif words[:2] == ["BESIDE", "from"] and len(words) == 5:
                 lists.append({"from": float(words[2]), "to": float(words[4]), "used": [], "bench": 0.0})
@@ -2708,7 +2724,7 @@ def beside_reads(console):
 def beside_cores(console, start=None, end=None):
     """same-state-rule for one launch, or for its pass between start and end (epoch seconds); {} where it was not read:
       besideCores         how many of the phone's cores other programs kept busy, on average. Other programs may run even on an idle phone.
-      besideEngineCores   the same on the cores the engine was allowed to run on (cpusAllowedList): there each of its threads
+      besideEngineCores   the same on the cores the engine was allowed on during this span: there each of its threads
                           waits for the slowest one, so one busy program can hold up all of them. 1.0 = one whole core
       besideOver          "pass" or "launch": what the two run over. For a pass, from the last read before it to the first one
                           after it, so up to half a second on each side counts with it
@@ -2744,7 +2760,15 @@ def beside_cores(console, start=None, end=None):
            "engineCores": round((last["engine"] - first["engine"]) / seconds, 2),
            "engineMajorFaults": last["faults"] - first["faults"]}
     busy = {c: (last["cores"][c] - first["cores"][c]) / seconds for c in sorted(first["cores"]) if c in last["cores"]}
-    allowed = set().union(*(cpu_set(a) for a in cpu_reads(console)[2]))
+    if start is None:
+        allowed = set().union(*(cpu_set(a) for a in cpu_reads(console)[2]))
+    else:
+        allowed = set()
+        for tick in ticks:
+            if tick["allowed"] and tick["at"] < end:
+                if tick["at"] <= start:  # only the last mask at the start still applies
+                    allowed.clear()
+                allowed.update(tick["allowed"])
     if busy and allowed and allowed <= busy.keys():
         on_them = sum(busy[c] for c in allowed) - (last["engine"] - first["engine"]) / seconds
         out["besideEngineCores"] = round(min(max(0.0, on_them), others), 2)
@@ -3838,7 +3862,7 @@ def main():
             if two_pass:
                 # this launch built the engine's caches, so neither of its passes is a run of the cell: both records say it,
                 # here and in metrics.firstEver
-                row["conditions"].update(passes[iteration - 1]["conditions"], launchFirstEver=metrics["firstEver"])
+                apply_pass_conditions(row["conditions"], passes[iteration - 1]["conditions"], metrics["firstEver"])
             if extended:
                 row["conditions"]["iterationIndex"] = iteration
                 row["conditions"]["regime"] = (("cold" if iteration == 1 else "warm") if paired

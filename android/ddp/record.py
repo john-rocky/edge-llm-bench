@@ -824,7 +824,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                 # as run_cell.main: this launch built the engine's caches, so neither of its passes is a run of the cell;
                 # and a record of one pass is judged by the ceilings of that pass
                 one = passes[iteration - 1]
-                row["conditions"].update(one["conditions"], launchFirstEver=metrics.get("firstEver", False))
+                run_cell.apply_pass_conditions(row["conditions"], one["conditions"], metrics.get("firstEver", False))
                 row_cpu_flags = run_cell.pass_cpu_flags(one, cpu_flags) + one["flags"]
             row["conditions"]["iterationIndex"] = iteration
             row["conditions"]["regime"] = (("cold" if iteration == 1 else "warm") if paired

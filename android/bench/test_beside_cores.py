@@ -129,6 +129,25 @@ PASSES = ((100, 110), (110, 120))
 
 
 class AnswerOfAPhone(unittest.TestCase):
+    def test_only_the_masks_of_this_pass_count(self):
+        log = SHARED.replace("list: 4", "list: 1,4").replace("BUSY 110", "Cpus_allowed_list: 4\nBUSY 110")
+        log = log.replace("BUSY 120", "Cpus_allowed_list: 1,4\nBUSY 120")
+        self.assertEqual(run_cell.beside_cores(log, 111, 119)["besideEngineCores"], 0)
+        wider = SHARED.replace("BUSY 110", "Cpus_allowed_list: 1,4\nBUSY 110")
+        self.assertEqual(run_cell.beside_cores(wider, 101, 119)["besideEngineCores"], 0.55)
+        self.assertEqual(run_cell.beside_cores(log)["besideEngineCores"], 0.55)
+
+    def test_a_later_mask_cannot_fill_in_for_a_missing_one(self):
+        log = SHARED.replace("Cpus_allowed_list: 4\n", "").replace("BUSY 120", "Cpus_allowed_list: 4\nBUSY 120")
+        row = run_cell.beside_cores(log)
+        self.assertIn("besideOnEngineCores", row)
+        one = run_cell.beside_cores(log, 100, 110)
+        self.assertNotIn("besideEngineCores", one)
+        run_cell.apply_pass_conditions(row, one, False)
+        self.assertNotIn("besideEngineCores", row)
+        self.assertNotIn("besideOnEngineCores", row)
+        self.assertEqual((row["besideCores"], row["besideNames"]), (1.1, ["bench md5sum:50%"]))
+
     def test_a_helper_that_shares_the_engines_core(self):
         one, two = (run_cell.beside_cores(SHARED, *p) for p in PASSES)
         self.assertAlmostEqual(one["besideEngineCores"], 0.5, delta=0.06)     # the two share one core
