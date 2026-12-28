@@ -337,7 +337,7 @@ DIFFERENCES = {
         "1.37 1.08 9.74 1.21 0.91 9.66 14 112", "1.31 1.08 10.46 1.22 0.86 10.39 13 125",
         "The early 112 passes give a reply low of 0.87. Today's count also covers later 1K text sessions, and leaves out one that does not count."),
     ("", "CPU", "first", "short-chat"): (
-        "3.48 1.33 23.17 3.46 1.10 22.98 7 54", "3.05 1.42 23.17 3.03 1.21 22.98 7 63",
+        "3.48 1.33 23.17 3.46 1.10 22.98 7 54", "3.05 1.67 23.17 3.03 1.48 22.98 7 74",
         "The first 54 passes come from December 20 to 24. Today's count also covers later chat sessions."),
     ("", "CPU", "later", ""): (
         "1.11 0.98 1.46 0.97 0.89 1.15 14 112", "1.10 0.98 1.48 0.99 0.89 1.17 13 125",
