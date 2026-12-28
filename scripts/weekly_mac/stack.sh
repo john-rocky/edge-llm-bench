@@ -240,7 +240,13 @@ for tag in $pending -- $again; do
     || { leave "part $tag: expected_hours '$eh' is not a number of hours in (0, 12]"; continue; }
   rungs=$(entry "$tag" '.rungs // [] | .[]') || { leave "cannot read the rungs of part $tag"; continue; }
   # what the queue keeps free for the part: its mem_gb in schedule.json, never less than 24 GB
-  mem=$(entry "$tag" '[.mem_gb // 24, 24] | max') || { leave "cannot read mem_gb of part $tag"; continue; }
+  # A release's list is no part of schedule.json: it takes the device's own queue.mem_gb, as in dashboard_job.py queue_sittings.
+  if [ "$tag" = release ] && [ -n "$release_hours" ]; then
+    mem=$(printf '%s' "$sched" | jq -r '[.devices.m4max.queue.mem_gb // 24, 24] | max')
+  else
+    mem=$(entry "$tag" '[.mem_gb // 24, 24] | max')
+  fi
+  [[ "$mem" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { leave "cannot read mem_gb of part $tag"; continue; }
   if [ -n "$rungs" ]; then
     # a part with rungs goes in short sessions, one per rung file still without an admitted session this week
     # (the job counts the part done once every rung has one); each rung's hold = its launches at the part's

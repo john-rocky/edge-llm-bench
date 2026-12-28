@@ -78,6 +78,8 @@ elif args[:3] == ['-r', '--arg', 't']:
             print(part.get(prop[1:], 'null'))
         else:
             raise AssertionError(query)
+elif args == ['-r', '[.devices.m4max.queue.mem_gb // 24, 24] | max']:
+    print(max(json.load(sys.stdin)['devices']['m4max'].get('queue', {}).get('mem_gb', 24), 24))
 elif args == ['-r', '.devices.m4max.queue.number // empty']:
     print(json.load(sys.stdin)['devices']['m4max'].get('queue', {}).get('number') or '')
 elif args[0] == '-r' and args[1:] in (['.devices.m4max.parts // [] | .[].tag'], ['.devices.m4max.monthly // [] | .[].tag']):
@@ -230,6 +232,7 @@ else:
         print(*first, sep="\n")
         run(env, "stack.sh", TEST_PENDING="release")
         added, given = map(json.loads, (root / "adds.jsonl").read_text().splitlines())
+        assert added[added.index("--mem-need") + 1] == "48", added
         assert added[-1] == "release" and label in added and "4500" in added and given == ["number", "fixture-queue-20261221-090000-1", "2"], (added, given)
         (root / "adds.jsonl").unlink()
         out = run(dry_env, "part.sh", "release", **pending)
@@ -427,7 +430,7 @@ esac
     rung_e1 = "matrices/m4max-e-r1.cells"
     rung_e2 = "matrices/m4max-e-r2.cells"
     schedule = {"anchors": "matrices/anchors.cells", "devices": {"m4max": {
-        "env": {"BENCH_EXTRA_CATALOG": "models/extra-catalog.json"}, "parts": [
+        "env": {"BENCH_EXTRA_CATALOG": "models/extra-catalog.json"}, "queue": {"mem_gb": 48}, "parts": [
         {"tag": "a", "expected_hours": 2, "cells": part_a, "rungs": [rung1, rung2, rung3],
          "extra_catalog": "models/updates-pairs-catalog.json"},
         {"tag": "b", "expected_hours": 0.333333, "cells": part_b},
