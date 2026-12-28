@@ -59,9 +59,10 @@ PROPS = ("ro.product.model: SM-S942U1\nro.product.device: m1q\nro.build.fingerpr
 
 class LabPhones(unittest.TestCase):
     def setUp(self):
-        plain = patch.dict(cell.phone_settings.LLAMA_CPU, clear=True)     # but for the case that has a table of its own
-        plain.start()
-        self.addCleanup(plain.stop)
+        for table in (cell.phone_settings.LLAMA_CPU, cell.phone_settings.LLAMA_GPU):
+            plain = patch.dict(table, clear=True)     # but for the case that has a table of its own
+            plain.start()
+            self.addCleanup(plain.stop)
         tmp = tempfile.TemporaryDirectory(prefix="two-pass-ddp-")
         self.addCleanup(tmp.cleanup)
         self.tmp = pathlib.Path(tmp.name)
