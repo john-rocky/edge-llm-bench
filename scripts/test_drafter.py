@@ -916,6 +916,24 @@ class Apart(Fixture):
         self.assertIn(f"\n{judge.HELPER_LEFT_OUT}:\n\n" + "\n".join(f"- {line}" for line in left_out) + "\n", markdown)
         self.assertIn(f"<details><summary>{judge.HELPER_LEFT_OUT}</summary><ul>" + "".join(f"<li>{page.esc(line)}</li>" for line in left_out), shown)
 
+    def test_the_settings_line_names_the_programs_of_the_table(self):
+        table = {"mlx-vlm": {"mlx-community/gemma-4-e2b-it-4bit": {"a/helper": {"blockSize": 6}}, "mlx-community/gemma-4-31b-it-4bit": {"a/helper": {"blockSize": 6}},
+                             "mlx-community/gemma-4-e4b-it-4bit": {"a/helper": {"blockSize": 4}}, "mlx-community/Qwen3.8-27B-4bit": {"a/helper": {}}}}
+        with unittest.mock.patch.object(judge.drafters, "load_table", return_value=table):
+            said = judge.helper_settings({"mlx-vlm"})
+            self.assertIn("asks for with --draft-block-size (4 for Gemma 4 E4B; 6 for Gemma 4 31B, Gemma 4 E2B).", said)
+            self.assertNotIn("LiteRT-LM", said)
+        with unittest.mock.patch.object(judge.drafters, "load_table", return_value={"mlx-vlm": {}}):
+            self.assertNotIn("--draft-block-size", judge.helper_settings({"mlx-vlm"}))
+        folder = records.read(self.results.path)
+        for text in (page.render(news.compute(folder)), "\n".join(judge.drafter_lines(folder.rows))):
+            line, = set(re.findall(r"All questions ran with the same settings\.[^\n<]*", text))
+            self.assertIn("LiteRT-LM has speculative decoding on", line)
+            self.assertNotIn("mlx-vlm", line)
+            self.assertIn("It counts the first step too", text)
+        self.assertIn("llama.cpp can use a helper model too.", judge.helper_notes({"litert-lm"})[-2])
+        self.assertNotIn("can use a helper model too", " ".join(judge.helper_notes({"llama.cpp"})))
+
     def test_both_tables_give_the_middle_counts_and_compare_every_whole_reply(self):
         reply = "On-device AI can process information on a phone. It keeps photos and other private files on that device."
         for source in sorted(Path(self.results.path, "raw", self.sitting, "app-path-android").glob("*drafter*.json")):

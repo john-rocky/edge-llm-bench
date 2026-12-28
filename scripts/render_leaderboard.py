@@ -5956,14 +5956,33 @@ HELPER_AVAILABILITY = "Which models have a helper model"
 HELPER_AVAILABILITY_COLUMNS = ("model", *drafters.HELPER_PROGRAMS.values())
 
 
-def helper_notes():
+def helper_settings(programs):
+    """What the programs of a table were told in the runs with a helper. The numbers that a helper's page asks for stand in models/drafters.json."""
+    asked = collections.defaultdict(set)
+    for model, helpers in drafters.load_table()["mlx-vlm"].items():
+        for entry in helpers.values():
+            if entry.get("blockSize"):
+                asked[entry["blockSize"]].add(logical_model(model).split(" (")[0])
+    sizes = "; ".join(f"{size} for {', '.join(sorted(models))}" for size, models in sorted(asked.items()))
+    lines = {"litert-lm": "LiteRT-LM has speculative decoding on, as its guide recommends for every task on a GPU.",
+             "mlx-swift": "MLX makes as many guesses a round as the helper was made for.",
+             "mlx-vlm": "mlx-vlm makes as many guesses a round as the helper was made for"
+                        + (f", or as many as the helper’s page asks for with --draft-block-size ({sizes})." if sizes else "."),
+             "llama.cpp": "llama.cpp keeps its own number of guesses a round."}
+    return " ".join(["All questions ran with the same settings.", *(line for program, line in lines.items() if program in programs)])
+
+
+def helper_notes(programs):
     prompt_file = "prompts/text-kinds.md"
     prompt_notes = Path(ROOT, prompt_file).read_text(encoding="utf-8").splitlines()
     fixed = next(line for line in prompt_notes if line.startswith("The words of the four questions were fixed on "))
     return [
         HELPER_TEXT_NOTE,
         HELPER_MEMORY,
+        helper_settings(programs),
         "“Without” is the same model file with the helper switched off or its separate file left out.",
+        *(["LiteRT-LM itself reports the speed with the helper. It counts the first step too, so it reads up to 0.5 % low."] if "litert-lm" in programs else []),
+        *([] if "llama.cpp" in programs else ["llama.cpp can use a helper model too. It has not been measured with one here yet."]),
         f"{fixed.rstrip('.')} ({prompt_file}).",
     ]
 
@@ -6120,7 +6139,8 @@ def drafter_lines(device_rows):
             row = (device_name(device), model, HELPER_QUESTIONS.get(task, task), MLX_VLM_NAME if arm == "mlx-vlm" else arm,
                    without, enabled, *numbers, artifact, date)
             out.append("| " + " | ".join(row) + " |")
-    return out + ["", *(line for note in helper_notes() for line in (note, "")), f"{HELPER_LEFT_OUT}:", "",
+    programs = {engine_of(key[3]) for key, halves in cells.items() if {"on", "adaptive"} & halves.keys()}
+    return out + ["", *(line for note in helper_notes(programs) for line in (note, "")), f"{HELPER_LEFT_OUT}:", "",
                   *(f"- {line}" for line in helper_left_out()), "", *table_notes(details)]
 
 

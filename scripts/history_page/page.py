@@ -1882,7 +1882,7 @@ def drafter_table(data, rows):
     def measure(point, metric):
         return speed(point, metric, *S.printed(point, metric), compact=metric == "ttft_ms") if point else "—"
 
-    details = []
+    details, programs = [], set()
     for row in rows:
         cells = collections.defaultdict(dict)
         selected = {}
@@ -1898,6 +1898,8 @@ def drafter_table(data, rows):
                 points[judge.drafter_key(point["rows"][0]) if half else None] = dict(point, line=line)
         for (arm, model, file, plain), halves in sorted(cells.items()):
             for mode, off, on in judge.drafter_pairs(halves):
+                if on:
+                    programs.add(engine_of(arm))
                 for point in (off, on):
                     if point:
                         selected[id(point)] = dict(point["line"], current=point, stands=None)
@@ -1921,7 +1923,7 @@ def drafter_table(data, rows):
         if selected:
             details.append(run_fold(row, [run_block(data, line["runtime"], line) for line in selected.values()]))
     left_out = "".join(f"<li>{esc(line)}</li>" for line in judge.helper_left_out())
-    return ("".join(out) + "</tbody></table></div>" + notes.html() + "".join(f"<p>{esc(note)}</p>" for note in judge.helper_notes())
+    return ("".join(out) + "</tbody></table></div>" + notes.html() + "".join(f"<p>{esc(note)}</p>" for note in judge.helper_notes(programs))
             + f"<details><summary>{judge.HELPER_LEFT_OUT}</summary><ul>{left_out}</ul></details>"
             + "".join(details))
 
