@@ -151,6 +151,75 @@ class FirstSteps(unittest.TestCase):
                 self.assertEqual(first_steps.main(["--check"]), code)
             self.assertIn("whole: 200 -> 300 (expected 200)", out.getvalue())
             self.assertEqual("needs a person" in out.getvalue(), not code)
+        # the whole step was away for a week and is back, the part in the reply is away since yesterday
+        rows = [first, *(run(timestamp=day(8), first_step_ms="300") for _ in range(2)), *(run(timestamp=day(1), first_step_in_reply_ms="230") for _ in range(4))]
+        self.assertEqual(first_steps.Calibration(rows, [line]).moved_since(line), day(1)[:10])
+
+    def test_dates_of_contributing_runs(self):
+        today = datetime.date(2026, 12, 28)
+        line, = first_steps.Calibration([run()], [prompt_clock.first_steps()[0]]).table()
+
+        class Python39(datetime.datetime):
+            @classmethod
+            def fromisoformat(cls, value):
+                if ".1+" in value or ".1Z" in value:
+                    raise ValueError
+                return super().fromisoformat(value)
+
+        for stamp, day in ((123, None), ("2026-12-28T00:00:00+00:99", None), ("2026-12-28", None),
+                           ("2026-12-28T10:00:00", None), ("2026-12-28T10:00:00.1Z", "2026-12-28"),
+                           ("2026-12-28T00:00:00.123456789+00:59", "2026-12-27")):
+            count = first_steps.Calibration([run(timestamp=stamp, first_step_ms="300")], [line])
+            with self.subTest(stamp=stamp), patch.object(first_steps, "DIFFERENCES", {}), patch.object(datetime, "datetime", Python39):
+                self.assertEqual(count.moved_since(line, today), day)
+
+    def test_lost_measurement_and_falling_count(self):
+        today = datetime.datetime.now(datetime.timezone.utc).date()
+        for whole, missing in (("200", True), ("300", True), ("300", False)):
+            stored = [run()] if missing else [run(), run(model_id="b")]
+            line, = first_steps.Calibration(stored, [prompt_clock.first_steps()[0]]).table()
+            day = str(today) if missing else "2026-12-09"
+            rows = [run(timestamp=day + "T10:00:00Z", first_step_ms=whole, first_step_in_reply_ms="" if missing else "160")]
+            with self.subTest(whole=whole, missing=missing), patch.object(first_steps, "summary", return_value=rows), \
+                    patch.object(first_steps, "RAW", "absent"), patch.object(first_steps, "DIFFERENCES", {}), \
+                    patch.object(prompt_clock, "first_steps", return_value=[line]), contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(first_steps.main(["--check"]), 1)
+                if missing:
+                    self.assertIn("runs no longer give in_reply", out.getvalue())
+                    self.assertNotIn("since ", out.getvalue())
+                    self.assertNotIn("needs a person", out.getvalue())
+                else:
+                    self.assertIn("since 2026-12-09", out.getvalue())
+                    self.assertIn("write the reason", out.getvalue())
+
+    def test_days_of_changed_measurements(self):
+        today = datetime.datetime.now(datetime.timezone.utc).date()
+        then = today - datetime.timedelta(days=new_records.DAYS)
+        line, = first_steps.Calibration([run()], [prompt_clock.first_steps()[0]]).table()
+        old = run(timestamp="2026-01-02T00:00:00Z", first_step_in_reply_ms="")
+        new = run(timestamp=f"{then - datetime.timedelta(days=1)}T23:59:00-08:00", first_step_in_reply_ms="230")
+        with patch.object(first_steps, "DIFFERENCES", {}):
+            for rows in ([new], [old, dict(new, timestamp=f"{then}T00:00:00Z")]):
+                with self.subTest(rows=rows):
+                    self.assertEqual(first_steps.Calibration(rows, [line]).moved_since(line), str(then))
+
+    def test_check_names_bad_dates_and_overdue_lines(self):
+        today = datetime.datetime.now(datetime.timezone.utc).date()
+        old = f"{today - datetime.timedelta(days=10)}T00:00:00Z"
+        lines = first_steps.Calibration([run(), run(task=first_steps.LONG)], prompt_clock.first_steps()[:2]).table()
+        for stamp in ("", "wrong", f"{today + datetime.timedelta(days=1)}T00:00:00Z", old):
+            rows = [run(timestamp=f"{today}T00:00:00Z", task=line["task"]) for line in lines]
+            rows += [run(source=f"bad-{i}.json", timestamp=stamp, task=line["task"], first_step_ms="300")
+                     for line in lines for i in range(2)]
+            with self.subTest(stamp=stamp), patch.object(first_steps, "summary", return_value=rows), patch.object(first_steps, "RAW", "absent"), \
+                    patch.object(first_steps, "DIFFERENCES", {}), patch.object(prompt_clock, "first_steps", return_value=lines), \
+                    contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(out):
+                self.assertEqual(first_steps.main(["--check"]), 1)
+                if stamp == old:
+                    for line in lines:
+                        self.assertIn(f"{first_steps.kind_text(line)}: since {old[:10]}", out.getvalue())
+                else:
+                    self.assertIn("bad-0.json", out.getvalue())
 
     def test_the_table_names_the_limits(self):
         rows = first_steps.summary()

@@ -10,6 +10,7 @@ import argparse
 import collections
 import contextlib
 import csv
+import datetime
 from decimal import Decimal
 import os
 import re
@@ -121,7 +122,7 @@ def launches_without_rows(rows, raw):
             continue
         model, metrics = record.get("model") or {}, record.get("metrics") or {}
         row = {"source": source, "source_record": key, "platform": platform_of(record), "runtime": record_arm(record) or "",
-               "device": (record.get("device") or {}).get("modelIdentifier"), "task": record.get("task"),
+               "device": (record.get("device") or {}).get("modelIdentifier"), "task": record.get("task"), "timestamp": record.get("timestamp") or "",
                "engine_version": record.get("engineVersion") or "", "model_id": model.get("id"), "model_file": model.get("file"),
                "cold_run": str(metrics.get("coldRun")), "decode_tps": metrics.get("decodeTokensPerSecond")}
         if prompt_clock.is_litert(row) and prompt_clock.processor(row) in ("GPU", "integrated GPU"):
@@ -180,6 +181,16 @@ def measured_on(line, runs, raw):
     if not line["task"]:
         tasks = {"CPU": " of the 1K text", "GPU": " of a fixed length"}.get(line["processor"], "")
     return f"{len(runs)} timed runs ({source}){tasks} on {', '.join(sorted(devices))}, v{version(line)}"
+
+
+def utc_day(stamp):
+    """Whole seconds suffice for the UTC day, even on Python 3.9."""
+    match = isinstance(stamp, str) and re.fullmatch(
+        r"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(?:\.[0-9]+)?(Z|[+-][0-9]{2}:[0-5][0-9])", stamp)
+    if not match:
+        raise ValueError
+    at = datetime.datetime.fromisoformat(match[1] + match[2].replace("Z", "+00:00"))
+    return at.astimezone(datetime.timezone.utc).date()
 
 
 class Calibration:
@@ -244,15 +255,41 @@ class Calibration:
         return {**line, **sizes, "models": str(len({model for _, _, model, _, _ in samples})),
                 "measured on": measured_on(line, runs, self.raw)}, runs, graphs
 
-    def moved_since(self, line):
-        """The first day from which on the runs so far give another value than the ones written down for the line."""
-        samples, since = self.samples[kind(line)], ""
-        for day in sorted({(row.get("timestamp") or "")[:10] for _, row, *_ in samples}, reverse=True):
-            _, moved, _, _ = differences(line, self._count(line, [s for s in samples if (s[1].get("timestamp") or "")[:10] <= day])[0], self.raw)
-            if not moved:
+    def moved_since(self, line, today=None):
+        """The first day from which on the runs so far give another value than the ones written down for the line, for the field that has done so the longest."""
+        today = today or datetime.datetime.now(datetime.timezone.utc).date()
+        full, runs, _ = self.full[kind(line)]
+        away = differences(line, full, self.raw)[1]
+        missing = sorted(field for field in away if not full or not full[field])
+        if missing:
+            print(f"{kind_text(line)}: the runs no longer give {', '.join(missing)}")
+            return None
+        counted = {id(r) for r in runs}
+        dated, since, bad = [], "", False
+        for sample in self.samples[kind(line)]:
+            row = sample[1]
+            if id(row) not in counted or (sample[-1] is None and not away.intersection(SIZES[:3])):
+                continue
+            stamp = row.get("timestamp")
+            try:
+                day = utc_day(stamp)
+                if day > today:
+                    raise ValueError
+            except (ValueError, OverflowError):
+                print(f"{kind_text(line)}: missing, invalid or future date {stamp!r} in "
+                      f"{row.get('source') or model_file(row)} {row.get('source_record') or ''}")
+                bad = True
+                continue
+            dated.append((day.isoformat(), sample))
+        if bad:
+            return None
+        for day in sorted({d for d, _ in dated}, reverse=True):
+            new = self._count(line, [s for d, s in dated if d <= day])[0]
+            away &= {field for field in differences(line, new, self.raw)[1] if new[field]} if new else set()
+            if not away:
                 break
             since = day
-        return since or "2026-01-01"
+        return since or None
 
     def recount_with_graphs(self, without=()):
         """(Stored line, new line, its passes, files timed with the prompt) for each kind."""
@@ -330,8 +367,8 @@ def close(counted, expected):
 
 
 def differences(old, new, raw):
-    """(The changed fields in words, whether a value lies more than a tenth away both from the stored one and from the one written down for it, whether a count
-    has fallen by more than a tenth, and why the values differ). The counts grow with the records."""
+    """(The changed fields in words, the fields whose value lies more than a tenth away both from the stored one and from the one written down for it, whether a
+    count has fallen by more than a tenth, and why the values differ). The counts grow with the records."""
     stored, counted = figures(old), figures(new)
     expected = DIFFERENCES.get(kind(old))
     if expected:
@@ -341,8 +378,7 @@ def differences(old, new, raw):
         was, want = was.split(), want.split()
     else:
         was, want, reason = stored, stored, ""
-    moved = fallen = False
-    words = []
+    words, moved, fallen = [], set(), False
     for field, a, b, x, y in zip((*SIZES, "models", "runs"), stored, counted, was, want):
         if Decimal(a or "0") != Decimal(x or "0"):
             y = a
@@ -351,7 +387,7 @@ def differences(old, new, raw):
             fallen |= not known
         else:
             known = close(b, y) or close(b, a)
-            moved |= not known
+            moved |= set() if known else {field}
         if a != b or not known:
             expected_value = f" (expected {y or 'blank'})" if not known else ""
             words.append(f"  {field}: {a or 'blank'} -> {b or 'blank'}{expected_value}")
@@ -367,7 +403,7 @@ def check_line(old, new, raw):
         if reason:
             print(f"  {reason}")
         print("\n".join(words))
-    return moved or fallen
+    return bool(moved) or fallen
 
 
 def show_run(row, numbers):
@@ -400,6 +436,7 @@ def main(argv=None):
             writer = csv.DictWriter(fh, FIELDS, delimiter="\t", lineterminator="\n")
             writer.writeheader()
             writer.writerows(new for _, new, _, _ in recounted if new is not None)
+    today = datetime.datetime.now(datetime.timezone.utc).date()
     changed, moved = False, []
     notes = sys.stdout if args.check or args.runs else sys.stderr
     for old, new, runs, graphs in recounted:
@@ -410,11 +447,15 @@ def main(argv=None):
             for row in runs:
                 show_run(row, numbers)
         elif args.check and check_line(old, new, raw):
-            if differences(old, new, raw)[2]:
-                changed = True
-            else:
-                moved.append((count.moved_since(old), f"methodology/first-steps.tsv: {kind_text(old)}: the runs give another value than the stored one. "
-                              "Read them with scripts/first_steps.py --runs and write the reason into DIFFERENCES"))
+            _, fields, fallen, _ = differences(old, new, raw)
+            changed |= fallen
+            if fields:
+                since = count.moved_since(old, today)
+                if since and (not fallen or (today - datetime.date.fromisoformat(since)).days > new_records.DAYS):
+                    moved.append((since, f"methodology/first-steps.tsv: {kind_text(old)}: since {since} the runs give another value than the stored one. "
+                                  "Read them with scripts/first_steps.py --runs and write the reason into DIFFERENCES"))
+                else:
+                    changed = True
         for file, samples in sorted(graphs.items()):
             print(f"{kind_text(old)}. {file}: {len(samples)} runs with the first token in the prompt.", file=notes)
             changed |= args.check
@@ -422,7 +463,9 @@ def main(argv=None):
                 for row in samples:
                     show_run(row, numbers)
     if args.check:
-        changed |= bool(new_records.overdue(moved))
+        for words in new_records.overdue(moved, today):
+            print(words)
+            changed = True
         for missing in sorted(DIFFERENCES.keys() - {kind(line) for line, _, _, _ in recounted}):
             print(f"Missing line: {', '.join(part for part in missing if part)}")
             changed = True
