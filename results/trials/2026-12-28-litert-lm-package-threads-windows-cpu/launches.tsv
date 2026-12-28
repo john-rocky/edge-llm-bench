@@ -1,0 +1,39 @@
+launch	started_jst	model	task	threads	counts	prompt_tokens	reply_tokens	prompt_tok_s	reply_tok_s	first_token_ms	whole_task_s	cores_over_30_percent_busy	reply_sha256
+1	09:01:32	Gemma 4 E2B	1,024 / 256	default (4)	no: it wrote the weight cache	1024	256	595.8	33.14	1749	9.436	4	-
+2	09:02:42	Gemma 4 E2B	1,024 / 256	default (4)	yes	1024	256	589.8	33.25	1766	9.442	4	-
+3	09:03:49	Gemma 4 E2B	1,024 / 256	6	yes	1024	256	719.6	28.63	1458	10.367	5	-
+4	09:05:01	Gemma 4 E2B	1,024 / 256	8	yes	1024	256	747.9	23.56	1412	12.237	5	-
+5	09:06:20	Gemma 4 E2B	1,024 / 256	default (4)	yes	1024	256	593.1	33.28	1757	9.415	4	-
+6	09:07:28	Gemma 4 E2B	1,024 / 256	8	yes	1024	256	747.9	23.71	1411	12.168	5	-
+7	09:08:47	Gemma 4 E2B	1,024 / 256	6	yes	1024	256	714.7	28.37	1469	10.445	5	-
+8	09:09:59	Gemma 4 E2B	1,024 / 256	8	yes	1024	256	750.0	23.34	1408	12.331	5	-
+9	09:11:18	Gemma 4 E2B	1,024 / 256	default (4)	yes	1024	256	609.0	33.05	1712	9.439	4	-
+10	09:12:26	Gemma 4 E2B	1,024 / 256	6	yes	1024	256	721.2	28.57	1455	10.387	5	-
+11	09:13:38	Qwen3 0.6B	1,024 / 256	default (4)	no: it wrote the weight cache	1024	256	229.1	62.99	4485	8.542	4	-
+12	09:14:44	Qwen3 0.6B	1,024 / 256	default (4)	yes	1024	256	224.1	63.48	4584	8.561	4	-
+13	09:15:49	Qwen3 0.6B	1,024 / 256	6	yes	1024	256	286.2	66.47	3593	7.425	6	-
+14	09:16:49	Qwen3 0.6B	1,024 / 256	8	yes	1024	256	343.3	65.51	2998	6.882	9	-
+15	09:17:52	Qwen3 0.6B	1,024 / 256	default (4)	yes	1024	256	228.7	63.58	4493	8.504	4	-
+16	09:18:56	Qwen3 0.6B	1,024 / 256	8	yes	1024	256	343.3	65.35	2998	6.900	9	-
+17	09:19:53	Qwen3 0.6B	1,024 / 256	6	yes	1024	256	287.2	66.65	3581	7.407	7	-
+18	09:20:53	Qwen3 0.6B	1,024 / 256	8	yes	1024	256	343.4	65.54	2997	6.878	9	-
+19	09:21:51	Qwen3 0.6B	1,024 / 256	default (4)	yes	1024	256	225.6	63.46	4554	8.573	4	-
+20	09:22:55	Qwen3 0.6B	1,024 / 256	6	yes	1024	256	287.2	66.64	3581	7.406	7	-
+21	09:23:55	Qwen3 0.6B	short chat	default (4)	yes	19	128	37.8	90.61	514	1.918	4	c60ac5caa50a
+22	09:24:35	Qwen3 0.6B	short chat	6	yes	19	128	47.7	88.61	410	1.849	6	c60ac5caa50a
+23	09:25:14	Qwen3 0.6B	short chat	8	yes	19	128	55.9	84.39	352	1.858	9	c60ac5caa50a
+24	09:25:53	Qwen3 0.6B	short chat	default (4)	yes	19	128	37.8	88.40	515	1.950	4	c60ac5caa50a
+25	09:26:33	Qwen3 0.6B	short chat	8	yes	19	128	56.2	84.67	351	1.853	8	c60ac5caa50a
+26	09:27:12	Qwen3 0.6B	short chat	6	yes	19	128	45.2	89.36	432	1.853	8	c60ac5caa50a
+27	09:27:51	Qwen3 0.6B	short chat	8	yes	19	128	55.4	84.70	355	1.855	9	c60ac5caa50a
+28	09:28:30	Qwen3 0.6B	short chat	default (4)	yes	19	128	37.9	88.95	514	1.955	4	c60ac5caa50a
+29	09:29:10	Qwen3 0.6B	short chat	6	yes	19	128	46.4	89.47	421	1.840	7	c60ac5caa50a
+30	09:29:49	Gemma 4 E2B	short chat	default (4)	yes	20	128	101.2	32.98	229	4.079	4	e97e5325da92
+31	09:30:35	Gemma 4 E2B	short chat	6	yes	20	128	106.6	28.44	223	4.687	5	e97e5325da92
+32	09:31:24	Gemma 4 E2B	short chat	8	yes	20	128	101.8	23.23	239	5.706	5	e97e5325da92
+33	09:32:17	Gemma 4 E2B	short chat	default (4)	yes	20	128	98.6	33.21	233	4.056	4	e97e5325da92
+34	09:33:03	Gemma 4 E2B	short chat	8	yes	20	128	100.1	23.57	243	5.631	4	e97e5325da92
+35	09:34:00	Gemma 4 E2B	short chat	6	yes	20	128	103.7	28.49	228	4.681	4	e97e5325da92
+36	09:34:48	Gemma 4 E2B	short chat	8	yes	20	128	99.9	23.30	244	5.693	7	e97e5325da92
+37	09:35:41	Gemma 4 E2B	short chat	default (4)	yes	20	128	96.5	32.90	238	4.095	4	e97e5325da92
+38	09:36:27	Gemma 4 E2B	short chat	6	yes	20	128	106.5	28.54	222	4.673	4	e97e5325da92
