@@ -988,7 +988,8 @@ class Week:
             except (subprocess.SubprocessError, OSError) as exc:
                 raise End(dj.EXIT_DEVICE, f"the week {state['id']} is over on the PC and was not fetched ({dj.one_line(exc, 160)}); "
                           "the next firing fetches it, the nightly one included", "no answer")
-            give_hold(facts.get("hold") or "", state.get("hold"))
+            finally:
+                give_hold(facts.get("hold") or "", state.get("hold"))
             if state.get("files"):
                 self.drop(state, facts)
                 return self.files_line(state, got, done)
@@ -1007,7 +1008,8 @@ class Week:
                 if session["admitted"]:
                     dirs.append(run["campaign"])
         owed, extra = dj.owed_words(dj.owed_posts(self.key)), dj.post_args(self.args, dirs) if self.args else ()
-        dj.note_posts(self.key, [(dirs, extra)])
+        if dj.note_posts(self.key, [(dirs, extra)]) is False:
+            raise End(dj.EXIT_DEVICE, "could not save the post, keeping the week for retry")
         self.drop(state, facts)
         code = dj.EXIT_OK if dirs else dj.EXIT_DEVICE
         self.lines(sessions, done, code, owed)

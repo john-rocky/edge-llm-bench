@@ -1154,6 +1154,55 @@ Get-GpuEngineUsers"""
         self.assertEqual([r["reason"] for r in self.ledger()], ["2 of 2 rows", "6 of 6 rows"])
         self.assertEqual(self.said().count("does not take the week's folder"), 1, "said once, not at every try")
 
+    def finished_week(self):
+        week, state, run, _, _ = self.fetched_list([TASK_LIST.strip().splitlines()[0]])
+        week.state_path = self.tmp / "week.json"
+        week.tries_path = self.tmp / "tries.json"
+        state.update(sent=True, hold=windows_week.take_hold(self.hold, datetime.datetime.now()))
+        week.save(state)
+        return week, state, run
+
+    def test_a_failed_post_note_keeps_the_week(self):
+        week, state, run = self.finished_week()
+        week.rebuild = False
+        dj, replace = windows_week.dj, os.replace
+        def fail(src, dst):
+            if pathlib.Path(dst).name == f"{KEY}-post.json":
+                raise OSError("full")
+            replace(src, dst)
+        with mock.patch.multiple(dj, ROOT=str(self.repo), LOG_DIR=str(self.tmp), NO_POST=False, _LOCKS={}), \
+                mock.patch.object(windows_week, "host_facts", return_value=self.facts), \
+                mock.patch.object(week, "environment"), mock.patch.object(week, "attend", return_value="OK"), \
+                mock.patch.object(week, "fetch", return_value=self.tmp), mock.patch.object(week, "line"), \
+                mock.patch.object(dj, "post_sitting") as post:
+            with mock.patch.object(os, "replace", fail), self.assertRaises(windows_week.End):
+                week.close(state, None)
+            self.assertEqual(windows_week.read_json(week.state_path), state)
+            self.assertFalse(self.hold.exists())
+            post.assert_not_called()
+            self.assertEqual(week.close_left(windows_week.read_json(week.state_path), None), 0)
+            self.assertEqual(post.call_args.args[1], [run["campaign"]])
+            self.assertFalse(week.state_path.exists())
+            dj._unlock(f".post.lock.{KEY}")
+
+    def test_a_failed_fetch_gives_the_hold_back(self):
+        week, state, run = self.finished_week()
+        week.rebuild = False
+        with mock.patch.object(windows_week, "host_facts", return_value=self.facts), \
+                mock.patch.object(week, "environment"), mock.patch.object(week, "attend", return_value="OK"), \
+                mock.patch.object(week, "fetch", side_effect=[subprocess.CalledProcessError(1, "scp"), self.tmp]), \
+                mock.patch.object(windows_week.dj, "NO_POST", True), mock.patch.object(week, "line"):
+            with self.assertRaises(windows_week.End) as error:
+                week.close(state, None)
+            self.assertEqual(error.exception.code, windows_week.dj.EXIT_DEVICE)
+            self.assertFalse(self.hold.exists())
+            self.assertEqual(windows_week.read_json(week.state_path), state)
+            self.hold.write_text("another job")
+            self.assertEqual(week.close_left(windows_week.read_json(week.state_path), None), 0)
+            self.assertEqual(self.hold.read_text(), "another job")
+            self.assertFalse(week.state_path.exists())
+            self.assertTrue((pathlib.Path(run["campaign"]) / "host-logs/one/r00_run1.json").exists())
+
     def test_what_a_broken_copy_left_on_the_pc_goes_first(self):
         (self.scene / "cut").touch()
         self.fire()

@@ -6392,7 +6392,7 @@ POST_TRIES = 3      # firings that try one sitting's post before a person has to
 
 
 def _write_owed(key, owed):
-    """A note that cannot be written (a full disk) costs a log line: neither the sitting nor its post fails over it."""
+    """Return False if the note could not be written."""
     path = os.path.join(LOG_DIR, f"{key}-post.json")
     try:
         os.makedirs(LOG_DIR, exist_ok=True)
@@ -6401,6 +6401,7 @@ def _write_owed(key, owed):
         os.replace(path + ".part", path)
     except OSError as e:
         log(f"WARN the note of the posts still to come was not written ({e})")
+        return False
 
 
 def owed_posts(key):
@@ -6465,8 +6466,8 @@ def note_posts(key, posts, instead_of=()):
         _try_lock(f".post.lock.{key}")      # no other firing takes them up while this process lives (take_owed)
     if f".post.lock.{key}" in _LOCKS:
         own_up(key)     # before the list is written anew: what is on main leaves it
-    _write_owed(key, [o for o in owed_posts(key) if not set(o["dirs"]) <= dirs]
-                + [{"dirs": lot, "extra": extra, "tries": 0} for lot, extra in posts])
+    return _write_owed(key, [o for o in owed_posts(key) if not set(o["dirs"]) <= dirs]
+                       + [{"dirs": lot, "extra": extra, "tries": 0} for lot, extra in posts])
 
 
 def owe_post(key, args, code, dirs):
