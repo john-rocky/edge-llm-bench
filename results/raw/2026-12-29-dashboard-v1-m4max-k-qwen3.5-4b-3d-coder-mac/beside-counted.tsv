@@ -1,0 +1,6 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-29-dashboard-v1-m4max-k-qwen3.5-4b-3d-coder-mac	litert-lm_litert-community_Qwen3_5-4B-3D-Coder_Qwen3_5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-28T19:46:30Z	2026-12-28T19:46:42Z	3	13	13	3.24	4.83
+2026-12-29-dashboard-v1-m4max-k-qwen3.5-4b-3d-coder-mac	litert-lm_litert-community_Qwen3_5-4B-3D-Coder_Qwen3_5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-28T19:57:56Z	2026-12-28T19:58:05Z	3	10	10	1.46	3.73
+2026-12-29-dashboard-v1-m4max-k-qwen3.5-4b-3d-coder-mac	litert-lm_litert-community_Qwen3_5-4B-3D-Coder_Qwen3_5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-28T19:52:15Z	2026-12-28T19:52:25Z	3	11	11	0.60	1.18
+2026-12-29-dashboard-v1-m4max-k-qwen3.5-4b-3d-coder-mac	litert-lm_litert-community_Qwen3_5-4B-3D-Coder_Qwen3_5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-28T20:03:34Z	2026-12-28T20:03:43Z	3	10	10	0.73	1.33
+2026-12-29-dashboard-v1-m4max-k-qwen3.5-4b-3d-coder-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-28T19:40:58Z	2026-12-28T19:40:59Z	2	2	3	0.07	0.21
