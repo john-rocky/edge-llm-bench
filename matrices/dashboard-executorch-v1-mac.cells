@@ -1,8 +1,9 @@
 # ExecuTorch arm on the Mac, v1 (2026-10-08; docs/executorch-arm-v1.md). The dashboard model
 # set as OWN EXPORTS with ExecuTorch v1.5.1's own exporters (not published artifacts), run by
-# scripts/executorch_mac.py with the tag's own runner of the model's family (llama_main for
-# Qwen 3, gemma4_e2e_runner for Gemma 4) from .build/executorch-v1.5.1/ (copied from the
-# ExecuTorch tree's cmake-out). runs=4 = run 1 cold, runs 2-4 warm (llama_main --warmup); the
+# scripts/executorch_mac.py with v1.6.0's own runner of the model's family (llama_main for
+# Qwen 3, gemma4_e2e_runner for Gemma 4) from .build/executorch-v1.6.0/ (copied from the
+# ExecuTorch tree's cmake-out). runs=4 = run 1 cold, runs 2-4 warm (et_llama_passes, the bench's program over
+# the same library, or llama_main --warmup); the
 # Mac headline is warm. gemma4_e2e_runner has no warmup option, so the Gemma 4 rows have no
 # warm regime and stay excluded with that reason (not measured is not measured). file= is the
 # .pte under ET_MODEL_DIR (default models/executorch); recipe= names the quantization label,
@@ -40,7 +41,7 @@ mac executorch own-export/gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long
 # its dynamic activation quantization; that export stops), so the weights are 4w group 128
 # (recipe=et1.5.1-mlx-4w-g128-emb8 states it): another recipe than the XNNPACK rows. Runner:
 # llama_main built with the mlx-release preset (scripts/executorch/build_llama_main_mac_mlx.sh),
-# copied with mlx.metallib to .build/executorch-v1.5.1-mlx/. Only the Qwen3-0.6B export exists
+# copied with mlx.metallib to .build/executorch-v1.6.0-mlx/. Only the Qwen3-0.6B export exists
 # so far; the 1.7B / 4B files are the names the same export gives (not staged = skipped).
 # Gemma 4: export_gemma4.py lowers to XNNPACK only (the tag's MLX route for Gemma 4 is
 # backends/mlx/examples/llm export_llm_hf with its own runner), so those rows stay excluded;

@@ -5,7 +5,7 @@
 #   cmake --workflow --preset llm-release                  # core + LLM libs -> cmake-out
 #   (cd examples/models/llama && cmake --workflow --preset llama-release)
 #   -> cmake-out/examples/models/llama/llama_main
-# For v1.5.1, build Gemma 4 with the benchmark CMake wrapper.
+# For v1.5.1 and v1.6.0, build Gemma 4 with the benchmark CMake wrapper.
 #   -> cmake-out/examples/models/gemma4/gemma4_e2e_runner
 # build_passes_mac.sh then makes the bench's programs that run several passes in one process, over the same libraries.
 #   -> cmake-out-passes/et_llama_passes, et_gemma4_passes
@@ -23,17 +23,17 @@
 #
 # The source tree must sit in a directory named exactly `executorch`
 # (CMakeLists.txt FATAL_ERROR, pytorch/executorch#6475). Python for the codegen
-# steps (torchgen) is the export venv: ET_VENV.
+# steps (torchgen) comes from ET_VENV; for v1.6.0 that is not the export venv (v1.5.1's torch).
 #
 # Env:
-#   ET_DIR      source tree (default: ~/code/executorch-convert/et-v1.5.1/executorch)
-#   ET_TAG      tag the tree must describe as (default: v1.5.1)
-#   ET_VENV     venv with torch for the codegen (default: ~/code/executorch-convert/.venv-et151)
+#   ET_DIR      source tree at ET_TAG, needed
+#   ET_TAG      tag the tree must describe as (default: v1.6.0)
+#   ET_VENV     venv with torch for the codegen, the torch that ET_TAG's torch_pin.py names; needed
 set -euo pipefail
 
-ET_DIR="${ET_DIR:-$HOME/code/executorch-convert/et-v1.5.1/executorch}"
-ET_TAG="${ET_TAG:-v1.5.1}"
-ET_VENV="${ET_VENV:-$HOME/code/executorch-convert/.venv-et151}"
+ET_DIR="${ET_DIR:?set ET_DIR to the ExecuTorch source tree}"
+ET_TAG="${ET_TAG:-v1.6.0}"
+ET_VENV="${ET_VENV:?set ET_VENV to a venv with the torch of ET_TAG}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 LOG_BUILD=0
 for arg in "$@"; do
@@ -67,7 +67,7 @@ if [[ "$LOG_BUILD" != 2 ]]; then
   bin="$ET_DIR/cmake-out/examples/models/llama/llama_main"
   [[ -x "$bin" ]] || { echo "ERROR: $bin not built" >&2; exit 1; }
   echo "== [stock] built $bin"
-  if [[ "$ET_TAG" == v1.5.1 ]]; then
+  if [[ "$ET_TAG" == v1.5.1 || "$ET_TAG" == v1.6.0 ]]; then
     gemma_out="$ET_DIR/cmake-out/examples/models/gemma4"
     echo "== [stock] Gemma 4 build  ($(date '+%H:%M:%S'))"
     cmake -S "$here/gemma4_runner" -B "$gemma_out" -DCMAKE_BUILD_TYPE=Release \

@@ -5,7 +5,7 @@
 ExecuTorch's own C++ runner for the model's family, built from the tagged source and
 unpatched (official-sdk rule): `llama_main` (`examples/models/llama`, `TextLLMRunner`) for
 Qwen 3, `gemma4_e2e_runner` (`examples/models/gemma4`) for Gemma 4, on the XNNPACK CPU
-backend. One runner process per run. The runner is picked from the model
+backend. On Android one runner process per run; on the Mac the runs of a cell share one ("Regime and disclosure" below). The runner is picked from the model
 (`android/bench/parsers.py` `executorch_runner_for`), and the recipe.json beside the `.pte`
 must name the same exporter; a cells row never names it.
 
@@ -25,21 +25,23 @@ run in a second build of the iPhone app with ExecuTorch's Swift package linked (
 
 ## Pins and artifact provenance
 
-- Engine source: tag `v1.5.1` (`3b60683923245cf472b7323426920e15623ba361`, 2026-09-18). The
+- Engine source: tag `v1.6.0` (`4776f71b6f0daa5dfc7d758d5836fc1cc0d40154`). The
   tree must sit in a directory named exactly `executorch` (v1.5.1 `CMakeLists.txt` stops
   otherwise, pytorch/executorch#6475). Registry: `environment.lock.json` `arms.executorch`
-  (Mac runner sha256s) and `android/engine-pins.json` `executorch.v1.5.1` (Android).
+  (Mac runner sha256s) and `android/engine-pins.json` `executorch.v1.6.0` (Android).
 - Android build (`android/scripts/build_executorch_llama_main.sh`): the llama README "Step 4",
   two CMake stages, NDK r28c, `android-23`, Release, XNNPACK with the optimized, quantized and
   LLM kernels, ET_LOG on through the posix PAL (stderr). One directory per backend:
-  `android/bin/executorch-v1.5.1/` (XNNPACK) and `android/bin/executorch-v1.5.1-vulkan/`, each
-  with `BUILD_INFO.json` and `SHA256SUMS`. The three XNNPACK runners are also a release,
-  [android-executorch-v1.5.1](https://github.com/john-rocky/edge-llm-bench/releases/tag/android-executorch-v1.5.1)
+  `android/bin/executorch-v1.6.0/` (XNNPACK) and `android/bin/executorch-v1.6.0-vulkan/`, each
+  with `BUILD_INFO.json` and `SHA256SUMS`. The three XNNPACK runners are packaged as a release,
+  [android-executorch-v1.6.0](https://github.com/john-rocky/edge-llm-bench/releases/tag/android-executorch-v1.6.0)
   (packed by `android/scripts/package_executorch_android.sh`), and the XNNPACK pins are that release's: unpack it into
-  `android/bin/`, rename `executorch-v1.5.1-android-arm64-xnnpack/` to `executorch-v1.5.1/`, and replace an earlier build
+  `android/bin/`, rename `executorch-v1.6.0-android-arm64-xnnpack/` to `executorch-v1.6.0/`, and replace an earlier build
   on the phone, which otherwise stamps `unknown`. Push a directory by hand, as the other engines are
   pushed: `adb shell mkdir -p /data/local/tmp/llmbench`, then
-  `adb push android/bin/executorch-v1.5.1 /data/local/tmp/llmbench/`. The runner stamps
+  `adb push android/bin/executorch-v1.6.0 /data/local/tmp/llmbench/`. The weekly lists run the bench's own
+  `et_llama_passes` and `et_gemma4_passes` (`android/executorch/`), which the release does not hold: put them in the same
+  directory first. The runner stamps
   `engineVersion` from the on-device binary's sha256 (`<runner>_sha256` for the XNNPACK build,
   `<runner>_<backend>_sha256` for another); an unmatched binary stamps `unknown (…)`.
   `gemma4_e2e_runner` is built for Android by the same script since 2026-10-08 (the tag's
@@ -70,18 +72,18 @@ run in a second build of the iPhone app with ExecuTorch's Swift package linked (
   <cmake-out or cmake-out-mlx> <out>` makes the bench's programs that run several passes in one process
   (`et_llama_passes`, `et_gemma4_passes`; `android/executorch/`) against the libraries of a build that is already there.
   Copy them beside the runners; their sha256 are `et_llama_passes` and `et_gemma4_passes` in the `binaries` of the lock
-  (`mac_et_llama_passes_sha256`, `mac_et_llama_passes_mlx_sha256` in `ops/beside-pins.json`). Without them every run is a launch of
+  (`mac_et_llama_passes_sha256`, `mac_et_llama_passes_mlx_sha256` in `ops/beside-pins.json` for a newer version run beside the pin). Without them every run is a launch of
   the maker's program, and a Gemma 4 cell takes one run. Both runners are also a release,
-  [macos-executorch-v1.5.1](https://github.com/john-rocky/edge-llm-bench/releases/tag/macos-executorch-v1.5.1)
+  [macos-executorch-v1.6.0](https://github.com/john-rocky/edge-llm-bench/releases/tag/macos-executorch-v1.6.0)
   (packed by `scripts/executorch/package_executorch_mac.sh`; minimum macOS 27.0), and the Mac
-  pins are that release's: unpack it and copy both runners to `.build/executorch-v1.5.1/` (or
+  pins are that release's: unpack it and copy both runners to `.build/executorch-v1.6.0/` (or
   point `ET_MAC_RUNNER_DIR` at the unpacked directory); a runner of another build stamps
   `unknown` unless `BENCH_EXTRA_PINS` names it. `scripts/executorch_mac.py` stamps `engineVersion` from the binary's sha256
   against the lock.
 - Export venv: CPython 3.12, `executorch==1.5.1` (PyPI wheel; its export sources are
-  byte-identical to the tag's tree), `torch==2.14.0` (the tag's `torch_pin.py`),
+  byte-identical to the v1.5.1 tree), `torch==2.14.0` (v1.5.1's `torch_pin.py`),
   `torchao==0.18.0`, `transformers==5.0.0rc1`.
-- Qwen 3 (`scripts/executorch/export_qwen3.py`): the tree's `convert_weights.py`, then
+- Qwen 3 (`scripts/executorch/export_qwen3.py`): the v1.5.1 tree's `convert_weights.py`, then
   `python -m executorch.extension.llm.export.export_llm --config
   examples/models/qwen3/config/qwen3_xnnpack_q8da4w.yaml` (unchanged) with `base.model_class`,
   `base.params`, `base.checkpoint` and `export.output_name`.
@@ -107,7 +109,7 @@ beside the maker's program, from the same objects, options and libraries
 - Nothing of one pass is used by the next. Qwen 3: `TextLLMRunner::reset()` sets the position to 0, the prompt is run whole, and
   the library's log says for each pass how many positions it filled (`given pos_ P, num_prompt_tokens P`);
   `parsers.executorch_two_pass_results` flags a pass where the two differ. Gemma 4: `generate_text()` numbers its positions from
-  0 and the decoder reads only the positions written so far. `Gemma4Runner::reset()` does nothing in v1.5.1:
+  0 and the decoder reads only the positions written so far. `Gemma4Runner::reset()` does nothing in v1.5.1 and v1.6.0:
   it calls `Module::load_method`, which returns at once for a loaded method.
 - `--first_prompt_file` (a diagnostic) gives pass 1 another text.
 
@@ -223,7 +225,7 @@ and the backend ids compiled into the runner.
   `scripts/executorch/build_llama_main_mac_mlx.sh` (`cmake --preset mlx-release` into
   `cmake-out-mlx`, then `examples/models/llama` with the `llama-mlx` preset's cache; the MLX
   submodule at the tag's pin 1f8e74e3 = MLX v0.32.2, built by the delegate with
-  `MLX_METAL_JIT=ON`), copied with `mlx.metallib` to `.build/executorch-v1.5.1-mlx/`; its
+  `MLX_METAL_JIT=ON`), copied with `mlx.metallib` to `.build/executorch-v1.6.0-mlx/`; its
   sha256 is `arms.executorch.mac.backends.mlx` in `environment.lock.json`. The binary carries the
   `MLXBackend` id and no XNNPACK. With the JIT, a kernel outside the small metallib is compiled
   from source the first time a process uses it, inside run 1 (cold). The numbers are the same
@@ -238,7 +240,7 @@ and the backend ids compiled into the runner.
   backend.xnnpack.enabled=false --set ++backend.vulkan.enabled=true`, the yaml's 8da4w as it
   is (the Linear layers become `et_vk.linear_dq8ca_q4gsw`). The `.pte`'s `forward` is one
   `VulkanBackend` call with `embedding_byte` outside. It runs on the Android Vulkan build
-  (`android/bin/executorch-v1.5.1-vulkan/`), not on the Mac.
+  (`android/bin/executorch-v1.6.0-vulkan/`), not on the Mac.
 - Gemma 4: `export_gemma4.py` lowers to XNNPACK only. ExecuTorch does run Gemma 4 on MLX, with its
   own export script and Python runner (`backends/mlx/examples/llm`: `export_llm_hf`,
   `run_llm_hf`). This arm has not wired them, so the Mac MLX rows of Gemma 4 are excluded (the
@@ -287,8 +289,9 @@ token). The stored log keeps it after `===ENGINE_STDERR===`.
 - Mac: run 1 cold, runs 2..N warm; the Mac headline is warm. Where `environment.lock.json` pins `et_llama_passes` for the
   backend, the runs are the passes of one launch, as in the other Mac programs, each from an empty cache (harness stamp
   `+passes`). Where it does not, each run is a launch of `llama_main`, runs 2..N with `--warmup`: the prompt once,
-  unmeasured, then the measured pass. `gemma4_e2e_runner` has no warmup, so the Mac Gemma 4 rows are excluded with that
-  reason; `et_gemma4_passes` makes several passes, and the rows can come back once it is pinned.
+  unmeasured, then the measured pass. With v1.5.1 that was so for every MLX row and for the XNNPACK records without
+  `+passes`, so a difference between them and a `+passes` record of v1.6.0 is not the engine's alone. `gemma4_e2e_runner` has no warmup, so the Mac Gemma 4 rows are excluded with that
+  reason; `et_gemma4_passes` makes several passes, is pinned too, and the rows can come back with it.
   Android: cold only, one fresh process per run.
   iPhone: run 1 cold (the model loads in the app process), runs 2..N warm in the same process,
   the runner's KV position reset before every run.
@@ -402,7 +405,7 @@ the Android path end to end on it with no phone.
 
 `llama_main` takes a text prompt only: `TextLLMRunner::generate` encodes the string, and
 `TextLLMRunner::prefill(std::vector<MultimodalInput>)` encodes text inputs and skips token inputs
-(`extension/llm/runner/text_llm_runner.cpp`, v1.5.1). A forced-count row therefore runs
+(`extension/llm/runner/text_llm_runner.cpp`, v1.5.1 and v1.6.0). A forced-count row therefore runs
 `et_native_bench` (`scripts/executorch/native_bench/`, our file, as `ortgenai_run` is for ONNX
 Runtime GenAI): it builds the runner components `create_text_llm_runner` builds for `llama_main`
 (`llm_runner_helper.cpp`: Module, metadata, EOS ids, IOManager, Sampler, TextDecoderRunner,
@@ -431,7 +434,7 @@ layout) has no native row.
 
 Build: `ET_RUNNERS=et_native_bench android/scripts/build_executorch_llama_main.sh` (a fourth stage
 against the same stage-1 install); the pin is `et_native_bench_sha256` of `android/engine-pins.json`
-`executorch` `v1.5.1`, pushed by hand beside `llama_main` (`/data/local/tmp/llmbench/executorch-v1.5.1/`).
+`executorch` `v1.6.0`, pushed by hand beside `llama_main` (`/data/local/tmp/llmbench/executorch-v1.6.0/`).
 Cells: `matrices/native-benchmark-1024x256-v1.cells`.
 
 ## On cloud phones
@@ -441,7 +444,7 @@ Qwen3-0.6B and Qwen3-1.7B with recipe `et1.5.1-xnnpack-8da4w-g32-emb4` (int8 dyn
 embedding int4 in groups of 32). `./bench cloud-week` runs them with the forced-count program above, in turns with LiteRT-LM and
 llama.cpp, on the CPU. Nothing has to lie on your computer:
 
-- The runner comes from the release `android-executorch-v1.5.1` of this repository, checked against `releases/index.json` and
+- The runner comes from the release `android-executorch-v1.6.0` of this repository, checked against `releases/index.json` and
   `android/engine-pins.json`; the licence texts of the archive stay beside it.
 - The `.pte` and its tokenizer go from the Hub into the bucket, checked by sha256 (`matrices/ddp-weekly-v1.files.json`). The record's
   model sha256 is the one read on the phone; `provenance.modelProvenance` names the public file.
@@ -478,7 +481,7 @@ that file since 2026-10-08. The Android rows are a list of their own, `matrices/
 job runs on the Galaxy S26, the Pixel 8a and the Pixel 11 Pro (`extra_cells` in `ops/dashboard-v1/schedule.json`). The iPhone rows
 run by hand. A sitting with these rows needs:
 
-- Android: the runner directory on the phone (`adb push android/bin/executorch-v1.5.1
+- Android: the runner directory on the phone (`adb push android/bin/executorch-v1.6.0
   /data/local/tmp/llmbench/`, by hand and left there, as the other engines are). The job skips
   the list while a runner is missing. In a by-hand sitting such a cell waits its cooldown in every round, then stops before
   the launch (a `FAILURES.txt` line each time). `android/scripts/executorch_matrix_android.sh` removes that directory
@@ -486,13 +489,13 @@ run by hand. A sitting with these rows needs:
   away. Also: the `.pte` files with their recipe.json, tokenizer and rendered prompts under
   `ET_MODEL_DIR` of the checkout the job runs in (each cell pushes its `.pte`; the halves'
   `min_free_gb` has to count them).
-- Mac: both runner builds in `.build/executorch-v1.5.1/` and `.build/executorch-v1.5.1-mlx/` of
+- Mac: both runner builds in `.build/executorch-v1.6.0/` and `.build/executorch-v1.6.0-mlx/` of
   that checkout (or `ET_MAC_RUNNER_DIR`; a missing runner is a `SKIPPED` line, not a failure)
   and the `.pte` files under `ET_MODEL_DIR`. Loads from the external volume took 2-10 s longer
   at times; the load is outside every rate.
 - `BENCH_SITTING=1` is not set by the job: it marks a by-hand sitting (with `ROUNDS=N`,
   `run_campaign.py`'s round mode). Its pin check before the first launch expects the tag's pin
-  per runner and build since 2026-10-08 (`v1.5.1`; `<runner>_sha256` for the XNNPACK build,
+  per runner and build since 2026-10-08 (now `v1.6.0`; `<runner>_sha256` for the XNNPACK build,
   `<runner>_<backend>_sha256` for another); until then every executorch cell stopped there with
   `PIN MISMATCH` (exit 5).
 - iPhone: the job cannot run these rows. The bench app is one bundle id

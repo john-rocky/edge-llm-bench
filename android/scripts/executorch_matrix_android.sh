@@ -141,7 +141,7 @@ case "$SKIN_SOURCE" in current|cached) ;; *) echo "ERROR: SKIN_SOURCE is current
 LAUNCH_PROBES="${LAUNCH_PROBES:-}"
 COOLDOWN="${COOLDOWN:-120}"
 GATE_COOLDOWN="${GATE_COOLDOWN:-180}"
-ET_TAG="${BENCH_EXECUTORCH_TAG:-v1.5.1}"
+ET_TAG="${BENCH_EXECUTORCH_TAG:-v1.6.0}"
 DEV=/data/local/tmp/llmbench
 RUNNER_DIR="executorch-$ET_TAG"
 RUNNERS="llama_main gemma4_e2e_runner"

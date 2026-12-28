@@ -3,18 +3,18 @@
 #
 #   ET_RUNNERS="llama_main gemma4_e2e_runner et_native_bench" BENCH_BIN_ROOT=<build root>/bin ET_SRC=<build root>/src/executorch \
 #     android/scripts/build_executorch_llama_main.sh
-#   android/scripts/package_executorch_android.sh <build root> <ndk directory>      # writes <build root>/pkg-executorch-v1.5.1/
+#   android/scripts/package_executorch_android.sh <build root> <ndk directory>      # writes <build root>/pkg-executorch-v1.6.0/
 #
 # The runners are published without function names. The build keeps those in executorch-<tag>-symbols/, and they become a
 # second archive, -symbols.tar.gz, so that a profile of a published runner can be read later. A build that kept none is
 # packed without it, and the script says so.
 #
-# Use a neutral build root such as /var/tmp/et-v1.5.1 (__FILE__ paths end up in the runners) and build from a checkout
+# Use a neutral build root such as /var/tmp/et-v1.6.0 (__FILE__ paths end up in the runners) and build from a checkout
 # of this repository at <build root>/bench.
 set -euo pipefail
 umask 022
 export GIT_OPTIONAL_LOCKS=0
-TAG=v1.5.1 COMMIT=3b60683923245cf472b7323426920e15623ba361
+TAG=v1.6.0 COMMIT=4776f71b6f0daa5dfc7d758d5836fc1cc0d40154
 R=$(cd "${1:?build root}" && pwd -P); NDK=$(cd "${2:?ndk directory}" && pwd -P)
 PINS=$(cd "$(dirname "$0")/.." && pwd -P)/engine-pins.json
 N=executorch-$TAG-android-arm64-xnnpack; OUT=$R/pkg-executorch-$TAG

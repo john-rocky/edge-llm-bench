@@ -1904,10 +1904,10 @@ def choice_cases(tmp, dj, state):
                     "android executorch own-export/Qwen3-4B-ET1.5.1-qnn-8da4w-emb8-ctx2048 short-chat "
                     "backend=qnn local=1 file=Qwen3-4B-ET1.5.1-qnn-8da4w-emb8-ctx2048.pte exclude=gone")
     ok(dj.side_build_tools(et) == [
-        "/data/local/tmp/llmbench/executorch-v1.5.1-vulkan/et_llama_passes",
-        "/data/local/tmp/llmbench/executorch-v1.5.1/et_gemma4_passes",
-        "/data/local/tmp/llmbench/executorch-v1.5.1/et_llama_passes",
-        "/data/local/tmp/llmbench/executorch-v1.5.1/et_native_bench"],
+        "/data/local/tmp/llmbench/executorch-v1.6.0-vulkan/et_llama_passes",
+        "/data/local/tmp/llmbench/executorch-v1.6.0/et_gemma4_passes",
+        "/data/local/tmp/llmbench/executorch-v1.6.0/et_llama_passes",
+        "/data/local/tmp/llmbench/executorch-v1.6.0/et_native_bench"],
        "an ExecuTorch row's program counts as its file's tool: the family's program of two passes under executorch-<tag>[-<backend>]/, "
        "et_native_bench for a native-benchmark row; none for the anchor row or an excluded row (its qnn folder is absent)")
     ort = cells_file("ort-android-x.cells",
@@ -8403,7 +8403,7 @@ def programs_that_changed(nb, dj, bins, phones):
            f"programs: a phone with ONNX Runtime GenAI's folder of before gets the new one whole and its {task} row runs; the old "
            f"folder stays as it is ({before}; {copies}; {after}; {sorted(on)})")
     # ExecuTorch: its rows start two programs more, which the folder of before lacks
-    tag = "v1.5.1"
+    tag = rc.EXECUTORCH_TAG
     makers = {n: f"et {n}".encode() for n in ("llama_main", "gemma4_e2e_runner", "et_native_bench")}
     ours = {n: f"et {n}".encode() for n in rc.parsers.EXECUTORCH_PASS_PROGRAMS.values()}
     folder = f"executorch-{tag}"

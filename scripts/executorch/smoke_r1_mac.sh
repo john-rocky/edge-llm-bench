@@ -18,7 +18,7 @@
 set -euo pipefail
 OUT="${1:?usage: $0 <out-dir>}"
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
-ET_DIR="${ET_DIR:-$HOME/code/executorch-convert/et-v1.5.1/executorch}"
+ET_DIR="${ET_DIR:?set ET_DIR to the ExecuTorch source tree}"
 ET_VENV="${ET_VENV:-$HOME/code/executorch-convert/.venv-et151}"
 MODEL_DIR="${MODEL_DIR:-$HOME/code/edge-llm-bench/models/executorch}"
 PROMPTS_DIR="${PROMPTS_DIR:?set PROMPTS_DIR to the dir of <task>.qwen3.txt (make_prompts.py)}"

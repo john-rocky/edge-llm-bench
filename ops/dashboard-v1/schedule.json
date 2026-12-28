@@ -52,7 +52,7 @@
               "min_free_gb": 16,
               "expected_hours": 1.75,
               "timeout_hours": 5,
-              "_doc": "ExecuTorch v1.5.1 on the CPU (XNNPACK), the dashboard model set as own exports (since 2026-12-20), its own tagged session after the forced-prefill ones (since 2026-12-23). The runners are the ones of the public release android-executorch-v1.5.1 (the three binaries hash the same as android/bin/executorch-v1.5.1/SHA256SUMS); they are pushed by hand to /data/local/tmp/llmbench/executorch-v1.5.1/ as the cells file says, and the job skips the file while a runner it launches is not there (side_build_tools). android/scripts/executorch_matrix_android.sh replaces that folder when it runs: push it again after a by-hand run of that driver. min_free_gb: the five .pte files, 14.0 GB together, with their tokenizers and prompts, rounded up. timeout_hours from the driver's own launch estimates (about 143 min for the ten rows, 252 min with one gate re-run each); correct it from the first weekly run. The job looks for the exports where the runner does (ET_MODEL_DIR; since 2026-12-23, docs/dashboard-recurring-job-v1.md section 13) for their size, for the free-space check and for the evening step. Limits: a run of extra files only does not delete the halves' models to make room, so it can fail the free-space check again until the halves run; a missing or mismatched export, recipe or runner pin fails its rows after the anchor, and such a session can still count the file as run that week: read its FAILURES line"
+              "_doc": "ExecuTorch v1.6.0 on the CPU (XNNPACK), the dashboard model set as own exports (since 2026-12-20), its own tagged session after the forced-prefill ones (since 2026-12-23). The runners are the ones of the public release android-executorch-v1.6.0 (the three binaries hash the same as android/bin/executorch-v1.6.0/SHA256SUMS); they are pushed by hand to /data/local/tmp/llmbench/executorch-v1.6.0/ as the cells file says, and the job skips the file while a runner it launches is not there (side_build_tools). android/scripts/executorch_matrix_android.sh replaces that folder when it runs: push it again after a by-hand run of that driver. min_free_gb: the five .pte files, 14.0 GB together, with their tokenizers and prompts, rounded up. timeout_hours from the driver's own launch estimates (about 143 min for the ten rows, 252 min with one gate re-run each); correct it from the first weekly run. The job looks for the exports where the runner does (ET_MODEL_DIR; since 2026-12-23, docs/dashboard-recurring-job-v1.md section 13) for their size, for the free-space check and for the evening step. Limits: a run of extra files only does not delete the halves' models to make room, so it can fail the free-space check again until the halves run; a missing or mismatched export, recipe or runner pin fails its rows after the anchor, and such a session can still count the file as run that week: read its FAILURES line"
             },
             {
               "cells": "matrices/dashboard-ortgenai-v1-android-ort.cells",
@@ -238,7 +238,7 @@
               "min_free_gb": 16,
               "expected_hours": 1.25,
               "timeout_hours": 5,
-              "_doc": "ExecuTorch v1.5.1 on the CPU, the S26's list (since 2026-12-23). The runners are pushed by hand to /data/local/tmp/llmbench/executorch-v1.5.1/ and the job skips the file while one is not there (side_build_tools). min_free_gb: the five .pte files, 14.0 GB with their tokenizers, rounded up. timeout_hours as on the S26."
+              "_doc": "ExecuTorch v1.6.0 on the CPU, the S26's list (since 2026-12-23). The runners are pushed by hand to /data/local/tmp/llmbench/executorch-v1.6.0/ and the job skips the file while one is not there (side_build_tools). min_free_gb: the five .pte files, 14.0 GB with their tokenizers, rounded up. timeout_hours as on the S26."
             },
             {
               "cells": "matrices/dashboard-ortgenai-v1-android-ort.cells",
@@ -411,7 +411,7 @@
               "min_free_gb": 6.5,
               "expected_hours": 0.75,
               "timeout_hours": 3,
-              "_doc": "ExecuTorch v1.5.1 on the CPU, the S26's list (since 2026-12-23); the 4B class is excluded on this phone (exclude-on=), so three models. The runners are pushed by hand to /data/local/tmp/llmbench/executorch-v1.5.1/ and the job skips the file while one is not there (side_build_tools). min_free_gb: the .pte files of 0.6B, 1.7B and E2B (5.6 GB) with their tokenizers."
+              "_doc": "ExecuTorch v1.6.0 on the CPU, the S26's list (since 2026-12-23); the 4B class is excluded on this phone (exclude-on=), so three models. The runners are pushed by hand to /data/local/tmp/llmbench/executorch-v1.6.0/ and the job skips the file while one is not there (side_build_tools). min_free_gb: the .pte files of 0.6B, 1.7B and E2B (5.6 GB) with their tokenizers."
             }
           ]
         },

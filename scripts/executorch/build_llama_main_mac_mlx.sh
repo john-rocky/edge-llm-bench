@@ -20,16 +20,16 @@
 # sha256s, otool -L, the delegate symbols linked in and the cache options.
 #
 # Env:
-#   ET_DIR   source tree (default: ~/code/executorch-convert/et-v1.5.1/executorch)
-#   ET_TAG   tag the tree must describe as (default: v1.5.1)
-#   ET_VENV  venv with torch for the codegen (default: ~/code/executorch-convert/.venv-et151)
+#   ET_DIR   source tree at ET_TAG, needed
+#   ET_TAG   tag the tree must describe as (default: v1.6.0)
+#   ET_VENV  venv with torch for the codegen, the torch that ET_TAG's torch_pin.py names; needed
 #   OUT      where the runner is copied (default: <repo>/.build/executorch-<tag>-mlx)
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
-ET_DIR="${ET_DIR:-$HOME/code/executorch-convert/et-v1.5.1/executorch}"
-ET_TAG="${ET_TAG:-v1.5.1}"
-ET_VENV="${ET_VENV:-$HOME/code/executorch-convert/.venv-et151}"
+ET_DIR="${ET_DIR:?set ET_DIR to the ExecuTorch source tree}"
+ET_TAG="${ET_TAG:-v1.6.0}"
+ET_VENV="${ET_VENV:?set ET_VENV to a venv with the torch of ET_TAG}"
 OUT="${OUT:-$REPO/.build/executorch-$ET_TAG-mlx}"
 BUILD="$ET_DIR/cmake-out-mlx"
 

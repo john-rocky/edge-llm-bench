@@ -3025,7 +3025,7 @@ def registries(w):
         if path.exists():
             text = path.read_text(encoding="utf-8")
             doc = json.loads(text)
-            runtime = next(key for key in ("llama.cpp", "litert-lm", "executorch") if doc.get(key))
+            runtime = next(key for key in ("llama.cpp", "litert-lm", "executorch") if key in doc)
             assert rr.builds_out(text, runtime, []) == text, name
             more = json.loads(text)
             more[runtime]["b999999"] = {"tag": "b999999"}

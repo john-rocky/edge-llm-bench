@@ -1412,7 +1412,7 @@ which the rotation leaves alone). A marker per build is the open fix.
 ## ExecuTorch in the weekly set
 
 Mac parts `a` and `b` run local Qwen3 exports on XNNPACK and the MLX delegate.
-For each size and task the pinned release runs alongside v1.6.0, for 24 active rows.
+Each size, task and backend has one row, on the pinned release.
 The Gemma 4 rows record why they cannot run. XNNPACK lacks a warm regime and
 the exporter has no MLX path. See [the ExecuTorch guide](executorch-arm-v1.md).
 The Android rows have been in the weekly set since 2026-12-20. They run in the parts for each model

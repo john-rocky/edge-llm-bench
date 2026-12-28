@@ -31,7 +31,7 @@
 #
 # Env:
 #   SERIAL            adb serial (required; ANDROID_SERIAL when SERIAL is unset)
-#   ET_TAG            binary tag dir (default: v1.5.1)
+#   ET_TAG            binary tag dir (default: v1.6.0)
 #   BENCH_BIN_ROOT    engine binaries (default: <repo>/android/bin)
 #   ET_BIN            xnnpack llama_main (default: <bin root>/executorch-<tag>/llama_main)
 #   ET_VULKAN_BIN     vulkan llama_main (default: <bin root>/executorch-<tag>-vulkan/llama_main; skipped if absent)
@@ -47,7 +47,7 @@ if [[ "${1:-}" == --summarize ]]; then SUMMARIZE_ONLY=1; shift; fi
 OUT="${1:?usage: executorch_smoke_s26.sh [--summarize] <out_dir>}"
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SERIAL="${SERIAL:-${ANDROID_SERIAL:?set SERIAL or ANDROID_SERIAL to the adb serial of the phone}}"
-TAG="${ET_TAG:-v1.5.1}"
+TAG="${ET_TAG:-v1.6.0}"
 BIN_ROOT="${BENCH_BIN_ROOT:-$REPO_ROOT/android/bin}"
 XNN_BIN="${ET_BIN:-$BIN_ROOT/executorch-$TAG/llama_main}"
 VK_BIN="${ET_VULKAN_BIN:-$BIN_ROOT/executorch-$TAG-vulkan/llama_main}"

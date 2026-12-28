@@ -48,7 +48,7 @@ import parsers  # noqa: E402
 
 STAMP = "executorch-mac-v1-2026-10-08"
 PASSES_STAMP = STAMP + "+passes"  # runs 2..N are passes of one process, not launches with a warm-up
-TAG = os.environ.get("BENCH_EXECUTORCH_TAG", "v1.5.1")
+TAG = os.environ.get("BENCH_EXECUTORCH_TAG", "v1.6.0")
 BACKENDS = ("xnnpack", "mlx", "metal", "coreml")
 TASKS = ("short-chat", "long-context-1024-gen256")
 RSS_BASIS = ("os.wait4 of the runner process: ru_maxrss (bytes on macOS) / 2^20 = MiB; the "

@@ -14,8 +14,8 @@ import zipfile
 from functools import cache
 from pathlib import Path
 
-TAG = "v1.5.1"
-COMMIT = "3b60683923245cf472b7323426920e15623ba361"
+TAG = "v1.6.0"
+COMMIT = "4776f71b6f0daa5dfc7d758d5836fc1cc0d40154"
 STB_COMMIT = "f0569113c93ad095470c54bf34a17b36646bbbb5"
 SOURCE_URL = "https://github.com/pytorch/executorch"
 EIGEN = "kernels/optimized/third-party/eigen"
@@ -425,7 +425,7 @@ def stage_mac(build, out):
     check_kleidiai(made)
     require(sys.version_info[:2] == (3, 12), "Expected Python 3.12 in venv")
     torch_version = command(sys.executable, "-I", "-c", 'from importlib.metadata import version; print(version("torch"))')
-    require(torch_version.split("+")[0] == "2.14.0", f"Expected torch 2.14.0, got {torch_version}")
+    require(torch_version.split("+")[0] == "2.15.0", f"Expected torch 2.15.0, got {torch_version}")
 
     caches = {p.parent: cache_values(p.parent) for p in made.rglob("CMakeCache.txt")}
     cache_dirs = [made, *(made/"examples/models"/d for d in MAC_RUNNERS.values())]

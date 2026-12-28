@@ -32,7 +32,7 @@ An earlier uncommitted result is posted first. A held result from another
 part stays for review; a queued retake of its own held part moves the result
 and anchor aside. The script checks pending status again, requires at least
 50 GB free on `/` (macOS `df -g` units), and runs `inputs_check.sh` against the
-selected cells, including ExecuTorch beside builds. Still inside the hold, it
+selected cells, including the builds of rows with `beside=`. Still inside the hold, it
 runs `scripts/prefetch_models.py` for the selected cells and the schedule's
 anchors, logging the file and cache-status table, including the estimated
 runtime cache bytes and directory for each row. Before downloading, prefetch

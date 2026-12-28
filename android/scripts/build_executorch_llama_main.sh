@@ -47,7 +47,7 @@
 #     the NDK's shader-tools glslc does not
 #
 # Env:
-#   ET_TAG          tag to build (default: v1.5.1)
+#   ET_TAG          tag to build (default: v1.6.0)
 #   ET_BACKEND      xnnpack | vulkan (default: xnnpack)
 #   ET_SRC          checkout dir, basename `executorch`
 #                   (default: ~/.cache/apple-silicon-llm-bench/executorch-<tag>/executorch)
@@ -74,7 +74,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-TAG="${ET_TAG:-v1.5.1}"
+TAG="${ET_TAG:-v1.6.0}"
 BACKEND="${ET_BACKEND:-xnnpack}"
 SRC="${ET_SRC:-$HOME/.cache/apple-silicon-llm-bench/executorch-$TAG/executorch}"
 PY="${ET_PYTHON:-python3}"

@@ -1,10 +1,10 @@
 # ExecuTorch arm on Android, v1 (2026-10-08; docs/executorch-arm-v1.md). The dashboard
 # model set (Qwen3 0.6B / 1.7B / 4B, Gemma 4 E2B / E4B) as OWN EXPORTS with ExecuTorch v1.5.1's
-# own exporters (not published artifacts), run by the tag's own runner of the model's family:
+# own exporters (not published artifacts), run by v1.6.0's own runner of the model's family:
 # llama_main for Qwen 3, gemma4_e2e_runner for Gemma 4 (android/bench/run_cell.py picks it from
 # the model; the recipe.json beside the .pte must agree). backend= is the delegate the runner
 # build carries (arm executorch-<backend>): xnnpack = the CPU build in
-# android/bin/executorch-v1.5.1/, pushed by hand to the same directory on the phone.
+# android/bin/executorch-v1.6.0/, pushed by hand to the same directory on the phone.
 # file= is the .pte under ET_MODEL_DIR (default models/executorch); recipe= names the
 # quantization label (android/bench/parsers.py EXECUTORCH_RECIPES), checked against the
 # recipe.json. The KV cache is allocated at export (2048 tokens): the 1K rows name it as

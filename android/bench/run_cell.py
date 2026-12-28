@@ -331,7 +331,7 @@ CPU_POLICY_PROBE = ("for p in " + CPUFREQ + "/policy*; do h=; m=; r=; read h <$p
 # (android/scripts/build_executorch_llama_main.sh; the XNNPACK build has no suffix), pushed by
 # hand to the same directory under DEV_DIR (the builds share their file names). A model's
 # inputs are staged on the host under ET_MODEL_DIR and pushed beside its .pte.
-EXECUTORCH_TAG = os.environ.get("BENCH_EXECUTORCH_TAG", "v1.5.1")
+EXECUTORCH_TAG = os.environ.get("BENCH_EXECUTORCH_TAG", "v1.6.0")
 EXECUTORCH_BACKENDS = ("xnnpack", "vulkan", "qnn")
 EXECUTORCH_MODEL_DIR = os.environ.get("ET_MODEL_DIR", os.path.join(ROOT, "models", "executorch"))
 ANDROID_BIN_DIR = os.environ.get("BENCH_ANDROID_BIN_DIR", os.path.join(ROOT, "android", "bin"))
