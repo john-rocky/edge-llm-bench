@@ -92,7 +92,7 @@ class Item:
     def __init__(self, tracked):
         self.name, self.base = tracked["name"], tracked["base"]
         self.rows, self.files = [], []
-        self.planned = {}  # (runtime, model_id) -> sha256 before files are left out
+        self.planned = {}  # (runtime, model_id) or an excluded row -> planned sha256
         self.needs = {}  # runtime -> GiB of memory its file held in the records
         self.launch_seconds = mac_list.SECONDS.get(self.base)
         self.out = {}  # runtime -> why this Mac does not start its file
@@ -112,7 +112,7 @@ class Item:
 
     def skipped(self, row, reason):
         """A launch left out, with the content that was planned where known."""
-        return {"row": row, "state": "left out", "reason": reason, "planned_sha256": self.planned.get(tuple(row.split()[1:3]), "")}
+        return {"row": row, "state": "left out", "reason": reason, "planned_sha256": self.planned.get(row, self.planned.get(tuple(row.split()[1:3]), ""))}
 
     def memory(self, runtime):
         """Bytes of memory that must be free before a launch. Without a record, half of the Mac's memory is enough to try:
@@ -183,7 +183,7 @@ def read_list(path, newest=False):
         for file in map(model_list.mac_content, model["files"]):
             if file["runtime"] in model_files.RUNTIMES:
                 tracked.setdefault((file["runtime"], model_list.catalog_id(file, compiled)), (model, file))
-    anchor, anchor_file, items, catalog, seen = "", None, {}, {}, set()
+    anchor, anchor_file, items, catalog, seen = "", None, {}, {}, {}
     for row in run_mac_matrix.mac_rows(path):
         _, runtime, mid, task, *_ = row.split()
         if "beside" in options(row):  # this week chooses its own release after the files have been fitted
@@ -201,6 +201,23 @@ def read_list(path, newest=False):
             item.out[runtime] = "this checkout does not know the file (docs/model-list.md), git pull may help"
             continue
         model, file = tracked[key]
+        named = options(row).get("file")
+        other = file
+        if named and named != file["file"]:
+            # The program keeps a compiled entry even when the extra catalog repeats its id.
+            other = next((f for f in map(model_list.mac_content, model["files"])
+                          if (f["runtime"], f["repo"], f["file"]) == (key[0], file["repo"], named)), None)
+        if "exclude" in options(row):
+            item = items.setdefault(model["base"], Item(model))
+            item.rows.append(row)
+            item.planned[row] = other["sha256"] if other else ""
+            continue
+        if other is not file:
+            if not other or mid in compiled.values():
+                raise ValueError(f"{mid}: cannot run file={named}. The catalog names {file['file']}")
+            file = other
+        if (runtime, mid) in seen and seen[runtime, mid] != file["file"]:
+            raise ValueError(f"{mid}: one catalog id cannot run both {seen[runtime, mid]} and {file['file']}")
         if newest and (not re.fullmatch("[0-9a-f]{40}", file["revision"]) or not re.fullmatch("[0-9a-f]{64}", file["sha256"])
                        or file["bytes"] <= 0 or file["shards"] < 1 or Path(file["file"]).is_absolute()
                        or ".." in Path(file["file"]).parts):
@@ -208,7 +225,7 @@ def read_list(path, newest=False):
         if runtime == "mlx-lm":
             file = dict(file, runtime=runtime)
         if (runtime, mid) not in seen:
-            seen.add((runtime, mid))
+            seen[runtime, mid] = file["file"]
             fields = {"id": mid, "displayName": f"{model['name']} ({runtime})", "hfRepoId": file["repo"],
                       "quantization": model_list.quant_label(file, known), "primaryFile": file["file"],
                       "hfFilePatterns": model_list.catalog_patterns(file), "onDiskSizeMB": round(file["bytes"] / 1e6)}
@@ -224,7 +241,7 @@ def read_list(path, newest=False):
         item = items.setdefault(model["base"], Item(model))
         item.rows.append(row)
         item.planned[runtime, mid] = file["sha256"]
-        if "exclude" not in options(row) and all((f["runtime"], f["model_id"]) != (runtime, mid) for f in item.files):
+        if all((f["runtime"], f["model_id"]) != (runtime, mid) for f in item.files):
             item.files.append(selected)
             if held := mac_list.HELD.get(model_list.ref_of(file)):
                 item.needs[runtime] = held

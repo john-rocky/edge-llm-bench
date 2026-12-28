@@ -2140,6 +2140,44 @@ class ListTest(unittest.TestCase):
         self.assertEqual(mac_list.CELLS.read_text(), mac_list.text(),
                          "run python3 scripts/cloud_week/mac_list.py write")
 
+    def test_an_exclusion_never_selects_the_file(self):
+        mid = "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu"
+        active = f"mac litert-lm {mid} long-context-1024-gen256 runs=4 context-tokens=2048"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "list.cells"
+            for name in ("gemma-4-E2B-it.litertlm", "missing.litertlm"):
+                skip = f"mac litert-lm {mid} short-chat runs=4 file={name} exclude=too-large"
+                for rows in ([active, skip], [skip, active]):
+                    path.write_text("\n".join(rows) + "\n")
+                    _, (item,), catalog = this_mac.read_list(path)
+                    self.assertEqual(item.rows, rows)
+                    file, = item.files
+                    self.assertEqual(catalog["litert-lm"][0]["primaryFile"], file["file"])
+                    self.assertNotEqual(file["file"], name)
+                    line = item.skipped(skip, item.why_not(skip))
+                    self.assertEqual(line["reason"], "too large")
+                    self.assertEqual(bool(line["planned_sha256"]), name != "missing.litertlm")
+                    self.assertNotEqual(line["planned_sha256"], file["sha256"])
+
+    def test_a_drafter_pair_runs_the_named_file(self):
+        mid = "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu"
+        file = "gemma-4-E2B-it.litertlm"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "pair.cells"
+            rows = "".join(f"mac litert-lm {mid} short-chat runs=4 file={file} drafter={half}\n" for half in ("off", "on"))
+            path.write_text(rows)
+            self.assertEqual(this_mac.release.validate_file(path)[0], [])
+            _, items, catalog = this_mac.read_list(path)
+            self.assertEqual(catalog["litert-lm"][0]["primaryFile"], file)
+            self.assertEqual(items[0].files[0]["file"], file)
+            self.assertEqual(items[0].planned["litert-lm", mid], items[0].files[0]["sha256"])
+            path.write_text(rows.replace(file, "missing.litertlm"))
+            with self.assertRaisesRegex(ValueError, "missing.litertlm"):
+                this_mac.read_list(path)
+            path.write_text(rows + rows.splitlines(True)[0].replace(f" file={file}", ""))
+            with self.assertRaisesRegex(ValueError, "cannot run both"):
+                this_mac.read_list(path)
+
     def test_every_row_has_a_file(self):
         anchor, items, catalog = this_mac.read_list(mac_list.CELLS)
         self.assertEqual(anchor, model_list.MAC_ANCHOR)
