@@ -109,6 +109,7 @@ REASONS = (
     (r"Q4_0 file: not measured", "cannot", NO_Q4_0),
     (r"slowed down during its runs|did not hold its speed during its runs|the slower side lost speed from pass to pass", "maybe",
      "a run whose speed holds from pass to pass"),
+    (r"the reply fell in \d+ of \d+ runs of one side", "sitting", "one more launch on a cool phone"),
     (r"the faster side leaves .* of each call out of its times", "cannot", "the lead is no larger than the time that the faster side leaves out"),
     (r"by the wall clock the faster side replies at", "cannot", "by the wall clock the lead is too small"),
     (r"the side with the higher prompt speed was not ahead with its first text", "cannot", "the two clocks disagree"),

@@ -97,8 +97,10 @@ class Reasons(unittest.TestCase):
             for node in ast.walk(functions[name]):
                 if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "append" and node.args:
                     found.update(phrases(node.args[0]))
-                elif isinstance(node, ast.Return) and node.value is not None:
+                elif isinstance(node, (ast.Return, ast.AugAssign)) and node.value is not None:
                     found.update(phrases(node.value))
+                elif isinstance(node, ast.ListComp):        # out += [f"..." for x in (a, b) if ...]
+                    found.update(phrases(node.elt))
                 elif isinstance(node, ast.Name) and isinstance(getattr(judge, node.id, None), str) and node.id.isupper():
                     found.add(getattr(judge, node.id))
         found = {words for words in found if " " in words.strip() and not words.startswith("0")}       # not a table's mark, nor what goes on behind a phrase
