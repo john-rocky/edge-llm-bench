@@ -199,7 +199,10 @@ def ask_llama(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, rec
             with urllib.request.urlopen(req, timeout=1800 if together == 1 else 3600) as r:
                 said = json.load(r)
             choice = said["choices"][0]
-            return {"text": choice["message"].get("content") or "", "full": choice["finish_reason"] == "length",
+            message = choice.get("message")
+            if not isinstance(message, dict) or not isinstance(message.get("content"), str):
+                raise ValueError("llama-server returned a message without text")
+            return {"text": message["content"], "full": choice["finish_reason"] == "length",
                     "tokens": said["usage"]["completion_tokens"], "seconds": round(time.monotonic() - began, 3)}
 
         if together == 1:

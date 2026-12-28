@@ -376,6 +376,20 @@ class Answers(unittest.TestCase):
             with self.assertRaises(ValueError):
                 maths.checked(maths.line(dict(published, runtime="litert-lm", how=maths.HOW_TOGETHER)).encode(), {file["sha256"]})
 
+    def test_llama_requires_text_but_accepts_an_empty_string(self):
+        def ask(message):
+            choice = dict(message=message, finish_reason="stop")
+            response = io.StringIO(json.dumps(dict(choices=[choice], usage=dict(completion_tokens=1))))
+            ready = contextlib.nullcontext(SimpleNamespace(status=200))
+            args = SimpleNamespace(llama_server="server", threads=4, backend="cpu")
+            with patch.object(check.urllib.request, "urlopen", side_effect=[ready, response]):
+                return check.ask_llama(self.root, args, self.pairs[:1])[1]
+
+        for message in ({}, None, {"content": None}, {"content": 0}, {"content": ["text"]}):
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, "without text"):
+                ask(message)
+        self.assertEqual(ask({"content": ""})[0]["text"], "")
+
     def test_finished_llama_replies_before_an_error_are_saved_in_order(self):
         file = next(f for f in self.files if f["runtime"] == "llama.cpp")
         actual_reply = self.reply
