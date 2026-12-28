@@ -133,10 +133,13 @@ class Mac:
         return time.time()
 
     @staticmethod
-    def say(*command):
+    def say(*command, deadline=None):
         """What a command prints; "" when it cannot run or fails, so one missing signal never ends a night."""
         try:
-            return subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=30,
+            timeout = 30 if deadline is None else min(30, deadline - time.monotonic())
+            if timeout <= 0:
+                return ""
+            return subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=timeout,
                                   env={**os.environ, "LC_ALL": "C"}).stdout
         except (OSError, subprocess.TimeoutExpired):
             return ""

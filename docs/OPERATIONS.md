@@ -718,8 +718,8 @@ the summary containing only this Mac. Review the counts before publishing them.
 - **Cross-session device drift is 16-25%**: never
   read a change from the absolute numbers of two sittings. `./bench digest`
   calls a version slower or faster only from one session that ran both.
-- Before the cell gate, even in rounds, the Mac makes a busy launch again, once: as soon as three looks in a row, a second each, found less than
-  four busy cores, its records move to `<row>.jsonl.busy` and the row rests for its usual cooldown. A launch stands, marked, when the Mac does not get quiet within three
+- Before the cell gate, even in rounds, the Mac repeats a launch once if other programs used at least six cores in half or more of the readable passes or at least 10% of GPU time in any pass or launch.
+  After three consecutive one-second checks below four busy cores and below 10% of GPU time where reported, its records move to `<row>.jsonl.busy` and the row rests for its usual cooldown. A launch stands, marked, when the Mac does not get quiet within three
   minutes, when the waits and repeats of the run have taken five minutes in all, when the repeat is busy too, and with `BUSY_RETRY=0`.
 - **HOT and wide-spread captures auto-retry once** (`scripts/cell_gate.py`,
   on Mac, iPhone and Android). After cooling down, the runner repeats the whole row.

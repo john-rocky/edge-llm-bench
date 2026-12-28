@@ -81,8 +81,8 @@ The tables and the orders of the Mac and the iPhones read `reply_tps` (`scripts/
 
 ### Launch settings that affect the clocks
 
-- The Mac repeats a launch once if other programs used at least six cores during at least half the passes with a usable reading, regardless of speed.
-  A zero reading or one below the engine's own use has no vote. A launch without readings stands. One that stays busy keeps its number with the words "other programs ran beside a launch" (§16.2).
+- The Mac repeats a launch once if other programs used at least six cores in half or more of the readable passes or at least 10% of GPU time in any pass or launch.
+  A zero CPU reading or one below the engine's own use has no vote. A launch without readings stands. One that stays busy keeps its number with the words "other programs ran beside a launch" (§16.2).
 - The Windows matrix keeps the empty warm-up of `llama-server` at load, before pass one. The separate Windows PC comparison and Linux runs pass `--no-warmup`.
 - Since 23 December 2026 the Android runner asks `llama-bench` for one prompt repetition and two reply repetitions. Earlier runs with five each count the first prompt and second reply where the log gives them.
 - There is normally no rest inside a 1,024 / 256 launch. Some iPhone lists asked for one, and on Android `BENCH_WARM_REST` sets one.

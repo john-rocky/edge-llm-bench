@@ -1028,7 +1028,7 @@ class Check:
 
     # ------------------------------------------------------------ rules: every kind
     def check_busy(self, files):
-        """A launch on a Mac beside which other programs used many cores keeps its number, and is named (fairness-rules 16.2). Read from the
+        """A launch on a Mac beside which other programs used many cores or shared the GPU keeps its number, and is named (fairness-rules 16.2). Read from the
         records, so also in a folder whose runner did not look."""
         from mac_host_busy import disturbed
         names = {rel for rel, _, _ in files}
@@ -1045,7 +1045,7 @@ class Check:
                 previous = path
         for row, starts in launches.items():
             if n := sum(map(disturbed, starts)):
-                self.mark("busy-launch", f"{row}: other programs used six cores or more during {n} launch{'es' if n != 1 else ''}")
+                self.mark("busy-launch", f"{row}: other programs used at least six cores or 10% of GPU time during {n} launch{'es' if n != 1 else ''}")
 
     def check_files(self, files):
         user = self.ctx["user"]

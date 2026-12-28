@@ -82,14 +82,21 @@ def before_launch(seconds=LOOK):
 
 
 OTHERS = 6      # cores that other programs use beside a pass, from which on it counts as disturbed
+GPU_PERCENT = 10  # Only 7 of 1,225 launches on main with readings reached this share. Drawing the screen stays below it.
 EXTRA = 300     # seconds that this may add to one run: the waits, also those in vain, the rests and the launches made again
 
 
 def disturbed(records):
-    """Whether other programs used OTHERS cores or more during at least half of the passes of one launch. A pass whose clock reads nothing,
-    or less than the engine used, has no vote."""
+    """One shared GPU reading suffices. For cores, count at least half the passes with usable clocks."""
     votes = []
     for r in records:
+        try:
+            gpu = r["conditions"]["hostGpu"]
+            share = next((v for key in ("pass", "launch") if type(v := (gpu.get(key) or {}).get("othersGpuPercent")) in (float, int)), 0)
+            if GPU_PERCENT <= share < math.inf:
+                return True
+        except (AttributeError, KeyError, TypeError):
+            pass
         try:
             load = r["conditions"]["hostLoad"]
             w = load.get("pass", load.get("launch"))
@@ -102,17 +109,21 @@ def disturbed(records):
 
 
 def wait_quiet(most):
-    """The seconds until the whole Mac used less than four cores in three looks one after the other. None: it did not within `most` seconds."""
-    begin = last = moment()
+    """Wait for three quiet seconds in a row. The time to read the GPU counts against the deadline."""
+    begin = time.monotonic()
+    deadline = begin + most
     quiet = 0
+    gpu = gpu_moment(deadline=deadline) if most >= LOOK else None
     while quiet < 3:
-        if last[0] - begin[0] + LOOK > most:
+        if time.monotonic() + LOOK > deadline:
             return None
+        first = moment()
         time.sleep(LOOK)
-        load = between(last, now := moment())
-        quiet = quiet + 1 if load and load["busyCores"] < 4 else 0
-        last = now
-    return last[0] - begin[0]
+        load = between(first, moment())
+        share = gpu_between(gpu, gpu := gpu_moment(deadline=deadline))
+        quiet = quiet + 1 if load and load["busyCores"] < 4 and (not share or share["othersGpuPercent"] < GPU_PERCENT) else 0
+    end = time.monotonic()
+    return end - begin if end <= deadline else None
 
 
 def judge(output, offset, out, repeat=True, takes=0):
@@ -144,7 +155,7 @@ def judge(output, offset, out, repeat=True, takes=0):
             line = f"BUSY_RETRY {name} {math.ceil(waited + takes)} s"
         else:
             log = out / "FLAGGED.txt"
-            line = f"BUSY {name} {records[0].get('timestamp', '?')} other programs used six cores or more"
+            line = f"BUSY {name} {records[0].get('timestamp', '?')} other programs used at least six cores or 10% of GPU time"
         with log.open("a") as stream:
             print(line, file=stream)
         print(line, flush=True)
@@ -216,14 +227,15 @@ def beside_runs(records):
     return lines
 
 
-def gpu_moment(exclude_pids=()):
+def gpu_moment(exclude_pids=(), *, deadline=None):
     """One end of a window (gpu_between): now, and {client of the GPU: the seconds it has used so far} without the given process trees. A
     client's number is never given twice while the Mac runs. {} where macOS does not say. Never inside a timed pass: it runs `ps` and `ioreg`."""
     try:
         mac = _mac()
-        table = mac.say("ps", "-Axo", "pid=,ppid=,time=,comm=")
+        say = mac.say if deadline is None else functools.partial(mac.say, deadline=deadline)
+        table = say("ps", "-Axo", "pid=,ppid=,time=,comm=")
         own = set().union(*(quiet_mac.process_table(table, pid)[1] for pid in {os.getpid(), *exclude_pids}))
-        clients = quiet_mac.gpu_table(mac.say("ioreg", "-r", "-c", "AGXDeviceUserClient", "-w0"), own)
+        clients = quiet_mac.gpu_table(say("ioreg", "-r", "-c", "AGXDeviceUserClient", "-w0"), own)
     except (OSError, AttributeError, ValueError):
         clients = {}
     return time.monotonic(), {client: used for client, (used, _) in clients.items()}

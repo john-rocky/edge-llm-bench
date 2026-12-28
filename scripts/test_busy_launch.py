@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Launches of the Mac runner with made-up loads, including a stop and a local dashboard post."""
+import csv
 import hashlib
 import json
 import os
@@ -42,7 +43,7 @@ print("start", n)
 '''
 
 
-def records(n, values, hot=False):
+def records(n, values, hot=False, gpu=None):
     data = b""
     for i, value in enumerate(values):
         window = {"busyCores": value + 1, "engineCores": 1, "othersCores": value} if isinstance(value, int) else value
@@ -51,6 +52,8 @@ def records(n, values, hot=False):
              "metrics": {"decodeTokensPerSecond": 2 if n == 1 else 30, "coldRun": not i,
                          "initialThermalState": "serious" if hot else "nominal"},
              "conditions": {"hostLoad": {"pass" if len(values) > 1 else "launch": window}}, "outputSample": "a b c 日"}
+        if gpu is not None:
+            r["conditions"]["hostGpu"] = {"pass" if len(values) > 1 else "launch": {"othersGpuPercent": gpu}}
         data += (json.dumps(r, ensure_ascii=False) + "  \r\n").encode()
     return data
 
@@ -91,7 +94,17 @@ if __name__ == "__main__":
         if fault == "cut":
             os.kill(os.getppid(), signal.SIGTERM)
     os.truncate = truncate
+    real_wait = wait_quiet
     def wait_quiet(most):
+        if fault == "gpu":
+            clock = [0]
+            time.monotonic = lambda: clock[0]
+            time.sleep = lambda seconds: clock.__setitem__(0, clock[0] + seconds)
+            globals()["host_ticks"] = lambda: (clock[0] * 100, 0, 0, 0)
+            globals()["gpu_moment"] = lambda **kw: (clock[0], {"client": clock[0] / 5})
+            waited = real_wait(most)
+            print("GPU wait", clock[0])
+            return waited
         needs = float(os.getenv("QUIET_IN", "0"))
         if fault == "exception":
             raise RuntimeError("clock failed")
@@ -129,11 +142,44 @@ if __name__ == "__main__":
         aside.unlink()
         self.assertEqual(summary("without"), before)
 
+    def test_gpu_repeat(self):
+        slow, clean = records(1, IDLE, gpu=10), records(2, IDLE)
+        self.assertEqual(self.run_cells(ROW, launches={1: slow.decode(), 2: clean.decode()}), ["pin", "pin"])
+        self.assertEqual((self.camp / (FILE + ".busy")).read_bytes(), slow)
+        self.assertEqual((self.camp / FILE).read_bytes(), clean)
+        self.assertFalse(self.marks())
+        build_summary.build_device([str(self.camp)], str(self.work))
+        with (self.work / "device-runs.csv").open() as stream:
+            self.assertEqual([float(r["decode_tps"]) for r in csv.DictReader(stream)], [30] * 4)
+
+    def test_gpu_stays_busy(self):
+        data = records(1, [1], gpu=20)
+        self.assertEqual(self.run_cells(ROW.replace("runs=4", "runs=1"), launches={1: data.decode()}, FAULT="gpu"), ["pin"])
+        self.assertIn("GPU wait 180", self.output)
+        self.assertEqual((self.camp / FILE).read_bytes(), data)
+        self.assertFalse((self.camp / (FILE + ".busy")).exists())
+        self.assertIn("10% of GPU time", self.told("FLAGGED.txt")[0])
+        self.assertEqual(self.marks(), [f"{FILE}: other programs used at least six cores or 10% of GPU time during 1 launch"])
+
+    def test_gpu_below(self):
+        self.assertEqual(self.run_cells(ROW, launches={1: records(1, IDLE, gpu=9.99).decode()}), ["pin"])
+        self.assertFalse(self.told("FLAGGED.txt"))
+        self.assertFalse(self.marks())
+        self.assertTrue(busy.disturbed([{"conditions": {"hostGpu": {"launch": {"othersGpuPercent": 10}}}}]))
+
+    def test_gpu_missing(self):
+        self.assertEqual(self.measure(IDLE, FULL, IDLE, ROUNDS="2"), ["pin"] * 3)
+        self.assertEqual((self.camp / FILE).read_bytes(), records(1, IDLE) + records(3, IDLE))
+        self.assertEqual((self.camp / (FILE + ".busy")).read_bytes(), records(2, FULL))
+        mixed = [json.loads(line) for line in records(1, IDLE).splitlines()]
+        mixed[0]["conditions"]["hostGpu"] = {"pass": {"othersGpuPercent": 12}}
+        self.assertTrue(busy.disturbed(mixed))
+
     def test_both(self):
         self.assertEqual(self.measure(FULL, FULL), ["pin"] * 2)
         self.assertEqual((self.camp / FILE).read_bytes(), records(2, FULL))
         self.assertEqual(self.told("FLAGGED.txt"),
-                         [f"BUSY {FILE} 2026-01-01T01:02:00Z other programs used six cores or more"])
+                         [f"BUSY {FILE} 2026-01-01T01:02:00Z other programs used at least six cores or 10% of GPU time"])
 
     def test_rounds(self):
         order = self.measure(IDLE, IDLE, FULL, IDLE, IDLE, rows=(ROW, ROW + " beside=0.33.0"), ROUNDS="2")
@@ -147,7 +193,7 @@ if __name__ == "__main__":
         """Every repeat costs 90 s of waiting and the row's rest of 1 s: the fourth would end after five minutes."""
         self.assertEqual(len(self.measure(*([FULL, IDLE] * 3 + [FULL]), rows=(ROW + " cooldown=1",), ROUNDS="4", QUIET_IN="90")), 7)
         self.assertEqual((self.camp / (FILE + ".busy")).read_bytes(), b"".join(records(i, FULL) for i in (1, 3, 5)))
-        self.assertEqual(self.told("FLAGGED.txt"), [f"BUSY {FILE} 2026-01-01T01:07:00Z other programs used six cores or more"])
+        self.assertEqual(self.told("FLAGGED.txt"), [f"BUSY {FILE} 2026-01-01T01:07:00Z other programs used at least six cores or 10% of GPU time"])
         # another run of the same folder has its own five minutes
         self.assertEqual(len(self.run_cells(ROW, launches={n: records(n, v).decode() for n, v in ((1, FULL), (2, IDLE))}, ROUNDS="5", QUIET_IN="90")), 2)
 
@@ -234,12 +280,12 @@ if __name__ == "__main__":
     def test_before_flags(self):
         self.camp.mkdir(parents=True)
         (self.camp / FILE).write_bytes(records(1, FULL) + records(2, IDLE) + records(3, [1, 6]))
-        self.assertEqual(self.marks(), [f"{FILE}: other programs used six cores or more during 2 launches"])
+        self.assertEqual(self.marks(), [f"{FILE}: other programs used at least six cores or 10% of GPU time during 2 launches"])
 
     def test_no_cold_pass(self):
         self.camp.mkdir(parents=True)
         (self.camp / FILE).write_bytes(records(1, FULL).replace(b'"coldRun": true', b'"coldRun": false'))
-        self.assertEqual(self.marks(), [f"{FILE}: other programs used six cores or more during 1 launch"])
+        self.assertEqual(self.marks(), [f"{FILE}: other programs used at least six cores or 10% of GPU time during 1 launch"])
 
     def test_phone(self):
         self.camp.mkdir(parents=True)
@@ -256,7 +302,7 @@ if __name__ == "__main__":
         self.run_cells(*pair.lines("llama.cpp"), launches={2: {"cores": 7}, 4: {"cores": 8}}, BUSY_RETRY="0")
         (self.camp / "FLAGGED.txt").unlink()
         name = self.pairs()[0]["capture"]
-        self.assertEqual(self.marks(), [f"{name}: other programs used six cores or more during 2 launches"])
+        self.assertEqual(self.marks(), [f"{name}: other programs used at least six cores or 10% of GPU time during 2 launches"])
 
     def test_disabled(self):
         self.assertEqual(self.measure([8], rows=(ROW.replace("runs=4", "runs=1"),), BUSY_RETRY="0"), ["pin"])
@@ -301,7 +347,7 @@ if __name__ == "__main__":
         self.assertEqual(code, 0, out)
         self.assertEqual([dirs[-1] + "/" + f.name in bench.tree() for f in files], [True, True, True])
         self.assertEqual(bench.held(), [])
-        self.assertIn(f"busy-launch: {files[1].name}: other programs used six cores or more during 1 launch", bench.ledger()[-1]["note"])
+        self.assertIn(f"busy-launch: {files[1].name}: other programs used at least six cores or 10% of GPU time during 1 launch", bench.ledger()[-1]["note"])
         self.assertNotIn("spread-check retries", bench.message())
 
 
@@ -316,17 +362,41 @@ class Processes(unittest.TestCase):
             code, rss, wall, timeout, host = launch(cmd, stdout, *args)
             x = next(cores)
             host.setdefault("hostLoad", {})["launch"] = {"busyCores": x + 1, "engineCores": 1, "othersCores": x}
+            host.pop("hostGpu", None)       # on a Mac: that of the Mac the test runs on
             return code, rss, wall, timeout, host
 
         with patch.object(et.mac, "launch", engine), patch.object(busy, "wait_quiet", lambda most: 0):
             code, rows, calls = fixture.cell(3, fixture.one_pass(), pinned=False, env={"BENCH_BUSY_FROM": "0", "BENCH_BUSY_COOL": "19"})
-        self.assertEqual(fixture.rests, [30, 19, 30])
+        self.assertEqual([s for s in fixture.rests if s != busy.LOOK], [30, 19, 30])     # a Mac looks for a second before each launch
         self.assertEqual((code, len(calls)), (0, 4))
         self.assertEqual([(r["conditions"]["runIndex"], r["conditions"]["hostLoad"]["launch"]["othersCores"])
                           for r in rows], [(1, 1), (2, 2), (3, 1)])
 
 
 class Clock(unittest.TestCase):
+    def test_gpu_wait(self):
+        for delay, most, expected in ((0, 6, 6), (0.25, 4, 4), (0.25, 3.5, None), (0.5, 1, None)):
+            with self.subTest(delay=delay):
+                t = 0
+                def sleep(step):
+                    nonlocal t
+                    self.assertEqual(step, 1)
+                    t += step
+                def read(**kw):
+                    nonlocal t
+                    t += delay
+                    return t, {"client": 0.1 if t >= 3 and not delay else 0}
+                with patch.object(busy.time, "monotonic", lambda: t), patch.object(busy.time, "sleep", sleep), \
+                     patch.object(busy, "host_ticks", lambda: (0,) * 4), patch.object(busy, "gpu_moment", read):
+                    self.assertEqual(busy.wait_quiet(most), expected)
+                self.assertLessEqual(t, most)
+
+    def test_probe_deadline(self):
+        with patch.object(busy.time, "monotonic", side_effect=[2, 4, 5]), patch.object(subprocess, "run") as run:
+            for command in ("ps", "ioreg", "ps"):
+                busy.quiet_mac.Mac.say(command, deadline=5)
+            self.assertEqual([call.kwargs["timeout"] for call in run.call_args_list], [3, 1])
+
     def test_wait(self):
         for levels, most, seconds, gives in (([1, 1, 4, 2, 3, 2], 180, 6, 6), ([4] * 180, 180, 180, None), ([1, 1, 4, 2, 3, 2], 5, 5, None), ([1], 0.5, 0, None), ([1], -40, 0, None)):
             t = 0
@@ -335,7 +405,7 @@ class Clock(unittest.TestCase):
                 self.assertEqual(step, 1)
                 t += 1
             with patch.object(busy.time, "monotonic", lambda: t), patch.object(busy.time, "sleep", sleep), \
-                 patch.object(busy, "host_ticks", lambda: (100 * sum(levels[:t]), 0, 0, 0)):
+                 patch.object(busy, "host_ticks", lambda: (100 * sum(levels[:t]), 0, 0, 0)), patch.object(busy, "gpu_moment", lambda **kw: (t, {})):
                 self.assertEqual(busy.wait_quiet(most), gives)
             self.assertEqual(t, seconds)
 
