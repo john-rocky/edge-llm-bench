@@ -1091,7 +1091,8 @@ class Week:
         if not runs:
             raise End(dj.EXIT_OK, "the next slot has nothing to run: no file was looked at")
         until = now + datetime.timedelta(hours=EVENING_HOURS)
-        return self.measure(runs, self.day, until, now + datetime.timedelta(minutes=START_WITHIN), until,
+        start_by = now + datetime.timedelta(minutes=self.dev.get("start_within_minutes", START_WITHIN))
+        return self.measure(runs, self.day, until, start_by, until,
                             files=self.args.cells or f"{at:%a %m-%d %H:%M}")
 
     def measure(self, runs, date, release, start_by, stop_at, files=""):

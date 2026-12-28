@@ -3148,7 +3148,9 @@ once. The PC does the rest:
   each slot too (`auto --only <key> --evening-send`, label
   `com.edge-llm-bench.dashboard-v1.<key>.files`): the
   files of the slot's lists, no run, and one ledger line that says what was
-  fetched or cannot be had, and how many rows that would cost.
+  fetched or cannot be had, and how many rows that would cost. Nothing is timed
+  then, so it waits only while somebody else's mark is on the PC, not for the
+  programs that compute there.
 - For LiteRT-LM CPU rows with `engine=package`, allow one model file's size per distinct model in the largest list
   above `minFreeDiskGiB` on the job disk. Only launches that load unchanged weights count, as in `./bench compare`.
   Each list clears its private weights at both ends. The guard clears them after a stop.

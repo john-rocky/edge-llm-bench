@@ -1331,8 +1331,22 @@ $launch = [pscustomobject]@{ group = $null; seconds = $null }
         threads.write_text('{"schema":"windows-cpu-threads.v1","litert-lm":4,"llama.cpp":{"prompt":12,"reply":4}}', encoding="utf-8")
         cells = self.repo / "matrices" / "b.cells"
         cells.write_text("".join(ln + (" threads=2" if "backend=cpu" in ln else "") + "\n" for ln in cells.read_text(encoding="utf-8").splitlines()), encoding="utf-8")
+        # what others compute on the PC is no reason to wait, for nothing is timed; somebody's mark is one
+        self.facts["wsl_drop_cache"] = True
+        self.schedule["devices"][KEY]["start_within_minutes"] = 0.3
+        self.write()
+        busy = {"wsl-running": "", "wsl-percent": "40", "free-gib": "8", "free-commit-gib": "10.2", "cpu": "60", "gpu-mib": "3000"}
+        for name, value in busy.items():
+            (self.scene / name).write_text(value, encoding="utf-8")
+        self.mark.write_text("other-user 10:00 a build", encoding="utf-8")
+        self.fire(*words, rc=3)
+        self.assertIn("taken: busy.txt: other-user", self.ledger()[-1]["reason"])
+        self.mark.unlink()
         self.fire(*words)
         self.no_trace()
+        self.assertFalse((self.pc / "drops.log").exists(), "the file cache of the Linux stays")
+        for name in busy:
+            (self.scene / name).unlink()
         self.assertTrue(threads.exists(), "the look at the files is no run")
         self.assertRegex(self.ledger()[-1]["reason"], r"^evening step: the files for \w{3} \d\d-\d\d \d\d:\d\d: \d+ model files and 4 engines on the PC as registered$")
         # one that is gone comes back, one that cannot be had is named with what it costs

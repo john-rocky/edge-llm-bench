@@ -12,7 +12,8 @@ FAILED <why>.
 week.json: label (this bench's name on a shared host), engineDir, modelDir, deviceModel, litertDir; startBy and stopAt
 (UTC, yyyy-MM-ddTHH:mm:ssZ); parts: tag, invocation, options (run_job.ps1's, for that list); engines (tool, dir, files:
 name -> sha256, zips: url, size, sha256) and models (name, bytes, sha256, url): what the lists need; filesOnly: these are
-read and fetched, not-ready.json says what cannot be had, and no list runs. What tells whether
+read and fetched, not-ready.json says what cannot be had, and no list runs; nothing is timed, so the host counts as free
+when nobody else's mark is there, whatever computes on it. What tells whether
 the host is free: busyFile and activeDir (where whoever uses the host says so; "" = no such place), markMaxAgeMinutes
 (an older mark is nobody's), minFreeMemoryGiB (before the lists and, by the lists' options, before each run), minFreeCommitGiB (what Windows can still promise to a program: an engine
 does not load without it, however much memory is free), minFreeDiskGiB, wslDistro and wslBusyPercent (a Linux on the host in
@@ -215,6 +216,8 @@ function Get-NotFree([switch]$Notes) {
     $why = @()
     $marks = @(Get-OtherMarks)
     if ($marks.Count) { $why += "taken: $($marks -join '; ')" }
+    $taken = $why -join "; "
+    if ($week.filesOnly -and -not $Notes) { return $taken }
     if (-not $why.Count -or $Notes) {
         $linux = Get-WslPercent
         if ($Notes) { "the Linux on it: $linux % of its processors" }
@@ -233,6 +236,7 @@ function Get-NotFree([switch]$Notes) {
         if ($null -eq $cpu -or $cpu -ge [double]$week.quietCpuPercent) { $why += "not quiet: processors at $cpu %" }
         if ($gpu -ge [double]$week.quietGpuMiB) { $why += "not quiet: $gpu MiB of the NVIDIA memory in use" }
     }
+    if ($week.filesOnly) { return $taken }
     return ($why -join "; ")
 }
 
@@ -244,8 +248,10 @@ function Wait-Free {
         $why = Get-NotFree
         if (-not $why) {
             if (Set-Marks) {
-                Clear-WslCache
-                Start-Sleep -Seconds ([int]$week.settleSeconds)
+                if (-not $week.filesOnly) {
+                    Clear-WslCache
+                    Start-Sleep -Seconds ([int]$week.settleSeconds)
+                }
                 $why = Get-NotFree
                 if (-not $why) { return "" }
                 Clear-Marks
@@ -423,6 +429,7 @@ function Get-NotReady {
 # logs in their command line; what they started goes with them. Then no graphics preference is left on a tool, unless
 # another uses the host by now: it may be that one's, and run_job.ps1 removes a leftover before it runs the tool.
 function Stop-Lists {
+    if ($week.filesOnly) { return }     # no list ran, and one that another program runs is not ours to clear
     $ErrorActionPreference = "Continue"
     $logs = Join-Path $WeekDir "logs"
     foreach ($p in @(Get-CimInstance Win32_Process | Where-Object { "$($_.CommandLine)".Contains($logs) -and $_.ProcessId -ne $PID })) {
@@ -487,7 +494,7 @@ function Invoke-Week {
     $null = Start-Script $PSCommandPath @("-WeekDir", $WeekDir, "-Do", "guard", "-DriverPid", "$PID")
     $why = Wait-Free
     if ($why) { return "NOTFREE $why" }
-    Say "the host is free and quiet: started"
+    Say $(if ($week.filesOnly) { "nobody else's mark is there: started" } else { "the host is free and quiet: started" })
     $notReady = Get-NotReady | ConvertTo-Json -Depth 4
     if ($week.filesOnly) {
         Write-Utf8 (Join-Path $WeekDir "not-ready.json") $notReady
