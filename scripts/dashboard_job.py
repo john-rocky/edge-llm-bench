@@ -1637,6 +1637,9 @@ def iphone_start(key, dev, plan, anchors, env, retake=False, spare=None, others=
             lists.append(iphone_items(dev, week[0][0]["cells"]))  # the weekly part follows the retake
         if week and plan and desk and desk.hold and all(lists) and shelf.open() is None:
             keep = [i for run in lists for i in run]
+            ready = iphone_notes(key).get("morning") or {}
+            if ready.get("day") == f"{datetime.datetime.now():%F}" and os.path.isfile(os.path.join(ROOT, ready.get("cells") or "?")):
+                keep += iphone_items(dev, ready["cells"])       # what the evening brought for this morning: it runs if this one still does not fit
             drops = iphone_drops(key, dev, week, active, other_caches, known, keep, shelf)
             store = iphone_room(key, dev, env, desk, store, drops, files + caches + iphone_store.MARGIN, until)
             active, other_caches, missing, files, caches = needs(store)

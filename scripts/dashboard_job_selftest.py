@@ -12045,6 +12045,14 @@ def iphone_room_cases(tmp, dj):
        and w.iphone.calls[:6] == ["files", "lockdown", "rm", "rm", "files", "lockdown"] and w.iphone.under["rm"] and st.RUN is None,
        "morning room: the download and its cache fit with the evening margin")
 
+    w = IPhoneWeek(tmp, dj, "room-prepared", free=3, there=("b1",))
+    prepared = next(f for f, tag in w.tags.items() if tag == "b1")
+    with w.week_on(at):
+        dj.iphone_notes(w.key, morning={"day": "2099-01-05", "cells": prepared})
+    code, said = w.a_night(at)
+    ok(not w.iphone.removed and list(w.took) == ["b1"] and not w.took["b1"][0][2],
+       f"morning room: the list that the evening prepared for today keeps its models and caches ({said})")
+
     w = week("short")
     said, drops = run(w, 0, {a + "/x": gb // 5, "Documents/other/x": 9 * gb})
     ok(not w.took and w.iphone.removed == [a] and said == ["the phone's storage is full: 0.2 GB free: a person has to make room; "
