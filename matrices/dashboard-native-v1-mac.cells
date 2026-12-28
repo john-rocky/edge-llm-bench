@@ -13,6 +13,7 @@ mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit native-benchmark-1024x
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=0.33.1
 mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=b13683 exclude=another-public-file-of-this-model-runs-here
 # beside twins (2026-12-25): each line with beside=b13683 runs the b13683 release in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "A newer release beside the pinned row"); the pinned line stays on b13368.
 mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=b13683
