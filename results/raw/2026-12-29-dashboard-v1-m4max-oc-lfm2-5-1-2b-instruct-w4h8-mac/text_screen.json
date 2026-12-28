@@ -1,0 +1,68 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-29T03:01:19+09:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time voice-to-text transcription for hands-free communication. On-device AI can process speech instantly without relying on cloud servers, making it fa…",
+   "run_rules": {
+    "32EC6B49-27BA-4F1D-8957-52C30B239712": [],
+    "4DD0556E-10E9-4AFA-9470-0E6D082AAA55": [],
+    "74897B26-4665-4F94-9762-230943402D76": [],
+    "A126E0FF-024A-4AFB-806B-DA43F5584241": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time voice recognition** – On-device AI can instantly understand and respond to spoken commands without needing to send the data to a remote server. …",
+   "run_rules": {
+    "0B173844-1485-4D7B-B47A-E18C9009F4ED": [],
+    "30D2CF89-7912-4276-8270-FF8ACAB2C244": [],
+    "E4E60E6E-611B-4828-B1B9-FF7ED0E19B95": [],
+    "F6CAA8EE-054D-42C5-81D1-C0C1F8FF0B5B": []
+   }
+  },
+  "mlx-swift mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8 long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Localized image recognition** – On-device AI can identify objects in photos without sending them to a remote server, making the process faster and more pr…",
+   "run_rules": {
+    "1F6021FE-634F-46DB-A30C-3C53CF245C3A": [],
+    "94003122-51E4-4749-8F8B-5A933A0360B7": [],
+    "B1D0AB90-5CA4-4F8A-B195-BAEEE18B8325": [],
+    "B5ED20D0-8140-4C5D-A18E-F7B42F7E4D08": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "64EBC67D-FC4B-4F74-B0BB-90B2F4B27E7D": [],
+    "B040ADDC-BC66-4E6B-99F4-51CD09668711": [],
+    "BB741F70-5F6B-4758-BFDC-8A77012FCD34": []
+   }
+  }
+ }
+}

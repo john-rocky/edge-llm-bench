@@ -1,0 +1,8 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-29-dashboard-v1-m4max-oc-lfm2-5-1-2b-instruct-w4h8-mac	litert-lm_litert-community_LFM2_5-1_2B-Instruct_LFM2_5-1_2B-Instruct_int4_v0200_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-28T17:56:12Z	2026-12-28T17:56:15Z	3	4	4	0.10	0.22
+2026-12-29-dashboard-v1-m4max-oc-lfm2-5-1-2b-instruct-w4h8-mac	litert-lm_litert-community_LFM2_5-1_2B-Instruct_LFM2_5-1_2B-Instruct_int4_v0200_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-28T17:58:56Z	2026-12-28T17:58:58Z	3	3	3	0.50	1.28
+2026-12-29-dashboard-v1-m4max-oc-lfm2-5-1-2b-instruct-w4h8-mac	llama_cpp_mlboydaisuke_edge-llm-bench-files_LFM2_5-1_2B-Instruct_LFM2_5-1_2B-Instruct-Q4_0-head-emb-Q8_0_gguf_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-28T17:57:08Z	2026-12-28T17:57:12Z	3	5	5	0.94	2.44
+2026-12-29-dashboard-v1-m4max-oc-lfm2-5-1-2b-instruct-w4h8-mac	llama_cpp_mlboydaisuke_edge-llm-bench-files_LFM2_5-1_2B-Instruct_LFM2_5-1_2B-Instruct-Q4_0-head-emb-Q8_0_gguf_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-28T17:59:51Z	2026-12-28T17:59:53Z	3	3	3	0.00	0.00
+2026-12-29-dashboard-v1-m4max-oc-lfm2-5-1-2b-instruct-w4h8-mac	mlx-swift_mlboydaisuke_LFM2_5-1_2B-Instruct-MLX-w4h8_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-28T17:58:01Z	2026-12-28T17:58:04Z	3	4	4	0.52	0.78
+2026-12-29-dashboard-v1-m4max-oc-lfm2-5-1-2b-instruct-w4h8-mac	mlx-swift_mlboydaisuke_LFM2_5-1_2B-Instruct-MLX-w4h8_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-28T18:00:42Z	2026-12-28T18:00:44Z	3	3	3	0.93	1.84
+2026-12-29-dashboard-v1-m4max-oc-lfm2-5-1-2b-instruct-w4h8-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-28T17:55:19Z	2026-12-28T17:55:20Z	2	2	3	0.49	0.96
