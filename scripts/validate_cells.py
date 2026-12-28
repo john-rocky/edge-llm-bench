@@ -174,7 +174,7 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None):
     if rt == "litert-lm" and own:
         return "drafter-file= is for llama.cpp: LiteRT-LM's helper model lies in the model's own file"
     if plat == "mac" and mac_week is not None:
-        return "" if mid in mac_week else "drafter=: this file holds no helper model by models/drafters.json"
+        return "" if opts.get("exclude") or mid in mac_week else "drafter=: this file holds no helper model by models/drafters.json"
     file, repo = opts.get("file"), mid
     if plat == "mac":       # its row names the file with the model: an id of the Mac program, else OWNER/NAME/<file> (model_list.catalog_id)
         owner, name, rest = (mid.split("/", 2) + ["", ""])[:3]

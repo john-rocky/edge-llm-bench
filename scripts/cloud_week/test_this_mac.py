@@ -2159,6 +2159,19 @@ class ListTest(unittest.TestCase):
                     self.assertEqual(bool(line["planned_sha256"]), name != "missing.litertlm")
                     self.assertNotEqual(line["planned_sha256"], file["sha256"])
 
+    def test_an_excluded_helper_does_not_prevent_a_new_week(self):
+        mid = "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "mac-weekly-v1.cells"
+            path.write_text(f"mac mlx-swift {ANCHOR} short-chat anchor=1 runs=3\n"
+                            "mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 context-tokens=2048\n"
+                            f"mac litert-lm {mid} short-chat runs=4 file=gemma-4-E2B-it.litertlm drafter=on exclude=too-large\n")
+            extra = this_mac.newest_tables(path, this_mac.ROOT, lambda name, sure: Path(name).read_bytes())
+            self.assertEqual(extra, {"mac_week": []})
+            self.assertEqual(this_mac.release.validate_file(path, **extra)[0], [])
+            path.write_text(path.read_text().replace(" exclude=too-large", ""))
+            self.assertIn("no helper model", this_mac.release.validate_file(path, **extra)[0][0])
+
     def test_a_drafter_pair_runs_the_named_file(self):
         mid = "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu"
         file = "gemma-4-E2B-it.litertlm"

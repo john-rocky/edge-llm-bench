@@ -167,7 +167,7 @@ def newest_tables(path, where, fetch):
     if "drafter=" not in path.read_text():
         return {}
     table = json.loads(fetch(f"{where}/models/drafters.json", sure=True))["litert-lm"]
-    helpers = [m["id"] for m in catalog["litert-lm"]
+    helpers = [m["id"] for m in catalog.get("litert-lm", ())
                if table.get(m["hfRepoId"], {}).get(m["primaryFile"], {}).get("where") == "inside"]
     write_json(path.parent / "helpers.json", helpers)
     return {"mac_week": helpers}
