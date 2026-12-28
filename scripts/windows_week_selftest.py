@@ -401,6 +401,160 @@ class Week(unittest.TestCase):
         self.fire()
         self.assertRegex(self.ledger()[-1]["reason"], r"^1 of 2 rows; 1 left out \(windows/engine-pins.json names no llama-server of b99999")
 
+    def fetched_list(self, rows, change=None):
+        week, state, plan = self.timing_list(rows)
+        state["started"] = week.started
+        run, = state["runs"]
+        run.update(campaign=str(self.tmp / "campaign"), refused={}, carries=[])
+        sent = week.folder(state) / "jobs/one"
+        sent.mkdir(parents=True)
+        shutil.copy2(run["cells"], sent / "rows.cells")
+        (self.tmp / "job.log").touch()
+        logs = self.tmp / "logs/one"
+        self.fixture().host_run(plan, logs, change)
+        return week, state, run, plan, logs
+
+    def test_only_whole_rows_leave_records(self):
+        import session_check
+        rows = TASK_LIST.strip().splitlines()
+        week, state, run, plan, logs = self.fetched_list(rows)
+        (logs / "job.done").write_text("OK")
+        for name, change in (("r03-2-decode_run1", {"exitCode": 3}), ("r01_run1", {"timedOut": True})):
+            path = logs / (name + ".json")
+            windows_week.write_json(path, {**windows_week.read_json(path), **change})
+        (logs / "r02_run2.log").write_text("")
+        session = week.record(state, run, self.tmp)
+        self.assertEqual((session["cells_with_records"], session["cells_expected"]), (3, 6))
+        self.assertEqual([d["row"] for d in session["gate_deferred"]], rows[1:4])
+        reasons = [d["verdict"] for d in session["gate_deferred"]]
+        self.assertEqual(reasons[0], "run 1 timed out")
+        self.assertIn("run 2", reasons[1])
+        self.assertEqual(reasons[2], "run 2 ended with exit 3")
+        campaign = pathlib.Path(run["campaign"])
+        self.assertTrue((campaign / "host-logs/one/r03-2-decode_run1.json").exists())
+        self.assertEqual({f.stem for f in campaign.glob("*.jsonl")}, {plan.rows[n].stem for n in (0, 4, 5)})
+        self.assertEqual(set(windows_week.read_json(week.seconds_path)), {f.stem for f in campaign.glob("*.jsonl")})
+        check = session_check.Check(str(campaign), {"repos": {}, "not_here": {}})
+        check.kind = session_check.JOB_HOST
+        check.check_session(session, [])
+        self.assertEqual(check.findings, [])
+        self.assertIn("run 2 ended with exit 3", " ".join(check.notes))
+        self.assertEqual(session_check.not_run.due(session), rows[1:4])
+
+    def test_a_failed_release_gets_one_more_turn(self):
+        import not_run
+        pin = native.SIX.strip().splitlines()[3]
+        pair = [pin, pin + " beside=b13683"]
+        def fail(launch, k, console, meta):
+            if launch["id"] == "r01-1-decode":
+                meta["exitCode"] = 1
+            return console, meta
+        week, state, run, _, _ = self.fetched_list(pair, fail)
+        run["refused"] = {pin + " beside=b99999": "no program"}
+        first = week.record(state, run, self.tmp)
+        self.assertTrue(first["admitted"])
+        self.assertEqual(not_run.due(first), pair[1:])
+        run["carries"] = windows_week.with_pairs(not_run.due(first), pair)
+        self.assertEqual(run["carries"], pair)
+        second = week.record(state, run, self.tmp)
+        self.assertEqual(not_run.due(second), [])
+        now = datetime.datetime.now().astimezone()
+        gates = {i: dict(deferred=not_run.due(s), carries=s["carries"]) for i, s in enumerate((first, second))}
+        self.assertEqual(windows_week.dj.week_rerun([(now, 0), (now, 1)], {0: "list", 1: "rerun"}, now, gates), [])
+        self.assertEqual(not_run.due(dict(first, platform="mac")), [])
+        old = [dict(row=pair[1], cell="c", verdict="failed")]
+        self.assertEqual(not_run.due(dict(first, gate_deferred=old)), [])
+
+    def test_a_negative_speed_leaves_no_records(self):
+        def change(launch, k, console, meta):
+            return console.replace("11.9, 11.5, 11.7", "-1.0, -1.1, -1.2"), meta
+        week, state, run, _, _ = self.fetched_list([native.SIX.strip().splitlines()[3]], change)
+        session = week.record(state, run, self.tmp)
+        self.assertFalse(session["admitted"])
+        self.assertEqual(list(pathlib.Path(run["campaign"]).glob("*.jsonl")), [])
+
+    def test_timeouts_leave_no_measured_row(self):
+        row = native.SIX.strip().splitlines()[3]
+        week, state, run, _, _ = self.fetched_list([row], lambda launch, k, console, meta: ("", dict(meta, timedOut=True)))
+        session = week.record(state, run, self.tmp)
+        self.assertEqual((session["admitted"], session["verdict"], session["cells_with_records"]), (False, "DEVICE", 0))
+        self.assertEqual(session["gate_deferred"][0]["verdict"], "run 1 timed out")
+        campaign = pathlib.Path(run["campaign"])
+        self.assertEqual(list(campaign.glob("*.jsonl")), [])
+        self.assertEqual(len(list(campaign.glob("host-logs/one/r*.json"))), 6)
+
+    def marked_row(self, row, change, count):
+        import not_run
+        week, state, run, plan, _ = self.fetched_list([row], change)
+        campaign = self.tmp / "raw/marked"
+        run["campaign"] = str(campaign)
+        with mock.patch.object(windows_week.dj, "log") as log:
+            session = week.record(state, run, self.tmp)
+        self.assertEqual(session["gate_deferred"], [])
+        self.assertEqual((session["admitted"], session["cells_with_records"], not_run.due(session)), (True, 1, []))
+        self.assertIn(f"0 of {count} runs clean", log.call_args.args[0])
+        return [json.loads(line) for line in (campaign / f"{plan.rows[0].stem}.jsonl").read_text().splitlines()]
+
+    def marked_chat(self, answer, flag):
+        chat = native.TextRows()
+        chat.tmp = self.tmp
+        row = f"windows llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat file={native.GGUF} context-tokens=2048 runs=2"
+        def change(launch, k, console, meta):
+            return chat.console([answer] * launch["passes"]), dict(meta, exitCode=1)
+        records = self.marked_row(row, change, 2)
+        self.assertEqual(len(records), 4)
+        for record in records:
+            self.assertIn(flag, record["conditions"]["protocolFlags"])
+            self.assertEqual(record["metrics"]["decodeTokensPerSecond"], 50)
+            self.assertTrue((self.tmp / "raw/marked" / record["provenance"]["decodedText"]).is_file())
+        return chat.read_cell()
+
+    def test_a_failed_reply_stays_on_record(self):
+        cell = self.marked_chat(native.TextRows.answer(400, 50, text="phone"), "text-empty-or-degenerate")
+        self.assertEqual((cell["status"], cell["n"], cell["text_fail"]), ("text-fail", 0, "4/4"))
+
+    def test_an_over_budget_reply_stays_on_record(self):
+        answer = native.TextRows.answer(400, 50).replace('"predicted_n": 128', '"predicted_n": 129')
+        cell = self.marked_chat(answer, "iteration-1-output-budget-exceeded")
+        self.assertEqual((cell["status"], cell["n"]), ("run-ended", 0))
+        self.assertIn("output-budget-exceeded", cell["run_ended"])
+
+    def test_an_unregistered_backend_stays_on_record(self):
+        def change(launch, k, console, meta):
+            return console.replace(native.NVIDIA, "Intel(R) Graphics"), meta
+        records = self.marked_row(TASK_LIST.strip().splitlines()[1], change, 2)
+        self.assertEqual(len(records), 2)
+        for record in records:
+            self.assertEqual(record["conditions"]["protocolFlags"], ["backend-not-registered"])
+            self.assertEqual(len(record["conditions"]["launchPasses"]), 5)
+            self.assertNotIn("decodeTokensPerSecond", record["metrics"])
+
+    def test_an_empty_chat_has_no_records_or_decoded_text(self):
+        row = f"windows llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat file={native.GGUF} context-tokens=2048 runs=2"
+        week, state, run, _, _ = self.fetched_list([row])
+        session = week.record(state, run, self.tmp)
+        self.assertFalse(session["admitted"])
+        self.assertIn("run 1", session["gate_deferred"][0]["verdict"])
+        campaign = pathlib.Path(run["campaign"])
+        self.assertEqual(list(campaign.glob("*.jsonl")), [])
+        self.assertEqual(list(campaign.glob("decoded/*")), [])
+        self.assertTrue((campaign / "host-logs/one/r00_run1.log").exists())
+
+    def test_a_bad_console_is_measured_again(self):
+        self.schedule["devices"][KEY]["parts"].pop()
+        self.write()
+        path = self.pc / "consoles/llama-cpu-decode.txt"
+        saved = path.read_bytes()
+        path.write_text("")
+        self.fire()
+        self.assertEqual(len(self.records()), 1, self.said())
+        session, = self.sessions().values()
+        self.assertEqual([d["row"] for d in session["gate_deferred"]], [CHAT_LIST.strip().splitlines()[1]])
+        path.write_bytes(saved)
+        self.fire()
+        self.assertEqual(self.ledger()[-1]["reason"], "1 of 1 row")
+        self.assertEqual(len(self.records()), 2)
+
     def test_a_stopped_list_says_what_it_left(self):
         (self.scene / "engine-seconds").write_text(str(2 * SLOW), encoding="utf-8")
         self.schedule["devices"][KEY]["parts"].pop(0)

@@ -147,7 +147,7 @@ def console_of(launch: dict) -> str:
         phase = launch["id"].rsplit("-", 1)[1]
         text = saved(f"llama-{phase}")
         return {"llama-cpu": text, "llama-gpu": bench_on(text, "Vulkan0", "Vulkan", NVIDIA),
-                "llama-cuda": bench_on(text, "CUDA0", "CUDA", NVIDIA)}[launch["tool"]]
+                "llama-cuda": bench_on(text, "CUDA0", "CUDA", NVIDIA)}[launch["tool"].split("@")[0]]
     if "--backend=cpu" in launch["args"]:
         return saved("litert-cpu")
     text = saved("litert-gpu")
@@ -1515,6 +1515,38 @@ class TextRows(Case):
         cell, = json.loads((dash / "dashboard-v1.json").read_text(encoding="utf-8"))["cells"]
         return cell
 
+    def test_a_failed_chat_can_still_build_the_cache(self):
+        plan = self.text_plan(runs=1)
+        logs = self.tmp / "host-logs/inv"
+        self.host_run(plan, logs)
+        MadeAgain().before(logs, "r00_run1", "10:14:59", gpuCacheWrite=True, timedOut=True)
+        built = set()
+        self.assertEqual(len(list(rwm.runs_of(plan.rows[0], logs, (), built))), 1)
+        self.assertIn((), built)
+
+    def test_an_earlier_server_attempt_is_in_no_record(self):
+        plan = self.text_plan(runs=3, passes=5)
+        row, = plan.rows
+        campaign = self.tmp / "raw" / "repeated"
+        logs = campaign / "host-logs" / "inv"
+        def chat(speed):
+            return self.console([self.answer(speed * 10, speed)] * 5)
+        self.host_run(plan, logs, lambda launch, k, _, meta: (chat(10 * k), dict(meta, exitCode=1)))
+        earlier = MadeAgain()
+        for k, at in enumerate(("10:14:59", "10:15:15", "10:15:45"), 1):
+            earlier.before(logs, f"r00_run{k}", at)
+            (logs / f"disturbed/r00_run{k}-1.log").write_text(chat(900))
+        earlier.before(logs, "r00_run1", "10:14:58", exitCode=0)         # an exit of 0 makes it no run either
+        self.assertEqual(len(list(rwm.runs_of(row, logs, (), set()))), 3)
+        earlier.before(logs, "r00_run2", "10:15:16", exitCode=0, timedOut=True)
+        earlier.before(logs, "r00_run2", "10:15:17", exitCode=0, server={"passes": 5, "why": "curl failed"})
+        rwm.write_records(plan, campaign, "inv")
+        records = [json.loads(line) for line in (campaign / f"{row.stem}.jsonl").read_text().splitlines()]
+        self.assertEqual((len(records), [r for r in records if r["conditions"].get("madeAgainFor")]), (15, []))
+        self.assertTrue((logs / "disturbed/r00_run1-1.log").is_file())
+        cell = self.read_cell()
+        self.assertEqual((cell["n"], cell["prefill_tps"], cell["decode_tps"]), (3, 200, 20))
+
     def test_with_three_passes_the_first_is_the_cells_number(self):
         plan = self.text_plan(runs=2, passes=3)
         self.assertEqual(plan.job["launches"][0]["passes"], 3)
@@ -1925,7 +1957,10 @@ Stop-Lists
             with patch.object(ex, "host_mismatch", return_value=[]) as check, patch.object(ex, "scp_up"):
                 ex.check_package(plan)
                 self.assertEqual(check.call_count, 2)
-            clean, total, found = self.package_records(plan, f"pair{i}", states=("built", "loaded", "loaded", "loaded"), stamp=rwm.WEEK_STAMP)
+            complete = set()
+            with patch.object(rwm, "write_records", functools.partial(rwm.write_records, complete=complete)):
+                clean, total, found = self.package_records(plan, f"pair{i}", states=("built", "loaded", "loaded", "loaded"), stamp=rwm.WEEK_STAMP)
+            self.assertEqual(complete, {name for row in plan.rows for k in range(1, 5) for _, name in row.run_logs(k)})
             self.assertEqual((clean, total), (6, 6), self.said)
             for side in plan.rows:
                 records = found[side.stem]
@@ -1958,6 +1993,33 @@ Stop-Lists
         self.assertIn("-MinFreeDiskGiB", doc["parts"][0]["options"])
         for name in ("cpu_weights.py", "package_cache.ps1"):
             self.assertTrue((folder / "jobs/list" / name).is_file())
+
+    def test_only_final_chat_attempts_count(self):
+        plan = self.package_plan(self.CHAT)
+        self.package_records(plan, "chat", states=("built", "loaded", "loaded"), stamp=rwm.WEEK_STAMP)
+        logs = self.campaign / "host-logs/inv"
+        path = self.campaign / (plan.rows[0].stem + ".jsonl")
+        path.unlink()
+        MadeAgain().before(logs, "r00_run2", "10:15:15")
+        earlier = logs / "disturbed/r00_run2-1.log"
+        for log, speed in ((earlier, 160), (logs / "r00_run2.log", 60), (logs / "r00_run3.log", 80)):
+            log.write_text(re.sub(r'("last_decode_tokens_per_second": )[\d.]+', rf'\g<1>{speed}', log.read_text()))
+        rwm.write_records(plan, self.campaign, "inv", stamp=rwm.WEEK_STAMP)
+        cell = TextRows.read_cell(self)
+        self.assertEqual((cell["n"], cell["decode_tps"]), (2, 70))
+        self.assertEqual(len(path.read_text().splitlines()), 8)
+        self.assertTrue(earlier.is_file())
+
+    def test_a_mark_does_not_hide_a_cache_build(self):
+        for i, line in enumerate((self.CPU + " engine=package", self.CHAT)):
+            plan = self.package_plan(line)
+            complete = set()
+            with patch.object(rwm, "write_records", functools.partial(rwm.write_records, complete=complete)):
+                clean, total, found = self.package_records(plan, f"marked{i}", states=("built", "loaded", "loaded"),
+                                                           stamp=rwm.WEEK_STAMP, head={"threads": 6})
+            self.assertEqual((clean, total), (0, 2))
+            self.assertEqual(complete, {"r00_run1", "r00_run2", "r00_run3"})
+            self.assertTrue(all("threads-not-the-default" in r["conditions"]["protocolFlags"] for r in found[plan.rows[0].stem]))
 
     def test_cache_writes_and_missing_loads_in_either_task(self):
         for row, passes in ((self.CPU + " engine=package", 1), (self.CHAT, 4)):

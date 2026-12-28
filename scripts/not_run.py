@@ -145,6 +145,10 @@ def of(session, *why):
                (("rows_out", dict), ("gate_deferred", dict), ("rows_missing", str))}
         deferred = [entry(d.get("row"), d.get("cell"), NO_TOOL if d.get("verdict") == "NO_TOOL" else DEFERRED,
                           f"verdict {d.get('verdict')}") for d in old["gate_deferred"]]
+        if session.get("platform") == "windows":
+            for item, raw in zip(deferred, old["gate_deferred"]):
+                if raw.get("retry") is True:
+                    item["again"] = NO if item["row"] in (session.get("carries") or []) else WEEK
         got = (deferred + [entry(d.get("row"), d.get("cell"), NO_FILE if d.get("file") else NO_MODEL, d.get("file") or d.get("why"))
                            for d in old["rows_out"]]
                + [entry(r, r, NO_NUMBER, "no number") for r in old["rows_missing"]])

@@ -3165,12 +3165,14 @@ once. The PC does the rest:
   waiting session does it as soon as the PC answers, and the next week's start
   removes a mark no running week holds.
 
-**The records.** A row has records when every planned run has a final attempt.
+**The records.** Each planned launch must finish and give every required speed.
 The final attempt lists the earlier attempts in `conditions.repeated`.
-Successful earlier attempts also have records with `conditions.madeAgainFor`.
-The other rows stand in `SESSION.json` under `gate_deferred` with
-the reason, and the second slot of the week takes them (`-rerun-`), together
-with a list that did not start. There is no anchor phase: `session_check.py`
+Only native benchmarks keep successful earlier attempts as records with
+`conditions.madeAgainFor`. A chat keeps their logs.
+For each deferred row, `SESSION.json` lists `cell`, `row` and `verdict` under
+`gate_deferred`. On Windows, `retry: true` marks a row sent to the PC.
+The second slot (`-rerun-`) takes it with its other releases. A row already
+in `carries` has had its retry. There is no anchor phase: `session_check.py`
 reads the session as `job payload (own machine)`, and the post step commits it
 like any other.
 

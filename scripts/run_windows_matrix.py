@@ -1210,13 +1210,26 @@ def not_run(plan: Plan, logs: pathlib.Path) -> list:
             if not all(read_json(logs / f"{name}.json") for _, name in row.run_logs(k))]
 
 
+def valid_rate(value):
+    return type(value) in (int, float) and 0 < value < float("inf")
+
+
+def launch_failure(row, meta):
+    """The job stops llama-server after its answers. Only the reason and timeout say whether it finished."""
+    if meta.get("timedOut"):
+        return "timed out"
+    if row.server:
+        end = (meta.get("server") or {}).get("why")
+        return "" if end == "ok" else f"server ended with {end or 'no reason'}"
+    return "" if meta.get("exitCode") == 0 else f"ended with exit {meta.get('exitCode')}"
+
+
 def runs_of(row: WinRow, logs: pathlib.Path, key: tuple, built: set):
     """The runs of a row: (its number, its launches) each, in the order of time.
 
-    Work beside a launch takes it out of no number, it is written beside it (conditions.madeAgainFor, sshConnections, hostBefore and
-    hostAfter): one that the job made again for that alone, a login to the PC included, counts like the one that followed. One that
-    ended badly stays out where the job made it again. The clock says which launch built the caches, the first of all of them that
-    wrote them: `built` is kept up to that.
+    The job records why it made a launch again (conditions.madeAgainFor). Failed attempts stay out, and so does every earlier attempt of
+    a chat launch. Successful earlier attempts count for native benchmarks.
+    The clock says which launch first built the caches. The set `built` tracks those launches.
     A run of llama-bench is two launches, and the job makes only the one again that work ran beside: the k-th prompt launch and the
     k-th reply launch by the clock are run k, and where one of the two was made more often, the last runs have that one alone."""
     kinds = {}
@@ -1237,9 +1250,12 @@ def runs_of(row: WinRow, logs: pathlib.Path, key: tuple, built: set):
             # the job found no GPU cache of the file before this launch (removed at the job's start, or when the
             # adapter changed): it compiled and wrote them, whatever ran before it
             built.discard(key)
-        failed = [x for x in run if x["again"] and (x["meta"].get("exitCode") != 0 or x["meta"].get("timedOut"))]
+        failed = [x for x in run if x["again"] and (not row.native or launch_failure(row, x["meta"]))]
         for x in failed:
-            print(f"  {x['name']}: in no number, it ended badly, and the job made it again")
+            bad = launch_failure(row, x["meta"])
+            if not bad or (not row.native and x["meta"].get("gpuCacheWrite")):
+                built.add(key)      # it wrote the caches: the attempt after it is not the first launch of the row
+            print(f"  {x['name']}: in no number, {'it ended badly, and ' if bad else ''}the job made it again")
         if left := [x for x in run if x not in failed]:
             yield number, left
 
@@ -1252,7 +1268,8 @@ def builds_cache(row, conditions, first):
 
 
 def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, common: dict, build: str,
-                         harness: str, built: set, stamp: str = HARNESS_STAMP, native_passes: int = NATIVE_PASSES, package: dict | None = None) -> tuple:
+                         harness: str, built: set, stamp: str = HARNESS_STAMP, native_passes: int = NATIVE_PASSES,
+                         package: dict | None = None, complete: set | None = None) -> tuple:
     """The records of a native-benchmark row, one per run, in the phones' form (android/bench/run_cell.py), appended to
     `<campaign_dir>/<stem>.jsonl` -> (runs the host ran, runs that are clean).
 
@@ -1276,6 +1293,8 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
         if row.package:
             read = windows_package.read(row, launches[0]["console"], common["model"]["file"], native_passes, package or {}, _adapter_substr(row), first)
             if stamp == WEEK_STAMP and builds_cache(row, read["conditions"], False):
+                if complete is not None and not launch_failure(row, first):
+                    complete.add(launches[0]["name"])
                 continue  # Keep the cache writer in the host logs alone.
             (version, artifact), (metrics, fields, flags, off) = read["engine"], _package_native_fields(row, read, native_passes)
         else:
@@ -1391,9 +1410,23 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
                                **told, **({"instrument": f"windows/{windows_package.SCRIPT}"} if row.package else {})},
             }) + "\n")
         prefill, decode = metrics.get("promptTokensPerSecond"), metrics.get("decodeTokensPerSecond")
-        ok = not flags and all(metrics.get(speed) for speed in speeds)
+        ok = not flags and all(valid_rate(metrics.get(speed)) for speed in speeds)
         if ok:
             built.add(key)
+        if complete is not None:
+            # A mark can keep the speeds out of metrics. Check what each launch actually gave.
+            for launch in launches:
+                if launch_failure(row, launch["meta"]):
+                    continue
+                if row.two_launch:
+                    samples = llama_bench_samples(launch["console"])
+                    whole = len(samples) == native_passes and all(map(valid_rate, samples))
+                elif passes is not None:
+                    whole = len(passes) == native_passes and all(valid_rate(p.get(s)) for p in passes for s in speeds)
+                else:
+                    whole = all(valid_rate(metrics.get(s)) for s in speeds)
+                if whole:
+                    complete.add(launch["name"])
         ran, clean = ran + 1, clean + ok
         print(f"  {row.stem} run {run_idx}/{row.runs} {'OK' if ok else 'FAIL'} prefill {prefill} decode {decode} tok/s"
               + (f" [{', '.join(flags)}]" if flags else ""))
@@ -1405,10 +1438,12 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                   litert_pins: dict | None = None, extra_catalog: str | None = None,
                   default_model: str = "Windows PC", harness: str = HARNESS,
                   log_subdir: str = "host-logs", litert_dir: str = "", stamp: str = HARNESS_STAMP,
-                  model_shas: dict | None = None) -> tuple:
+                  model_shas: dict | None = None, complete: set | None = None) -> tuple:
     """Write schema/result.v1.json `<campaign_dir>/<stem>.jsonl` from `<log_subdir>/<invocation>/`, once every run there
     is known to be its row's (check_runs; RuntimeError when one is not). model_shas: file name -> the sha256 of the bytes
-    on the host, for model.sha256; a file without one leaves it out."""
+    on the host, for model.sha256; a file without one leaves it out.
+    complete collects the launch names that gave their numbers, plus package cache builds.
+    Each earlier attempt has its own name and cannot stand in for a missing launch."""
     logs = campaign_dir / log_subdir / invocation
     check_runs(plan, logs, litert_dir)
     host = read_json(logs / "host.json")
@@ -1469,7 +1504,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
             model = {"id": row.model_id, "quantization": quant, "file": path.name, "onDiskSizeBytes": size}
             ran, good = write_native_records(row, campaign_dir, f"{log_subdir}/{invocation}", {
                 "settings": chosen, "engineVersion": version, "engineArtifact": artifact, "model": model, "device": device, "device_sha": read,
-            }, build, harness, built, stamp, passes, package)
+            }, build, harness, built, stamp, passes, package, complete)
             clean, total = clean + good, total + ran
             continue
         ctx = {
@@ -1485,6 +1520,8 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
             if row.package:
                 read = windows_package.read(row, console, path.name, passes, package, _adapter_substr(row), meta)
                 if stamp == WEEK_STAMP and builds_cache(row, read["conditions"], False):
+                    if complete is not None and not launch_failure(row, meta):
+                        complete.add(name)
                     continue
                 samples, checks, texts, off = _package_text_fields(row, read, ctx["budget"], passes)
                 version, artifact = read["engine"]
@@ -1628,9 +1665,12 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                         },
                     }) + "\n")
             ok = bool((exit_code == 0 or row.server) and not timed_out and not flags and not off
-                      and not text_failed and samples[0].get("decodeTokensPerSecond"))
+                      and not text_failed and valid_rate(samples[0].get("decodeTokensPerSecond")))
             if ok:
                 built.add(key)
+            if complete is not None and not launch_failure(row, meta) and len(samples) == passes and all(
+                    valid_rate(sample.get(s)) for sample in samples for s in LAUNCH_SPEED.values()):
+                complete.add(name)
             clean, total = clean + ok, total + 1
             print(f"  {row.stem} run {run_idx}/{row.runs} {'OK' if ok else 'FAIL'}")
     return clean, total

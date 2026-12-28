@@ -896,7 +896,7 @@ class Week:
         texts, plan = windows_rows(cells), self.plan_of(cells, state)
         done = (logs / "job.done").read_text(encoding="utf-8").strip() if (logs / "job.done").is_file() else "no job.done"
         out = {x["name"]: x["why"] for x in read_json(logs / "left-out.json").get("runs") or []}
-        whole, deferred, moved = [], [], 0
+        candidates, reasons, moved = [], {}, 0
         for row in plan.rows:
             why = ""
             for k in range(1, row.runs + 1):
@@ -904,22 +904,42 @@ class Week:
                     meta = read_json(logs / f"{name}.json")
                     moved += len(meta.get("repeated") or [])
                     why = why or out.get(name) or ("" if meta else f"run {k} did not run ({dj.one_line(done, 120)})")
+                    if not why and (failure := rwm.launch_failure(row, meta)):
+                        why = f"run {k} {failure}"
             if why:
-                deferred.append({"cell": row.stem, "verdict": why, "row": texts[row.index]})
+                reasons[row.index] = why
+            else:
+                candidates.append(row)
+
+        # Parse in the temporary download. Only whole rows go into the campaign.
+        stage = got / "records" / run["invocation"]
+        shutil.copytree(logs, stage / "host-logs" / run["invocation"])
+        shutil.copy2(got / "job.log", stage / "host-logs" / "week.log")
+        clean = total = low = 0
+        whole, complete = [], set()
+        if candidates:
+            clean, total = rwm.write_records(dataclasses.replace(plan, rows=candidates), stage, run["invocation"],
+                                             litert_label=state["litert_label"], harness=ex.HARNESS, complete=complete,
+                                             stamp=rwm.WEEK_STAMP, model_shas=read_json(got / "model-sha256.json"))
+        for row in candidates:
+            missing = next((k for k in range(1, row.runs + 1) for _, name in row.run_logs(k) if name not in complete), None)
+            records = stage / f"{row.stem}.jsonl"
+            if missing or not records.is_file():
+                why = f"run {missing} gave no usable numbers" if missing else "no run gave a number after building the cache"
+                reasons[row.index] = why
+                records.unlink(missing_ok=True)
+                for path in (stage / "decoded").glob(f"{row.stem}_run*.decoded.txt"):
+                    path.unlink()
             else:
                 whole.append(row)
+        deferred = [{"cell": row.stem, "verdict": reasons[row.index], "row": texts[row.index], "retry": True}
+                    for row in plan.rows if row.index in reasons]
         deferred += [{"cell": row.split(" file=")[0], "verdict": why, "row": row} for row, why in run["refused"].items()]
         campaign = ROOT / run["campaign"]
         shutil.rmtree(campaign, ignore_errors=True)     # a fetch this host did not finish; a campaign is new (free_campaign)
-        (campaign / "host-logs").mkdir(parents=True)
-        shutil.copytree(logs, campaign / "host-logs" / run["invocation"])
-        shutil.copy2(got / "job.log", campaign / "host-logs" / "week.log")
-        clean = total = low = 0
+        shutil.move(stage, campaign)
         if whole:
             low = low_clocks(dataclasses.replace(plan, rows=whole), logs)
-            clean, total = rwm.write_records(dataclasses.replace(plan, rows=whole), campaign, run["invocation"],
-                                             litert_label=state["litert_label"], harness=ex.HARNESS,
-                                             stamp=rwm.WEEK_STAMP, model_shas=read_json(got / "model-sha256.json"))
             self.learn(plan, whole, logs)
         dj.log(f"{run['campaign']}: {len(whole)} of {count(len(plan.rows) + len(run['refused']), 'row')} whole, {clean} of "
                f"{count(total, 'run')} clean, {count(moved, 'disturbed run')} made again")
