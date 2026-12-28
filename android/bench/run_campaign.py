@@ -658,8 +658,8 @@ def last_sitting(cell, out_dir):
         try:
             with open(path) as fh:
                 rec = json.load(fh)
-            return rec["device"]["modelIdentifier"], rec["engineVersion"]
-        except (OSError, ValueError, KeyError, TypeError):
+            return rec["device"]["modelIdentifier"], (rec.get("model") or {}).get("file"), rec["engineVersion"]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             return None
 
     def ynnpack_comparison(folder):
@@ -672,7 +672,8 @@ def last_sitting(cell, out_dir):
 
     raw, name = os.path.split(os.path.dirname(os.path.abspath(out_dir)))
     mine = cell_records(cell, out_dir)
-    if ("-dashboard-v1-" not in name or "-anchor-" in name or not mine or not ran_on(mine[-1])
+    current = ran_on(mine[-1]) if mine else None
+    if ("-dashboard-v1-" not in name or "-anchor-" in name or not current
             or ynnpack_comparison(os.path.join(raw, name))):
         return []
     phone = name.split("-dashboard-v1-", 1)[1].split("-")[0]
@@ -680,9 +681,12 @@ def last_sitting(cell, out_dir):
         if (f"-dashboard-v1-{phone}-" in camp and camp[:10] < name[:10] and "-anchor-" not in camp and "-stopped" not in camp
                 and counted(cell, os.path.join(raw, camp)) and not ynnpack_comparison(os.path.join(raw, camp))):
             before = cell_records(cell, os.path.join(raw, camp, os.path.basename(os.path.abspath(out_dir))))
-            on = ran_on(before[-1]) if before else None
-            if on and on[0] == ran_on(mine[-1])[0]:       # a rented phone of the same model has folders of this name too
-                return before if on == ran_on(mine[-1]) else []
+            # Native captures of different files can have the same stem, even within a night.
+            same = [(path, on) for path in before if (on := ran_on(path)) and on[:2] == current[:2]]
+            if same:
+                if same[-1][1] != current:      # a change of engine ends the search
+                    return []
+                return [path for path, on in same if on == current]
     return []
 
 

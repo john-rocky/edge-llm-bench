@@ -44,6 +44,27 @@ class GateTests(unittest.TestCase):
             self.said = {p.name: p.read_text().splitlines() for p in Path(tmp).glob("*.txt")}
             return again.call_count, len(list(Path(tmp).glob("*.json"))), len(list(Path(tmp).glob("*.attempt1")))
 
+    def test_last_night_skips_other_files_in_the_same_repository(self):
+        cell = dict(runtime="llama.cpp", model_id="o/A", task=TASK, opts={"file": "large/l.gguf"})
+        stem = run_campaign.capture_stem("llama.cpp", None, "o/A", TASK)
+        with tempfile.TemporaryDirectory() as tmp:
+            def capture(day, file, speed, engine="b1"):
+                folder = Path(tmp, f"2099-01-{day:02d}-dashboard-v1-phone-set-android", "app-path-android")
+                folder.mkdir(parents=True, exist_ok=True)
+                path = folder / f"{stem}_{speed}.json"
+                path.write_text(json.dumps({"device": {"modelIdentifier": "phone"}, "engineVersion": engine,
+                                            "model": {"file": file}, "metrics": {"decodeTokensPerSecond": speed}}))
+                return path
+
+            now = capture(5, "l.gguf", 12).parent
+            capture(4, "s.gguf", 30)
+            self.assertEqual(run_campaign.last_sitting(cell, now), [])
+            earlier = capture(2, "l.gguf", 13)
+            capture(2, "s.gguf", 31)
+            self.assertEqual(run_campaign.last_sitting(cell, now), [str(earlier)])
+            capture(3, "l.gguf", 14, engine="b0")
+            self.assertEqual(run_campaign.last_sitting(cell, now), [])
+
     def test_a_phones_cpu_cells_keep_their_alternating_launches(self):
         for (runtime, backend, model), rates in S26.items():
             self.assertEqual(self.judge(runtime, backend, model, rates), (0, 3, 0), f"{runtime} {model}")
