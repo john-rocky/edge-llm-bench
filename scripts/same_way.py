@@ -586,12 +586,16 @@ def reason(old, new, metric):
 def own_past(rows):
     """results/summary/own-past.json from the summary's rows. For each cell its runs in time order, and which pairs of them are not
     compared: "no" holds [place of the newer run, first and last place of the older ones, place of the metrics, place of the reason].
-    Each folder has the point of the program its row shows (point_of). Read it with may_compare."""
+    Each folder has the point of the program its row shows (point_of). A newer release beside the pinned one is no point of the cell
+    (regression_watch.build_series): its program would look like another build of the pinned release. Read it with may_compare."""
     from regression_watch import point_of
     from bench_common import in_cells
+    from render_dashboard import is_beside_capture
     cells = collections.defaultdict(lambda: collections.defaultdict(list))
     for r in in_cells(rows):
-        cells[tuple(r.get(k) or "" for k in CELL)][os.path.basename(r.get("campaign") or "")].append(r)
+        cell = tuple(r.get(k) or "" for k in CELL)
+        if not is_beside_capture(*(r.get(k) or "" for k in ("platform", "runtime", "model_id", "task", "source"))):
+            cells[cell][os.path.basename(r.get("campaign") or "")].append(r)
     reasons, groups, known, out = {}, {}, {}, []
     for cell, runs in sorted(cells.items()):
         points = fill_in(sorted(({**point_of(found), "run": run} for run, found in runs.items()), key=lambda p: (p["captured"] or "", p["run"])))

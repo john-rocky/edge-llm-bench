@@ -855,6 +855,17 @@ class PairsAsAFile(Case):
         self.assertFalse(same_way.may_compare(doc, cell, names[0], "2026-12-29-somewhere", "decode_tps")[0])      # nobody knows how that one was made
 
 
+    def test_a_newer_release_beside_the_pinned_one_is_no_other_build_of_it(self):
+        names = self.history("litert-lm-gpu", FORCED, {}, {}, nights=1)
+        rows = self.rows()
+
+        def newer(mark):
+            return [dict(r, engine_version="v0.21.1", engine_artifact="another program", timestamp=r["timestamp"][:10] + "T23:00:00Z",
+                         source=f"{r['campaign']}/app-path-android/{r['runtime']}_{r['model_id'].replace('/', '_')}_{r['task']}{mark}_run1.json")
+                    for r in rows if os.path.basename(r["campaign"]) == names[-1]]
+        self.assertEqual(same_way.own_past(rows + newer("__besidev0.21.1")), same_way.own_past(rows))
+        self.assertNotEqual(same_way.own_past(rows + newer("")), same_way.own_past(rows))
+
     def test_two_runs_whose_launches_nobody_can_tell_apart_are_not_compared_in_the_file_either(self):
         """Both ran alike as far as anybody knows; whether they built their programs for the GPU stands in neither record."""
         names = self.history("litert-lm-gpu", FORCED, *[{"conditions.gpuPrograms": None}] * 2, nights=1)
