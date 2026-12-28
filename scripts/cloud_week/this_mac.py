@@ -845,7 +845,8 @@ class Session:
             verdict = self.gate(fresh[0], opts.get("runs", 4))
             if verdict.startswith(("SHORT", "DEAD")):
                 set_aside(unit, "cut")
-                return {**done, "state": "failed", "reason": self.last_words(logged)}, None
+                reason = verdict.split()[2] if verdict.startswith("DEAD ") and " drafter-" in verdict else self.last_words(logged)
+                return {**done, "state": "failed", "reason": reason}, None
             if verdict.startswith(GATE_AGAIN) and not first_gate:
                 first_gate, rest = verdict, GATE_REST
                 set_aside(unit, "attempt1")

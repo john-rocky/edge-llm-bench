@@ -104,6 +104,12 @@ if a.get("--mlx-drafter") == "on":
     draft = root.parent / helper.replace("/", "__")
     assert (draft / "config.json").is_file() and (draft / "model.safetensors").is_file()
     helped["drafter"]["repo"] = helper
+if act == "unasked":
+    helped["drafter"] = {"guessedTokens": 1}
+if act == "missing":
+    helped.pop("drafter")
+if act == "stopped":
+    helped["drafter"]["passthroughReason"] = "stopped"
 with open(a["--output"], "a") as out:
     for i in range(int(a["--runs"])):
         if act == "hang" and i == 2:
@@ -388,14 +394,27 @@ class WeekTest(unittest.TestCase):
         self.assertTrue(all(compare.published_source({**f, "model_id": f["repo"]})
                             for m in self.data["models"] for f in m["files"]))
 
-    def test_a_list_of_ones_own_with_and_without_a_helper_model(self):
-        """The list has both halves of the pair. The runner gets one row at a time, and its own check of the list sees one half."""
+    def helper_rows(self):
         repo, file = "litert-community/gemma-4-E2B-it-litert-lm", "gemma-4-E2B-it.litertlm"     # models/drafters.json: a helper inside
         more, known = self.model_files({"google/gemma-4-E2B-it": ("Gemma 4 E2B", [("litert-lm", repo, file)])})
         self.data["models"] += more["models"]
         bits = self.top / "bits.json"
         bits.write_text(json.dumps({**json.loads(bits.read_text()), **known}))
         self.cells.write_text("".join(f"mac litert-lm {repo} short-chat runs=4 context-tokens=2048 drafter={half}\n" for half in ("off", "on")))
+
+    def test_the_wrong_half_is_tried_again(self):
+        self.helper_rows()
+        (self.fake / "litert-lm").write_text("unasked\nmissing\nunasked\nstopped\n")
+        _, folder = self.go()
+        session = self.session(folder)
+        self.assertEqual(session["rows_with_records"], 0)
+        self.assertEqual([line["reason"] for line in session["rows_without_number"]],
+                         ["drafter-ran-unasked", "drafter-did-not-run"])
+        self.assertEqual([line["launches"] for line in session["jobs"][0]["launches"]], [2, 2])
+
+    def test_a_list_of_ones_own_with_and_without_a_helper_model(self):
+        """The list has both halves of the pair. The runner gets one row at a time, and its own check of the list sees one half."""
+        self.helper_rows()
         result, folder = self.go()
         self.assertEqual((result["state"], result["line"]), ("complete", "1 model measured"), (folder / "runner.log").read_text()[-800:])
         self.assertEqual(self.session(folder)["rows_with_records"], 2)

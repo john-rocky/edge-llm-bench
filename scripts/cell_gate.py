@@ -11,6 +11,7 @@ spread-rule, same 5% bar as render_leaderboard):
                    the run completed as a record but not as a measurement
                    (audited 2026-08-27: zero-decode runs silently passed and
                    vanished from the spread list)
+  DEAD <n> <flag>  the helper did not run as requested
   DEGENERATE <n>   a judged record's reply repeats itself up to its end, by
                    the one rule for stored replies (stored_reply.repeats),
                    over the whole reply: the record's own copy or the text or
@@ -86,6 +87,7 @@ import statistics
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from bench_common import drafter_of  # noqa: E402
 import run_flags  # noqa: E402
 import stored_reply  # noqa: E402
 
@@ -233,6 +235,12 @@ def main(argv=None):
     recs = recs[-a.runs:]
     if len(recs) < a.runs:
         print(f"SHORT {len(recs)}")
+        return 1
+
+    failures = [flag for r in recs if drafter_of(r.get("runtime"))
+                for flag in run_flags.flags_of(r) if flag.startswith("drafter-") and not run_flags.counts(flag)]
+    if failures:
+        print(f"DEAD {len(failures)} {failures[0]}")
         return 1
 
     dead = sum(1 for r in recs

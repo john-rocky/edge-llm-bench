@@ -534,6 +534,17 @@ class Logs(unittest.TestCase):
                 command = run_cell.engine_command(runtime, backend, "/m", "short-chat", "/p", 128, None, None, drafter=half, drafter_dev=helper)[0]
                 self.assertEqual(run_cell.guessing_conditions(command), {"speculativeDecoding": want}, command)
 
+    def test_the_gate_checks_the_whole_reply(self):
+        import cell_gate
+        conditions = {"speculativeDecoding": True, "drafter": {"guessedTokens": 1, "passthroughReason": "stopped"}}
+        for suffix, code in (("-drafter-on", 1), ("-drafter-adaptive", 0), ("", 0)):
+            record = {"runtime": "litert-lm" + suffix, "conditions": conditions, "metrics": {"decodeTokensPerSecond": 10}}
+            with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as said:
+                path = write(folder, json.dumps(record))
+                self.assertEqual(cell_gate.main(["--runs", "1", "--jsonl", path]), code, said.getvalue())
+                if code:
+                    self.assertIn("drafter-did-not-run", said.getvalue())
+
     def test_adaptive_can_be_quiet(self):
         arm = "litert-lm-gpu-drafter-adaptive"
         self.assertEqual(drafter_of(arm), "adaptive")
