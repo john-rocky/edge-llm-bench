@@ -131,9 +131,9 @@ def scp_up(local: pathlib.Path, remote: str, runner=subprocess.run) -> None:
         raise RuntimeError(f"scp: exit {done.returncode}: {(done.stderr.strip().splitlines() or ['no word'])[-1][:300]}")
 
 
-def scp_down(remote: str, local: pathlib.Path, runner=subprocess.run) -> None:
+def scp_down(remote: str, local: pathlib.Path, runner=subprocess.run, timeout=1800) -> None:
     source = f"{host()}:{remote.replace(chr(92), '/')}"
-    runner(["scp", "-q", "-r", *LINK, source, str(local)], check=True, timeout=1800)
+    runner(["scp", "-q", "-r", *LINK, source, str(local)], check=True, timeout=timeout)
 
 
 def bring_logs(logs_remote: str, logs_local: pathlib.Path, names_log: pathlib.Path | None = None) -> None:

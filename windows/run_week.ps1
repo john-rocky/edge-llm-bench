@@ -9,7 +9,7 @@ run_job.ps1 once per list, and leaves no mark behind. The machine that sent the 
 gets logs\<invocation>\ (run_job.ps1's), model-sha256.json (each model file's, read here), job.log and, last, job.done: OK, NOTFREE <why> (nothing ran), STOPPED <why> or
 FAILED <why>.
 
-week.json: label (this bench's name on a shared host), engineDir, modelDir, deviceModel, litertDir; startBy and stopAt
+week.json: label (this bench's name on a shared host), engineDir, modelDir, deviceModel, litertDir; startBy, stopAt (last start) and releaseAt (return the PC)
 (UTC, yyyy-MM-ddTHH:mm:ssZ); parts: tag, invocation, options (run_job.ps1's, for that list); engines (tool, dir, files:
 name -> sha256, zips: url, size, sha256) and models (name, bytes, sha256, url): what the lists need; filesOnly: these are
 read and fetched, not-ready.json says what cannot be had, and no list runs; nothing is timed, so the host counts as free
@@ -71,7 +71,9 @@ function Write-Utf8([string]$Path, [string]$Text) {
 
 function Say([string]$Text) {
     $line = "[{0}] {1}" -f (Get-Date -Format o), $Text
-    [IO.File]::AppendAllText($LogPath, "$line`r`n", (New-Object Text.UTF8Encoding($false)))
+    # A full disk or a locked log must not interrupt cleanup.
+    try { [IO.File]::AppendAllText($LogPath, "$line`r`n", (New-Object Text.UTF8Encoding($false))) }
+    catch { Write-Warning "Could not write the week log: $_" }
 }
 
 # PowerShell 7 reads such a text in a JSON file as a time already, 5.1 as text
@@ -247,12 +249,14 @@ function Wait-Free {
     while ($true) {
         $why = Get-NotFree
         if (-not $why) {
+            if ([DateTime]::UtcNow -ge $startBy) { return "the time was up" }
             if (Set-Marks) {
                 if (-not $week.filesOnly) {
                     Clear-WslCache
                     Start-Sleep -Seconds ([int]$week.settleSeconds)
                 }
                 $why = Get-NotFree
+                if (-not $why -and [DateTime]::UtcNow -ge $startBy) { $why = "the time was up" }
                 if (-not $why) { return "" }
                 Clear-Marks
             } else { $why = "taken: another set the marker first" }
@@ -260,17 +264,55 @@ function Wait-Free {
         if ($why -ne $last) { Say "waiting for the host: $why"; $last = $why }
         if ([DateTime]::UtcNow -ge $startBy) { return $why }
         if (Test-Path -LiteralPath $StopPath) { return "stop.txt was there" }
-        Start-Sleep -Seconds ([int]$week.pollSeconds)
+        if ($week.filesOnly) {
+            try { Wait-FileSeconds $week.pollSeconds } catch { return "$_" }
+        } else { Start-Sleep -Seconds ([int]$week.pollSeconds) }
     }
 }
 
 # ---------------------------------------------------------------- what the lists need
 
+function Assert-FileTime([long]$Bytes = 0) {
+    if (Test-Path -LiteralPath $StopPath) { throw "stop.txt was there" }
+    $left = ($fileEnd - [DateTime]::UtcNow).TotalSeconds
+    if ($left -le 0) { throw "the time was up" }
+    # Avoid starting a read that is unlikely to fit even at 150 MiB/s.
+    if ($week.filesOnly -and $Bytes -gt $left * 150MB) { throw "too little time left to read $Bytes bytes" }
+}
+
+function Wait-FileSeconds([int]$Seconds) {
+    for ($s = 0; $s -lt $Seconds; $s++) {
+        Assert-FileTime
+        Start-Sleep -Seconds 1
+    }
+}
+
+function Get-FileSha([string]$Path) {
+    $length = (Get-Item -LiteralPath $Path).Length
+    Assert-FileTime $length
+    if ($length -le 4MB) { return (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash }
+    # A large file can take longer than the morning waits for the evening to stop.
+    $buffer = New-Object byte[] 4MB
+    $hash = [Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [IO.File]::OpenRead($Path)
+        try {
+            while (($n = $stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+                Assert-FileTime
+                $null = $hash.TransformBlock($buffer, 0, $n, $buffer, 0)
+            }
+            $null = $hash.TransformFinalBlock($buffer, 0, 0)
+            return [BitConverter]::ToString($hash.Hash).Replace("-", "")
+        } finally { $stream.Dispose() }
+    } finally { $hash.Dispose() }
+}
+
 # The names in $Files (name -> sha256) that $Dir lacks or holds with another sha256.
 function Get-WrongFiles([string]$Dir, $Files) {
     foreach ($p in $Files.PSObject.Properties) {
+        Assert-FileTime
         $path = Join-Path $Dir $p.Name
-        if (-not (Test-Path -LiteralPath $path) -or (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash -ne $p.Value) { $p.Name }
+        if (-not (Test-Path -LiteralPath $path) -or (Get-FileSha $path) -ne $p.Value) { $p.Name }
     }
 }
 
@@ -285,10 +327,31 @@ function Test-FreeSpace([string]$To, [long]$Bytes) {
     if ($free - $Bytes -lt $reserve) { throw "$(Split-Path $To -Leaf) not fetched: the disk has $free bytes free, $reserve stay" }
 }
 
+# Curl keeps its own deadline even if the week ends. Stop only this download when stop.txt arrives.
+function Invoke-FileCurl($Words) {
+    Assert-FileTime
+    $seconds = [math]::Floor(($fileEnd - [DateTime]::UtcNow).TotalSeconds)
+    if ($seconds -lt 1) { throw "the time was up" }   # zero would remove curl's limit
+    $start = New-Object Diagnostics.ProcessStartInfo
+    $start.FileName = (Get-Command curl.exe).Source
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.Arguments = "--max-time $seconds " + (($Words | ForEach-Object { Quote-Word $_ }) -join " ")
+    $curl = [Diagnostics.Process]::Start($start)
+    try {
+        while (-not $curl.WaitForExit(500)) { Assert-FileTime }
+        $code = $curl.ExitCode
+    } finally {
+        if (-not $curl.HasExited) { $curl.Kill(); $curl.WaitForExit() }
+        $curl.Dispose()
+    }
+    Assert-FileTime
+    return $code
+}
+
 # One file from its address to $To, there only once its size and sha256 are the registered ones.
-function Get-Download($File, [string]$To) {
-    $ErrorActionPreference = "Continue"
-    Test-FreeSpace $To $File.bytes
+function Get-Download($File, [string]$To, [string]$Part = "$To.part", [string]$EngineDir) {
+    Assert-FileTime
     $limit = @()
     $speed = 300000
     if ($week.maxDownloadMBps -gt 0) {
@@ -297,17 +360,53 @@ function Get-Download($File, [string]$To) {
         if ($bytes -lt 600000) { $speed = [math]::Floor($bytes / 2) }
     }
     Say "fetching $($File.url)"
+    $words = @("-sSL", "--fail", "-C", "-", "--connect-timeout", 15) + $limit + @("--speed-limit", $speed, "--speed-time", 15, "-o", $Part, $File.url)
+    $restarted = $false
     for ($i = 0; $i -lt 20; $i++) {
-        & curl.exe -sSL --fail -C - --connect-timeout 15 @limit --speed-limit $speed --speed-time 15 -o "$To.part" $File.url 2>$null
-        if ((Test-Path -LiteralPath "$To.part") -and (Get-Item -LiteralPath "$To.part").Length -ge $File.bytes) { break }
-        Start-Sleep -Seconds 5
+        $have = if (Test-Path -LiteralPath $Part -PathType Leaf) { (Get-Item -LiteralPath $Part).Length } else { 0 }
+        if ($have -gt $File.bytes) {
+            Remove-Item -LiteralPath $Part -Force
+            $have = 0
+        }
+        if ($have -lt $File.bytes) {
+            Test-FreeSpace $To ($File.bytes - $have)
+            $code = Invoke-FileCurl $words
+            if ($code -eq 33 -and $have) {
+                # This server cannot resume. Check space for a fresh copy on the next pass.
+                Remove-Item -LiteralPath $Part -Force
+                continue
+            }
+        }
+        if ((Test-Path -LiteralPath $Part -PathType Leaf) -and (Get-Item -LiteralPath $Part).Length -ge $File.bytes) {
+            $sha = Get-FileSha $Part
+            Assert-FileTime
+            if ($sha -eq $File.sha256 -and (Get-Item -LiteralPath $Part).Length -eq $File.bytes) {
+                if ($EngineDir) { Assert-EngineFree $EngineDir }
+                Move-Item -LiteralPath $Part -Destination $To -Force
+                return
+            }
+            Remove-Item -LiteralPath $Part -Force
+            if (-not $have -or $restarted) { throw "$($File.url) gave $sha, registered is $($File.sha256)" }
+            # A bad prefix can spoil a good download. Try once without it.
+            $restarted = $true
+            continue
+        }
+        Wait-FileSeconds 5
     }
-    $sha = $(if (Test-Path -LiteralPath "$To.part") { (Get-FileHash -Algorithm SHA256 -LiteralPath "$To.part").Hash } else { "nothing" })
-    if ($sha -ne $File.sha256) {
-        Remove-Item -LiteralPath "$To.part" -Force -ErrorAction SilentlyContinue
-        throw "$($File.url) gave $sha, registered is $($File.sha256)"
+    if (Test-Path -LiteralPath $Part) { throw "$($File.url) gave only part of the file" }
+    throw "$($File.url) gave nothing, registered is $($File.sha256)"
+}
+
+# A program without a mark can still be running from this folder.
+function Assert-EngineFree([string]$Dir) {
+    if (-not (Test-Path -LiteralPath $Dir)) { return }
+    $prefix = $Dir + [IO.Path]::DirectorySeparatorChar
+    foreach ($p in Get-Process) {
+        $path = $p.Path
+        if ($path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "a process is running from engines\$(Split-Path $Dir -Leaf)"
+        }
     }
-    Move-Item -LiteralPath "$To.part" -Destination $To -Force
 }
 
 # Leave a working install alone. A missing or damaged unpack can be restored from the verified wheel.
@@ -316,10 +415,11 @@ function Install-Wheel($Engine, [string]$Dir, $Wrong) {
     $path = Join-Path $Dir $wheel.name
     $null = New-Item -ItemType Directory -Force $Dir
     if ($wheel.name -in $Wrong) {
-        Get-Download $wheel $path
+        Get-Download $wheel $path -EngineDir $Dir
         Say "$($wheel.name): fetched"
     }
     if ($Wrong.Count) {
+        Assert-FileTime
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $zip = [IO.Compression.ZipFile]::OpenRead($path)
         try { Test-FreeSpace $path ($zip.Entries | Measure-Object -Property Length -Sum).Sum }
@@ -331,15 +431,18 @@ function Install-Wheel($Engine, [string]$Dir, $Wrong) {
             foreach ($file in $Engine.files.PSObject.Properties) {
                 if ($file.Name -eq $wheel.name) { continue }
                 $dll = Join-Path $stage $file.Name.Substring("package\".Length)
-                if ((Get-FileHash -Algorithm SHA256 -LiteralPath $dll).Hash -ne $file.Value) { throw "Wrong library in $path" }
+                if ((Get-FileSha $dll) -ne $file.Value) { throw "Wrong library in $path" }
             }
             $package = Join-Path $Dir "package"
+            Assert-FileTime
+            Assert-EngineFree $Dir
             if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package -Recurse -Force }
             Move-Item -LiteralPath $stage -Destination $package
         } finally {
             if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
         }
     }
+    Assert-FileTime
     $py = Join-Path $Dir "py"
     if (-not (Test-Path -LiteralPath (Join-Path $py "python.exe") -PathType Leaf)) {
         $python = Join-Path $Engine.pythonHome "python.exe"
@@ -347,13 +450,17 @@ function Install-Wheel($Engine, [string]$Dir, $Wrong) {
         $kind = if ($env:OS -eq "Windows_NT") { "Junction" } else { "SymbolicLink" }
         $null = New-Item -ItemType $kind -Path $py -Target $Engine.pythonHome
     }
-    foreach ($script in $Engine.scripts) { Copy-Item -LiteralPath (Join-Path $WeekDir $script) -Destination $Dir -Force }
+    foreach ($script in $Engine.scripts) {
+        Assert-FileTime
+        Copy-Item -LiteralPath (Join-Path $WeekDir $script) -Destination $Dir -Force
+    }
 }
 
 # The engine's dir as the registry names it: left as it is when it is that, else fetched whole beside it, then exchanged.
 function Install-Engine($Engine) {
     $dir = Join-Path $week.engineDir $Engine.dir
     $wrong = @(Get-WrongFiles $dir $Engine.files)
+    if ($Engine.wheel -or ($wrong.Count -and @($Engine.zips).Count)) { Assert-FileTime; Assert-EngineFree $dir }
     if ($Engine.wheel) { Install-Wheel $Engine $dir $wrong; return }
     if (-not $wrong.Count) { return }
     if (-not @($Engine.zips).Count) { throw "engines\$($Engine.dir) is not the registered build ($($wrong -join ', ')), and it is built, not fetched" }
@@ -364,12 +471,17 @@ function Install-Engine($Engine) {
         $ProgressPreference = "SilentlyContinue"
         foreach ($zip in @($Engine.zips)) {
             $to = Join-Path $new "download.zip"
-            Get-Download $zip $to
+            # A partial archive must outlive the staging folder, even when a build needs two archives.
+            $part = "$dir.$($zip.sha256).part"
+            Get-Download $zip $to $part
+            Assert-FileTime
             Expand-Archive -LiteralPath $to -DestinationPath $new -Force
             Remove-Item -LiteralPath $to -Force
         }
         $wrong = @(Get-WrongFiles $new $Engine.files)
         if ($wrong.Count) { throw "the download for engines\$($Engine.dir) is not the registered build ($($wrong -join ', '))" }
+        Assert-FileTime
+        Assert-EngineFree $dir
         if (Test-Path -LiteralPath $dir) {
             if (Test-Path -LiteralPath "$dir.old") { Remove-Item -LiteralPath "$dir.old" -Recurse -Force }
             Move-Item -LiteralPath $dir -Destination "$dir.old"
@@ -383,17 +495,26 @@ function Install-Engine($Engine) {
 
 # The file's sha256, read from its bytes on this host: what the records say they ran on.
 function Install-Model($Model) {
+    Assert-FileTime
     $path = Join-Path $week.modelDir $Model.name
     if ((Test-Path -LiteralPath $path) -and (Get-Item -LiteralPath $path).Length -eq [int64]$Model.bytes) {
-        $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLower()
+        $sha = (Get-FileSha $path).ToLower()
         if ($sha -eq $Model.sha256) { return $sha }
         Say "$($Model.name) has the registered size and another sha256, $sha"
     }
     $null = [IO.Directory]::CreateDirectory($week.modelDir)
     # A previous list may have used another name for the same bytes.
-    foreach ($other in Get-ChildItem -LiteralPath $week.modelDir -File) {
+    # A complete part can move into place even when there is no room for a copy.
+    foreach ($other in Get-ChildItem -LiteralPath $week.modelDir -File | Sort-Object { $_.FullName -ne "$path.part" }) {
+        Assert-FileTime
         if ($other.Length -ne [int64]$Model.bytes -or $other.FullName -eq $path) { continue }
-        if ((Get-FileHash -Algorithm SHA256 -LiteralPath $other.FullName).Hash -eq $Model.sha256) {
+        if ((Get-FileSha $other.FullName) -eq $Model.sha256) {
+            if ($other.FullName -eq "$path.part") {
+                Assert-FileTime
+                Move-Item -LiteralPath $other.FullName -Destination $path -Force
+                return $Model.sha256
+            }
+            Assert-FileTime $Model.bytes
             Test-FreeSpace $path $Model.bytes
             Copy-Item -LiteralPath $other.FullName -Destination $path -Force
             return $Model.sha256
@@ -474,6 +595,10 @@ function Invoke-List($Part) {
             "-LitertDirName", $week.litertDir, "-StopAt", (Get-Utc $week.stopAt).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")) + @($Part.options))
     $since = [Diagnostics.Stopwatch]::StartNew()
     while (-not $child.WaitForExit(2000)) {
+        if ($week.releaseAt -and [DateTime]::UtcNow -ge (Get-Utc $week.releaseAt)) {
+            Stop-Lists
+            return "STOPPED the PC is due back"
+        }
         if (Test-Path -LiteralPath $StopPath) { Stop-Lists; return "STOPPED stop.txt was there" }
         if ($since.Elapsed.TotalMinutes -ge [double]$week.renewMinutes) {
             Update-Marks
@@ -487,10 +612,13 @@ function Invoke-List($Part) {
 }
 
 function Invoke-Week {
+    $fileEnd = Get-Utc $week.stopAt
     # nobody else's: a running week would hold the mutex
     foreach ($path in Get-MarkPaths) {
         if ((Test-Path -LiteralPath $path) -and (Test-Own $path)) { Say "a mark an earlier week left: $(Read-Text $path)"; Remove-Item -LiteralPath $path -Force }
     }
+    if (Test-Path -LiteralPath $StopPath) { return "STOPPED stop.txt was there" }
+    if ([DateTime]::UtcNow -ge $fileEnd) { return "NOTFREE the time was up" }
     $null = Start-Script $PSCommandPath @("-WeekDir", $WeekDir, "-Do", "guard", "-DriverPid", "$PID")
     $why = Wait-Free
     if ($why) { return "NOTFREE $why" }
@@ -523,8 +651,10 @@ function Close-Dead([string]$Why) {
 
 switch ($Do) {
     "start" {
-        if (Test-Path -LiteralPath $DonePath) { "CLOSED $(Read-Text $DonePath)"; break }
-        if (Test-Path -LiteralPath $LogPath) {
+        # A full disk can leave an empty file. The sender waits for a nonempty answer.
+        $done = Read-Text $DonePath
+        if ($done) { "CLOSED $done"; break }
+        if ((Test-Path -LiteralPath $LogPath) -or (Test-Path -LiteralPath $DonePath)) {
             if (-not (Enter-Only)) { "RUNNING"; break }
             Close-Dead "the host restarted, or the week's processes were ended"
             "CLOSED $(Read-Text $DonePath)"
@@ -554,7 +684,7 @@ switch ($Do) {
     }
     "guard" {
         try { (Get-Process -Id $DriverPid -ErrorAction Stop).WaitForExit() } catch { }
-        if (-not (Test-Path -LiteralPath $DonePath)) { Close-Dead "its process was ended" }
+        if (-not (Read-Text $DonePath)) { Close-Dead "its process was ended" }
     }
     "look" {
         $lines = @(Get-NotFree -Notes)

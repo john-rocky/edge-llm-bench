@@ -36,6 +36,7 @@ ops/local-paths.json: {"<device key>": {
             the last line it prints saying what (optional)}}
 """
 import collections
+import contextlib
 import dataclasses
 import datetime
 import json
@@ -46,6 +47,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -362,7 +364,7 @@ def give_hold(path, text):
     path = pathlib.Path(path).expanduser()
     if not text or hold_text(path) != text:
         return False
-    path.unlink()
+    path.unlink(missing_ok=True)
     dj.log(f"hold given back: {path.name}")
     return True
 
@@ -393,6 +395,8 @@ class Week:
         self.said = False       # whether this firing has its ledger line
         self.new = None         # the release morning this firing takes (release_morning.Morning)
         self.rebuild = True     # the summary in this checkout; the post makes its own under its lock
+        self.on_wake = None     # an evening the PC could not be asked to stop while it slept
+        self.files_wait = 150   # seconds in all, including a second ask when the PC wakes
 
     # ------------------------------------------------------------ words
 
@@ -781,6 +785,7 @@ class Week:
             **WEEK, **(facts.get("week") or {}), "label": facts["label"],
             "engineDir": facts["root"] + "\\engines", "modelDir": facts["models"], "deviceModel": self.dev["identifier"],
             "litertDir": f"litert-{state['litert_label']}", "startBy": utc(start_by), "stopAt": utc(stop_at),
+            "releaseAt": utc(datetime.datetime.fromisoformat(state["release"])) if state.get("release") else utc(stop_at),
             "busyFile": facts.get("busy_file") or "", "activeDir": facts.get("active_dir") or "",
             "wslDistro": facts.get("wsl_distro") or "", "wslMark": facts.get("wsl_mark") or "",
             "wslDropCache": bool(facts.get("wsl_drop_cache")), "filesOnly": bool(state.get("files")),
@@ -795,6 +800,23 @@ class Week:
 
     # ------------------------------------------------------------ this host's side of the shared PC
 
+    @contextlib.contextmanager
+    def evening_wait(self, state):
+        """A sleeping sender must not keep the morning out. Only the current owner may change the note."""
+        if not state.get("files"):
+            yield
+            return
+        dj._unlock(f".job.lock.{self.key}")
+        try:
+            yield
+        finally:
+            while dj.device_lock(self.key):
+                if read_json(self.state_path).get("id") != state["id"]:
+                    raise End(dj.EXIT_BUSY, "another firing took over the evening check")
+                time.sleep(1)
+            if read_json(self.state_path).get("id") != state["id"]:
+                raise End(dj.EXIT_BUSY, "another firing took over the evening check")
+
     def wait_turn(self, facts, state, start_by):
         """The hold file taken (state["hold"]) and nothing else of this host on the PC, or End."""
         hold, command, said = facts.get("hold"), facts.get("in_use"), ""
@@ -808,7 +830,8 @@ class Week:
                 else:
                     why = f"held: {dj.one_line(hold_text(pathlib.Path(hold).expanduser()) or '(empty)', 120)}"
             if not why and command:
-                rc, out = dj.sh([os.path.expanduser(w) for w in command], timeout=60)
+                with self.evening_wait(state):
+                    rc, out = dj.sh([os.path.expanduser(w) for w in command], timeout=60)
                 if rc != 0:
                     why = f"in use: {dj.one_line((out.strip().splitlines() or ['(no word)'])[-1], 160)}" + (
                         "" if rc == 1 else f" (the in_use command exited {rc})")
@@ -819,7 +842,8 @@ class Week:
                 said = why
             if datetime.datetime.now() >= start_by:
                 raise End(dj.EXIT_BUSY, f"the PC was not free until {start_by:%H:%M} ({why}): nothing was sent", "in use")
-            time.sleep(ASK_AGAIN)
+            with self.evening_wait(state):
+                time.sleep(ASK_AGAIN)
 
     def send(self, folder, state, start_by):
         """The week's folder on the PC, tried until start_by: a PC that sleeps, starts again or is off the network for a moment
@@ -840,16 +864,26 @@ class Week:
 
     # ------------------------------------------------------------ the PC
 
-    def attend(self, state, until):
+    def attend(self, state, until, recover=False):
         """The week on the PC until its job.done -> that text, or None when the PC gives no answer until `until` (aware or
-        not: this host's clock). Each SSH session first starts the week if it is not started and closes it if it died there:
+        not: this host's clock). Only the sender may start the week. A new session closes it if it died there,
         so a session that is still open at `until` is followed by one more, for a week that lost its guard too."""
         remote = self.remote(state)
         first = (f"& powershell.exe -NoProfile -ExecutionPolicy Bypass -File '{remote}\\run_week.ps1' -WeekDir '{remote}' "
                  "-Do start; if ($LASTEXITCODE -ne 0) { throw 'run_week.ps1 -Do start failed' }")
+        if recover:
+            # Even an older driver treats a folder without a log as a request to start.
+            first = f"""
+if (!(Test-Path -LiteralPath '{remote}\\job.log') -and !(Test-Path -LiteralPath '{remote}\\job.done')) {{
+    'JOBDONE NOTFREE the upload never started'
+    exit 0
+}}
+""" + first
         seen, last, deadline = [], False, until
 
         def stream(command):
+            if seen and datetime.datetime.now() >= deadline:
+                raise Over
             for line in ex.ssh_stream(command):
                 if datetime.datetime.now() >= deadline:
                     raise Over
@@ -876,7 +910,7 @@ class Week:
                     return None
 
     def fetch(self, state, to):
-        ex.scp_down(self.remote(state), to)
+        ex.scp_down(self.remote(state), to, timeout=30 if state.get("files") else 1800)
         got = to / f"week-{state['id']}"
         changed, paths, left = hide_windows_account.clean_folder(got)
         dj.log(f"fetched; the account name in {paths} path(s) of {changed} log file(s) is USER here")
@@ -895,6 +929,9 @@ class Week:
         cells = self.folder(state) / "jobs" / run["invocation"] / "rows.cells"
         texts, plan = windows_rows(cells), self.plan_of(cells, state)
         done = (logs / "job.done").read_text(encoding="utf-8").strip() if (logs / "job.done").is_file() else "no job.done"
+        # A list ended at release cannot write its own reasons for the launches still missing.
+        cut = (done == "no job.done" and (got / "job.done").is_file()
+               and (got / "job.done").read_text(encoding="utf-8-sig").strip() == "STOPPED the PC is due back")
         out = {x["name"]: x["why"] for x in read_json(logs / "left-out.json").get("runs") or []}
         candidates, reasons, moved = [], {}, 0
         for row in plan.rows:
@@ -903,7 +940,9 @@ class Week:
                 for _, name in row.run_logs(k):
                     meta = read_json(logs / f"{name}.json")
                     moved += len(meta.get("repeated") or [])
-                    why = why or out.get(name) or ("" if meta else f"run {k} did not run ({dj.one_line(done, 120)})")
+                    why = why or out.get(name)
+                    if not why and not meta:
+                        why = "the time was up" if cut else f"run {k} did not run ({dj.one_line(done, 120)})"
                     if not why and (failure := rwm.launch_failure(row, meta)):
                         why = f"run {k} {failure}"
             if why:
@@ -959,20 +998,78 @@ class Week:
                 **({"release_again": run["again"]} if run.get("again") else {}),
                 **({"list": run["list"]} if run.get("list") else {})}
 
+    def stop_files(self, state):
+        """Ask a running week to stop. Never start an upload."""
+        files = state.get("files")
+        if files and not self.files_wait:
+            return ""
+        remote = self.remote(state).replace("'", "''")
+        command = f"""
+$done = '{remote}\\job.done'
+if (!(Test-Path -LiteralPath $done) -and (Test-Path -LiteralPath '{remote}')) {{
+    [IO.File]::WriteAllText('{remote}\\stop.txt', '')
+    if (!(Test-Path -LiteralPath '{remote}\\job.log')) {{ exit 0 }}
+    for ($i = 0; $i -lt {120 if files else 0} -and !(Test-Path -LiteralPath $done); $i++) {{ Start-Sleep -Seconds 1 }}
+}}
+if (Test-Path -LiteralPath $done) {{ Get-Content -LiteralPath $done -Raw -Encoding UTF8 }}
+"""
+        if files:
+            self.on_wake = None
+        start = time.monotonic()
+        try:
+            return ex.ssh(ex.encoded(command), timeout=self.files_wait if files else 30).stdout.strip()
+        except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
+            dj.log(f"no answer to the stop request: {dj.one_line(exc, 160)}")
+            if files:
+                self.on_wake = state
+            return ""
+        finally:
+            if files:
+                self.files_wait = max(0, self.files_wait - (time.monotonic() - start))
+
     def close_left(self, state, until):
         """close() for a week an earlier firing left; one that never reached the PC whole is only forgotten."""
         if state.get("sent"):
-            return self.close(state, until)
+            if state.get("files"):
+                # The slot checks its own files. No records depend on this folder.
+                facts = host_facts(self.key)
+                self.environment(facts)
+                done = self.stop_files(state)
+                self.drop(state, facts)
+                dj.log("evening check: " + (done or "no answer, the lists look again"))
+                return dj.EXIT_OK
+            return self.close(state, until, recover=True)
         self.drop(state, host_facts(self.key))
         dj.log(f"the week {state['id']} never reached the PC: forgotten")
         return dj.EXIT_OK
 
-    def close(self, state, until):
+    def close(self, state, until, recover=False):
         """A week that was sent: until it is over on the PC, its folder fetched, the hold back, the records, the ledger lines, the
         post -> the exit code."""
         facts = host_facts(self.key)
         self.environment(facts)
-        done = self.attend(state, until)
+        # A silent SSH session cannot keep the hold. Older lists also stop on stop.txt.
+        def release():
+            give_hold(facts.get("hold") or "", state.get("hold"))
+            self.stop_files(state)
+
+        timer = None
+        if not state.get("files") and state.get("release"):
+            left = (datetime.datetime.fromisoformat(state["release"]) - datetime.datetime.now()).total_seconds()
+            if left <= 0:
+                give_hold(facts.get("hold") or "", state.get("hold"))
+                if recover:
+                    self.stop_files(state)
+            else:
+                timer = threading.Timer(left, release)
+                timer.daemon = True
+                timer.start()
+        try:
+            with self.evening_wait(state):
+                done = self.attend(state, until, recover)
+        finally:
+            if timer:
+                timer.cancel()
         if done is None:
             if datetime.datetime.now() >= datetime.datetime.fromisoformat(state["release"]):
                 give_hold(facts.get("hold") or "", state.get("hold"))   # its time is over, whatever the PC does
@@ -983,13 +1080,15 @@ class Week:
             raise End(dj.EXIT_BUSY, f"the PC was not free ({dj.one_line(done.partition(' ')[2], 200)}): nothing ran, no mark is left",
                       "in use")
         with tempfile.TemporaryDirectory(prefix="winweek-") as tmp:
+            give_hold(facts.get("hold") or "", state.get("hold"))
             try:
                 got = self.fetch(state, pathlib.Path(tmp))
             except (subprocess.SubprocessError, OSError) as exc:
+                if state.get("files"):
+                    self.drop(state, facts)
+                    raise End(dj.EXIT_DEVICE, "the evening's folder was not fetched; the lists look again") from exc
                 raise End(dj.EXIT_DEVICE, f"the week {state['id']} is over on the PC and was not fetched ({dj.one_line(exc, 160)}); "
                           "the next firing fetches it, the nightly one included", "no answer")
-            finally:
-                give_hold(facts.get("hold") or "", state.get("hold"))
             if state.get("files"):
                 self.drop(state, facts)
                 return self.files_line(state, got, done)
@@ -1084,11 +1183,11 @@ class Week:
 
     def new_state(self, runs, date, release):
         pins = read_json(rwm.PINS_PATH).get("windows_pins") or {}
-        week_id = f"{self.started_at:%Y%m%d-%H%M%S}"
+        week_id = f"{self.started_at:%Y%m%d-%H%M%S}" + ("-files" if getattr(self.args, "evening_send", False) else "")
         for n, run in enumerate(runs, 1):
             run.update(campaign=self.free_campaign(date, run["tag"]), invocation=f"{week_id}-{n}")
         return {"id": week_id, **({"release_morning": self.new.asks} if self.new else {}), **({"trial": True} if dj.TRIAL else {}),
-                "started": self.started, "release": release.isoformat(timespec="minutes"), "runs": runs,
+                "started": self.started, "release": release.isoformat(timespec="seconds"), "runs": runs,
                 "litert_label": pins.get("litert-lm", ""), "llama_tag": os.environ.get("BENCH_WIN_LLAMA_TAG") or pins.get("llama.cpp"),
                 "package_label": pins.get("litert-lm-package", ""), "text_passes": TEXT_PASSES}
 
@@ -1097,9 +1196,10 @@ class Week:
         if left:
             dj.log(f"a week an earlier firing left: {left['id']}")
             try:
-                # its own time, or a short look when that is over: the PC ended it by itself
-                self.close_left(left, max(datetime.datetime.fromisoformat(left["release"]) + datetime.timedelta(minutes=GRACE),
-                                          datetime.datetime.now() + datetime.timedelta(minutes=GRACE / 4)))
+                until = None if left.get("files") else max(
+                    datetime.datetime.fromisoformat(left["release"]) + datetime.timedelta(minutes=GRACE),
+                    datetime.datetime.now() + datetime.timedelta(minutes=GRACE / 4))
+                self.close_left(left, until)
             except End as why:
                 if self.state_path.exists():
                     raise   # it is still over there, and so is whatever holds the PC
@@ -1120,7 +1220,7 @@ class Week:
             self.new = here
         if here and here.due:
             runs = self.first_morning(here, pending) if self.new else self.release_runs(here.due, runs, now)     # on a weekday too
-        release = self.back_by(now)
+        release = self.back_by(self.started_at)
         if here:
             runs = self.once_more(here, runs, date, (release - now).total_seconds() / 60 - FETCH)
         if not runs:
@@ -1131,7 +1231,7 @@ class Week:
             raise End(dj.EXIT_BUSY, f"the PC was not free from {now:%H:%M} to {release:%H:%M} ({busy}): nothing was sent", "in use")
         minutes = self.minutes(runs, report=True)
         stop_at = release - datetime.timedelta(minutes=FETCH if minutes else TAIL)
-        start_by = min(now + datetime.timedelta(minutes=self.dev.get("start_within_minutes", START_WITHIN)),
+        start_by = min(self.started_at + datetime.timedelta(minutes=self.dev.get("start_within_minutes", START_WITHIN)),
                        stop_at - datetime.timedelta(minutes=min(minutes) + 2 if minutes else LEAST))
         slots = dj.slot_times(self.schedule, self.key)
         if self.new and start_by <= now:
@@ -1171,9 +1271,14 @@ class Week:
         state = {**self.new_state(runs, date, release), **({"files": files} if files else {})}
         try:
             folder = self.compose(state, facts, start_by, stop_at)
+            if files:
+                self.save(state)
             self.wait_turn(facts, state, datetime.datetime.now() if self.new else start_by)
             self.save(state)
-            self.send(folder, state, start_by)
+            with self.evening_wait(state):
+                self.send(folder, state, start_by)
+            if self.on_wake and self.files_wait:
+                self.stop_files(self.on_wake)
             state["sent"] = True    # from here the PC may run a week of ours: the next firing asks it
             if state.get("threads_used") and not files:     # it was for this one run, and lies with it from now on
                 self.threads_path.replace(folder / "cpu-threads.json")
@@ -1182,7 +1287,7 @@ class Week:
             raise End(dj.EXIT_DEVICE, f"the PC did not take the week's folder ({dj.one_line(exc, 160)}): nothing ran there",
                       "no answer") from exc
         finally:
-            if not state.get("sent"):
+            if not state.get("sent") and (not files or read_json(self.state_path).get("id") == state["id"]):
                 self.drop(state, facts)
         return self.close(state, release + datetime.timedelta(minutes=GRACE))
 
@@ -1228,10 +1333,20 @@ def firing(schedule, key, dev, args):
         return show(week)
     dj.open_log(key, week.day)
     other = dj.device_lock(key)
+    evening = getattr(args, "evening_send", False)
+    if other and not evening and (left := read_json(week.state_path)).get("files"):
+        if left.get("sent"):
+            week.environment(host_facts(key))
+            week.stop_files(left)
+        end = time.monotonic() + week.files_wait
+        other = dj.device_lock(key)
+        while other and (seconds := end - time.monotonic()) > 0:
+            time.sleep(min(1, seconds))
+            other = dj.device_lock(key)
+        week.files_wait = max(0, end - time.monotonic())
     if other:
         week.line(dj.EXIT_BUSY, f"another firing is at work on it (pid {other}): this one did nothing")
         return dj.EXIT_BUSY
-    evening = getattr(args, "evening_send", False)
     dj.log(f"=== {key} ({dev['display']}), " + ("by hand" if week.by_hand else "the evening before" if evening else "its weekly firing"))
     try:
         with dj.stoppable():
@@ -1278,6 +1393,10 @@ def leftover(schedule, args):
         if not left and (dj.NO_POST or not any(o["tries"] < dj.POST_TRIES for o in dj.owed_posts(key))):
             continue
         if dj.device_lock(key):
+            continue
+        left = read_json(week.state_path)
+        if left.get("files") and left.get("release") and datetime.datetime.now() < datetime.datetime.fromisoformat(left["release"]):
+            dj._unlock(f".job.lock.{key}")
             continue
         # A post can outlive the firing that held the device lock.
         post_lock = f".post.lock.{key}"

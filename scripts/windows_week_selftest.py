@@ -473,6 +473,16 @@ class Week(unittest.TestCase):
         self.assertFalse(session["admitted"])
         self.assertEqual(list(pathlib.Path(run["campaign"]).glob("*.jsonl")), [])
 
+    def test_a_list_cut_at_release_keeps_its_whole_row(self):
+        rows = TASK_LIST.strip().splitlines()[:2]
+        week, state, run, _, logs = self.fetched_list(rows)
+        (logs / "r01_run2.json").unlink()
+        (logs / "job.done").unlink(missing_ok=True)
+        (self.tmp / "job.done").write_text("STOPPED the PC is due back")
+        session = week.record(state, run, self.tmp)
+        self.assertEqual(session["cells_with_records"], 1)
+        self.assertEqual([d["verdict"] for d in session["gate_deferred"]], ["the time was up"])
+
     def test_timeouts_leave_no_measured_row(self):
         row = native.SIX.strip().splitlines()[3]
         week, state, run, _, _ = self.fetched_list([row], lambda launch, k, console, meta: ("", dict(meta, timedOut=True)))
@@ -1558,6 +1568,540 @@ $stopTime = [DateTime]::UtcNow.AddSeconds(1)
         self.assertRegex(" | ".join(r["reason"] for r in self.ledger()), r"left out \(the time was up\)|did not start, the time was up")
 
     # ------------------------------------------------------------ what the PC lacks
+
+    def test_the_lock_uses_the_remaining_wait(self):
+        import argparse
+        args = argparse.Namespace(device="auto", dry_run=False, no_post=True)
+        dev = self.schedule["devices"][KEY]
+        week = windows_week.Week(self.schedule, KEY, dev, args)
+        week.state_path = self.tmp / "week.json"
+        week.save(dict(id="check", files="list", sent=True))
+        elapsed = 0
+
+        def pause(seconds):
+            nonlocal elapsed
+            elapsed += seconds
+
+        def stop(state):
+            pause(1)
+            week.files_wait -= 1
+            return "OK"
+
+        with mock.patch.object(windows_week, "Week", return_value=week), \
+                mock.patch.object(windows_week, "host_facts", return_value=self.facts), \
+                mock.patch.multiple(week, stop_files=stop, run=lambda: 0, environment=mock.Mock(), line=mock.Mock(), unbook=mock.Mock()), \
+                mock.patch.multiple(windows_week.dj, device_lock=lambda key: 1 if elapsed < 32 else None, open_log=mock.Mock(), NO_POST=True), \
+                mock.patch.multiple(time, sleep=pause, monotonic=lambda: elapsed):
+            self.assertEqual(windows_week.firing(self.schedule, KEY, dev, args), 0)
+        self.assertEqual((elapsed, week.files_wait), (32, 118))
+
+    def test_an_upload_alone_never_starts_a_list(self):
+        week, state, _ = self.finished_week()
+        folder = self.pc / "bench/week-one"
+        folder.mkdir()
+        (folder / "run_week.ps1").write_text('New-Item "$PSScriptRoot/started" -ItemType File | Out-Null\n"JOBDONE NOTFREE started"')
+        with mock.patch.object(windows_week, "host_facts", return_value=self.facts), mock.patch.object(week, "environment"), \
+                mock.patch.object(week, "remote", return_value=str(folder)), mock.patch.dict(os.environ, self.env()):
+            with contextlib.suppress(windows_week.End):
+                week.close_left(state, datetime.datetime.now() + datetime.timedelta(minutes=1))
+        self.assertFalse(week.state_path.exists() or self.hold.exists())
+        self.assertEqual(len((self.pc / "ssh.log").read_text().splitlines()), 1)
+        self.assertFalse((folder / "started").exists())
+
+    def test_the_wait_does_not_move_the_latest_start(self):
+        import argparse
+        args = argparse.Namespace(device=KEY, release_by="none")
+        week = windows_week.Week(self.schedule, KEY, dict(start_within_minutes=60), args)
+        week.started_at -= datetime.timedelta(seconds=32)
+        week.state_path = self.tmp / "week.json"
+        with mock.patch.multiple(week, morning=lambda now: None, runs_pending=lambda date: ["list"],
+                                 minutes=lambda *args, **kw: [], measure=mock.DEFAULT) as calls:
+            week.run()
+        _, _, release, latest, _ = calls["measure"].call_args.args
+        self.assertEqual(latest, week.started_at + datetime.timedelta(hours=1))
+        self.assertEqual(release, week.started_at + datetime.timedelta(hours=4))
+
+    def test_a_quiet_pc_after_the_latest_start(self):
+        self.assertEqual(self.file_step("""
+$week | Add-Member NoteProperty startBy ([DateTime]::UtcNow.AddSeconds(-1))
+function Get-NotFree { "" }
+function Set-Marks { throw "too late" }
+Wait-Free
+""", evening=False), ["the time was up"])
+
+    def test_an_oversized_archive_starts_again(self):
+        self.file_curl('''
+    [ -s "$to" ] && exit 18
+    printf abc > "$to"
+''')
+        self.assertEqual(self.file_step("""
+$archive = Join-Path $week.engineDir "tool.zip.part"
+[IO.File]::WriteAllText($archive, "abcd")
+Get-Download $file $to $archive
+[IO.File]::ReadAllText($to)
+[IO.File]::WriteAllText($archive, "ab")
+function Test-FreeSpace($To, $Bytes) { if ($Bytes -ne 1) { throw "disk reserve" } }
+function Invoke-FileCurl { [IO.File]::AppendAllText($archive, "c") }
+Get-Download $file $to $archive
+[IO.File]::ReadAllText($to)
+""", evening=False), ["abc", "abc"])
+
+    def test_an_older_list_stops_during_a_silent_session(self):
+        import threading
+        week, state, _ = self.finished_week()
+        state["release"] = (datetime.datetime.now() + datetime.timedelta(seconds=1)).isoformat()
+        stopped = threading.Event()
+
+        def wait(*args):
+            self.assertTrue(stopped.wait(5))
+            self.assertFalse(self.hold.exists())
+            return "STOPPED"
+
+        with mock.patch.object(windows_week, "host_facts", return_value=self.facts), \
+                mock.patch.object(week, "environment"), mock.patch.object(week, "attend", wait), \
+                mock.patch.object(week, "stop_files", lambda s: stopped.set()), \
+                mock.patch.object(week, "fetch", side_effect=OSError), self.assertRaises(windows_week.End):
+            week.close_left(state, datetime.datetime.now() + datetime.timedelta(minutes=1))
+        self.assertTrue(week.state_path.exists())
+
+    def test_the_hold_ends_before_the_last_ssh_session(self):
+        week, state, _ = self.finished_week()
+        now = datetime.datetime.now()
+        state["release"] = (now - datetime.timedelta(minutes=1)).isoformat()
+        def heartbeat(*args):
+            yield "RUNNING"
+            self.assertFalse(self.hold.exists())
+            yield "JOBDONE OK"
+        with mock.patch.object(windows_week, "host_facts", return_value=self.facts), \
+                mock.patch.object(week, "environment"), mock.patch.object(week, "remote", return_value="week"), \
+                mock.patch.object(windows_week.ex, "ssh_stream", heartbeat), mock.patch.object(week, "fetch", side_effect=OSError), \
+                self.assertRaises(windows_week.End):
+            week.close(state, now + datetime.timedelta(minutes=5))
+
+    def test_an_empty_end_file_is_not_a_finished_week(self):
+        self.assertEqual(self.file_step("""
+Write-Utf8 $LogPath 'started'
+Write-Utf8 $DonePath ''
+function Enter-Only { $true }
+function Stop-Lists {}
+""", start=True), ["CLOSED FAILED the host restarted, or the week's processes were ended"])
+
+    def test_a_full_log_disk_does_not_keep_the_other_mark(self):
+        self.assertEqual(self.file_step("""
+$week | Add-Member NoteProperty label "bench"
+$week | Add-Member NoteProperty busyFile $to
+$week | Add-Member NoteProperty activeDir $WeekDir
+$note = Join-Path $WeekDir "bench.txt"
+foreach ($name in $to, $note) { Write-Utf8 $name "bench this week" }
+$WarningPreference = "SilentlyContinue"
+$LogPath = $WeekDir   # no log line can be written
+try { Clear-Marks } catch {}
+Test-Path -LiteralPath $to
+Test-Path -LiteralPath $note
+"""), ["False", "False"])
+
+    def test_an_expired_week_cannot_take_the_host(self):
+        self.assertEqual(self.file_step("""
+$week.stopAt = [DateTime]::UtcNow.AddMinutes(-1)
+function Start-Script {}
+function Wait-Free { 'took the host' }
+Invoke-Week
+""", evening=False), ["NOTFREE the time was up"])
+
+    def file_curl(self, body):
+        standin.script(self.pc / "bin/curl.exe", """#!/bin/bash
+while [ $# -gt 1 ]; do
+  if [ "$1" = -o ]; then
+    to=$2
+""" + body + """
+    exit 0
+  fi
+  shift
+done
+exit 22
+""")
+
+    def test_a_server_that_cannot_resume(self):
+        self.file_curl('''
+    [ -s "$to" ] && exit 33
+    printf abc > "$to"
+''')
+        self.assertEqual(self.file_step("""
+[IO.File]::WriteAllText($part, 'a')
+Get-Download $file $to
+[IO.File]::ReadAllText($to)
+Test-Path -LiteralPath $part
+"""), ["abc", "False"])
+
+    def test_a_bad_prefix_does_not_cost_the_next_slot(self):
+        self.file_curl('''
+    if [ -s "$to" ]; then printf bc >> "$to"; else printf abc > "$to"; fi
+''')
+        self.assertEqual(self.file_step("""
+[IO.File]::WriteAllText($part, 'x')
+Get-Download $file $to
+[IO.File]::ReadAllText($to)
+""", evening=False), ["abc"])
+
+    def test_a_slow_fetch_does_not_hold_the_pc(self):
+        week, state, _ = self.finished_week()
+        def fetch(*args):
+            self.assertFalse(self.hold.exists())
+            raise OSError("copy failed")
+        with mock.patch.object(windows_week, "host_facts", return_value=self.facts), \
+                mock.patch.object(week, "environment"), mock.patch.object(week, "attend", return_value="OK"), \
+                mock.patch.object(week, "fetch", fetch), self.assertRaises(windows_week.End):
+            week.close(state, datetime.datetime.now())
+        self.assertEqual(windows_week.read_json(week.state_path), state)
+
+    def test_the_last_launch_can_use_the_tail(self):
+        week, state, _ = self.timing_list([TASK_LIST.strip().splitlines()[0]])
+        release = datetime.datetime(2027, 1, 5, 12, 30)
+        state["release"] = release.isoformat()
+        with mock.patch.dict(os.environ, {"BENCH_WINDOWS_ROOT": self.facts["root"]}):
+            folder = week.compose(state, self.facts, release - datetime.timedelta(hours=3), release - datetime.timedelta(minutes=3))
+        spec = windows_week.read_json(folder / "week.json")
+        self.assertEqual(spec["releaseAt"], windows_week.utc(release))
+        self.assertGreater(spec["releaseAt"], spec["stopAt"])
+
+    def test_a_late_evening_cannot_drop_the_mornings_state(self):
+        week, state, _ = self.finished_week()
+        state.update(files="list", sent=True, release=week.started)
+        week.save(state)
+        dj = windows_week.dj
+        morning = dict(id="morning", sent=True, hold="morning")
+        def waiting(*args):
+            # The sender is still alive but its SSH session has stopped answering.
+            import fcntl
+            with (self.tmp / f".job.lock.{KEY}").open("a+") as second:
+                fcntl.flock(second, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                self.hold.write_text(morning["hold"])
+                week.save(morning)
+            return "OK"
+        with mock.patch.multiple(dj, LOG_DIR=str(self.tmp), _LOCKS={}), \
+                mock.patch.object(windows_week, "host_facts", return_value=self.facts), \
+                mock.patch.object(week, "environment"), mock.patch.object(week, "attend", waiting), \
+                mock.patch.object(week, "fetch") as fetch:
+            self.assertIsNone(dj.device_lock(KEY))
+            try:
+                with self.assertRaises(windows_week.End):
+                    week.close(state, datetime.datetime.now())
+            finally:
+                dj._unlock(f".job.lock.{KEY}")
+            fetch.assert_not_called()
+            self.assertEqual(windows_week.read_json(week.state_path), morning)
+            self.assertEqual(self.hold.read_text(), morning["hold"])
+
+    def test_the_night_does_not_start_a_sent_evening(self):
+        week, state, _ = self.finished_week()
+        state["files"] = "list"
+        week.save(state)
+        with mock.patch.object(windows_week, "host_facts", return_value=self.facts), \
+                mock.patch.object(week, "environment"), mock.patch.object(week, "stop_files", return_value="") as stop, \
+                mock.patch.object(week, "attend", return_value="NOTFREE taken") as start:
+            with contextlib.suppress(windows_week.End):
+                week.close_left(state, datetime.datetime.now())
+            start.assert_not_called()
+            stop.assert_called_once_with(state)
+            self.assertFalse(self.hold.exists() or week.state_path.exists())
+
+    def test_morning_cancels_before_the_first_log_line(self):
+        week, state, _ = self.finished_week()
+        state["files"] = "list"
+        folder = self.pc / "bench/week-one"
+        folder.mkdir()
+        with mock.patch.object(week, "remote", return_value=str(folder)), mock.patch.dict(os.environ, self.env()):
+            self.assertEqual(week.stop_files(state), "")
+        self.assertTrue((folder / "stop.txt").is_file())
+        self.assertFalse((folder / "job.log").exists())
+
+    def test_silence_after_a_late_heartbeat(self):
+        week, state, _ = self.finished_week()
+        now = datetime.datetime.now()
+        until = now + datetime.timedelta(hours=2)
+        elapsed = 0
+        def answer(*args):
+            nonlocal elapsed
+            if elapsed == 0:
+                yield "STARTED"
+                elapsed = 7190
+                yield "ALIVE"
+            raise RuntimeError("away")
+        class Clock(datetime.datetime):
+            @classmethod
+            def now(cls):
+                return now + datetime.timedelta(seconds=elapsed)
+        def pause(seconds):
+            nonlocal elapsed
+            elapsed += seconds
+        wait = windows_week.ex.wait_job
+        def ask(*args, **kwargs):
+            return wait(*args, **kwargs, sleep=pause, clock=lambda: elapsed)
+        with mock.patch.object(week, "remote", return_value="week"), mock.patch.object(windows_week.datetime, "datetime", Clock), \
+                mock.patch.multiple(windows_week.ex, ssh_stream=answer, wait_job=ask), \
+                mock.patch.object(windows_week.dj, "log"), contextlib.redirect_stdout(None):
+            self.assertIsNone(week.attend(state, until))
+        self.assertLessEqual(elapsed, 7200 + windows_week.LAST_WORD * 60 + windows_week.ex.WAIT_RECONNECT_SECONDS)
+
+    def file_step(self, body, evening=True, start=False):
+        """Run the PC's functions alone, with the stand-in's folders and no SSH session."""
+        folder = self.pc / "week with spaces"
+        folder.mkdir()
+        windows_week.write_json(folder / "week.json", dict(filesOnly=evening, modelDir=str(self.pc / "models"),
+                                                          engineDir=str(self.pc / "bench/engines"), parts=[]))
+        shutil.copy2(self.repo / "windows/run_job.ps1", folder)
+        script = folder / "step.ps1"
+        code, switch, cases = (self.repo / "windows/run_week.ps1").read_text().partition("switch ($Do)")
+        script.write_text(code + """
+$fileEnd = [DateTime]::UtcNow.AddMinutes(5)
+$week | Add-Member NoteProperty stopAt $fileEnd
+$to = Join-Path $WeekDir "one model"
+$part = "$to.part"
+$file = @{ name = 'one model'; bytes = 3; url = 'stand-in'; sha256 = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' }
+function Start-Sleep {}
+""" + body + (switch + cases if start else ""))
+        got = subprocess.run([PWSH, "-NoProfile", "-File", str(script), "-WeekDir", str(folder), "-Do", "start" if start else "look"],
+                             env={**self.env(), "PATH": str(self.pc / "bin") + ":" + os.environ["PATH"]},
+                             text=True, capture_output=True, timeout=20 * SLOW)
+        self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+        return got.stdout.splitlines()
+
+    def test_morning_keeps_a_short_resume(self):
+        self.file_curl('''
+    printf ab > "$to"
+    echo "short read" >&2
+    exit 18
+''')
+        self.assertEqual(self.file_step("""
+[IO.File]::WriteAllText($part, "a")
+try { Get-Download $file $to } catch { "not ready" }
+Test-Path -LiteralPath $to
+if (Test-Path -LiteralPath $part) { [IO.File]::ReadAllText($part) }
+""", evening=False), ["not ready", "False", "ab"])
+
+    def test_resume_needs_space_only_for_the_missing_bytes(self):
+        self.file_curl('''
+    printf c >> "$to"
+''')
+        self.assertEqual(self.file_step("""
+function Test-FreeSpace($To, $Bytes) { if ($Bytes -gt 1) { throw "disk reserve" } }
+[IO.File]::WriteAllText($part, "ab")
+Get-Download $file $to
+[IO.File]::ReadAllText($to)
+Test-Path -LiteralPath $part
+"""), ["abc", "False"])
+
+    def test_finished_part_needs_no_second_copy(self):
+        self.assertEqual(self.file_step("""
+$week.modelDir = $WeekDir
+function Test-FreeSpace { throw "no room for a copy" }
+[IO.File]::WriteAllText((Join-Path $WeekDir "another"), "abc")
+[IO.File]::WriteAllText($part, "abc")
+Install-Model $file
+[IO.File]::ReadAllText($to)
+Test-Path -LiteralPath $part
+""")[-2:], ["abc", "False"])
+
+    def test_morning_cannot_replace_a_locked_model(self):
+        self.file_curl('''
+    printf abc > "$to"
+''')
+        self.assertEqual(self.file_step("""
+function Move-Item { Write-Error 'file in use' }
+$week.modelDir = $WeekDir
+[IO.File]::WriteAllText($to, "old")
+try { Install-Model $file } catch { "not ready" }
+[IO.File]::ReadAllText($to)
+""", evening=False), ["not ready", "old"])
+
+    def test_morning_leaves_a_running_engine_alone(self):
+        self.assertEqual(self.file_step("""
+$dir = Join-Path $week.engineDir 'llama-cpu'
+function Get-Process { [pscustomobject]@{ Path = (Join-Path $dir 'llama-bench.exe') } }
+try { Assert-EngineFree $dir; 'free' } catch { "$_" }
+""", evening=False), [r"a process is running from engines\llama-cpu"])
+
+    def test_morning_stops_a_stalled_download(self):
+        self.file_curl('''
+    printf a > "$to"
+    read -rt 5 <> <(:)
+    printf abc > "$to"
+''')
+        self.assertEqual(self.file_step("""
+$fileEnd = [DateTime]::UtcNow.AddSeconds(2)
+$week.stopAt = $fileEnd
+try { Get-Download $file $to } catch { "$_" }
+[IO.File]::ReadAllText($part)
+""", evening=False), ["the time was up", "a"])
+
+    def test_evening_hash_checks_for_stop_between_reads(self):
+        self.assertEqual(self.file_step("""
+$stream = [IO.File]::Create($to)
+$stream.SetLength(32MB)
+$stream.Dispose()
+(Get-FileSha $to) -eq (Get-FileHash -Algorithm SHA256 -LiteralPath $to).Hash
+$script:checks = 0
+function Assert-FileTime {
+    $script:checks++
+    if ($script:checks -eq 3) { throw 'stop.txt was there' }
+}
+try { Get-FileSha $to } catch { "$_" }
+[IO.File]::Delete($to)
+"""), ["True", "stop.txt was there"])
+
+    def test_morning_ends_a_list_at_release(self):
+        self.assertEqual(self.file_step("""
+$week | Add-Member NoteProperty releaseAt ([DateTime]::UtcNow.AddSeconds(-1))
+$week | Add-Member NoteProperty renewMinutes 10
+function Start-Script {
+    $child = [pscustomobject]@{ checks = 0 }
+    $child | Add-Member ScriptMethod WaitForExit { ++$this.checks -gt 1 }
+    $child
+}
+function Stop-Lists { 'ended the list' }
+Invoke-List @{invocation='one'}
+""", evening=False), ["ended the list", "STOPPED the PC is due back"])
+
+    def evening(self, seconds=None):
+        self.schedule["devices"][KEY]["files_at"] = "19:30"
+        self.write()
+        if seconds:
+            path = self.repo / "scripts/windows_week.py"
+            path.write_text(path.read_text().replace("EVENING_HOURS = 2 ", f"EVENING_HOURS = {seconds / 3600} "))
+        return self.start("auto", "--only", KEY, "--evening-send")
+
+    def slow_download(self):
+        model = self.pc / "models" / native.GGUF
+        model.rename(self.pc / "net" / model.name)
+        standin.script(self.pc / "bin/curl.exe", """#!/bin/bash
+echo "$*" >> "$STANDIN/curl.log"
+while [ $# -gt 1 ]; do
+  case "$1" in --max-time) limit=$2;; -o) to=$2;; esac
+  shift
+done
+if [ -e "$STANDIN/scene/resume" ]; then
+  [ "$(cat "$to")" = Q ] || exit 22
+  tail -c +2 "$STANDIN/net/$(basename "$1")" >> "$to"
+  exit 0
+fi
+echo -n Q > "$to"
+read -rt "${limit:-300}" <> <(:)
+exit 28
+""")
+        return model, model.with_name(model.name + ".part")
+
+    def test_evening_download_ends_on_time(self):
+        model, part = self.slow_download()
+        job = self.evening(45 * SLOW)
+        self.until(part.exists)
+        args = (self.pc / "curl.log").read_text().split()
+        self.assertIn("--max-time", args)
+        self.assertEqual(args[args.index("-C") + 1], "-")
+        self.assertTrue(0 < int(args[args.index("--max-time") + 1]) <= 45 * SLOW)
+        self.assertEqual(job.wait(timeout=75 * SLOW), windows_week.dj.EXIT_DEVICE, self.said())
+        self.no_trace()
+        self.assertIn(model.name, self.ledger()[-1]["reason"])
+        self.assertEqual(part.read_bytes(), b"Q")
+        (self.scene / "resume").touch()
+        self.assertEqual(self.evening().wait(timeout=120 * SLOW), 0, self.said())
+        self.assertEqual(model.read_text(), model.name)
+        self.assertFalse(part.exists())
+
+    def on_hash(self, command):
+        path = self.repo / "windows/run_week.ps1"
+        hook = ("function Get-FileHash($Algorithm, $LiteralPath) {\n" + command +
+                "\nMicrosoft.PowerShell.Utility\\Get-FileHash -Algorithm $Algorithm -LiteralPath $LiteralPath\n}\n")
+        path.write_text(path.read_text().replace("switch ($Do)", hook + "switch ($Do)"))
+
+    def test_evening_short_for_a_hash(self):
+        model = self.pc / "models" / native.GGUF
+        with model.open("wb") as fh:
+            fh.truncate(20 * 2**30)
+        next(f for f in self.files["files"] if f["file"] == model.name)["bytes"] = model.stat().st_size
+        self.files_path.write_text(json.dumps(self.files))
+        self.on_hash(f'if ($LiteralPath -eq "{model}") {{ throw "hash began" }}')
+        self.assertEqual(self.evening(60).wait(timeout=120 * SLOW), windows_week.dj.EXIT_DEVICE, self.said())
+        self.assertIn(f"{model.name} (too little time", self.ledger()[-1]["reason"])
+
+    def test_evening_stop_during_hash(self):
+        self.on_hash("""if ((Split-Path $LiteralPath) -eq $week.modelDir) {
+    Add-Content "$WeekDir/reads" $LiteralPath
+    New-Item -ItemType File -Force $StopPath | Out-Null
+}""")
+        self.assertEqual(self.evening().wait(timeout=120 * SLOW), windows_week.dj.EXIT_DEVICE, self.said())
+        self.no_trace()
+        week, = self.pc.glob("bench/week-*")
+        names = [m["name"] for m in windows_week.read_json(week / "week.json")["models"]]
+        self.assertEqual((week / "reads").read_text().splitlines(), [str(self.pc / "models" / names[0])])
+        self.assertEqual(list(windows_week.read_json(week / "model-sha256.json")), names[:1])
+        self.assertEqual(list(windows_week.read_json(week / "not-ready.json")["models"]), names[1:])
+        self.assertIn("stop.txt", self.ledger()[-1]["reason"])
+
+    def test_evening_engine_in_use(self):
+        cpu = self.pc / "bench/engines/llama-cpu"
+        old = self.newer_llama("b99999")
+        old.update(self.pins["llama.cpp"]["b99999-win-cpu-x64"], tag=old["tag"])
+        self.pins_path.write_text(json.dumps(self.pins))
+        (cpu / "llama.dll").write_bytes(b"old")
+        with subprocess.Popen([str(cpu / "engine-shell"), "-c", "read"], stdin=subprocess.PIPE) as run:
+            self.assertEqual(self.evening().wait(timeout=120 * SLOW), windows_week.dj.EXIT_DEVICE, self.said())
+            self.assertIsNone(run.poll())
+            self.assertEqual((cpu / "llama.dll").read_bytes(), b"old")
+            self.assertFalse((self.pc / "curl.log").exists())
+            self.assertRegex(self.ledger()[-1]["reason"], r"1 cannot be had, .*llama-cpu \(.*process")
+        self.no_trace()
+
+    def morning_ran(self, job):
+        self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
+        self.no_trace()
+        self.assertEqual([r["reason"] for r in self.ledger()[-2:]], ["2 of 2 rows", "6 of 6 rows"])
+        self.assertEqual(len(self.sessions()), 2)
+
+    def test_morning_after_working_evening(self):
+        self.interrupt_evening(sender=False)
+
+    def test_morning_while_evening_sender_is_there(self):
+        self.interrupt_evening(sender=True)
+
+    def test_morning_after_sleeping_pc(self):
+        self.interrupt_evening(sender=False, asleep=True)
+
+    def interrupt_evening(self, sender, asleep=False):
+        model, part = self.slow_download()
+        self.evening()
+        self.until(part.exists)
+        if not sender:
+            self.end_jobs()
+        week, = self.pc.glob("bench/week-*")
+        (self.scene / "resume").touch()
+        if asleep:
+            (self.scene / "down").touch()
+        job = self.start("auto", "--only", KEY)
+        if asleep:
+            self.until(lambda: job.poll() is not None or "does not take the week's folder" in self.said())
+            (self.scene / "down").unlink()
+            self.assertIsNone(job.poll(), self.said())
+        self.until((week / "stop.txt").exists, 60)
+        self.morning_ran(job)
+        self.assertIn("--max-time", (self.pc / "curl.log").read_text().splitlines()[-1])
+        self.assertEqual(model.read_text(), model.name)
+        self.assertFalse(part.exists())
+
+    def test_morning_after_unfetched_evening(self):
+        scp = self.pc / "bin-near/scp"
+        standin.script(scp, '#!/bin/bash\nfrom=${@: -2:1}\n[[ $from == pc:* && -f ${from#pc:}/not-ready.json ]] && exit 1\n' + scp.read_text())
+        self.assertEqual(self.evening().wait(timeout=120 * SLOW), windows_week.dj.EXIT_DEVICE, self.said())
+        self.assertIn("was not fetched", self.ledger()[-1]["reason"])
+        self.assertFalse(self.hold.exists())
+
+        self.morning_ran(self.start("auto", "--only", KEY))
+
+    def test_morning_after_unsent_evening(self):
+        logs = self.repo / "logs/dashboard-job"
+        held = windows_week.take_hold(self.hold, datetime.datetime.now())
+        windows_week.write_json(logs / f"{KEY}-week.json", {"id": "evening", "files": "tomorrow", "hold": held})
+        self.morning_ran(self.start("auto", "--only", KEY))
+        self.assertEqual(len((self.pc / "ssh.log").read_text().splitlines()), 3)
 
     def test_evening_installs_a_wheel_and_reuses_the_download(self):
         self.schedule["devices"][KEY]["files_at"] = "19:30"
