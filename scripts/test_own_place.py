@@ -88,8 +88,12 @@ class OwnPlace(unittest.TestCase):
         git("clone", "-q", "--depth", "1", "--sparse", f"file://{cls.full}", str(cls.small), cwd=cls.full)
         git("sparse-checkout", "set", "--no-cone", "/*", "!/results/raw/", cwd=cls.small)
         assert not (cls.small / "results/raw").exists()
-        cls.page = {root: bench(root, "page") for root in (cls.full, cls.small)}
-        cls.table = {root: bench(root, "dashboard") for root in (cls.full, cls.small)}
+        for _ in range(2):      # both hold the day and how old a number is on it: where midnight lies between them, once more
+            day = datetime.date.today()
+            cls.page = {root: bench(root, "page") for root in (cls.full, cls.small)}
+            cls.table = {root: bench(root, "dashboard") for root in (cls.full, cls.small)}
+            if datetime.date.today() == day:
+                break
 
     def html(self, root):
         return (root / ".dashboard/history/index.html").read_text(encoding="utf-8")
