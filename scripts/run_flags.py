@@ -27,6 +27,8 @@ methodology/fairness-rules.md §14 is the rule in words.
 import functools
 import re
 
+from bench_common import drafter_of
+
 ENDS, TELLS, UNKNOWN = "ends the run", "tells something", "is not in the table"
 # The rule that leaves an ENDS run out, for a surface's words: RUN_ENDED here, the other two have their own column in
 # the summary (text_check, backend_registered) and their own reason.
@@ -102,6 +104,7 @@ TABLE = [
     # the reply
     (r"text-empty-or-degenerate|reply-empty|reply-broken", ENDS, TEXT, "the reply is empty, or broken characters only"),
     (r"reply-one-word", ENDS, TEXT, "the reply is the same word over and over: the engine did not answer"),
+    (r"reply-wrong-language", ENDS, TEXT, "the question asks for a reply in Japanese"),
     (r"reply-not-checked", ENDS, TEXT, "a check failed the reply on its beginning alone, which is all the record keeps"),
     (r"reply-without-its-prompt", ENDS, TEXT, "the prompt did not reach the model: no more tokens than it has words"),
     (r"reply-does-not-fit-its-input", ENDS, TEXT,
@@ -181,6 +184,7 @@ SAME = {"text-repetition-loop": REPEATS, "reply-loop": REPEATS, "text-off-task-s
 SAID = {NO_PROMPT: "the prompt did not reach the model",
         BROKEN: "the reply was empty or only broken characters, so the model did not run correctly here",
         ONE_WORD: "the reply was the same word over and over, so the model did not run correctly here",
+        "reply-wrong-language": "the model did not reply in Japanese",
         UNCHECKED: "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt",
         UNFIT: "the reply does not fit the recording or the image",
         REPEATS: "the reply repeats itself", OFF_TASK: "the reply never mentions what was asked",
@@ -330,7 +334,8 @@ def flags_of(record):
     draft = conditions.get("drafter")
     guessed = isinstance(draft, dict) and bool(draft.get("guessedTokens"))
     asked_for_draft = conditions.get("speculativeDecoding") is True
-    if guessed != asked_for_draft or (asked_for_draft and draft.get("passthroughReason")):
+    adaptive = asked_for_draft and drafter_of(record.get("runtime")) == "adaptive"
+    if not adaptive and (guessed != asked_for_draft or (asked_for_draft and draft.get("passthroughReason"))):
         flags.append("drafter-did-not-run" if asked_for_draft else "drafter-ran-unasked")
     asked = NATIVE_COUNTS.fullmatch(str(record.get("task") or ""))
     if asked:

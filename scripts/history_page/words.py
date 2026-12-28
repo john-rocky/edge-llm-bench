@@ -5,6 +5,7 @@ import statistics
 
 import changed
 import lab_pairs
+from bench_common import TEXT_KINDS
 from names import own_build, version_name
 from regression_rule import MIN_SPREAD_SAMPLES, SPREAD_FLAG
 from render_leaderboard import START_DROP
@@ -367,6 +368,8 @@ def task_words(task, rows=()):
     size = f"about {statistics.median(asked):,.0f} tokens in, about {statistics.median(given):,.0f} out" if asked and given else ""
     if task == "short-chat":
         return f"Short question{': ' + size if size else ''}", "A real question. " + TEXT_CHECK
+    if task in TEXT_KINDS:
+        return f"{TEXT_KINDS[task]} (up to 256 tokens)", "The text check looks for empty or broken replies and repetition."
     long = re.match(r"long-context-(\d+)", task)
     return (f"Long text: {size or f'about {int(long.group(1)):,} tokens in'}" if long else task,
             "A real text with a question about it. " + TEXT_CHECK)

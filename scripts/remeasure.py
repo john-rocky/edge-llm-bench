@@ -56,7 +56,7 @@ REASONS = (
     (r"a model file made for one context length", "cannot", "one file is made for one context length"),
     (r"an older export of this model", "cannot", "one runtime has only an older export of the model"),
     (r"not computed at the same place", "cannot", "one number is from the CPU, the other from another processor"),
-    (r"one side had a helper model|one side took the likeliest token each time", "cannot", "the two are meant to differ in this"),
+    (r"\bhelper model\b|one side took the likeliest token each time", "cannot", "the two are meant to differ in this"),
     (r"no answer at this length|the only answer is from |its answer(?:: | was not checked| run ended badly)", "sitting",
      "an answer at this length that passes its check"),
     (r"the reply did not start at the same place", "sitting", "llama-bench as it runs today counts the reply after the prompt"),

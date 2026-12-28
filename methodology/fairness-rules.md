@@ -1042,7 +1042,7 @@ not checked for this. Not yet: the row has not been measured again on a released
 and llama.cpp are told to guess no tokens, and so is llama.cpp on Linux. The records say it (`conditions.speculativeDecoding` is
 `false`). Our Mac and iPhone app writes it down only in rows measured with and without such a model. Some files bring a small helper model that guesses the next tokens
 (Gemma 4 for LiteRT-LM, for example, whose maker recommends it on GPUs), and other engines can load one. A row with such a
-helper stands under a name of its own, and beside other rows with a helper.
+helper stands under a name of its own, in the table of rows with and without a helper. It is never ranked with the rows without one.
 
 A reply that goes round in circles or leaves the question is not the same work. Section 12 says what happens to its number.
 
@@ -1618,7 +1618,7 @@ And LiteRT-LM on the Galaxy S26's NPU and two cells at 1,024 / 256 run builds of
 | Runtime | Setting | What we pass | Maker's default | Why |
 |---|---|---|---|---|
 | LiteRT-LM | CPU threads | one per core in Linux comparisons, 4 or requested count on Windows | 4 (Python None, command line 0) | same for all - match core budgets or compare thread counts |
-| LiteRT-LM | drafting | off, on only in paired tests | off | trial - change only drafting between runs |
+| LiteRT-LM | drafting | off, on or adaptive only in paired tests | off | trial - change only drafting between runs |
 | LiteRT-LM | weight and program cache | CPU and Mac NPU folders, a private one per Windows job, Swift temporary or staged, Kotlin per file and processor | beside model if writable | place - reuse cached files and separate numbered app builds |
 | LiteRT-LM | weight and program cache | no cache (:nocache) on the GPU of Linux and Windows | beside model if writable | open - not compared yet with a kept cache |
 | LiteRT-LM | passes and rest | normally 2 text passes, Android CPU rests 120 s unless changed, warm native CPU runs rest only with BENCH_WARM_REST | one pass, no rest | same for all - let the CPU cool before repeating the prompt |

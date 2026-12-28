@@ -23,7 +23,7 @@ import right_answers
 import profile_next
 from record_conditions import prompt_words
 import render_leaderboard as judge
-from bench_common import (KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, of_sessions_that_count, build_words, bandwidth_ceiling, share_of_rows, bandwidth_utilization,
+from bench_common import (of_sessions_that_count, ADAPTIVE_WORDS, NO_HELPER, HELPER_QUESTIONS, TEXT_KINDS, drafter_of, plain_arm, KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, build_words, bandwidth_ceiling, share_of_rows, bandwidth_utilization,
                           fmt_bw, logical_model)
 import standings as S
 import steps
@@ -80,6 +80,8 @@ def render(data, extra=""):
     global MARKED, LISTED, END
     order = PageOrder(data)
     data = dict(data, order=order, absent=sorted(data["absent"], key=lambda item: order.device(item[0])))
+    for group in ("missing", "failed_runs"):
+        data[group] = [m for m in data[group] if m["task"] not in TEXT_KINDS]
     MARKED, LISTED, END = data["subject"], data["folder"].commands, End(data)
     for (_, device, processor, task), rows in data["tables"].items():
         for count, row in enumerate(rows, 1):
@@ -304,7 +306,7 @@ def share_of_bandwidth(point, notes):
     if used:
         notes.size(which, True)
         return fmt_bw(used)
-    if "-drafter-on" in point["arm"]:
+    if drafter_of(point["arm"]) in ("on", "adaptive"):
         notes.say("With a helper model one pass over the file gives several tokens, so those speeds say nothing of the bandwidth.")
     elif logical_model(point["model_id"]).endswith("(MoE)"):
         notes.say("A mixture-of-experts model reads only a part of its file for one token, so no share is given for it.")
@@ -1745,8 +1747,8 @@ def gap_table(data, items):
 
 # ---------------------------------------------------------------- one device
 
-HELPER = ("The same model twice in one session: alone, and with a small helper model that guesses the next words, which the large one checks. Both runs "
-          "take the likeliest word each time, which the other numbers on this page need not do, so these numbers are not ranked with them.")
+HELPER = ("The same model twice in one session: alone, and with a small helper model that guesses the next tokens, which the large one checks. Both runs "
+          "take the likeliest token each time, which the other numbers on this page need not do, so these numbers are not ranked with them.")
 
 
 def device_sections(data):
@@ -1816,7 +1818,8 @@ def device_tables(data, platform, device):
                             f"</summary>{task_block(data, old)}</details>")
             anchor = task_anchor(device, processor, task)
             if helped:
-                content += f"<p><b>With and without a helper model.</b> {HELPER}</p>{task_block(data, helped)}"
+                block = drafter_table(data, helped)
+                content += f"<p><b>With and without a helper model.</b> {HELPER}</p>{block}"
             if count == 0:
                 out.append(f'<h3 class="t" id="{anchor}">{esc(short)}, {esc(processor)} <small>{esc(lower(heading))}</small></h3>{content}')
             else:
@@ -1855,6 +1858,37 @@ def newest_versions(rows, runtimes):
         newest = max(found, key=lambda p: (version_key(p["engine"]) or (), p["time"]))["engine"] if found else ""
         out[rt] = newest if all(same_version(p["engine"], newest) for p in found) else ""
     return out
+
+
+def drafter_table(data, rows):
+    heads = "".join(f"<th>{esc(word)}</th>" for word in judge.HELPER_COLUMNS)
+    out = [f'<div class="scroll"><table><thead><tr>{heads}</tr></thead><tbody>']
+    for row in rows:
+        if not (current := S.now(row)):
+            continue
+        cells = collections.defaultdict(dict)
+        for line in current["cells"].values():
+            point = line["current"]
+            half = drafter_of(line["arm"])
+            key = plain_arm(line["arm"]), point["model_id"], point["file"], half is None
+            cells[key][half] = point
+        for (arm, model, file, plain), halves in sorted(cells.items()):
+            off = halves.get("off", halves.get(None, {}))
+            for mode in [mode for mode in ("on", "adaptive") if mode in halves] or [None]:
+                on = halves[mode] if mode else {}
+                speeds = tuple(S.printed(point, "decode_tps")[0] if point else None for point in (off, on))
+                helper, numbers = judge.drafter_numbers(off.get("a"), on.get("a"), speeds)
+                without, with_speed = (number("decode_tps", speed) for speed in speeds)
+                if plain:
+                    with_speed = NO_HELPER
+                elif mode == "adaptive":
+                    with_speed += f" <small>{ADAPTIVE_WORDS}</small>"
+                artifact = (file or model) + (f" + {helper}" if helper else "")
+                question = HELPER_QUESTIONS.get(row["task"], row["task"])
+                out.append(f'<tr><td>{esc(device_words(data, row["device"]))}</td><th><a href="#{row["id"]}">{esc(row_label(row))}</a></th>'
+                           f'<td>{esc(question)}</td><td>{esc(arm)}</td><td>{esc(artifact)}</td><td>{without}</td><td>{with_speed}</td>'
+                           + "".join(f"<td>{esc(word)}</td>" for word in numbers) + "</tr>")
+    return "".join(out) + f"</tbody></table></div><p>{esc(judge.HELPER_TEXT_NOTE)}</p>" + "".join(run_details(data, row) for row in rows)
 
 
 def task_block(data, rows, unfolded=False):
@@ -2017,7 +2051,7 @@ def cell(data, row, rt, metric, versions, notes, colours):
     elif metric == "decode_tps":
         if old or not versions.get(rt):
             small.append(esc(", ".join([version_name(point["engine"])] * (not versions.get(rt)) + [day(point["captured"], short=True)])))
-    if metric == "decode_tps" and "-drafter-on" in point["arm"] and (helper := judge.drafter_names(judge.drafter_reports(point["a"]))):
+    if metric == "decode_tps" and drafter_of(point["arm"]) in ("on", "adaptive") and (helper := judge.drafter_names(judge.drafter_reports(point["a"]))):
         small.append(esc(helper))
     return rank, inner + gpu + "".join(f"<small>{s}</small>" for s in small)
 

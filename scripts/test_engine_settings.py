@@ -337,7 +337,8 @@ class Rules(unittest.TestCase):
         import gen_task_prompts as prompts
         import run_windows_matrix as windows
         import windows_ssh_executor
-        lengths = sorted(int(k.split("-")[2]) for k in prompts.PROMPTS if k.endswith("-gen256"))
+        lengths = sorted(int(k.split("-")[2]) for k in prompts.PROMPTS
+                         if k.startswith("long-context-") and k.endswith("-gen256"))
         swift = (ROOT / "ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift").read_text()
         self.assertIn(f"let lengths = {lengths}", swift)
         self.assertIn("prompt: try Self.nativeText(prefillTokens)", swift)

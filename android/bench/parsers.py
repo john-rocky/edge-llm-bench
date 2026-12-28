@@ -393,10 +393,10 @@ def drafted(text):
 
 
 def drafter_flags(drafts, drafter):
-    """drafts: drafted() of a launch; drafter: "on", or anything else for a row without a helper model."""
+    """An adaptive launch can switch off its helper at any point."""
     if drafter == "on":
         return [] if all(drafts) else ["drafter-did-not-run"]
-    return ["drafter-ran-unasked"] if any(drafts) else []
+    return ["drafter-ran-unasked"] if drafter != "adaptive" and any(drafts) else []
 
 
 def pass_flags(n, metrics, context_tokens, budget):
@@ -471,9 +471,30 @@ def context_prompt_texts(text):
     return outputs
 
 
-def text_integrity(value):
+RE_CHINESE = re.compile(r"[\u4e00-\u9fff]")
+RE_KANA = re.compile(r"[\u3041-\u3096\u30a1-\u30fa\u30fc]")
+RE_JAPANESE = re.compile(r"[\u3005\u3041-\u3096\u30a1-\u30fa\u30fc\u4e00-\u9fff]")
+RE_OTHER_WORD = re.compile(r"[^\W\d_\u3005\u3041-\u30ff\u4e00-\u9fff]+")
+WRONG_LANGUAGE = "reply-wrong-language"
+
+
+def japanese_letters(text):
+    """The Japanese characters of a reply that has more of them than words of other languages, else none. Some models write
+    their thoughts in English first, and a word takes about as many tokens as a character."""
+    letters = RE_JAPANESE.findall(text)
+    return letters if len(letters) > len(RE_OTHER_WORD.findall(text)) else []
+
+
+def text_integrity(value, *, check_topic=True, japanese=False):
     """Automated screen; retained full text is also reviewed after the sitting."""
-    words = re.findall(r"[A-Za-z]+", value.lower())
+    # Each Japanese character can be a piece of a word. Check runs of characters too,
+    # since a loop can fill a whole reply without a line break.
+    if japanese:
+        value = value.rpartition("</think>")[2]     # the reply, not the thoughts before it
+    letters = japanese_letters(value) if japanese else []
+    words = letters or re.findall(r"[A-Za-z]+", value.lower())
+    chars = "".join(letters)
+    passages = [chars[i:i + 6] for i in range(len(chars) - 5)] if len(chars) >= 32 else []
     alnum = sum(ch.isalnum() for ch in value)
     terms = bool(re.search(r"on.device|phone|local|cloud|offline|privacy|\bai\b", value, re.I))
     lines = [line.strip() for line in value.splitlines() if line.strip()]
@@ -481,9 +502,11 @@ def text_integrity(value):
     flags = []
     if alnum < 32 or len(set(words)) < 10:
         flags.append("text-empty-or-degenerate")
-    if not terms:
+    if japanese and "text-empty-or-degenerate" not in flags and 5 * len(RE_KANA.findall(chars)) <= len(chars):     # Chinese has no kana
+        flags.append(WRONG_LANGUAGE)
+    if check_topic and not japanese and not terms:
         flags.append("text-off-task-screen")
-    if len(lines) >= 4 and repeats / len(lines) > 0.5:
+    if (len(lines) >= 4 and repeats / len(lines) > 0.5) or (passages and 2 * len(set(passages)) < len(passages)):
         flags.append("text-repetition-loop")
     return {"status": "FAIL" if flags else "PASS", "alphanumericCount": alnum,
             "distinctWords": len(set(words)), "taskTerms": terms,

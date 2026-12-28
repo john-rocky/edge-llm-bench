@@ -18,7 +18,7 @@ import tempfile
 
 import settings
 import build_summary
-from bench_common import text_prompt
+from bench_common import JAPANESE_TASK, TEXT_KINDS, text_prompt
 import cloud
 import files
 from parsers import text_integrity
@@ -516,7 +516,8 @@ def take(ctx, planned, part, session_id, document, output, out):
                 "modelFiles": [{**f["hub"], "sha256": f["sha256"]} for f in row["files"]], **cooled(index, row["launch"])},
                 "engineCommand": shlex.join([published_app.APP, *row["argv"]])}
             if not row["task"].startswith(NATIVE):
-                record["conditions"]["textCheck"] = text_integrity(record.get("outputSample") or "")
+                record["conditions"]["textCheck"] = text_integrity(record.get("outputSample") or "", check_topic=row["task"] not in TEXT_KINDS,
+                                                                   japanese=row["task"] == JAPANESE_TASK)
         written[row["launch"]] = [record for _, record in mine]
         if not mine:
             continue

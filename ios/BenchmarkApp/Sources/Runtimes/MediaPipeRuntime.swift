@@ -132,7 +132,7 @@ public actor MediaPipeRuntime: LLMRuntime {
     /// `--litert-drafter on|off`: a text task with or without the helper model that guesses the next tokens for the large
     /// one to check (`SpeculativeDecodingConfig`). Both take the most likely token each time (`samplerPick`). `nil` (no
     /// flag) says nothing, and the engine's default holds: off. With `on` a file without a helper model fails to load.
-    public enum Drafter: String, Sendable { case on, off }
+    public enum Drafter: String, Sendable { case on, off, adaptive }
     public nonisolated(unsafe) static var drafter: Drafter?
     /// The switches in a native record's harness stamp: rows of two settings never read as one series, and a
     /// row without any suffix is `benchmark()` with the model file's sampler.
@@ -289,7 +289,7 @@ public actor MediaPipeRuntime: LLMRuntime {
                 backend: engineBackend,
                 maxNumTokens: contextBudget,
                 cacheDir: cacheDirectory,
-                speculativeDecodingConfig: Self.drafter.map { SpeculativeDecodingConfig(mode: $0 == .on ? .on : .off) }
+                speculativeDecodingConfig: Self.drafter.map { SpeculativeDecodingConfig(mode: $0 == .on ? .on : $0 == .adaptive ? .adaptive : .off) }
             )
             // An OSS-built framework has no built-in GPU accelerator; give the registry the
             // embedded prebuilt dylib (no-op with the released framework, see the type doc).
@@ -337,7 +337,7 @@ public actor MediaPipeRuntime: LLMRuntime {
     public var recordConditions: RunConditions? {
         get async {
             RunConditions(chatTemplate: nil, thinking: templateThinking.map { .passed($0) }, sampler: samplerWords,
-                          speculativeDecoding: Self.drafter.map { $0 == .on }, drafter: drafted)
+                          speculativeDecoding: Self.drafter.map { $0 != .off }, drafter: drafted)
         }
     }
 
@@ -1004,7 +1004,7 @@ public final class MediaPipeRuntime: LLMRuntime, @unchecked Sendable {
     public nonisolated(unsafe) static var nativePrompt: NativePrompt = .fill
     public enum SamplerPick: String, Sendable { case file, top1 }
     public nonisolated(unsafe) static var samplerPick: SamplerPick = .file
-    public enum Drafter: String, Sendable { case on, off }
+    public enum Drafter: String, Sendable { case on, off, adaptive }
     public nonisolated(unsafe) static var drafter: Drafter?
     public nonisolated(unsafe) static var enableYnnpack: Bool?
     public nonisolated(unsafe) static var filterChannelContentFromKvCache = false

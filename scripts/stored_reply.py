@@ -47,8 +47,9 @@ import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "android", "bench"))
-from parsers import (RE_LLAMA_BRACKET, RE_LLAMA_LOG, RE_ORTGENAI_OUTPUT, litert_replies, litert_reply,  # noqa: E402
-                     llama_cli_reply, parse_llama_two_pass, text_integrity)
+from parsers import (RE_CHINESE, RE_LLAMA_BRACKET, RE_LLAMA_LOG, RE_ORTGENAI_OUTPUT, litert_replies, litert_reply,  # noqa: E402
+                     llama_cli_reply, parse_llama_two_pass, text_integrity, WRONG_LANGUAGE)
+from bench_common import JAPANESE_TASK, TEXT_KINDS
 import run_flags  # noqa: E402
 from run_flags import BROKEN, LANGUAGE, NO_ANSWER, NO_PROMPT, OFF_TASK, ONE_WORD, REPEATS, UNCHECKED  # noqa: E402
 
@@ -77,7 +78,6 @@ A_REPLY = 32        # tokens: a shorter reply of one word can be a right answer 
 RE_PIECE = re.compile(r"[\u0e00-\u0eff\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]|[^\W\u0e00-\u0eff\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]+")
 RE_TAG = re.compile(r"<[^<>\s]*>")      # </think>, <pad>, <|im_end|>
 RE_PORTUGUESE = re.compile(r"\b(?:não|você|uma|em|são|é|inteligência)\b", re.I)      # no Spanish word among them
-RE_CHINESE = re.compile("[\u4e00-\u9fff]")
 RE_GLUED = re.compile(r"([A-Za-z]{2,40}?)\1{7,}")
 # a reply that starts by saying that the model cannot do what was asked
 RE_REFUSES = re.compile(r"\W*(?:I(?:'m|\u2019m| am) (?:sorry|unable)|I (?:cannot|can't|can\u2019t|can not)|as an? (?:\w+ )?language model)\b", re.I)
@@ -334,6 +334,21 @@ def stored(path, rec, read=read_text):
     return where, reply, reply is not None
 
 
+def whole_reply(path, rec, read=read_text):
+    """The full reply, if kept in the record or a file it names."""
+    where, reply, whole = stored(path, rec, read)
+    if not whole and where == "outputSample":
+        _, reply, whole = stored(path, {**rec, "outputSample": None}, read)
+    return reply if whole else None
+
+
+def same_text(without, with_helper):
+    """Whether every counted pass of both halves wrote exactly the same text."""
+    if not without or not with_helper or None in without or None in with_helper:
+        return "—"
+    return "yes" if len(set(without + with_helper)) == 1 else "no"
+
+
 def from_log(path, rec, read):
     """(the engine log's name, the reply read out of it); (None, None) without a log this knows how to read."""
     p = os.path.join(os.path.dirname(path), os.path.basename(rec["provenance"]["rawLog"]))
@@ -379,14 +394,19 @@ def flags(path, rec, read=read_text):
         if known and whole and re.fullmatch(r"\s*(?:[^\W_]|[0-9]+)\s*", reply):
             return []
         return [BROKEN] if known and broken(reply) else []
+    legacy_topic = task not in TEXT_KINDS
+    japanese = task == JAPANESE_TASK
+    screen = text_integrity(reply, japanese=True)["flags"] if japanese and known else ()
     # the first one is the cause: a model that got no prompt answers anything
     reason = [flag for flag, hit in ((NO_PROMPT, lambda: no_prompt(rec)), (BROKEN, lambda: known and broken(reply)),
                                      (ONE_WORD, lambda: known and one_word(reply, (rec.get("metrics") or {}).get("generatedTokenCount"))),
-                                     (REPEATS, lambda: known and repeats(reply)), (BROKEN, lambda: whole and fragment(reply)),
-                                     (UNCHECKED, lambda: known and not whole and not stopped(rec) and off_task(reply, whole)),
-                                     (OFF_TASK, lambda: known and not language(reply) and off_task(reply, whole)),
+                                     (REPEATS, lambda: known and (repeats(reply) or "text-repetition-loop" in screen)),
+                                     (BROKEN, lambda: whole and (fragment(reply) or "text-empty-or-degenerate" in screen)),
+                                     (WRONG_LANGUAGE, lambda: whole and WRONG_LANGUAGE in screen),
+                                     (UNCHECKED, lambda: legacy_topic and known and not whole and not stopped(rec) and off_task(reply, whole)),
+                                     (OFF_TASK, lambda: legacy_topic and known and not language(reply) and off_task(reply, whole)),
                                      (NO_ANSWER, lambda: whole and READ_BY_HAND.get(reply.strip()) == NO_ANSWER)) if hit()][:1]
-    spoken = language(reply) if known and reason not in ([NO_PROMPT], [BROKEN], [ONE_WORD]) else []
+    spoken = language(reply) if known and not japanese and reason not in ([NO_PROMPT], [BROKEN], [ONE_WORD]) else []
     length = [name.format(*found) for name, found in ((STOPPED, stopped(rec)), (OVER, over(rec))) if found]
     return reason + spoken + length + ([] if whole or reason else [NOT_WHOLE])
 

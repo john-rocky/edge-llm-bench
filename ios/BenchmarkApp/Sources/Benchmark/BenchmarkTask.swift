@@ -103,7 +103,7 @@ public enum BenchmarkTaskCatalog {
         AppLifecycleTask(),
         EnduranceChatTask(),                    // 30 min, the standing protocol
         EnduranceChatTask(minutes: 2),          // smoke variant for harness checks
-    ]
+    ] + TextKindTask.all.map { $0 as any BenchmarkTask }
 
     public static func task(for id: String) -> (any BenchmarkTask)? {
         if let t = all.first(where: { $0.id == id }) { return t }

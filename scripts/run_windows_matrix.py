@@ -1627,7 +1627,8 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                     if prompt_ver:
                         cond["promptVersion"] = prompt_ver
                     if checking:
-                        verdict = parsers.text_integrity(value)
+                        verdict = parsers.text_integrity(value, check_topic=row.task not in bench_common.TEXT_KINDS,
+                                                         japanese=row.task == bench_common.JAPANESE_TASK)
                         pflags.extend(verdict["flags"])
                         text_failed |= bool(verdict["flags"])
                         cond["textCheck"] = verdict

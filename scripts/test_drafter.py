@@ -17,12 +17,15 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 import unittest.mock
 from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, *p) for p in (("scripts",), ("android", "bench"), ("android", "ddp"), ("scripts", "history_page"))]
+from bench_common import ADAPTIVE_WORDS, HELPER_QUESTIONS, JAPANESE_TASK, NO_HELPER, TEXT_KINDS, drafter_of, plain_arm, share_of_rows  # noqa: E402
+from gen_task_prompts import PROMPTS  # noqa: E402
 import build_summary  # noqa: E402
 import dashboard_job  # noqa: E402
 import drafters  # noqa: E402
@@ -37,6 +40,8 @@ import render_leaderboard as judge  # noqa: E402
 import run_campaign  # noqa: E402
 import run_cell  # noqa: E402
 import run_flags  # noqa: E402
+import session_check  # noqa: E402
+import stored_reply  # noqa: E402
 import standings  # noqa: E402
 import test_history_page  # noqa: E402
 import model_list  # noqa: E402
@@ -143,6 +148,26 @@ class Commands(Fixture):
         self.assertEqual({row.target.repo for row in rows}, {MLX_TARGET, MLX_HELPER})
         self.assertEqual(dashboard_job.cells_repos([path]), {MLX_TARGET, MLX_HELPER})
 
+    def test_retry_needs_each_missing_feature(self):
+        nr = dashboard_job.not_run
+        skips = []
+        program = unittest.mock.Mock(path=Path(self.dir, "yardstick"))
+        session = dict(platform="mac", not_run=skips)
+        with unittest.mock.patch.object(dashboard_job.mac_program, "find", return_value=program):
+            for reason, marker in (("program-too-old", JAPANESE_TASK), ("program-without-mlx-drafter", "--mlx-drafter-model")):
+                line = f"SKIPPED mlx-swift m short-chat drafter=on reason={reason} (update yardstick)"
+                entries, = nr.skip_lines([line]).values()
+                with self.subTest(reason=reason):
+                    self.assertEqual(entries[0][0], nr.TOO_OLD)
+                skips.append(nr.entry("mac " + reason, "cell", nr.TOO_OLD, entries[0][1]))
+                program.path.write_text("--native-prompt")
+                with self.subTest(marker=marker):
+                    self.assertFalse(dashboard_job.program_came(session))
+                program.path.write_text(marker)
+                self.assertEqual(dashboard_job.program_came(session), len(skips) == 1)
+            program.path.write_text(JAPANESE_TASK + " --mlx-drafter-model")
+            self.assertTrue(dashboard_job.program_came(session))
+
     def test_an_old_mac_program_refuses_mlx_pairs(self):
         path = write(self.dir, MLX_ROW + "off", MLX_ROW + "on")
         program = write(self.dir, "#!/bin/sh", "exit 0", name="yardstick")
@@ -152,6 +177,35 @@ class Commands(Fixture):
                               capture_output=True, text=True, check=True)
         self.assertEqual(done.stderr.count("update yardstick to a build supporting --mlx-drafter"), 2)
         self.assertNotIn("--model-id", done.stdout)
+
+    def test_old_mac_program_skips_the_new_task_and_adaptive(self):
+        task = "short-chat-code-gen256"
+        program = write(self.dir, "#!/bin/sh", "# --litert-drafter", "exit 0", name="yardstick")
+        os.chmod(program, 0o755)
+        new_row = MAC_ROW.replace(" short-chat ", f" {task} ")
+        path = write(self.dir, new_row + "off", new_row + "on", MAC_ROW + "off", MAC_ROW + "adaptive")
+        command = ["bash", os.path.join(ROOT, "scripts/bench_matrix_mac.sh"), "run", path, "--dry-run"]
+        env = {**os.environ, "YS_BIN": program, "CAMPAIGN": "test-adaptive"}
+        old = subprocess.run(command, env=env, capture_output=True, text=True, check=True)
+        skips = [line for line in old.stderr.splitlines() if line.startswith("SKIPPED ")]
+        self.assertEqual(len(skips), 3)
+        self.assertTrue(all("update yardstick" in line for line in skips))
+        self.assertEqual(sum(task in line for line in skips), 2)
+        self.assertIn("drafter=adaptive", skips[-1])
+        self.assertEqual(old.stdout.count("DRY-RUN "), 1)
+        with open(program, "a", encoding="utf-8") as fh:
+            fh.write(f"# {JAPANESE_TASK}\n")
+        new = subprocess.run(command, env=env, capture_output=True, text=True, check=True)
+        self.assertEqual(new.stdout.count("DRY-RUN "), 4)
+        self.assertIn("--litert-drafter adaptive", new.stdout)
+
+    def test_android_adaptive_uses_the_fixed_budget_and_the_engines_switch(self):
+        row = LITERT_ROW.replace("short-chat", "short-chat-from-text-gen256")
+        off, adaptive = self.android(row + "off", row + "adaptive").values()
+        self.assertIn("--max_output_tokens=256", adaptive["command"])
+        self.assertEqual(differ(off["command"], adaptive["command"]),
+                         [(["--speculative_decoding=off"], ["--speculative_decoding=adaptive"])])
+        self.assertEqual(run_cell.guessing_conditions(adaptive["command"]), {"speculativeDecoding": True})
 
     def test_a_row_without_the_word_is_as_before(self):
         plain = run_cell.engine_command("litert-lm", "gpu", "/m", "short-chat", "/p", 128, None, None)
@@ -175,6 +229,62 @@ class Commands(Fixture):
         self.assertIn(HELPER, dashboard_job.cells_files_wanted([path])["unsloth/gemma-4-E2B-it-GGUF"])
 
 
+class Questions(unittest.TestCase):
+    def test_the_files_and_swift_use_the_same_text_and_budget(self):
+        swift = (Path(ROOT) / "ios/BenchmarkApp/Sources/Benchmark/Tasks/ShortChatTask.swift").read_text(encoding="utf-8")
+        texts = dict(re.findall(r'id: "(short-chat-[^"]+)".*?prompt: """\n(.*?)\n +"""', swift, re.S))
+        self.assertEqual(set(texts), TEXT_KINDS.keys())
+        self.assertIn("maxTokens: 256", swift)
+        files = Path(ROOT) / "prompts/text"
+        budgets = dict(line.split("\t") for line in (files / "budgets.tsv").read_text().splitlines())
+        for task, literal in texts.items():
+            text, budget = PROMPTS[task]
+            self.assertEqual((textwrap.dedent(literal), budget), (text, 256), task)
+            self.assertEqual((files / f"{task}.txt").read_bytes(), text.encode("utf-8"), task)
+            self.assertEqual(budgets[task], "256")
+
+    def test_the_reply_check_does_not_ask_for_the_old_topic(self):
+        reply = "The train moved for 249 minutes after taking away the two stops."
+        record = {"task": "short-chat-sums-gen256", "decodedText": reply, "metrics": {"promptTokenCount": 400}}
+        self.assertEqual(stored_reply.flags("", record), [])
+        self.assertEqual(stored_reply.flags("", {**record, "task": "short-chat"}), [stored_reply.OFF_TASK])
+        self.assertIn(stored_reply.NO_PROMPT, stored_reply.flags("", {**record, "metrics": {"promptTokenCount": 20}}))
+
+    def test_android_sends_the_japanese_question_as_utf8(self):
+        text, budget = PROMPTS[JAPANESE_TASK]
+        with unittest.mock.patch.object(run_cell, "adb", return_value="MISSING") as adb:
+            device_path, found_budget = run_cell.push_prompt(JAPANESE_TASK, "phone")
+        pushed = [args for args, serial in (call.args for call in adb.call_args_list) if args[0] == "push"]
+        (action, local, remote), = pushed
+        self.assertEqual((action, remote, found_budget), ("push", device_path, budget))
+        self.assertEqual(Path(local).read_bytes(), text.encode("utf-8"))
+        local, _ = run_cell.two_pass_files(JAPANESE_TASK, "fixture/model")["request"]
+        headers, body = Path(local).read_bytes().split(b"\r\n\r\n", 1)
+        self.assertIn(f"Content-Length: {len(body)}".encode("utf-8"), headers)
+        self.assertIn(text.encode("utf-8"), body)
+
+    def test_the_japanese_question_checks_language_length_and_repetition(self):
+        japanese = "オンデバイスAIは、写真や文字をスマートフォンの中で処理します。クラウドに送らないので、電波の届かない場所でも使えます。例えば、撮った写真を人ごとに分けたり、次に打つ言葉を先に出したりします。"
+        chinese = "端侧人工智能在手机上处理资料，所以无需把照片上传到云端。比如相册可以自己找出合照，键盘也能猜出接下来要输入的词。"
+        english = "On-device artificial intelligence can process a photograph directly on your phone without sending private information to a server across the internet."
+        loop = "スマートフォンの中のAIは便利です。" * 12
+        thoughts = "We need to write in Japanese, in plain language. Four paragraphs, and at least five sentences in each of them.</think>"
+        wrong = (["reply-wrong-language"],) * 3
+        cases = ((japanese, [], [], []),
+                 (thoughts + japanese, [], [], []),
+                 (japanese + "</think>" + english, *wrong),
+                 (english, *wrong),
+                 (chinese, *wrong),
+                 (loop, ["text-repetition-loop"], [stored_reply.REPEATS], ["reply-loop"]),
+                 ("こんにちは。", ["text-empty-or-degenerate"], [stored_reply.BROKEN], ["reply-empty"]))
+        for text, screen, stored, session in cases:
+            with self.subTest(text=text):
+                record = {"task": JAPANESE_TASK, "decodedText": text, "metrics": {"promptTokenCount": 150}}
+                self.assertEqual(parsers.text_integrity(text, japanese=True)["flags"], screen)
+                self.assertEqual(stored_reply.flags("", record), stored)
+                self.assertEqual(session_check.reply_rules(text, check_topic=False, japanese=True), session)
+
+
 class ListCheck(Fixture):
     def errors(self, *rows):
         return validate_cells.validate_file(write(self.dir, *rows))[0]
@@ -182,6 +292,21 @@ class ListCheck(Fixture):
     def test_a_pair_passes(self):
         for row in (LITERT_ROW, LLAMA_ROW, MAC_ROW, MLX_ROW):
             self.assertEqual(self.errors(row + "off", row + "on"), [])
+
+    def test_each_kind_is_for_a_pair_with_room_for_a_plain_row(self):
+        for task in TEXT_KINDS:
+            row = MAC_ROW.replace("short-chat", task)
+            plain = f"mac mlx-swift mlx-community/Qwen3-0.6B-4bit {task} runs=3"
+            self.assertEqual(self.errors(row + "off", row + "on", plain), [], task)
+            self.assertEqual(self.errors(row + "off", row + "adaptive"), [], task)
+            for rows, words in (((plain,), "needs drafter= or a pair"), ((row + "adaptive",), "stands alone"),
+                                ((row + "on", row + "adaptive"), "a pair needs drafter=off"),
+                                ((row + "on", row + "off", row + "adaptive"), "all three drafter= modes")):
+                self.assertTrue(any(words in e for e in self.errors(*rows)), (task, rows, self.errors(*rows)))
+
+    def test_adaptive_needs_litert_lm(self):
+        for row in (LLAMA_ROW, MLX_ROW):
+            self.assertIn("drafter=adaptive is for LiteRT-LM only", "\n".join(self.errors(row + "adaptive")))
 
     def test_what_cannot_run_is_refused_with_the_reason(self):
         gguf = LLAMA_ROW.replace(f" drafter-file={HELPER}", "")
@@ -312,6 +437,15 @@ class Logs(unittest.TestCase):
                 command = run_cell.engine_command(runtime, backend, "/m", "short-chat", "/p", 128, None, None, drafter=half, drafter_dev=helper)[0]
                 self.assertEqual(run_cell.guessing_conditions(command), {"speculativeDecoding": want}, command)
 
+    def test_adaptive_can_be_quiet(self):
+        arm = "litert-lm-gpu-drafter-adaptive"
+        self.assertEqual(drafter_of(arm), "adaptive")
+        self.assertEqual(build_summary.arm_of_record({"runtime": arm, "conditions": {"speculativeDecoding": True}}), arm)
+        for drafts in ([None], [{"guessedTokens": 1}], [{"passthroughReason": "plain decode"}]):
+            self.assertEqual(parsers.drafter_flags(drafts, "adaptive"), [])
+            self.assertEqual(run_flags.flags_of({"runtime": arm, "conditions": {"speculativeDecoding": True, "drafter": drafts[0]}}), [])
+        self.assertIsNone(share_of_rows(80, arm, "model", "device", "android", "", "", "", ""))
+
     def test_every_writers_record_is_held_to_it(self):
         """A record of another program than the Android runners: the flag is read from its fields."""
         did = {"guessedTokens": 9, "acceptedTokens": 3}
@@ -355,6 +489,9 @@ class Apart(Fixture):
         self.assertEqual(build_summary.arm_of_record(record), "litert-lm-gpu-drafter-on")
         self.assertEqual(build_summary.arm_of_record({**record, "runtime": "litert-lm-gpu-drafter-on"}), "litert-lm-gpu-drafter-on")
         self.assertEqual(build_summary.arm_of_record({**record, "conditions": {"speculativeDecoding": False}}), "litert-lm-gpu")
+        metal = build_summary.record_arm({**record, "runtime": "litert-lm-drafter-adaptive", "engineArtifact": "gpu_accelerator=metal",
+                                          "device": {"systemName": "macOS"}})
+        self.assertEqual((drafter_of(metal), plain_arm(metal)), ("adaptive", "litert-lm-metal"))
 
     def test_no_order_and_the_difference_is_named(self):
         for one, other, why in (("litert-lm-gpu-drafter-on", "litert-lm-gpu", "helper model that guesses the next tokens"),
@@ -382,11 +519,60 @@ class Apart(Fixture):
         main, own = with_pair.split(head)
         self.assertEqual(main.strip(), without.replace(judge.END, "").strip())
         lines = [[c.strip() for c in x.strip("|").split("|")] for x in own.splitlines() if "| litert-lm-gpu |" in x]
-        self.assertEqual([(x[2], *x[5:10]) for x in lines], [(task, "51.0", "80.0", "1.57", "50 %", "2.5") for task in (TEXT, judge.HEADLINE_TASK)])
+        self.assertEqual([(x[2], *x[5:12]) for x in lines],
+                         [(HELPER_QUESTIONS[task], "51.0", "80.0", "1.57", count, "—", "50 %", "2.5")
+                          for task, count in ((TEXT, "256 / 256"), (judge.HEADLINE_TASK, "100 / 100"))])
 
-    def raw(self, source):
-        with open(source if os.path.isabs(source) else os.path.join(ROOT, source), encoding="utf-8") as fh:
-            return {"": json.load(fh)}
+    def test_the_four_new_questions_only_have_helper_tables(self):
+        runs = [("litert-lm-gpu-drafter-off", "v0.21.0", 51.0, False), ("litert-lm-gpu-drafter-adaptive", "v0.21.0", 80.0, True),
+                ("llama.cpp-gpu", "b13368", 30.0, False)]
+        self.results.session("2026-12-21", [(arm, build, speed, 1000.0, {"task": task, "cold": True, "speculativeDecoding": helped})
+                                           for task in TEXT_KINDS for arm, build, speed, helped in runs], run="0002")
+        folder = records.read(self.results.path)
+        data = news.compute(folder)
+        self.assertEqual({k[-1] for k in data["pairs"]} & TEXT_KINDS.keys(), TEXT_KINDS.keys())
+        self.assertFalse({k[-1] for k in data["tables"]} & TEXT_KINDS.keys())
+        shown = page.render(data)
+        self.assertEqual(shown.count(f"80.0 <small>{ADAPTIVE_WORDS}</small>"), 4)
+        self.assertEqual(shown.count(f"<td>{NO_HELPER}</td>"), 4)
+        with unittest.mock.patch.object(judge, "load", lambda name: folder.rows if name == "device-runs.csv" else []), \
+                unittest.mock.patch.object(judge, "_raw_file", self.raw):
+            main, pairs = judge.generate().split("## With and without a helper model")
+        for task in TEXT_KINDS:
+            self.assertNotIn(task, main)
+            lines = [line for line in pairs.splitlines() if f"| {HELPER_QUESTIONS[task]} |" in line]
+            self.assertEqual(len(lines), 2, lines)
+            self.assertTrue(any("| 51.0 | 80.0 (" + ADAPTIVE_WORDS in line for line in lines), lines)
+            self.assertTrue(any(f"| 30.0 | {NO_HELPER} |" in line for line in lines), lines)
+
+    raw = staticmethod(judge._raw_file.__wrapped__)      # without its cache: these files are written anew
+
+    def test_both_tables_give_the_middle_counts_and_compare_every_whole_reply(self):
+        reply = "On-device AI can process information on a phone. It keeps photos and other private files on that device."
+        for source in sorted(Path(self.results.path, "raw", self.sitting, "app-path-android").glob("*drafter*.json")):
+            record = json.loads(source.read_text(encoding="utf-8"))
+            run = int(source.stem.rsplit("run", 1)[1])
+            count = {1: 199, 2: 124, 3: 120}[run]
+            record["metrics"]["generatedTokenCount"] = count
+            on = drafter_of(record["runtime"]) == "on"
+            if on and run == 1 and record["task"] == TEXT:
+                record["decodedText"] = reply + " It also works offline."
+            else:
+                record["decodedText"] = reply
+            source.write_text(json.dumps(record), encoding="utf-8")
+        folder = records.read(self.results.path)
+        with unittest.mock.patch.object(judge, "_raw_file", self.raw):
+            markdown = "\n".join(judge.drafter_lines(folder.rows))
+            shown = page.render(news.compute(folder))
+        self.assertIn("| " + " | ".join(judge.HELPER_COLUMNS) + " |", markdown)
+        self.assertIn("".join(f"<th>{page.esc(name)}</th>" for name in judge.HELPER_COLUMNS), shown)
+        for task, same in ((TEXT, "no"), (judge.HEADLINE_TASK, "yes")):
+            line, = [line for line in markdown.splitlines() if f"| {HELPER_QUESTIONS[task]} |" in line]
+            self.assertIn(f"| 124 / 124 | {same} | 50 % | 2.5 |", line)
+            line, = re.findall(rf"<tr>(?:(?!</tr>).)*<td>{HELPER_QUESTIONS[task]}</td>.*?</tr>", shown)
+            self.assertIn(f"<td>124 / 124</td><td>{same}</td><td>50\u00a0%</td><td>2.5</td>", line)
+        self.assertIn(judge.HELPER_TEXT_NOTE, markdown)
+        self.assertIn(judge.HELPER_TEXT_NOTE, shown)
 
     def test_the_page_gives_the_pair_a_table_of_its_own(self):
         """Every table of the plain rows, the first ones too, reads as if the pair had never run."""
@@ -395,9 +581,9 @@ class Apart(Fixture):
         self.assertEqual(arms, {"tables": sorted(2 * ["litert-lm-gpu", "litert-lm-webgpu", "llama.cpp-gpu"]),
                                 "pairs": sorted(2 * ["litert-lm-gpu-drafter-off", "litert-lm-gpu-drafter-on"])})
         shown = page.render(everything)
-        blocks = [f"<p><b>With and without a helper model.</b> {page.HELPER}</p>{page.task_block(everything, rows)}" for rows in everything["pairs"].values()]
+        blocks = [f"<p><b>With and without a helper model.</b> {page.HELPER}</p>{page.drafter_table(everything, rows)}" for rows in everything["pairs"].values()]
         self.assertEqual([shown.count(block) for block in blocks], [1, 1])
-        self.assertTrue(all("with a helper model that guesses ahead" in block and "51.0" in block and "80.0" in block for block in blocks))
+        self.assertTrue(all(page.HELPER in block and "51.0" in block and "80.0" in block for block in blocks))
         anchors = re.findall(r' id="([^"]*)"', shown)
         self.assertEqual(len(anchors), len(set(anchors)))       # each row's commands and runs are found by its own
         for block in blocks:

@@ -2038,10 +2038,35 @@ def pair_cases(tmp, raw, hist):
        f"a capture no line asked for: {verdict} ({sorted(found)})")
 
 
+def check_drafter_count(tmp):
+    from session_check import Check
+    path = campaign(tmp, "drafter-count")
+    reply = "On-device AI can run locally on a phone and read its photos without sending them to the cloud."
+    off = mac_record("litert-lm-drafter-off", GEMMA, LITERT_MAC, sample=None)
+    on = mac_record("litert-lm-drafter-on", GEMMA, LITERT_MAC, sample=None,
+                    conditions={"speculativeDecoding": True, "drafter": {"guessedTokens": 12, "acceptedTokens": 9}})
+    for record, tokens in ((off, 31), (on, 35)):
+        record["decodedText"] = reply
+        record["metrics"]["generatedTokenCount"] = tokens
+    for other, expected in ((reply, ["drafter-token-count"]), (reply + " It works offline.", []), (None, [])):
+        if other is None:
+            del on["decodedText"]
+        else:
+            on["decodedText"] = other
+        for record in (off, on):
+            write_jsonl(path, record["runtime"] + ".jsonl", [record])
+        check = Check(path, {"dir_rows": {}, "screens": {}, "repos": {}})
+        check.check_drafter_counts()
+        ok([f["rule"] for f in check.findings] == expected, f"same replies with different token counts: {check.findings}")
+        if expected:
+            ok("31 tokens without the helper and 35 with it" in check.findings[0]["detail"], "the finding names both token counts")
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="session-check-selftest-")
     check_mac_prefill(tmp)
     check_windows_prefill(tmp)
+    check_drafter_count(tmp)
     raw = os.path.join(tmp, "results", "raw")
     os.makedirs(raw)
     from session_check import Check, load_records

@@ -34,7 +34,7 @@ import names  # noqa: E402
 import rows as stored_rows  # noqa: E402
 import run_flags  # noqa: E402
 import standings  # noqa: E402
-from bench_common import text_prompt, drafter_of, get_records, in_cells, left_out_here, left_out_records  # noqa: E402
+from bench_common import TEXT_KINDS, text_prompt, drafter_of, get_records, in_cells, left_out_here, left_out_records  # noqa: E402
 from cloud_week import settings as cloud_settings  # noqa: E402
 from reasons import reason_text  # noqa: E402
 from dashboard_plan import cells_key, plan_entries, turn_began  # noqa: E402
@@ -350,8 +350,8 @@ class Page:
             lines = standings.build_lines(types.SimpleNamespace(rows=runs, rejected=rejected, withdrawn=withdrawn))
             standings.mark_standing(lines)
             since = (self.last_day - datetime.timedelta(days=standings.WEEK)).isoformat()
-            tables = standings.build_rows(lines, {run["campaign"] for run in runs if run["timestamp"] >= since})
-            self.tables[key] = lines, tables.get(key, [])
+            last = {run["campaign"] for run in runs if run["timestamp"] >= since}
+            self.tables[key] = lines, standings.build_rows(lines, last).get(key, []) + standings.build_pairs(lines, last).get(key, [])
         return self.tables[key]
 
     def device_words(self, device):
@@ -430,6 +430,8 @@ def page_line(row, place):
     column, label = place.line["runtime"], f"{place.row['model']} {place.row['label']}".strip()
     old = f", under \"last measured more than {standings.STALE_WEEKS} weeks before the last run\"" if place.old else ""
     text = f"`./bench page` writes it. Section \"{place.device}\", part \"{row.processor}\", table \"{place.heading}\"{old}, line \"{label}\""
+    if row.task in TEXT_KINDS:
+        return f'{text}, under "With and without a helper model"'
     if place.inside:
         return f"{text}, column \"{column}\""
     now = place.row["cells"].get(column, {}).get("current")

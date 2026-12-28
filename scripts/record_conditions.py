@@ -39,7 +39,7 @@ from bench_common import LITERT_CPU_THREADS, TEXT_PROMPT, atomic_write, engine_o
 ENGINE_DEFAULT = "engine default"   # conditions.threads of a run that set no number (the Android runner's word)
 OLD_FILES = measured_files.OLD_FILES
 FAMILIES = ("litert-lm", "llama.cpp", "mlx-swift")
-TASKS = re.compile(r"native-benchmark-\d+x\d+$|short-chat$|long-context-")
+TASKS = re.compile(r"native-benchmark-\d+x\d+$|short-chat(?:$|-)|long-context-")
 # HFDownloader.sideLoadedNamespaces and ExecuTorchRuntime's: files with no public repository behind them
 SIDE_LOADED = ("own/", "local/", "litert-local/", "own-export/")
 RUNNER_FORM = 2     # provenance.runnerForm: a runner of this form adds the known conditions; a record without it is older

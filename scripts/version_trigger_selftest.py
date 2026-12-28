@@ -201,7 +201,7 @@ def fixture(temp):
     files = {word[5:] for list_ in (root / "matrices").glob("*.cells") for word in list_.read_text().split() if word.startswith("file=")}
     put(root, "scripts/testdata/phone-week.json", {"sizes": {f"example_{name}": 1_000_000_000 for name in sorted(files)}})
     (root / "scripts").mkdir(exist_ok=True)
-    for name in ("validate_cells.py", "litertlm_npu_mac.py"):
+    for name in ("validate_cells.py", "bench_common.py", "litertlm_npu_mac.py"):
         shutil.copyfile(SCRIPTS / name, root / "scripts" / name)
     put(root, ".github/workflows/data-pipeline.yml", WORKFLOW)
     base = commit(root, "Fixture")

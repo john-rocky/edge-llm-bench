@@ -173,7 +173,7 @@ import beside_turns  # noqa: E402
 import build_summary  # noqa: E402
 import run_flags  # noqa: E402
 import run_mac_matrix  # noqa: E402
-from bench_common import tilde, in_cells, matches_prompt, text_prompt  # noqa: E402
+from bench_common import JAPANESE_TASK, tilde, in_cells, matches_prompt, text_prompt  # noqa: E402
 import held_rows  # noqa: E402
 import list_copy  # noqa: E402
 import hold_eta  # noqa: E402
@@ -8608,13 +8608,16 @@ def read_rung_rows(path):
 
 def program_came(session):
     """Whether a Mac's set of runs left rows out because its program did not know their option, and the one that is here now does."""
-    if session.get("platform") != "mac" or not not_run.of(session, not_run.TOO_OLD):
+    skipped = not_run.of(session, not_run.TOO_OLD)
+    if session.get("platform") != "mac" or not skipped:
         return False
     try:
         program = mac_program.find(ROOT)
     except ValueError:
         return False
-    return program is not None and mac_program.knows(program, "--native-prompt")
+    markers = {not_run.TOO_OLD: JAPANESE_TASK, "program-without-mlx-drafter": "--mlx-drafter-model"}
+    needed = {markers.get(d.get("said", "").partition(" ")[0], "--native-prompt") for d in skipped}
+    return program is not None and all(mac_program.knows(program, marker) for marker in needed)
 
 
 def rung_session_rows(session):

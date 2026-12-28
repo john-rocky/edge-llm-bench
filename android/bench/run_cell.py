@@ -1691,7 +1691,7 @@ def llama_two_pass_command(tool_dir, flags, prompt_dev, model_dev, backend, pass
 def arm_name(runtime, backend, ynnpack=None, drafter=None, native_prompt=None):
     """The recorded runtime = arm identity: litert-lm-<backend> (suffix -ynnpack or -xnnpack
     for explicit CPU requests), llama.cpp-<backend> for a llama.cpp side build on the npu / gpu device,
-    the bare runtime otherwise (the CPU llama.cpp arm stays `llama.cpp`). A row with drafter= ends in -drafter-on or
+    the bare runtime otherwise (the CPU llama.cpp arm stays `llama.cpp`). A row with drafter= ends in -drafter-on, -drafter-adaptive or
     -drafter-off: neither half of such a pair is the row without the word (bench_common.plain_arm)."""
     half = f"-drafter-{drafter}" if drafter else ""
     if runtime == "litert-lm":
@@ -1898,19 +1898,21 @@ def ubatch_problem(runtime, backend, engine_build):
     return None
 
 
-# Only drafter=on in the “With and without a helper model” table enables speculative decoding.
+# Only drafter=on or adaptive in the “With and without a helper model” table enables speculative decoding.
 # GUESSING_OFF gives the flag, first supporting release and version pattern for each tool.
-# A row with drafter=on or drafter=off in its list (matrices/README.md) is one half of a pair: the same command twice, and only
-# DRAFTER_ON's words in GUESSING_OFF's place differ. Both halves take the likeliest token each time (llama.cpp's rows always do).
+# A row with drafter= in its list (matrices/README.md) is one half of a pair: the same command twice, with a different mode. Both halves take the likeliest token each time (llama.cpp's rows always do).
 GUESSING_OFF = {"litert_lm_advanced_main": ("--speculative_decoding=off", (0, 19), r"(\d+)\.(\d+)"),
                 **dict.fromkeys(("llama-cli", "llama-server"), ("--spec-type none", (11469,), r"\bb(\d+)"))}
 DRAFTER_ON = {"litert_lm_advanced_main": "--speculative_decoding=on",
               **dict.fromkeys(("llama-cli", "llama-server"), "--spec-type draft-mtp")}
 
 
+DRAFTER_ADAPTIVE = "--speculative_decoding=adaptive"
+
+
 def guessing_conditions(cmd):
     """conditions.speculativeDecoding, read from the command that ran: true or false where it says it, else nothing."""
-    if any(f" {flag}" in (cmd or "") for flag in DRAFTER_ON.values()):
+    if any(f" {flag}" in (cmd or "") for flag in (*DRAFTER_ON.values(), DRAFTER_ADAPTIVE)):
         return {"speculativeDecoding": True}
     return {"speculativeDecoding": False} if any(f" {flag}" in (cmd or "") for flag, *_ in GUESSING_OFF.values()) else {}
 
@@ -3003,7 +3005,7 @@ def main():
     ynn.add_argument("--no-ynnpack", dest="ynnpack", action="store_false",
                      help="litert-lm cpu side build: --enable_ynnpack=false, arm litert-lm-cpu-xnnpack "
                           "(ynnpack=0)")
-    ap.add_argument("--drafter", default=None, choices=["on", "off"],
+    ap.add_argument("--drafter", default=None, choices=bench_common.DRAFTER_MODES,
                     help="a text task with (on) or without (off) the helper model that guesses the next tokens, the likeliest token "
                          "each time in both (cells drafter=); without the flag no helper model and the engine's own choice of tokens")
     ap.add_argument("--drafter-file", default=None,
@@ -3074,6 +3076,10 @@ def main():
         ap.error("--native-prompt requires a LiteRT-LM native benchmark")
     if args.drafter and (args.runtime not in ("litert-lm", "llama.cpp") or args.task.startswith(("native-", "endurance-"))):
         ap.error("--drafter is for a text task of litert-lm or llama.cpp")
+    if args.drafter == "adaptive" and args.runtime != "litert-lm":
+        ap.error("--drafter adaptive is for LiteRT-LM only")
+    if args.task in bench_common.TEXT_KINDS and args.max_tokens not in (None, 256):
+        ap.error(f"{args.task} has a fixed reply budget of 256 tokens")
     if args.drafter_file and not (args.drafter and args.runtime == "llama.cpp"):
         ap.error("--drafter-file names llama.cpp's helper model for --drafter")
     if args.beside and args.task.startswith("endurance-"):
@@ -3235,7 +3241,7 @@ def main():
         prompt_dev, budget = push_prompt(args.task, args.serial)
         prompt_ver = prompt_version(args.task)
         if engine_dir and args.backend:  # the text the chat tool echoes before its reply (llama_cli_reply)
-            with open(os.path.join(ROOT, "prompts", "text", f"{args.task}.txt")) as fh:
+            with open(os.path.join(ROOT, "prompts", "text", f"{args.task}.txt"), encoding="utf-8") as fh:
                 prompt_text = fh.read()
     # a LiteRT-LM cpu / gpu build other than the flat pin: the flat build's commands and
     # records, plus the build's tag, its env + command, its lines and YNNPACK's; it reads the
@@ -3697,7 +3703,7 @@ def main():
                             ynnpack=args.ynnpack, regime=args.regime, beside=args.beside, drafter=args.drafter,
                             settings=args.set, native_prompt=args.native_prompt)
         console_name = f"{stem}_{stamp}_run{i}.log"
-        with open(os.path.join(args.out, console_name), "w") as fh:
+        with open(os.path.join(args.out, console_name), "w", encoding="utf-8") as fh:
             fh.write(console)
 
         rec = {
@@ -3929,7 +3935,8 @@ def main():
                                                else "warm" if warm else "cold-process")
             if printed_texts is not None:
                 value = printed_texts[iteration - 1] if iteration <= len(printed_texts) else ""
-                verdict = parsers.text_integrity(value)
+                verdict = parsers.text_integrity(value, check_topic=args.task not in bench_common.TEXT_KINDS,
+                                                 japanese=args.task == bench_common.JAPANESE_TASK)
                 row["conditions"]["protocolFlags"] = list(row["conditions"].get("protocolFlags", [])) + verdict["flags"]
                 expected_prompt = os.environ.get("BENCH_EXPECT_PROMPT_TOKENS")
                 if expected_prompt and sample.get("promptTokenCount") != int(expected_prompt):
@@ -3937,7 +3944,7 @@ def main():
                 row["conditions"]["textCheck"] = verdict
                 row["conditions"]["textOutputSHA256"] = hashlib.sha256(value.encode()).hexdigest()
                 text_name = f"{stem}_{stamp}_run{i}_iter{iteration}.decoded.txt"
-                with open(os.path.join(args.out, text_name), "w") as fh:
+                with open(os.path.join(args.out, text_name), "w", encoding="utf-8") as fh:
                     fh.write(value)
                 row["provenance"]["decodedText"] = text_name
                 any_text_failure |= bool(row["conditions"]["protocolFlags"])

@@ -269,7 +269,7 @@ struct YardstickApp {
                 let raw = argv.value(after: &i).lowercased()
                 guard let half = MediaPipeRuntime.Drafter(rawValue: raw) else {
                     FileHandle.standardError.write(Data(
-                        "bad --litert-drafter '\(raw)' — expected on|off\n".utf8))
+                        "bad --litert-drafter '\(raw)' — expected on|off|adaptive\n".utf8))
                     exit(2)
                 }
                 MediaPipeRuntime.drafter = half
@@ -340,7 +340,7 @@ struct YardstickApp {
         }
         if mlxDrafter != nil || mlxDrafterModel != nil {
             guard runtimeID == "mlx-swift", nativeFlagsSet == 0, mlxDrafter != nil, mlxDrafterModel != nil,
-                  taskID == "short-chat" || taskID.hasPrefix("long-context-") else {
+                  taskID.hasPrefix("short-chat") || taskID.hasPrefix("long-context-") else {
                 FileHandle.standardError.write(Data("--mlx-drafter on|off and --mlx-drafter-model OWNER/NAME go together on MLX text tasks\n".utf8))
                 exit(2)
             }
@@ -1115,6 +1115,7 @@ struct YardstickApp {
         print("")
         print("Available tasks:")
         print("  short-chat   — 128-token reply, measures TTFT + decode tok/s")
+        for task in TextKindTask.all { print("  \(task.id) — \(task.summary)") }
         print("  long-context — 2K-token prefill + short reply, measures prefill")
         print("  cactus-parity— 1K-token prefill + 100-token reply, matches `cactus benchmark`")
         print("  sustained    — 512-token generation, watches thermal drift")

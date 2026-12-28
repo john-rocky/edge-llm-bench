@@ -53,7 +53,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from device_probe import THERMAL_NAMES  # noqa: E402
 import version_pins  # noqa: E402
 from engine_settings import MLX_VARIABLE, mlx_variable  # noqa: E402,F401
-from bench_common import (_alone, COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RISE_LIMIT, VERSION_NIGHT, in_cells, artifact_entry, atomic_write, engine_of,  # noqa: E402
+from bench_common import (_alone, ADAPTIVE_WORDS, NO_HELPER, HELPER_QUESTIONS, TEXT_KINDS, COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RISE_LIMIT, VERSION_NIGHT, in_cells, artifact_entry, atomic_write, engine_of,  # noqa: E402
                           bandwidth_utilization, corrected_quant, drafter_of, file_is, fmt_bw, in_order, launch_rows, logical_model, other_pass, several_passes,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD, plain_arm, without_metal, without_short_launches,
                           cores_beside, load_read, LOAD_READ, engine_words, share_of_rows, SLOWED, slowed_down, TEXT_PROMPT, text_prompt)
@@ -1759,7 +1759,7 @@ def reply_counted(rows):
     return any((r.get("gen_tokens_from") or "").startswith("counted") for r in rows)
 
 
-DRAFTER_WORDS = {"on": "with a helper model", "off": "without a helper model, the likeliest token each time", None: "without a helper model"}
+DRAFTER_WORDS = {"on": "with a helper model", "adaptive": ADAPTIVE_WORDS, "off": "without a helper model, the likeliest token each time", None: "without a helper model"}
 def prompts_unlike(n, m):
     """Are two token counts of one prompt so far apart that the runtimes did not read the same text (PROMPT_TOKENS_APART)?"""
     tokens, percent = PROMPT_TOKENS_APART
@@ -1797,8 +1797,9 @@ def unlike(plat, task, one, other, metric="decode_tps"):
         out.append(("one of the two phones is in a device lab: another phone", *("a phone in a device lab" if x["lab_phone"] else "" for x in (a, b))))
     halves = [drafter_of(x) for x in (arm, other_arm)]
     if halves[0] != halves[1]:
-        out.append(("one side had a helper model that guesses the next tokens (speculative decoding), the other had none"
-                    if "on" in halves else "one side took the likeliest token each time (the half without a helper model of a pair), the other as its file says",
+        out.append(("the two sides differ in how they use a helper model that guesses the next tokens"
+                    if any(half in ("on", "adaptive") for half in halves)
+                    else "one side took the likeliest token each time (the half without a helper model of a pair), the other as its file says",
                     *(DRAFTER_WORDS[half] for half in halves)))
     told = ["" if x.get("every_reply") else headline_reply(plat, task, x, "told") for x in (a, b)]
     if any(told):
@@ -2906,6 +2907,8 @@ def _blocked(plat, task, one, other, metric):
     out = [f"not computed at the same place ({where[0]} / {where[1]})"] if where[0] != where[1] else []
     if plat == "mac" and where == ["CPU", "CPU"] and unlike_loads(a, b) and not (a.get("load_unread") or b.get("load_unread")):
         out.append(LOAD_UNKNOWN)
+    if task in TEXT_KINDS or any(drafter_of(x[0]) for x in (one, other)):
+        out.append("these runs belong to the table with and without a helper model")
     if plat == "android" and (why := _rest_apart(one, other)):
         out.append(why)
     if release_mark(a) or release_mark(b):
@@ -3108,6 +3111,8 @@ def _out_of_the_count(task, arm, a, metric):
 
 def beyond_conditions(plat, task, one, other, metric="decode_tps", digits=2, why=None):
     """_beyond of the first of _ways_to_hold that gives an order."""
+    if task in TEXT_KINDS or any(drafter_of(x[0]) for x in (one, other)):
+        return None
     return next((got for way in _ways_to_hold(plat, task, one, other, metric) if (got := _beyond(plat, task, one, other, metric, digits, way, why))), None)
 
 
@@ -5408,6 +5413,10 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         "cpu_start_drops": [min(starts), max(starts)] if starts and None not in starts else None,
         "launch_records": {m: _launch_records(p_launched, m, clock) for m in SPEEDS},
         "records": sorted({(p.get("source") or "", p.get("source_record") or "") for r in p_launched for p in r.get(COUNTED_PASSES) or [r]}),
+        "helper_passes": [(p.get("source") or "", p.get("source_record") or "", fnum(p.get("gen_tokens")))
+                          for r in p_launched if fnum(r.get("decode_tps")) for p in r.get(COUNTED_PASSES) or [r]
+                          if fnum(p.get("decode_tps"))]
+                         if sess and (drafter_of(sess[0]["runtime"]) or sess[0]["task"] in TEXT_KINDS) else [],
         "lab_phone": any(map(on_lab_phone, p_runs)),
         "from_a_lab": any(map(from_a_lab, p_runs)),
         # how the bench started them on a phone's cores (build_summary.cpu_setup_of); .get: summaries built before 2026-12-23
@@ -5636,7 +5645,7 @@ def structural_exclusions():
             if not line:
                 continue
             parts = line.split()
-            if len(parts) < 4:
+            if len(parts) < 4 or parts[3] in TEXT_KINDS:
                 continue
             reason = next((p.split("=", 1)[1] for p in parts[4:]
                            if p.startswith("exclude=")), None)
@@ -5894,7 +5903,35 @@ def drafter_reports(a):
 
 
 def drafter_names(reports):
-    return ", ".join(sorted({d["repo"] for d in reports if d.get("repo")}))
+    return ", ".join(sorted({name for d in reports if (name := d.get("repo") or d.get("file"))}))
+
+
+HELPER_COLUMNS = ("device", "model", "question", "program", "file (+ helper)", "without tok/s", "with tok/s", "with ÷ without",
+                  "tokens written (without / with)", "same text", "guesses accepted", "tokens a round", "day")
+HELPER_TEXT_NOTE = 'A “no” in “same text” means that the two speeds are for different replies.'
+
+
+def drafter_numbers(without, with_helper, speeds):
+    """The columns shared by the two pages, read from the passes behind the printed speeds."""
+    counts, texts = [], []
+    for side in (without, with_helper):
+        passes = side["helper_passes"] if side else ()
+        tokens = [n for _, _, n in passes if n is not None]
+        counts.append(f"{statistics.median(tokens):g}" if tokens else "—")
+        texts.append([stored_reply.whole_reply(os.path.join(ROOT, source), rec)
+                      if source and (rec := (_raw_file(source) or {}).get(key)) is not None else None
+                      for source, key, _ in passes])
+    ratio = "—"
+    if all(speeds):
+        ratio = (f"{speeds[1] / speeds[0]:.2f}" if without["campaign"] and without["campaign"] == with_helper["campaign"]
+                 else "not one session")
+    did = drafter_reports(with_helper) if with_helper else []
+    guessed = sum(d["guessedTokens"] for d in did)
+    per_round = [d["tokensPerRound"] for d in did if d.get("tokensPerRound") is not None]
+    stats = f"{100 * sum(d['acceptedTokens'] for d in did) / guessed:.0f} %" if guessed and all(d.get("acceptedTokens") is not None for d in did) else "—"
+    rounds = f"{statistics.median(per_round):.1f}" if per_round else "—"
+    date = max(a["date"] for a in (without, with_helper) if a)
+    return drafter_names(did), (ratio, " / ".join(counts), stored_reply.same_text(*texts), stats, rounds, date)
 
 
 def drafter_lines(device_rows):
@@ -5902,32 +5939,38 @@ def drafter_lines(device_rows):
     other table. A ratio stands there only for two halves of one campaign."""
     cells = {}
     for r in device_rows:
-        if (half := drafter_of(r["runtime"])) and r["model_id"] and r["device"]:
-            key = r.get("platform") or "?", r["device"], logical_model(r["model_id"]), r["task"], plain_arm(r["runtime"]), r["model_id"]
+        half = drafter_of(r["runtime"])
+        if (half or r["task"] in TEXT_KINDS) and r["model_id"] and r["device"]:
+            key = (r.get("platform") or "?", r["device"], logical_model(r["model_id"]), r["task"],
+                   plain_arm(r["runtime"]), r["model_id"], os.path.basename(r.get("model_file") or ""), half is None)
             cells.setdefault(key, {}).setdefault(half, []).append(r)
     if not cells:
         return []
     out = ["## With and without a helper model", "",
            "A small helper model guesses the next tokens and the large model checks them (speculative decoding, MTP). These rows are in no table "
            "above. Both halves of a pair take the likeliest token each time; the replies can still differ. How much a helper gives hangs on the text.", "",
-           "| device | model | task | runtime | artifact | without tok/s | with tok/s | with ÷ without | guesses accepted | tokens a round | captured |",
-           "|---|---|---|---|---|---|---|---|---|---|---|"]
+           "| " + " | ".join(HELPER_COLUMNS) + " |",
+           "|" + "---|" * len(HELPER_COLUMNS)]
     details = []
-    for (plat, device, model, task, arm, mid), halves in sorted(cells.items()):
+    for (_, device, model, task, arm, mid, file, plain), halves in sorted(cells.items()):
         read = {half: cell_row(rows) for half, rows in halves.items()}
         value = {half: _headline(halves[half][0], a) for half, a in read.items()}
         details.extend(a for k, a in read.items() if value[k])
-        both = len(read) == 2 and all(value.values())
-        times = (f"{value['on'] / value['off']:.2f}" if read["on"]["campaign"] == read["off"]["campaign"] else "not one session") if both else "—"
-        did = drafter_reports(read["on"]) if "on" in read else []
-        guessed = sum(d["guessedTokens"] for d in did)
-        helper = f" + `{names}`" if (names := drafter_names(did)) else ""
-        out.append(f"| {device_name(device)} | {model} | {task} | {arm} | `{mid}`{helper} | "
-                   + " | ".join(marked_value(read.get(half), value.get(half), fmt(value.get(half))) + (left_out_note(read[half]) if half in read else "") for half in ("off", "on"))
-                   + f" | {times} | " + (f"{100 * sum(d['acceptedTokens'] for d in did) / guessed:.0f} % | "
-                                         f"{statistics.median(d['tokensPerRound'] for d in did):.1f}" if did else "— | —")
-                   + f" | {max(a['date'] for a in read.values())} |")
-    return out + ["", *table_notes(details)]
+
+        def speed(half):
+            return marked_value(read.get(half), value.get(half), fmt(value.get(half))) + (left_out_note(read[half]) if half in read else "")
+
+        for mode in [mode for mode in ("on", "adaptive") if mode in read] or [None]:
+            off = None if plain else "off"
+            without = speed(off)
+            enabled = speed(mode) if mode else NO_HELPER if plain else "—"
+            if mode == "adaptive":
+                enabled += f" ({ADAPTIVE_WORDS})"
+            helper, numbers = drafter_numbers(read.get(off), read.get(mode) if mode else None, (value.get(off), value.get(mode) if mode else None))
+            artifact = f"`{file or mid}`" + (f" + `{helper}`" if helper else "")
+            row = (device_name(device), model, HELPER_QUESTIONS.get(task, task), arm, artifact, without, enabled, *numbers)
+            out.append("| " + " | ".join(row) + " |")
+    return out + ["", HELPER_TEXT_NOTE, "", *table_notes(details)]
 
 
 def long_input_rows(device_rows):

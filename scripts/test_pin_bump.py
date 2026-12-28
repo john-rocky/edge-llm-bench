@@ -73,7 +73,7 @@ class PinBumpTest(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.root = Path(work.name).resolve()
         for relative in (pin_bump.LOCK, pin_bump.PINS, pin_bump.BOOTSTRAP, pin_bump.WINDOWS_PINS, pin_bump.LINUX_FILES,
-                         ROWS, ANCHORS, REGRESSION, "scripts/validate_cells.py",
+                         ROWS, ANCHORS, REGRESSION, "scripts/validate_cells.py", "scripts/bench_common.py",
                          "models/tracked-models.json", "scripts/testdata/phone-week.json"):     # what validate_cells reads of the phones' limits
             target = self.root / relative
             target.parent.mkdir(parents=True, exist_ok=True)

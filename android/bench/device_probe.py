@@ -36,7 +36,7 @@ def adb(args, serial=None, timeout=30, retries=3, until=None):
         timeout = min(timeout, max(1, float(os.environ["BENCH_SESSION_DEADLINE"]) - time.time() - 1))
     if os.environ.get("BENCH_STRICT_SMOKE") == "1":
         # A failed engine shell must never be replayed after a USB loss.
-        return subprocess.check_output(cmd, text=True, errors="replace", timeout=timeout)
+        return subprocess.check_output(cmd, encoding="utf-8", errors="replace", timeout=timeout)
     last = None
 
     def capped(seconds):
@@ -48,7 +48,7 @@ def adb(args, serial=None, timeout=30, retries=3, until=None):
         return min(seconds, until - time.time())
     for attempt in range(retries):
         try:
-            return subprocess.check_output(cmd, text=True, errors="replace",
+            return subprocess.check_output(cmd, encoding="utf-8", errors="replace",
                                            timeout=capped(timeout))
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
             last = e

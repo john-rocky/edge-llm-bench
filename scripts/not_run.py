@@ -42,7 +42,7 @@ AGAIN = {NO_MODEL: NO, NO_FILE: WEEK, TOO_LARGE: NO, NO_TOOL: WEEK, TOO_OLD: NO,
 SKIPPED = "skipped"         # skip_lines' word for a row that is in no list
 WITHOUT_PROMPT = "program-without-native-prompt"        # the runners' reason=, where their program does not know --native-prompt
 NO_ANSWER = "app-did-not-answer"    # the iPhone runner's: nobody knows whether the app has the option
-NAMED = {WITHOUT_PROMPT: TOO_OLD, NO_ANSWER: NO_NUMBER}       # the reasons of a runner's skip that put its row into the list
+NAMED = {WITHOUT_PROMPT: TOO_OLD, NO_ANSWER: NO_NUMBER, TOO_OLD: TOO_OLD, "program-without-mlx-drafter": TOO_OLD}
 TEXT = "-prompt-text"       # after the name of a row that asks LiteRT-LM for a text
 
 FILE_LINE = re.compile(r"^(CELL_NO_FILE|CELL_TOO_LARGE) (\S+(?:\s+\S+){3}.*?) \| (.+)$")

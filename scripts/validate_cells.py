@@ -24,6 +24,8 @@ from collections import Counter
 from itertools import groupby
 from pathlib import Path
 
+from bench_common import DRAFTER_MODES, TEXT_KINDS
+
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
@@ -65,7 +67,7 @@ TASKS = {"short-chat", "long-context-512", "long-context-1024",
          # Vision-language response time over a pinned image + prompt (docs/vl-response-v1.md;
          # scripts/vl_response_mac.py TASK_SETS) and TTS real-time factor over a pinned text
          # (docs/tts-rtf-v1.md; scripts/tts_rtf_mac.py TASK_SETS).
-         "vl-describe-catcouch-gen64", "tts-rtf-libri1272-2sent"}
+         "vl-describe-catcouch-gen64", "tts-rtf-libri1272-2sent", *TEXT_KINDS}
 # the Mac runtimes whose beside= lines bench_matrix_mac.sh runs by a package of its own: rows like any other, which a
 # session has to bring
 MAC_BESIDE_RUNTIMES = ("executorch", "mlx-lm")
@@ -175,6 +177,8 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None):
     """Why a row with drafter= (or drafter-file=) cannot run, "" = it can."""
     if "drafter" not in opts:
         return "drafter-file= goes with drafter=on|off" if "drafter-file" in opts else ""
+    if opts["drafter"] == "adaptive" and rt != "litert-lm":
+        return f"drafter=adaptive is for LiteRT-LM only; {rt} cannot switch the helper model on and off as it runs"
     if (why := NO_DRAFTER.get((plat, rt)) or NO_DRAFTER.get(rt)) or (plat, rt) not in (("android", "litert-lm"), ("android", "llama.cpp"),
                                                                                        ("mac", "litert-lm"), ("mac", "mlx-swift")):
         return f"drafter= on {plat} {rt}: {why or 'no runner here passes it on'}"
@@ -593,8 +597,8 @@ def parse_line(line):
                 raise ValueError(f"regime={v!r} (want {'|'.join(sorted(REGIMES))})")
             if k == "sampler" and v not in ("file", "top1"):
                 raise ValueError(f"sampler={v!r} (want file|top1)")
-            if k == "drafter" and v not in ("on", "off"):
-                raise ValueError(f"drafter={v!r} (want on|off)")
+            if k == "drafter" and v not in DRAFTER_MODES:
+                raise ValueError(f"drafter={v!r} (want on|off|adaptive)")
             if k == "engine" and v not in ENGINES:
                 raise ValueError(f"engine={v!r} (want {'|'.join(sorted(ENGINES))})")
             if k == "forms" and not re.fullmatch(r"[a-z0-9][a-z0-9._+-]*", v):
@@ -606,7 +610,7 @@ def parse_line(line):
         opts[k] = v
     if "sampler" in opts:
         if (plat not in ("mac", "ios") or rt != "litert-lm" or opts.get("backend", "gpu") not in CPU_GPU
-                or not (task == "short-chat" or task.startswith("long-context") or NATIVE_TASK.match(task))):
+                or not (task.startswith(("short-chat", "long-context")) or NATIVE_TASK.match(task))):
             raise ValueError("sampler= needs a Mac or iPhone LiteRT-LM text or native benchmark row on the CPU or GPU")
         if "drafter" in opts and opts["sampler"] != "top1":
             raise ValueError("drafter= always takes the most likely token, so sampler=file cannot run")
@@ -705,7 +709,8 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
     anchors_by_platform = set()
     platforms_in_file = set()
     rests = []  # (where, model id, cool-wait) of the ios CPU text rows
-    halves = {}  # {(a row without its drafter=, its other options): {on or off: where}}
+    halves = {}  # {(a row without its drafter=, its other options): {mode: where}}
+    plain_kinds = []
     apple_rows = {"mac": [], "ios": []}  # line number and row in launch order
     with open(path) as fh:
         for lineno, raw in enumerate(fh, 1):
@@ -1165,10 +1170,15 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                                   "--ynnpack, yardstick --litert-ynnpack)")
             if (why := drafter_error(plat, rt, mid, task, opts, mac_week)):
                 errors.append(f"{where}: {why}")
-            elif "drafter" in opts and not opts.get("exclude") and not fragment:
-                ignored = ("drafter",) if rt == "mlx-swift" else ("drafter", "drafter-file")
-                rest = tuple(sorted((k, v) for k, v in opts.items() if k not in ignored))
-                halves.setdefault((plat, rt, mid, task, rest), {})[opts["drafter"]] = where
+            elif not fragment and not opts.get("exclude") and opts.get("manual") != "1":
+                if "drafter" in opts:
+                    ignored = ("drafter",) if rt == "mlx-swift" else ("drafter", "drafter-file")
+                    rest = tuple(sorted((k, v) for k, v in opts.items() if k not in ignored))
+                    halves.setdefault((plat, rt, mid, task, rest), {})[opts["drafter"]] = where
+                elif task in TEXT_KINDS:
+                    plain_kinds.append((task, where))
+            if task in TEXT_KINDS and opts.get("max-tokens", "256") != "256":
+                errors.append(f"{where}: {task} has a fixed reply budget of 256 tokens")
             if opts.get("max-tokens") and plat == "mac":
                 errors.append(f"{where}: the Mac CLI has no --max-tokens flag "
                               "(BenchmarkRunner.Configuration carries no budget "
@@ -1221,8 +1231,20 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 if mid not in catalog.get(rt, []):
                     errors.append(f"{where}: model id {mid!r} not in the "
                                   f"{rt} catalog (side-loaded? add local=1)")
-    errors.extend(f"{where}: drafter={half} stands alone: the same row with drafter={'off' if half == 'on' else 'on'} belongs into this file"
-                  for found in halves.values() if len(found) == 1 for half, where in found.items())
+    paired_kinds = set()
+    for (_, _, _, task, _), found in halves.items():
+        if len(found) == 2 and "off" in found:
+            paired_kinds.add(task)
+        elif len(found) == 1:
+            half, where = next(iter(found.items()))
+            need = "on (or drafter=adaptive on LiteRT-LM)" if half == "off" else "off"
+            errors.append(f"{where}: drafter={half} stands alone: the same row with drafter={need} belongs into this file")
+        elif len(found) == 3:
+            errors.append(f"{found['adaptive']}: all three drafter= modes are listed; pair off with either on or adaptive")
+        else:
+            errors.append(f"{found['adaptive']}: a pair needs drafter=off with either on or adaptive")
+    errors.extend(f"{where}: {task} needs drafter= or a pair for the same task in this file"
+                  for task, where in plain_kinds if task not in paired_kinds)
     errors.extend(rest_errors(rests))
     for plat, listed in apple_rows.items():
         rows = [row for _, row in listed]

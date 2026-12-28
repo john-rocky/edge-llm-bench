@@ -34,7 +34,7 @@ from colour_evidence import GREEN_NOTE
 from row_colours import FILE_COLOURS, FileRowMarks
 import same_way
 from validate_cells import sampler_of
-from bench_common import without_short_launches, drafter_of, launch_rows, plain_arm
+from bench_common import TEXT_KINDS, without_short_launches, drafter_of, launch_rows, plain_arm
 from names import version_name, PIVOT, bits_label, bits_of, file_name, model_name, model_size, own_build, repo_of, runtime_of, same_version, setting_of, version_key
 from regression_watch import harness_of, headline, headline_status, prompt_of, regression_value
 from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row, cache_words, history_row, on_lab_phone, painted, reply_counted, table_note  # noqa: F401  (table_note: for the page)
@@ -775,12 +775,12 @@ def order_with_words(row, runtime, metric):
 def build_pairs(lines, last, subject=None):
     """The rows of build_rows for the runs with and without a helper model (drafter=). They get tables of their own: beside the plain rows
     they would give every other model two empty columns."""
-    return _rows([line for line in lines if drafter_of(line["arm"])], last, subject)
+    return _rows([line for line in lines if drafter_of(line["arm"]) or line["task"] in TEXT_KINDS], last, subject)
 
 
 def build_rows(lines, last, subject=None):
     """Lines -> {(platform, device, processor, task): [row]}. Each model has one row. Other files go below it. Without the runs of build_pairs."""
-    return _rows([line for line in lines if not drafter_of(line["arm"])], last, subject)
+    return _rows([line for line in lines if not (drafter_of(line["arm"]) or line["task"] in TEXT_KINDS)], last, subject)
 
 
 def file_title(line):

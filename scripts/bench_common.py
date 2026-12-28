@@ -105,13 +105,27 @@ def ortgenai_threads(processors: int) -> int:
     return min(max(1, processors // 2), 16)
 
 
-# The two halves of a pair with and without a helper model that guesses the next tokens (drafter=on|off in a list, matrices/README.md) end in
-# these words, so whatever goes by the arm keeps them apart from each other and from the row without the word
-_DRAFTER = _re.compile(r"-drafter-(on|off)(?= |$)")
+JAPANESE_TASK = "short-chat-japanese-gen256"
+TEXT_KINDS = {
+    "short-chat-from-text-gen256": "Fourteen questions about a given text",
+    "short-chat-code-gen256": "A Python module for lending books",
+    "short-chat-sums-gen256": "Ten word problems",
+    JAPANESE_TASK: "An explanation in Japanese",
+}
+HELPER_QUESTIONS = {
+    "short-chat": "A short explanation in English",
+    "long-context-1024-gen256": "Twenty-five examples of what on-device AI can do",
+    **TEXT_KINDS,
+}
+DRAFTER_MODES = ("on", "off", "adaptive")
+ADAPTIVE_WORDS = "with a helper model, switched by the program"
+NO_HELPER = "no helper for this model"
+# The suffix keeps each half of a pair apart from the plain row.
+_DRAFTER = _re.compile(r"-drafter-(on|off|adaptive)(?=-metal(?: |$)| |$)")
 
 
 def drafter_of(arm):
-    """"on" or "off" for the arm of such a half, None for every other arm."""
+    """The mode for the arm of such a half, None for every other arm."""
     half = _DRAFTER.search((arm or "").removesuffix("-prompt-text"))
     return half and half[1]
 
@@ -548,7 +562,7 @@ def bandwidth_utilization(decode_tps, arm: str, model_id: str,
     any input is missing or the model is a mixture of experts. pct = decode_tps * bytes / (gbps * 1e9) * 100, with
     bytes = the per-token figure (streamed_bytes if registered, else the
     artifact). model_file / captured / session_file / sha256 / file_bytes: artifact_entry."""
-    if not decode_tps or drafter_of(arm) == "on":
+    if not decode_tps or drafter_of(arm) in ("on", "adaptive"):
         return None
     e = artifact_entry(arm, model_id, platform, model_file, captured,
                        device=device_identifier if arm.startswith("litert-lm") else "",

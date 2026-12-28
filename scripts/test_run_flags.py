@@ -74,7 +74,7 @@ ENDING = ["low-power-mode", "began-hot", "engine-exit-1", "engine-exit-None", "e
           "opencl-fa-gmem-not-seen", "opencl-fa-gmem-unexpected"]
 OFF_DEVICE = ["backend-not-registered", "gpu-preference-not-applied"]
 OFF_TEXT = ["text-empty-or-degenerate", "reply-empty", "reply-broken", "reply-one-word", "reply-without-its-prompt", "reply-not-checked",
-            "reply-does-not-fit-its-input"]
+            "reply-does-not-fit-its-input", "reply-wrong-language"]
 TOLD = ["text-off-task-screen", "text-repetition-loop", "reply-loop", "reply-off-task", "reply-repeats-itself", "reply-not-an-answer",
         "reply-in-other-words"]
 TELLING = ["engine-part-of-another-build", "engine-part-of-another-build-b11469", "engine-part-not-said", "engine-part-unread", "battery-low-at-start-15", "sampled-at-temperature-0.7", "cpu-capped", "cpu-capped-at-start", "clock-not-back-at-start",

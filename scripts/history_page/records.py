@@ -21,14 +21,14 @@ import build_summary  # noqa: E402
 import record_conditions  # noqa: E402
 import lab_pairs  # noqa: E402
 import list_copy  # noqa: E402
-from bench_common import in_cells, matches_prompt  # noqa: E402
+from bench_common import TEXT_KINDS, in_cells, matches_prompt  # noqa: E402
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 from render_dashboard import arm_of, load_admission, withdrawn_words  # noqa: E402
 from validate_cells import parse_exclude_on, parse_line, sampler_of, stamped_release  # noqa: E402
 
 # the tasks that measure decode and prompt speed; speech, image and energy tasks have their own reports
-SPEED_TASK = re.compile(r"^(short-chat|long-context(-.+)?|native-benchmark-\d+x\d+)$")
+SPEED_TASK = re.compile(rf"^(short-chat|{'|'.join(TEXT_KINDS)}|long-context(-.+)?|native-benchmark-\d+x\d+)$")
 PLATFORMS = ("android", "ios", "mac", "windows", "linux")   # the first word of a line of a cells file
 
 

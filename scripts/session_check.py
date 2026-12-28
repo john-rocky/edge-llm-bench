@@ -70,14 +70,14 @@ sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
 from build_summary import (REPLY_FELL, TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key_of, context_tokens_of,  # noqa: E402
                            cpu_cap_drop_of, device_row, campaign_records, keyed_jsonl_text, two_forms_of, mark_first_ever_launches, platform_of, prompt_version_of, record_arm)
-from bench_common import prompt_of_record, text_prompt, logical_model, METAL_ARM, without_metal, plain_arm, release_of_stamp  # noqa: E402
+from bench_common import JAPANESE_TASK, TEXT_KINDS, prompt_of_record, text_prompt, drafter_of, logical_model, METAL_ARM, without_metal, plain_arm, release_of_stamp  # noqa: E402
 from version_pins import (RELEASE_TAG_RE, block_applies, llama_before, registry_files, registry_pin as pin_for_arm,  # noqa: E402
                           release_of)
 from cell_gate import fell  # noqa: E402
 from parsers import llama_cpu_part_unsaid, llama_launch_parts, llama_looks, llama_part_elsewhere  # noqa: E402
 from dashboard_job import anchor_cells, beside_cell_of, counted_stats, is_beside_capture, load_cells, session_stats  # noqa: E402
 from parsers import GPU_ACCELERATOR_PREBUILT, builds_weight_cache, litert_gpu_accelerator, text_integrity  # noqa: E402
-from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, FIRST_TOKEN_APART, START_DROP, arm_row,  # noqa: E402
+from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, FIRST_TOKEN_APART, START_DROP, arm_row, cell_row,  # noqa: E402
                                 is_full_and_counted, on_lab_phone, place, program, prompts_unlike, shallow_cap, text_fail_flags)
 import changed  # noqa: E402
 import count_moves  # noqa: E402
@@ -141,6 +141,7 @@ SECRET_RES = [
 # prompts' subject is on-device AI, so a reply without its terms is off the prompt
 TEXT_TASKS = stored_reply.TASKS
 REPLY_RULES = ("reply-empty", "reply-loop", "reply-off-task")
+JAPANESE_REPLY_RULES = (*REPLY_RULES, stored_reply.WRONG_LANGUAGE)
 # the text screen (2026-10-19): the Mac and iPhone runners check no decoded text, so their text cells'
 # proxy verdicts go per run into <dir>/text_screen.json, which build_summary reads into text_check
 # and the page shows as text-fail (a broken run marked, not its number dropped from the page); an
@@ -279,15 +280,16 @@ def cell_of(r):
     return cell_key_of(r)
 
 
-def reply_rules(text, whole=True):
+def reply_rules(text, whole=True, *, check_topic=True, japanese=False):
     """The reply proxies one run's reply fails, in REPLY_RULES order (fairness-rules §12: scripts/stored_reply.py and
     parsers.text_integrity's screens of few words and of repeated lines). `whole`: False when the record keeps only the
     beginning, which can still name the subject later."""
-    fl = text_integrity(text)["flags"]
+    fl = text_integrity(text, japanese=japanese)["flags"]
     loop = "text-repetition-loop" in fl or stored_reply.repeats(text)
     return [rule for rule, hit in (("reply-empty", not text.strip() or ("text-empty-or-degenerate" in fl and not loop)),
                                    ("reply-loop", loop and not stored_reply.broken(text)),
-                                   ("reply-off-task", bool(text.strip()) and stored_reply.off_task(text, whole)))
+                                   ("reply-off-task", check_topic and not japanese and bool(text.strip()) and stored_reply.off_task(text, whole)),
+                                   (stored_reply.WRONG_LANGUAGE, japanese and whole and stored_reply.WRONG_LANGUAGE in fl))
             if hit]
 
 
@@ -1028,6 +1030,8 @@ class Check:
                 self.check_cell_conditions(cell, items)
             self.check_pairs(pairs)
             self.screen_out()
+        if self.kind != "job (stopped)":
+            self.check_drafter_counts()
         self.ledger_row = self.find_ledger()
         self.apply_allow_list()
         return self
@@ -1204,6 +1208,36 @@ class Check:
         else:
             self.check_pairs(pairs, *self.beside_rows([*recs, *pairs]))
         self.screen_out()
+
+    def check_drafter_counts(self):
+        """Two measurements of the same reply must count the same number of tokens."""
+        cells = collections.defaultdict(lambda: collections.defaultdict(list))
+        records = {}
+        for path, rec, row in self.measurements(self.name):
+            arm = row["runtime"]
+            if not (half := drafter_of(arm)) or os.path.relpath(path, self.path) in self.incomplete:
+                continue
+            key = (row["platform"], row["device"], plain_arm(arm), row["model_id"], row["model_file"],
+                   row["task"], row["engine_version"], row["context_tokens"])
+            cells[key][half].append(row)
+            records[row["source"], row["source_record"]] = path, rec
+        for (_, _, arm, model, _, task, _, _), halves in cells.items():
+            if "off" not in halves:
+                continue
+            read = {half: cell_row(rows)["helper_passes"] for half, rows in halves.items()}
+            for mode in ("on", "adaptive"):
+                if not read.get(mode) or not read["off"]:
+                    continue
+                items = [[records[source, key] for source, key, _ in read[half]] for half in ("off", mode)]
+                counts = [{n for _, rec in side if (n := rec["metrics"].get("generatedTokenCount")) is not None} for side in items]
+                if not all(counts) or len(counts[0] | counts[1]) == 1:
+                    continue
+                texts = [[stored_reply.whole_reply(path, rec, lambda p: cache_text(p, self.texts)) for path, rec in side]
+                         for side in items]
+                if stored_reply.same_text(*texts) == "yes":
+                    without, with_helper = (", ".join(map(str, sorted(side))) for side in counts)
+                    self.add("drafter-token-count", f"{arm} {model} {task}: same reply counted {without} tokens without the helper "
+                             f"and {with_helper} with it ({mode})", items[0] + items[1])
 
     def check_text_only(self, recs):
         """The reply proxies alone (check_cell_text) for the Mac / iPhone text cells of a dir the
@@ -1800,13 +1834,16 @@ class Check:
                 self.add("text-fail", f"{cell}: the runner's check says PASS, the stored replies do not: "
                                       + ", ".join(f"{flag} in {n} of {len(items)} runs" for flag, n in sorted(missed.items())), items)
             return
-        runs = [(r, reply_rules(t or "", whole)) for _, t, whole, r in replies]
+        runs = [(r, reply_rules(t or "", whole, check_topic=task not in TEXT_KINDS, japanese=task == JAPANESE_TASK))
+                for _, t, whole, r in replies]
         n = len(runs)
         one_word = any(run_flags.ONE_WORD in stored_reply.flags(p, r, lambda q: cache_text(q, self.texts)) for p, r in answered)
         hits = collections.Counter(rule for _, hit in runs for rule in hit)
         words = {"reply-empty": "empty or near-empty", "reply-loop": "a repetition loop",
-                 "reply-off-task": f"name none of the prompt's subject terms (sample: {short(text, 60)!r})"}
-        found = [(rule, f"{hits[rule]} of {n} replies {words[rule]}") for rule in REPLY_RULES if hits[rule]]
+                 "reply-off-task": f"name none of the prompt's subject terms (sample: {short(text, 60)!r})",
+                 stored_reply.WRONG_LANGUAGE: "use another language than Japanese"}
+        rules = JAPANESE_REPLY_RULES if task == JAPANESE_TASK else REPLY_RULES
+        found = [(rule, f"{hits[rule]} of {n} replies {words[rule]}") for rule in rules if hits[rule]]
         if plat in SCREEN_PLATFORMS:
             r0 = items[0][1]
             self.screen[cell] = {"runs": runs, "found": found, "one_word": one_word, "sample": short(text, 160), "items": items,
@@ -1837,8 +1874,9 @@ class Check:
             e = self.screen[cell]
             off = [hit for _, hit in e["runs"] if hit]
             n = len(e["runs"])
+            rules = JAPANESE_REPLY_RULES if e["task"] == JAPANESE_TASK else REPLY_RULES
             cells[cell] = {"verdict": "FAIL" if off else "PASS",
-                           "rules": [rule for rule in REPLY_RULES if any(rule in hit for hit in off)],
+                           "rules": [rule for rule in rules if any(rule in hit for hit in off)],
                            "runs": n, "runs_off": len(off),
                            "detail": "; ".join(d for _, d in e["found"]) or f"{n} of {n} replies pass the screen",
                            "sample": e["sample"],
@@ -1852,10 +1890,11 @@ class Check:
                 except OSError as e:
                     state = f"not removed ({e})"
         else:
+            rules = JAPANESE_REPLY_RULES if any(e["task"] == JAPANESE_TASK for e in self.screen.values()) else REPLY_RULES
             doc = {"schema": TEXT_SCREEN_SCHEMA,
                    "written_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
                    "written_by": f"scripts/session_check.py {self.ctx['version']}",
-                   "about": SCREEN_ABOUT, "rules": list(REPLY_RULES), "cells": cells}
+                   "about": SCREEN_ABOUT, "rules": list(rules), "cells": cells}
             if old is not None and all(old.get(k) == doc[k] for k in SCREEN_CONTENT):
                 state = "unchanged"
             elif not write:

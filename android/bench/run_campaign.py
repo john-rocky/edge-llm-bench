@@ -106,6 +106,7 @@ import run_flags  # noqa: E402
 import list_copy  # noqa: E402
 from bench_common import matches_prompt, prompt_key  # noqa: E402
 from held_rows import WITHHELD, group_text, row_group  # noqa: E402
+from bench_common import DRAFTER_MODES  # noqa: E402
 from validate_cells import parse_exclude_on  # noqa: E402
 COOLDOWN = int(os.environ.get("COOLDOWN", "120"))
 # With ROUNDS a launch that fills an engine's cache is put aside and nothing takes its place, because a round holds one launch of every row.
@@ -162,8 +163,8 @@ def parse_cells(path):
             raise SystemExit(f"{path}:{lineno}: beside=<tag> requires engine-build=<tag> (the same label, or "
                              "<tag>-pregpu on a litert-lm backend=gpu row, <tag>-snapdragon on a llama.cpp CPU row) and no endurance task (its driver runs the "
                              "flat pinned build)")
-        if opts.get("drafter", "on") not in ("on", "off"):
-            raise SystemExit(f"{path}:{lineno}: drafter={opts['drafter']} (want on|off)")
+        if opts.get("drafter", "on") not in DRAFTER_MODES:
+            raise SystemExit(f"{path}:{lineno}: drafter={opts['drafter']} (want on|off|adaptive)")
         reason = cell["opts"].get("exclude") or ("manual" if cell["opts"].get("manual") else None)
         if reason:
             skipped.append((cell, reason))

@@ -428,7 +428,7 @@ def android_env(d, *args, extra=None):
 
 def _guessing(make):
     """engine_command's commands with GUESSING_OFF's flag at their end. The flat build is the pinned one; a side build older
-    than the flag, or with no release in its tag, gets none (it refuses unknown words). drafter = "on" or "off" for a half of a
+    than the flag, or with no release in its tag, gets none (it refuses unknown words). drafter names the mode for a half of a
     pair, None for every other row; drafter_dev = llama.cpp's helper model on the phone where it is a file of its own."""
     @functools.wraps(make)
     def command(d, *args, engine_build=None, drafter=None, drafter_dev=None, **options):
@@ -438,6 +438,8 @@ def _guessing(make):
         takes = flag and (not engine_build or release and tuple(map(int, release.groups())) >= since)
         if drafter:
             llama = binname in ("llama-cli", "llama-server")
+            if drafter == "adaptive" and binname != "litert_lm_advanced_main":
+                raise SystemExit("drafter=adaptive is for LiteRT-LM only")
             if binname not in d.DRAFTER_ON or not d.drafter_build(args[0], engine_build) or not llama and "--benchmark_prefill_tokens=0" not in cmd:
                 raise SystemExit(f"drafter={drafter}: no helper model with {binname}{f' of {engine_build}' if engine_build else ''} "
                                  "in this task (matrices/README.md)")
@@ -449,6 +451,8 @@ def _guessing(make):
                 rest[0] = "greedy"
             if drafter == "on":
                 flag = (f"-md {drafter_dev} " if drafter_dev else "") + d.DRAFTER_ON[binname]
+            elif drafter == "adaptive":
+                flag = d.DRAFTER_ADAPTIVE
         if takes:
             cmd += f" {flag}"
         return (cmd, binname, *rest)

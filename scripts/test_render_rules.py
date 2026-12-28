@@ -2283,10 +2283,10 @@ class WindowsRunnerRows(unittest.TestCase):
         "      Decode Speed: 38.97 tokens/sec.\n")
 
     def records(self, tmp, row, head, model="m.litertlm", mid="org/m", start="2026-11-05T20:00:00.0000000+09:00",
-                metas=({},)):
+                metas=({},), task="short-chat", reply=ITERATION):
         """write_records over fake host logs of one row, one run per metas entry (its fields over the defaults):
         (clean runs, the row's records)."""
-        cells = self.cells(tmp, f"windows litert-lm {mid} short-chat {row} runs={len(metas)}\n")
+        cells = self.cells(tmp, f"windows litert-lm {mid} {task} {row} runs={len(metas)}\n")
         specs = run_windows_matrix.parse_model_specs([f"litert-lm:{mid}={model}:10"])
         plan = run_windows_matrix.plan_job([cells], "c", run_windows_matrix.load_pins(), specs)
         camp = pathlib.Path(tmp) / "c"
@@ -2298,10 +2298,20 @@ class WindowsRunnerRows(unittest.TestCase):
                 "exitCode": 0, "timedOut": False, "start": start, "elapsedSeconds": 10,
                 "peakWorkingSetBytes": 1 << 30, "command": "tool", "before": {"quietGate": "quiet"},
                 "after": {"cpuBusyPercent": 3}, **extra}))
-            (logs / f"r00_run{k}.log").write_text(head + self.ITERATION + self.ITERATION)
+            (logs / f"r00_run{k}.log").write_text(head + reply + reply)
         clean, _ = run_windows_matrix.write_records(plan, camp, "inv", litert_pins={}, harness="test")
         with open(camp / f"{plan.rows[0].stem}.jsonl") as fh:
             return clean, [json.loads(line) for line in fh]
+
+    def test_a_question_about_something_else_does_not_ask_for_the_subject_of_the_short_chat(self):
+        reply = self.ITERATION.replace("On-device AI means the model runs on your own phone or laptop, not on a server far away, so your words "
+                                       "stay with you and the answers come back even with no network at all.",
+                                       "The train was moving for 249 minutes, after taking away the two stops of twelve and nine minutes on the way.")
+        self.assertNotIn("phone", reply)
+        head = "I0000 00:00:1.0 1 litert_lm_lib.cc:728] Choose backend: cpu\nnumber_of_threads: 4\nmax_tokens: 2048\n"
+        for task, clean in (("short-chat-sums-gen256", 1), ("short-chat", 0)):
+            with self.subTest(task=task), tempfile.TemporaryDirectory(prefix="render-rules-topic-") as tmp:
+                self.assertEqual(self.records(tmp, "backend=cpu file=m.litertlm context-tokens=2048", head, task=task, reply=reply)[0], clean)
 
     def test_the_mobile_schema_label_is_for_e2b_and_e4b_only(self):
         # Gemma 4 12B's .litertlm is 4 bits in every weight group (models/file-bits.json); its records say INT4 (QAT)

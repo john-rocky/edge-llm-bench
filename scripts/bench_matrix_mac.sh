@@ -1093,9 +1093,19 @@ run_cell(){
   sampler="$(cell_opt sampler "" ${opts[@]+"${opts[@]}"})"
   drafter="$(cell_opt drafter "" ${opts[@]+"${opts[@]}"})"   # with or without the helper model that guesses the next tokens
   drafter_file="$(cell_opt drafter-file "" ${opts[@]+"${opts[@]}"})"
-  if [ "$rt" = mlx-swift ] && [ -n "$drafter" ] && { [ -f "$YS" ] || [ "$DRY_RUN" != 1 ]; } &&
-      ! LC_ALL=C grep -qa -- --mlx-drafter-model "$YS"; then
-    local said="SKIPPED $rt-drafter-$drafter $mid $task reason=program-without-mlx-drafter (update yardstick to a build supporting --mlx-drafter and --mlx-drafter-model)"
+  local reason="" needed=""
+  case "$task" in short-chat-*-gen256) needed=short-chat-japanese-gen256 ;; esac
+  # The Japanese question marks a build that has all four questions and adaptive mode.
+  [ "$drafter" != adaptive ] || needed=short-chat-japanese-gen256
+  if { [ -f "$YS" ] || [ "$DRY_RUN" != 1 ]; }; then
+    if [ -n "$needed" ] && ! LC_ALL=C grep -qFa -- "$needed" "$YS"; then
+      reason="program-too-old (update yardstick to a build supporting ${task}${drafter:+ with drafter=$drafter})"
+    elif [ "$rt" = mlx-swift ] && [ -n "$drafter" ] && ! LC_ALL=C grep -qa -- --mlx-drafter-model "$YS"; then
+      reason="program-without-mlx-drafter (update yardstick to a build supporting --mlx-drafter and --mlx-drafter-model)"
+    fi
+  fi
+  if [ -n "$reason" ]; then
+    local said="SKIPPED $rt${drafter:+-drafter-$drafter} $mid $task reason=$reason"
     echo "$said" >&2
     [ "$DRY_RUN" = 1 ] || echo "$said" >> "$OUT/SKIPPED.txt"
     return 0

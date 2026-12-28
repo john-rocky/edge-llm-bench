@@ -44,7 +44,7 @@ from reasons import reason_text  # noqa: E402
 from render_dashboard import (ONCE_HEAD, ONCE_NOTE, grid_text, measured_once, on_grid, aside_mark, CAP_LINE, MEM_NOTE, PROMPT_NOTE, SHORT_PROMPT, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
                               cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_sections, is_beside_capture, left_out_mark, last_measured, admission, pass_mark,
                               rel, rising_mark, same_file, size_words)
-from bench_common import KNOWN_WRONG, in_cells, KNOWN_WRONG_HEAD, engine_words, bandwidth_beside  # noqa: E402
+from bench_common import TEXT_KINDS, KNOWN_WRONG, in_cells, KNOWN_WRONG_HEAD, engine_words, bandwidth_beside  # noqa: E402
 import fastest_forms  # noqa: E402
 import same_way  # noqa: E402
 from regression_watch import point_of  # noqa: E402
@@ -333,6 +333,7 @@ def grid_entry(c, dmax):
 
 def render(cells, bandwidth, generated, stale_days, history, open_details, head,
            include_cpu_capped=False):
+    cells = [c for c in cells if c["task"] not in TEXT_KINDS]
     for c in cells:
         # a JSON written before 2026-10-06 lacks these (one task, no allocation)
         c.setdefault("context_tokens", "")

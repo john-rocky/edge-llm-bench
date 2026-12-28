@@ -79,7 +79,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "history_page"))
-from bench_common import (matches_prompt, prompt_key, text_prompt, DEVICE_DISPLAY, GET_ALL_RECORDS, in_cells, METAL_ARM, engine_words, share_of_rows, artifact_entry, atomic_write, bandwidth_beside, bandwidth_ceiling,  # noqa: E402
+from bench_common import (TEXT_KINDS, matches_prompt, prompt_key, text_prompt, DEVICE_DISPLAY, GET_ALL_RECORDS, in_cells, METAL_ARM, engine_words, share_of_rows, artifact_entry, atomic_write, bandwidth_beside, bandwidth_ceiling,  # noqa: E402
                           bandwidth_utilization, fmt_bw, left_out_records, logical_model, plain_arm, KNOWN_WRONG, KNOWN_WRONG_HEAD, release_of_stamp)
 # REGIME, PROTOCOL_TASK_PREFIX and headline_regime live in render_leaderboard since 2026-11-06
 # (arm_row reads prefill and TTFT by the same rule); imported here under the same names,
@@ -1086,6 +1086,7 @@ SHORT_PROMPT = "In short chat the prompt has too few tokens for a speed. The eng
 
 def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False, gaps=None, after=(), title=None):
     """gaps: scripts/gaps.py's Gaps where every place without a number says why; after: lines on what is not in the table."""
+    out_cells = [c for c in out_cells if c["task"] not in TEXT_KINDS]
     L = []
     L.append(f"# Dashboard v1 — {title or _cells_title(cells_path)}")
     L.append("")

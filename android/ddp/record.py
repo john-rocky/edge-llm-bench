@@ -48,7 +48,7 @@ import parsers  # noqa: E402
 import run_cell  # noqa: E402
 import scrub  # noqa: E402
 import turns  # noqa: E402
-from bench_common import plain_arm  # noqa: E402
+from bench_common import JAPANESE_TASK, TEXT_KINDS, plain_arm  # noqa: E402
 from device_probe import THERMAL_NAMES  # noqa: E402
 
 HARNESS = "android/ddp/run_ddp.py"
@@ -66,7 +66,7 @@ GPU_LOADED = "Initialized InferenceContext from serialized data"
 
 
 def read(path):
-    with open(path, errors="replace") as fh:
+    with open(path, encoding="utf-8", errors="replace") as fh:
         return fh.read()
 
 
@@ -382,7 +382,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
               parsers.executorch_inputs(run_cell.EXECUTORCH_MODEL_DIR, job["file"], job["task"], job.get("recipe"), ROOT))
     prompt_text = None
     if engine_dir and not job["task"].startswith("native-benchmark-"):
-        with open(os.path.join(ROOT, "prompts", "text", f"{job['task']}.txt")) as fh:
+        with open(os.path.join(ROOT, "prompts", "text", f"{job['task']}.txt"), encoding="utf-8") as fh:
             prompt_text = fh.read()
     # D10: every job starts on a clean unit; as on the attached-phone route, every run until the first
     # clean exit is (or may be finishing) the cache build (litert-lm, or llama.cpp GPU side build)
@@ -702,7 +702,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                 and os.path.exists(os.path.join(out_dir, f"{stem}_{stamp}_run{i}.log")) else "")
         console_name = f"{stem}_{stamp}_run{i}{twin}.log"
         if two_launch and not os.path.isfile(log_path):
-            with open(os.path.join(out_dir, console_name), "w") as fh:
+            with open(os.path.join(out_dir, console_name), "w", encoding="utf-8") as fh:
                 fh.write(console)
         else:
             shutil.copyfile(log_path, os.path.join(out_dir, console_name))
@@ -835,12 +835,13 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                                                 **((drafts[iteration - 1] if iteration <= len(drafts) else None) or {})}
             if printed_texts is not None:
                 value = printed_texts[iteration - 1] if iteration <= len(printed_texts) else ""
-                verdict = parsers.text_integrity(value)
+                verdict = parsers.text_integrity(value, check_topic=job.get("task") not in TEXT_KINDS,
+                                                 japanese=job.get("task") == JAPANESE_TASK)
                 row["conditions"]["protocolFlags"] = list(row["conditions"].get("protocolFlags", [])) + verdict["flags"]
                 row["conditions"]["textCheck"] = verdict
                 row["conditions"]["textOutputSHA256"] = hashlib.sha256(value.encode()).hexdigest()
                 text_name = f"{stem}_{stamp}_run{i}{twin}_iter{iteration}.decoded.txt"
-                with open(os.path.join(out_dir, text_name), "w") as fh:
+                with open(os.path.join(out_dir, text_name), "w", encoding="utf-8") as fh:
                     fh.write(value)
                 row["provenance"]["decodedText"] = text_name
                 any_text_failure |= bool(row["conditions"]["protocolFlags"])
