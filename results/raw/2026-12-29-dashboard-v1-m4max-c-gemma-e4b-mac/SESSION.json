@@ -1,0 +1,106 @@
+{
+ "campaign": "results/raw/2026-12-29-dashboard-v1-m4max-c-gemma-e4b-mac",
+ "phase": "payload",
+ "cells": "matrices/rungs/m4max-c-gemma-e4b.cells",
+ "device_key": "m4max",
+ "device_display": "Mac Studio (M4 Max)",
+ "device_identifier": "Mac16,9",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-29 06:47:56",
+ "ended": "2026-12-29 07:11:16",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 0.808 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "verdict": "COMPLETED",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 409.45320383861326,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-29-dashboard-v1-m4max-c-gemma-e4b-anchor-mac",
+     "median": 507.00154606599,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-29-dashboard-v1-m4max-c-gemma-e4b-anchor-mac",
+     "median": 507.00154606599,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-29-dashboard-v1-m4max-c-gemma-e4b-anchor-mac",
+     "median": 507.00154606599,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 0.8075975448511155
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat",
+    "primary": false,
+    "median": 428.4706392584866,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "v0.21.0",
+    "reference": {
+     "campaign": "results/raw/2026-12-29-dashboard-v1-m4max-c-gemma-e4b-anchor-mac",
+     "median": 431.32276081314103,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-29-dashboard-v1-m4max-c-gemma-e4b-anchor-mac",
+     "median": 431.32276081314103,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-29-dashboard-v1-m4max-c-gemma-e4b-anchor-mac",
+     "median": 431.32276081314103,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": 0.993387500466524
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-29-dashboard-v1-m4max-c-gemma-e4b-anchor-mac",
+ "runner_exit": 0,
+ "cells_expected": 4,
+ "cells_with_records": 4,
+ "rung_rows": [
+  "mac core-ai core-ai/gemma4-e4b-stock-ctx2048 long-context-1024-gen256 backend=ane context-tokens=2048 cooldown=300 runs=4",
+  "mac core-ai core-ai/gemma4-e4b-stock-ctx2048 native-benchmark-1024x256 backend=ane context-tokens=2048 cooldown=300 runs=4"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}
