@@ -1726,7 +1726,10 @@ class Check:
     def check_cell_text(self, cell, items, task, plat):
         """text-fail, the reply proxies, gen-budget, invalid-decode: one finding per cell. The reply
         proxies of a Mac / iPhone cell the runner did not check go to the text screen (screen_out)."""
-        checked = [r for _, r in items if isinstance((r.get("conditions") or {}).get("textCheck"), dict)]
+        # A crashed Android launch writes an empty placeholder for a pass that never answered.
+        # FAILURES.txt already names it. Keep the log checks below even for such a launch.
+        answered = self.without_crashed(items) if plat == "android" else items
+        checked = [r for _, r in answered if isinstance((r.get("conditions") or {}).get("textCheck"), dict)]
         fails = [r for r in checked if r["conditions"]["textCheck"].get("status") == "FAIL"]
         if fails:
             flags = sorted({f for r in fails for f in (r["conditions"]["textCheck"].get("flags") or [])})
@@ -1752,6 +1755,7 @@ class Check:
             if found and "invalidDecodeCount" not in c and found not in logs_read:
                 logs_read.add(found)
                 invalid += len(re.findall(r"Invalid decode", cache_text(found, self.texts) or "", re.I))
+        for p, r in answered:
             if task.startswith(PROTOCOL_TASK_PREFIX) or not task.startswith(TEXT_TASKS):
                 continue
             src, text, whole = reply_text(p, r, self.texts)
@@ -1778,7 +1782,7 @@ class Check:
             # number away holds the sitting; one that keeps it, with the reason beside it, is a note (note_replies)
             failed = set(map(id, fails))
             missed = collections.Counter(
-                flag for p, r in items if id(r) not in failed
+                flag for p, r in answered if id(r) not in failed
                 for flag in stored_reply.why(stored_reply.flags(p, r, lambda q: cache_text(q, self.texts)))
                 if not run_flags.counts(flag))
             if missed and plat not in SCREEN_PLATFORMS:
@@ -1787,7 +1791,7 @@ class Check:
             return
         runs = [(r, reply_rules(t or "", whole)) for _, t, whole, r in replies]
         n = len(runs)
-        one_word = any(run_flags.ONE_WORD in stored_reply.flags(p, r, lambda q: cache_text(q, self.texts)) for p, r in items)
+        one_word = any(run_flags.ONE_WORD in stored_reply.flags(p, r, lambda q: cache_text(q, self.texts)) for p, r in answered)
         hits = collections.Counter(rule for _, hit in runs for rule in hit)
         words = {"reply-empty": "empty or near-empty", "reply-loop": "a repetition loop",
                  "reply-off-task": f"name none of the prompt's subject terms (sample: {short(text, 60)!r})"}
