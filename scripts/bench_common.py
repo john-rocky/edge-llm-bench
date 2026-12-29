@@ -530,12 +530,14 @@ def artifact_bytes(arm: str, model_id: str, platform: str = "",
                    model_file: str = "", captured: str = ""):
     """Bytes a decode step reads for this cell: the entry's `streamed_bytes`
     (artifact minus per-token-gathered tables, scripts/artifact_streamed_bytes.py)
-    when present, else the whole artifact's `bytes`; None = not registered.
+    when present, else the whole artifact's `bytes`; None = not registered,
+    or a mixture of experts, whose steps read an unknown part of it.
     model_file / captured: artifact_entry."""
-    e = artifact_entry(arm, model_id, platform, model_file, captured)
-    if not e:
-        return None
-    return e.get("streamed_bytes") or e.get("bytes")
+    return _step_bytes(artifact_entry(arm, model_id, platform, model_file, captured))
+
+
+def _step_bytes(entry):
+    return (entry.get("streamed_bytes") or entry.get("bytes")) if entry and not entry.get("experts") else None
 
 
 def bandwidth_utilization(decode_tps, arm: str, model_id: str,
@@ -543,7 +545,7 @@ def bandwidth_utilization(decode_tps, arm: str, model_id: str,
                           model_file: str = "", captured: str = "", *, session_file: str = "",
                           sha256: str = "", file_bytes=None):
     """-> dict(pct, bytes, artifact_bytes, streamed, gbps, basis) or None when
-    any input is missing. pct = decode_tps * bytes / (gbps * 1e9) * 100, with
+    any input is missing or the model is a mixture of experts. pct = decode_tps * bytes / (gbps * 1e9) * 100, with
     bytes = the per-token figure (streamed_bytes if registered, else the
     artifact). model_file / captured / session_file / sha256 / file_bytes: artifact_entry."""
     if not decode_tps or drafter_of(arm) == "on":
@@ -552,7 +554,7 @@ def bandwidth_utilization(decode_tps, arm: str, model_id: str,
                        device=device_identifier if arm.startswith("litert-lm") else "",
                        session_file=session_file, sha256=sha256, file_bytes=file_bytes)
     gbps, basis, _ = bandwidth_ceiling(device_identifier, arm)
-    nbytes = (e.get("streamed_bytes") or e.get("bytes")) if e else None
+    nbytes = _step_bytes(e)
     if not nbytes or not gbps:
         return None
     return {"pct": decode_tps * nbytes / (gbps * 1e9) * 100.0,

@@ -1,5 +1,5 @@
 {
- "_doc": "Bytes of the artifact each arm loads per dashboard model id, with the source of the number (scripts/artifact_bytes.py --refresh reads `bytes` from the Hub/local file; --check re-verifies). Read by scripts/bench_common.py artifact_bytes() for the 'bw util' column: decode tok/s x bytes-per-token / the device ceiling in devices/memory-bandwidth.json. `bytes` = the whole artifact; `streamed_bytes` (where present) = the bytes a decode step actually reads — the artifact's tensor bytes minus tables gathered per token (Gemma 4's per-layer-embedding table; a LiteRT bundle's separate input-embedding table; audio/vision/drafter sections) — computed by scripts/artifact_streamed_bytes.py on the file named in `streamed_basis`; the column uses streamed_bytes when present, else bytes. Keys: arm = the device-runs.csv runtime string (Android LiteRT carries its backend), model_id = as the records carry it (Apple llama.cpp ids include /Q4_K_M, Android ids do not), platform (optional) = an entry that applies to one platform only. Tied embeddings are streamed as the LM head and stay counted; the figure is an estimate of bytes per token, never a bus counter. `since` (with platform and files): an entry for one content of a file the Hub replaced in place under the same name; it applies to a row of one of its `files` captured (UTC date) on or after `since`, the latest one winning over the entries without `since` (bench_common.artifact_entry); rows of other files, or a caller that names no file and date, get the entries without it. `sha256` = the content of the entry's file at its `revision`. A row whose record has the sha256 of the file that ran gets the entry of that content, or the one in `contents` (more contents of the same files, for every arm that has an entry for the file), or no size; its date and the file's name do not decide. `replaced` = files the Hub replaced in place, with the day: a row of such a file captured `on` that day or later without a sha256 has no size, unless an entry with `since` covers it, because nothing says which content it ran.",
+ "_doc": "Bytes of the artifact each arm loads per dashboard model id, with the source of the number (scripts/artifact_bytes.py --refresh reads `bytes` from the Hub/local file; --check re-verifies). Read by scripts/bench_common.py artifact_bytes() for the 'bw util' column: decode tok/s x bytes-per-token / the device ceiling in devices/memory-bandwidth.json. `bytes` = the whole artifact; `streamed_bytes` (where present) = the bytes a decode step actually reads — the artifact's tensor bytes minus tables gathered per token (Gemma 4's per-layer-embedding table; a LiteRT bundle's separate input-embedding table; audio/vision/drafter sections) — computed by scripts/artifact_streamed_bytes.py on the file named in `streamed_basis`; the column uses streamed_bytes when present, else bytes. Keys: arm = the device-runs.csv runtime string (Android LiteRT carries its backend), model_id = as the records carry it (Apple llama.cpp ids include /Q4_K_M, Android ids do not), platform (optional) = an entry that applies to one platform only. Tied embeddings are streamed as the LM head and stay counted; the figure is an estimate of bytes per token, never a bus counter. `experts` = the file is a mixture of experts with so many to choose from: a token reads only the few that were picked, so the column stays empty. `since` (with platform and files): an entry for one content of a file the Hub replaced in place under the same name; it applies to a row of one of its `files` captured (UTC date) on or after `since`, the latest one winning over the entries without `since` (bench_common.artifact_entry); rows of other files, or a caller that names no file and date, get the entries without it. `sha256` = the content of the entry's file at its `revision`. A row whose record has the sha256 of the file that ran gets the entry of that content, or the one in `contents` (more contents of the same files, for every arm that has an entry for the file), or no size; its date and the file's name do not decide. `replaced` = files the Hub replaced in place, with the day: a row of such a file captured `on` that day or later without a sha256 has no size, unless an entry with `since` covers it, because nothing says which content it ran.",
  "replaced": [
   {
    "model_id": "litert-community/gemma-4-E2B-it-litert-lm",
@@ -2419,17 +2419,14 @@
    "files": [
     "Inkling-2-Mini_int8.litertlm"
    ],
-   "note": "size read from the header of the Hub file; for the share of the memory's bandwidth",
+   "note": "size read from the header of the Hub file",
    "bytes": 27741208576,
    "checked": "2026-12-24",
    "revision": "c8fa508a323b8a022b5705c24989d5d8498fb0af",
    "resolved_files": [
     "Inkling-2-Mini_int8.litertlm"
    ],
-   "streamed_bytes": 25647798116,
-   "streamed_basis": "litertlm: decode section 25,714,906,980 B minus the lookup table(s) 67,108,864 B; the other sections are not run by text decode",
-   "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-12-24",
+   "experts": 128,
    "sha256": "bb1dcd5b1f7616fc94b60965394352497f1941ae161f88ef662e3bd2c7620f3b"
   },
   {
@@ -6641,17 +6638,14 @@
    "files": [
     "Inkling-2-Mini-Q8_0.gguf"
    ],
-   "note": "size read from the header of the Hub file; for the share of the memory's bandwidth",
+   "note": "size read from the header of the Hub file",
    "bytes": 27820099264,
    "checked": "2026-12-24",
    "revision": "0bdc580634ceac4c4d921f452777bf44228de9af",
    "resolved_files": [
     "Inkling-2-Mini-Q8_0.gguf"
    ],
-   "streamed_bytes": 27316015104,
-   "streamed_basis": "gguf: tensor bytes 27,808,121,856 minus 492,106,752 B that a text decode step only looks up or does not run: token_embd.weight",
-   "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-12-24",
+   "experts": 128,
    "sha256": "d57542f8aea5d7639beba5fc4ae7f584754916f63ac5d5a69328c27f652f45da"
   },
   {

@@ -3239,6 +3239,19 @@ class ArtifactRegistry(unittest.TestCase):
         for other in ("cpu_and_mobile", "other/" + os.path.basename(folder), "webgpu-int4-kld-block-32"):
             self.assertIsNone(bench_common.bandwidth_utilization(*args, other))
 
+    def test_a_mixture_of_experts_has_no_share_of_the_bandwidth(self):
+        """A token reads only the experts that were picked, so the size of the file says nothing about it."""
+        for e in bench_common._load_json(bench_common.ARTIFACT_BYTES_JSON)["artifacts"]:
+            repo = e["source"].partition(":")[2] if e.get("source", "").startswith("hf:") else "/".join(e["model_id"].split("/")[:2])
+            with self.subTest(model=e["model_id"], file=e["files"][:1]):
+                self.assertEqual(bool(e.get("experts")), render_leaderboard.mixture_of_experts("/".join([repo, *e["files"][:1]])))
+        for arm, model, file in (("llama.cpp", "ggml-org/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q8_0", "Inkling-2-Mini-Q8_0.gguf"),
+                                 ("litert-lm", "litert-community/Inkling-2-Mini/Inkling-2-Mini_int8", "Inkling-2-Mini_int8.litertlm")):
+            entry = bench_common.artifact_entry(arm, model, "mac", file)
+            self.assertGreater(entry["bytes"], 27e9)
+            self.assertIsNone(bench_common.artifact_bytes(arm, model, "mac", file))
+            self.assertIsNone(bench_common.bandwidth_utilization(40.0, arm, model, "Mac16,9", "mac", file, sha256=entry["sha256"]))
+
     def test_onnx_directory_selects_its_registered_components(self):
         folder = "onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128"
         args = ("onnxruntime-genai-cpu", "onnx-community/Qwen3-4B-ONNX", "android")
