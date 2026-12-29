@@ -350,12 +350,16 @@ def take_hold(path, until):
     """The hold file with our text -> the text, or None when a file is there already (never written over)."""
     path = pathlib.Path(path).expanduser()
     text = f"{HOLD_NAME} (pid {os.getpid()}) until={until:%Y-%m-%dT%H:%M}\n"
-    try:
-        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
-    except FileExistsError:
-        return None
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        fh.write(text)
+    # Written beside it first: a cut file here would belong to nobody, and every later start would find the PC taken.
+    with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+        staged = pathlib.Path(folder) / "hold"
+        fd = os.open(staged, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        try:
+            os.link(staged, path)
+        except FileExistsError:
+            return None
     return text
 
 

@@ -786,6 +786,17 @@ try { "b:$(Invoke-Undisturbed @{ id = 'r00' } 0 1 60)" } catch { "b threw:$_" }
         self.assertTrue(windows_week.give_hold(self.hold, text))
         self.assertFalse(self.hold.exists())
 
+    def test_a_full_disk_leaves_the_pc_free(self):
+        real, before = os.fdopen, sorted(self.hold.parent.iterdir())
+
+        def full(fd, *words, **kinds):
+            real(fd, "w").close()
+            raise OSError(28, "No space left on device")
+        with mock.patch.object(windows_week.os, "fdopen", full), self.assertRaises(OSError):
+            windows_week.take_hold(self.hold, datetime.datetime.now())
+        self.assertEqual(sorted(self.hold.parent.iterdir()), before)
+        self.assertTrue(windows_week.take_hold(self.hold, datetime.datetime.now()))
+
     def test_a_week_that_never_got_there_is_forgotten(self):
         logs = self.repo / "logs" / "dashboard-job"
         logs.mkdir(parents=True, exist_ok=True)
