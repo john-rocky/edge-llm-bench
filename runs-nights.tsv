@@ -3,3 +3,9 @@ day	machine	started_by	ended	rows
 2026-12-26	Linux	schedule	complete	36
 2026-12-27	Mac	schedule	complete	15
 2026-12-27	Linux	schedule	complete	48
+2026-12-25	lab phone	person	complete	64
+2026-12-26	lab phone	schedule	complete	36
+2026-12-27	lab phone	schedule	complete	34
+2026-12-28	lab phone	schedule	complete	39
+2026-12-28	Mac	schedule	complete	16
+2026-12-28	Windows PC	schedule	stopped: cause not known	0
