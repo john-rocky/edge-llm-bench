@@ -2468,9 +2468,10 @@ def left_block(row):
             continue
         now, left = line["current"], line["left"]
         beside = S.ran_beside(shown, line)
+        source = f"the set of runs that has {esc(listing(beside))} too" if beside else "a set of runs with no other runtime of this row"
         speeds = [f"{METRIC[m][0].lower()} {number(m, value)} {METRIC[m][2]}" for m in (*reversed(S.SPEEDS), "ttft_ms") if (value := S.printed(left, m)[0])]
         far = [METRIC[m][0].lower() for m in S.far_metrics(line)]
-        out.append(f"<p>{esc(rt)}: the numbers of this row are of {day(now['captured'])}, from the set of runs that has {esc(listing(beside))} too. The set of {day(left['captured'])} "
+        out.append(f"<p>{esc(rt)}: the numbers of this row are of {day(now['captured'])}, from {source}. The set of {day(left['captured'])} "
                    f"(<code>{esc(left['sitting'])}</code>) gave {esc(', '.join(speeds))}. The row does not take its numbers from there: {esc(line['why_left'])}."
                    + (f" That is too far from the {esc(listing(far))} of this row for a verdict to rest on one set. The files need another run in turns." if far else "") + "</p>")
     return "".join(out)

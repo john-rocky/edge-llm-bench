@@ -8472,6 +8472,15 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(days, {"LiteRT-LM": 20, "llama.cpp": 20})
         self.assertIn("from there: LiteRT-LM gave no number there with the file and the release of this row.</p>", page_module.render(data))
 
+    def test_the_line_below_a_row_whose_number_stands_alone_in_its_set(self):
+        """No other runtime of the row ran in the set of runs that gives llama.cpp's number."""
+        data, _ = self.sets_of_a_mac(("20", 0, self.LITERT, self.LLAMA), ("22", 0, (*self.LITERT[:3], True), self.LLAMA))
+        row, = next(iter(data["tables"].values()))
+        other = row["cells"]["LiteRT-LM"]
+        (other["stands"] or other)["every"] = []
+        text = page_module.left_block(row)
+        self.assertIn("llama.cpp: the numbers of this row are of 20 December 2026, from a set of runs with no other runtime of this row. The set of 22 December 2026", text)
+
     def test_a_set_that_is_out_says_what_its_runtime_did_there(self):
         """The words come from the test that keeps the set out."""
         self.sets_of_a_mac(("18", 0, ("LiteRT-LM", "v0.20.0", 99, False)), ("20", 0, self.LITERT), ("22", 0, (*self.LITERT[:3], True)))
