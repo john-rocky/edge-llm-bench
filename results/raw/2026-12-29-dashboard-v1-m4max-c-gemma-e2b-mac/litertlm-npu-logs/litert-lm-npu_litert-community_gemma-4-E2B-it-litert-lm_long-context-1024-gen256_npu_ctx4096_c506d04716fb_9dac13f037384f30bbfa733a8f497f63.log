@@ -1,0 +1,78 @@
+W0000 00:00:1798518175.732412 -1946291359 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7a7c47d260, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7a7c47d2c0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7a7c47d320, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+I0000 00:00:1798518175.743303 -1946293621 llm_litert_npu_compiled_model_executor.cc:4069] Detected NPU prefill size: 128 (signature "prefill_128").
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [dispatch_delegate.cc:103] DispatchDelegate::DispatchDelegate
+INFO: [dispatch_accelerator.cc:138] Dispatch delegate getting hooks.
+INFO: [dispatch_delegate.cc:192] Lazy initializing Dispatch API for GetHooks.
+INFO: [dispatch_api.cc:47] Initializing Apple CoreAI Dispatch backend
+INFO: [compiled_model.cc:1583] Accelerator returned null hooks.
+INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize decode
+2026-12-29 13:22:58.627 Python[81167:2348673675] [LiteRT AppleCoreAI] Deleted MPSGraph temporary folder mpsgraph-81167-2026-12-29_13_22_56-1431933386 (962816916 bytes) after loading 'decode'
+INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize verify
+INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize prefill_128
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+INFO: [compiled_model.cc:1161] NPU JIT compilation caching enabled with cache dir: ~/.cache/edge-llm-bench/litert-lm-npu/c6a1202a829ddd234650c1adaebfa7215c935c8b
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+W0000 00:00:1798518178.647589 -1946293621 llm_litert_npu_compiled_model_executor.cc:4192] Overriding use_hw_cache_update_for_npu=false to true because models with a ringbuffer require handwritten KV cache updates.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:2783] Tracked constant output tensor eoi_embedding with locked address
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:2783] Tracked constant output tensor eoa_embedding with locked address
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+~/code/edge-llm-bench-weekly-auto/scripts/litertlm_npu_mac.py:163: DeprecationWarning: enable_speculative_decoding is deprecated. Use speculative_decoding_config=SpeculativeDecodingConfig(mode=SpeculativeDecodingMode.ON) (or OFF) instead.
+  with engine.create_conversation(**turn.options) as conv:
+W0000 00:00:1798518178.906333 -1946293621 mel_filterbank.cc:163] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7a7edcf000, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7a7edcf120, name=GPU WebGPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7a7edcf060, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7a7edcee80, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798518179.097942 -1946290298 tasks.cc:767] Failed to get prefill profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+W0000 00:00:1798518183.638021 -1946290298 tasks.cc:860] Failed to get decode profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+~/code/edge-llm-bench-weekly-auto/scripts/litertlm_npu_mac.py:163: DeprecationWarning: enable_speculative_decoding is deprecated. Use speculative_decoding_config=SpeculativeDecodingConfig(mode=SpeculativeDecodingMode.ON) (or OFF) instead.
+  with engine.create_conversation(**turn.options) as conv:
+W0000 00:00:1798518183.816396 -1946293621 mel_filterbank.cc:163] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+W0000 00:00:1798518184.008616 -1946290298 tasks.cc:767] Failed to get prefill profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+W0000 00:00:1798518188.543896 -1946290298 tasks.cc:860] Failed to get decode profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+~/code/edge-llm-bench-weekly-auto/scripts/litertlm_npu_mac.py:163: DeprecationWarning: enable_speculative_decoding is deprecated. Use speculative_decoding_config=SpeculativeDecodingConfig(mode=SpeculativeDecodingMode.ON) (or OFF) instead.
+  with engine.create_conversation(**turn.options) as conv:
+W0000 00:00:1798518188.706165 -1946293621 mel_filterbank.cc:163] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+W0000 00:00:1798518188.894122 -1946290298 tasks.cc:767] Failed to get prefill profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+W0000 00:00:1798518193.422532 -1946290298 tasks.cc:860] Failed to get decode profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+~/code/edge-llm-bench-weekly-auto/scripts/litertlm_npu_mac.py:163: DeprecationWarning: enable_speculative_decoding is deprecated. Use speculative_decoding_config=SpeculativeDecodingConfig(mode=SpeculativeDecodingMode.ON) (or OFF) instead.
+  with engine.create_conversation(**turn.options) as conv:
+W0000 00:00:1798518193.588139 -1946293621 mel_filterbank.cc:163] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+W0000 00:00:1798518193.781576 -1946290298 tasks.cc:767] Failed to get prefill profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+W0000 00:00:1798518198.314435 -1946290298 tasks.cc:860] Failed to get decode profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7a7c47d320, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7a7c47d2c0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7a7c47d260, name=NpuAccelerator
