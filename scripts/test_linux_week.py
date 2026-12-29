@@ -226,6 +226,16 @@ class FetchTest(Quiet):
         with self.answers():
             week.fetch("org/a", self.opts)   # here already: nothing is asked
 
+    def test_a_cut_checksum_is_written_again(self):
+        self.path.parent.mkdir(parents=True)
+        self.path.write_bytes(self.DATA)
+        note = week.note_of(self.path)
+        for cut in (b"", sha(self.DATA)[:20].encode()):
+            note.write_bytes(cut)
+            with self.answers():
+                week.fetch("org/a", self.opts)
+            self.assertEqual(week.words_of(note), sha(self.DATA))
+
     def test_a_wrong_file_never_gets_the_name(self):
         wrong = b"x" * len(self.DATA)
         with self.answers(*[(200, wrong)] * week.FETCH_TRIES), self.assertRaisesRegex(ValueError, "checksum"):

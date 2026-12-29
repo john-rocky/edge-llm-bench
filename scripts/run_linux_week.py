@@ -193,13 +193,16 @@ def sha256(path):
 def fetch(model, opts):
     """One file at its Hub commit, checked against the Hub's SHA-256; a cut download goes on where it stopped."""
     path = model_path(model, opts)
-    if path.exists() and note_of(path).exists():
+    if path.exists() and re.fullmatch("[0-9a-f]{64}", words_of(note_of(path))):
         return
     repo, file = on_hub(model, opts["file"])
     revision, files = model_bits.hub_files(repo, opts["revision"])
     known = files.get(file)
     if revision != opts["revision"] or not known or not known["sha256"]:
         raise ValueError(f"no checksum on the Hub for {opts['file']} at {opts['revision']}")
+    if path.exists() and path.stat().st_size == known["size"] and sha256(path) == known["sha256"]:
+        note_of(path).write_text(known["sha256"] + "\n")      # a full disk had cut the note
+        return
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_name(path.name + ".part")
     url = f"{model_bits.HUB}/{repo}/resolve/{revision}/{urllib.parse.quote(file)}"
