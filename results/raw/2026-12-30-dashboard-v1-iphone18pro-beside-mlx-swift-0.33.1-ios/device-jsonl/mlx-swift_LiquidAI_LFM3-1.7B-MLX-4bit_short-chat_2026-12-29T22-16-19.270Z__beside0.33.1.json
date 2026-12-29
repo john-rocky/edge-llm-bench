@@ -1,0 +1,82 @@
+{
+  "conditions": {
+    "passState": "after a full pass",
+    "run": 2
+  },
+  "device": {
+    "appBuild": "20261228.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "mlx-swift 0.33.1 with mlx-swift-lm ca661dc6885f8603e911746838b60d312439a368, app 20261228.1 of 8088e57c9fd1",
+  "engineVersion": "0.33.1",
+  "id": "B50CBD86-A25E-4508-A4B8-F302FF653C60",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 103.1113033415999,
+    "decodeTokensPerSecondWallClock": 102.31654444933822,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 38,
+    "generatedTokenCount": 128,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 9.747982025146484,
+    "interTokenLatencyP95MS": 9.998917579650879,
+    "interTokenLatencyP99MS": 10.221004486083984,
+    "memoryAfterGenerationMB": 1098.5183868408203,
+    "memoryAfterLoadMB": 1114.5340118408203,
+    "memoryBaselineMB": 1114.5340118408203,
+    "memoryFinalResidentMB": 1268.515625,
+    "memoryMedianMB": 1101.4246368408203,
+    "memoryMedianResidentMB": 1268.515625,
+    "memoryPeakDuringDecodeMB": 1118.9871368408203,
+    "memoryPeakResidentMB": 1275.140625,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 21,
+    "promptTokensPerSecond": 565.016255051639,
+    "promptTokensPerSecondWallClock": 552.3250727400422,
+    "stopReason": "length",
+    "streamedChunkCount": 128,
+    "totalGenerationTimeSeconds": 1.2832750082015991
+  },
+  "model": {
+    "displayName": "LFM3-1.7B (4-bit)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "LiquidAI/LFM3-1.7B-MLX-4bit",
+    "id": "LiquidAI/LFM3-1.7B-MLX-4bit",
+    "onDiskSizeMB": 991,
+    "parameterCountB": 1.7,
+    "primaryFile": "",
+    "quantization": "Q4",
+    "sha256": "f69ad02ee21c1087b50aa7de457630072f67f39d035bcd1414a4627868e1a6bb"
+  },
+  "modelRevision": "91f34088d6946482cbcae11b85d4657093618c34",
+  "outputSample": "We need to explain \"on-device AI\" in simple terms. The user wants a clear, accessible explanation. I'll define it: running AI models directly on the device (like your phone or laptop) rather than in the cloud. Key points: privacy, speed, no internet needed, efficiency. I'll use an analogy maybe. Keep it short but warm. I'll structure: definition, why it matters, simple example. Avoid jargon. Let me write.</think>**On-device AI** is when an AI model runs right on your own device, like your phone or laptop, instead of sending your data to a",
+  "parameters": {
+    "maxTokens": 128,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "short-chat",
+  "timestamp": "2026-12-29T22:16:19Z"
+}

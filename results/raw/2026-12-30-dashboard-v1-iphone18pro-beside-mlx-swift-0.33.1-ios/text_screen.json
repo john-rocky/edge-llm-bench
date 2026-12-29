@@ -1,0 +1,121 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-30T07:43:06+09:00",
+ "written_by": "scripts/session_check.py 71840a52a",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 (0.33.1)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "We need to answer: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 dis…",
+   "run_rules": {
+    "042D2D58-997A-4D16-9689-DC7DBEFB2313": [],
+    "06651558-F8DD-4C49-9ABB-62976F3545B3": [],
+    "4466D9A1-B48C-46F6-9F8D-C95D652FAA44": [],
+    "58193129-72D2-4FC6-9DCD-87618A404ED7": [],
+    "6DE8B0E3-50E8-48DD-BC86-ADED6BD3681E": [],
+    "A58C0D3A-A875-4019-81E5-C68FBC071FEB": [],
+    "E4D6D5AE-EF44-40AF-A04C-481D730D48B6": [],
+    "FE930E5B-0BAF-481D-B39C-903CD3DF1EA2": []
+   }
+  },
+  "mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "We need to answer: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 dis…",
+   "run_rules": {
+    "0CCC1422-19C3-4D70-B950-FED416882B01": [],
+    "17CF3B4C-7B57-4B48-A4AE-F507AC480331": [],
+    "2902A2D5-8A81-425A-81DD-6EB0E20CA97A": [],
+    "29AFD9AA-5A8C-42D2-A750-859917D90A00": [],
+    "4C8B524D-D85A-48A9-B637-BCA95266FD10": [],
+    "9E7662CD-3125-4B74-AF04-E57E0D80045D": [],
+    "BF53BB4A-E355-42B5-8E0B-EA4BB8BF8223": [],
+    "E2437FA6-E160-4FEA-A7A0-561B58F3ABA3": []
+   }
+  },
+  "mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit short-chat (0.33.1)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "We need to explain \"on-device AI\" in simple terms. The user wants a clear, accessible explanation. I'll define it: running AI models directly on the device (li…",
+   "run_rules": {
+    "0E4E08EC-E97A-43DD-9CD8-6FA7527AB495": [],
+    "69C44C2E-F1E3-4124-82C3-3896FA87243A": [],
+    "6E092AD8-586D-470C-805F-90FAAD78CA19": [],
+    "80794D27-936F-42B6-8BDF-F5B4B83E5566": [],
+    "8D96E271-7B79-48D3-A290-74DE13842B0D": [],
+    "B0198499-9E54-4184-9DE6-ABA859FD0626": [],
+    "B3318111-EF9D-4F61-BF36-5DA5D1A73C9E": [],
+    "B50CBD86-A25E-4508-A4B8-F302FF653C60": []
+   }
+  },
+  "mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "We need to explain \"on-device AI\" in simple terms. The user wants a clear, accessible explanation. I'll define it: running AI models directly on the device (li…",
+   "run_rules": {
+    "0C5658CC-36F1-40AA-B38E-ABA3429611FE": [],
+    "1CBBBADA-943E-4367-9997-182B1CE54474": [],
+    "2978A4F1-00DE-401F-995C-087362DC5A03": [],
+    "92CDA1F4-D518-4909-B0C2-054AEB7D1602": [],
+    "B1F5E5D2-65C9-4674-B635-40A13FFB44CF": [],
+    "DB2666BC-8023-4843-ACD6-E393E29E62B3": [],
+    "E82DE4F5-2703-40D9-B261-51582139075E": [],
+    "F3CE94D3-4523-4072-B12F-F63970B901C4": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 (0.33.1)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Automatic Data Compression:** Cloud storage models often struggle to compress files efficiently due to the need for a server to process every file, wherea…",
+   "run_rules": {
+    "515C2EF3-189F-4E25-B4C1-A70D58B5D84E": [],
+    "53A43AE0-B4E6-4C68-AC48-FE9DF71B55B5": [],
+    "8857885B-6F46-4FBC-A1C3-79F09E3BE1F5": [],
+    "8AAC250C-19A4-4DE3-95C2-AC9C3B9B7E37": [],
+    "986EBCC6-3B7F-40A0-9C3C-535AC823028C": [],
+    "A6D20DDF-48F5-44C0-9432-B91F1ED0B915": [],
+    "EF09A585-C923-457C-AC42-E772ABAD92BE": [],
+    "EFCE34C9-AE44-48EB-841C-F8AA2831D9E7": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Automatic Data Compression:** Cloud storage models often struggle to compress files efficiently due to the need for a server to process every file, wherea…",
+   "run_rules": {
+    "2B311CC1-D6E2-4002-B013-6F5884171A8A": [],
+    "79250148-C0F2-4F41-86DB-043046AA1FA9": [],
+    "BA693728-5C88-476E-B90E-2C8F0EA7E941": [],
+    "C8A4BAD2-BDFE-4F77-BFFA-7BB72B3C04AD": [],
+    "D3530B44-5C85-4C51-9A19-791C3D027080": [],
+    "D4F47430-4B5F-4A38-A87E-C6794D67CAAE": [],
+    "E2151019-E1D2-49EA-A014-D532960A00AA": [],
+    "E89045F2-34E5-41C9-91AF-B4AF044A5169": []
+   }
+  }
+ }
+}

@@ -1,0 +1,84 @@
+{
+  "conditions": {
+    "passState": "after a full pass",
+    "promptVersion": "noref-2026-10-19",
+    "run": 3,
+    "thinking": false
+  },
+  "device": {
+    "appBuild": "20261228.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "mlx-swift 0.33.1 with mlx-swift-lm ca661dc6885f8603e911746838b60d312439a368, app 20261228.1 of 8088e57c9fd1",
+  "engineVersion": "0.33.1",
+  "id": "8857885B-6F46-4FBC-A1C3-79F09E3BE1F5",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2554,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 168.98615388913086,
+    "decodeTokensPerSecondWallClock": 168.33027718727962,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 292,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 5.761981010437012,
+    "interTokenLatencyP95MS": 6.447911262512207,
+    "interTokenLatencyP99MS": 6.71696662902832,
+    "memoryAfterGenerationMB": 671.9869079589844,
+    "memoryAfterLoadMB": 672.1275329589844,
+    "memoryBaselineMB": 672.1275329589844,
+    "memoryFinalResidentMB": 684.046875,
+    "memoryMedianMB": 672.0806579589844,
+    "memoryMedianResidentMB": 684.046875,
+    "memoryPeakDuringDecodeMB": 1108.4869079589844,
+    "memoryPeakResidentMB": 684.1875,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1359,
+    "promptTokensPerSecond": 4748.808653739211,
+    "promptTokensPerSecondWallClock": 4652.547395090226,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 1.8095879554748535
+  },
+  "model": {
+    "displayName": "Qwen 3.5 0.8B (4-bit)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "mlx-community/Qwen3.5-0.8B-MLX-4bit",
+    "id": "mlx-community/Qwen3.5-0.8B-MLX-4bit",
+    "onDiskSizeMB": 500,
+    "parameterCountB": 0.8,
+    "primaryFile": "",
+    "quantization": "Q4",
+    "sha256": "4dbdce3881b97161064094c74e538f2356ad0eda547d606e2cd505af321b1e84"
+  },
+  "modelRevision": "5d894f8cc4ef3e6c88537bf3746ed262f549da6a",
+  "outputSample": "1. **Automatic Data Compression:** Cloud storage models often struggle to compress files efficiently due to the need for a server to process every file, whereas on-device AI can utilize hardware acceleration to compress images, text, and audio files significantly faster and with much smaller file sizes.\n2. **Real-time Data Encryption:** Cloud models rely on expensive cloud servers to encrypt data, which can be slow and resource-intensive, while on-device AI can perform encryption locally without needing a dedicated cloud server, ensuring data remains secure even if the device is lost or stolen.\n3. **Local File Sync:** Cloud services require a constant internet connection to sync files, which can be unreliable during network outages or in areas with poor signal strength, whereas on-device AI can sync files directly to the device without relying on the cloud network entirely.\n4. **Dynamic Resource Allocation:** Cloud models must allocate resources (like RAM or CPU) based on the user's current usage patterns, which can lead to wasted resources if the device is idle or if the user changes their usage habits, while on-device AI can adapt its processing power in real-time to match the device's needs.\n5. **Local Data Privacy:** Cloud models require users to upload their data to a cloud server, which means that any",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-29T22:14:10Z"
+}

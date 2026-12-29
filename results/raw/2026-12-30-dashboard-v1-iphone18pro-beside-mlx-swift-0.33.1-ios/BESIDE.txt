@@ -1,0 +1,5 @@
+LEFT OUT mlx-swift Qwen/Qwen3-4B-MLX-4bit short-chat beside=0.33.1: no time for its four launches
+REFUSED mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit short-chat beside=0.33.1 reason=launch-failed (launch 1 of 4 (old) says no records)
+PAIR mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 beside=0.33.1: decode 185.2 -> 167.2 tok/s (-9.7 %; between a version's own launches: -0.1 % and +1.2 %), old new new old, 6 and 6 warm runs
+PAIR mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit short-chat beside=0.33.1: decode 103.1 -> 103.2 tok/s (+0.1 %; between a version's own launches: +0.1 % and -0.0 %), old new new old, 6 and 6 warm runs
+PAIR mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 beside=0.33.1: decode 98.4 -> 98.5 tok/s (+0.0 %; between a version's own launches: +0.2 % and +0.1 %), old new new old, 6 and 6 warm runs

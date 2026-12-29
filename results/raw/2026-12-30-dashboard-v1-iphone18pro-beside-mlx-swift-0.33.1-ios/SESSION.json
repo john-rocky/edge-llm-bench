@@ -1,0 +1,21 @@
+{
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1",
+ "phase": "payload",
+ "platform": "iphone",
+ "device_key": "iphone18pro",
+ "device_display": "iPhone 18 Pro",
+ "device_identifier": "iPhone19,2",
+ "campaign": "results/raw/2026-12-30-dashboard-v1-iphone18pro-beside-mlx-swift-0.33.1-ios",
+ "cells": "matrices/iphone-beside-v1.cells",
+ "beside": "mlx-swift=0.33.1",
+ "admitted": true,
+ "reason": "Every row stands between two launches of the pinned version that agree.",
+ "own_anchor": "Every row stands between two launches of the pinned version that agree.",
+ "cells_expected": 3,
+ "cells_with_records": 3,
+ "started": "2026-12-30 06:37:19",
+ "ended": "2026-12-30 07:28:36",
+ "verdict": "COMPLETED",
+ "runner_exit": 0
+}

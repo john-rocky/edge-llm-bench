@@ -1,0 +1,590 @@
+{
+ "schema": 1,
+ "pairs": [
+  {
+   "runtime": "mlx-swift",
+   "model": "mlx-community/Qwen3.5-0.8B-MLX-4bit",
+   "task": "long-context-1024-gen256",
+   "slug": "mlx-swift_mlx-community_Qwen3_5-0_8B-MLX-4bit_long-context-1024-gen256",
+   "tag": "0.33.1",
+   "platform": "ios",
+   "programs": {
+    "old": {
+     "number": "20261226.1",
+     "commit": "8088e57c9fd1811d00defffb39a28b17d6db2625",
+     "code": "f78b229c9047b4891603d509b9edeefa8ac28ab47735356077c49bc4e7a7dbd8",
+     "xcode": "27A266a",
+     "sdk": "24A430",
+     "engines": {
+      "litert-lm": "v0.21.0",
+      "llama.cpp": "b13368",
+      "mlx-swift": "0.33.0",
+      "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+      "core-ai": "1.0.0-10-gbd3c539",
+      "cactus": "1ace6d78",
+      "onnxruntime-genai": "onnxruntime-genai 0.17.0 (release ios xcframework)"
+     },
+     "stamps": {
+      "litert-lm": "v0.21.0",
+      "llama.cpp": "b13368",
+      "mlx-swift": "ca661dc6885f8603e911746838b60d312439a368",
+      "core-ai": "1.0.0-10-gbd3c539",
+      "cactus": "1ace6d78",
+      "onnxruntime-genai": "onnxruntime-genai 0.17.0 (release ios xcframework)"
+     },
+     "beside": null,
+     "binaries": {
+      "litert-lm": [
+       "C6C2B214-0A5C-3787-8595-D89565C72757"
+      ],
+      "llama.cpp": [
+       "A76D21D0-8B44-34FF-B9A6-847315D2A5BA"
+      ]
+     },
+     "mlx_commits": {
+      "mlx-swift": "7ede4fd6d05f63305c1c0ebf4f8c1909a637c574",
+      "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368"
+     },
+     "program_sha256": "4e4ede1cf9dfc458261d8b089e7773801c0fd2f994a107a7ae1a55218da3bbde"
+    },
+    "new": {
+     "number": "20261228.1",
+     "commit": "8088e57c9fd1811d00defffb39a28b17d6db2625",
+     "code": "f78b229c9047b4891603d509b9edeefa8ac28ab47735356077c49bc4e7a7dbd8",
+     "xcode": "27A266a",
+     "sdk": "24A430",
+     "engines": {
+      "litert-lm": "v0.21.0",
+      "llama.cpp": "b13368",
+      "mlx-swift": "0.33.1",
+      "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+      "core-ai": "1.0.0-10-gbd3c539",
+      "cactus": "1ace6d78",
+      "onnxruntime-genai": "onnxruntime-genai 0.17.0 (release ios xcframework)"
+     },
+     "stamps": {
+      "litert-lm": "v0.21.0",
+      "llama.cpp": "b13368",
+      "mlx-swift": "0.33.1",
+      "core-ai": "1.0.0-10-gbd3c539",
+      "cactus": "1ace6d78",
+      "onnxruntime-genai": "onnxruntime-genai 0.17.0 (release ios xcframework)"
+     },
+     "beside": "mlx-swift=0.33.1",
+     "binaries": {
+      "litert-lm": [
+       "C6C2B214-0A5C-3787-8595-D89565C72757"
+      ],
+      "llama.cpp": [
+       "A76D21D0-8B44-34FF-B9A6-847315D2A5BA"
+      ]
+     },
+     "mlx_commits": {
+      "mlx-swift": "4838dd67987ffb10bfa75005cdf5f8766171d3e8",
+      "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368"
+     },
+     "program_sha256": "f062f8dc784f69eaf3c38e21526be275845409ab6a3b3c253fba2a72db865a1c"
+    }
+   },
+   "counts": true,
+   "pinned": "0.33.0",
+   "order": [
+    "old",
+    "new",
+    "new",
+    "old"
+   ],
+   "launches": [
+    {
+     "side": "old",
+     "folder": "blocks/1-old",
+     "started": "2026-12-29T21:51:17Z",
+     "ids": [
+      "79250148-C0F2-4F41-86DB-043046AA1FA9",
+      "E89045F2-34E5-41C9-91AF-B4AF044A5169",
+      "D4F47430-4B5F-4A38-A87E-C6794D67CAAE",
+      "2B311CC1-D6E2-4002-B013-6F5884171A8A"
+     ],
+     "decode": 185.230336259233,
+     "prefill": 4664.717982669525,
+     "ttftMS": 298,
+     "peakMemoryMB": null,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "folder": "blocks/2-new",
+     "started": "2026-12-29T22:00:28Z",
+     "ids": [
+      "EFCE34C9-AE44-48EB-841C-F8AA2831D9E7",
+      "8AAC250C-19A4-4DE3-95C2-AC9C3B9B7E37",
+      "EF09A585-C923-457C-AC42-E772ABAD92BE",
+      "986EBCC6-3B7F-40A0-9C3C-535AC823028C"
+     ],
+     "decode": 165.86831569734852,
+     "prefill": 4731.203320108236,
+     "ttftMS": 293,
+     "peakMemoryMB": null,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "folder": "blocks/3-new",
+     "started": "2026-12-29T22:14:06Z",
+     "ids": [
+      "53A43AE0-B4E6-4C68-AC48-FE9DF71B55B5",
+      "A6D20DDF-48F5-44C0-9432-B91F1ED0B915",
+      "8857885B-6F46-4FBC-A1C3-79F09E3BE1F5",
+      "515C2EF3-189F-4E25-B4C1-A70D58B5D84E"
+     ],
+     "decode": 167.81273659529393,
+     "prefill": 4748.808653739211,
+     "ttftMS": 292,
+     "peakMemoryMB": null,
+     "warmRuns": 3
+    },
+    {
+     "side": "old",
+     "folder": "blocks/4-old",
+     "started": "2026-12-29T22:23:20Z",
+     "ids": [
+      "C8A4BAD2-BDFE-4F77-BFFA-7BB72B3C04AD",
+      "D3530B44-5C85-4C51-9A19-791C3D027080",
+      "E2151019-E1D2-49EA-A014-D532960A00AA",
+      "BA693728-5C88-476E-B90E-2C8F0EA7E941"
+     ],
+     "decode": 185.13430059090837,
+     "prefill": 4779.757464205648,
+     "ttftMS": 292,
+     "peakMemoryMB": null,
+     "warmRuns": 3
+    }
+   ],
+   "old": {
+    "decode": 185.1823184250707,
+    "prefill": 4677.435752684407,
+    "ttftMS": 296.5,
+    "peakMemoryMB": null,
+    "warmRuns": 6
+   },
+   "new": {
+    "decode": 167.20093580106965,
+    "prefill": 4740.005986923723,
+    "ttftMS": 292.5,
+    "peakMemoryMB": null,
+    "warmRuns": 6
+   },
+   "changePct": {
+    "decode": -9.7,
+    "prefill": 1.3,
+    "ttftMS": -1.3,
+    "peakMemoryMB": null
+   },
+   "driftPct": {
+    "old": {
+     "decode": -0.1,
+     "prefill": 2.5,
+     "ttftMS": -2.0,
+     "peakMemoryMB": null
+    },
+    "new": {
+     "decode": 1.2,
+     "prefill": 0.4,
+     "ttftMS": -0.3,
+     "peakMemoryMB": null
+    }
+   },
+   "differences": []
+  },
+  {
+   "runtime": "mlx-swift",
+   "model": "LiquidAI/LFM3-1.7B-MLX-4bit",
+   "task": "short-chat",
+   "slug": "mlx-swift_LiquidAI_LFM3-1_7B-MLX-4bit_short-chat",
+   "tag": "0.33.1",
+   "platform": "ios",
+   "programs": {
+    "old": {
+     "number": "20261226.1",
+     "commit": "8088e57c9fd1811d00defffb39a28b17d6db2625",
+     "code": "f78b229c9047b4891603d509b9edeefa8ac28ab47735356077c49bc4e7a7dbd8",
+     "xcode": "27A266a",
+     "sdk": "24A430",
+     "engines": {
+      "litert-lm": "v0.21.0",
+      "llama.cpp": "b13368",
+      "mlx-swift": "0.33.0",
+      "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+      "core-ai": "1.0.0-10-gbd3c539",
+      "cactus": "1ace6d78",
+      "onnxruntime-genai": "onnxruntime-genai 0.17.0 (release ios xcframework)"
+     },
+     "stamps": {
+      "litert-lm": "v0.21.0",
+      "llama.cpp": "b13368",
+      "mlx-swift": "ca661dc6885f8603e911746838b60d312439a368",
+      "core-ai": "1.0.0-10-gbd3c539",
+      "cactus": "1ace6d78",
+      "onnxruntime-genai": "onnxruntime-genai 0.17.0 (release ios xcframework)"
+     },
+     "beside": null,
+     "binaries": {
+      "litert-lm": [
+       "C6C2B214-0A5C-3787-8595-D89565C72757"
+      ],
+      "llama.cpp": [
+       "A76D21D0-8B44-34FF-B9A6-847315D2A5BA"
+      ]
+     },
+     "mlx_commits": {
+      "mlx-swift": "7ede4fd6d05f63305c1c0ebf4f8c1909a637c574",
+      "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368"
+     },
+     "program_sha256": "4e4ede1cf9dfc458261d8b089e7773801c0fd2f994a107a7ae1a55218da3bbde"
+    },
+    "new": {
+     "number": "20261228.1",
+     "commit": "8088e57c9fd1811d00defffb39a28b17d6db2625",
+     "code": "f78b229c9047b4891603d509b9edeefa8ac28ab47735356077c49bc4e7a7dbd8",
+     "xcode": "27A266a",
+     "sdk": "24A430",
+     "engines": {
+      "litert-lm": "v0.21.0",
+      "llama.cpp": "b13368",
+      "mlx-swift": "0.33.1",
+      "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+      "core-ai": "1.0.0-10-gbd3c539",
+      "cactus": "1ace6d78",
+      "onnxruntime-genai": "onnxruntime-genai 0.17.0 (release ios xcframework)"
+     },
+     "stamps": {
+      "litert-lm": "v0.21.0",
+      "llama.cpp": "b13368",
+      "mlx-swift": "0.33.1",
+      "core-ai": "1.0.0-10-gbd3c539",
+      "cactus": "1ace6d78",
+      "onnxruntime-genai": "onnxruntime-genai 0.17.0 (release ios xcframework)"
+     },
+     "beside": "mlx-swift=0.33.1",
+     "binaries": {
+      "litert-lm": [
+       "C6C2B214-0A5C-3787-8595-D89565C72757"
+      ],
+      "llama.cpp": [
+       "A76D21D0-8B44-34FF-B9A6-847315D2A5BA"
+      ]
+     },
+     "mlx_commits": {
+      "mlx-swift": "4838dd67987ffb10bfa75005cdf5f8766171d3e8",
+      "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368"
+     },
+     "program_sha256": "f062f8dc784f69eaf3c38e21526be275845409ab6a3b3c253fba2a72db865a1c"
+    }
+   },
+   "counts": true,
+   "pinned": "0.33.0",
+   "order": [
+    "old",
+    "new",
+    "new",
+    "old"
+   ],
+   "launches": [
+    {
+     "side": "old",
+     "folder": "blocks/1-old",
+     "started": "2026-12-29T21:53:26Z",
+     "ids": [
+      "2978A4F1-00DE-401F-995C-087362DC5A03",
+      "E82DE4F5-2703-40D9-B261-51582139075E",
+      "92CDA1F4-D518-4909-B0C2-054AEB7D1602",
+      "1CBBBADA-943E-4367-9997-182B1CE54474"
+     ],
+     "decode": 103.06779354339069,
+     "prefill": 320.52774765464085,
+     "ttftMS": 66,
+     "peakMemoryMB": null,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "folder": "blocks/2-new",
+     "started": "2026-12-29T22:02:35Z",
+     "ids": [
+      "8D96E271-7B79-48D3-A290-74DE13842B0D",
+      "6E092AD8-586D-470C-805F-90FAAD78CA19",
+      "B3318111-EF9D-4F61-BF36-5DA5D1A73C9E",
+      "80794D27-936F-42B6-8BDF-F5B4B83E5566"
+     ],
+     "decode": 103.23687184752575,
+     "prefill": 567.1390701612618,
+     "ttftMS": 38,
+     "peakMemoryMB": null,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "folder": "blocks/3-new",
+     "started": "2026-12-29T22:16:17Z",
+     "ids": [
+      "B0198499-9E54-4184-9DE6-ABA859FD0626",
+      "B50CBD86-A25E-4508-A4B8-F302FF653C60",
+      "0E4E08EC-E97A-43DD-9CD8-6FA7527AB495",
+      "69C44C2E-F1E3-4124-82C3-3896FA87243A"
+     ],
+     "decode": 103.21897855547509,
+     "prefill": 565.016255051639,
+     "ttftMS": 38,
+     "peakMemoryMB": null,
+     "warmRuns": 3
+    },
+    {
+     "side": "old",
+     "folder": "blocks/4-old",
+     "started": "2026-12-29T22:25:29Z",
+     "ids": [
+      "DB2666BC-8023-4843-ACD6-E393E29E62B3",
+      "F3CE94D3-4523-4072-B12F-F63970B901C4",
+      "0C5658CC-36F1-40AA-B38E-ABA3429611FE",
+      "B1F5E5D2-65C9-4674-B635-40A13FFB44CF"
+     ],
+     "decode": 103.20092284193333,
+     "prefill": 322.2097463633587,
+     "ttftMS": 66,
+     "peakMemoryMB": null,
+     "warmRuns": 3
+    }
+   ],
+   "old": {
+    "decode": 103.14099570961932,
+    "prefill": 320.9323451486341,
+    "ttftMS": 66.0,
+    "peakMemoryMB": null,
+    "warmRuns": 6
+   },
+   "new": {
+    "decode": 103.22792520150043,
+    "prefill": 566.0776626064503,
+    "ttftMS": 38.0,
+    "peakMemoryMB": null,
+    "warmRuns": 6
+   },
+   "changePct": {
+    "decode": 0.1,
+    "prefill": 76.4,
+    "ttftMS": -42.4,
+    "peakMemoryMB": null
+   },
+   "driftPct": {
+    "old": {
+     "decode": 0.1,
+     "prefill": 0.5,
+     "ttftMS": 0.0,
+     "peakMemoryMB": null
+    },
+    "new": {
+     "decode": -0.0,
+     "prefill": -0.4,
+     "ttftMS": 0.0,
+     "peakMemoryMB": null
+    }
+   },
+   "differences": []
+  },
+  {
+   "runtime": "mlx-swift",
+   "model": "LiquidAI/LFM3-1.7B-MLX-4bit",
+   "task": "long-context-1024-gen256",
+   "slug": "mlx-swift_LiquidAI_LFM3-1_7B-MLX-4bit_long-context-1024-gen256",
+   "tag": "0.33.1",
+   "platform": "ios",
+   "programs": {
+    "old": {
+     "number": "20261226.1",
+     "commit": "8088e57c9fd1811d00defffb39a28b17d6db2625",
+     "code": "f78b229c9047b4891603d509b9edeefa8ac28ab47735356077c49bc4e7a7dbd8",
+     "xcode": "27A266a",
+     "sdk": "24A430",
+     "engines": {
+      "litert-lm": "v0.21.0",
+      "llama.cpp": "b13368",
+      "mlx-swift": "0.33.0",
+      "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+      "core-ai": "1.0.0-10-gbd3c539",
+      "cactus": "1ace6d78",
+      "onnxruntime-genai": "onnxruntime-genai 0.17.0 (release ios xcframework)"
+     },
+     "stamps": {
+      "litert-lm": "v0.21.0",
+      "llama.cpp": "b13368",
+      "mlx-swift": "ca661dc6885f8603e911746838b60d312439a368",
+      "core-ai": "1.0.0-10-gbd3c539",
+      "cactus": "1ace6d78",
+      "onnxruntime-genai": "onnxruntime-genai 0.17.0 (release ios xcframework)"
+     },
+     "beside": null,
+     "binaries": {
+      "litert-lm": [
+       "C6C2B214-0A5C-3787-8595-D89565C72757"
+      ],
+      "llama.cpp": [
+       "A76D21D0-8B44-34FF-B9A6-847315D2A5BA"
+      ]
+     },
+     "mlx_commits": {
+      "mlx-swift": "7ede4fd6d05f63305c1c0ebf4f8c1909a637c574",
+      "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368"
+     },
+     "program_sha256": "4e4ede1cf9dfc458261d8b089e7773801c0fd2f994a107a7ae1a55218da3bbde"
+    },
+    "new": {
+     "number": "20261228.1",
+     "commit": "8088e57c9fd1811d00defffb39a28b17d6db2625",
+     "code": "f78b229c9047b4891603d509b9edeefa8ac28ab47735356077c49bc4e7a7dbd8",
+     "xcode": "27A266a",
+     "sdk": "24A430",
+     "engines": {
+      "litert-lm": "v0.21.0",
+      "llama.cpp": "b13368",
+      "mlx-swift": "0.33.1",
+      "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+      "core-ai": "1.0.0-10-gbd3c539",
+      "cactus": "1ace6d78",
+      "onnxruntime-genai": "onnxruntime-genai 0.17.0 (release ios xcframework)"
+     },
+     "stamps": {
+      "litert-lm": "v0.21.0",
+      "llama.cpp": "b13368",
+      "mlx-swift": "0.33.1",
+      "core-ai": "1.0.0-10-gbd3c539",
+      "cactus": "1ace6d78",
+      "onnxruntime-genai": "onnxruntime-genai 0.17.0 (release ios xcframework)"
+     },
+     "beside": "mlx-swift=0.33.1",
+     "binaries": {
+      "litert-lm": [
+       "C6C2B214-0A5C-3787-8595-D89565C72757"
+      ],
+      "llama.cpp": [
+       "A76D21D0-8B44-34FF-B9A6-847315D2A5BA"
+      ]
+     },
+     "mlx_commits": {
+      "mlx-swift": "4838dd67987ffb10bfa75005cdf5f8766171d3e8",
+      "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368"
+     },
+     "program_sha256": "f062f8dc784f69eaf3c38e21526be275845409ab6a3b3c253fba2a72db865a1c"
+    }
+   },
+   "counts": true,
+   "pinned": "0.33.0",
+   "order": [
+    "old",
+    "new",
+    "new",
+    "old"
+   ],
+   "launches": [
+    {
+     "side": "old",
+     "folder": "blocks/1-old",
+     "started": "2026-12-29T21:55:35Z",
+     "ids": [
+      "9E7662CD-3125-4B74-AF04-E57E0D80045D",
+      "29AFD9AA-5A8C-42D2-A750-859917D90A00",
+      "17CF3B4C-7B57-4B48-A4AE-F507AC480331",
+      "4C8B524D-D85A-48A9-B637-BCA95266FD10"
+     ],
+     "decode": 98.3119896493053,
+     "prefill": 2401.2736014020375,
+     "ttftMS": 673,
+     "peakMemoryMB": null,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "folder": "blocks/2-new",
+     "started": "2026-12-29T22:04:45Z",
+     "ids": [
+      "6DE8B0E3-50E8-48DD-BC86-ADED6BD3681E",
+      "58193129-72D2-4FC6-9DCD-87618A404ED7",
+      "E4D6D5AE-EF44-40AF-A04C-481D730D48B6",
+      "FE930E5B-0BAF-481D-B39C-903CD3DF1EA2"
+     ],
+     "decode": 98.39145573546604,
+     "prefill": 2687.0720922852915,
+     "ttftMS": 602,
+     "peakMemoryMB": null,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "folder": "blocks/3-new",
+     "started": "2026-12-29T22:18:28Z",
+     "ids": [
+      "4466D9A1-B48C-46F6-9F8D-C95D652FAA44",
+      "042D2D58-997A-4D16-9689-DC7DBEFB2313",
+      "A58C0D3A-A875-4019-81E5-C68FBC071FEB",
+      "06651558-F8DD-4C49-9ABB-62976F3545B3"
+     ],
+     "decode": 98.53839706931039,
+     "prefill": 2686.1890829412387,
+     "ttftMS": 602,
+     "peakMemoryMB": null,
+     "warmRuns": 3
+    },
+    {
+     "side": "old",
+     "folder": "blocks/4-old",
+     "started": "2026-12-29T22:27:39Z",
+     "ids": [
+      "BF53BB4A-E355-42B5-8E0B-EA4BB8BF8223",
+      "2902A2D5-8A81-425A-81DD-6EB0E20CA97A",
+      "0CCC1422-19C3-4D70-B950-FED416882B01",
+      "E2437FA6-E160-4FEA-A7A0-561B58F3ABA3"
+     ],
+     "decode": 98.55512940559125,
+     "prefill": 2406.5257579762374,
+     "ttftMS": 671,
+     "peakMemoryMB": null,
+     "warmRuns": 3
+    }
+   ],
+   "old": {
+    "decode": 98.43355952744827,
+    "prefill": 2405.276219555777,
+    "ttftMS": 671.5,
+    "peakMemoryMB": null,
+    "warmRuns": 6
+   },
+   "new": {
+    "decode": 98.4649290862246,
+    "prefill": 2686.630587613265,
+    "ttftMS": 602.0,
+    "peakMemoryMB": null,
+    "warmRuns": 6
+   },
+   "changePct": {
+    "decode": 0.0,
+    "prefill": 11.7,
+    "ttftMS": -10.3,
+    "peakMemoryMB": null
+   },
+   "driftPct": {
+    "old": {
+     "decode": 0.2,
+     "prefill": 0.2,
+     "ttftMS": -0.3,
+     "peakMemoryMB": null
+    },
+    "new": {
+     "decode": 0.1,
+     "prefill": -0.0,
+     "ttftMS": 0.0,
+     "peakMemoryMB": null
+    }
+   },
+   "differences": []
+  }
+ ]
+}

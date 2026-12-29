@@ -1,0 +1,82 @@
+{
+  "conditions": {
+    "passState": "after a full pass",
+    "promptVersion": "noref-2026-10-19",
+    "run": 4
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "E2437FA6-E160-4FEA-A7A0-561B58F3ABA3",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2554,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 98.55512940559125,
+    "decodeTokensPerSecondWallClock": 98.17078819563179,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 671,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 10.17296314239502,
+    "interTokenLatencyP95MS": 10.351061820983887,
+    "interTokenLatencyP99MS": 10.677933692932129,
+    "memoryAfterGenerationMB": 1145.9560470581055,
+    "memoryAfterLoadMB": 1146.0341720581055,
+    "memoryBaselineMB": 1146.0341720581055,
+    "memoryFinalResidentMB": 1261.84375,
+    "memoryMedianMB": 1147.9560470581055,
+    "memoryMedianResidentMB": 1261.84375,
+    "memoryPeakDuringDecodeMB": 1471.6591720581055,
+    "memoryPeakResidentMB": 1261.84375,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1602,
+    "promptTokensPerSecond": 2406.5257579762374,
+    "promptTokensPerSecondWallClock": 2386.6812397802523,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 3.272976040840149
+  },
+  "model": {
+    "displayName": "LFM3-1.7B (4-bit)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "LiquidAI/LFM3-1.7B-MLX-4bit",
+    "id": "LiquidAI/LFM3-1.7B-MLX-4bit",
+    "onDiskSizeMB": 991,
+    "parameterCountB": 1.7,
+    "primaryFile": "",
+    "quantization": "Q4",
+    "sha256": "f69ad02ee21c1087b50aa7de457630072f67f39d035bcd1414a4627868e1a6bb"
+  },
+  "modelRevision": "91f34088d6946482cbcae11b85d4657093618c34",
+  "outputSample": "We need to answer: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early.\"\n\nSo we need to produce 25 distinct things that on-device AI (i.e., AI running on the phone) can do that a cloud model cannot. For each item, number it (1., 2., etc.) and give two full sentences of explanation. So each item will have two sentences. We need to ensure we have 25 items. We need to think of capabilities that are limited by latency, privacy, offline, no internet, low latency, real-time inference, handling of local data, etc.\n\nPotential items:\n\n1. Real-time language processing without network latency.\n2. On-device privacy: processing data locally without sending to server.\n3. Adaptive to device hardware constraints (e.g., limited compute, memory).\n4. Continuous updates to model parameters on-device.\n5. Ability to run on low-power devices.\n6. Instant response to user queries.\n7. Offline operation",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-29T22:27:50Z"
+}
