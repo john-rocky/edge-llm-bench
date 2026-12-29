@@ -1,0 +1,146 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+CPUTIME 1798381914.359100
+VmHWM:	  937168 kB
+VmRSS:	  781456 kB
+Cpus_allowed_list:	0-7
+SOCKET 97127716 unix
+VmHWM:	 1429964 kB
+VmRSS:	 1428940 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1429968 kB
+VmRSS:	 1426772 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1429976 kB
+VmRSS:	 1426780 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4396800
+CPUTIME 1798381916.949665
+VmHWM:	 1429988 kB
+VmRSS:	 1426792 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4185600
+CPUTIME 1798381917.462925
+VmHWM:	 2035560 kB
+VmRSS:	 1693832 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+CPUTIME 1798381917.980278
+VmHWM:	 2035560 kB
+VmRSS:	 1401556 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+CPUTIME 1798381918.499140
+VmHWM:	 2035560 kB
+VmRSS:	 1401568 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2035560 kB
+VmRSS:	 1401604 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+CPUTIME 1798381919.539830
+VmHWM:	 2035560 kB
+VmRSS:	 1401652 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3859200
+CPUTIME 1798381920.058273
+VmHWM:	 2035560 kB
+VmRSS:	 1401692 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3859200
+CPUTIME 1798381920.578552
+VmHWM:	 2035560 kB
+VmRSS:	 1401724 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3859200
+CPUTIME 1798381921.098982
+VmHWM:	 2035560 kB
+VmRSS:	 1401764 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2035560 kB
+VmRSS:	 1438560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2035560 kB
+VmRSS:	 1479064 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3648000
+CPUTIME 1798381922.650187
+VmHWM:	 2035560 kB
+VmRSS:	 1479448 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+CPUTIME 1798381923.163764
+VmHWM:	 2035560 kB
+VmRSS:	 1479448 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2035560 kB
+VmRSS:	 1479832 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2087316 kB
+VmRSS:	 1479544 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2087316 kB
+VmRSS:	 1479544 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+CPUTIME 1798381925.238511
+VmHWM:	 2087316 kB
+VmRSS:	 1479544 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2087316 kB
+VmRSS:	 1479544 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2087316 kB
+VmRSS:	 1479544 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2087316 kB
+VmRSS:	 1479544 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2496000 2438400
+CPUTIME 1798381927.339248
+VmHWM:	 2087316 kB
+VmRSS:	 1479544 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2087316 kB
+VmRSS:	 1479544 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2087316 kB
+VmRSS:	 1479544 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+CPUTIME 1798381928.916790
+VmHWM:	 2087316 kB
+VmRSS:	 1479544 kB
+Cpus_allowed_list:	0-7
+===ENGINE_OUTPUT===
+Batch size: 1, prompt tokens: 1024, tokens to generate: 256
+Model Creation Latency: 932.462 ms
+Tokenizer Creation Latency: 286.425 ms
+Generator Creation Latency: 52.8538 ms
+First Warmup AppendTokenSequences Latency: 2219.9 ms
+Prompt processing (time to first token):
+	avg (us):       2.47691e+06
+	avg (tokens/s): 413.418
+	p50 (us):       2.47691e+06
+	stddev (us):    0
+	n:              1 * 1024 token(s)
+Token generation:
+	avg (us):       19957.5
+	avg (tokens/s): 50.1065
+	p50 (us):       19834.5
+	stddev (us):    2385.72
+	n:              255 * 1 token(s)
+Token sampling:
+	avg (us):       214.167
+	avg (tokens/s): 4669.25
+	p50 (us):       214.167
+	stddev (us):    0
+	n:              1 * 1 token(s)
+E2E generation (entire generation loop):
+	avg (ms):       7566.3
+	p50 (ms):       7566.3
+	stddev (ms):    0
+	n:              1
+Peak working set size: 2137411584 bytes (1.99 GB)
+EXIT_CODE=0

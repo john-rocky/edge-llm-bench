@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "id": "8f66dac7-13e0-432d-8ba9-f9472165f539",
+  "runtime": "onnxruntime-genai-cpu",
+  "engineVersion": "onnxruntime-genai 0.17.0 (release aar) + onnxruntime-android 1.32.0 (Maven)",
+  "engineArtifact": "1d21d08c64933086c1b12a024b2fac55f3d5fb58de4625da5f8b5a3c6975b2f6",
+  "model": {
+    "id": "onnx-community/Qwen3-4B-ONNX",
+    "hfRevision": "98ddba15d05dede4435afb63f13280abcdbc2a48",
+    "quantization": "int4 + int8 mixed MatMulNBits (143 int4 / 110 int8 of 253; per-layer int8 overrides as published), block 128, asymmetric uint8 zero points, fp32 scales, accuracy_level 4; int8 block-128 GatherBlockQuantized embedding; fp32 activations and KV (onnx-community cpu-int4-kld-block-128, Olive 0.11.0.dev0 + ORT GenAI model builder, PR #3 2026-04-20)",
+    "file": "onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128",
+    "sha256": "b4547cf9327bd532cb81703cf013f958117ba5a3e5a81c7c79a33aba534ff337",
+    "bytes": 2885954514,
+    "files": {
+      "chat_template.jinja": {
+        "bytes": 4168,
+        "sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+      },
+      "config.json": {
+        "bytes": 9567,
+        "sha256": "0bfeedcfa808cb8404e75d32cef3cdb6c566631acdb7c0edbe9e6945763c6989"
+      },
+      "genai_config.json": {
+        "bytes": 1520,
+        "sha256": "dcb9aa8dd93b1acc17a2df193811c200ab540932c20a98ce4d4d23ce88a69b7d"
+      },
+      "model.onnx": {
+        "bytes": 519634,
+        "sha256": "b4547cf9327bd532cb81703cf013f958117ba5a3e5a81c7c79a33aba534ff337"
+      },
+      "model.onnx.data": {
+        "bytes": 2885434880,
+        "sha256": "d6003acd70841b99a44ce4c21d13dc42244e3ec3b7c12d70919f9b55440bbc45"
+      },
+      "tokenizer.json": {
+        "bytes": 11422648,
+        "sha256": "979d160e081df25a1bf7f4e2e8f4c441b5dfdc9a8e84aec9f32e80445e1b59b8"
+      },
+      "tokenizer_config.json": {
+        "bytes": 663,
+        "sha256": "bfd13b57b2e0c2cb582f311c0895f077d16a868c0dc61e4dbbba544a835341d6"
+      }
+    }
+  },
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-27T15:00:09Z",
+  "device": {
+    "modelIdentifier": "SM-S942Q",
+    "systemName": "Android",
+    "systemVersion": "16",
+    "securityPatch": "2026-08-05",
+    "systemBuild": "BP4A.251205.006/S942QOPS1AZH9",
+    "soc": "SM8850",
+    "product": "m1q",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "serialSha256": "ba2ac4288e9e43851f4ac49a6236c1fe7332c6aed901e6c377db517eaf14bc55"
+  },
+  "conditions": {
+    "sampler": "greedy",
+    "cpuAffinity": "none",
+    "cpuSetupForm": 1,
+    "engineCommand": "/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/ortgenai_run -i /data/local/tmp/llmbench/models/onnx-community_Qwen3-4B-ONNX_cpu-int4-kld-block-128 --prompt_file /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -g 256 -ml 2048 --passes 2 --rest 120",
+    "cpusAllowedList": "0-7",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 1996.8,
+        "start": 3628.8,
+        "hw": 3628.8,
+        "cpus": "0-5"
+      },
+      "policy6": {
+        "min": 1977.6,
+        "start": 4742.4,
+        "hw": 4742.4,
+        "cpus": "6-7"
+      }
+    },
+    "contextTokens": 2048,
+    "promptVersion": "noref-2026-10-19",
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 0,
+    "batteryTemperatureInitialC": 28.9,
+    "batteryTemperatureFinalC": 34.8,
+    "clockWait": {
+      "waitedSeconds": 0.1,
+      "limitSeconds": 1200,
+      "timedOut": false
+    },
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "2",
+    "elapsedSeconds": 201.2,
+    "exitCode": 0,
+    "engineSockets": {
+      "unix": 1,
+      "inet": 0
+    },
+    "chatMode": "single-turn, model chat_template.jinja default (Qwen3 thinking on)",
+    "telemetry": "off: ORT_DISABLE_TELEMETRY=1 before init + OgaSetTelemetryEnabled(false)",
+    "metricDefinitions": "prefill tok/s = promptTokenCount / prefill_ms, the wall clock of ortgenai_run's AppendTokenSequences(prompt) (prompt forward pass + logits); TTFT = ttft_ms = AppendTokenSequences + the first GenerateNextToken (greedy pick from the prefill logits); decode tok/s = decode_tps = (gen_tokens - 1) / decode_ms_total, the summed wall clock of GenerateNextToken calls 2..N (each = one forward pass + greedy pick); gen_tokens counts every GenerateNextToken call, the one that samples EOS included; stop = EOS (IsDone) or the output budget (-g), no min_length; memory = the runner's VmRSS / VmHWM sampler of the engine process (rssBasis); past_present_share_buffer true allocates and zero-fills the KV cache for max_length = contextTokens (-ml) when the generator is created, so the memory numbers include it",
+    "threads": "engine default",
+    "engineReport": {
+      "prompt_tokens": 1355,
+      "gen_tokens": 256,
+      "prefill_ms": 15902.66,
+      "ttft_ms": 15902.973,
+      "decode_ms_total": 22139.7,
+      "decode_tps": 11.518,
+      "stop": "budget",
+      "max_length": 2048,
+      "peak_rss_kb": 5177716,
+      "seq_tokens": 1611,
+      "last_token": 387,
+      "load_ms": 4816.779,
+      "generator_ms": 90.801,
+      "chat_template": "model",
+      "ort_version": "1.32.0",
+      "threads": "default"
+    },
+    "engineLibraries": [
+      "/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/libmat.so",
+      "/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/libonnxruntime-genai.so",
+      "/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/libonnxruntime.so"
+    ],
+    "threadsChosenBy": "engine",
+    "intraOpThreads": 4,
+    "roundPlace": {
+      "round": 3,
+      "place": 4,
+      "of": 4
+    },
+    "restBeforeLaunch": {
+      "seconds": 300,
+      "from": "own"
+    },
+    "roundIndex": null,
+    "launchIndex": null,
+    "launchID": "74843802-51ed-4756-87f2-327fa552d517",
+    "elapsedScope": "whole-launch",
+    "stateAndMemoryScope": "whole-launch",
+    "batteryLevelFinal": 0.79,
+    "thermalGateTimedOut": false,
+    "thermalGateTimeoutNonNominal": false,
+    "initialThermalNonNominal": false,
+    "outputTokenBudget": 256,
+    "invalidDecodeCount": 0,
+    "protocolFlags": [
+      "cpu-capped"
+    ],
+    "engineSettings": {
+      "-g": "256",
+      "-ml": "2048",
+      "--passes": "2",
+      "--rest": "120",
+      "ORT_DISABLE_TELEMETRY": "1"
+    },
+    "countedPass": 2,
+    "restBeforeSecondPassSeconds": 120,
+    "loadSeconds": 4.817,
+    "passStartedAt": "2026-12-27T14:59:30.229Z",
+    "restBeforePassSeconds": 120.1,
+    "cpuMaxFreqPassMHz": {
+      "policy0": {
+        "min": 1996.8,
+        "start": 3628.8,
+        "hw": 3628.8,
+        "cpus": "0-5",
+        "mean": 2419.9
+      },
+      "policy6": {
+        "min": 1977.6,
+        "start": 4742.4,
+        "hw": 4742.4,
+        "cpus": "6-7",
+        "mean": 2476.9
+      }
+    },
+    "launchFirstEver": false,
+    "iterationIndex": 2,
+    "regime": "warm",
+    "textCheck": {
+      "status": "PASS",
+      "alphanumericCount": 926,
+      "distinctWords": 89,
+      "taskTerms": true,
+      "flags": [],
+      "method": "r3-r4-response-boundary + lexical screen; full text retained"
+    },
+    "textOutputSHA256": "404e76eab81cbdc981d01e86362eda3666c1c32675b636bdd3adb44cf3e8a754"
+  },
+  "metrics": {
+    "harnessStamp": "2026-08-android-cli-v1+two-pass",
+    "initialThermalState": "nominal",
+    "finalThermalState": "nominal",
+    "memoryMedianResidentMB": 3416.9140625,
+    "memoryPeakResidentMB": 5056.36328125,
+    "firstEver": false,
+    "promptTokenCount": 1355,
+    "generatedTokenCount": 256,
+    "promptTokensPerSecond": 85.20587121902877,
+    "firstTokenLatencyMS": 15902.973,
+    "decodeTokensPerSecond": 11.518,
+    "stopReason": "length",
+    "questionToFirstTokenMS": 15993.774,
+    "coldRun": false
+  },
+  "provenance": {
+    "rawLog": "onnxruntime-genai-cpu_onnx-community_Qwen3-4B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-12-27T15-00-09.821809_run1.log",
+    "harness": "android/bench/run_cell.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024",
+    "modelShaSource": "device",
+    "decodedText": "onnxruntime-genai-cpu_onnx-community_Qwen3-4B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-12-27T15-00-09.821809_run1_iter2.decoded.txt",
+    "recipe": "models/ortgenai-recipes.json (scripts/ortgenai_recipe.py)"
+  }
+}

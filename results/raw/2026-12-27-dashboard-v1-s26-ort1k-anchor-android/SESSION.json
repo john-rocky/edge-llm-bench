@@ -1,0 +1,139 @@
+{
+ "campaign": "results/raw/2026-12-27-dashboard-v1-s26-ort1k-anchor-android",
+ "phase": "anchor",
+ "cells": "matrices/anchors.cells",
+ "device_key": "s26",
+ "device_display": "Galaxy S26",
+ "device_identifier": "SM-S942Q",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-27 22:31:33",
+ "ended": "2026-12-27 22:48:37",
+ "admitted": true,
+ "verdict": "ADMITTED",
+ "reason": "anchor nominal, ratio 0.992 vs reference (b13368-snapdragon)",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 107.9702444208289,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b13368-snapdragon",
+    "reference": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-native-b2-android",
+     "median": 108.78838859555047,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-native-b2-android",
+     "median": 108.78838859555047,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-native-b2-android",
+     "median": 108.78838859555047,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "ratio": 0.9924794899043571,
+    "counted": {
+     "median": 109.09771891273385,
+     "n": 3,
+     "reference": {
+      "campaign": "results/raw/2026-12-27-dashboard-v1-s26-native-gpu-2-android",
+      "median": 109.0597759208037,
+      "n": 3
+     },
+     "reference_nominal": {
+      "campaign": "results/raw/2026-12-27-dashboard-v1-s26-native-gpu-2-android",
+      "median": 109.0597759208037,
+      "n": 3
+     },
+     "ratio": 1.0003479100485013
+    }
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": 107.43,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "v0.21.0",
+    "reference": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-anchor-android",
+     "median": 106.83,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-anchor-android",
+     "median": 106.83,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-anchor-android",
+     "median": 106.83,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": 1.0056163998876722,
+    "counted": {
+     "median": 129.87,
+     "n": 3,
+     "reference": {
+      "campaign": "results/raw/2026-12-27-dashboard-v1-s26-anchor-android",
+      "median": 130.18,
+      "n": 3
+     },
+     "reference_nominal": {
+      "campaign": "results/raw/2026-12-27-dashboard-v1-s26-anchor-android",
+      "median": 130.18,
+      "n": 3
+     },
+     "ratio": 0.9976186818251651
+    }
+   }
+  ]
+ },
+ "runner_exit": 0,
+ "thermal_gate": [
+  "cpu-capped litert-lm-gpu_litert-community_Qwen3-0.6B_short-chat_2026-12-27T13-32-00.152999_run1: policy6 min 4646.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-27T13-40-26.168346_run1: policy6 min 4262.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-27T13-44-30.601075_run2: policy6 min 4608/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-27T13-48-34.957522_run3: policy6 min 4512/4742.4 MHz (cpus 6-7)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1",
+ "pins": {
+  "commit": "fe59f63fcefa8a1ed76f26496e9bb5492185a7f9",
+  "on_main_at": "2026-12-27T20:31:05+09:00"
+ }
+}

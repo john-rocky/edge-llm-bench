@@ -1,0 +1,122 @@
+{
+ "campaign": "results/raw/2026-12-27-dashboard-v1-s26-ort1k-android",
+ "phase": "payload",
+ "cells": "logs/dashboard-job/s26-ort1k-1227.cells",
+ "device_key": "s26",
+ "device_display": "Galaxy S26",
+ "device_identifier": "SM-S942Q",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-27 22:31:33",
+ "ended": "2026-12-28 00:00:18",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 1.007 vs reference (b13368-snapdragon)",
+ "verdict": "COMPLETED",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 108.73706606847011,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b13368-snapdragon",
+    "reference": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-ort1k-anchor-android",
+     "median": 107.9702444208289,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-ort1k-anchor-android",
+     "median": 107.9702444208289,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-ort1k-anchor-android",
+     "median": 107.9702444208289,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "ratio": 1.0071021571892753
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-ort1k-anchor-android",
+     "median": 107.43,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-ort1k-anchor-android",
+     "median": 107.43,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-27-dashboard-v1-s26-ort1k-anchor-android",
+     "median": 107.43,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-27-dashboard-v1-s26-ort1k-anchor-android",
+ "runner_exit": 0,
+ "cells_expected": 5,
+ "cells_with_records": 5,
+ "release_by": "2026-12-28 00:25",
+ "thermal_gate": [
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-27T13-48-43.042523_run1: policy6 min 4262.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-27T13-50-46.156522_run2: policy6 min 4646.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-27T13-52-49.177649_run3: policy6 min 4339.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped onnxruntime-genai-cpu_onnx-community_Qwen3-0.6B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-12-27T13-57-10.368250_run1: policy0 min 3302.4/3628.8 MHz (cpus 0-5); policy6 min 3648/4742.4 MHz (cpus 6-7)",
+  "cpu-capped onnxruntime-genai-cpu_onnx-community_Qwen3-0.6B-ONNX_native-benchmark-1024x256__warm_2026-12-27T13-59-55.071604_run1: policy0 min 3302.4/3628.8 MHz (cpus 0-5); policy6 min 3398.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped onnxruntime-genai-cpu_onnx-community_Qwen3-1.7B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-12-27T14-04-32.345391_run1: policy0 min 2227.2/3628.8 MHz (cpus 0-5); policy6 min 2227.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped onnxruntime-genai-cpu_onnx-community_Qwen3-4B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-12-27T14-13-09.583221_run1: policy0 min 1996.8/3628.8 MHz (cpus 0-5); policy6 min 1977.6/4742.4 MHz (cpus 6-7)",
+  "cpu-capped onnxruntime-genai-cpu_onnx-community_Qwen3-4B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-12-27T14-21-40.269155_run1: policy0 min 1996.8/3628.8 MHz (cpus 0-5); policy6 min 1977.6/4742.4 MHz (cpus 6-7)",
+  "cpu-capped onnxruntime-genai-cpu_onnx-community_Qwen3-1.7B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-12-27T14-29-19.449807_run1: policy0 min 2227.2/3628.8 MHz (cpus 0-5); policy6 min 2227.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped onnxruntime-genai-cpu_onnx-community_Qwen3-0.6B-ONNX_native-benchmark-1024x256__warm_2026-12-27T14-32-10.168502_run1: policy0 min 2227.2/3628.8 MHz (cpus 0-5); policy6 min 2227.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped onnxruntime-genai-cpu_onnx-community_Qwen3-0.6B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-12-27T14-37-09.464492_run1: policy0 min 2745.6/3628.8 MHz (cpus 0-5); policy6 min 2668.8/4742.4 MHz (cpus 6-7)",
+  "cpu-capped onnxruntime-genai-cpu_onnx-community_Qwen3-0.6B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-12-27T14-42-16.731420_run1: policy0 min 3187.2/3628.8 MHz (cpus 0-5); policy6 min 3129.6/4742.4 MHz (cpus 6-7)",
+  "cpu-capped onnxruntime-genai-cpu_onnx-community_Qwen3-0.6B-ONNX_native-benchmark-1024x256__warm_2026-12-27T14-44-36.296557_run1: policy0 min 2227.2/3628.8 MHz (cpus 0-5); policy6 min 2227.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped onnxruntime-genai-cpu_onnx-community_Qwen3-1.7B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-12-27T14-49-13.894839_run1: policy0 min 2227.2/3628.8 MHz (cpus 0-5); policy6 min 2227.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped onnxruntime-genai-cpu_onnx-community_Qwen3-4B-ONNX_long-context-1024-gen256__ctx2048_file54d62168602cd664913394f0c432f5781095cd35e3548763d7f2b13dc254c98d_2026-12-27T15-00-09.821809_run1: policy0 min 1996.8/3628.8 MHz (cpus 0-5); policy6 min 1977.6/4742.4 MHz (cpus 6-7)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1",
+ "pins": {
+  "commit": "fe59f63fcefa8a1ed76f26496e9bb5492185a7f9",
+  "on_main_at": "2026-12-27T20:31:05+09:00"
+ }
+}

@@ -1,0 +1,14 @@
+<think>
+Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Each item needs two full sentences of explanation. And I need to number every item.
+
+First, I need to recall what on-device AI entails. It's AI that runs directly on the device, like a phone, without needing to send data to the cloud. This is different from cloud-based AI, which requires data to be sent to the cloud for processing.
+
+So, the key differences between on-device AI and cloud-based AI are:
+
+1. **Data Privacy**: On-device AI processes data locally, which can be more privacy-friendly compared to cloud-based AI, which requires data to be sent to the cloud for processing.
+
+2. **Latency**: On-device AI can process data faster, with lower latency, compared to cloud-based AI, which requires data to be sent to the cloud for processing, which can introduce latency.
+
+3. **Offline Functionality**: On-device AI can function even when the device is offline, compared to cloud-based AI, which requires an internet connection to function.
+
+4. **Data Control**: On-device AI allows users to have more control over their data, compared to cloud-based AI, which requires data to be

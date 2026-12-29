@@ -1,0 +1,2 @@
+session start 2026-12-27 22:48:38 cells=logs/dashboard-job/s26-ort1k-1227.cells cooldown=120s BENCH_TWO_PASS=1
+onnxruntime-genai folders kept on the phone until the campaign ends: /data/local/tmp/llmbench/models/onnx-community_Qwen3-0.6B-ONNX_cpu-int4-kld-block-128, /data/local/tmp/llmbench/models/onnx-community_Qwen3-1.7B-ONNX_cpu-int4-kld-block-128, /data/local/tmp/llmbench/models/onnx-community_Qwen3-4B-ONNX_cpu-int4-kld-block-128
