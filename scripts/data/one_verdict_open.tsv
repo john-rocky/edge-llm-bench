@@ -104,20 +104,12 @@ old	Galaxy S26, executorch-xnnpack, own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-
 old	Galaxy S26, executorch-xnnpack, own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048, gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, long-context-1024-gen256, 2048, 2026-10-08-dashboard-executorch-v1-s26-b-android
 old	Galaxy S26, executorch-xnnpack, own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048, gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte, short-chat, 2026-10-08-dashboard-executorch-v1-s26-android
 old	Galaxy S26, litert-lm-cpu, litert-community/Qwen3-0.6B, Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm, native-benchmark-1024x256, 2048, 2026-10-19-dashboard-v1-s26-q06-dynamic-android
-old	Galaxy S26, litert-lm-gpu, litert-community/Qwen3-0.6B, Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm, native-benchmark-1024x256, 2048, 2026-11-03-dashboard-v1-s26-native-s1-android
 old	Galaxy S26, litert-lm-gpu, litert-community/Qwen3-1.7B, Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm, native-benchmark-1024x256, 2048, 2026-11-03-dashboard-v1-s26-native-s2-android
 old	Galaxy S26, litert-lm-gpu, litert-community/Qwen3-4B, qwen3_4b_mixed_int4.litertlm, native-benchmark-1024x256, 2048, 2026-11-03-dashboard-v1-s26-native-s3-android
 old	Galaxy S26, litert-lm-gpu, litert-community/gemma-4-E2B-it-litert-lm, gemma-4-E2B-it.litertlm, native-benchmark-1024x256, 2048, 2026-11-03-dashboard-v1-s26-native-s1-android
 old	Galaxy S26, litert-lm-gpu, litert-community/gemma-4-E4B-it-litert-lm, gemma-4-E4B-it.litertlm, native-benchmark-1024x256, 2048, 2026-11-03-dashboard-v1-s26-native-s2-android
-old	Galaxy S26, llama.cpp-gpu, LiquidAI/LFM2-2.6B-GGUF, LFM2-2.6B-Q4_K_M.gguf, native-benchmark-1024x256, 2026-12-02-s26-llama-protocol-opencl-android
-old	Galaxy S26, llama.cpp-gpu, LiquidAI/LFM2-700M-GGUF, LFM2-700M-Q4_K_M.gguf, native-benchmark-1024x256, 2026-12-02-s26-llama-protocol-g-android
-old	Galaxy S26, llama.cpp-gpu, LiquidAI/LFM2.5-350M-GGUF, LFM2.5-350M-Q4_K_M.gguf, native-benchmark-1024x256, 2026-12-02-s26-llama-protocol-g-android
-old	Galaxy S26, llama.cpp-gpu, unsloth/Qwen3-0.6B-GGUF, Qwen3-0.6B-Q4_K_M.gguf, long-context-1024-gen256, 2048, 2026-10-08-dashboard-npu-v1-s26-qwen06-chat-android
 old	Galaxy S26, llama.cpp-gpu, unsloth/Qwen3-0.6B-GGUF, Qwen3-0.6B-Q4_K_M.gguf, native-benchmark-1024x256, 2026-10-08-dashboard-npu-v1-s26-qwen06-bench-android
-old	Galaxy S26, llama.cpp-gpu, unsloth/Qwen3-1.7B-GGUF, Qwen3-1.7B-Q4_K_M.gguf, long-context-1024-gen256, 2048, 2026-10-08-dashboard-npu-v1-s26-qwen17-chat-android
 old	Galaxy S26, llama.cpp-gpu, unsloth/Qwen3-1.7B-GGUF, Qwen3-1.7B-Q4_K_M.gguf, native-benchmark-1024x256, 2026-10-08-dashboard-npu-v1-s26-qwen17-bench-android
-old	Galaxy S26, llama.cpp-gpu, unsloth/Qwen3.5-0.8B-GGUF, Qwen3.5-0.8B-Q4_K_M.gguf, native-benchmark-1024x256, 2026-12-02-s26-llama-protocol-g-android
-old	Galaxy S26, llama.cpp-gpu, unsloth/gemma-4-E2B-it-GGUF, gemma-4-E2B-it-Q4_K_M.gguf, long-context-1024-gen256, 2048, 2026-10-08-dashboard-npu-v1-s26-gemmae2b-chat-android
 old	Galaxy S26, llama.cpp-gpu, unsloth/gemma-4-E2B-it-GGUF, gemma-4-E2B-it-Q4_K_M.gguf, native-benchmark-1024x256, 2026-12-02-s26-llama-protocol-opencl-android
 old	Galaxy S26, llama.cpp-npu, unsloth/Qwen3-0.6B-GGUF, Qwen3-0.6B-Q4_K_M.gguf, native-benchmark-1024x256, 2026-10-08-dashboard-npu-v1-s26-qwen06-bench-android
 old	Galaxy S26, onnxruntime-genai-cpu, onnx-community/Qwen3-0.6B-ONNX, onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128, short-chat, 2048, 2026-11-20-dashboard-v1-s26-ort-android
