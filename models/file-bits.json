@@ -816,6 +816,47 @@
    }
   }
  },
+ "07eaaa8501ee800a35aaf952c8547c2770fa04a975b9c56a5d6f99667f5b8af3": {
+  "read_from": "mlboydaisuke/Nanbeige4.3-3B-LiteRT-LM/Nanbeige4.3-3B_int4.litertlm",
+  "format": "litertlm",
+  "bpw": 4.93,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3148873728,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 510394368,
+    "bpw": 8.01,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 510394368,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   }
+  }
+ },
  "07f01c099cabdbc07d9af944d5dd51e3e6169345ebd7dcddb3fc0be54a9235cc": {
   "read_from": "mlx-community/NVIDIA-Nemotron-3-Nano-4B-4bit",
   "format": "mlx",
@@ -2550,6 +2591,47 @@
     },
     "forms": {
      "Q8_0": 1.0
+    }
+   }
+  }
+ },
+ "1b637d42b67643aaabbba8a26a7f3311628d726325da6f2d0f5cce5917a9ba0d": {
+  "read_from": "mlboydaisuke/Nanbeige4.3-3B-LiteRT-LM/Nanbeige4.3-3B_int4_mac_gpu_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 4.93,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3148873728,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 510394368,
+    "bpw": 8.01,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 510394368,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
     }
    }
   }
@@ -19749,6 +19831,47 @@
     },
     "forms": {
      "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
+ "ce7e36fe9782fbe45d960d3dcca0fce46026b7cffdc7c209ddb8b10b75aad097": {
+  "read_from": "Nanbeige/Nanbeige4.3-3B-GGUF/Nanbeige4.3-3B-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3148873728,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 510394368,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 510394368,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
     }
    }
   }
