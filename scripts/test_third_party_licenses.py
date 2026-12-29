@@ -379,6 +379,15 @@ class ExistingComponentTest(unittest.TestCase):
 
 
 class PlainTest(unittest.TestCase):
+    def test_restricted_new_component_needs_review(self):
+        old = notices.render("v1", [part("reed")])
+        for path in ("LICENSE", "NOTICE", notices.NOTICES_IN_SOURCES):
+            files = [("LICENSE", APACHE), (path, APACHE + "No commercial use.")]
+            if path == "LICENSE":
+                files = files[1:]
+            new = notices.render("v2", [part("reed"), {**part("twig"), "files": files}])
+            self.assertFalse(notices.plain(old, new), path)
+
     def test_new_parts_and_holders(self):
         mit = "Permission is hereby granted, free of charge"
         bsd = "Redistribution and use in source and binary forms. Neither the name"

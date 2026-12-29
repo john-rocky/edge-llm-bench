@@ -773,7 +773,11 @@ def plain(old, new):
         require(declared_kinds(licence) <= allowed, "unknown declaration")
         found, notice = set(), False
         for path, body in files.items():
-            require(not any(re.search(mark, body, re.I) for mark in OTHER_KINDS.values()), "other licence")
+            flat = " ".join(body.split())
+            require(not any(re.search(mark, flat, re.I) for mark in OTHER_KINDS.values()), "other licence")
+            require(not re.search(r"\b(no (?:commercial|resale|sale|redistribution|distribution)|non[- ]?commercial"
+                                  r"|not for (?:sale|commercial)|(?:research|academic|personal|educational) (?:use|purposes) only"
+                                  r"|forbidden|prohibited)\b", flat, re.I), "additional restriction")
             if Path(path).name.upper() in ("NOTICE", "NOTICE.TXT", "NOTICE.MD"):
                 require(spdx(body) in ("", "Apache-2.0") and not GRANT.search(" ".join(body.split())), "other terms")
                 notice = True
