@@ -307,6 +307,19 @@ class SinceStart(unittest.TestCase):
         for more in ({}, {"compare_start": "1"}):       # a process for every run, in a comparison too
             self.assertEqual(peaks("executorch-mac-v1-2026-10-08", apart, **more), [900.0] * 3 + [960.0] * 3, more)
 
+    def test_every_launch_of_several_passes_weighs_the_same(self):
+        def cell(stamp, second="20", failed=(), launches=(900.0, 960.0)):
+            rows = [dict(summary_row(50.0, cold=not i, runtime="executorch-mlx"), platform="mac", harness_stamp=stamp, source="results/raw/x/a.jsonl",
+                         timestamp=f"2026-12-30T10:{at}Z", mem_footprint_median_mb="", mem_resident_median_mb="", mem_footprint_peak_mb="", mem_resident_peak_mb=str(mb), mem_peak_since_start_mb=str(mb), text_check="FAIL" if (mb, i) in failed else "PASS")
+                    for mb, ends in zip(launches, (("00:00", "00:05", "00:10", "00:20"), (f"00:{second}", "00:40", "00:45", "00:50"))) for i, at in enumerate(ends)]
+            a = render_leaderboard.arm_row(rows)
+            return a["mem_peak"], a["mem_peak_n"], a["mem_peak_since_start"], render_leaderboard.memory_number(a)[0]
+        several, each = "executorch-mac-v1-2026-10-08+passes", "executorch-mac-v1-2026-10-08"
+        self.assertEqual(cell(several, "35"), (930.0, 6, 930.0, 930.0))
+        self.assertEqual(cell(several, "35", failed={(960.0, 3)}), (930.0, 5, 930.0, 930.0))    # two counted passes against three
+        self.assertEqual(cell(several, "20", launches=(960.0, 900.0)), (930.0, 6, 930.0, 930.0))    # the second launch's first pass ends in the first one's last second
+        self.assertEqual(cell(each, "35", failed={(960.0, 3)})[:2], (900.0, 5))                 # a process for every run: each is a launch
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -805,7 +805,20 @@ def _alone(r):
     """Was the program started for this one pass? ExecuTorch on the Mac, but for a launch of several passes (executorch_mac.PASSES_STAMP)."""
     # A numbered comparison start groups the four runs even when each has its own process.
     return (r.get("platform") == "mac" and (r.get("runtime") or "").startswith("executorch")
-            and not r.get("compare_start") and "passes" not in (r.get("harness_stamp") or "").split("+")[1:])
+            and not r.get("compare_start") and not several_passes(r))
+
+
+def several_passes(r):
+    """Is the row a pass of a launch of several, of ExecuTorch on the Mac? Its memory is one reading of the whole launch."""
+    return (r.get("platform") == "mac" and (r.get("runtime") or "").startswith("executorch")
+            and "passes" in (r.get("harness_stamp") or "").split("+")[1:])
+
+
+def in_order(r):
+    """The key that sorts rows by time, a first pass before the others of its second. In a Mac JSONL file the passes are appended in
+    order. The next launch can start in the same second as the previous one's last pass. Sorting cold passes first would move that pass."""
+    appended = r.get("platform") == "mac" and str(r.get("source") or "").endswith((".jsonl", ".jsonl.attempt1"))
+    return r.get("timestamp") or "", not appended and r.get("cold_run") != "True"
 
 
 def _places(rows):
@@ -814,13 +827,7 @@ def _places(rows):
     stands for itself: a launch's row; on Android, where the phone rests before the one pass that counts; ExecuTorch on the Mac, where
     its program is started for every run (_alone)."""
     out, began, prompt = [], None, None
-    # In a Mac JSONL file the passes are appended in order. The next launch can start in the
-    # same second as the previous one's last pass. Sorting cold passes first would move that pass.
-    def key(r):
-        appended = r.get("platform") == "mac" and str(r.get("source") or "").endswith((".jsonl", ".jsonl.attempt1"))
-        return r.get("timestamp") or "", not appended and r.get("cold_run") != "True"
-
-    for r in sorted(rows, key=key):
+    for r in sorted(rows, key=in_order):
         plat, when, cold = r.get("platform"), r.get("timestamp") or "", r.get("cold_run") == "True"
         if (r.get("counted_pass") or COUNTED_PASSES in r or plat not in ("mac", "ios", "linux", "windows")
                 or _alone(r)):
