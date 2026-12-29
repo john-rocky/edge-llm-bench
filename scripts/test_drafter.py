@@ -63,6 +63,9 @@ MAC_ROW = f"mac {LITERT} short-chat runs=2 drafter="
 MLX_TARGET, MLX_HELPER = "mlx-community/Qwen3.5-4B-4bit", "mlx-community/Qwen3.5-4B-MTP-4bit"
 MLX_ROW = f"mac mlx-swift {MLX_TARGET} short-chat runs=2 drafter-file={MLX_HELPER} drafter="
 
+IOS_LITE = f"ios {LITERT} short-chat file=gemma-4-E2B-it.litertlm runs=3 drafter="
+IOS_MLX = f"ios mlx-swift mlx-community/Qwen3.5-4B-MLX-4bit short-chat runs=3 drafter-file={MLX_HELPER} drafter="
+
 # LiteRT-LM v0.21.0 runtime/engine/io_types.cc, PrintSummaryLine and the numbers of its own test (io_types_test.cc)
 BLOCK = """\
 BenchmarkInfo:
@@ -103,6 +106,63 @@ class Fixture(unittest.TestCase):
 
 
 class Commands(Fixture):
+    def iphone(self, *rows, app="--litert-drafter --mlx-drafter --mlx-drafter-model", plan=""):
+        path = write(self.dir, *rows)
+        program = write(self.dir, app, name="app")
+        done = subprocess.run(["bash", "scripts/bench_matrix_iphone.sh", "run", path], cwd=ROOT, capture_output=True,
+                              text=True, timeout=120, env=dict(os.environ, DRY_RUN="1", TMPDIR=self.dir, CAMPAIGN="fixture",
+                              BENCH_UDID="fixture", IPHONE_APP_BIN=program, CATALOG_JSON="", DRY_RUN_PLAN=plan))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        out = Path(done.stdout.splitlines()[0].split(": ", 1)[1])
+        launches = [line.split(" -- ", 1)[1] for line in done.stdout.splitlines() if line.startswith("DRY-RUN xcrun ") and "--runtime " in line]
+        return out, launches, re.findall(r"DRY-RUN record runtime: (.*)", done.stdout)
+
+    def test_iphone_launches(self):
+        for row, other in ((IOS_LITE, "on"), (IOS_LITE, "adaptive"), (IOS_MLX, "on")):
+            rt, mid = row.split()[1:3]
+            plain = f"--yardstick-autorun --runtime {rt} --model-id {mid} --task short-chat --runs 3"
+            modes = ["off", other, other, "off"]
+            out, launches, arms = self.iphone(*(row + m + " turns=chat" for m in modes[:2]), f"ios {rt} {mid} short-chat runs=3")
+            flags = "--litert-drafter {}" if rt == "litert-lm" else "--mlx-drafter {} --mlx-drafter-model " + MLX_HELPER
+            self.assertEqual(launches, [plain + " " + flags.format(m) for m in modes] + [plain])
+            self.assertEqual(arms, [rt + "-drafter-" + m for m in modes] + [rt])
+            stem = f"console_{rt}_{mid}_short-chat".replace("/", "_").replace(".", "_")
+            self.assertCountEqual([p.name for p in out.glob("console_*")],
+                                  [stem + suffix + ".txt" for suffix in ("", "_drafter-off", "_drafter-" + other)])
+
+    def test_iphone_gate_in_turns(self):
+        plan = write(self.dir, f"{LITERT} short-chat\t60\tHOT serious", name="plan.tsv")
+        out, launches, _ = self.iphone(IOS_LITE + "off turns=pair", IOS_LITE + "on turns=pair", plan=plan)
+        self.assertEqual(len(launches), 4)
+        notes = (out / "session_provenance.txt").read_text()
+        self.assertEqual(re.findall(r"no gate retry .* drafter=(\w+) verdict=HOT", notes), ["off", "on", "on", "off"])
+
+    def test_iphone_failure_names_its_half(self):
+        out, _, _ = self.iphone(IOS_LITE + "off", IOS_LITE + "on")
+        next(out.glob("*_drafter-on.txt")).write_text("YARDSTICK_FATAL load failed\n")
+        dev = {"platform": "iphone", "identifier": "iPhone17,1"}
+        with unittest.mock.patch.object(dashboard_job, "sitting_rows", return_value=[]):
+            failed = dashboard_job.failed_cells(str(out), str(Path(self.dir, "x.cells")), dev)
+        self.assertEqual(failed, [(f"{LITERT} short-chat drafter=off", "the app printed no error"),
+                                  (f"{LITERT} short-chat drafter=on", "load failed")])
+
+    def test_iphone_old_app(self):
+        import not_run
+        for row, option in ((IOS_LITE, "litert-drafter"), (IOS_MLX, "mlx-drafter")):
+            rt, mid = row.split()[1:3]
+            out, launches, arms = self.iphone(row + "off", row + "on", app="--native-prompt --litert-sampler")
+            self.assertEqual((launches, arms), ([], []))
+            skipped = not_run.skip_lines((out / "SKIPPED.txt").read_text().splitlines())
+            with unittest.mock.patch.object(dashboard_job, "sitting_rows", return_value=[]):
+                left = dashboard_job.rows_not_run(str(out), str(Path(self.dir, "x.cells")), "iphone", "fixture")
+            self.assertEqual([(r["cell"], r["why"]) for r in left],
+                             [(f"{rt} {mid} short-chat drafter={mode}", not_run.TOO_OLD) for mode in ("off", "on")])
+            for mode in ("on", "off"):
+                (why, said), = skipped[rt + "-drafter-" + mode, mid, "short-chat", None, None]
+                self.assertEqual(why, not_run.TOO_OLD)
+                self.assertIn("update BenchmarkApp", said)
+                self.assertIn("--" + option, said)
+
     def android(self, *rows):
         """The commands of a list by run_campaign.py --dry-run, and of each row by the run_cell.py call it makes."""
         path = write(self.dir, *rows)
@@ -783,9 +843,28 @@ class ListCheck(Fixture):
                 (MLX_ROW.replace(MLX_HELPER, "org/unknown") + "on", f"scripts/drafters.py add mlx-swift {MLX_TARGET} org/unknown"),
                 (MLX_ROW.replace("short-chat", "quality") + "on", "needs a real text"),
                 ("mac core-ai x/y short-chat runs=1 drafter=on", "has no such loop"),
-                (f"ios {LITERT} short-chat runs=1 drafter=on", "no runner here passes it on")):
+                (f"ios {LITERT} short-chat runs=1 drafter=on", "drafter= needs file=")):
             with self.subTest(row=row):
                 self.assertTrue(any(why in e for e in self.errors(row)), self.errors(row))
+
+    def test_iphone_pairs(self):
+        for row, other in ((IOS_LITE, "adaptive"), (IOS_LITE, "on"), (IOS_MLX, "on")):
+            self.assertEqual(self.errors(row + "off", row + other), [])
+            self.assertIn("stands alone", " ".join(self.errors(row + other)))
+        for row in (IOS_LITE, MAC_ROW):
+            self.assertEqual(self.errors(*(row + half + " backend=cpu" for half in ("on", "off"))), [])
+        text = "drafter= needs a real text: the forced token counts say nothing of a guess, and LiteRT-LM refuses them with it"
+        for row, why in (
+                (IOS_LITE.replace("short-chat", "native-benchmark-1024x256"), text),
+                (IOS_MLX.replace("short-chat", "endurance-chat-10m"), text),
+                (IOS_LITE.replace("gemma-4-E2B-it.litertlm", "other.litertlm"), "other.litertlm holds no helper model by models/drafters.json"),
+                (IOS_MLX.replace(MLX_HELPER, "other/helper"), "drafter-file=other/helper: not a helper model in models/drafters.json"),
+                (IOS_MLX.replace("drafter-file=" + MLX_HELPER, ""), "needs drafter-file=OWNER/NAME on both halves"),
+                (IOS_LITE.replace("runs=3", "drafter-file=other/helper"), "LiteRT-LM's helper model lies in the model's own file"),
+                (IOS_LITE.replace("litert-lm ", "llama.cpp ", 1), "the app has no such loop")):
+            self.assertIn(why, " ".join(self.errors(row + "on")))
+        self.assertIn("drafter=adaptive is for LiteRT-LM only", " ".join(self.errors(IOS_MLX + "adaptive")))
+        self.assertIn("sampler=file cannot run", " ".join(self.errors(IOS_LITE + "on sampler=file")))
 
     def test_one_half_alone_is_refused(self):
         for row in (LITERT_ROW, MAC_ROW, MLX_ROW):

@@ -961,6 +961,21 @@ class Small(unittest.TestCase):
             self.assertGreaterEqual(len({r.model for r in rows}), 2)
             self.assertEqual([r.line for r in rows if r.line not in weekly], [])  # each row is one of the week's, with its options
 
+    def test_drafter_rows(self):
+        for rt, flag, repo in (("litert-lm", "--litert-drafter", ""), ("mlx-swift", "--mlx-drafter", " drafter-file=a/b")):
+            rows = b.rows_in("".join(f"ios {rt} m/1 short-chat drafter={m}{repo}\n" for m in ("off", "on")), rt)
+            self.assertEqual([r.arm for r in rows], [rt + "-drafter-off", rt + "-drafter-on"])
+            for row, mode in zip(rows, ("off", "on")):
+                args = (flag, mode) + (("--mlx-drafter-model", "a/b") if repo else ())
+                self.assertEqual(row.warm_up()[-len(args):], args)
+            self.assertEqual(b.fitting(rows, b.rest_s(rows[:1], 0, True), True), [])
+        app = {"number": "7", "stamps": {"litert-lm": "v0.21.0"}}
+        for arm, version, said in (("litert-lm-drafter-off", "v0.21.0", ""), ("litert-lm-cpu-drafter-on", "v0.21.0", ""),
+                                   ("litert-lm-drafter-on", "v0.20.2", "litert-lm v0.20.2, not v0.21.0")):
+            record = {"device": {"appBuild": "7"}, "runtime": arm, "engineVersion": version}
+            with mock.patch.object(b, "records_of", lambda folder, record=record: [(None, record)]):
+                self.assertEqual(b.other_versions("block", app), said)
+
     def test_sampler_rows(self):
         rows = b.rows_of(Path(__file__).resolve().parents[1] / "matrices/sampler-iphone.cells", "litert-lm")
         self.assertEqual(len({r.slug for r in rows}), 12)

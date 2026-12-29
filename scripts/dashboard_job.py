@@ -5954,12 +5954,13 @@ def failed_cells(rel_path, cells_file, dev, out=()):
         runtime = rows[key]["runtime"]
         pick = rows[key]["opts"].get("sampler")
         text = rows[key]["opts"].get("native-prompt") == "text"
-        cell = f"{runtime} {model} {task}"
+        half = rows[key]["opts"].get("drafter")
+        cell = f"{runtime} {model} {task}" + (f" drafter={half}" if half else "")
         if f"{runtime} {model}" in out or cell in later:
             continue
         said = ""
         for name in dict.fromkeys((runtime, arm)):
-            suffix = (f"_sampler-{pick}" if pick else "") + ("_prompt-text" if text else "")
+            suffix = (f"_sampler-{pick}" if pick else "") + ("_prompt-text" if text else "") + (f"_drafter-{half}" if half else "")
             path = os.path.join(d, "console_" + re.sub(r"[/.]", "_", f"{name}_{model}_{task}") + suffix + ".txt")
             if os.path.exists(path):
                 with open(path, encoding="utf-8", errors="replace") as fh:
@@ -6113,12 +6114,14 @@ def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open
     for k, c in sorted(want.items(), key=lambda kc: kc[1]["line"]):
         beside, regime = c["opts"].get("beside"), c["opts"].get("regime")
         prompt = c["opts"].get("native-prompt") == "text"
+        half = c["opts"].get("drafter")
         names = (c["runtime"], c.get("base_arm") or c["arm"], c["arm"])
         if prompt:      # the other runners name such a row with its option, and only in the skips that are about it
             asking = tuple(name + not_run.TEXT for name in names)
             names = asking if platform == "android" else names + asking
         rows.append({"row": text[c["line"] - 1], "names": names,
                      "cell": f"{c['runtime']} {c['model_id']} {c['task']}" + (" native-prompt=text" if prompt else "")
+                             + (f" drafter={half}" if half else "")
                              + (f" beside={beside}" if beside else ""),
                      "model": c["model_id"], "task": c["task"], "beside": beside, "regime": regime,
                      "anchor": c["anchor"], "number": k in numbers, "recorded": k in recorded,

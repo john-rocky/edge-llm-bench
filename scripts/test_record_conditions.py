@@ -204,6 +204,58 @@ class New(Folders):
                              {**beside, "repo": "org/not-here", "revision": "d" * 40})
         self.assertIsNone(named("mlx-swift-drafter-off", None))
 
+    def test_iphone_helper_records(self):
+        import build_summary
+        import held_rows
+        folder = self.home / "device-jsonl"
+        folder.mkdir()
+        files = {n: self.cached(n, n.encode(), "org/helper") for n in ("config.json", "model.safetensors")}
+        sha = rc.model_bits.content_key(files)
+        table = self.home / "drafters.json"
+        known = dict(where="beside", revision="b" * 40, sha256="c" * 64)
+        table.write_text(json.dumps({"mlx-swift": {"org/model": {"org/helper": known}}}))
+        counts = dict(guessedTokens=90, acceptedTokens=45, acceptedPct=50.0, tokensPerRound=2.5)
+        plain = record(cold=True)
+        plain["model"]["sha256"] = "e" * 64
+        ordinary = folder / "litert-lm_org_model_short-chat_2026-12-30T00-00-00.000Z.json"
+        ordinary.write_text(json.dumps(plain))
+        rc.fill_folder(folder)
+        before = ordinary.read_bytes()
+        for rt, mode, helper, expected in (
+                ("litert-lm", "off", None, None), ("litert-lm", "adaptive", counts, dict(counts, where="inside")),
+                ("mlx-swift", "off", None, None),
+                ("mlx-swift", "on", dict(counts, repo="org/helper", revision=COMMIT),
+                 dict(counts, repo="org/helper", revision=COMMIT, where="beside", sha256=sha))):
+            arm = rt + "-drafter-" + mode
+            run = record(arm, cold=True, speculativeDecoding=mode != "off", sampler="greedy")
+            run["device"].update(systemName="iOS", modelIdentifier="iPhone17,1")
+            if helper:
+                run["conditions"]["drafter"] = helper
+            path = folder / f"{arm}_org_model_short-chat_2026-12-30T00-00-00.000Z.json"
+            path.write_text(json.dumps(run))
+            with mock.patch.dict(os.environ, {"BENCH_WEEK_MAC_DRAFTER_TABLE": str(table)}), mock.patch.object(rc, "here", side_effect=AssertionError):
+                rc.main(["folder", str(folder)])
+            got = json.loads(path.read_text())
+            self.assertEqual(build_summary.record_arm(got), arm)
+            self.assertEqual(got["conditions"].get("drafter"), expected)
+            self.assertEqual(got["conditions"]["speculativeDecoding"], mode != "off")
+            self.assertEqual(got["conditions"]["run"], 1)
+            line = f"GATE_FAIL {rt} org/model short-chat drafter={mode}"
+            self.assertEqual(held_rows.named_row(line)[0], arm)
+            recs = [(str(p), json.loads(p.read_text())) for p in folder.iterdir()]
+            self.assertEqual(session_check.Check.row_records(line, recs), [(str(path), got)])
+        self.assertEqual(ordinary.read_bytes(), before)
+        for rev in (None, known["revision"], "d" * 40):
+            helper = dict(counts, repo="org/helper")
+            if rev:
+                helper["revision"] = rev
+            run["conditions"]["drafter"] = helper
+            path.write_text(json.dumps(run))
+            with mock.patch.dict(os.environ, {"BENCH_WEEK_MAC_DRAFTER_TABLE": str(table)}):
+                rc.fill_folder(folder)
+            got = json.loads(path.read_text())["conditions"]["drafter"]
+            self.assertEqual(got, dict(helper, where="beside", **({"sha256": known["sha256"]} if rev == known["revision"] else {})))
+
     def test_the_mac_runner_adds_them(self):
         """bench_matrix_mac.sh with a stand-in for the program: its records come out with every condition."""
         sha, program, cells = self.cached("model.litertlm", b"weights"), self.home / "yardstick", self.home / "test.cells"

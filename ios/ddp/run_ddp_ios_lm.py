@@ -242,13 +242,17 @@ def load_extra_catalog(path) -> dict:
     return out
 
 
-def record_runtime_label(runtime: str, backend, model_id: str) -> str:
+def drafter_suffix(app_args):
+    return next((f"-drafter-{v}" for k, v in zip(app_args, app_args[1:]) if k in ("--litert-drafter", "--mlx-drafter")), "")
+
+
+def record_runtime_label(runtime: str, backend, model_id: str, app_args=()) -> str:
     """The record's runtime id, as the app's adapters write it (recordRuntimeLabel)."""
     if runtime in ("litert-lm", "llama.cpp"):
-        return runtime if backend != "cpu" else f"{runtime}-cpu"
+        runtime += "-cpu" if backend == "cpu" else ""
     if runtime == "executorch":
         return "executorch-mlx" if "-mlx-" in model_id else "executorch-xnnpack"
-    return runtime
+    return runtime + drafter_suffix(app_args)
 
 
 def has_litert_ynnpack(argv: list) -> bool:
@@ -343,6 +347,7 @@ def console_name(model_id: str, task: str, runtime: str = RUNTIME, app_args=()) 
     """Use the attached phone runner's name for each sampler."""
     suffix = next((f"_sampler-{v}" for k, v in zip(app_args, app_args[1:])
                    if k == "--litert-sampler" and v in ("file", "top1")), "")
+    suffix += drafter_suffix(app_args).replace("-drafter-", "_drafter-")
     if ("--native-prompt", "text") in zip(app_args, app_args[1:]):
         suffix += "_prompt-text"
     return "console_" + re.sub(r"[/.]", "_", f"{runtime}_{model_id}_{task}") + suffix + ".txt"
@@ -430,7 +435,7 @@ def plan(args) -> dict:
     run = uuid.uuid4().hex[:12]
     campaign_dir = pathlib.Path(args.raw_root) / args.campaign
     args_file = campaign_dir / "ddp" / f"args-{run}.json"
-    record_runtime = record_runtime_label(runtime, args.backend, args.model_id)
+    record_runtime = record_runtime_label(runtime, args.backend, args.model_id, args.app_arg or ())
     build_info = archive["buildInfo"]
     engine_version = build_info.get("engine_version") or build_info.get("litert_lm", "unknown")
     labels = {"harness": "edge-llm-bench", "campaign": label_value(args.campaign),
@@ -803,7 +808,7 @@ def lay_out(session_dir: pathlib.Path) -> dict:
     from bench_common import text_prompt
     args = p.get("args") or []
     text = ("--native-prompt", "text") in zip(args, args[1:])
-    ynnpack_arm = p["recordRuntime"] == "litert-lm-cpu" and has_litert_ynnpack(p.get("args") or [])
+    ynnpack_arm = p["recordRuntime"].partition("-drafter-")[0] == "litert-lm-cpu" and has_litert_ynnpack(p.get("args") or [])
     records = []
     for name in names:
         if name not in index:
@@ -828,12 +833,13 @@ def lay_out(session_dir: pathlib.Path) -> dict:
             notes.append(f"{name}: wrong native prompt, not written")
             continue
         if ynnpack_arm:
-            rec["runtime"] = "litert-lm-cpu-ynnpack"
+            rec["runtime"] = "litert-lm-cpu-ynnpack" + drafter_suffix(args)
         records.append((rec.get("timestamp") or "", name, rec))
     records.sort()
     sha256 = (p.get("model") or {}).get("sha256")   # of the file that was put on the phone
     record_conditions.fill_in_order([rec for _, _, rec in records], lambda rec: (sha256, "host"), p.get("runs"))
     for i, (_, name, rec) in enumerate(records, 1):
+        record_conditions.name_helper(rec, record_conditions.on_the_hub)
         rec.setdefault("device", {})["ddp"] = device_ddp
         rec.setdefault("conditions", {})["ddp"] = {**cond, "runIndex": i}
         write_json(out / name, rec)

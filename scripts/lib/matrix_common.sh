@@ -43,6 +43,14 @@ cell_opt() {
   printf '%s\n' "$def"
 }
 
+drafter_args(){ # Append the Swift program's options to extra.
+  if [ -n "$drafter" ] && [ "$rt" = mlx-swift ]; then
+    extra+=(--mlx-drafter "$drafter" --mlx-drafter-model "$drafter_file")
+  elif [ -n "$drafter" ]; then
+    extra+=(--litert-drafter "$drafter")
+  fi
+}
+
 plan_launches(){ # [iphone] Read cell_lines and rounds, fill at, in_round and labels in the caller.
   # The launches in their order: a round and a row each. Rows in turns (turns=<label>, 2026-12-23): neighbouring rows with
   # one label run forwards and then backwards, A B C, C B A: two launches a row, none of them always behind the same other

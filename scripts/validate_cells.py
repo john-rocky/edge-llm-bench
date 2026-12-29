@@ -26,7 +26,7 @@ from functools import partial
 from itertools import groupby
 from pathlib import Path
 
-from bench_common import DRAFTER_MODES, HELPER_PROGRAMS, HELPER_QUESTIONS, METAL_FLAG, TEXT_KINDS, drafter_text_task
+from bench_common import DRAFTER_MODES, HELPER_PROGRAMS, HELPER_QUESTIONS, METAL_FLAG, TEXT_KINDS, drafter_text_task, plain_arm
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -150,6 +150,7 @@ def beside_builds(runtime, backend, tag):
 #   mlx-swift-lm 3.33.0         generate(..., mtpDrafter:) with an MLXLLM helper repository
 # and the others, with why a row cannot have it:
 NO_DRAFTER = {
+    ("ios", "llama.cpp"): "the app has no such loop and the Mac measures llama.cpp's helpers through llama-server",
     "mlx-lm": "mlx-lm 0.32.2 takes a second whole model (--draft-model) and leaves out the helpers that come with a model",
     "executorch": "ExecuTorch v1.6.0 has such a loop in examples of its own (DFlash helpers), not in the runners these rows use",
     "onnxruntime-genai": "onnxruntime-genai 0.17 takes a helper that the model's folder names (model.draft) or holds (MtpGenerator), and these rows run the model alone",
@@ -225,8 +226,8 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None, drafter_table=None):
         rt = "litert-lm"     # the same embedded helpers and pair rules
     if opts["drafter"] == "adaptive" and rt != "litert-lm":
         return f"drafter=adaptive is for LiteRT-LM only; {rt} cannot switch the helper model on and off as it runs"
-    supported = (plat == "mac" and rt in HELPER_PROGRAMS) or (
-        rt in ("litert-lm", "llama.cpp") and (plat == "android" or plat == "windows" and opts.get("backend") != "npu"))
+    supported = ((plat == "mac" and rt in HELPER_PROGRAMS) or (plat == "ios" and rt in ("litert-lm", "mlx-swift"))
+                 or rt in ("litert-lm", "llama.cpp") and (plat == "android" or plat == "windows" and opts.get("backend") != "npu"))
     if (why := NO_DRAFTER.get((plat, rt)) or NO_DRAFTER.get(rt)) or not supported:
         return f"drafter= on {plat} {rt}: {why or 'no runner here passes it on'}"
     if not drafter_text_task(task):
@@ -242,7 +243,7 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None, drafter_table=None):
         return "drafter= needs both halves as measured rows; an anchor runs once"
     if rt in ("mlx-swift", "mlx-vlm"):
         if not own:
-            return "drafter= on Mac MLX needs drafter-file=OWNER/NAME on both halves"
+            return f"drafter= on {'iPhone' if plat == 'ios' else 'Mac'} MLX needs drafter-file=OWNER/NAME on both halves"
         if own not in files(rt, mid, "beside"):
             return f"drafter-file={own}: not a helper model in models/drafters.json (python3 scripts/drafters.py add {rt} {mid} {own})"
         return ""
@@ -818,8 +819,25 @@ def mac_pair_errors(rt, mid, task, opts, above):
     return out
 
 
+def iphone_drafter_args(rt, opts):
+    """The app's arguments for a helper row, including its warm-up."""
+    mode = opts.get("drafter")
+    if not mode:
+        return ()
+    if rt == "mlx-swift":
+        return "--mlx-drafter", mode, "--mlx-drafter-model", opts["drafter-file"]
+    return "--litert-drafter", mode
+
+
+def drafter_pair(plat, arm, mid, task, opts):
+    """What must be the same on the two halves of a pair."""
+    rt = plain_arm(arm)
+    ignored = ("drafter",) if plat == "windows" or plat in ("mac", "ios") and rt != "litert-lm" else ("drafter", "drafter-file")
+    return plat, rt, mid, task, tuple(sorted((k, v) for k, v in opts.items() if k not in ignored))
+
+
 def iphone_turns(rows):
-    """Attached phones alternate sampler rows and pairs differing in prompt.
+    """Attached phones alternate sampler, drafter and prompt pairs.
     Other turns labels schedule lab jobs, which may span several tasks.
     """
     modes, keys = {}, []
@@ -828,7 +846,7 @@ def iphone_turns(rows):
         modes.setdefault(key, set()).add(opts.get("native-prompt"))
         keys.append((key, opts))
     for key, opts in keys:
-        yield opts.get("turns") if opts.get("sampler") or len(modes[key]) > 1 else None
+        yield opts.get("turns") if opts.get("sampler") or opts.get("drafter") or len(modes[key]) > 1 else None
 
 
 def one_token(rt, mid, task, opts):
@@ -841,11 +859,6 @@ def one_token(rt, mid, task, opts):
         return model_list.ONE_TOKEN if model_list.asks_one_token(rt, mid, task, opts) else ""
     except (ImportError, FileNotFoundError):
         return ""
-
-
-def drafter_pair_key(plat, rt, mid, task, opts):
-    ignored = ("drafter",) if plat == "windows" or plat == "mac" and rt != "litert-lm" else ("drafter", "drafter-file")
-    return plat, rt, mid, task, tuple(sorted((k, v) for k, v in opts.items() if k not in ignored))
 
 
 def drafter_pairs(halves, errors):
@@ -1356,7 +1369,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                         first, model = captures.setdefault(name, (where, mid))
                         if first != where:
                             errors.append(f"{where}: {mid} and {first}: {model} share the capture {name}")
-                    halves.setdefault(drafter_pair_key(plat, rt, mid, task, opts), {})[opts["drafter"]] = where
+                    halves.setdefault(drafter_pair(plat, rt, mid, task, opts), {})[opts["drafter"]] = where
                 elif task in HELPER_QUESTIONS:
                     key = (rt, mid) if plat == "mac" and (rt in HELPER_PROGRAMS or rt == "litert-lm-python") and opts.get("anchor") != "1" else None
                     if key:

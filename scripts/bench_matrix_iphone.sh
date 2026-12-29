@@ -219,13 +219,13 @@ launch_app(){ # <command of one launch>: ended when the app has begun nothing in
 
 console_path(){ # <runtime> <model-id> <task>
   local stem="${1}_${2}_${3}"
-  printf '%s/console_%s%s.txt\n' "$OUT" "${stem//[\/.]/_}" "${sampler:+_sampler-$sampler}${native_prompt:+_prompt-$native_prompt}"
+  printf '%s/console_%s%s.txt\n' "$OUT" "${stem//[\/.]/_}" "${sampler:+_sampler-$sampler}${native_prompt:+_prompt-$native_prompt}${drafter:+_drafter-$drafter}"
 }
 
 run_cell(){ # <runtime> <model-id> <task> <runs> [extra launch args...]
   local rt="$1" mid="$2" task="$3" runs="$4"; shift 4
   local logf; logf="$(console_path "$rt" "$mid" "$task")"
-  if [ "${DRY_RUN:-0}" = 1 ] && [ -n "$sampler" ]; then echo "DRY-RUN console: $logf" >&3; fi
+  if [ "${DRY_RUN:-0}" = 1 ] && [ -n "$sampler$drafter" ]; then echo "DRY-RUN console: $logf" >&3; fi
   local quiet0; quiet0="$(count_lines YARDSTICK_SILENT "$logf")"
   log "CELL $rt / $mid / $task runs=$runs $* ($(clock_hms))"
   local rc=0
@@ -276,22 +276,36 @@ core_ai_bundle(){ # <model-id> -> which bundle the phone holds, in session_prove
 
 # Ask the installed app without giving it a model: 0 = it knows the option, 1 = it answered and does not (an older app exits at
 # "missing --runtime"), 2 = no answer: a locked phone, no cable, 60 seconds over. The next row asks again after a 2 only.
-supports_native_prompt(){
+supports_option(){ # <option without -->, one answer per option
+  local option="$1" cache="support_${1//-/_}" reply marker="$1"
   if [ "${DRY_RUN:-0}" = 1 ]; then
-    [ -z "${IPHONE_APP_BIN:-}" ] || LC_ALL=C grep -qa -- --native-prompt "$IPHONE_APP_BIN"
+    [ "$option" != mlx-drafter ] || marker=mlx-drafter-model
+    [ -z "${IPHONE_APP_BIN:-}" ] || LC_ALL=C grep -qa -- "--$marker" "$IPHONE_APP_BIN"
     return
   fi
-  if [ -z "${prompt_support:-}" ]; then
-    local reply
+  if [ -z "${!cache:-}" ]; then
     reply="$(gtimeout 60 xcrun devicectl device process launch --console --terminate-existing --device "$DEV" "$APP" \
-      -- --yardstick-autorun --check-native-prompt 2>&1)" || true
+      -- --yardstick-autorun "--check-$option" 2>&1)" || true
     case "$reply" in
-      *"YARDSTICK_SUPPORT native-prompt"*) prompt_support=yes ;;
-      *YARDSTICK_FATAL*) prompt_support=no ;;
+      *"YARDSTICK_SUPPORT $option"*) printf -v "$cache" yes ;;
+      *YARDSTICK_FATAL*) printf -v "$cache" no ;;
       *) return 2 ;;
     esac
   fi
-  [ "$prompt_support" = yes ]
+  [ "${!cache}" = yes ]
+}
+
+require_option(){ # <option> <row>
+  local option="$1" why flags="--$1"
+  if supports_option "$option"; then return 0
+  elif [ "$?" = 1 ]; then
+    [ "$option" != mlx-drafter ] || flags+=" and --mlx-drafter-model"
+    why="program-without-$option (update BenchmarkApp on the iPhone to a build supporting $flags)"
+  else
+    why="app-did-not-answer (the launch that asks for --$option did not start)"
+  fi
+  echo "SKIPPED $2 reason=$why" | tee -a "$OUT/SKIPPED.txt" >&2
+  return 1
 }
 
 native_cell(){ # <runtime> <model-id> <task> <runs> [extra launch args...] — one native-benchmark launch
@@ -440,7 +454,7 @@ gate_defer(){ # <runtime> <model-id> <task> <runs> <record runtime> <verdict> <s
   end=$(( $(now_s) + $7 ))
   why="~$(( ($7 + 30) / 60 )) min would end $(hms "$end"), past the deadline $(hms "$GATE_DEADLINE")"
   log "gate: $6 — quarantined, re-run deferred: $why (a later sitting takes the cell)"
-  echo "GATE_DEFERRED $1 $2 $3 verdict=$6 $why; $4 records quarantined, not re-run: row=$8" >> "$OUT/GATE_DEFERRED.txt"
+  echo "GATE_DEFERRED $1 $2 $3$identity verdict=$6 $why; $4 records quarantined, not re-run: row=$8" >> "$OUT/GATE_DEFERRED.txt"
   echo "gate deferred $1 $2 $3 verdict=$6 ($why: quarantined, no re-run)" >> "$OUT/session_provenance.txt"
 }
 
@@ -479,7 +493,7 @@ cmd_run(){
   fi
   # cells_for prints anchors first and logs CELL_SKIP lines to stderr.
   local -a cell_lines=() at=() in_round=() labels=()
-  local rounds=1 sampler native_prompt
+  local rounds=1 sampler native_prompt drafter drafter_file identity
   while IFS= read -r line; do cell_lines+=("$line"); done < <(cells_for ios "$cells_file" 2> >(tee -a "$OUT/SKIPPED.txt" >&2))
   plan_launches iphone
   ALL_CELLS=()
@@ -502,6 +516,9 @@ cmd_run(){
     native_prompt="$(cell_opt native-prompt "" ${opts[@]+"${opts[@]}"})"
     sampler="$(cell_opt sampler "" ${opts[@]+"${opts[@]}"})"
     [ -n "$sampler" ] && extra+=(--litert-sampler "$sampler")
+    drafter="$(cell_opt drafter "" ${opts[@]+"${opts[@]}"})"
+    drafter_file="$(cell_opt drafter-file "" ${opts[@]+"${opts[@]}"})"
+    identity="${drafter:+ drafter=$drafter}"
     local outcap
     outcap="$(cell_opt output-cap "" ${opts[@]+"${opts[@]}"})"   # litert-lm: engine|drain (MediaPipeRuntime.engineOutputCap)
     [ -n "$outcap" ] && [ "$rt" = litert-lm ] && extra+=(--litert-output-cap "$outcap")
@@ -529,10 +546,15 @@ cmd_run(){
     out_why="$(awk -v r="$rt" -v m="$mid" '$1 == r && $2 == m { $1 = $2 = ""; sub(/^ +/, ""); print; exit }' \
       <<<"${BENCH_ROWS_OUT:-}")"
     if [ -n "$out_why" ]; then
-      echo "CELL_SKIP ios $rt $mid $task reason=$out_why" | tee -a "$OUT/SKIPPED.txt"
+      echo "CELL_SKIP ios $rt $mid $task$identity reason=$out_why" | tee -a "$OUT/SKIPPED.txt"
       continue
     fi
 
+    if [ -n "$drafter" ]; then
+      require_option "${rt%%-*}-drafter" "$rec_rt $mid $task$identity" || continue
+      rec_rt="$rec_rt-drafter-$drafter"
+      drafter_args
+    fi
     [ "$first" = 1 ] && first=0 || { log "cooldown ${cool}s"; sleep "$cool"; }
     if [ "${serious_wait:-0}" -gt 0 ]; then
       log "previous capture saw serious/critical thermal — pausing ${serious_wait}s more before this cell"
@@ -546,14 +568,7 @@ cmd_run(){
         extra+=(--mlx-native-step "$(cell_opt mlx-native-step package ${opts[@]+"${opts[@]}"})")
       fi
       if [ "$rt" = litert-lm ] && [ -n "$native_prompt" ]; then
-        local support=0 why_not
-        supports_native_prompt || support=$?
-        if [ "$support" != 0 ]; then
-          why_not="program-without-native-prompt (update BenchmarkApp on the iPhone to a build supporting --native-prompt)"
-          [ "$support" = 1 ] || why_not="app-did-not-answer (the launch that asks for --native-prompt did not start)"
-          echo "SKIPPED $rt $mid $task native-prompt=$native_prompt reason=$why_not" | tee -a "$OUT/SKIPPED.txt" >&2
-          continue
-        fi
+        require_option native-prompt "$rt $mid $task native-prompt=$native_prompt" || continue
         extra+=(--native-prompt "$native_prompt")
       fi
       local coolwait; coolwait="$(cell_opt cool-wait "" ${opts[@]+"${opts[@]}"})"
@@ -600,11 +615,13 @@ cmd_run(){
     if [[ "$verdict" == HOT* || "$verdict" == SPREAD* || "$verdict" == DEAD* || "$verdict" == COLLAPSE* || "$verdict" == GATE_ERROR* ]]; then
       if [ -n "$comparison_start" ]; then
         # A comparison keeps all starts. Quarantining this file would also remove earlier rounds.
-        echo "GATE_FAIL $rt $mid $task verdict='$verdict' (kept in turns)" | tee -a "$OUT/FLAGGED.txt"
+        echo "GATE_FAIL $rt $mid $task$identity verdict='$verdict' (kept in turns)" | tee -a "$OUT/FLAGGED.txt"
         continue
       elif [ -n "${labels[${at[$ci]}]}" ]; then
         # A retry would break the order and could take an earlier launch away with it.
-        echo "no gate retry $rt $mid $task sampler=$sampler verdict=$verdict" | tee -a "$OUT/FLAGGED.txt"
+        local note=FLAGGED.txt
+        [ -z "$drafter" ] || note=session_provenance.txt
+        echo "no gate retry $rt $mid $task$identity${sampler:+ sampler=$sampler} verdict=$verdict" | tee -a "$OUT/$note"
         continue
       fi
       if [ -n "$GATE_DEADLINE" ] && [ "$(cell_opt anchor "" ${opts[@]+"${opts[@]}"})" != 1 ]; then
@@ -630,13 +647,13 @@ cmd_run(){
       echo "pulled=$pulled verdict=$verdict"
       case "$verdict" in *serious*|*critical*) serious_wait="$SERIOUS_COOLDOWN" ;; esac
       [[ "$verdict" == HOT* || "$verdict" == SPREAD* || "$verdict" == DEAD* || "$verdict" == COLLAPSE* || "$verdict" == GATE_ERROR* ]] \
-        && echo "GATE_FAIL $rt $mid $task${sampler:+ sampler=$sampler} retry='$verdict' (retry kept; flagged capture in device-jsonl-flagged/)" \
+        && echo "GATE_FAIL $rt $mid $task$identity${sampler:+ sampler=$sampler} retry='$verdict' (retry kept; flagged capture in device-jsonl-flagged/)" \
         | tee -a "$OUT/FLAGGED.txt"
     fi
     if [[ "$verdict" == DEGENERATE* ]]; then
       # A re-run repeats a reply that repeats itself: flag, keep, never retry. The tables keep the number with the reason
       # beside it, in no order (stored_reply.py).
-      echo "GATE_FAIL $rt $mid $task${sampler:+ sampler=$sampler} verdict='$verdict' (the reply repeats itself — not retried, a re-run repeats it too)" \
+      echo "GATE_FAIL $rt $mid $task$identity${sampler:+ sampler=$sampler} verdict='$verdict' (the reply repeats itself — not retried, a re-run repeats it too)" \
         | tee -a "$OUT/FLAGGED.txt"
     fi
   done

@@ -42,7 +42,7 @@ import tempfile
 import time
 from types import SimpleNamespace
 
-from bench_common import atomic_write
+from bench_common import atomic_write, plain_arm
 import build_ios_apps
 import iphone_app
 import iphone_store
@@ -50,7 +50,7 @@ import mac_beside
 import mac_build
 import phone_line
 from mac_beside import Refused
-from validate_cells import sampler_of
+from validate_cells import drafter_pair, iphone_drafter_args, sampler_of
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNNER = "scripts/bench_matrix_iphone.sh"
@@ -112,6 +112,10 @@ class Row:
         self.line, self.opts = line, dict(o.split("=", 1) for o in options)
         self.cooldown, self.runs = int(self.opts.get("cooldown", COOLDOWN)), int(self.opts.get("runs", RUNS))
         self.arm = ARM_OF.get(self.runtime, self.runtime) if self.opts.get("backend") == "cpu" else self.runtime
+        self.pair = None
+        if mode := self.opts.get("drafter"):
+            self.pair = drafter_pair(platform, self.runtime, self.model, self.task, self.opts)
+            self.arm += f"-drafter-{mode}"
 
     @property
     def name(self):
@@ -132,7 +136,8 @@ class Row:
         if self.runtime == "litert-lm":
             flags["sampler"] = "--litert-sampler"
         more = [word for key, flag in flags.items() if flag and self.opts.get(key) for word in (flag, self.opts[key])]
-        return ("--yardstick-autorun", "--runtime", self.runtime, "--model-id", self.model, "--task", "short-chat", "--runs", "1", *more)
+        return ("--yardstick-autorun", "--runtime", self.runtime, "--model-id", self.model, "--task", "short-chat", "--runs", "1", *more,
+                *iphone_drafter_args(self.runtime, self.opts))
 
 
 def rows_of(cells, runtime):
@@ -182,8 +187,13 @@ def fitting(rows, seconds, home):
     """The rows that all four blocks have time for, in the order of the list: a long one that does not fit is passed over."""
     chosen = []
     for row in rows:
-        if rest_s([*chosen, row], 0, home) <= seconds:
-            chosen.append(row)
+        if row in chosen:
+            continue
+        group = [r for r in rows if r.pair == row.pair] if row.pair else [row]
+        if row.pair and len(group) < 2:
+            continue
+        if rest_s(chosen + group, 0, home) <= seconds:
+            chosen.extend(group)
     return chosen
 
 
@@ -239,7 +249,7 @@ def other_versions(folder, said):
     wrong = set()
     for _, record in records_of(folder):
         number, version = mac_beside.field(record, "device.appBuild"), record.get("engineVersion")
-        runtime = str(record.get("runtime")).removesuffix("-cpu")
+        runtime = plain_arm(str(record.get("runtime"))).removesuffix("-cpu")      # both halves of a pair run on one engine
         if number != said["number"]:
             wrong.add(f"app {number}, not {said['number']}")
         if version != said["stamps"].get(runtime):

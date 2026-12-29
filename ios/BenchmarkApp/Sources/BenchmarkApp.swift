@@ -245,6 +245,7 @@ enum HeadlessAutoRun {
         /// tok/s and ExecuTorch XNNPACK 50 -> 43 over four back-to-back runs). Run 1 has the lab
         /// harness's thermal gate. nil = runs back to back.
         var coolWaitSeconds: Int? = nil
+        var mlxPair: (any LLMRuntime)? = nil
     }
 
     static func specFromLaunchArgs(_ args: [String] = CommandLine.arguments) -> Spec? {
@@ -261,12 +262,18 @@ enum HeadlessAutoRun {
             fflush(stdout)
             exit(2)
         }
-        #if canImport(LiteRTLM)
-        if args.contains("--check-native-prompt") {
-            print("YARDSTICK_SUPPORT native-prompt")
+        func support(_ option: String) {
+            guard args.contains("--check-\(option)") else { return }
+            print("YARDSTICK_SUPPORT \(option)")
             fflush(stdout)
             exit(0)
         }
+        #if canImport(LiteRTLM)
+        support("native-prompt")
+        support("litert-drafter")
+        #endif
+        #if canImport(MLXLLM)
+        support("mlx-drafter")
         #endif
         guard let runtimeRaw = value("--runtime") else { fatal("missing --runtime") }
         guard let runtime = RuntimeKind(rawValue: runtimeRaw) else {
@@ -331,6 +338,7 @@ enum HeadlessAutoRun {
             guard let way = MediaPipeRuntime.NativeEngine(rawValue: raw) else { fatal("bad --litert-native-engine '\(raw)' — expected one or new") }
             MediaPipeRuntime.nativeEngine = way
         }
+        MediaPipeRuntime.samplerPick = .file
         if let raw = value("--litert-sampler") {
             guard let pick = MediaPipeRuntime.SamplerPick(rawValue: raw) else { fatal("bad --litert-sampler '\(raw)' — expected file or top1") }
             MediaPipeRuntime.samplerPick = pick
@@ -381,6 +389,32 @@ enum HeadlessAutoRun {
             }
             coreAINative = (p, d)
         }
+        let text = native == nil && (taskId.hasPrefix("short-chat") || taskId.hasPrefix("long-context-"))
+        MediaPipeRuntime.drafter = nil
+        if args.contains("--litert-drafter") {
+            guard runtime == .mediaPipe, text else { fatal("--litert-drafter is for a text task of --runtime litert-lm") }
+            guard let raw = value("--litert-drafter"), let half = MediaPipeRuntime.Drafter(rawValue: raw.lowercased()) else {
+                fatal("bad --litert-drafter — expected on|off|adaptive")
+            }
+            MediaPipeRuntime.drafter = half
+            MediaPipeRuntime.samplerPick = .top1
+        }
+        var mlxPair: (any LLMRuntime)?
+        if args.contains("--mlx-drafter") || args.contains("--mlx-drafter-model") {
+            #if canImport(MLXLLM)
+            guard runtime == .mlxSwift, text, let raw = value("--mlx-drafter"), let repo = value("--mlx-drafter-model") else {
+                fatal("--mlx-drafter on|off and --mlx-drafter-model OWNER/NAME go together on MLX text tasks")
+            }
+            guard let half = MLXRuntime.Drafter(rawValue: raw) else { fatal("bad --mlx-drafter '\(raw)' (expected on|off)") }
+            guard repo.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$"#, options: .regularExpression) != nil else {
+                fatal("--mlx-drafter-model expects OWNER/NAME")
+            }
+            mlxPair = MLXRuntime(drafter: half, drafterModel: repo)
+            #else
+            fatal("--mlx-drafter: this app was built without MLX")
+            #endif
+        }
+        RunConditions.noThoughts = MediaPipeRuntime.drafter != nil || mlxPair != nil
         var nativeCoolWait: Int?
         if let raw = value("--native-cool-wait") {
             guard let n = Int(raw), n > 0 else { fatal("bad --native-cool-wait '\(raw)'") }
@@ -402,7 +436,7 @@ enum HeadlessAutoRun {
                     contextTokens: contextTokens, nativeBenchmark: native,
                     nativeRecordTask: nativeRecordTask,
                     coreAINativeBenchmark: coreAINative, nativeCoolWaitSeconds: nativeCoolWait,
-                    coolWaitSeconds: coolWait)
+                    coolWaitSeconds: coolWait, mlxPair: mlxPair)
     }
 
     /// The token counts in a `native-benchmark-<prefill>x<decode>` task id (the cells grammar,
@@ -507,7 +541,7 @@ struct HeadlessRunnerView: View {
     }
 
     private func runAll() async {
-        await HeadlessRun(spec: spec, runtime: session.runtime(for: spec.runtime),
+        await HeadlessRun(spec: spec, runtime: spec.mlxPair ?? session.runtime(for: spec.runtime),
                           log: { log($0) }, finish: { await finish($0) }).runAll()
     }
 }

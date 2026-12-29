@@ -120,6 +120,13 @@ class Where(unittest.TestCase):
         text = subprocess.check_output(shlex.split(now.split(" > ")[0]), cwd=self.root, text=True)
         self.assertEqual(text, "mac litert-lm acme/Tiny-1B short-chat sampler=top1\n")
 
+    def test_iphone_command_takes_both_halves(self):
+        rows = "".join(f"ios litert-lm acme/Tiny-1B short-chat turns=chat drafter={mode}\n" for mode in ("off", "adaptive"))
+        (self.root / "matrices/whole.cells").write_text(rows + "ios litert-lm acme/Tiny-1B short-chat\n")
+        now = self.line("Now", "Phone Two", "Tiny-1B", "litert-lm-drafter-adaptive")
+        text = subprocess.check_output(shlex.split(now.split(" > ")[0]), cwd=self.root, text=True)
+        self.assertEqual(text, rows)
+
     def test_a_half_measured_again_alone_does_not_stand_for_the_pair(self):
         for day, halves in (("2027-01-11", {"off": 30, "on": 60}), ("2027-01-12", {"off": 90})):
             for half, speed in halves.items():

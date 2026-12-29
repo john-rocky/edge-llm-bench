@@ -415,10 +415,10 @@ def fill_in_order(records, sha_of, runs=None):
             record["provenance"]["runSource"] = "coldRun order"
 
 
-def name_helper(record):
-    """Says in conditions.drafter of a Mac run where its helper model is: "inside" the model's file (LiteRT-LM), or "beside" it, a
-    repository of its own (MLX). That one gets the sha256 of its content, read where the program looks, and its commit if
-    models/drafters.json has the same content."""
+def name_helper(record, iphone=None):
+    """Says in conditions.drafter where the helper model is: "inside" the model's file (LiteRT-LM), or "beside" it, a repository of its own
+    (MLX). That one gets the sha256 of its content: on a Mac read where the program looks, on an iPhone, which cannot be read, that of the
+    commit that the app names, as for the model itself."""
     helper = (record.get("conditions") or {}).get("drafter")
     if not isinstance(helper, dict) or "where" in helper:
         return
@@ -427,14 +427,19 @@ def name_helper(record):
     if not repo or helper.get("sha256"):
         return
     import drafters
-    sha, how = here({**record, "model": {"hfRepoId": repo}, "modelRevision": helper.get("revision")})
-    if not sha or how != "host":        # only what this computer holds says what ran
+    known = drafters.load_table().get(family(record), {}).get(record["model"].get("hfRepoId"), {}).get(repo, {})
+    registered = helper.get("revision") and helper["revision"] == known.get("revision")
+    sha, how = (iphone or here)({**record, "model": {"hfRepoId": repo}, "modelRevision": helper.get("revision")})
+    if not iphone and how != "host":        # only what this computer holds says what ran on it
+        return
+    if not sha and registered and iphone:       # the Hub gave no answer
+        sha = known.get("sha256")
+    if not sha:
         return
     helper["sha256"] = sha
-    known = drafters.load_table().get(family(record), {}).get(record["model"].get("hfRepoId"), {}).get(repo, {})
     if sha == known.get("sha256") and known.get("revision"):
         helper["revision"] = known["revision"]
-    elif helper.get("revision") == known.get("revision"):       # the folder was changed after the download
+    elif registered and not iphone:       # the folder was changed after the download
         helper.pop("revision", None)
 
 
@@ -578,6 +583,7 @@ def fill_folder(folder, mac=False):
         cell.sort(key=lambda r: r[:2])
         fill_in_order([record for _, _, record, _ in cell], lambda record: on_the_hub(record, folder.parent))
         for _, path, record, before in cell:
+            name_helper(record, on_the_hub)
             if json.dumps(record) != before:
                 with atomic_write(path, "w", encoding="utf-8") as fh:
                     fh.write(json.dumps(record, indent=2, sort_keys=True, ensure_ascii=False) + "\n")

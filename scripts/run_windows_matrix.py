@@ -432,7 +432,7 @@ def load_rows(cells_files: list, engines: list | None = None) -> list:
             mode, helper = opts.get("drafter", ""), {}
             backend, file = opts.get("backend", ""), opts.get("file", "")
             if mode:
-                halves.setdefault(validate_cells.drafter_pair_key(plat, rt, mid, task, opts), {})[mode] = where
+                halves.setdefault(validate_cells.drafter_pair(plat, rt, mid, task, opts), {})[mode] = where
                 if rt == "llama.cpp":
                     _, file, helper = validate_cells.windows_gguf(mid, opts)
             ctx = opts.get("context-tokens", "")

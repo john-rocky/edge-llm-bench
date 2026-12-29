@@ -84,6 +84,8 @@ class IosCell:
             arm += "-ynnpack"
         if self.opts.get("sampler"):
             arm += f"-sampler-{self.opts['sampler']}"
+        if self.opts.get("drafter"):
+            arm += f"-drafter-{self.opts['drafter']}"
         return arm + ("-prompt-text" if self.opts.get("native-prompt") == "text" else "")
 
     @property
@@ -95,6 +97,7 @@ class IosCell:
             args += ["--litert-output-cap", self.opts["output-cap"]]
         if self.opts.get("sampler"):
             args += ["--litert-sampler", self.opts["sampler"]]
+        args.extend(validate_cells.iphone_drafter_args(self.runtime, self.opts))
         if "native-prompt" in self.opts:
             args += ["--native-prompt", self.opts["native-prompt"]]
         if "mlx-native-step" in self.opts:
@@ -168,6 +171,8 @@ def plan_cells(cells_files: list, extra_catalog: str | None, engines_csv: str | 
                 continue
             if rt not in ENGINE_OF_RUNTIME:
                 raise ValueError(f"{path}:{lineno}: ios runtime {rt!r} has no DDP lab build")
+            if why := validate_cells.drafter_error(plat, rt, mid, task, opts):
+                raise ValueError(f"{path}:{lineno}: {why}")
             hit = catalog.get(mid.lower())
             if hit is None:
                 raise ValueError(f"{path}:{lineno}: {mid!r} is not in ios/ddp/models*.json "

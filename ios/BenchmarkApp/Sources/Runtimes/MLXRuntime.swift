@@ -47,7 +47,12 @@ public actor MLXRuntime: LLMRuntime {
     /// takes the vector kernel for heads of 512 (mlx v0.32.4 `scaled_dot_product_attention.cpp`; 1,024 when nothing is set). Gemma 4
     /// E2B and 26B A4B have such heads, and that kernel was repaired in mlx 0.33.0. The stamp names a value that was set.
     private static let attentionSuffix = ProcessInfo.processInfo.environment["MLX_SDPA_D512_MIN_KL"].map { "+mlx-sdpa-d512-min-kl-\($0)" } ?? ""
-    public var harnessSuffix: String { Self.textClassSuffix + Self.attentionSuffix }
+    /// Whether the package asks its factory for pictures first (see `textClassOnly`): in the iPhone app, not in the Mac's program.
+    private static let picturesFirst = NSClassFromString("MLXVLM.TrampolineModelFactory") != nil
+    /// Both halves of a pair load with the class for text there: a helper of `MLXLLM` refuses a model of `MLXVLM` (mlx-swift-lm 3.33.0
+    /// `Qwen35MTP.swift`, `validateCompatibility`). The stamp says so, since a row without a helper loads with the other class.
+    private var textClass: Bool { Self.textClassOnly || (drafterHalf != nil && Self.picturesFirst) }
+    public var harnessSuffix: String { (textClass ? "+mlx-text-class" : "") + Self.attentionSuffix }
 
     /// `loadModel` reads and evaluates the weights (mlx-swift-lm 3.33.0 `Load.swift`); it runs no pass.
     public var firstPassState: PassState? { .firstPass }
@@ -115,7 +120,7 @@ public actor MLXRuntime: LLMRuntime {
                               pct, p.completedUnitCount, p.totalUnitCount))
                 progress(p.fractionCompleted)
             }
-            let container = if Self.textClassOnly {
+            let container = if textClass {
                 try await LLMModelFactory.shared.loadContainer(
                     from: downloader, using: HFTokenizerLoaderBridge(), configuration: configuration, progressHandler: report)
             } else {
@@ -164,7 +169,7 @@ public actor MLXRuntime: LLMRuntime {
         case "qwen3" where (config["architectures"] as? [String])?.contains("Lfm2DSparkDraftModel") == true:
             await LFM2DSparkRegistration.register()
         case let name where name.hasPrefix("gemma4") || name.hasPrefix("gemma_4"):
-            throw LLMRuntimeError.loadFailed("Gemma 4 helpers require MLXVLM and its Gemma 4 target. The Mac program links MLXLLM.")
+            throw LLMRuntimeError.loadFailed("Gemma 4 helpers require MLXVLM and its Gemma 4 target. A pair loads its model with MLXLLM.")
         default:
             throw LLMRuntimeError.loadFailed("unsupported MLXLLM helper model_type '\(type)'")
         }

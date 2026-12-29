@@ -983,6 +983,14 @@ def check_native(tmp, archive, template):
         ok(cell.name.endswith("-sampler-" + pick) and log.endswith("_sampler-" + pick + ".txt")
            and argv[argv.index("--app-arg=--litert-sampler") + 1] == "--app-arg=" + pick,
            f"the iPhone matrix names and passes sampler={pick}")
+    for rt, mode, extra in (("litert-lm", "adaptive", ("--litert-drafter", "adaptive")),
+                            ("mlx-swift", "off", ("--mlx-drafter", "off", "--mlx-drafter-model", "org/helper"))):
+        cell = mat.IosCell(rt, mid, "short-chat", {"drafter": mode, "drafter-file": "org/helper"} if rt == "mlx-swift" else {"drafter": mode}, ())
+        lab = mat.run_ddp_ios_lm
+        ok(cell.app_args == extra and cell.name == rt + "-drafter-" + mode
+           and lab.console_name(mid, cell.task, rt, extra).endswith("_drafter-" + mode + ".txt")
+           and lab.record_runtime_label(rt, None, mid, extra) == cell.name,
+           f"the lab asks for and reads {rt} drafter={mode}")
     # output-cap= forwarding + MediaPipeRuntime single-turn parity defaults
     cap_cells = os.path.join(tmp, "outcap.cells")
     write(cap_cells, f"ios litert-lm {mid} short-chat backend=gpu output-cap=drain runs=2\n")

@@ -106,7 +106,7 @@ public enum DDPHarness {
             log("YARDSTICK_FATAL model_file_missing path=\(missing) (pushed by the lab; nothing is downloaded)")
             code = modelMissingCode
         } else {
-            let runtime = makeRuntime(spec.runtime)!
+            let runtime = spec.mlxPair ?? makeRuntime(spec.runtime)!
             kept.append(runtime)
             let gate = await waitForNominalThermal(maxSeconds: launch.thermalWait, pollSeconds: 30, log: log)
             write("waited_s=\(gate.waited)\nstate=\(gate.state)\ntimed_out=\(gate.timedOut ? 1 : 0)\n",

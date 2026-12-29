@@ -606,11 +606,7 @@ ys_args(){
   # output-cap= on a mac litert-lm row (engine | drain), with or without backend= (a GPU row names none)
   [ -n "$outcap" ] && [ "$rt" = "litert-lm" ] && extra+=(--litert-output-cap "$outcap")
   [ -n "$sampler" ] && extra+=(--litert-sampler "$sampler")
-  if [ -n "$drafter" ] && [ "$rt" = mlx-swift ]; then
-    extra+=(--mlx-drafter "$drafter" --mlx-drafter-model "$drafter_file")
-  elif [ -n "$drafter" ]; then
-    extra+=(--litert-drafter "$drafter")
-  fi
+  drafter_args
   case "$task" in native-benchmark-*)
     # The native benchmark runs INSTEAD of a task (yardstick resolves --task
     # before the native branch, so it must still name a real task id): LiteRT-LM's

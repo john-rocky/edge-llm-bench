@@ -41,7 +41,7 @@ from dashboard_plan import cells_key, plan_entries, turn_began  # noqa: E402
 from page import speed  # noqa: E402
 from records import SPEED_TASK  # noqa: E402
 from render_dashboard import arm_of, ctx_key, same_file, withdrawn_words  # noqa: E402
-from validate_cells import parse_exclude_on, parse_line, sampler_of  # noqa: E402
+from validate_cells import drafter_pair, parse_exclude_on, parse_line, sampler_of  # noqa: E402
 from words import day, plural, task_words  # noqa: E402
 
 WHOLE = 4      # so many rows are told in full
@@ -182,7 +182,7 @@ def fits(line, row):
     _, platform, arm, model_id, task, opts = line
     context = ctx_key(opts.get("context-tokens"))
     return ((platform, arm, model_id, task) == (row.platform, row.arm, row.model_id, row.task)
-            and (opts.get("sampler") == "top1") == row.top1
+            and (opts.get("sampler") == "top1" and not opts.get("drafter")) == row.top1
             and (opts.get("native-prompt") == "text") == row.text
             and context in ("", row.context) and (not row.runs or same_file(platform, model_id, opts.get("file"), row.runs[0]["model_file"]))
             and (bool(row.runs) or os.path.basename(opts.get("file") or "") == row.file))
@@ -214,7 +214,7 @@ def load(root, lists):
             found = [max(found, key=lambda row: max((run["timestamp"] for run in row.runs), default=""))]
         if not found:
             found = [Row(platform, device, arm, model_id, os.path.basename(opts.get("file") or ""), task,
-                         ctx_key(opts.get("context-tokens")), lists.device_name(device), opts.get("sampler") == "top1",
+                         ctx_key(opts.get("context-tokens")), lists.device_name(device), opts.get("sampler") == "top1" and not opts.get("drafter"),
                          opts.get("native-prompt") == "text")]
             same += found
             table[id(found[0])] = found[0]
@@ -537,7 +537,11 @@ def now_line(row, lists):
         path, number = next(iter(lists.others(row)), (None, None))
     cloud = re.search(r"\(DDP ([^)]*)\)$", row.device)
     take = f"sed -n {number}p {path} > {ROW_FILE}\n" if path else ""
-    if path and any(n == number and (o.get("sampler") or o.get("native-prompt")) and o.get("turns") for n, *_, o in lists.lines(path)):
+    if path and drafter_of(row.arm):
+        pairs = {n: drafter_pair(*line) for n, *line in lists.lines(path) if line[-1].get("drafter")}
+        both = ";".join(f"{n}p" for n, pair in pairs.items() if pair == pairs[number])
+        take = f"sed -n '{both}' {path} > {ROW_FILE}\n"
+    elif path and any(n == number and (o.get("sampler") or o.get("native-prompt")) and o.get("turns") for n, *_, o in lists.lines(path)):
         # A single launch has no partner to take turns with.
         take = f"sed -n '{number}s/[[:space:]]turns=[^[:space:]]*//p' {path} > {ROW_FILE}\n"
     if row.platform == "windows":

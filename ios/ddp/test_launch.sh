@@ -40,7 +40,7 @@ extension ProcessInfo {
 }
 enum ThermalMonitor { static func describe(_ state: StandIn.Heat) -> String { "\(state)" } }
 enum HeadlessAutoRun {
-    struct Spec { var runtime: RuntimeKind, modelId: String, runs: Int, words: [String] }
+    struct Spec { var runtime: RuntimeKind, modelId: String, runs: Int, words: [String], mlxPair: (any LLMRuntime)? = nil }
     static func specFromLaunchArgs(_ args: [String]) -> Spec? {
         func value(_ flag: String) -> String { args[args.firstIndex(of: flag)! + 1] }
         return Spec(runtime: RuntimeKind(rawValue: value("--runtime"))!, modelId: value("--model-id"),
