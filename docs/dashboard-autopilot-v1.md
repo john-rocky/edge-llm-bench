@@ -202,7 +202,7 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   | `page_last_look` | Optional path to an executable file on this computer, absolute or `~/…`. An unusable path holds the page. |
   | `page_host_min_gap_minutes` | optional: minutes between two builds, 170 without the key, so that no day has more than 8; 0 for none |
   | `page_host_limit_minutes` | optional: minutes one build may take there, 180 without the key |
-  | `page_host_jobs` | optional: how many steps of a build run there at a time, 1 to 8, 4 without the key; above 4 the build takes as many cores and up to 16 GiB |
+  | `page_host_jobs` | optional: how many steps of a build run there at a time, a whole number from 1 to 12, 4 without the key. The build gets the CPU time of one core per parallel step, with a minimum of four cores' worth; it counts on 8 GiB of memory for 1 to 4 steps, 16 for 5 to 8 and 24 for 9 to 12 |
   | `page_host_quiet` | optional: a file on the host; no build starts while it exists |
   | `mac_timing_lock` | optional: a file here that holds a line while a timing run uses this computer |
 

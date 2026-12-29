@@ -1091,12 +1091,12 @@ def held_cases(tmp):
            f"{case}, the next start: {'tried again' if calls else 'not built again within the hour'}, no second ledger line")
     ok(read(os.path.join(w.env["FAKE_HOST"], "command")).startswith("PAGE_BUILD_LIMIT=10800 JOBS=4 PAGE_BUILD_QUIET=/dev/shm/quiet bash "),
        "the host is told which file keeps it quiet, and without the keys three hours a build and four steps at a time")
-    w.set_keys(dict(w.keys, page_host_limit_minutes=30, page_host_jobs=6))
+    w.set_keys(dict(w.keys, page_host_limit_minutes=30, page_host_jobs=12))
     with patch.object(pj.Job, "ssh", autospec=True, side_effect=pj.Job.ssh) as ssh:
         w.run("--again", FAKE_SSH="quiet")
-    ok(read(os.path.join(w.env["FAKE_HOST"], "command")).startswith("PAGE_BUILD_LIMIT=1800 JOBS=6 ")
+    ok(read(os.path.join(w.env["FAKE_HOST"], "command")).startswith("PAGE_BUILD_LIMIT=1800 JOBS=12 ")
        and [c.args[2] - pj.HOST_WAITS_S for c in ssh.call_args_list if "host_build.sh" in c.args[1]] == [1800],
-       "page_host_limit_minutes: the host has 30 minutes for the build, and ssh waits that much longer; page_host_jobs: six steps at a time")
+       "page_host_limit_minutes: the host has 30 minutes for the build, and ssh waits that much longer; page_host_jobs: twelve steps at a time")
     w.set_keys(w.keys)
     rc, out, calls = w.run(FAKE_PAGE_FAIL="rule")
     with patch.object(pj, "RETRY_S", 0):
@@ -1424,14 +1424,16 @@ def own_switch_cases(tmp):
     rc, out, calls = w.run()
     ok(rc == 1 and "not the clone this job made" in w.rows()[-1]["note"] and read(os.path.join(w.page, "mine.txt")),
        "page_clone names a person's checkout: refused, untouched")
+    jobs_said = "page_host_jobs in ops/local-paths.json is not a number from 1 to 12"
     for text, why in (("[1", "is unreadable"), ("[]", "is not an object"), (dict(page_host="fakehost"), "page_host_dir in ops/local-paths.json is missing"),
-                      (dict(w.keys, page_host="-oProxyCommand=x"), "page_host in ops/local-paths.json cannot be used"),
+                      (dict(w.keys, page_host_jobs="many"), jobs_said), (dict(w.keys, page_host="-oProxyCommand=x"), "page_host in ops/local-paths.json cannot be used"),
+                      (dict(w.keys, page_host_jobs="12"), jobs_said),       # a reason is said once, so no two cases of one reason stand side by side
                       (dict(w.keys, page_host_dir="~/x; ls"), "page_host_dir in"), (dict(w.keys, page_clone="~/../x"), "page_clone in"),
                       (dict(w.keys, page_host_quiet="/x y"), "page_host_quiet in"), (dict(w.keys, page_host_min_gap_minutes="170"), "is not a number of minutes"),
-                      (dict(w.keys, page_host_min_gap_minutes=-1), "is not a number of minutes"), (dict(w.keys, page_host_min_gap_minutes=True), "is not a number of minutes"),
+                      (dict(w.keys, page_host_min_gap_minutes=-1), "is not a number of minutes"), (dict(w.keys, page_host_jobs=13), jobs_said), (dict(w.keys, page_host_min_gap_minutes=True), "is not a number of minutes"),
                       (dict(w.keys, page_host_limit_minutes=0), "page_host_limit_minutes in ops/local-paths.json is not a number of minutes"),
                       (dict(w.keys, page_records=w.keys["page_clone"] + ".work"), "page_records in ops/local-paths.json lies in the job's own folder"),
-                      (dict(w.keys, page_host_jobs=9), "page_host_jobs in ops/local-paths.json is not a number from 1 to 8")):
+                      (dict(w.keys, page_host_jobs=0), jobs_said)):
         w.set_keys(text)
         rc, out, calls = w.run()
         rows = len(w.rows())

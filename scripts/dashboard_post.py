@@ -1418,7 +1418,7 @@ def page_host(top):
         host["last_look"] = program
     for name, key, default, least, most in (("gap", "page_host_min_gap_minutes", PAGE_HOST_GAP_MIN, 0, 1440),
                                             ("limit", "page_host_limit_minutes", PAGE_HOST_LIMIT_MIN, 1, 360),
-                                            ("jobs", "page_host_jobs", PAGE_HOST_JOBS, 1, 8)):
+                                            ("jobs", "page_host_jobs", PAGE_HOST_JOBS, 1, 12)):
         value = doc.get(key, default)
         if type(value) is not int or not least <= value <= most:
             return None, f"{key} in {LOCAL_PATHS_REL} is not a number " + "of minutes " * (name != "jobs") + f"from {least} to {most}"
