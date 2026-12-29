@@ -125,15 +125,25 @@ def named_row(line):
     return (*parts[:3], next((p.split("=", 1)[1] for p in parts[3:] if p.startswith("beside=")), ""))
 
 
-def mac_failure_arm(line):
-    """The Mac runner names the CLI runtime and backend separately."""
+def mac_failed_arms(line, present):
+    """The arms that a Mac failure line with a backend means among `present`, the arms that the records of its model and
+    task have here; None for any other line. The line does not say everything that a record's arm does (a helper model, a
+    build, the -gpu of older records), so each arm that is not surely another backend's is meant."""
     from render_dashboard import arm_of
     name = named_row(line)
-    if name and line.startswith("FAIL "):
-        opts = dict(word.split("=", 1) for word in line.split() if "=" in word)
-        if opts.get("backend") or ("round" in opts and name[0] in ("litert-lm", "llama.cpp")):
-            return arm_of("mac", name[0], opts)
-    return None
+    if not name or not line.startswith("FAIL "):
+        return None
+    opts = dict(word.split("=", 1) for word in line.split() if "=" in word)
+    if not (opts.get("backend") or ("round" in opts and name[0] in ("litert-lm", "llama.cpp"))):
+        return None
+    arm = RUNTIME_VARIANT.sub("", arm_of("mac", name[0], opts))
+    if arm in present and (opts.get("engine-build") or opts.get("drafter")):
+        return {arm}
+    mine = opts.get("backend") or "gpu"
+    others = {x for b in ("cpu", "gpu", "npu") if b != mine for x in (f"{name[0]}-{b}", arm_of("mac", name[0], {"backend": b}))} - {arm}
+    meant = {x for x in present if (x == name[0] or x.startswith(name[0] + "-"))
+             and not any(x == o or o != name[0] and x.startswith(o + "-") for o in others)}
+    return meant or {arm}       # a backend that left no record: its row alone
 
 
 def groups_named(name, groups):
@@ -346,9 +356,11 @@ def plan(results, dirs):
                 groups = d.missing()
             elif rule in ("failures", "flagged", "flagged-text"):
                 name = named_row(detail)
-                arm = mac_failure_arm(detail) if d.session.get("platform") == "mac" else None
-                if arm:
-                    groups = [row_group(arm, *name[1:])]
+                want = row_group(*name)[1:] if name else ()
+                arms = (mac_failed_arms(detail, {g[0] for g in d.groups if g[1:] == want})
+                        if d.session.get("platform") == "mac" else None)
+                if arms:
+                    groups = {(arm, *want) for arm in arms}
                 else:
                     groups = name and (groups_named(name, d.groups) or [row_group(*name)])
             else:

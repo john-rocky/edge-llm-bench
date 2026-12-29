@@ -227,7 +227,7 @@ class Ends(unittest.TestCase):
     def test_a_line_of_the_campaign_names_the_file(self):
         cell = {"runtime": "litert-lm", "model_id": "example/m", "task": "short-chat",
                 "opts": {"backend": "cpu", "beside": NEW, "engine-build": NEW, "file": "m.litertlm", "context-tokens": "2048"}}
-        for beside, want in ((True, line(139)), (False, "litert-lm example/m short-chat rc=139\n")):
+        for beside, want in ((True, line(139)), (False, "litert-lm-cpu example/m short-chat rc=139\n")):
             with tempfile.TemporaryDirectory() as out, mock.patch.object(run_campaign.subprocess, "call", return_value=139), \
                     contextlib.redirect_stdout(io.StringIO()):
                 opts = cell["opts"] if beside else {"backend": "cpu", "file": "m.litertlm"}

@@ -1,4 +1,5 @@
-"""An uncounted empty reply has no speed. A normal reply at zero speed is suspect."""
+"""An uncounted empty reply has no speed. A normal reply at zero speed is suspect, and so is a wrong speed beside a reply
+of one repeated word: such a run counts when other engines give the same reply."""
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -33,6 +34,18 @@ class Empty(unittest.TestCase):
                                         texts={}, raw=str(SAMPLE.parent), path=str(SAMPLE), add=mock.Mock(), note=mock.Mock())
                 Check.check_truth(check, {"mlx": [(str(p), r, row)]}, {}, None)
                 self.assertEqual("speed-time" in [c.args[0] for c in check.add.call_args_list], not empty)
+
+    def test_one_repeated_word(self):
+        p = next(SAMPLE.glob("mlx-swift_*8bit_long*.jsonl"))
+        r = json.loads(p.read_text().splitlines()[0])
+        r["outputSample"] = "word " * r["metrics"]["generatedTokenCount"]
+        r["metrics"]["decodeTokensPerSecond"] = 1.0     # far below what its tokens and its time give
+        row = build_summary.as_csv_row(build_summary.device_row(str(p), r, {}))
+        self.assertIn("reply-one-word", row["run_flags"])
+        check = SimpleNamespace(repo=SimpleNamespace(top=str(ROOT), history=lambda _: []), ctx={"history": None},
+                                texts={}, raw=str(SAMPLE.parent), path=str(SAMPLE), add=mock.Mock(), note=mock.Mock())
+        Check.check_truth(check, {"mlx": [(str(p), r, row)]}, {}, None)
+        self.assertIn("speed-time", [c.args[0] for c in check.add.call_args_list])
 
 
 if __name__ == "__main__":

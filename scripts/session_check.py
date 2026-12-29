@@ -1370,18 +1370,17 @@ class Check:
         tag = next((w[7:] for w in parts[3:] if w.startswith("beside=")), None)
         pick = next((w[8:] for w in parts[3:] if w.startswith("sampler=")), None)
 
-        mac_arm = held_rows.mac_failure_arm(line)
-
-        def named(arm, record):
-            if mac_arm and platform_of(record) == "mac":
-                return arm == mac_arm
+        def named(arm):
             of_build = arm != without_metal(arm)    # LiteRT-LM's Metal build: its line names it, and no other line means it
             return of_build == build and (build or arm == rt.removesuffix("-prompt-text") or arm.startswith(rt + "-") and arm not in side_only)
-        return [(p, r) for p, r in recs if named(record_arm(r) or "", r)
-                and (not pick or sampler_of(r) == pick)
+        near = [(p, r, record_arm(r) or "") for p, r in recs
+                if (not pick or sampler_of(r) == pick)
                 and text_prompt(r) == ("native-prompt=text" in parts or rt.endswith("-prompt-text"))
                 and (r.get("model") or {}).get("id") == model and r.get("task") == task
                 and (of_release(p, tag) if tag else not is_beside_capture(platform_of(r), r["runtime"], model, task, p))]
+        on_mac = held_rows.mac_failed_arms(line, {held_rows.RUNTIME_VARIANT.sub("", arm) for _, r, arm in near if platform_of(r) == "mac"})
+        return [(p, r) for p, r, arm in near
+                if (held_rows.RUNTIME_VARIANT.sub("", arm) in on_mac if on_mac and platform_of(r) == "mac" else named(arm))]
 
     def lines(self, name):
         out = []
@@ -1708,7 +1707,8 @@ class Check:
             for p, r, row in items:
                 # An empty answer can be a zero-speed record even on a successful retry's first attempt.
                 # The summary also screens stored replies that have no runner text check.
-                if row["first_ever"] == "True" or text_fail_flags(row) or run_flags.BEGAN_HOT in run_flags.row_flags(row) \
+                if row["first_ever"] == "True" or (text_fail_flags(row) and run_flags.ONE_WORD not in run_flags.row_flags(row)) \
+                        or run_flags.BEGAN_HOT in run_flags.row_flags(row) \
                         or not all(run_flags.counts(f) for f in run_flags.flags_of(r)):
                     continue
                 _, found = resolve_raw_log(p, r, self.path, self.repo.top)

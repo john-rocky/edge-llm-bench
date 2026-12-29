@@ -24,6 +24,42 @@ class MacFailure(unittest.TestCase):
                 plan = held.plan([result], {raw.name: directory})
                 self.assertEqual([r.group for r in plan.rows], [wanted])
 
+    def plan_of(self, line, present):
+        """(the arms held, the records counted) for a failure line beside records of the arms `present`."""
+        _, _, model, task = line.split()[:4]
+        d = held.Dir("d", {"platform": "mac", "anchor": {"anchors": [
+            {"primary": True, "cell": "mlx-swift org/anchor short-chat"}]}}, [], [], [])
+        d.owners = [{"group": held.row_group(arm, model, task), "record": arm} for arm in present]
+        result = dict(name="d", findings=[dict(rule="failures", severity="HOLD", detail=line, allowed_by=None)])
+        plan = held.plan([result], {"d": d})
+        self.assertFalse(plan.whole)
+        return {r.group[0] for r in plan.rows}
+
+    def test_arms_that_the_line_does_not_spell(self):
+        line = "FAIL litert-lm org/model short-chat backend={} round=1"
+        for backend, present, wanted in (
+                ("gpu", {"litert-lm-gpu"}, {"litert-lm-gpu"}),                       # records before the arm was renamed
+                ("gpu", {"litert-lm-gpu", "litert-lm-cpu"}, {"litert-lm-gpu"}),
+                ("cpu", {"litert-lm"}, {"litert-lm-cpu"}),                           # the CPU left no record: the GPU goes out
+                ("cpu", {"litert-lm-gpu"}, {"litert-lm-cpu"}),
+                ("gpu", {"litert-lm-metal"}, {"litert-lm-metal"}),
+                ("cpu", {"litert-lm-cpu", "litert-lm-cpu-drafter-on"}, {"litert-lm-cpu", "litert-lm-cpu-drafter-on"}),
+                ("gpu", {"litert-lm", "litert-lm-cpu-drafter-on", "litert-lm-npu"}, {"litert-lm"})):
+            with self.subTest(backend=backend, present=sorted(present)):
+                self.assertEqual(self.plan_of(line.format(backend), present), wanted)
+
+    def test_older_records_are_counted_and_held(self):
+        folder = next((p for p in sorted((Path(__file__).resolve().parents[1] / "results/raw").glob("*-mac"))
+                       if any("smolvlm" in f.name.lower() and "litert-lm" in f.name for f in p.glob("*.jsonl"))), None)
+        if folder is None:
+            self.skipTest("no such records in this checkout")
+        recs = [(str(p), json.loads(r)) for p in folder.glob("litert-lm*.jsonl") if "smolvlm" in p.name.lower()
+                for r in p.read_text().splitlines()]
+        first = next(r for _, r in recs if r["runtime"] == "litert-lm-gpu")      # the name of the arm at that time
+        model, task = first["model"]["id"], first["task"]
+        gpu = [r for _, r in recs if (r["runtime"], r["model"]["id"], r["task"]) == ("litert-lm-gpu", model, task)]
+        self.assertEqual(Check.cell_records(f"FAIL litert-lm {model} {task} backend=gpu round=1", recs), len(gpu))
+
 
 if __name__ == "__main__":
     unittest.main()
