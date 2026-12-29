@@ -273,6 +273,13 @@ class CollectTest(Scratch):
 
 
 class ExistingComponentTest(unittest.TestCase):
+    def test_restrictions_beside_an_existing_grant(self):
+        old = notices.render("v1", [part("reed")])
+        for words in ("No resale.", "Distribution forbidden.", "Research purposes only.",
+                      "No commercial\nuse.", "Not for sale."):
+            new = notices.render("v2", [part("reed", text=APACHE + words)])
+            self.assertEqual(notices.news(old, new), ["changed licence texts in: reed"], words)
+
     def test_changed_terms_without_new_holders(self):
         mit = "Permission is hereby granted, free of charge"
         gpl = "GNU GENERAL PUBLIC LICENSE"

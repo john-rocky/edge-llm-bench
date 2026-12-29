@@ -55,7 +55,7 @@ PORTED = re.compile(r"(?i)\b(port of|ported from|adapted from|borrowed from|code
                     r"|(copied|taken|derived) from (https?://|\[\d+\]))")
 # words that tell what a licence allows
 TERMS = re.compile(r"\b((sub)?licen[sc]\w*|permi\w*|commercial\w*|restrict\w*|prohibit\w*|provided|must|shall|may|only|condition\w*"
-                   r"|grant\w*|warrant\w*|(re)?distribut\w*|terms|used?|public domain|copyleft|sell|sold|sale|modif\w*|cannot|fees?"
+                   r"|grant\w*|warrant\w*|(re)?distribut\w*|terms|used?|public domain|copyleft|sell\w*|sold|(re)?sale|forbid\w*|modif\w*|cannot|fees?"
                    r"|royalt\w*|requir\w*)\b")
 SOURCES = (".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".inc", ".inl", ".rs", ".s", ".S", ".cl")
 NOTICES_IN_SOURCES = "Notices in its source files"
