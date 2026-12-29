@@ -421,6 +421,9 @@ jobs:
       - name: the GPU memory of an Android GPU run (stand-in phone tools)
         if: ${{ !cancelled() }}
         run: python android/bench/test_gpu_memory.py
+      - name: a failed launch of the weekly Android runner names its backend, and only that backend's rows are held (synthetic; no device)
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_campaign_failure_arm.py
       # end of the tests
 
   autopilot-billing-selftest:
@@ -649,6 +652,21 @@ jobs:
       - name: "the slot, the autopilot and the bisect with their own command lines: each passes on the Cloud project it is given (a stand-in gcloud and lab; no network)"
         if: ${{ !cancelled() }}
         run: python android/ddp/test_unattended_names.py
+      - name: a failed iPhone launch stays failed when a retry succeeds (records in results/raw; no device)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_iphone_retry.py
+      - name: a launch that crashed is one failed launch, not also a missing pass (records in results/raw; no device)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_crashed_anchor.py
+      - name: an empty reply that counts in no number has no speed; a normal reply at zero speed is suspect (records in results/raw; no model)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_mac_empty.py
+      - name: a failed launch of the weekly Mac runner names its backend, and the other backend's rows go out (records in results/raw; no model)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_mac_failure_arm.py
+      - name: "a new release and the pinned one: a pair that had no time to start is tried again, not counted as failed (stand-in queue; no Mac program)"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_mac_release_time.py
       # end of the tests
 
   cloud-week-selftest:
