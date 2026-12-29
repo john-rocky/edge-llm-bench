@@ -1665,6 +1665,13 @@ class Apart(Fixture):
             name = build_summary.record_arm({"runtime": f"litert-lm-drafter-{half}", "engineArtifact": "gpu_accelerator=metal"})
             self.assertEqual(name, render_dashboard.arm_of("mac", "litert-lm", opts))
 
+    def test_swift_failure_leaves_python_records_out(self):
+        for suffix, option in (("", ""), ("-drafter-on", " drafter=on")):
+            pair = [(arm, dict(runtime=arm + suffix, model={"id": "m"}, task="short-chat", device={"systemName": "macOS"}))
+                    for arm in ("litert-lm", "litert-lm-python")]
+            line = "FAIL litert-lm m short-chat exit=1" + option
+            self.assertEqual(session_check.Check.row_records(line, pair), pair[:1])
+
     def test_a_metal_gate_line_finds_only_its_half_and_build(self):
         record = {"runtime": "litert-lm-drafter-on", "model": {"id": "m"}, "task": "short-chat", "device": {"systemName": "macOS"}}
         pair = [("one", record), ("two", dict(record, engineArtifact="gpu_accelerator=metal"))]
@@ -1970,6 +1977,16 @@ class Apart(Fixture):
                           "mlx-lm", "ExecuTorch", "ONNX Runtime GenAI", "Core AI"])
         self.assertIn(f"\n{judge.HELPER_LEFT_OUT}:\n\n" + "\n".join(f"- {line}" for line in left_out) + "\n", markdown)
         self.assertIn(f"<details><summary>{judge.HELPER_LEFT_OUT}</summary><ul>" + "".join(f"<li>{page.esc(line)}</li>" for line in left_out), shown)
+
+    def test_python_helper_notes(self):
+        folder = test_history_page.helper_example(os.path.join(self.dir, "helper"), mode="adaptive")
+        folder.rows = [dict(r, runtime=r["runtime"].replace("litert-lm", "litert-lm-python"))
+                       for r in folder.rows if r["runtime"].startswith("litert-lm")]
+        for text in (page.render(news.compute(folder)), "\n".join(judge.drafter_lines(folder.rows))):
+            for words in ("litert-lm-python", "helper inside", "LiteRT-LM has speculative decoding set to adaptive",
+                          "It counts the first step too"):
+                with self.subTest(words=words):
+                    self.assertTrue(words in text)
 
     def test_the_settings_name_the_litert_modes_that_ran(self):
         folder = test_history_page.helper_example(os.path.join(self.dir, "helper"), mode="adaptive")

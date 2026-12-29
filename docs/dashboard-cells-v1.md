@@ -336,6 +336,33 @@ drops closed caches after the group. A cache still open at exit keeps its cleanu
 On the Mac and attached iPhones, give adjacent LiteRT-LM rows the same `turns=` label and set
 `sampler=file` (the model's sampler) then `sampler=top1` (the most likely token) to run file, top1, top1, file.
 
+### LiteRT-LM on the Mac GPU with Python
+
+Use Python 3.14.6 on Apple silicon. Check the wheel's SHA-256 against
+`arms.litert-lm-python.mac` in `environment.lock.json`. From the folder with the wheel and its dependencies, run
+
+```sh
+python3.14 -m venv ~/venvs/litertlm0210
+~/venvs/litertlm0210/bin/python -m pip install --no-index --find-links . ./litert_lm_api-0.21.0-py3-none-macosx_12_0_arm64.whl
+```
+
+Put the named file in the Hugging Face cache at the given commit. The runner checks the interpreter,
+package, library and local file before loading the model. It downloads nothing.
+
+```
+mac litert-lm-python litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 runs=3 file=gemma-4-E2B-it-gpu.litertlm revision=c6a1202a829ddd234650c1adaebfa7215c935c8b
+```
+
+Like `litert-lm run`, this row uses ring buffers for local attention when the file has an Artisan
+text decoder that allows the GPU. The Swift package in `litert-lm` has no such switch in v0.21.0.
+Python skips the disk cache for weights.
+
+Both rows count the first pass in `runs` and reuse one engine. Text runs use the file's chat template.
+Python takes the likeliest token. Swift normally uses the file's sampler. For files with a helper,
+pair `drafter=off` with `drafter=on` or `drafter=adaptive` on a text task.
+Fixed lengths such as `native-benchmark-1024x256` use the package's `Benchmark` and its own sampler.
+The default context for them is 2,048 tokens, or both lengths together if that is more.
+
 ### MLX in two versions in one session (mlx-lm, 2026-12-23)
 
 The `mlx-lm` arm runs Python MLX (mlx, mlx-metal, mlx-lm) on the Mac GPU through `scripts/mlxlm_mac.py`, so a newer

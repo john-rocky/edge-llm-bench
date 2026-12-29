@@ -1406,7 +1406,7 @@ class Check:
         build = any(METAL_BUILD.fullmatch(word.removeprefix("engine-build=")) for word in parts[3:])
         # a line of the flat Android build names the bare runtime, its records the backend arm; a side build's line
         # names its own arm, so the arms only a side build has are never counted for another name
-        side_only = ("litert-lm-npu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack")
+        side_only = ("litert-lm-python", "litert-lm-npu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack")
         tag = next((w[7:] for w in parts[3:] if w.startswith("beside=")), None)
         pick = next((w[8:] for w in parts[3:] if w.startswith("sampler=")), None)
         capture = next((w[8:] for w in parts[3:] if w.startswith("capture=")), None)

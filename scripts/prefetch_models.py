@@ -211,6 +211,12 @@ def resolve_rows(path, platform, catalog, anchors_only=False):
                 target = Target(item["repo"], (name,), name, item["revision"])
                 rows.append(Row(line, runtime, model, target, item["bytes"], staged_repo=item["repo"], task=task))
             continue
+        if runtime == "litert-lm-python":
+            filename, revision = opts.get("file"), opts.get("revision")
+            if not filename or not revision:
+                raise ValueError(f"{path}:{lineno}: {runtime} requires file= and revision=")
+            rows.append(Row(line, runtime, model, Target(model, (filename,), filename, revision), task=task))
+            continue
         if runtime in ("mlx-lm", "mlx-vlm"):
             # The row names the Hub revision of its folder, or a folder of this computer (scripts/mlxlm_mac.py), not an id of the catalog.
             revision = opts.get("revision")

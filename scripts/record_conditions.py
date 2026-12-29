@@ -76,6 +76,8 @@ def prompt_words(row):
     """What a fixed-length run read, from a record or a summary row."""
     if not (row.get("task") or "").startswith("native-benchmark-"):
         return ""
+    if engine_of(row["runtime"]) == "litert-lm-python":
+        return '"How are you", truncated or zero-padded'
     if engine_of(row["runtime"]) != "litert-lm":
         return "random tokens"
     stamp = (row.get("metrics") or {}).get("harnessStamp") or row.get("harnessStamp")

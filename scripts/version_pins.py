@@ -74,12 +74,12 @@ def registry_pin(platform, runtime, pins, lock, day=None):
         return max(built, key=release_of), "windows/engine-pins.json litert-lm, its newest release"
     if platform == "mac" and runtime == "litert-lm-npu":
         return None, "side build (LiteRT-LM Python package with Apple CoreAI dispatch)"
-    if platform == "mac" and runtime == "mlx-lm":
-        # Python MLX: the pinned core release (scripts/mlxlm_mac.py checks the venv and libraries against it)
-        block = (arms.get("mlx-lm") or {}).get("mac") or {}
+    if platform == "mac" and runtime in ("mlx-lm", "litert-lm-python"):
+        block = (arms.get(runtime) or {}).get("mac") or {}
         if not block.get("engine_version"):
-            return None, "no environment.lock.json arms.mlx-lm.mac"
-        return block["engine_version"], f"environment.lock.json arms.mlx-lm.mac.engine_version (since {block.get('since')})"
+            return None, f"no environment.lock.json arms.{runtime}.mac"
+        since = f" (since {block['since']})" if block.get("since") else ""
+        return block["engine_version"], f"environment.lock.json arms.{runtime}.mac.engine_version{since}"
     if runtime in ("litert-lm", "litert-lm-cpu"):
         litert = arms.get("litert-lm") or {}
         # the Linux package is the release the Mac's block pins (linux_engines.releases)

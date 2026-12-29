@@ -895,7 +895,7 @@ run_python_cell(){
   # registered environment or the folder is not staged (nothing ran); 1 = a run failed.
   # Allow the driver to reap a slow server before gtimeout kills it.
   local -a launch=(gtimeout --foreground --kill-after=15 "${CELL_TIMEOUT:-1800}"
-                   env ${mlx_setting:+"$mlx_setting"} "$driver_py" "$driver" "${driver_args[@]}" --pause "${MLXLM_PAUSE:-0}"
+                   env ${mlx_setting:+"$mlx_setting"} "$driver_py" "$driver" "${driver_args[@]}" --pause "$driver_pause"
                    --output "$OUT/${slug}.jsonl" --campaign-dir "$OUT")
   # A signal to just this shell must reach the runner while it waits for the server.
   local rc=0 pid
@@ -1110,7 +1110,7 @@ run_cell(){
   case "$task" in short-chat-*-gen256) needed=short-chat-japanese-gen256 ;; esac
   # The Japanese question marks a build that has all four questions and adaptive mode.
   [ "$drafter" != adaptive ] || needed=short-chat-japanese-gen256
-  if [ -z "$server" ] && [ "$rt" != mlx-vlm ] && { [ -f "$YS" ] || [ "$DRY_RUN" != 1 ]; }; then
+  if [ -z "$server" ] && [ "$rt" != mlx-vlm ] && [ "$rt" != litert-lm-python ] && { [ -f "$YS" ] || [ "$DRY_RUN" != 1 ]; }; then
     if [ -n "$needed" ] && ! LC_ALL=C grep -qFa -- "$needed" "$YS"; then
       reason="program-too-old (update yardstick to a build supporting ${task}${drafter:+ with the helper set to $drafter})"
     elif [ "$rt" = mlx-swift ] && [ -n "$drafter" ] && ! LC_ALL=C grep -qa -- --mlx-drafter-model "$YS"; then
@@ -1265,8 +1265,9 @@ run_cell(){
     fi
   fi
   local -a driver_args=()
+  local driver_pause="${MLXLM_PAUSE:-0}"
   local driver_py="" driver=""
-  if [[ "$rt" = mlx-lm || "$rt" = mlx-vlm || -n "$server" ]]; then
+  if [[ "$rt" = mlx-lm || "$rt" = mlx-vlm || "$rt" = litert-lm-python || -n "$server" ]]; then
     driver="$REPO/scripts/mlxlm_mac.py"
     local mlx_file mlx_rev driver_check driver_rc
     mlx_file="$(cell_opt file "" ${opts[@]+"${opts[@]}"})"
@@ -1274,7 +1275,12 @@ run_cell(){
     # The folder and its HF revision are capture identity beside the version (the beside suffix above).
     local mlx_identity="$mlx_file|$mlx_rev"
     driver_args=(--model-id "$mid" --task "$task" --runs "$runs")
-    if [ "$rt" = mlx-vlm ]; then
+    if [ "$rt" = litert-lm-python ]; then
+      driver="$REPO/scripts/litertlm_mac.py"
+      driver_pause=0
+      [ -z "$ctx" ] || driver_args+=(--context-tokens "$ctx")
+      [ -z "$drafter" ] || driver_args+=(--drafter "$drafter")
+    elif [ "$rt" = mlx-vlm ]; then
       mlx_identity+="|$drafter_file"
       driver_args+=(--package "$rt" --drafter "$drafter" --drafter-file "$drafter_file")
     fi
@@ -1461,7 +1467,7 @@ CHECK_PROMPT
   esac
 
   if [[ "$rt" = onnxruntime-genai || "$rt" = litert-lm-npu || -n "$driver" ]]; then
-    if [ -n "$driver" ]; then
+    if [ -n "$driver" ] && [ "$rt" != litert-lm-python ]; then
       log "CELL $rt${beside:+ beside=$beside} / $mid / $task runs=$runs round=$round ($(date +%H:%M:%S)) (one engine process: one load, one warm-up, $runs warm runs)"
     else
       log "CELL $rt / $mid / $task backend=$backend ctx=$ctx runs=$runs round=$round ($(date +%H:%M:%S)) (one engine process: run 1 cold, runs 2..$runs warm)"
@@ -1470,8 +1476,8 @@ CHECK_PROMPT
     run_capture || rc=$?
     case "$rt:$rc" in
       *:0) ;;
-      litert-lm-npu:75|mlx-lm:75|mlx-vlm:75|llama.cpp:75) echo "SKIPPED $rt $mid $task$identity reason=inputs-not-staged" | tee -a "$OUT/SKIPPED.txt"; return ;;
-      mlx-lm:*|mlx-vlm:*|llama.cpp:*)
+      litert-lm-npu:75|litert-lm-python:75|mlx-lm:75|mlx-vlm:75|llama.cpp:75) echo "SKIPPED $rt $mid $task$identity reason=inputs-not-staged" | tee -a "$OUT/SKIPPED.txt"; return ;;
+      litert-lm-python:*|mlx-lm:*|mlx-vlm:*|llama.cpp:*)
         echo "FAIL $rt $mid $task$identity round=$round exit=$rc" | tee -a "$OUT/FAILURES.txt"
         [ "$rc" = 1 ] || return ;;
       *) echo "FAIL $rt $mid $task backend=$backend ctx=$ctx round=$round" >> "$OUT/FAILURES.txt" ;;
@@ -1513,7 +1519,7 @@ skip_text(){ # <what helps>: the row asks for a text and its program does not kn
 captured(){
   local count=$round passes=$runs
   # The Python driver publishes the first pass and all later passes together.
-  [ -z "${driver:-}" ] || passes=$((runs + 1))
+  [ -z "${driver:-}" ] || [ "$rt" = litert-lm-python ] || passes=$((runs + 1))
   [ -z "${start:-}" ] || count=1
   # Resume-safe: a JSONL that already holds >= runs records (x rounds so far) is a finished cell for this round.
   [ "${FORCE:-0}" != "1" ] && [ -s "$OUT/${slug}.jsonl" ] \
@@ -1536,7 +1542,7 @@ post_capture_gate(){
   # never retried here — that is a failure, and failed runs stay. bash dynamic
   # scope: rt/mid/task/runs/slug (and ort_args / npu_args / extra) are run_cell locals.
   local gate gate2 basis=auto
-  [ -z "$driver" ] || basis=warm
+  [ -z "$driver" ] || [ "$rt" = litert-lm-python ] || basis=warm
   if [ -f "$OUT/${slug}.jsonl" ] && [ "${GATE_RETRY:-1}" = "1" ]; then
     gate="$(python3 "$REPO/scripts/cell_gate.py" --basis "$basis" --runs "$runs" --jsonl "$OUT/${slug}.jsonl")" || true
     case "$gate" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
@@ -1600,7 +1606,7 @@ cmd_run(){
     done
     return
   fi
-  if mac_cells "$cells_file" 2>/dev/null | awk '!($1 == "llama.cpp" && / drafter=/) {print $1}' | grep -vxE 'uzu|onnxruntime-genai|litert-lm-npu|mlx-lm|mlx-vlm' >/dev/null; then
+  if mac_cells "$cells_file" 2>/dev/null | awk '!($1 == "llama.cpp" && / drafter=/) {print $1}' | grep -vxE 'uzu|onnxruntime-genai|litert-lm-npu|litert-lm-python|mlx-lm|mlx-vlm' >/dev/null; then
     check_binary
   else
     echo "yardstick: not needed (every mac cell uses a Python driver)"

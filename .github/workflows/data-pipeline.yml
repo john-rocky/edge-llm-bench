@@ -798,6 +798,9 @@ jobs:
       - name: Mac llama.cpp pairs with a stand-in server and local model files
         if: ${{ !cancelled() }}
         run: python scripts/test_llama_server_mac.py
+      - name: Mac LiteRT-LM Python GPU rows (stand-in package)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_litertlm_mac.py
       - name: two versions of mlx-lm in one session (stand-in packages)
         if: ${{ !cancelled() }}
         run: python scripts/test_mlxlm_mac.py

@@ -266,6 +266,17 @@ class WeekTest(unittest.TestCase):
         return path.read_text().splitlines() if path.exists() else []
 
     # ------------------------------------------------------------ the whole path
+    def test_python_file(self):
+        f = self.data["models"][0]["files"][0]
+        row = f"mac litert-lm-python {f['repo']} short-chat file={f['file']} revision="
+        self.cells.write_text(row + f["revision"])
+        _, (item,), _ = this_mac.read_list(self.cells)
+        file, = item.files
+        self.assertEqual((file["runtime"], file["sha256"]), ("litert-lm-python", f["sha256"]))
+        self.cells.write_text(row + "b" * 40)
+        _, (item,), _ = this_mac.read_list(self.cells)
+        self.assertIn("litert-lm-python", item.out)
+
     def test_gguf_pair_fetches_counts_and_drops_both_files_once(self):
         target = "LiquidAI/LFM3-1.7B-GGUF"
         repo = "LiquidAI/LFM3-1.7B-DFlash2-GGUF"

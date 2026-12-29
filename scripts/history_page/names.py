@@ -16,7 +16,7 @@ PIVOT = "LiteRT-LM"   # where a runtime ran several files of a model, the rows a
 
 # arm id of the records -> the runtime's name. MLX has two packages, and both are never called by one name.
 RUNTIMES = (("litert-lm", PIVOT), ("llama.cpp", "llama.cpp"), ("mlx-swift", "MLX (Swift package)"),
-            ("mlx-lm", "MLX (Python package)"), ("mlx-vlm", judge.MLX_VLM_NAME), ("executorch", "ExecuTorch"), ("onnxruntime-genai", "ONNX Runtime"),
+            ("mlx-lm", "MLX (Python package)"), ("litert-lm-python", judge.runtime_name("litert-lm-python")), ("mlx-vlm", judge.MLX_VLM_NAME), ("executorch", "ExecuTorch"), ("onnxruntime-genai", "ONNX Runtime"),
             ("core-ai", "Core AI"), ("uzu", "uzu"))
 PROCESSORS = {"cpu": "CPU", "xnnpack": "CPU", "ynnpack": "CPU", "gpu": "GPU", "igpu": "GPU", "vulkan": "GPU",
               "webgpu": "GPU", "cuda": "GPU", "mlx": "GPU", "npu": "NPU", "ane": "NPU", "qnn": "NPU", "coreml": "Core ML"}
@@ -36,7 +36,7 @@ def runtime_of(platform, arm):
     """An arm id -> (name, processor, variant): 'litert-lm-gpu' -> ('LiteRT-LM', 'GPU', ''), 'litert-lm-cpu-xnnpack' ->
     ('LiteRT-LM', 'CPU', 'XNNPACK'). A bare arm runs on the CPU on Android, Windows and Linux and on the GPU on a Mac or
     an iPhone (render_dashboard.arm_of)."""
-    base, name = next(((b, n) for b, n in RUNTIMES if arm == b or arm.startswith(b + "-")), (arm, arm))
+    base, name = max(((b, n) for b, n in RUNTIMES if arm == b or arm.startswith(b + "-")), key=lambda pair: len(pair[0]), default=(arm, arm))
     words = arm[len(base) + 1:].split("-") if arm != base else []
     processor = next((PROCESSORS[w] for w in words if w in PROCESSORS), None)
     if processor is None:

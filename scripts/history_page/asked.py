@@ -27,7 +27,7 @@ from names import model_name, own_build, repo_of, same_version
 from records import ROOT
 
 STORED = ("results/answer-check", right_answers.FOLDER)     # what this module reads; cloud-week.yml checks both out
-RUNTIMES = {"mlx-lm": "mlx-swift"}     # an arm of the page -> the runtime its files are checked for, where the two names differ
+RUNTIMES = {"mlx-lm": "mlx-swift", "litert-lm-python": "litert-lm"}     # an arm of the page -> the runtime its files are checked for, where the two names differ
 FOLDERS = ("mlx-swift", "core-ai")     # their files are folders: a run names no content for them that a check could be held against
 PROGRAMS = {"litert-lm": "LiteRT-LM", "mlx-lm": "MLX's Python package", "mlx-vlm": "the Python package mlx-vlm"}
 

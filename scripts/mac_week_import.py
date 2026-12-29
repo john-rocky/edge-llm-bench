@@ -191,6 +191,8 @@ def of_its_programs(rec, session):
     """Is the version of this record one that the session names? It names those of the published program. MLX's Python package is no part of
     that: scripts/session_check.py holds its version to environment.lock.json."""
     runtime, version = str(rec.get("runtime")), rec.get("engineVersion")
+    if runtime.startswith("litert-lm-python"):
+        return bool(version)  # like Python MLX, checked against its own pin by session_check
     if runtime.startswith("llama.cpp-drafter-"):
         return bool(version) and version == session["mac"].get("llama_server")
     engines = session["engines"]

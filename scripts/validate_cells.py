@@ -50,7 +50,7 @@ RUNTIMES = {"mlx-swift", "llama.cpp", "coreml-llm", "litert-lm", "executorch",
             "onnxruntime-genai",
             # Python MLX (mlx + mlx-metal + mlx-lm) in a registered venv, the pinned release and a
             # newer one beside it (Mac only; scripts/mlxlm_mac.py, docs/dashboard-cells-v1.md)
-            "mlx-lm", "mlx-vlm"}
+            "mlx-lm", "mlx-vlm", "litert-lm-python"}
 # Some stand-alone drivers ship only scripts. They still know the basic ExecuTorch tasks.
 EXECUTORCH_TASKS = {"short-chat", "long-context-1024-gen256"}
 BUDGET_FILE = Path(ROOT, "prompts/text/budgets.tsv")
@@ -196,6 +196,8 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None, drafter_table=None):
                 except ValueError:
                     return f"{mid} is listed only for a drafter=off and drafter=on pair"
         return ""
+    if rt == "litert-lm-python" and plat == "mac":
+        rt = "litert-lm"     # the same embedded helpers and pair rules
     if opts["drafter"] == "adaptive" and rt != "litert-lm":
         return f"drafter=adaptive is for LiteRT-LM only; {rt} cannot switch the helper model on and off as it runs"
     supported = (plat == "mac" and rt in HELPER_PROGRAMS) or (plat == "android" and rt in ("litert-lm", "llama.cpp"))
@@ -349,6 +351,18 @@ ORTGENAI_TASKS = {"short-chat", "long-context-1024-gen256"}
 HF_REVISION = re.compile(r"^[0-9a-f]{40}$")
 LOCK_PATH = os.path.join(ROOT, "environment.lock.json")
 BESIDE_PINS_PATH = os.path.join(ROOT, "ops", "beside-pins.json")
+
+
+def litert_python_error(mid, task, file, revision):
+    """The Mac Python driver opens one file in one local Hub snapshot."""
+    if not re.fullmatch(r"[\w-][\w.-]*/[\w-][\w.-]*", mid):
+        return "needs OWNER/REPO"
+    if not re.fullmatch(r"[\w-][\w.+-]*\.litertlm", file or ""):
+        return "needs file=NAME.litertlm"
+    if not HF_REVISION.fullmatch(revision or ""):
+        return "needs revision=<40-hex HF commit>"
+    if task not in TEXT_BUDGETS and not re.fullmatch(r"native-benchmark-[1-9]\d*x[1-9]\d*", task):
+        return "needs a text task with a budget or native-benchmark-<P>x<D>"
 
 
 def mlxlm_versions(lock_path=LOCK_PATH, pins_path=BESIDE_PINS_PATH):
@@ -560,7 +574,7 @@ def mac_capture_name(rt, mid, task, opts):
         artifact = f"{opts.get('file', '')}|{opts.get('recipe', '')}"
     elif rt == "uzu":
         artifact = f"{opts.get('file', '')}|{opts.get('recipe', '')}|{opts.get('thinking', 'model-default')}"
-    elif rt in ("litert-lm-npu", "onnxruntime-genai", "mlx-lm", "mlx-vlm"):
+    elif rt in ("litert-lm-npu", "litert-lm-python", "onnxruntime-genai", "mlx-lm", "mlx-vlm"):
         artifact = f"{opts.get('file', '')}|{opts.get('revision', '')}"
         if rt == "mlx-vlm":
             artifact += f"|{opts['drafter-file']}"
@@ -592,6 +606,8 @@ def cell_key(plat, rt, mid, task, opts):
             opts.get("beside", ""),
             # a thread count that was asked for (another arm)
             opts.get("cpu-threads", ""))
+    if rt == "litert-lm-python":
+        key += (opts.get("revision", ""),)
     return key + tuple(opts[k] for k in ("sampler", "set") if k in opts) + (("native-prompt=text",) if opts.get("native-prompt") == "text" else ())
 
 
@@ -957,6 +973,16 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                                       "(quant-per-arm-rule: the recipe travels with the row)")
                     if not local and not HF_REVISION.match(opts.get("revision", "")):
                         errors.append(f"{where}: onnxruntime-genai needs revision=<the 40-hex HF commit of the repo>")
+            elif rt == "litert-lm-python":
+                if plat != "mac":
+                    errors.append(f"{where}: {rt} is Mac-only")
+                if why := litert_python_error(mid, task, opts.get("file"), opts.get("revision")):
+                    errors.append(f"{where}: {rt} {why}")
+                if int(opts.get("runs", "1")) < 1 or int(opts.get("context-tokens", "1")) < 1:
+                    errors.append(f"{where}: {rt} runs and context-tokens must be positive")
+                for key in ("beside", "recipe", "output-cap", "engine-counters", "local"):
+                    if key in opts:
+                        errors.append(f"{where}: {rt} takes no {key}=")
             elif rt in ("mlx-lm", "mlx-vlm"):
                 # One local MLX folder per row (file=, absolute or ~) or the HF cache snapshot of one
                 # commit (revision=): the instrument never downloads. The version is the registry's:
@@ -1277,7 +1303,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                     rest = tuple(sorted((k, v) for k, v in opts.items() if k not in ignored))
                     halves.setdefault((plat, rt, mid, task, rest), {})[opts["drafter"]] = where
                 elif task in HELPER_QUESTIONS:
-                    key = (rt, mid) if plat == "mac" and rt in HELPER_PROGRAMS and opts.get("anchor") != "1" else None
+                    key = (rt, mid) if plat == "mac" and (rt in HELPER_PROGRAMS or rt == "litert-lm-python") and opts.get("anchor") != "1" else None
                     if key:
                         plain_mac.setdefault(key, set()).add(task)
                     if task in TEXT_KINDS:
@@ -1330,7 +1356,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                                       f"{dev.get('platform')} device; the row is {plat}")
             # uzu and the Mac Python package drivers resolve HF ids themselves (no
             # yardstick catalog); iPhone onnxruntime-genai rows are app catalog entries
-            if (catalog is not None and plat not in ("android", "windows", "linux") and rt not in ("uzu", "mlx-lm", "mlx-vlm")
+            if (catalog is not None and plat not in ("android", "windows", "linux") and rt not in ("uzu", "mlx-lm", "mlx-vlm", "litert-lm-python")
                     and not (plat == "mac" and rt == "llama.cpp" and opts.get("drafter"))
                     and not mac_npu and not (plat == "mac" and rt == "onnxruntime-genai")
                     and opts.get("local") != "1" and opts.get("exclude") is None):

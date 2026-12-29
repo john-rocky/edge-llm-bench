@@ -24,7 +24,7 @@ import profile_next
 from record_conditions import prompt_words
 import render_leaderboard as judge
 import drafters
-from bench_common import (of_sessions_that_count, TEXT_KINDS, drafter_of, engine_of, plain_arm, KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, build_words, bandwidth_ceiling, share_of_rows, bandwidth_utilization,
+from bench_common import (of_sessions_that_count, TEXT_KINDS, drafter_of, plain_arm, KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, build_words, bandwidth_ceiling, share_of_rows, bandwidth_utilization,
                           fmt_bw, logical_model)
 import standings as S
 import steps
@@ -1894,7 +1894,7 @@ def drafter_table(data, rows):
                 mac_server = True
             for mode, off, on in judge.drafter_pairs(halves):
                 if on:
-                    programs.add(engine_of(arm))
+                    programs.add(judge.helper_program(arm))
                 for point in (off, on):
                     if point:
                         selected[id(point)] = dict(point["line"], current=point, stands=None)
@@ -1904,7 +1904,7 @@ def drafter_table(data, rows):
                 helper, numbers, date = judge.drafter_numbers(off and off["a"], on and on["a"], speeds, first_tokens, peaks, on and on["rows"])
                 without, before = reply(off, speeds[0])
                 if plain:
-                    after = drafters.helper_word(mid, engine_of(arm))
+                    after = drafters.helper_word(mid, judge.helper_program(arm))
                     with_speed = esc(after)
                 else:
                     with_speed, after = reply(on, speeds[1])

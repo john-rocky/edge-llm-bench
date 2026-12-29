@@ -228,6 +228,10 @@ def read_list(path, newest=False):
         python_mlx = runtime in ("mlx-lm", "mlx-vlm")
         key = ("mlx-swift" if python_mlx else runtime, mid)
         listed = tracked.get(key)
+        if runtime == "litert-lm-python":
+            listed = next(((m, dict(f, runtime=runtime)) for m, f in tracked.values()
+                           if (f["runtime"], f["repo"], f["file"], f["revision"]) ==
+                           ("litert-lm", mid, opts.get("file"), opts.get("revision"))), None)
         helper = opts.get("drafter-file")
         inside = runtime == "llama.cpp" and "drafter" in opts and not helper
         if (inside or helper) and helpers is None:

@@ -44,6 +44,7 @@ class Folders(unittest.TestCase):
         self.assertEqual(rc.read(record()).prompt, "")
         self.assertEqual(rc.read(record(task=task)).prompt, "one token, repeated")
         self.assertEqual(rc.read(record(task=task, nativePrompt="text")).prompt, "a text")
+        self.assertEqual(rc.read(record(runtime="litert-lm-python", task=task)).prompt, '"How are you", truncated or zero-padded')
         for arm in ("llama.cpp", "mlx-swift", "core-ai-ane"):
             self.assertEqual(rc.read(record(runtime=arm, task=task)).prompt, "random tokens")
 

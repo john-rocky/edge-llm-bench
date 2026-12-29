@@ -11,6 +11,18 @@ import stage_mac as stage
 
 
 class Staging(unittest.TestCase):
+    def test_python_pin(self):
+        repo, name, rev = "org/model", "gpu.litertlm", "b" * 40
+        row = f"mac litert-lm-python {repo} short-chat file={name} revision={rev}"
+        resolve = stage.inventory()
+        pin = dict(repo=repo, file=name, revision=rev, sha256="c" * 64, bytes=123)
+        with patch.object(stage.measured_files, "content_at", return_value=pin) as known:
+            self.assertEqual(resolve(row)["sha256"], pin["sha256"])
+            known.assert_called_once_with(repo, name, rev)
+            known.return_value = None
+            with self.assertRaises(ValueError):
+                resolve(row)
+
     def test_lists(self):
         matrices = stage.ROOT / "matrices"
         with patch.dict(os.environ, BENCH_EXTRA_CATALOG=str(matrices / "new-mac-forms.catalog.json")):

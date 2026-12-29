@@ -1628,7 +1628,7 @@ And LiteRT-LM on the Galaxy S26's NPU and two cells at 1,024 / 256 run builds of
 | LiteRT-LM | CPU threads | one per core in Linux comparisons, 4 or requested count on Windows | 4 (Python None, command line 0) | same for all - match core budgets or compare thread counts |
 | LiteRT-LM | drafting | off, on or adaptive only in paired tests | off | trial - change only drafting between runs |
 | LiteRT-LM | weight and program cache | CPU and Mac NPU folders, a private one per Windows job, Swift temporary or staged, Kotlin per file and processor | beside model if writable | place - reuse cached files and separate numbered app builds |
-| LiteRT-LM | weight and program cache | no cache (:nocache) on the GPU of Linux and Windows | beside model if writable | open - not compared yet with a kept cache |
+| LiteRT-LM | weight and program cache | no cache (:nocache) in the GPU Python packages on Linux, Windows and Mac | beside model if writable | open - not compared yet with a kept cache |
 | LiteRT-LM | passes and rest | normally 2 text passes, Android CPU rests 120 s unless changed, warm native CPU runs rest only with BENCH_WARM_REST | one pass, no rest | same for all - let the CPU cool before repeating the prompt |
 | llama.cpp | CPU cores | Android mask f0 on Pixel 8a, otherwise as configured | no mask | same for all - give each runtime the same cores |
 | llama.cpp | CPU threads | Android CPU 4, Snapdragon GPU and NPU follow the release script (6 in b11469, 4 in b13368), Swift logical CPUs minus 2 clamped to 1–8 | tools detect cores, C API 4 | maker - follow Android and Swift examples for prompt and reply |

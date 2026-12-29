@@ -605,6 +605,27 @@
         "note": "each revision is that repo's commit \"Add optimized models for ORT GenAI (#3)\" (2026-04-20, authors Xenova and kvaishnavi); the recipe labels live in models/ortgenai-recipes.json"
       }
     },
+    "litert-lm-python": {
+      "source": "https://github.com/google-ai-edge/LiteRT-LM",
+      "platforms": ["mac"],
+      "arms": ["litert-lm-python"],
+      "mac": {
+        "engine_version": "v0.21.0",
+        "runner": "scripts/litertlm_mac.py",
+        "venv": "~/venvs/litertlm0210",
+        "python": "3.14.6",
+        "packages": {
+          "litert-lm-api": "0.21.0"
+        },
+        "wheels": "PyPI litert_lm_api-0.21.0-py3-none-macosx_12_0_arm64.whl (sha256 dea8e951c0d3ee071b5699d28b21d3029b100bb5096340984e8250f2d5c05a42)",
+        "engine_libraries": {
+          "litert_lm/liblitert-lm.dylib": {
+            "sha256": "5fc05c39fc6084df976fc43ad46a913e3056e989ff6b7b32a952110080bde49e",
+            "bytes": 41402992
+          }
+        }
+      }
+    },
     "mlx-lm": {
       "source": "https://github.com/ml-explore/mlx-lm",
       "platforms": [

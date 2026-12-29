@@ -38,6 +38,11 @@ def inventory():
                         sha256=item["sha256"], runtime=runtime, model_id=mid, folder=folders[mid])
         if runtime == "onnxruntime-genai":
             return dict(repo=mid, revision=opts["revision"], file=opts["file"], runtime=runtime, model_id=mid)
+        if runtime == "litert-lm-python":
+            f = measured_files.content_at(mid, opts["file"], opts["revision"])
+            if not f:
+                raise ValueError("no matching pin")
+            return dict(f, model_id=mid, runtime=runtime, ref=mid, shards=1)
         arm = "mlx-swift" if runtime == "mlx-lm" else runtime
         entry = catalog[arm, mid]
         repo, name = entry["hfRepoId"], entry.get("primaryFile", "")

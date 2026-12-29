@@ -54,7 +54,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from device_probe import THERMAL_NAMES  # noqa: E402
 import version_pins  # noqa: E402
 from engine_settings import MLX_VARIABLE, mlx_variable  # noqa: E402,F401
-from bench_common import (_alone, ADAPTIVE_WORDS, JAPANESE_TASK, HELPER_QUESTIONS, TEXT_KINDS, COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RISE_LIMIT, VERSION_NIGHT, in_cells, artifact_entry, atomic_write, engine_of,  # noqa: E402
+from bench_common import (_alone, runtime_display, ADAPTIVE_WORDS, JAPANESE_TASK, HELPER_QUESTIONS, TEXT_KINDS, COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RISE_LIMIT, VERSION_NIGHT, in_cells, artifact_entry, atomic_write, engine_of,  # noqa: E402
                           bandwidth_utilization, corrected_quant, drafter_of, file_is, fmt_bw, in_order, helper_gave_up, launch_rows, logical_model, other_pass, several_passes,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD, plain_arm, without_metal, without_short_launches,
                           cores_beside, load_read, LOAD_READ, engine_words, share_of_rows, SLOWED, slowed_down, TEXT_PROMPT, text_prompt)
@@ -568,7 +568,7 @@ def place(plat, arm):
 def with_place(plat, arm):
     """An arm as a table names it: "executorch-xnnpack (CPU)". Apple calls its NPU the Neural Engine."""
     where = place(plat, arm)
-    return f"{arm} ({'Neural Engine' if where == 'NPU' and plat in ('mac', 'ios') else where})"
+    return f"{runtime_display(arm)} ({'Neural Engine' if where == 'NPU' and plat in ('mac', 'ios') else where})"
 
 
 # The 1K text with its question: how many tokens it had until 19 October 2026 (Gemma 4, Qwen3), and how many the version since then has more
@@ -1303,8 +1303,9 @@ HEAVIER_FILE = 1.25     # times the bits a weight that a reply step reads: from 
 
 
 # The arms that are a second form of a runtime, another public package of the same maker, and the arm of the first one. Both are one runtime.
-SECOND_FORMS = {"mlx-lm": "mlx-swift"}
-FORM_WORDS = {"mlx-swift": ("its Swift package", "MLX Swift"), "mlx-lm": ("its Python package", "MLX Python mlx-lm")}
+SECOND_FORMS = {"mlx-lm": "mlx-swift", "litert-lm-python": "litert-lm"}
+FORM_WORDS = {"litert-lm": ("its Swift package", "LiteRT-LM Swift"), "litert-lm-python": ("its Python package", "LiteRT-LM (Python)"),
+              "mlx-swift": ("its Swift package", "MLX Swift"), "mlx-lm": ("its Python package", "MLX Python mlx-lm")}
 SECOND_FORMS_TSV = os.path.join(ROOT, "methodology", "second-forms.tsv")
 
 
@@ -1326,7 +1327,7 @@ def form_name(arm, a):
     if mode := a.get("package"):
         return _package_name(a["engine"], mode)
     base = arm.split(" ")[0]
-    if base not in FORM_WORDS:
+    if base == "litert-lm" or base not in FORM_WORDS:
         return ""
     package = re.search(rf"\b{re.escape(base)} (\d[\w.]*)", a["artifact"])
     tag = package[1] if package else next((x["release"].partition("=")[0] for x in fastest_forms.table() if (commit := x["release"].partition("=")[2]) and (a["engine"] or "").startswith(commit)), (a["engine"] or "")[:12])
@@ -3935,7 +3936,8 @@ def _budgets():
 
 
 MLX_VLM_NAME = "mlx-vlm (runs on MLX)"      # not MLX's own: it stands under its own name
-ENGINES = {"mlx-vlm": MLX_VLM_NAME, "litert-lm": "LiteRT-LM", "llama.cpp": "llama.cpp", "mlx-swift": "MLX", "mlx-lm": "MLX", "core-ai": "Core AI", "executorch": "ExecuTorch",
+ENGINES = {"litert-lm-python": runtime_display("litert-lm-python"),
+           "mlx-vlm": MLX_VLM_NAME, "litert-lm": "LiteRT-LM", "llama.cpp": "llama.cpp", "mlx-swift": "MLX", "mlx-lm": "MLX", "core-ai": "Core AI", "executorch": "ExecuTorch",
            "onnxruntime-genai": "ONNX Runtime"}     # the word for a runtime in a caller's file of questions, by how its arms begin. "MLX" there is
 #                                                     the Swift package, and a page says so (history_page/names.py, mlx_words); another word here finds no line of such a file
 
@@ -5998,8 +6000,13 @@ def helper_settings(programs, litert_modes=()):
     return " ".join([start, *(line for program, line in lines.items() if program in programs)])
 
 
+def helper_program(arm):
+    name = engine_of(arm)
+    return "litert-lm" if name == "litert-lm-python" else name
+
+
 def helper_mode(arm, mode):
-    if engine_of(arm) == "litert-lm":
+    if helper_program(arm) == "litert-lm":
         return {"on": "with a helper model, set to on", "adaptive": ADAPTIVE_WORDS}.get(mode)
 
 
@@ -6090,7 +6097,7 @@ def drafter_numbers(without, with_helper, speeds, first_tokens, peaks, on_rows):
     if missing:
         stats = rounds = "—"
     date = max(a["date"] for a in (without, with_helper) if a)
-    inside = guessed and on_rows and engine_of(on_rows[0]["runtime"]) == "litert-lm"
+    inside = guessed and on_rows and helper_program(on_rows[0]["runtime"]) == "litert-lm"
     helper = drafter_names(did) or (HELPER_INSIDE if inside else "")
     if on_rows and speeds[1] is None and not helper:
         # A failed run can name the helper even though none of its passes count.
@@ -6200,7 +6207,7 @@ def drafter_lines(device_rows, mac_models=None):
             left, before, without = measure(off)
             right, after, enabled = measure(on)
             if plain:
-                enabled = drafters.helper_word(drafters.tracked_id(mid, file, model), engine_of(arm))
+                enabled = drafters.helper_word(drafters.tracked_id(mid, file, model), helper_program(arm))
             if words := helper_mode(arm, mode):
                 litert_modes.add(mode)
                 enabled += f" ({words})"
@@ -6211,7 +6218,7 @@ def drafter_lines(device_rows, mac_models=None):
             row = (device_name(device), model, HELPER_QUESTIONS.get(task, task), MLX_VLM_NAME if arm == "mlx-vlm" else arm,
                    without, enabled, *numbers, artifact, date)
             out.append("| " + " | ".join(row) + " |")
-    programs = {engine_of(key[3]) for key, halves in cells.items() if {"on", "adaptive"} & halves.keys()}
+    programs = {helper_program(key[3]) for key, halves in cells.items() if {"on", "adaptive"} & halves.keys()}
     mac_server = any(arm == "llama.cpp" and not plain and platform == "mac" for *_, arm, mid, file, plain, platform in cells)
     return out + ["", *(line for note in helper_notes(programs, mac_server, models, litert_modes) for line in (note, "")), f"{HELPER_LEFT_OUT}:", "",
                   *(f"- {line}" for line in helper_left_out()), "", *table_notes(details)]

@@ -398,7 +398,7 @@ def build_record(args, ctx, index, res, text, first_stop, wall, before, after):
 def pass_record(args, ctx, index, res, text, wall, before, after, metrics, flags, specific, stamp, basis):
     """The same pass, host readings, text check and provenance for the Mac tools outside the app."""
     first, budget = index == 0, ctx["budget"]
-    verdict = text_check(text, args.task, args.package)
+    verdict = text_check(text, args.task, args.package) if text is not None else {}
     flags = list(verdict.get("flags") or []) + flags
     metrics.update(coldRun=first, harnessStamp=stamp, initialThermalState=before["thermal"], finalThermalState=after["thermal"])
     if res.get("footprint_error"):
@@ -408,15 +408,17 @@ def pass_record(args, ctx, index, res, text, wall, before, after, metrics, flags
     conditions = {**specific, "warm": not first, "regime": "cold" if first else "warm", "warmupGenerations": 0, "runIndex": index,
                   "memoryBasis": basis,
                   "passState": "first pass" if first else "after a full pass",
-                  "maxOutputTokens": budget, "chatTemplate": ctx["chat_template"],
+                  "maxOutputTokens": budget,
                   "engines": ctx["engines"], "engineLibraries": ctx["libraries"],
                   "pythonExecutable": sys.executable, "pythonVersion": platform.python_version(),
                   "versionSlot": "beside" if getattr(args, "beside", "") else "pinned", "pinnedVersion": ctx["pinned_version"],
                   "thermalInitial": before["thermal"], "thermalFinal": after["thermal"],
                   "loadAverage": before["loadAverage"][0], "loadAverages": before["loadAverage"],
                   "cpuSpeedLimit": before["cpuSpeedLimit"], "launchWallSeconds": round(wall, 3),
-                  "modelLoadSeconds": ctx["load_seconds"], "textCheck": verdict,
-                  "textOutputSHA256": hashlib.sha256(text.encode()).hexdigest()}
+                  "modelLoadSeconds": ctx["load_seconds"]}
+    if text is not None:
+        conditions.update(chatTemplate=ctx["chat_template"], textCheck=verdict,
+                          textOutputSHA256=hashlib.sha256(text.encode()).hexdigest())
     if "engineSettings" in ctx:
         conditions["engineSettings"] = ctx["engineSettings"]
     if before.get("others") is not None:
@@ -435,7 +437,8 @@ def pass_record(args, ctx, index, res, text, wall, before, after, metrics, flags
             "runtime": f"{args.package}-drafter-{args.drafter}" if args.drafter else args.package, "engineVersion": ctx["engine_version"],
             "engineArtifact": ctx["artifact"],
             "model": model, "task": args.task, "device": ctx["device"], "conditions": conditions,
-            "metrics": metrics, "harnessStamp": stamp, "decodedText": text, "outputSample": text[:4000],
+            "metrics": metrics, "harnessStamp": stamp,
+            **({"decodedText": text, "outputSample": text[:4000]} if text is not None else {}),
             "provenance": {"harness": ctx["harness"], "rawLog": rel(ctx["log"]), "campaign": rel(args.campaign_dir),
                            "command": shlex.join([sys.executable] + sys.argv),
                            "definitions": ctx["definitions"],
@@ -638,7 +641,7 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights, plan,
         return passes(args, ctx, log, generate, finish, build_record, prompt_count, prepare, reset_peak)
 
 
-def passes(args, ctx, log, generate, finish, record, prompt_count=None, prepare=lambda: None, reset=lambda: None, pid=None):
+def passes(args, ctx, log, generate, finish, record, prompt_count=None, prepare=lambda: None, reset=lambda: None, pid=None, first_in_runs=False):
     """One first pass, then the counted passes. Keep a failed pass and stop that launch."""
     lines = []
 
@@ -660,7 +663,7 @@ def passes(args, ctx, log, generate, finish, record, prompt_count=None, prepare=
     with FootprintSampler(pid) as sampler:
         look = host_look()
         failed = False
-        for index in range(args.runs + 1):      # 0 = the first pass of the launch
+        for index in range(args.runs if first_in_runs else args.runs + 1):      # 0 = the first pass of the launch
             if index > 1 and args.pause:
                 time.sleep(args.pause)
             before = host_snapshot()
@@ -700,10 +703,10 @@ def passes(args, ctx, log, generate, finish, record, prompt_count=None, prepare=
     return 1 if failed else 0
 
 
-def pass_arguments(ap, runs):
+def pass_arguments(ap, runs, modes=("on", "off")):
     ap.add_argument("--model-id")
     ap.add_argument("--task")
-    ap.add_argument("--drafter", choices=("on", "off"))
+    ap.add_argument("--drafter", choices=modes)
     ap.add_argument("--drafter-file", help="the registered helper file or repository")
     ap.add_argument("--runs", type=int, default=runs)
     ap.add_argument("--pause", type=float, default=0, help="seconds between timed runs")

@@ -247,6 +247,7 @@ def runtime_display(runtime: str) -> str:
         "executorch": "executorch",
         "anemll": "anemll",
         "litert-lm": "litert-lm",
+        "litert-lm-python": "LiteRT-LM (Python)",
         "apple-fm": "apple-fm",
         "core-ai": "core-ai",
         # ONNX Runtime GenAI: the backend is part of the arm (docs/ortgenai-arm-v1.md)

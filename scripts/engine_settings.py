@@ -91,9 +91,23 @@ def package(lm, backend, context, cache=None, threads=None, ynnpack="auto",
     return s
 
 
+def litert_mac(lm, context, ring, drafter, prefill, budget):
+    s = package(lm, "gpu", context, ":nocache", prefill=prefill, decode=budget, api="mac-gpu", device=lm.Backend.GPU())
+    if ring:
+        s.options.update(s.keywords(use_ringbuffers_local_attention=True))
+    if drafter:
+        mode = lm.SpeculativeDecodingMode[drafter.upper()]
+        s.options["speculative_decoding_config"] = lm.SpeculativeDecodingConfig(mode=mode)
+        s.record["speculative_decoding_config.mode"] = mode.name
+    return s
+
+
 def conversation(lm, budget, kind="stream", thinking=None):
     s = Settings()
-    if kind in ("answers", "check", "mac"):
+    if kind == "mac-gpu":
+        s.options.update(s.keywords(filter_channel_content_from_kv_cache=False))
+        s.options["sampler_config"] = lm.SamplerConfig(**s.keywords(top_k=1, top_p=1.0, temperature=1.0, seed=0))
+    elif kind in ("answers", "check", "mac"):
         s.options["sampler_config"] = lm.SamplerConfig(**s.keywords(top_k=1, temperature=0.0))
     if kind == "check":
         s.options["thinking_config"] = lm.ThinkingConfig(**s.keywords(enable_thinking=False))
@@ -106,7 +120,11 @@ def conversation(lm, budget, kind="stream", thinking=None):
         s.options["extra_context"] = (s.keywords(enable_thinking=False) if kind == "answers" else
                                       None if thinking is None else s.keywords(enable_thinking=thinking))
     elif thinking is not None:
-        s.options["thinking_config"] = lm.interfaces.ThinkingConfig(**s.keywords(enable_thinking=thinking))
+        option = s.keywords(enable_thinking=thinking)
+        if kind == "mac-gpu":
+            s.options["extra_context"] = option
+        else:
+            s.options["thinking_config"] = lm.interfaces.ThinkingConfig(**option)
     return s
 
 
@@ -932,4 +950,4 @@ ROUTES = {"quality": quality, "endurance": endurance, "asr": asr, "vision": visi
           "windows-server": lambda *a: flags(_server_args(*a)),
           "mlx": mlx, "mlx-vlm": mlx_vlm, "mlx-native": mlx_native, "mlx-template": mlx_template, "ort": ort, "ort-host": ort_host,
           "executorch": executorch, "uzu": uzu,
-          "server": server, "request": request, "package": package, "conversation": conversation}
+          "server": server, "request": request, "package": package, "conversation": conversation, "litert-lm-python": litert_mac}
