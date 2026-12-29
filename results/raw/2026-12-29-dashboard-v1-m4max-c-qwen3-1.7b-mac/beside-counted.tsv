@@ -1,0 +1,4 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-29-dashboard-v1-m4max-c-qwen3-1.7b-mac	core-ai_core-ai_qwen3-1_7b-stock-ctx2048_long-context-1024-gen256_ane_ctx2048.jsonl	1	2026-12-29T05:10:36Z	2026-12-29T05:10:53Z	3	18	18	0.95	2.08
+2026-12-29-dashboard-v1-m4max-c-qwen3-1.7b-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat.jsonl	1	2026-12-29T05:02:25Z	2026-12-29T05:02:26Z	2	2	3	1.67	2.32
+2026-12-29-dashboard-v1-m4max-c-qwen3-1.7b-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-29T05:01:33Z	2026-12-29T05:01:34Z	2	2	3	0.91	1.46
