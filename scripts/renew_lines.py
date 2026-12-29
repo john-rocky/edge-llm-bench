@@ -90,7 +90,9 @@ def prepare(work, folder):
             if source.is_file():
                 shutil.copyfile(source, results / source.name)
         return own_summary(folder, summary / "device-runs.csv")
-    (results / "trials").symlink_to(ROOT / "results/trials", target_is_directory=True)
+    # right_answers.py reads the counts, stored_reply.py the replies that a reading found wrong. Both go on without a word when their file is missing.
+    for name in ("trials", "school-maths", "failures-found-by-reading.tsv"):
+        (results / name).symlink_to(ROOT / "results" / name, target_is_directory=(ROOT / "results" / name).is_dir())
     run(ROOT, "build_summary.py", "--out-dir", summary)
     return True
 

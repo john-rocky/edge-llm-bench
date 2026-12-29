@@ -62,6 +62,16 @@ class Renew(unittest.TestCase):
         self.assertTrue(packages)
         self.assertEqual(board._windows_packages(work / pins), packages)
 
+    def test_counts_of_right_answers_and_replies_found_wrong_are_there_on_both_sides_of_renewal(self):
+        work = self.root / "work"
+        with mock.patch.object(lines, "run"):
+            lines.prepare(work, None)
+        counts = sorted(p.relative_to(lines.ROOT) for p in (lines.ROOT / "results/school-maths").glob("*/*.jsonl"))
+        self.assertTrue(counts)
+        self.assertEqual(sorted(p.relative_to(work) for p in (work / "results/school-maths").glob("*/*.jsonl")), counts)
+        name = "results/failures-found-by-reading.tsv"
+        self.assertEqual((work / name).read_bytes(), (lines.ROOT / name).read_bytes())
+
     def test_night(self):
         self.command()
         before = self.tables()
