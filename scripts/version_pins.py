@@ -88,7 +88,7 @@ def registry_pin(platform, runtime, pins, lock, day=None):
             at = f", registered at {block['registered_at']}" if block.get("registered_at") else ""
             return block["tag"], f"environment.lock.json arms.litert-lm.{platform}.tag (since {block.get('since')}{at})"
         return litert.get("default_tag"), "environment.lock.json arms.litert-lm.default_tag"
-    if runtime == "llama.cpp":
+    if runtime == "llama.cpp" or (platform == "mac" and runtime == "llama.cpp-cpu"):
         llama = arms.get("llama.cpp") or {}
         block = (llama.get(platform) or {}) if platform in ("mac", "ios") else {}
         if block_applies(block, day):

@@ -39,6 +39,13 @@ def cell(campaign, side, speed, **more):
 
 
 class Orders(unittest.TestCase):
+    def test_mac_llama_cpu_reads_the_pin_with_a_newer_release_beside_it(self):
+        pin = board._pin("mac", "llama.cpp")
+        newer = f"b{int(pin[1:]) + 1}"
+        rows = [dict(r, engine_version=version) for version in (pin, newer)
+                for r in runs(NEW, (("llama.cpp-cpu", PURE), 20))]
+        self.assertEqual({r["engine_version"] for r in board.latest_session(rows)[0]}, {pin})
+
     def test_an_order_from_an_older_set_names_it(self):
         """The rows stand on two sets; both ran on the older day. `times` is of that day, and a page reads only sets that it may show."""
         both, MLX = "results/raw/2026-12-20-dashboard-fixture-mac", ("mlx-swift", FOUR)
