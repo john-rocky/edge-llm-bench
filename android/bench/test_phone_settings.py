@@ -283,9 +283,9 @@ class LlamaOnTheGpu(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "onchip.cells"
             line = f"android llama.cpp org/m {NATIVE} file=m.gguf backend=gpu engine-build={self.BUILD}"
-            for text, phone in ((line, self.PHONE), (line + " set=onchip:0", self.PHONE), (line + " set=onchip:1", None)):
-                path.write_text(text + "\n")
-                kept, skips = run_ddp.select_cells(path, "test-lab", None, all_runtimes=True, gpu="adreno", phone=phone)
+            for word in ("onchip:0", "onchip:1"):
+                path.write_text(f"{line} set={word}\n")
+                kept, skips = run_ddp.select_cells(path, "test-lab", None, all_runtimes=True, gpu="adreno")
                 self.assertEqual(kept, [])
                 self.assertEqual([why for _, why, _ in skips], ["The lab runner cannot verify OpenCL on-chip attention."])
             path.write_text(line + "\n")
@@ -297,12 +297,11 @@ class LlamaOnTheGpu(unittest.TestCase):
             import run_ddp
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "onchip.cells"
-            line = f"android llama.cpp org/m {NATIVE} file=m.gguf backend=gpu pair=old-new"
-            old = line + " engine-build=b13368-snapdragon"
-            new = line + " engine-build=b13642-snapdragon beside=b13642"
+            line = f"android llama.cpp org/m {NATIVE} backend=gpu engine-build={self.BUILD} pair=old-new"
+            old, new = line + " file=m.gguf", line + " file=n.gguf set=onchip:1"
             path.write_text(f"{old}\n{new}\n")
             with self.assertRaises(SystemExit) as refused:
-                run_ddp.select_cells(path, "test-lab", None, all_runtimes=True, gpu="adreno", phone=self.PHONE)
+                run_ddp.select_cells(path, "test-lab", None, all_runtimes=True, gpu="adreno")
             self.assertIn("pair=old-new", str(refused.exception))
             self.assertIn(new, str(refused.exception))
             self.assertIn("The lab runner cannot verify OpenCL on-chip attention.", str(refused.exception))

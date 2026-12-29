@@ -230,7 +230,8 @@ records have none and get none.
   every launch needs a program in its log, including each of the two llama-bench launches.
   A failed build cancels a compilation notice for that program. With the switch explicitly off,
   a reported on-chip program also disqualifies the launch. The first text launch for each
-  setting prepares the cache. The lab runner refuses rows that ask for the switch.
+  setting prepares the cache. The lab runner refuses rows with `set=onchip:`. Its other rows
+  run without on-chip attention.
 - Thermal: `dumpsys thermalservice` status int; 0 → `"nominal"` so the repo's
   nominal gate works unchanged; the raw int rides along in
   `conditions.thermalRawStatus`. Gate: wait for status 0 up to `THERMAL_WAIT`

@@ -1782,6 +1782,7 @@ class WeekTest(unittest.TestCase):
             record = json.loads(path.read_text())
             said = record["conditions"]
             self.assertEqual("-ngl 0 --device none" in said["engineCommand"], said["ggmlDevice"] == "none")
+            self.assertNotIn("FA_GMEM", json.dumps(record).upper(), "on a rented phone no row runs with on-chip attention")
             seen.setdefault((record["engineVersion"], said["ggmlDevice"], said["nGpuLayers"]), set()).add(record["metrics"]["decodeTokensPerSecond"])
         self.assertEqual(seen, {("b13368-snapdragon", "none", 0): {61.25}, ("b13368-snapdragon", "GPUOpenCL", 99): {51.25},
                                 ("b20000-snapdragon", "none", 0): {71.25}, ("b20000-snapdragon", "GPUOpenCL", 99): {61.25}})
