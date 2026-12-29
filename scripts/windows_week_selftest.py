@@ -474,6 +474,14 @@ class Week(unittest.TestCase):
         self.assertFalse(session["admitted"])
         self.assertEqual(list(pathlib.Path(run["campaign"]).glob("*.jsonl")), [])
 
+    def test_kept_run_overrides_an_earlier_refusal(self):
+        week, state, run, _, logs = self.fetched_list([TASK_LIST.strip().splitlines()[0]])
+        windows_week.write_json(logs / "left-out.json", {"runs": [{"name": "r00_run1", "why": "no space"}],
+                                                       "weights": {"refused": {"r00": "no space"}, "wanted": 5, "available": 0}})
+        session = week.record(state, run, self.tmp)
+        self.assertEqual(session["cells_with_records"], 1)
+        self.assertNotIn("cpu_weights", session)
+
     def test_a_finished_list_without_a_week_log(self):
         week, state, run, _, logs = self.fetched_list([TASK_LIST.strip().splitlines()[0]])
         (self.tmp / "job.log").unlink()

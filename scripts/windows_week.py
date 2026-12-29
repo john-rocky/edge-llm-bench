@@ -961,9 +961,8 @@ if (!(Test-WeekStarted)) {{
                 for _, name in row.run_logs(k):
                     meta = read_json(logs / f"{name}.json")
                     moved += len(meta.get("repeated") or [])
-                    why = why or out.get(name)
                     if not why and not meta:
-                        why = "the time was up" if cut else f"run {k} did not run ({dj.one_line(done, 120)})"
+                        why = out.get(name) or ("the time was up" if cut else f"run {k} did not run ({dj.one_line(done, 120)})")
                     if not why and (failure := rwm.launch_failure(row, meta)):
                         why = f"run {k} {failure}"
             if why:
@@ -1013,7 +1012,7 @@ if (!(Test-WeekStarted)) {{
                 "verdict": "COMPLETED" if whole else "DEVICE", "anchor": None, "runner_exit": 0,
                 "reason": f"{len(whole)} rows whole" if whole else f"no row is whole ({dj.one_line(done, 120)})",
                 "cells_expected": len(plan.rows) + len(run["refused"]), "cells_with_records": len(whole),
-                **({"cpu_weights": left["weights"]} if left.get("weights", {}).get("refused") else {}),
+                **({"cpu_weights": left["weights"]} if set(reasons.values()).intersection(left.get("weights", {}).get("refused", {}).values()) else {}),
                 "gate_deferred": deferred, "carries": run["carries"], "repeated_runs": moved, "releases": run.get("releases"),
                 **({"low_clock_runs": low} if low else {}),
                 **({"release_morning": state["release_morning"]} if state.get("release_morning") else {}),
