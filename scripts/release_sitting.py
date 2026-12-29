@@ -40,8 +40,9 @@ def history(job, key, now):
             tree = job.gone_runs.tree_of(job.ROOT, camp)
             info = job.gone_runs.json_in(job.ROOT, tree, path.name, {}) if tree else {}
         for p in info.get("pairs", []):
-            # A missing download costs a sitting day, but neither program pair was tried.
-            if p.get("reason") == "not-here":
+            # The sitting day is spent, but a download or budget deferral
+            # occurs before the first launch of the second program.
+            if p.get("reason") in ("not-here", "no-time"):
                 continue
             if p.get("counts") and not s.get("admitted"):
                 continue
