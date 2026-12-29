@@ -296,6 +296,17 @@ class SinceStart(unittest.TestCase):
         self.assertEqual(self.cell("mac", [(600.0, 640.0, 620.0)], runtime="executorch-mlx"), 630.0)    # a process for every run
         self.assertIsNone(self.cell("mac", [(None, None, None)]))
 
+    def test_the_passes_of_one_executorch_launch_are_one_value(self):
+        def peaks(stamp, ends, **more):
+            rows = [dict(summary_row(50.0, cold=not i, minute=10 * n + at, runtime="executorch-mlx"), platform="mac", harness_stamp=stamp, mem_peak_since_start_mb=str(mb), **more)
+                    for n, mb in enumerate((900.0, 960.0)) for i, at in enumerate(ends[n])]
+            return render_leaderboard.peaks_since_start(rows, [r for r in rows if r["cold_run"] != "True"])
+        apart = (0, 1, 2, 3), (0, 1, 2, 3)
+        self.assertEqual(peaks("executorch-mac-v1-2026-10-08+passes", ((0, 1, 2, 3), (0, 1, 2, 2))), [900.0, 960.0])    # the last two passes ended in one second
+        self.assertEqual(peaks("executorch-mac-v1-2026-10-08+passes+threads-8", apart), [900.0, 960.0])
+        for more in ({}, {"compare_start": "1"}):       # a process for every run, in a comparison too
+            self.assertEqual(peaks("executorch-mac-v1-2026-10-08", apart, **more), [900.0] * 3 + [960.0] * 3, more)
+
 
 if __name__ == "__main__":
     unittest.main()

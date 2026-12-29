@@ -1,5 +1,5 @@
 # The ways in which a run may be written down. scripts/record_forms.py reads and writes this list; since = the day of the first set of runs written that way, or the day it was tried before.
-number	11
+number	13
 columns	backend_registered battery_state bench_pass beside beside_cores beside_gpu_pct beside_host_cores beside_read campaign cold_run context_tokens counted_pass cpu_cap_drop_pct cpu_cap_start_drop_pct cpu_capped cpu_library cpu_mask cpu_max_freq cpu_threads decode_tps decode_tps_before decode_tps_counted decode_tps_mean decode_tps_wall device energy_j_per_tok engine_artifact engine_cache engine_cache_from engine_stamped engine_version first_ever first_step_in_reply_ms first_step_max_ms first_step_ms first_step_warm_ms gen_tokens gen_tokens_from gpu_mem_counter gpu_mem_not_resident_mb gpu_mem_peak_mb harness_stamp launch_index launch_pass made_again mem_external_median_mb mem_external_peak_mb mem_footprint_median_mb mem_footprint_peak_mb mem_overlap_at_total_peak_mb mem_peak_since_start_mb mem_resident_median_mb mem_resident_peak_mb mem_state mem_total_median_mb mem_total_peak_mb mem_way model_bytes model_disk_mb model_file model_id model_sha256 os_build os_version pass_state platform prefill_tps prefill_tps_counted prefill_tps_mean prompt_tokens prompt_tokens_from prompt_version quantization reply_least_tps reply_most_tps reply_tps run_flags run_settings runtime schema_version security_patch session_rejected source source_record start_to_first_word_ms task text_check thermal_final thermal_initial timestamp ttft_before_ms ttft_clock ttft_engine_ms ttft_how ttft_least_ms ttft_left_out ttft_most_ms ttft_ms
 way	where	what	since
 bits		9	2026-12-25
@@ -13,6 +13,7 @@ bits		9bit_palettized ()	2026-10-08
 bits		9da9w+emb9 (): int9 dynamic activations x int9 weights, group 9, HQQ scale-only on the Linear layers (); embeddings int9 per-row; fp9 compute and KV cache; text decoder only; own export, ExecuTorch 9.9.9	2026-10-08
 bits		9da9w: int9 dynamic per-token asymmetric activations x int9 symmetric weights, group 9, HQQ scale-only (); embedding int9 per-row (); fp9 compute and KV cache; own export, ExecuTorch 9.9.9	2026-10-08
 bits		9w: int9 symmetric weight-only, group 9, HQQ scale-only (), fp9 activations; embedding int9 per-row (); fp9 compute and KV cache; MLX delegate; own export, ExecuTorch 9.9.9	2026-10-08
+bits		9w: int9 symmetric weight-only, group 9, HQQ scale-only (); embedding bf9, not quantized, inside the delegate; bf9 compute and KV cache; MLX delegate; own export with ExecuTorch's LFM9 recipe () used on Qwen 9, ExecuTorch 9.9.9	2026-12-27
 bits		BF9	2026-12-24
 bits		FLOAT9	2026-12-21
 bits		GPTQ int9 () as blockwise-9 int9 on linears, int9 lm_head + embedding; GPU activations fp9	2026-10-20
@@ -461,6 +462,7 @@ setting		app	2026-09-14
 setting		drafting	2026-12-24
 setting		flash	2026-10-08
 setting		gpu library	2026-08-25
+setting		on-chip attention	2026-12-28
 setting		poll	2026-10-08
 setting		program	2026-08-25
 setting		qos	2026-11-10

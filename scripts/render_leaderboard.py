@@ -53,7 +53,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from device_probe import THERMAL_NAMES  # noqa: E402
 import version_pins  # noqa: E402
 from engine_settings import MLX_VARIABLE, mlx_variable  # noqa: E402,F401
-from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RISE_LIMIT, VERSION_NIGHT, in_cells, artifact_entry, atomic_write, engine_of,  # noqa: E402
+from bench_common import (_alone, COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RISE_LIMIT, VERSION_NIGHT, in_cells, artifact_entry, atomic_write, engine_of,  # noqa: E402
                           bandwidth_utilization, corrected_quant, drafter_of, file_is, fmt_bw, launch_rows, logical_model, other_pass,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD, plain_arm, without_metal, without_short_launches,
                           cores_beside, load_read, LOAD_READ, engine_words, share_of_rows, SLOWED, slowed_down, TEXT_PROMPT, text_prompt)
@@ -5062,11 +5062,11 @@ def memory_apart(r):
 
 def peaks_since_start(sess, counted):
     """[the most memory (MiB) each launch of a session held since it started, loading included] for the launches that a counted
-    run comes from and whose records hold it. On a Mac and an iPhone a first pass begins a launch, but ExecuTorch's program
-    on the Mac starts for every run; elsewhere all passes of a launch carry its start time."""
+    run comes from and whose records hold it. On a Mac and an iPhone a first pass begins a launch, but a Mac program
+    that is started for every run (_alone); elsewhere all passes of a launch carry its start time."""
     launches, began = [], None
     for r in sorted(sess, key=lambda r: (r.get("timestamp") or "", r.get("cold_run") != "True")):
-        apple = r.get("platform") in ("mac", "ios") and not (r["platform"] == "mac" and (r.get("runtime") or "").startswith("executorch"))
+        apple = r.get("platform") in ("mac", "ios") and not _alone({**r, "compare_start": ""})     # a process each, also within a comparison's start
         if began is None or (r.get("cold_run") == "True" if apple else r.get("timestamp") != began):
             began = r.get("timestamp")
             launches.append([])

@@ -228,6 +228,8 @@ def build_record(args, inputs, index, cold, stdout, stderr, exit_code, maxrss_by
         stamp += f"+threads-{named}"
     parsed, launch_flags, ended = one_pass or split_passes(inputs, stdout, stderr, budget, args.context_tokens, 1)[0]
     fields = parsers.executorch_record_fields(parsed, inputs, budget, args.context_tokens)
+    if one_pass:    # the parser names the maker's program, whose warm run is another launch
+        fields["provenance"]["definitions"] = parsers.EXECUTORCH_DEFINITIONS[program]
     text = fields["text"] or ""
     verdict = dict(parsers.text_integrity(text),
                    method="the runner's generated text (parsers: textExtraction) + lexical screen; full text retained")

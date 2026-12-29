@@ -88,6 +88,7 @@ class Passes(unittest.TestCase):
         self.assertEqual({r["harnessStamp"] for r in rows}, {mac.PASSES_STAMP})
         self.assertEqual({r["provenance"]["rawLog"] for r in rows}, {rows[0]["provenance"]["rawLog"]})
         self.assertTrue(all(r["engineArtifact"].startswith("et_llama_passes sha256:") for r in rows))
+        self.assertEqual({r["provenance"]["definitions"] for r in rows}, {mac.parsers.EXECUTORCH_DEFINITIONS["et_llama_passes"]})
         self.assertEqual((self.rests, {r["conditions"]["cpuThreadsPolicy"].split(" (")[0] for r in rows}), ([], {"engine heuristic"}))
         self.assertEqual({r["timestamp"] for r in rows}, {self.ended})      # the pass's own time, not that of the record
         self.assertEqual([r["metrics"]["generatedTokenCount"] for r in rows], [127] * 4)   # llama_main counts the steps after the first token

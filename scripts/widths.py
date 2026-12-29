@@ -54,6 +54,7 @@ import sys
 
 import prompt_clock
 import published_devices
+from bench_common import _alone
 from validate_cells import sampler_of
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -234,7 +235,7 @@ def launches(rows):
     out, began = [], None
     for r in sorted(rows, key=lambda r: (r["timestamp"], int(r.get("launch_pass") or 0))):
         when = (r["source"], r["timestamp"])
-        if r["platform"] in ("mac", "ios", "linux") and not r["runtime"].startswith("executorch"):
+        if r["platform"] in ("mac", "ios", "linux") and not (_alone(r) if r["platform"] == "mac" else r["runtime"].startswith("executorch")):
             new = began is None or r["cold_run"] == "True"
         elif r["platform"] == "android" and re.search(r"_iter\d+", r["source"]):
             when = re.sub(r"_iter\d+", "", r["source"])

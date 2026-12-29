@@ -144,6 +144,12 @@ class WaysTest(unittest.TestCase):
         self.assertEqual(self.new(run(quantization="body INT4 block 32, FLOAT16 / INT8 per channel; embedding INT4 block 32"), had=had), [])
         self.assertEqual(self.new(run(quantization="body INT4 block 32; embedding INT8 per channel; head NF4"), had=had), [("bits", "", "NF9"), ("bits", "", "head")])
 
+    def test_the_bits_of_the_files_with_the_lfm2_recipe_are_listed(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "android", "bench"))
+        import parsers
+        for word in forms.bits_words(parsers.EXECUTORCH_RECIPES["et1.5.1-mlx-4w-g64-bf16"]["label"]):
+            self.assertIn(("bits", "", word), forms.listed().ways)
+
     def test_every_listed_kind_has_a_word_for_every_field(self):
         for name, kind, _ in forms.listed().ways:
             if name == "kind":

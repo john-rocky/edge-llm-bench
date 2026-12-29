@@ -328,6 +328,9 @@ class TheCount(unittest.TestCase):
             self.assertEqual([len(x) for x in widths.launches([row(platform, 1, True), row(platform, 2, False), row(platform, 3, False), row(platform, 9, True), row(platform, 10, False)])], [3, 2])
         self.assertEqual([len(x) for x in widths.launches([row("windows", 1, False, n="2"), row("windows", 1, True, n="1"), row("windows", 9, True, n="1"), row("windows", 12, True)])], [2, 1, 1])
         self.assertEqual(len(widths.launches([row("mac", 1, True, "executorch"), row("mac", 2, False, "executorch")])), 2)
+        for arm, stamp in (("executorch-mlx", "+passes"), ("executorch-xnnpack", "+passes+threads-8")):    # its program that makes several
+            rows = [dict(row("mac", at, at in (1, 5), arm), harness_stamp="executorch-mac-v1-2026-10-08" + stamp) for at in range(1, 9)]
+            self.assertEqual([len(x) for x in widths.launches(rows)], [4, 4])
         passes = [row("android", at, at in (1, 11), source=f"folder/{name}_iter{n}.json") for name, begin in (("r1", 0), ("r2", 10)) for n, at in ((1, begin + 1), (2, begin + 2), (3, begin + 3))]
         self.assertEqual([len(x) for x in widths.launches(passes)], [3, 3])
 
