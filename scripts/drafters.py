@@ -329,7 +329,7 @@ def inside_gguf(mid, listed, models, table):
 
 
 def mac_gguf(mid, *, inside=False, table=None):
-    """Use the same file and thinking setting as the weekly Mac catalog, including its newer list."""
+    """The file as the weekly Mac catalog has it, including its newer list. No program thinks in these rows (RunConditions.noThoughts)."""
     import model_list
     models = tracked_models().values()
     if os.environ.get(WEEK_TABLE):
@@ -342,7 +342,7 @@ def mac_gguf(mid, *, inside=False, table=None):
     if not listed:
         raise ValueError(f"no file for llama.cpp {mid} in tracked-models.json")
     model, file = listed
-    return dict(file, thinking=model["thinking"], model_id=mid)
+    return dict(file, thinking=False, model_id=mid)
 
 
 def mac_pair(mid, helper=None, table=None):

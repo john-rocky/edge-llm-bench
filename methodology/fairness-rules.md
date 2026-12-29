@@ -1011,7 +1011,9 @@ prompt, and making them cuts the prompt into steps.
 
 Every runtime sends the model's own chat template, with nothing said about thinking. Where one runtime cannot send that text
 (`llama-cli` turns thinking on by itself), every runtime of that model gets one explicit setting: the one that the model follows
-by itself when nothing is said. Two prompts may differ by two tokens or by 1 %, whichever is more, for example by a line break
+by itself when nothing is said. In the rows with and without a helper model every program is told not to think, where the
+template has a switch for it: 256 tokens of thoughts would be one kind of text for all six questions.
+Two prompts may differ by two tokens or by 1 %, whichever is more, for example by a line break
 of the template, and the row then names both counts. Beyond that the difference in length is an open question with a size (16.7,
 no. 6). In the first token and the reply, the side that read the longer prompt and is ahead keeps its order: it had more to do.
 The side with the shorter prompt keeps it only when the gap is larger than the missing tokens can explain: for the first token

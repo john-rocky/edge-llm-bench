@@ -348,6 +348,7 @@ struct YardstickApp {
         let runtime = try makeRuntime(id: runtimeID, litertBackend: litertBackend,
                                       mlxDrafter: mlxDrafter, mlxDrafterModel: mlxDrafterModel)
         let task = try makeTask(id: taskID)
+        RunConditions.noThoughts = MediaPipeRuntime.drafter != nil || mlxDrafter != nil || task is TextKindTask
         let model = try resolveModel(idOrHF: modelID, runtime: runtime)
 
         // The vendor-benchmark row runs instead of the task, not alongside it: it forces a

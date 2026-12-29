@@ -156,7 +156,7 @@ class ServerTest(unittest.TestCase):
             (folder / spec["file"]).write_bytes(data)
             spec.update(revision=revision, bytes=len(data), sha256=digest(data))
         table.write_text(json.dumps({"llama.cpp": {REPO: {HELPER: draft}}}))
-        table.with_name("tracked-models.json").write_text(json.dumps({"models": [{"thinking": False, "files": [file]}]}))
+        table.with_name("tracked-models.json").write_text(json.dumps({"models": [{"thinking": None, "files": [file]}]}))
         bits = {file["sha256"]: {"groups": {"weights": {"forms": {"Q4_0": 1.0}}}}}
         table.with_name("file-bits.json").write_text(json.dumps(bits))
         self.env = dict(os.environ, HOME=str(self.home), VERSION_LOG=str(self.home / "versions"), LLAMA_SERVER=str(self.binary), BENCH_OUT_DIR=str(self.out),

@@ -177,12 +177,17 @@ public struct RunConditions: Codable, Sendable {
                              speculativeDecoding: runtime?.speculativeDecoding, drafter: runtime?.drafter, hostLoad: hostLoad)
     }
 
+    /// Set before the model loads for a run with or without a helper model: no program may think in those, where the model's
+    /// template has a switch for it. 256 tokens of thoughts would be one kind of text for all six questions.
+    public nonisolated(unsafe) static var noThoughts = false
+
     /// The thinking setting of a family every runtime runs the same way when the catalog entry
     /// sets none (methodology/fairness-rules.md, budget-mode-rule): off for Qwen3.5, every size, file
     /// and fine-tune (android/bench/run_cell.py THINKING_OFF_FAMILIES), and for Ornith 1.5, whose
     /// template thinks by default like Qwen3.5 4B's; on for MiniCPM5, whose `.litertlm` files answer
     /// at once when nothing is said, while the other runtimes' files think; `nil` for the rest.
     static func familyThinking(_ modelId: String) -> Bool? {
+        if noThoughts { return false }
         let id = modelId.lowercased()
         if id.contains("minicpm5") { return true }
         return id.contains("qwen3.5") || id.contains("ornith-1.5") ? false : nil
