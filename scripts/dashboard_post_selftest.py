@@ -679,18 +679,35 @@ def ff_cases(tmp, tools):
        and open(os.path.join(b, "README.md")).read() == "bench, edited by another lane\n",
        "a: origin's files in the working tree; the other lane's staged, untracked and edited files as they were")
 
-    print("--- (ix) a2: the weekly job does not start with what the post moved to: said in its line, and nothing is held")
+    print("--- (ix) a2: a job that cannot start stays off the checkout, also after the push")
     for broken in (True, False):
         b, r, w, raw = repo(f"ff-a{int(broken)}")
+        base = at(b)
         w1 = win_commit(w, "scripts: a change", {"scripts/dashboard_job.py": "import no_such_module\n"} if broken else {"scripts/other.py": "# x\n"})
         s = sitting(raw, 28)
         sh(b, sys.executable, "scripts/build_summary.py")
         rc, out = post_in(b, s, sw_on)
-        row, head = last_row(b), at(b)
-        said = (f"; the checkout is on {head[:8]}, the weekly job does not start with it (exit 1): ModuleNotFoundError: "
-                "No module named 'no_such_module'; repair before tonight")
-        ok(rc == 0 and at(b, "HEAD~1") == w1 and remote_main(r) == head and row["note"].endswith(said) == broken
-           and ("does not start" in row["note"]) == broken, f"a2: exit {rc}, pushed, the note ends with ({row['note'][-150:]})")
+        row, head, sent = last_row(b), at(b), remote_main(r)
+        said = "does not start here (exit 1): ModuleNotFoundError: No module named 'no_such_module'"
+        ok(rc == 0 and sent == row["bench_commit"] and at(b, sent + "~1") == w1
+           and all(d in sh(b, "git", "show", sent + ":" + summary_rel) for d in s)
+           and at(b, "HEAD~1") == (base if broken else w1) and (sent != head) == broken
+           and (all(f"{c[:8]} {said}" in row["note"] for c in (w1, sent)) if broken else "does not start" not in row["note"]),
+           f"a2: exit {rc}, pushed, the checkout runs the job ({row['note'][-170:]})")
+
+    print("--- (ix) a3: where only results differ, the move needs no trial of the job")
+    b, r, w, raw = repo("ff-a3")
+    head = at(b)
+    for name, files, tried in (("results", {"results/raw/2026-10-01-made-up/note.txt": "x\n"}, False), ("code", {"scripts/other.py": "# x\n"}, True)):
+        w1 = win_commit(w, f"{name}: a change", files)
+        sh(b, "git", "fetch", "-q", "origin")
+        calls, real = [], dp.start_error
+        dp.start_error = lambda *a, **k: calls.append(1) or None
+        try:
+            said = dp.does_not_start(b, w1)
+        finally:
+            dp.start_error = real
+        ok(said is None and bool(calls) == tried, f"a3: {name}: tried {len(calls)} times, said {said}")
 
     print("--- (ix) b: origin's commit changes a file the checkout holds an edit of: no fast-forward, the results go out all the same")
     b, r, w, raw = repo("ff-b")
@@ -1872,7 +1889,7 @@ def page_lock_cases(tmp, tools):
     print("--- (xv) with a page host the post ends after the bench push: the page is the page job's")
     b, r, w, raw = repo("page-host-bench")
     write(os.path.join(b, "scripts", "regression_watch.py"), STUB_RED)
-    write(os.path.join(b, "scripts", "dashboard_job.py"), "import subprocess, sys\nsys.exit(subprocess.run(sys.argv[1:]).returncode)\n")
+    write(os.path.join(b, "scripts", "dashboard_job.py"), "import subprocess, sys\nif sys.argv[1:] != ['auto', '--starts']:\n    sys.exit(subprocess.run(sys.argv[1:]).returncode)\n")
     write(os.path.join(b, ".gitignore"), "/logs/\n/ops/local-paths.json\n")
     commit_paths(b, "add regression comparison fixture", "scripts/regression_watch.py", "scripts/dashboard_job.py", ".gitignore")
     page, pr, sw, marker = page_fixture("page-host-page")

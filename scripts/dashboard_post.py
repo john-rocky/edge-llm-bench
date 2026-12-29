@@ -2365,11 +2365,13 @@ def settle(top, on):
     target = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
     if not on or branch not in ff_branches() or not target or git(top, "merge-base", "--is-ancestor", head, target)[0] == 0 or not results_commit(top, head):
         return
-    _, saved = fast_forward(top, branch, on, False)
+    note, saved = fast_forward(top, branch, on, False, first=lambda commit: does_not_start(top, commit))
     if other.route(top) and rev(top, "HEAD") != head:
         other.rebuild(top)
     else:
         put_back(top, saved or {})
+    if note and note.startswith("no fast-forward"):
+        return note
 
 
 def campaigns_of(commits):
@@ -2733,6 +2735,25 @@ def put_back(top, saved):
 
 def ff_branches():
     return {PUSH_BRANCH} | {b.strip() for b in os.environ.get("DASHBOARD_POST_FF_BRANCHES", "").split(",") if b.strip()}
+
+
+def does_not_start(top, commit, args=("auto",)):
+    """Try the job in a copy of the proposed checkout before a firing or a post moves there; not when only results differ from the code that runs here."""
+    name, limit = commit[:8], 180
+    if git(top, "diff", "--quiet", "HEAD", commit, "--", ".", ":(exclude)results")[0] == 0:
+        return None
+    with tempfile.TemporaryDirectory(prefix="bench-begin-") as folder:
+        tree, tar = os.path.join(folder, "tree"), os.path.join(folder, "tree.tar")
+        os.mkdir(tree)
+        rc, out = git(top, "archive", "--format=tar", "-o", tar, commit, "--", ".", ":(exclude)results", timeout=limit)
+        if rc != 0:
+            return f"{name} could not be tried: {short(out, 120)}"
+        try:
+            subprocess.run(["tar", "-xf", tar, "-C", tree], check=True, timeout=limit, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError) as e:
+            return f"{name} could not be tried: {type(e).__name__}"
+        why = start_error(tree, args, limit)
+    return f"{name} does not start here ({why}" if why else None
 
 
 def start_error(tree, args=("auto",), limit=180):
@@ -3868,7 +3889,8 @@ def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch,
     seen = looked()
     if moves:
         was = rev(top, "HEAD")
-        ff_note, did["aside"] = fast_forward(top, branch, sw["push_bench"], args.dry_run)
+        ff_note, did["aside"] = fast_forward(top, branch, sw["push_bench"], args.dry_run,
+                                               first=lambda commit: does_not_start(top, commit))
         if ff_note:
             notes.append(ff_note)
         n = sum(len(live_findings(r)) for r in seen[0])
@@ -4332,7 +4354,9 @@ def main(argv=None):
             log("error:\n" + traceback.format_exc())
     if not args.dry_run and not args.goes_on:
         try:
-            settle(top, sw["push_bench"])
+            note = settle(top, sw["push_bench"])
+            if note and note not in row.get("note", ""):
+                row["note"] = "; ".join(filter(None, (row.get("note"), note)))
         except Exception:  # noqa: BLE001 - everything is committed and pushed: the next firing's beginning moves the checkout
             log("error:\n" + traceback.format_exc())
     # this post moved the checkout to what others pushed: said now when the next firing would not start with it, and nothing is held

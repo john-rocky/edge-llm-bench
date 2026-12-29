@@ -6464,19 +6464,7 @@ def does_not_start(commit, args=None):
     without the results, loads what a firing loads (--starts). A commit that breaks the job is not moved to, and the night runs
     as it was."""
     import dashboard_post as post
-    name, limit = commit[:8], 180
-    with tempfile.TemporaryDirectory(prefix="bench-begin-") as folder:
-        tree, tar = os.path.join(folder, "tree"), os.path.join(folder, "tree.tar")
-        os.mkdir(tree)
-        rc, out = post.git(ROOT, "archive", "--format=tar", "-o", tar, commit, "--", ".", ":(exclude)results", timeout=limit)
-        if rc != 0:
-            return f"{name} could not be tried: {post.short(out, 120)}"
-        try:
-            subprocess.run(["tar", "-xf", tar, "-C", tree], check=True, timeout=limit, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except (OSError, subprocess.SubprocessError) as e:
-            return f"{name} could not be tried: {type(e).__name__}"
-        why = post.start_error(tree, sys.argv[1:] if args is None else args, limit)
-    return f"{name} does not start here ({why}" if why else None
+    return post.does_not_start(ROOT, commit, sys.argv[1:] if args is None else args)
 
 
 def starts(schedule):

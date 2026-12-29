@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import held_rows as held  # noqa: E402
 from record_truth import RULES  # noqa: E402
 from session_check import REPLY_RULES  # noqa: E402
-from dashboard_post_selftest import STUB_RED, commit_paths, new_repo, remote_main, sh, write  # noqa: E402
+from dashboard_post_selftest import STUB_JOB, STUB_RED, commit_paths, new_repo, remote_main, sh, write  # noqa: E402
 
 POST = os.path.join(ROOT, "scripts", "dashboard_post.py")
 CHECKER = os.path.join(ROOT, "scripts", "session_check.py")
@@ -168,6 +168,7 @@ class Bench:
         shutil.copytree(os.path.join(ROOT, "prompts", "text"), os.path.join(self.top, "prompts", "text"))
         # a stand-in as the command that the post starts; the summary builder's tables import the real one by the same name
         write(os.path.join(tmp, "stub_red.py"), STUB_RED)
+        write(os.path.join(self.top, "scripts", "dashboard_job.py"), STUB_JOB)
         real = os.path.join(ROOT, "scripts", "regression_watch.py")
         write(os.path.join(self.top, "scripts", "regression_watch.py"),
               f"import runpy\nif __name__ == '__main__':\n    runpy.run_path({os.path.join(tmp, 'stub_red.py')!r}, run_name='__main__')\nelse:\n    exec(compile(open({real!r}).read(), {real!r}, 'exec'))\n")
