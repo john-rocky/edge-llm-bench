@@ -1,5 +1,5 @@
 # The ways in which a run may be written down. scripts/record_forms.py reads and writes this list; since = the day of the first set of runs written that way, or the day it was tried before.
-number	10
+number	11
 columns	backend_registered battery_state bench_pass beside beside_cores beside_gpu_pct beside_host_cores beside_read campaign cold_run context_tokens counted_pass cpu_cap_drop_pct cpu_cap_start_drop_pct cpu_capped cpu_library cpu_mask cpu_max_freq cpu_threads decode_tps decode_tps_before decode_tps_counted decode_tps_mean decode_tps_wall device energy_j_per_tok engine_artifact engine_cache engine_cache_from engine_stamped engine_version first_ever first_step_in_reply_ms first_step_max_ms first_step_ms first_step_warm_ms gen_tokens gen_tokens_from gpu_mem_counter gpu_mem_not_resident_mb gpu_mem_peak_mb harness_stamp launch_index launch_pass made_again mem_external_median_mb mem_external_peak_mb mem_footprint_median_mb mem_footprint_peak_mb mem_overlap_at_total_peak_mb mem_peak_since_start_mb mem_resident_median_mb mem_resident_peak_mb mem_state mem_total_median_mb mem_total_peak_mb mem_way model_bytes model_disk_mb model_file model_id model_sha256 os_build os_version pass_state platform prefill_tps prefill_tps_counted prefill_tps_mean prompt_tokens prompt_tokens_from prompt_version quantization reply_least_tps reply_most_tps reply_tps run_flags run_settings runtime schema_version security_patch session_rejected source source_record start_to_first_word_ms task text_check thermal_final thermal_initial timestamp ttft_before_ms ttft_clock ttft_engine_ms ttft_how ttft_least_ms ttft_left_out ttft_most_ms ttft_ms
 way	where	what	since
 bits		9	2026-12-25
@@ -476,6 +476,9 @@ two at once	mac	executorch-mlx	2026-12-20
 two at once	mac	executorch-xnnpack	2026-12-20
 two at once	mac	llama.cpp	2026-12-27
 two at once	mac	mlx-swift	2026-12-27
+two at once	windows	llama.cpp	2026-12-29
+two at once	windows	llama.cpp-cuda	2026-12-29
+two at once	windows	llama.cpp-gpu	2026-12-29
 two files	android litert-lm-cpu	chat	2026-09-11
 two files	android litert-lm-cpu	counted tokens	2026-10-22
 two files	android litert-lm-cpu	text	2026-12-21
@@ -608,6 +611,7 @@ word	thermal_initial	nominal	2026-08-17
 word	thermal_initial	serious	2026-08-19
 word	thermal_initial	severe	2026-10-06
 word	ttft_clock	call to first text	2026-08-17
+word	ttft_clock	call to first token	2026-12-29
 word	ttft_clock	prompt pass and first pick	2026-10-07
 word	ttft_how	estimate	2026-08-25
 word	ttft_how	timed	2026-08-17

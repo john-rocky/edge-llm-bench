@@ -301,12 +301,12 @@ Neither form fills a cell. The field is empty for every other run.
 beside the launch, and `beside_read` what says it. `counted passes`: on average while the counted passes ran
 (`devices/beside-counted.tsv` or `beside-counted.tsv` in the set's folder, a log of a Mac with one line a second; for seconds
 that it misses the larger of its average and the look before the start). `before the start`: one look just before the launch
-(Mac and Linux). `before and after` (Windows): the larger of one second before it and one second after it. On a Mac only
+(Mac and Linux). `before and after` (Windows): the larger of one second before it and one second after it. In a Mac's list only
 programs at 20 % of a core or more are counted. Empty: not on record, which is not zero.
 `beside_host_cores` and `beside_gpu_pct` are empty, which is not zero, where the record has no such reading: no `pass` and no `launch` in
 `conditions.hostLoad`, or in `conditions.hostGpu`. A look before the launch alone does not fill them. `beside_host_cores` (Mac): the time of all processors less the engine's own, for the pass, or for a launch
-that makes one pass and ends (`conditions.hostLoad`). No order reads it. It has every program in it and can be above
-`beside_cores`. `beside_gpu_pct`: how long a Mac's GPU worked for other programs, in % of the pass or of the launch, at least
+that makes one pass and ends (`conditions.hostLoad`). On a Mac's CPU the order reads this number as
+`beside_cores` (`whole machine`). `beside_gpu_pct`: how long a Mac's GPU worked for other programs, in % of the pass or of the launch, at least
 (`conditions.hostGpu`); from `render_leaderboard.BESIDE_GPU_PCT` on the number of a GPU row is in no order.
 
 `prompt_tokens_from`, `gen_tokens_from` (before `source_record`, 2026-12-23): where `prompt_tokens` and `gen_tokens` come
