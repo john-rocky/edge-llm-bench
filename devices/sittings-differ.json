@@ -322,45 +322,45 @@
    "place": "GPU",
    "task": "native-benchmark-7168x256",
    "state": "counted",
-   "pairs": 13,
-   "programs": 13,
+   "pairs": 14,
+   "programs": 14,
    "counted": "2026-12-29",
    "largest": {
-    "decode_tps": 2.6,
-    "prefill_tps": 0.2,
-    "task_ms": 1.6,
-    "ttft_ms": 0.2
+    "decode_tps": 7.3,
+    "prefill_tps": 2.4,
+    "task_ms": 4.6,
+    "ttft_ms": 2.4
    },
    "wide": {
-    "decode_tps": 2.6,
-    "prefill_tps": 0.2,
-    "task_ms": 1.6,
-    "ttft_ms": 0.2
+    "decode_tps": 7.3,
+    "prefill_tps": 2.4,
+    "task_ms": 4.6,
+    "ttft_ms": 2.4
    },
-   "decode_tps": 2.6,
-   "prefill_tps": 0.2,
-   "task_ms": 1.6,
-   "ttft_ms": 0.2
+   "decode_tps": 7.3,
+   "prefill_tps": 2.4,
+   "task_ms": 4.6,
+   "ttft_ms": 2.4
   },
   {
    "device": "Mac16,9",
    "place": "GPU",
    "task": "short-chat",
    "state": "counted",
-   "pairs": 29588,
+   "pairs": 31796,
    "programs": 67,
    "counted": "2026-12-29",
    "largest": {
-    "decode_tps": 18.4,
-    "task_ms": 18.8,
-    "ttft_ms": 110.5
+    "decode_tps": 28.6,
+    "task_ms": 25.9,
+    "ttft_ms": 122.2
    },
    "wide": {
     "decode_tps": 33.7,
     "task_ms": 27.4,
     "ttft_ms": 166.7
    },
-   "decode_tps": 6.1,
+   "decode_tps": 6.8,
    "task_ms": 9.6,
    "ttft_ms": 87.5
   },
@@ -369,57 +369,57 @@
    "place": "NPU",
    "task": "long-context-1024-gen256",
    "state": "counted",
-   "pairs": 5,
-   "programs": 5,
+   "pairs": 16,
+   "programs": 6,
    "counted": "2026-12-29",
    "largest": {
-    "decode_tps": 1.8,
-    "prefill_tps": 1.5,
-    "task_ms": 1.8,
-    "ttft_ms": 2.1
+    "decode_tps": 3.7,
+    "prefill_tps": 5.0,
+    "task_ms": 3.6,
+    "ttft_ms": 8.0
    },
    "wide": {
-    "decode_tps": 1.8,
-    "prefill_tps": 1.5,
-    "task_ms": 1.8,
-    "ttft_ms": 2.1
+    "decode_tps": 3.7,
+    "prefill_tps": 5.0,
+    "task_ms": 3.6,
+    "ttft_ms": 8.0
    },
-   "decode_tps": 1.8,
-   "prefill_tps": 1.5,
-   "task_ms": 1.8,
-   "ttft_ms": 2.1
+   "decode_tps": 3.7,
+   "prefill_tps": 5.0,
+   "task_ms": 3.6,
+   "ttft_ms": 8.0
   },
   {
    "device": "Mac16,9",
    "place": "NPU",
    "task": "native-benchmark-1024x256",
    "state": "counted",
-   "pairs": 5,
-   "programs": 5,
+   "pairs": 15,
+   "programs": 7,
    "counted": "2026-12-29",
    "largest": {
-    "decode_tps": 0.9,
-    "prefill_tps": 3.4,
-    "task_ms": 1.2,
-    "ttft_ms": 3.5
+    "decode_tps": 3.5,
+    "prefill_tps": 3.9,
+    "task_ms": 3.4,
+    "ttft_ms": 3.8
    },
    "wide": {
-    "decode_tps": 1.2,
-    "prefill_tps": 3.4,
-    "task_ms": 1.3,
-    "ttft_ms": 3.5
+    "decode_tps": 3.5,
+    "prefill_tps": 7.0,
+    "task_ms": 3.4,
+    "ttft_ms": 7.0
    },
-   "decode_tps": 0.9,
-   "prefill_tps": 3.4,
-   "task_ms": 1.2,
-   "ttft_ms": 3.5
+   "decode_tps": 3.5,
+   "prefill_tps": 3.9,
+   "task_ms": 3.4,
+   "ttft_ms": 3.8
   },
   {
    "device": "SM-S942Q",
    "place": "GPU",
    "task": "long-context-1024-gen256",
    "state": "counted",
-   "pairs": 82,
+   "pairs": 84,
    "programs": 14,
    "counted": "2026-12-29",
    "largest": {
@@ -444,7 +444,7 @@
    "place": "GPU",
    "task": "long-context-1024-gen256",
    "state": "first",
-   "pairs": 84,
+   "pairs": 86,
    "programs": 15,
    "counted": "2026-12-29",
    "largest": {
@@ -469,25 +469,25 @@
    "place": "GPU",
    "task": "native-benchmark-1024x256",
    "state": "counted",
-   "pairs": 6,
-   "programs": 6,
+   "pairs": 12,
+   "programs": 10,
    "counted": "2026-12-29",
    "largest": {
-    "decode_tps": 1.3,
-    "prefill_tps": 1.2,
-    "task_ms": 1.2,
-    "ttft_ms": 2.5
+    "decode_tps": 1.6,
+    "prefill_tps": 1.3,
+    "task_ms": 1.4,
+    "ttft_ms": 2.6
    },
    "wide": {
-    "decode_tps": 1.3,
-    "prefill_tps": 1.2,
-    "task_ms": 1.2,
-    "ttft_ms": 2.5
+    "decode_tps": 1.6,
+    "prefill_tps": 1.3,
+    "task_ms": 1.4,
+    "ttft_ms": 2.6
    },
-   "decode_tps": 1.3,
-   "prefill_tps": 1.2,
-   "task_ms": 1.2,
-   "ttft_ms": 2.5
+   "decode_tps": 1.6,
+   "prefill_tps": 1.3,
+   "task_ms": 1.4,
+   "ttft_ms": 2.6
   },
   {
    "device": "SM-S942Q",

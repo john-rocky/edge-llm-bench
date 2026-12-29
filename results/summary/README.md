@@ -6,8 +6,8 @@ for querying, regression tracking, and leaderboard export — regenerate any
 time with `python3 scripts/build_summary.py`.
 
 - `quality.csv` — 0 GSM8K report rows (all historical schema variants normalized)
-- `device-runs.csv` — 30232 per-run device records (speed / memory / energy cells)
-- `own-past.json` — for 1395 cells, which of a runtime's own runs may be compared with each other, and why the others may not
+- `device-runs.csv` — 30282 per-run device records (speed / memory / energy cells)
+- `own-past.json` — for 1396 cells, which of a runtime's own runs may be compared with each other, and why the others may not
 - `beside-failures.csv` (omitted with `--raw-dir`) — 0 rows of a newer release that failed beside a pinned run that counts
   (`scripts/beside_failures.py`; what a phone's campaign says of it, in fixed words)
 - `history.csv` — 26 pairs of numbers of an older and a newer version, flattened from
@@ -145,6 +145,9 @@ series is compared across the fix of that clock.
 The `harness_stamp` of an MLX `native-benchmark-<P>x<D>` run of more than 1,024 tokens ends with the largest chunk in
 which its prompt was read (`+mlx-chunk-1024`, from the record's `conditions.mlxPrefillSplit`). The chunks changed on
 2026-12-23 and the program's own stamp did not. No median holds two of them and no series is compared across them.
+
+The `harness_stamp` of a llama.cpp run whose attention was in the phone's on-chip memory (`conditions.openclFaGmem`) ends
+with `+onchip-attention`, so it is never pooled with a run without it, and no spread is counted between the two.
 
 The flags named `reply-*` are read off the stored reply of a text task when this file is built (2026-12-23,
 `scripts/stored_reply.py`). `reply-without-its-prompt`, `reply-broken` and `reply-one-word` (the same word over and over):

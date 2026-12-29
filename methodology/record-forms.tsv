@@ -1,5 +1,5 @@
 # The ways in which a run may be written down. scripts/record_forms.py reads and writes this list; since = the day of the first set of runs written that way, or the day it was tried before.
-number	13
+number	14
 columns	backend_registered battery_state bench_pass beside beside_cores beside_gpu_pct beside_host_cores beside_read campaign cold_run context_tokens counted_pass cpu_cap_drop_pct cpu_cap_start_drop_pct cpu_capped cpu_library cpu_mask cpu_max_freq cpu_threads decode_tps decode_tps_before decode_tps_counted decode_tps_mean decode_tps_wall device energy_j_per_tok engine_artifact engine_cache engine_cache_from engine_stamped engine_version first_ever first_step_in_reply_ms first_step_max_ms first_step_ms first_step_warm_ms gen_tokens gen_tokens_from gpu_mem_counter gpu_mem_not_resident_mb gpu_mem_peak_mb harness_stamp launch_index launch_pass made_again mem_external_median_mb mem_external_peak_mb mem_footprint_median_mb mem_footprint_peak_mb mem_overlap_at_total_peak_mb mem_peak_since_start_mb mem_resident_median_mb mem_resident_peak_mb mem_state mem_total_median_mb mem_total_peak_mb mem_way model_bytes model_disk_mb model_file model_id model_sha256 os_build os_version pass_state platform prefill_tps prefill_tps_counted prefill_tps_mean prompt_tokens prompt_tokens_from prompt_version quantization reply_least_tps reply_most_tps reply_tps run_flags run_settings runtime schema_version security_patch session_rejected source source_record start_to_first_word_ms task text_check thermal_final thermal_initial timestamp ttft_before_ms ttft_clock ttft_engine_ms ttft_how ttft_least_ms ttft_left_out ttft_most_ms ttft_ms
 way	where	what	since
 bits		9	2026-12-25
@@ -1168,7 +1168,6 @@ holds	mac litert-lm-gpu counted tokens estimate	ttft_ms = ttft_engine_ms
 holds	mac litert-lm-gpu vl-describe-catcouch-gen64 -	both speeds or none	
 holds	mac litert-lm-npu chat timed	both speeds or none	
 holds	mac litert-lm-npu counted tokens estimate	both speeds or none	
-samples	mac litert-lm-npu text timed	[["2769ca0d-62a3-40f2-85ab-157e3c314649","2026-12-20T21:28:31.994238+00:00",""],["32a60ffc-a98e-4fcf-b346-bd879aeb0830","2026-12-20T21:28:37.007561+00:00",""],["37a2135d-43f5-4244-ae18-3b9bc117994a","2026-12-19T23:55:27.081048+00:00",""],["44b1069f-07a1-4aec-bea4-573b5d40b9f2","2026-12-19T23:55:22.140000+00:00",""],["588d9e2e-aaeb-4add-ac67-7370913478eb","2026-12-19T23:55:09.799407+00:00",""],["5dc0117c-48d2-4921-ad09-299b149a66d7","2026-12-20T21:28:19.106506+00:00",""],["9cda8857-81da-4c82-bdc5-32979f63876f","2026-12-20T21:28:27.012702+00:00",""],["d218f798-0f18-48da-b555-4e050fadada1","2026-12-19T23:55:17.208806+00:00",""]]	
 holds	mac litert-lm-npu text timed	both speeds or none	
 holds	mac llama.cpp chat timed	both speeds or none	
 holds	mac llama.cpp counted tokens timed	both speeds or none	
