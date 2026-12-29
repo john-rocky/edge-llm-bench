@@ -419,8 +419,8 @@
    "place": "GPU",
    "task": "long-context-1024-gen256",
    "state": "counted",
-   "pairs": 84,
-   "programs": 14,
+   "pairs": 85,
+   "programs": 15,
    "counted": "2026-12-30",
    "largest": {
     "decode_tps": 44.0,
@@ -444,25 +444,25 @@
    "place": "GPU",
    "task": "long-context-1024-gen256",
    "state": "first",
-   "pairs": 86,
-   "programs": 15,
+   "pairs": 87,
+   "programs": 16,
    "counted": "2026-12-30",
    "largest": {
     "decode_tps": 13.5,
-    "prefill_tps": 7.3,
+    "prefill_tps": 97.3,
     "task_ms": 12.7,
-    "ttft_ms": 6.9
+    "ttft_ms": 91.4
    },
    "wide": {
     "decode_tps": 13.5,
-    "prefill_tps": 7.3,
+    "prefill_tps": 97.3,
     "task_ms": 12.7,
-    "ttft_ms": 6.9
+    "ttft_ms": 91.4
    },
    "decode_tps": 13.5,
-   "prefill_tps": 7.3,
+   "prefill_tps": 97.3,
    "task_ms": 12.7,
-   "ttft_ms": 6.9
+   "ttft_ms": 91.4
   },
   {
    "device": "SM-S942Q",
@@ -519,7 +519,7 @@
    "place": "GPU",
    "task": "short-chat",
    "state": "counted",
-   "pairs": 153,
+   "pairs": 171,
    "programs": 1,
    "counted": "2026-12-30",
    "largest": {
@@ -534,14 +534,14 @@
    },
    "decode_tps": 2.6,
    "task_ms": 2.5,
-   "ttft_ms": 12.6
+   "ttft_ms": 12.9
   },
   {
    "device": "SM-S942Q",
    "place": "GPU",
    "task": "short-chat",
    "state": "first",
-   "pairs": 1849,
+   "pairs": 1867,
    "programs": 21,
    "counted": "2026-12-30",
    "largest": {
@@ -842,12 +842,12 @@
    "place": "GPU",
    "task": "long-context-1024-gen256",
    "state": "counted",
-   "pairs": 56,
-   "programs": 36,
+   "pairs": 65,
+   "programs": 37,
    "counted": "2026-12-30",
    "largest": {
     "decode_tps": 1.2,
-    "prefill_tps": 2.0,
+    "prefill_tps": 2.6,
     "task_ms": 1.1,
     "ttft_ms": 2.8
    },
@@ -858,7 +858,7 @@
     "ttft_ms": 25.3
    },
    "decode_tps": 1.2,
-   "prefill_tps": 2.0,
+   "prefill_tps": 2.6,
    "task_ms": 1.1,
    "ttft_ms": 2.8
   },
@@ -892,7 +892,7 @@
    "place": "GPU",
    "task": "short-chat",
    "state": "counted",
-   "pairs": 2366,
+   "pairs": 2421,
    "programs": 20,
    "counted": "2026-12-30",
    "largest": {
@@ -905,8 +905,8 @@
     "task_ms": 14.6,
     "ttft_ms": 33.3
    },
-   "decode_tps": 2.1,
-   "task_ms": 2.7,
+   "decode_tps": 2.0,
+   "task_ms": 2.4,
    "ttft_ms": 21.9
   }
  ]
