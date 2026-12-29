@@ -1,11 +1,19 @@
 # The job owns only its marked folders and the XNNPACK files of the model named in job.json.
-function Get-WeightPath([string]$JobDir, $Entry) {
+function Get-WeightPath([string]$JobDir, $Entry, [switch]$Preview) {
     if ($Entry.folder -cnotmatch '\Aweights-[0-9a-f]{20}\z') { throw "Invalid CPU weight cache folder" }
     $path = Join-Path $JobDir $Entry.folder
     foreach ($dir in $JobDir, $path) {
         if ((Test-Path -LiteralPath $dir) -and ((Get-Item -LiteralPath $dir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
             throw "Refusing a link at $dir"
         }
+    }
+    # Between creating or deleting the empty folder and moving its marker, the marker stands beside it.
+    $pending = "$path.bench-weights"
+    if (-not $Preview -and (Test-Path -LiteralPath $pending -PathType Leaf)) {
+        if (((Get-Item -LiteralPath $pending -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                [IO.File]::ReadAllText($pending) -cne $entry.model) { throw "Wrong CPU weight cache marker at $pending" }
+        if (Test-Path -LiteralPath $path) { [IO.Directory]::Delete($path) }   # only an empty folder
+        [IO.File]::Delete($pending)
     }
     if (Test-Path -LiteralPath $path) {
         $mark = Join-Path $path '.bench-weights'
@@ -28,8 +36,9 @@ function Clear-PackageWeights([string]$JobDir, $Job) {
             }
         }
         if (@(Get-ChildItem -LiteralPath $path -Force).Count -eq 1) {
-            Remove-Item -LiteralPath $mark -Force
+            [IO.File]::Move($mark, "$path.bench-weights")
             [IO.Directory]::Delete($path)
+            [IO.File]::Delete("$path.bench-weights")
         }
     }
 }
@@ -53,7 +62,7 @@ function Initialize-PackageWeights([string]$JobDir, $Job, [double]$SpareGiB, [sw
     $groups = [ordered]@{}
     $out = @{ available = [math]::Max(0L, $left); wanted = 0L; refused = @{} }
     foreach ($entry in $Job.cpuWeights) {
-        $path = Get-WeightPath $JobDir $entry
+        $path = Get-WeightPath $JobDir $entry -Preview:$Preview
         if ((Test-Path -LiteralPath $path) -and -not $Resume) { throw "CPU weight cache folder already in use at $path" }
         $entries["{job}\$($entry.folder)"] = $entry
     }
@@ -84,8 +93,9 @@ function Initialize-PackageWeights([string]$JobDir, $Job, [double]$SpareGiB, [sw
         }
         $left -= $entry.bytes
         if ($Preview) { continue }
+        $null = New-Item -ItemType File -Path "$path.bench-weights" -Value $entry.model -ErrorAction Stop
         $null = [IO.Directory]::CreateDirectory($path)
-        [IO.File]::WriteAllText((Join-Path $path '.bench-weights'), $entry.model)
+        [IO.File]::Move("$path.bench-weights", (Join-Path $path '.bench-weights'))
     }
     return $out
 }

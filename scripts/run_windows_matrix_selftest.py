@@ -2334,6 +2334,26 @@ function Invoke-Run($Launch, $Row, $Run) {
         self.check_room(21, "a gpu other c", resume=True)
         self.assertIn("earlier run", self.left["b_run1"])
 
+    def test_stop_between_the_folder_and_its_marker(self):
+        cache = self.tmp / "package_cache.ps1"
+        source = cache.read_text()
+        mkdir = "$null = [IO.Directory]::CreateDirectory($path)"
+        self.assertIn(mkdir, source)
+        cache.write_text(source.replace(mkdir, mkdir + "\n        exit 0"))
+        (self.tmp / "job.json").write_text(json.dumps(self.job))
+        probe = self.tmp / "stop.ps1"
+        probe.write_text(r"""
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'package_cache.ps1')
+$job = Get-Content (Join-Path $PSScriptRoot 'job.json') -Raw | ConvertFrom-Json
+Initialize-PackageWeights $PSScriptRoot $job 0 -Free 21
+""")
+        subprocess.run([PackageRows.PWSH, "-NoProfile", "-File", str(probe)], check=True)
+        self.assertTrue(self.paths[0].is_dir())
+        cache.write_text(source)
+        self.check_room(21, "a gpu b other c more", resume=True)
+        self.assertFalse(list(self.tmp.glob("weights-*")))
+
     def test_resume_keeps_existing_folder(self):
         self.paths[1].mkdir()
         (self.paths[1] / ".bench-weights").write_text("b")
