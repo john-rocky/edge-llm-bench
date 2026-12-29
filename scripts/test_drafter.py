@@ -1740,7 +1740,7 @@ class Apart(Fixture):
         lines = judge.drafter_lines(self.rows)
         self.assertEqual(lines[4], "| device | model | question | program | without tok/s | with tok/s | with ÷ without | "
                          "guesses accepted | tokens a round | tokens written (without / with) | same text | "
-                         "first token (ms) (without / with) | peak memory (MB) (without / with) | file (+ helper) | day |")
+                         "first token (ms) (without / with) | peak memory (MiB) (without / with) | file (+ helper) | day |")
         for line in lines[6:8]:
             self.assertEqual(line.count("|"), 16)
             self.assertTrue(line.endswith(f"| `{test_history_page.FILES['litert-lm'][1]}`, helper inside | 2026-12-20 |"), line)
@@ -1876,7 +1876,7 @@ class Apart(Fixture):
         folder = test_history_page.helper_example(os.path.join(self.dir, "helper"))
         main, pair = self.helper_markdown(folder).split("## With and without a helper model", 1)
         self.assertIn("| 160.0 | 975.0 |", main)
-        self.assertIn("| first token (ms) (without / with) | peak memory (MB) (without / with) |", pair)
+        self.assertIn("| first token (ms) (without / with) | peak memory (MiB) (without / with) |", pair)
         self.assertIn("| 160.0 / 205.0 | 1240 / 1480 |", pair)
 
     def test_mac_helper_memory_needs_a_footprint(self):
@@ -1962,12 +1962,25 @@ class Apart(Fixture):
         self.assertIn(f"\n{judge.HELPER_LEFT_OUT}:\n\n" + "\n".join(f"- {line}" for line in left_out) + "\n", markdown)
         self.assertIn(f"<details><summary>{judge.HELPER_LEFT_OUT}</summary><ul>" + "".join(f"<li>{page.esc(line)}</li>" for line in left_out), shown)
 
+    def test_the_settings_name_the_litert_modes_that_ran(self):
+        folder = test_history_page.helper_example(os.path.join(self.dir, "helper"), mode="adaptive")
+        for modes in (("adaptive",), ("on", "adaptive")):
+            if "on" in modes:
+                folder.rows += [dict(r, runtime="litert-lm-drafter-on") for r in folder.rows if drafter_of(r["runtime"]) == "adaptive"]
+            for text in (page.render(news.compute(folder)), "\n".join(judge.drafter_lines(folder.rows))):
+                with self.subTest(modes=modes):
+                    note = re.search(r"LiteRT-LM has speculative decoding [^.<]+", text)[0]
+                    self.assertIn("adaptive", note)
+                    self.assertEqual(" on" in note, "on" in modes)
+
     def test_the_settings_line_names_the_programs_of_the_table(self):
         table = {"mlx-vlm": {"mlx-community/gemma-4-e2b-it-4bit": {"a/helper": {"blockSize": 6}}, "mlx-community/gemma-4-31b-it-4bit": {"a/helper": {"blockSize": 6}},
                              "mlx-community/gemma-4-e4b-it-4bit": {"a/helper": {"blockSize": 4}}, "mlx-community/Qwen3.8-27B-4bit": {"a/helper": {}}}}
         with unittest.mock.patch.object(judge.drafters, "load_table", return_value=table):
             said = judge.helper_settings({"mlx-vlm"})
-            self.assertIn("--draft-block-size that the helper’s page asks for (4 for Gemma 4 E4B; 6 for Gemma 4 31B, Gemma 4 E2B).", said)
+            self.assertIn("3 guesses with --draft-block-size 4 for Gemma 4 E4B", said)
+            self.assertIn("5 guesses with --draft-block-size 6 for Gemma 4 31B, Gemma 4 E2B", said)
+            self.assertIn("mlx-vlm sets the number of guesses a round itself, up to what the helper’s page asks for (", said)
             self.assertNotIn("LiteRT-LM", said)
         with unittest.mock.patch.object(judge.drafters, "load_table", return_value={"mlx-vlm": {}}):
             self.assertNotIn("--draft-block-size", judge.helper_settings({"mlx-vlm"}))

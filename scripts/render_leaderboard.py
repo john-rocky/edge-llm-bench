@@ -5949,7 +5949,7 @@ def drafter_artifact(model, file, helper, mark=""):
 
 HELPER_COLUMNS = ("device", "model", "question", "program", "without tok/s", "with tok/s", "with ÷ without",
                   "guesses accepted", "tokens a round", "tokens written (without / with)", "same text",
-                  "first token (ms) (without / with)", "peak memory (MB) (without / with)", "file (+ helper)", "day")
+                  "first token (ms) (without / with)", "peak memory (MiB) (without / with)", "file (+ helper)", "day")
 HELPER = ("A small helper model guesses the next tokens and the main model checks them. Both runs take the likeliest token each time. "
           "The replies can still differ, and how much the helper does depends on the question.")
 HELPER_TEXT_NOTE = 'A “no” in “same text” means that the two speeds are for different replies.'
@@ -5962,7 +5962,7 @@ HELPER_AVAILABILITY = "Which models have a helper model"
 HELPER_AVAILABILITY_COLUMNS = ("model", *drafters.HELPER_PROGRAMS.values())
 
 
-def helper_settings(programs):
+def helper_settings(programs, litert_modes=()):
     """What the programs of a table were told in the runs with a helper. The numbers that a helper's page asks for stand in models/drafters.json."""
     table = drafters.load_table()
 
@@ -5976,17 +5976,26 @@ def helper_settings(programs):
                     if "/" in name:
                         name = name.split("/")[-1].removesuffix("-GGUF").replace("-", " ")
                     asked[entry[key], entry.get("where") == "inside"].add(name)
-        sizes = "; ".join(f"{size} for {', '.join(sorted(models))}" + (" with the helper in the model file" if inside else "")
-                          for (size, inside), models in sorted(asked.items()))
-        return f", or {words} ({sizes})." if sizes else "."
+        def count(size):
+            if key == "blockSize":
+                return f"{size - 1} {'guess' if size == 2 else 'guesses'} with --draft-block-size {size}"
+            return str(size)
 
-    lines = {"litert-lm": "LiteRT-LM has speculative decoding on, as its guide recommends for every task on a GPU.",
+        sizes = "; ".join(f"{count(size)} for {', '.join(sorted(models))}" + (" with the helper in the model file" if inside else "")
+                          for (size, inside), models in sorted(asked.items()))
+        return f", {words} ({sizes})." if sizes else "."
+
+    litert = "on, as its guide recommends for every task on a GPU"
+    if "adaptive" in litert_modes:
+        litert = "on or adaptive, as shown beside each speed" if "on" in litert_modes else "set to adaptive"
+    lines = {"litert-lm": f"LiteRT-LM has speculative decoding {litert}.",
              "mlx-swift": "MLX makes as many guesses a round as the helper was made for.",
              "mlx-vlm": "mlx-vlm sets the number of guesses a round itself"
-                        + limits("mlx-vlm", "blockSize", "one less than the --draft-block-size that the helper’s page asks for"),
+                        + limits("mlx-vlm", "blockSize", "up to what the helper’s page asks for"),
              "llama.cpp": "llama.cpp makes at most 3 guesses a round by default"
-                          + limits("llama.cpp", "draftMax", "as many as the helper’s page asks for with --spec-draft-n-max")}
-    return " ".join(["All questions ran with the same settings.", *(line for program, line in lines.items() if program in programs)])
+                          + limits("llama.cpp", "draftMax", "or as many as the helper’s page asks for with --spec-draft-n-max")}
+    start = "Settings vary by row." if len(litert_modes) > 1 else "All questions ran with the same settings."
+    return " ".join([start, *(line for program, line in lines.items() if program in programs)])
 
 
 def helper_mode(arm, mode):
@@ -6008,7 +6017,7 @@ def card_notes(models):
             yield f"The model card for {group[0]} {one}." if len(group) == 1 else f"The model cards for {_and(group)} {more}."
 
 
-def helper_notes(programs, mac_server=False, models=()):
+def helper_notes(programs, mac_server=False, models=(), litert_modes=()):
     prompt_file = "prompts/text-kinds.md"
     prompt_notes = Path(ROOT, prompt_file).read_text(encoding="utf-8").splitlines()
     fixed = next(line for line in prompt_notes if line.startswith("The words of the four questions were fixed on "))
@@ -6016,7 +6025,7 @@ def helper_notes(programs, mac_server=False, models=()):
         HELPER_TEXT_NOTE,
         *card_notes(models),
         HELPER_MEMORY,
-        helper_settings(programs),
+        helper_settings(programs, litert_modes),
         *(["On a Mac these llama.cpp pairs run in llama-server, outside the app. Its first token is its own time until the token is "
            "picked. For the other programs it is the time until the first text arrives."] if mac_server else []),
         "“Without” is the same model file with the helper switched off or its separate file left out.",
@@ -6183,6 +6192,7 @@ def drafter_lines(device_rows, mac_models=None):
             details.append(a)
         return a, value, marked_value(a, value, fmt(value)) + left_out_note(a)
 
+    litert_modes = set()
     for (device, model, task, arm, mid, file, plain, _), halves in sorted(cells.items()):
         for mode, off, on in drafter_pairs(halves):
             left, before, without = measure(off)
@@ -6190,6 +6200,7 @@ def drafter_lines(device_rows, mac_models=None):
             if plain:
                 enabled = drafters.helper_word(drafters.tracked_id(mid, file, model), engine_of(arm))
             if words := helper_mode(arm, mode):
+                litert_modes.add(mode)
                 enabled += f" ({words})"
             first_tokens = [marked_value(a, a["ttft"], fmt(a["ttft"])) + helper_clock_note(a) if a else "—" for a in (left, right)]
             peaks = [marked_value(a, a["mem_peak"], dashboard_fmt(a["mem_peak"], 0)) if a else "—" for a in (left, right)]
@@ -6200,7 +6211,7 @@ def drafter_lines(device_rows, mac_models=None):
             out.append("| " + " | ".join(row) + " |")
     programs = {engine_of(key[3]) for key, halves in cells.items() if {"on", "adaptive"} & halves.keys()}
     mac_server = any(arm == "llama.cpp" and not plain and platform == "mac" for *_, arm, mid, file, plain, platform in cells)
-    return out + ["", *(line for note in helper_notes(programs, mac_server, models) for line in (note, "")), f"{HELPER_LEFT_OUT}:", "",
+    return out + ["", *(line for note in helper_notes(programs, mac_server, models, litert_modes) for line in (note, "")), f"{HELPER_LEFT_OUT}:", "",
                   *(f"- {line}" for line in helper_left_out()), "", *table_notes(details)]
 
 

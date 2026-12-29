@@ -235,7 +235,7 @@ class HelperTableTest(unittest.TestCase):
         self.assertEqual(re.findall(r'<th(?: class="left")?>(.*?)</th>', table),
                          ["model", "program", "without tok/s", "with tok/s", "with ÷ without", "guesses accepted", "tokens a round",
                           "tokens written (without / with)", "same text", "first token (ms) (without / with)",
-                          "peak memory (MB) (without / with)", "day"])
+                          "peak memory (MiB) (without / with)", "day"])
         self.assertEqual([row.count("<td") for row in table.split("<tbody>")[1].split("<tr>")[1:]], [11, 11, 11])
         self.assertIn('<th class="left">program</th>', table)
         self.assertEqual(table.count('<td class="left">'), 3)
@@ -283,7 +283,7 @@ class HelperTableTest(unittest.TestCase):
 
     def test_helper_columns_show_the_main_tables_clock_and_peak(self):
         shown = self.page(self.data())
-        self.assertIn("<th>first token (ms) (without / with)</th><th>peak memory (MB) (without / with)</th>", shown)
+        self.assertIn("<th>first token (ms) (without / with)</th><th>peak memory (MiB) (without / with)</th>", shown)
         main = shown.split("<b>With and without a helper model.</b>", 1)[0]
         self.assertIn(">160</a>", main)
         self.assertIn(">1,240</a>", main)

@@ -1884,6 +1884,7 @@ def drafter_table(data, rows):
         return speed(point, metric, *S.printed(point, metric), compact=metric == "ttft_ms") if point else "—"
 
     details, programs, models, mac_server = [], set(), set(), False
+    litert_modes = set()
     for row in rows:
         selected = {}
         for (arm, model, file, plain), halves in sorted(S.pair_cells(row).items()):
@@ -1908,6 +1909,7 @@ def drafter_table(data, rows):
                 else:
                     with_speed, after = reply(on, speeds[1])
                 if words := judge.helper_mode(arm, mode):
+                    litert_modes.add(mode)
                     with_speed += f" <small>{words}</small>"
                     after += f" ({words})"
                 artifact = judge.drafter_artifact(model, file, helper)
@@ -1920,7 +1922,7 @@ def drafter_table(data, rows):
         if selected:
             details.append(run_fold(row, [run_block(data, line["runtime"], line) for line in selected.values()]))
     left_out = "".join(f"<li>{esc(line)}</li>" for line in judge.helper_left_out())
-    return ("".join(out) + "</tbody></table></div>" + notes.html() + "".join(f"<p>{esc(note)}</p>" for note in judge.helper_notes(programs, mac_server, models))
+    return ("".join(out) + "</tbody></table></div>" + notes.html() + "".join(f"<p>{esc(note)}</p>" for note in judge.helper_notes(programs, mac_server, models, litert_modes))
             + f"<details><summary>{judge.HELPER_LEFT_OUT}</summary><ul>{left_out}</ul></details>"
             + "".join(details))
 
