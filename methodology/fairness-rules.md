@@ -947,7 +947,7 @@ Not yet:
 - LiteRT-LM's time to the first token is measured where the first step of the pass is on record: the prompt's time and that
   step. That is so on Android and on Windows since v0.21.0. In every older version and in the forced runs on the Mac and the
   iPhones nobody timed that step. There it is chosen in the same way as for the prompt speed beside it, and the number is
-  called an estimate. It gives no color and no order by itself. We compare what is sure: it took no less than the prompt, and
+  called an estimate. For an order we compare what is sure: it took no less than the prompt, and
   no more than the run's own clock allows, where a run has one. So LiteRT-LM is behind where even its prompt alone takes longer,
   and it is ahead only where such a bound leaves it ahead. Where only an average reply step is known, the page prints the sure
   end alone, "N ms or more", and the calculated number in the note.
@@ -1807,7 +1807,8 @@ which counter sees what.
   - Green and bold: the fastest number of the row, and every number too close to it to call. How close depends on the machine and the task.
     A row with one number has no green.
     See the [table of widths](widths.tsv).
-  - A green stays only if it holds for every combination of values the measurements here allow.
+  - Green goes by the numbers shown. The measurements here can allow other values for a number.
+    Where a combination of them takes a green away, the number keeps its green and gets a ※.
     The evidence is for the same machine, processor, task and speed. A value is the middle of a whole
     set of runs: one pass or one launch is no value of its own, because the width covers how far they
     lie apart. A form trial uses the same content
@@ -1819,8 +1820,11 @@ which counter sees what.
     changes both readings together. A reply count above the task budget supplies no reply-clock range.
     A measured setting supplies one measured value. Separate corrections reach only as far
     as the furthest one measured. If a fault can only slow a number down, the correction can only make it faster.
-  - A number stays in ordinary type with a ※ if a reading can take its green away. The note below the table gives
-    the runtime, speed and value that can take the green away, and what run would settle it.
+    A number gets no green if nobody knows how much slower it may be.
+    If another build, setting or form of another runtime was measured here and would take a green away by itself, that number gets no green.
+    A green that rests on the numbers shown alone is not given either where such a form was measured here with another file of the same model.
+  - The note below the table gives the runtime, speed and value that can take the green away, and what run would settle it.
+    “An estimated” means we applied a ratio or difference from another set of runs to the number shown.
     Where several readings must change together, it names the one farthest from the displayed value.
     A doubt with no size measured here also gets a ※, beside the number that it concerns, green or not. That holds for every
     speed that has a green number on the same processor. A difference between two numbers is said where one of the two is green.
@@ -1831,7 +1835,7 @@ which counter sees what.
     language, or it does not come from the question at all), or the number is known to belong to another file or to be another
     number than the row says. A gray number takes no color from the others.
   - A prompt speed that is only known as a range (LiteRT-LM where a run did not time its first step, 16.4) shows one estimate
-    inside that range in large type, marked "estimate". The colour has to hold through the range. The range and the engine's own number stand small
+    inside that range in large type, marked "estimate". The range and the engine's own number stand small
     beside it. The estimate uses the first step that is usual for such a run. Where the run's own record says how long that step
     was at most, it uses this longest step; otherwise it is the usual step of that kind of device, processor and pass. Where the
     first step of the same file was timed in other launches on the same phone, it uses their median, and the page says "first

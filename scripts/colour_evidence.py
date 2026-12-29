@@ -1,4 +1,4 @@
-"""Measurements that can change which readings are green on the page or in bench compare."""
+"""Measurements that could change which readings are green on the page or in bench compare."""
 from __future__ import annotations
 
 import collections
@@ -27,6 +27,10 @@ class Effect(NamedTuple):
     records: str
     alternative: bool = False
     condition: tuple = ()
+    scaled: bool = False
+
+    def open_slow_end(self, metric):
+        return self.low == 0 if metric.endswith("_tps") else self.high == inf
 
 
 def exact(value):
@@ -61,7 +65,7 @@ def _reciprocal(value):
 
 
 def possible_colours(colours, support, metric, percent):
-    """Keep a green only if every rival is within the width of its slowest reading."""
+    """Find the greens that need no note for these readings."""
     if len(support) < 2:
         return {}
     line = 1 + exact(percent) / 100
@@ -164,6 +168,7 @@ _NOTE_WORDS = {
     "reply clock": ("wall-clock reply timing", "Time the reply with both clocks."),
     "seconds outside the clock": ("recorded time outside its clock", "Time the whole call."),
     "measured form": ("same file in a measured form", "Retest with that form."),
+    "measured form, another file": ("another file of this model in a measured form", "Retest with that form."),
     "other programs": ("less busy launches", "Retest with the machine to itself."),
     "state": ("measured in another state", "Retest in the same state."),
     "context": ("measured at another context length", "Retest at the same context length."),
@@ -184,13 +189,16 @@ _NOTE_WORDS = {
 }
 
 
-LOSS = re.compile(r": no green, because ")
+BUILD_KINDS = {"measured build or setting", "measured form", "measured one-engine launcher", "measured runtime repair"}
+ANOTHER_FILE = "measured form, another file"      # its size may differ on this file: it only withholds a green that rests on the shown numbers alone
+GREEN_NOTE = re.compile(r": (?:no green, because|green by the numbers shown, but) ")
 
 
-def loss_note(column, source, metric, digits, end, effect, joint=False, shown=None):
+def loss_note(column, source, metric, digits, end, effect, joint=False, shown=None, *, withheld=False):
     reason, settle = _NOTE_WORDS[effect.kind]
     late = effect.kind == "late clock"
-    if (late or settle == FIRST_WORD) and shown is not None and (effect.high == inf and end > shown or effect.low == 0 and end < shown):     # nobody knows this end: no number names it
+    if end is None or (shown is not None and effect.open_slow_end(metric) and column == source):
+        settle = "Time the whole call." if late else FIRST_WORD
         why = f"the clock of {source} started late" if late else f"nobody timed {source}'s first word"
         headline = (f"{column}, {_METRIC_WORDS[metric]}: no green, because {why}, "
                     f"so {'with other readings ' * joint}it may be slower than shown. {settle}")
@@ -205,12 +213,8 @@ def loss_note(column, source, metric, digits, end, effect, joint=False, shown=No
             reason = f"timed {condition}"
         elif kind == "prompt":
             reason = f"timed with {condition}"
-    elif effect.kind == "measured build or setting":
+    elif effect.kind in {*BUILD_KINDS, ANOTHER_FILE}:
         reason = effect.reason
-    elif effect.kind == "measured form":
-        name = effect.reason.partition(" (")[2].removesuffix(")")
-        if name and len(name.split()) <= 9:
-            reason = f"using {name}"
     unit = "tok/s" if metric.endswith("_tps") else "ms"
     digits = digits(float(end)) if callable(digits) else digits
     number = f"{float(end):,.{digits}f}"
@@ -218,7 +222,10 @@ def loss_note(column, source, metric, digits, end, effect, joint=False, shown=No
     if exact(number.replace(",", "")) != end:
         number = f"{float(end):,.6f}".rstrip("0").rstrip(".")
     together = " with other readings" if joint else ""
-    headline = (f"{column}, {_METRIC_WORDS[metric]}: no green, because "
+    lead = "no green, because" if withheld else "green by the numbers shown, but"
+    if effect.scaled or effect.kind in BUILD_KINDS:
+        number = "an estimated " + number      # worked out with the ratio of another run, not measured here
+    headline = (f"{column}, {_METRIC_WORDS[metric]}: {lead} "
                 f"{source} could be at {number} {unit}{together} ({reason}). {settle}")
     detail = f"{headline} Records: {effect.records}." if effect.records else headline
     return headline, detail
@@ -509,7 +516,8 @@ def _project_first_token(effect, tokens, shown_ms=None, shown_rate=None):
         return 1000 * tokens * _reciprocal(ms)
 
     ends = rate(effect.high), rate(effect.low)
-    return effect._replace(kind="first-token clock", low=min(ends), high=max(ends))
+    kind = effect.kind if effect.kind in {*BUILD_KINDS, ANOTHER_FILE, "late clock"} else "first-token clock"
+    return effect._replace(kind=kind, low=min(ends), high=max(ends))
 
 
 @functools.lru_cache(maxsize=256)
@@ -637,10 +645,10 @@ def collect(board, plat, task, where, line, values, metric, spans):
         source = _record_paths(a["records"])
         shown = _number(board.ordered_number(plat, task, one, metric))
 
-        def add(kind, lo, hi, why, finish, records=source, alternative=False, condition=()):
+        def add(kind, lo, hi, why, finish, records=source, alternative=False, condition=(), scaled=False):
             lo, hi = _number(lo), inf if hi == inf else _number(hi)
             if lo is not None and hi is not None and min(lo, hi) >= 0 and (lo != value or hi != value):
-                effects[k].append(Effect(kind, min(lo, hi), max(lo, hi), why, finish, records, alternative, condition))
+                effects[k].append(Effect(kind, min(lo, hi), max(lo, hi), why, finish, records, alternative, condition, scaled))
 
         late = metric == "ttft_ms" and any(w.startswith(prompt_clock.NO_START) for w in a.get("ttft_words", ()))
         if span := spans.get(k):
@@ -711,11 +719,14 @@ def collect(board, plat, task, where, line, values, metric, spans):
             trial = _form_gain(board, candidate, row, a, metric, gain, candidate.get("package", "-") != "-")
             if not trial:
                 doubts[k].append(f"The effect of {name} on this file was not measured here")
+                other = value * exact(gain) if metric.endswith("_tps") else value / exact(gain)
+                add(ANOTHER_FILE, other, other, f"{name}, measured here with this model but not with this file",
+                    "a run with that form", "", alternative=True, scaled=True)
                 continue
             ratio, witness = trial
             measured.add(candidate["id"])
             other = value * ratio if metric.endswith("_tps") else value / ratio
-            add("measured form", other, other, f"a measured form gives a different result ({name})",
+            add("measured form", other, other, f"using {name}",
                 "a run with that form", witness, alternative=True)
         for note in answer.notes:
             if note.line["id"] not in measured:
@@ -736,7 +747,7 @@ def collect(board, plat, task, where, line, values, metric, spans):
             factor = 1 + exact(cost) / 100
             best = value / factor if metric == "ttft_ms" else value * factor
             add("other programs", value, best, "the losses measured at these loads allow a better reading",
-                "a run with the machine to itself")
+                "a run with the machine to itself", scaled=True)
         elif alike and (found := a.get("few_beside", {}).get(metric)):
             best = max(found["ends"][:2]) if metric.endswith("_tps") else min(found["ends"][:2])
             if (best > value if metric.endswith("_tps") else 0 < best < value):

@@ -2097,6 +2097,95 @@ class SameState(unittest.TestCase):
                     self.assertEqual(got.notes[key].count(("different context lengths", context)), 1)
                     self.assertNotIn(got.note, got.notes[key])
 
+    def test_earlier_passes_change_the_note_but_keep_the_displayed_greens_and_order(self):
+        change = {1: lambda a: dict(a, fall={"decode_tps": 1.5})}
+        found = self.colours((110, 100), change=change, digits=1)
+        plain = self.colours((110, 100), change=change, digits=1, evidence=False)
+        self.assertEqual(found.marks, {"a": "best", "b": "best"})
+        self.assertEqual(plain.marks, found.marks)
+        self.assertEqual(found.pairs, {("a", "b"): "numbers", ("b", "a"): "numbers"})
+        self.assertEqual(plain.pairs, found.pairs)
+        self.assertEqual(found.wide[0], row_colours.WIDE)
+        self.assertEqual(plain.notes, {})
+        note = "a, reply speed: green by the numbers shown, but b could be at 150.0 tok/s (earlier passes were faster). Repeat at steady speed."
+        self.assertEqual(found.notes, {"a": [(note, note)]})
+
+    def test_only_a_load_correction_from_other_runs_says_about(self):
+        for fields, prefix in (({"pass_limits": {"decode_tps": (50, 150)}}, "an estimated "),
+                               ({"few_beside": {"decode_tps": {"ends": (100, 150)}}}, "")):
+            with self.subTest(fields=fields), patch.object(board, "beside_cost", return_value=50):
+                got = self.colours((110, 100), change={1: lambda a: dict(a, **fields)}, digits=1)
+                self.assertEqual(got.marks, {"a": "best", "b": "best"})
+                self.assertIn(f"b could be at {prefix}150.0 tok/s", got.notes["a"][0][0])
+
+    def test_only_the_number_with_an_open_slow_end_loses_green(self):
+        for metric, span, bounded in (("prefill_tps", (None, 150), (60, 150)), ("ttft_ms", (60, None), (60, 150))):
+            with self.subTest(metric=metric):
+                found = self.colours((100, 100), metric, spans={"a": span})
+                self.assertEqual(found.marks, {"b": "best"})
+                self.assertIn("no green, because nobody timed a's first word", found.notes["a"][0][0])
+                self.assertIn("green by the numbers shown, but a could be at", found.notes["b"][0][0])
+                known = self.colours((100, 100), metric, spans={"a": bounded})
+                self.assertEqual(known.marks, {"a": "best", "b": "best"})
+                self.assertIn("green by the numbers shown, but a could be at", known.notes["a"][0][0])
+
+    def test_a_measured_build_of_another_column_can_take_a_green_by_itself(self):
+        evidence = row_colours.colour_evidence
+        for kind in ("measured build or setting", "measured form", "measured one-engine launcher", "measured runtime repair"):
+            for alternative in (160, 125, 105):         # faster than the green number, about the same, slower
+                with self.subTest(kind=kind, alternative=alternative):
+                    build = evidence.Effect(kind, alternative, alternative, "four threads", "repeat the run", "trial", True)
+                    with patch.object(evidence, "collect", return_value=({"b": [build]}, {})):
+                        found = self.colours((130, 100), digits=0)
+                    if alternative == 160:
+                        self.assertEqual(found.marks, {})
+                        note, detail = found.notes["a"][0]
+                        self.assertIn(f"no green, because b could be at an estimated {alternative} tok/s (four threads)", note)
+                        self.assertIn("Records: trial.", detail)
+                    else:
+                        self.assertEqual((found.marks, found.notes), ({"a": "best"}, {}))
+
+    def test_a_measured_build_takes_only_the_greens_that_it_beats(self):
+        evidence = row_colours.colour_evidence
+        def forms(*speeds):
+            return [evidence.Effect("measured form", v, v, f"form {v}", "", "trial", True) for v in speeds]
+        with patch.object(row_colours, "width", return_value=row_colours.Fraction(10)):
+            with patch.object(evidence, "collect", return_value=({"c": forms(107, 108)}, {})):
+                found = self.colours((100, 95, 60), digits=0)
+            self.assertEqual((found.marks, list(found.notes)), ({"a": "best"}, ["b"]))
+            self.assertIn("no green, because c could be at an estimated 108 tok/s (form 108)", found.notes["b"][0][0])
+            # the number's own other build leaves a doubt, no more
+            with patch.object(evidence, "collect", return_value=({"a": forms(90)}, {})):
+                found = self.colours((100, 110), digits=0)
+            self.assertEqual(found.marks, {"a": "best", "b": "best"})
+            self.assertIn("green by the numbers shown, but a could be at an estimated 90 tok/s (form 90)", found.notes["a"][0][0])
+
+    def test_a_form_measured_with_another_file_withholds_a_green_that_rests_on_the_shown_numbers(self):
+        evidence = row_colours.colour_evidence
+        form = evidence.Effect(evidence.ANOTHER_FILE, 151, 151, "release 1, measured here with this model but not with this file", "", "", True, (), True)
+        faster = evidence.Effect("passes lost speed", 142, 144, "", "", "")
+        with patch.object(row_colours, "width", return_value=row_colours.Fraction(5)):
+            for effects, marks in (([form], {"a": "best", "b": "best"}),          # sure by every reading of these files
+                                   ([faster], {"a": "best", "b": "best"}),        # by the numbers shown, and no faster form is known
+                                   ([form, faster], {"b": "best"})):
+                with self.subTest(effects=len(effects)), patch.object(evidence, "collect", return_value=({"b": effects}, {})):
+                    found = self.colours((136, 142), digits=0)
+                    self.assertEqual(found.marks, marks)
+            self.assertIn("no green, because b could be at an estimated 151 tok/s (release 1, measured here with this model but not with this file)",
+                          found.notes["a"][0][0])
+            # the number's own other form takes nothing from it
+            with patch.object(evidence, "collect", return_value=({"a": [form._replace(low=120, high=120)], "b": [faster]}, {})):
+                self.assertEqual(self.colours((136, 142), digits=0).marks, {"a": "best", "b": "best"})
+
+    def test_a_build_that_needs_another_change_to_move_green_only_adds_a_note(self):
+        evidence = row_colours.colour_evidence
+        build = evidence.Effect("measured build or setting", 118, 118, "four threads", "", "trial", True)
+        clock = evidence.Effect("reply clock range", 90, 100, "", "", "clock")
+        with patch.object(evidence, "collect", return_value=({"a": [clock], "b": [build]}, {})):
+            found = self.colours((100, 100), digits=0)
+        self.assertEqual(found.marks, {"a": "best", "b": "best"})
+        self.assertIn("green by the numbers shown, but b could be at an estimated 118 tok/s with other readings", found.notes["a"][0][0])
+
     def test_green_includes_the_width_from_the_fastest(self):
         with patch.object(row_colours, "width", return_value=row_colours.Fraction(5)):
             for values, marks in (((100, 96, 92, 88), "gg--"), ((4350, 4330, 4140), "gg-"), ((4350, 4330, 4100), "gg-"), ((100, 96, 91.5), "gg-"), ((100, 95), "g-")):

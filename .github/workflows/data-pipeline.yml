@@ -496,7 +496,7 @@ jobs:
       - name: every table and page says the same of a stored record (all stored records; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_one_verdict.py
-      - name: a colour stands only where every value measured here says the same (made-up rows; no device, no network)
+      - name: green goes by the numbers shown and a note explains what could change it (made-up rows; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_colour_evidence.py
       # end of the tests

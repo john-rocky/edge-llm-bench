@@ -328,13 +328,12 @@ class PromptClock(unittest.TestCase):
 
     @patch.object(board.widths, "prompt_lines", return_value={})       # what a repeated token gains is another test's (test_same_state)
     def test_a_colour_is_read_from_the_usual_step(self, _):
-        """The Mac's GPU, 3,072 tokens: the usual step, 1.24 average ones, gives the number. Nobody timed it, so it gives the other runtime no colour: that
-        is about as fast as this number and 7.5 % behind the rate that LiteRT-LM reports, which is the most it can be."""
+        """The usual step gives a speed within 5 % of the rival. With one average step the gap is wider."""
         ours = number("mac", "litert-lm", [10550] * 3, tokens=3072, reply=128, device="Mac16,9")
         rival = number("mac", "llama.cpp", [9760] * 3, tokens=3072, device="Mac16,9")
         paint = lambda: row_colours.row_marks("mac", NATIVE, {x[0]: x for x in (ours, rival)}, "prefill_tps", 0)  # noqa: E731
         self.assertEqual((round(row_colours.painted("mac", NATIVE, ours, "prefill_tps")), ours[1]["first_step"]), (10209, prompt_clock.USUAL))
-        self.assertEqual((paint().marks.get("llama.cpp"), paint().notes["litert-lm"][0][0]), (None, row_colours.UNTIMED))
+        self.assertEqual((paint().marks.get("llama.cpp"), paint().notes["litert-lm"][0][0]), ("best", row_colours.UNTIMED))
         ours[1].update(prefill_printed=3072 / (3072 / 10550 + 1 / 128), first_step=prompt_clock.ONE_STEP)
         self.assertEqual((paint().marks.get("llama.cpp"), paint().notes["litert-lm"][0][0]), (None, row_colours.ONE_STEP))
         # a runtime that is behind the least that LiteRT-LM may be keeps nothing either, and one that is ahead of the most it may be keeps its green

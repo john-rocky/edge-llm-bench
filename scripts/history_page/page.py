@@ -666,8 +666,8 @@ class Colours:
     def html(self):
         """The notes under the table, after all its numbers were written."""
         def marked_note(few, rows):
-            if S.LOST_COLOUR.search(few):
-                return f'※ <span class="withheld-colour">{esc(few)}</span> <small>{esc(rows)}</small>'
+            if S.GREEN_NOTE.search(few):
+                return f'※ <span class="green-note">{esc(few)}</span> <small>{esc(rows)}</small>'
             return f"※ {esc(few)}: {esc(rows)}"
 
         lines = [esc(said) for said in self.sentences]

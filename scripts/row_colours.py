@@ -164,7 +164,7 @@ FILE_COLOURS = "the colours depend on the file"
 GREEN_LEGEND = ("Green and bold: the fastest number of the row, and every number too close to it to call. "
                 "How close depends on the machine and the task.")
 COLOUR_NOTES = ("A row with one number has no green. The colours read one build per runtime and processor. "
-                "Green stays only if it holds for every value the measurements here allow. "
+                "Green goes by the numbers shown. Where a measurement here could take it away, a note says so. "
                 "A ※ leads to the reason below the table. Grey means the number is out of the comparison.")
 
 
@@ -267,6 +267,7 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
     table prints as a range; without it such a number goes by ordered_number, never by its upper end.
     -> RowMarks(marks, why, notes, note, pairs, wide, uncompared, reasons, days).
     marks: {key: "best" (green) or "grey"}. Green: no other number is better by more than the width. A whole row within the width is green.
+    Measured doubts get a note. An open slow end rules out that number's green. A change of build that moves a green rules out green for this speed.
     One number alone has no colour, and memory has none.
     A number that LiteRT-LM read from its repeated token may have gained from it (_without_the_gain). Green stands only where it holds
     whatever it gained, from nothing up to that. Where green depends on the gain, the number of LiteRT-LM is grey, and another runtime's
@@ -327,16 +328,26 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
                 compared = {k: judged[k] for k in read}
                 effects, personal = colour_evidence.collect(board, plat, task, where, compared,
                                                             {k: colour_evidence.exact(shown[k]) for k in read}, metric, spans or {})
-                measured = colour_evidence.rounded_effects(effects, precision)
+                found = colour_evidence.rounded_effects(effects, precision)
+                measured = {k: [e for e in some if e.kind != colour_evidence.ANOTHER_FILE] for k, some in found.items()}
                 kept = colour_evidence.surviving(colours, row_values, measured, metric, percent)
-                for k in colours:
-                    if k in kept:
-                        continue
-                    source, effect, point = colour_evidence.loss_witness(k, row_values, measured, metric, percent)
-                    joint = sum(point[column] != v for column, v in row_values.items()) > 1
+                taken = {**_taken_by_a_form(colours, row_values, without, found, metric, percent, {colour_evidence.ANOTHER_FILE}),
+                         **_taken_by_a_form(colours, row_values, without, measured, metric, percent)}
+                for k in colours.keys() - kept.keys():
+                    # An open end of this number matters even if a rival moved further.
+                    unbounded = next((e for e in measured.get(k, ()) if e.open_slow_end(metric)), None)
+                    if unbounded:
+                        source, effect, end, joint = k, unbounded, None, False
+                    elif k in taken:
+                        source, effect, end, joint = *taken[k], False
+                    else:
+                        source, effect, point = colour_evidence.loss_witness(k, row_values, measured, metric, percent)
+                        end = point[source]
+                        joint = sum(point[column] != v for column, v in row_values.items()) > 1
+                    if unbounded or k in taken:
+                        del colours[k]
                     own[k].append(colour_evidence.loss_note(column_name(k, judged), column_name(source, judged),
-                                                            metric, precision, point[source], effect, joint, row_values[source]))
-                colours = kept
+                                                            metric, precision, end, effect, joint, withheld=k in taken))
                 if colours and where not in file_places:
                     doubts.update(personal)
                     for k, words in colour_evidence.pair_doubts(board, plat, task, compared, metric, effects, colours):
@@ -444,6 +455,26 @@ def _sure_colours(keys, value, without, metric, percent):
         elif fast[k] > edge:
             colours[k] = None
     return colours
+
+
+def _taken_by_a_form(colours, values, without, measured, metric, percent, kinds=colour_evidence.BUILD_KINDS):
+    """{green number: (column, evidence, its speed)}: the greens that one build, setting or form of another column, measured here, takes away by itself.
+    The fastest such form is named."""
+    taken = {}
+    for k, effects in measured.items():
+        for effect in effects:
+            if effect.kind not in kinds:
+                continue
+            for end in dict.fromkeys((effect.low, effect.high)):
+                if end == values[k]:
+                    continue
+                other = {**values, k: end}
+                adjusted = {**without, k: without[k] * end / values[k]} if k in without else without
+                sure = _sure_colours(other, other, adjusted, metric, percent)
+                for green in colours.keys() - {k} - {key for key, rank in sure.items() if rank == "best"}:
+                    if green not in taken or _better(end, taken[green][2], metric, 0):
+                        taken[green] = k, effect, end
+    return taken
 
 
 def _better(one, other, metric, percent):

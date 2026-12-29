@@ -169,6 +169,11 @@ class ColourEvidence(unittest.TestCase):
                      model_id="mlx-community/Qwen3-1.7B-4bit", model_file="", warm_state=board.FULL_PASS)
         self.assertIsNone(evidence._form_gain(board, candidate, shown, point, SPEED, 1.089, False))
 
+    def test_a_form_measured_with_another_file_is_kept_apart_from_what_these_files_showed(self):
+        form = evidence.Effect(evidence.ANOTHER_FILE, Fraction(200), Fraction(200), "form", "", "", True, (), True)
+        self.assertEqual(evidence._project_first_token(form, 100).kind, evidence.ANOTHER_FILE)
+        self.assertNotIn(evidence.ANOTHER_FILE, evidence.BUILD_KINDS)
+
     def test_form_trial_requires_content_machine_and_baseline_release(self):
         candidate = {"id": "android-gpu-llama.cpp-on-chip"}
         point = dict(evidence._GMEM_FILES[0], device="SM-S942Q")

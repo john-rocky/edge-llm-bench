@@ -30,7 +30,7 @@ import lab_pairs
 import public_files
 import render_leaderboard as judge
 import run_flags
-from colour_evidence import LOSS as LOST_COLOUR
+from colour_evidence import GREEN_NOTE
 from row_colours import FILE_COLOURS, FileRowMarks
 import same_way
 from validate_cells import sampler_of
@@ -620,8 +620,15 @@ def visible_marks(row, metric, runtimes=None):
     if days and found.note and found.note[0] == "measured in different sets of runs":     # one mark for both: the days say more
         found, days = found._replace(note=(days[0], found.note[1]), reasons=(days[0], *found.reasons)), None
     note, notes = found.note, dict(found.notes)
-    if found.files and not found.marks:      # the note about the files says why no colour stands there: a reason for one of them adds nothing
-        notes = {rt: rest for rt, values in notes.items() if (rest := [pair for pair in values if not LOST_COLOUR.search(pair[0])])}
+    if found.files:
+        # The file note already explains the missing greens on that processor.
+        affected = file_colours(row, metric, runtimes)
+        for rt, values in list(notes.items()):
+            if found.marks and judge.place(row["platform"], row["cells"][rt]["arm"]) not in affected:
+                continue
+            notes[rt] = [pair for pair in values if not GREEN_NOTE.search(pair[0])]
+            if not notes[rt]:
+                del notes[rt]
     if metric in judge.SPEEDS:
         green = {rt for rt, rank in found.marks.items() if rank == "best"}
         # Pairs are bidirectional, within one processor and speed. They include alternative builds.

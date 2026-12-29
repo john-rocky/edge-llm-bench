@@ -112,6 +112,7 @@ speed or time above.
 ## Reading the colors on the page
 
 Green and bold: the fastest number of the row, and every number too close to it to call. How close depends on the machine and the task.
+Green goes by the numbers shown, and a ※ tells you when another value allowed by the measurements could take it away.
 A row with one number has no green.
 See the [table of widths](../methodology/widths.tsv) for each device, processor, metric and task. A width over 100 % gives no green.
 A note explains why a colored number may still leave the order of the runtimes uncertain.

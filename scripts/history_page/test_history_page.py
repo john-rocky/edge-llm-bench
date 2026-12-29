@@ -5885,7 +5885,7 @@ class HistoryPage(unittest.TestCase):
             words = [few for few, _ in found.notes.get("LiteRT-LM", [])]
             if span:
                 self.assertIn(judge.OTHER_RUNS if span[0] is None else judge.UNTIMED, words)
-                self.assertFalse(any(page_module.S.LOST_COLOUR.search(note) for note in words), words)
+                self.assertFalse(any(page_module.S.GREEN_NOTE.search(note) for note in words), words)
             else:
                 self.assertFalse(words)
             self.assertRegex(text, rf"prompt speed (\(|LiteRT-LM ){'about ' * bool(span)}{value} (to|and llama.cpp) 1,295")
@@ -9022,6 +9022,19 @@ class HistoryPage(unittest.TestCase):
         html = page_module.render(data)
         self.assertIn("the colours depend on the file", html)
         self.assertIn("LiteRT-LM with fast_int4, 160 tok/s", html)
+
+    def test_a_file_change_leaves_no_second_note_for_earlier_passes(self):
+        self.results.session("2026-12-23", [*self.TWO_FILES, ("llama.cpp-gpu", "b13368", 130, 1200)], run="0001")
+        row, = next(iter(news.compute(records.read(self.results.path))["tables"].values()))
+        metric = "decode_tps"
+        row["cells"]["LiteRT-LM"]["current"]["a"]["fall"][metric] = 2
+        front = standings.visible_marks(dict(row, other_files=None), metric)
+        self.assertEqual(front.marks, {"llama.cpp": "best"})
+        self.assertTrue(any("green by the numbers shown" in few for few, _ in front.notes["llama.cpp"]))
+        found = standings.visible_marks(row, metric)
+        self.assertEqual(found.marks, {})
+        self.assertIn("LiteRT-LM with fast_int4, 160 tok/s", found.files[1])
+        self.assertFalse(any(standings.GREEN_NOTE.search(few) for group in found.notes.values() for few, _ in group))
 
     def test_green_across_public_file_choices(self):
         metric = "decode_tps"
