@@ -803,7 +803,7 @@ def pairs_of_the_morning(job, schedule, key, root, cells, waiting, now, posts):
         folder = "results/raw/" + session_name(day, key, pick[1], version)
         if (root / folder).exists():
             return None
-        env = {**os.environ, **job.device_env(dev), **job.phone_gate_env(dev, SimpleNamespace(dry_run=False))}
+        env = {**os.environ, **job.device_env(dev), **job.phone_gate_env(dev, SimpleNamespace(dry_run=False)), "BENCH_BESIDE_UNTIL": str(until)}
         code = job.run_on_phone(hold, [sys.executable, str(Path(__file__).resolve()), "sit", "--new", pick[0], "--cells", str(cells), "--until", said["until"],
                                        "--wanted", str(said["sittings"]), "--device", dev["udid"], "--app-id", dev["app"],
                                        "--phone", key, "--root", str(root), "--campaign", name],

@@ -4943,6 +4943,14 @@ def run_on_phone(hold, cmd, env=None, watch=None, timeout=None, out=None):
                 hold.refresh(run)
                 if watch is not None:
                     watch.update()
+    except Stopped:
+        # A pair ends its own runner and puts the week's app back. The usual ten seconds before a KILL can end in the middle of the install.
+        until = (env or {}).get("BENCH_BESIDE_UNTIL")
+        if until and run.p.poll() is None:
+            with contextlib.suppress(ProcessLookupError, subprocess.TimeoutExpired):
+                run.p.terminate()
+                run.p.wait(timeout=max(0, float(until) - time.time()))
+        raise
     finally:
         try:
             hold.ended(run)
@@ -11291,7 +11299,8 @@ def own_firing(schedule, args):
     _PAIR_FIRST[0] = pair_waits(dev, args.only)
     try:
         code = own_sittings(schedule, args)
-        newer_app(schedule, args.only, args)
+        with stoppable(dev.get("platform") == "iphone" and bool(dev.get("beside"))):
+            newer_app(schedule, args.only, args)
     finally:
         _PAIR_FIRST[0] = False
     after_phone()

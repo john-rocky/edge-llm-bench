@@ -821,10 +821,48 @@ class Posts(Beside):
         self.assertEqual(self.fire(fault), 0)
         self.assertEqual(self.did, ["pair", *self.steps, self.day])
 
+    def test_hup_to_the_job_stops_the_second_block_and_restores(self):
+        path = self.tmp / "hold"
+        path.write_text(json.dumps({"pid": os.getpid()}))
+        hold = dashboard_job.PhoneHold("cli", str(path), [str(path)])
+        script = self.tmp / "block.sh"
+        script.write_text('case "$CAMPAIGN" in */2-new) echo $$ > pid\n'
+                          f'kill -HUP {os.getpid()}\nexec sleep 30 ;; esac\n')
+        real = dashboard_job.run_on_phone
+
+        def run(h, cmd, env, timeout):
+            start = ("import sys; sys.path.insert(0, 'scripts'); import iphone_beside as b; "
+                     "b.RUNNER = 'block.sh'; sys.exit(b.main())")
+            return real(h, [cmd[0], "-c", start, *cmd[2:]], env, timeout=30)
+
+        with mock.patch.multiple(dashboard_job, hold_acquire=lambda *a, **kw: hold, hold_release=lambda h: h.release(),
+                                 sh=lambda *a, **kw: (1, ""), run_on_phone=run), self.assertRaises(dashboard_job.Stopped):
+            dashboard_job.own_firing({"devices": {"p": self.dev}}, self.args_for_job)
+        self.assertFalse(phone_line.pid_alive(int((self.tmp / "pid").read_text())))
+        self.assertEqual((self.installs(), self.now()["number"], self.shelf.open()), (2, "20261224.3", None))
+        self.assertFalse(path.exists())
+        self.assertFalse(dashboard_job._PAIR_FIRST[0])
+
+    def test_a_stopped_job_waits_until_the_app_is_back(self):
+        # that can take longer than the ten seconds a run usually has to end
+        waits, run = [], mock.Mock()
+        run.p.poll.return_value = None
+
+        def wait(timeout):
+            waits.append(timeout)
+            if len(waits) == 1:
+                raise dashboard_job.Stopped(143)
+            return 0
+        run.p.wait.side_effect = wait
+        with mock.patch.object(phone_line, "Run", return_value=run), self.assertRaises(dashboard_job.Stopped):
+            dashboard_job.run_on_phone(mock.Mock(names=[]), ["x"], {"BENCH_BESIDE_UNTIL": str(time.time() + 600)}, timeout=700)
+        run.p.terminate.assert_called_once_with()
+        self.assertGreater(waits[1], 590)
+
     def test_stop_in_the_pair_leaves_the_day_for_the_next_firing(self):
         def stop():
             os.kill(os.getpid(), signal.SIGTERM)
-        with dashboard_job.stoppable(), self.assertRaises(dashboard_job.Stopped):
+        with self.assertRaises(dashboard_job.Stopped):
             self.fire(stop)
         self.assertEqual(self.did, ["pair"])
         dashboard_job._unlock(".post.lock.p")
