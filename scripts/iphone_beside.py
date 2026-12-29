@@ -471,6 +471,8 @@ def blocks(out, said, old, new, rows, runtime, shelf, args, until, sleep=time.sl
     for n, side in enumerate(BLOCKS):
         app = old if side == "old" else new
         entry = {"side": side, "app": app["number"], "began": stamp()}
+        if not n and entry["began"][:10] != os.environ.get("BENCH_BESIDE_DAY", entry["began"][:10]):
+            raise Ended("the day of the planned post has passed")
         said["blocks"].append(entry)
         note(out, said)
         if time.time() + rest_s(rows, n, home, wait=0) > until:
@@ -773,17 +775,24 @@ def morning(job, schedule, key, now=None, args=None):
         return None
     now, shelf, cells, gone = now or time.time(), iphone_app.Shelf(key, root), root / said["cells"], []
     waiting = due(root, shelf, cells, said["sittings"], gone)
-    posts = []
-    word = pairs_of_the_morning(job, schedule, key, root, cells, waiting, now, posts)
+    args = args or SimpleNamespace(dry_run=False)
+    planned = []
+
+    def plan_post(folder):
+        if job.owe_post(key, args, 0, [folder]) is False:
+            raise OSError(f"could not record the post of {folder}")
+        planned.append(folder)
+
+    word = pairs_of_the_morning(job, schedule, key, root, cells, waiting, now, plan_post)
+    posts = [folder for folder in planned if (root / folder / "SESSION.json").is_file()]
     if posts:
-        args = args or SimpleNamespace(dry_run=False)
-        job.owe_post(key, args, 0, posts)
+        job.owe_post(key, args, 0, posts)       # again: another post can have written the list anew meanwhile
         job.leave_post(key, dev, args, 0, posts)
         job.after_phone()
     return "; ".join(filter(None, (word, left_out(shelf, gone)))) or None
 
 
-def pairs_of_the_morning(job, schedule, key, root, cells, waiting, now, posts):
+def pairs_of_the_morning(job, schedule, key, root, cells, waiting, now, plan_post):
     dev = schedule["devices"][key]
     said = dev["beside"]
     until = clock(said["until"])
@@ -803,13 +812,13 @@ def pairs_of_the_morning(job, schedule, key, root, cells, waiting, now, posts):
         folder = "results/raw/" + session_name(day, key, pick[1], version)
         if (root / folder).exists():
             return None
-        env = {**os.environ, **job.device_env(dev), **job.phone_gate_env(dev, SimpleNamespace(dry_run=False)), "BENCH_BESIDE_UNTIL": str(until)}
+        env = {**os.environ, **job.device_env(dev), **job.phone_gate_env(dev, SimpleNamespace(dry_run=False)), "BENCH_BESIDE_UNTIL": str(until),
+               "BENCH_BESIDE_DAY": day}
+        plan_post(folder)       # owed before the first record: a stop behind the last one leaves it to the next firing
         code = job.run_on_phone(hold, [sys.executable, str(Path(__file__).resolve()), "sit", "--new", pick[0], "--cells", str(cells), "--until", said["until"],
                                        "--wanted", str(said["sittings"]), "--device", dev["udid"], "--app-id", dev["app"],
                                        "--phone", key, "--root", str(root), "--campaign", name],
                                 env=env, timeout=max(0, until - time.time()) + BACK_S)
-        if (root / folder / "SESSION.json").is_file():
-            posts.append(folder)
         word = {0: "every row has its pair", 1: "not every row has its pair", WAITS: "nothing was begun",
                 LOST: "THE WEEK'S APP IS NOT ON THE PHONE. The next run brings it back first; sooner, with the cable in and the phone "
                       f"unlocked, by a person: python3 scripts/iphone_app.py back --phone {key}"}

@@ -6723,7 +6723,7 @@ def note_posts(key, posts, instead_of=()):
 def owe_post(key, args, code, dirs):
     """Note the posts of a sitting (sitting_posts) that are still to come, in the place of those noted for a part of it."""
     if not (NO_POST or args.dry_run) and dirs:
-        note_posts(key, sitting_posts(args, code, dirs), dirs)
+        return note_posts(key, sitting_posts(args, code, dirs), dirs)
 
 
 def posts_wait(dirs=()):

@@ -434,6 +434,9 @@ class Job:
     def phone_gate_env(self, dev, args):
         return {"BENCH_PHONE_WAIT_TOOL": "x"}
 
+    def owe_post(self, key, args, code, dirs):
+        self.owed = key, dirs
+
     def run_on_phone(self, hold, cmd, env, timeout):
         self.calls.append((hold, cmd[2:], env["BENCH_UDID"], env["BENCH_PHONE_WAIT_TOOL"], timeout))
         if self.code in (0, 1) and not self.breaks:
@@ -814,6 +817,35 @@ class Posts(Beside):
             return 0
         self.assertEqual(self.fire(ran), 0)
         self.assertEqual(self.did, ["pair", *self.steps, self.day, self.pair])
+
+    def test_cut_after_publication_leaves_both_posts(self):
+        def cut():
+            (self.tmp / self.pair).mkdir()
+            (self.tmp / self.pair / "SESSION.json").write_text('{"admitted": true}')
+            raise dashboard_job.Stopped(143)
+
+        with self.assertRaises(dashboard_job.Stopped):
+            self.fire(cut)
+        dashboard_job._AFTER.clear()
+        dashboard_job._unlock(".post.lock.p")
+        with mock.patch.object(dashboard_job, "own_sittings", return_value=0), mock.patch.object(b, "due", return_value=[]):
+            self.fire(None)
+        self.assertEqual(self.did, ["pair", self.day, self.pair])
+
+    def test_an_empty_plan_owes_no_post(self):
+        def empty():
+            path = Path(dashboard_job.LOG_DIR) / "p-post.json"
+            self.did.extend(o["dirs"] for o in json.loads(path.read_text()))
+            return b.WAITS
+
+        self.fire(empty)
+        self.assertIn([self.pair], self.did)
+        self.assertEqual([o["dirs"] for o in dashboard_job.owed_posts("p")], [[self.day]])
+
+    def test_no_measurement_without_the_note(self):
+        with mock.patch.object(dashboard_job, "_write_owed", return_value=False):
+            self.fire(lambda: 0)
+        self.assertNotIn("pair", self.did)
 
     def test_exception_in_the_pair(self):
         def fault():
