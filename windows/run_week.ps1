@@ -561,9 +561,17 @@ function Get-NotReady {
         $lacks = @()
         foreach ($part in $week.parts) {
             $dir = Join-Path (Join-Path $WeekDir 'jobs') $part.invocation
-            . (Join-Path $dir 'package_cache.ps1')
-            $job = Get-Content -LiteralPath (Join-Path $dir 'job.json') -Raw -Encoding UTF8 | ConvertFrom-Json
             $available = $disk.free - $disk.fetch
+            $helper = Join-Path $dir 'package_cache.ps1'
+            $details = Join-Path $dir 'job.json'
+            if (!(Test-Path -LiteralPath $helper -PathType Leaf) -or !(Test-Path -LiteralPath $details -PathType Leaf)) {
+                $lack = [long]$part.weightBytes + $week.minFreeDiskGiB * 1GB - $available
+                $lacks += $lack
+                if ($part.weightBytes -and $lack -gt 0) { $disk.rows += "$($part.tag) (job details unavailable)" }
+                continue
+            }
+            . $helper
+            $job = Get-Content -LiteralPath $details -Raw -Encoding UTF8 | ConvertFrom-Json
             if ([IO.Path]::GetPathRoot($week.modelDir) -eq $disk.drive) {
                 # The list clears these before it asks for room.
                 $old = [long](Get-EngineCaches $week.modelDir $job | Measure-Object -Property Length -Sum).Sum

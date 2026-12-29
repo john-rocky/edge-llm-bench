@@ -1976,6 +1976,17 @@ Test-Path -LiteralPath $to
 if (Test-Path -LiteralPath $part) { [IO.File]::ReadAllText($part) }
 """, evening=False), ["not ready", "False", "ab"])
 
+    def test_evening_without_a_job_folder(self):
+        self.assertEqual(self.file_step("""
+function Get-DiskFree { 53GB }
+$week | Add-Member NoteProperty minFreeDiskGiB 45
+$week.parts = @(@{weightBytes = 10GB; invocation = "missing"; tag = "cpu"})
+$result = Get-NotReady
+$result.disk.short / 1GB
+$result.disk.rows
+Test-Path (Join-Path $WeekDir jobs)
+"""), ["2", "cpu (job details unavailable)", "False"])
+
     def test_required_download_before_optional_weights(self):
         self.assertEqual(self.file_step("""
 function Get-DiskFree { 53GB }
