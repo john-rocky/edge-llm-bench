@@ -2274,6 +2274,16 @@ fi
         self.assertEqual(retry["carries"], rows)
         self.assertEqual((retry["cells_expected"], retry["cells_with_records"], retry["gate_deferred"]), (3, 3, []), self.said())
 
+    def test_missing_model_takes_no_room_for_weights(self):
+        self.weight_list()
+        (self.pc / "models/elm.litertlm").unlink()
+        (self.pc / "net/elm.litertlm").write_bytes(b"invalid")
+        self.pc_env["TEST_FREE_BYTES"] = str(2 * 2**30 + 14)
+        self.fire()
+        session, = self.sessions().values()
+        self.assertEqual(session["cells_with_records"], 3, self.said())
+        self.assertTrue(all("elm" in d["row"] for d in session["gate_deferred"]))
+
     def test_evening_room(self):
         self.weight_list()
         self.schedule["devices"][KEY]["parts"].append(dict(tag="small", cells="matrices/b.cells"))

@@ -46,7 +46,7 @@ function Get-EngineCaches([string]$ModelDir, $Job) {
 
 # The evening uses the same order and budget without creating folders.
 function Initialize-PackageWeights([string]$JobDir, $Job, [double]$SpareGiB, [switch]$Resume,
-        [switch]$Preview, [long]$Free = (New-Object IO.DriveInfo([IO.Path]::GetPathRoot($JobDir))).AvailableFreeSpace) {
+        [switch]$Preview, [switch]$CheckReady, [long]$Free = (New-Object IO.DriveInfo([IO.Path]::GetPathRoot($JobDir))).AvailableFreeSpace) {
     $spare = [long]($SpareGiB * 1GB)
     $left = $Free - $spare
     $entries = @{}
@@ -60,6 +60,7 @@ function Initialize-PackageWeights([string]$JobDir, $Job, [double]$SpareGiB, [sw
     foreach ($launch in $Job.launches) {
         $i = [array]::IndexOf($launch.args, '--cache-dir')
         if ($i -lt 0) { continue }
+        if ($CheckReady -and (Get-NotReady $launch)) { continue }
         $key = $launch.args[$i + 1]
         if (-not $entries[$key]) { throw "Unknown CPU weight cache $key" }
         if (-not $groups.Contains($key)) { $groups[$key] = @() }

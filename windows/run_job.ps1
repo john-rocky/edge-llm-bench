@@ -1464,7 +1464,7 @@ try {
     if ($job.cpuWeights) {
         if ($PurgeEngineCaches) { Clear-PackageWeights $JobDir $job }
         $cleanWeights = $true
-        $room = Initialize-PackageWeights $JobDir $job $MinFreeDiskGiB -Resume:(-not $PurgeEngineCaches)
+        $room = Initialize-PackageWeights $JobDir $job $MinFreeDiskGiB -Resume:(-not $PurgeEngineCaches) -CheckReady:$Undisturbed
         $leftOut.weights = $room
         foreach ($launch in $job.launches) {
             $why = $room.refused[$launch.id]
