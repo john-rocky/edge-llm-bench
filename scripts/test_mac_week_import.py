@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import mac_week_import as week
+import record_conditions
 import session_check
 
 MODEL, CHIP, SHOWN = "Mac99,1", "Apple M9 Ultra", "Mac Test (M9 Ultra)"
@@ -204,6 +205,19 @@ class MacWeekImport(unittest.TestCase):
         self.call(self.folder(rows=rows, engines={**ENGINES, "litert-lm": ["v1.2.3", "v1.3.0"]}))
         self.assertEqual((self.session()["cells_with_records"], self.session()["records"]), (5, 23))
         self.call(self.folder("first", number=30, hour=9, first="mac mlx-lm maker/First-4bit short-chat anchor=1 runs=3"))
+
+    def test_the_checked_model_files_come_along_and_the_logs_stay_there(self):
+        line = {"runtime": "mlx-swift", "model_id": "maker/Small-4bit", "repo": "maker/Small-4bit", "revision": "a" * 40, "file": "", "sha256": "b" * 64, "bytes": 5}
+        folder = self.folder(rows=[*ROWS, PYTHON])
+        self.change(folder, lambda session: session["jobs"][0].update(model_files=[line]))
+        self.call(folder)
+        there = self.root / HERE
+        path = there / capture(ROWS[2])
+        self.assertEqual(record_conditions.model_sha256(json.loads(path.read_text().splitlines()[0]), str(path)), "b" * 64)
+        path, named = there / capture(PYTHON), {"provenance": {"rawLog": f"~/week/raw/{LISTED}/{Path(capture(PYTHON)).stem}.log"}}
+        self.assertFalse(session_check.log_is_lost(str(path), named, str(there), str(self.root)))
+        for elsewhere in ("2099-01-02-dashboard-v1-m4max-mac", "2099-01-02-cloud-week-s26"):
+            self.assertTrue(session_check.log_is_lost(str(path), named, str(there.with_name(elsewhere)), str(self.root)))
 
     def test_a_night_that_lost_its_power_comes_in(self):
         folder = self.folder()

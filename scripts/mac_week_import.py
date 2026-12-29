@@ -290,7 +290,7 @@ def name_here(name, session, records):
 def job_session(session, records, name):
     """SESSION.json as scripts/dashboard_job.py writes one, so that every reader of results/raw knows it."""
     mac = session["mac"]
-    jobs = [{key: job[key] for key in ("name", "rows", "state", "reason") if job.get(key) not in (None, "")} for job in session["jobs"]]
+    jobs = [{key: job[key] for key in ("name", "rows", "state", "reason", "model_files") if job.get(key) not in (None, "", [])} for job in session["jobs"]]
     return {
         "campaign": f"{RAW}/{name}", "phase": "payload", "cells": f"{RAW}/{name}/list.cells",
         # a key of its own: the weekly job's own Mac reads only sessions of its own key

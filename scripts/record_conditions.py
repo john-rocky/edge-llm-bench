@@ -189,12 +189,13 @@ def _mac_session_files(path, stamp):
     try:
         with open(path, encoding="utf-8") as fh:
             session = json.load(fh)
-        if session.get("schema") != "cloud-week-session.v1" or session.get("device") != "this-mac":
-            return {}
+        own = session.get("schema") == "cloud-week-session.v1" and session.get("device") == "this-mac"
+        jobs = session.get("jobs", ()) if own else (session.get("cloud_week") or {}).get("jobs", ())     # scripts/mac_week_import.py writes the second form
         found = {}
-        for job in session.get("jobs", ()):
-            for line in job.get("model_files", ()):
-                if not measured_files.is_sha256(line.get("sha256")):
+        for job in jobs:
+            for line in job.get("model_files") or ():
+                if (not isinstance(line, dict) or not line.get("runtime") or not line.get("model_id")
+                        or not measured_files.is_sha256(line.get("sha256"))):
                     continue
                 key = line["runtime"], line["model_id"]
                 if found.setdefault(key, line) != line:
@@ -233,7 +234,8 @@ def mac_model_file(record, folder):
     repo = model.get("hfRepoId")
     revision = record.get("modelRevision") or model.get("hfRevision")
     if (repo and line.get("repo") and repo != line["repo"]
-            or revision and line.get("revision") and revision != line["revision"]):
+            or revision and line.get("revision") and revision != line["revision"]
+            or line.get("file") and os.path.basename(file_name(record) or line["file"]) != os.path.basename(line["file"])):
         return None
     return line
 

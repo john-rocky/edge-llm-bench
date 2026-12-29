@@ -620,6 +620,12 @@ def resolve_raw_log(path, rec, d, top):
     return log, next((c for c in cands if os.path.isfile(c)), None)
 
 
+def log_is_lost(path, rec, d, top):
+    """Does the record name a log that should be here and is not? A week on another Mac leaves its logs there (mac_week_import.py)."""
+    log, found = resolve_raw_log(path, rec, d, top)
+    return bool(log) and not found and not own_mac(os.path.basename(os.path.abspath(d)))
+
+
 def own_mac(campaign):
     """The chip in the name of a week on another Mac (mac_week_import.py), "" for every other campaign."""
     m = re.fullmatch(r"\d{4}-\d\d-\d\d-cloud-[a-z0-9-]+-([am]\d+(?:-(?:pro|max|ultra))?)(?:-r\d+)?-mac", campaign or "")
@@ -1591,8 +1597,7 @@ class Check:
                 dev = r.get("device") or {}
                 if "debug" in str(dev.get("buildConfiguration") or "").lower():
                     debug.append(os.path.basename(p))
-                log, found = resolve_raw_log(p, r, self.path, self.repo.top)
-                if log and not found:
+                if log_is_lost(p, r, self.path, self.repo.top):
                     raw_missing.append(os.path.relpath(p, self.path))
             self.check_cell_text(cell, items, task, plat)
             self.check_cell_counts(cell, items, plat, rt, task, hist)

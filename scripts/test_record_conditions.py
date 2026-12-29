@@ -52,7 +52,7 @@ class Folders(unittest.TestCase):
         ran = record(runtime="mlx-swift", file="")
         sha = "b" * 64
         line = dict(runtime="mlx-swift", model_id="org/model", repo="org/model", revision=COMMIT, file="", sha256=sha, bytes=123)
-        session = dict(schema="cloud-week-session.v1", device="this-mac", jobs=[{"model_files": [line]}])
+        session = dict(schema="cloud-week-session.v1", device="this-mac", jobs=[{"model_files": [line, {"sha256": sha}, None]}])
         self.assertIsNone(rc.model_sha256(ran, path))
         (self.home / "SESSION.json").write_text(json.dumps(session))
         self.assertEqual(rc.model_sha256(ran, path), sha)
@@ -60,6 +60,11 @@ class Folders(unittest.TestCase):
         self.assertEqual(rc.read(ran, path).why["file"], "SESSION.json")
         self.assertIsNone(rc.model_sha256(dict(ran, runtime="llama.cpp"), path))
         self.assertIsNone(rc.model_sha256(dict(ran, modelRevision="d" * 40), path))
+        other = dict(line, runtime="litert-lm", file="model.litertlm")
+        (self.home / "SESSION.json").write_text(json.dumps(dict(session, jobs=[{"model_files": [line, other]}])))
+        os.utime(self.home / "SESSION.json", ns=(1, 1))
+        self.assertEqual(rc.model_sha256(record(), path), sha)
+        self.assertIsNone(rc.model_sha256(record(file="model_int8.litertlm"), path))
         ran["model"]["sha256"] = own = "c" * 64
         with self.assertLogs("record_conditions", level="WARNING") as logged:
             self.assertEqual(rc.model_sha256(ran, path), own)
