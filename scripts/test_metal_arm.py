@@ -432,8 +432,9 @@ class MetalArm(unittest.TestCase):
         recs = [("a", built), ("b", released), ("c", released), ("d", record("cpu", 1, 20, artifact=METAL, runtime="litert-lm-cpu"))]
         count = session_check.Check.cell_records
         self.assertEqual(count(f"FAIL litert-lm {MODEL} short-chat round=1", recs), 2)
-        # as for the released library, a line counts the runs of both processors
-        self.assertEqual(count(f"FAIL litert-lm {MODEL} short-chat engine-build={RELEASE}-metal backend=cpu round=1", recs), 2)
+        # a line that names its processor means the runs on it alone
+        self.assertEqual(count(f"FAIL litert-lm {MODEL} short-chat engine-build={RELEASE}-metal backend=cpu round=1", recs), 1)
+        self.assertEqual(count(f"FAIL litert-lm {MODEL} short-chat engine-build={RELEASE}-metal backend=gpu round=1", recs), 1)
         self.assertEqual(count(f"FAIL llama.cpp {MODEL} short-chat round=1", recs), 0)
 
     def test_a_line_of_the_build_is_a_cell_of_its_own(self):

@@ -129,6 +129,7 @@ def mac_failed_arms(line, present):
     """The arms that a Mac failure line with a backend means among `present`, the arms that the records of its model and
     task have here; None for any other line. The line does not say everything that a record's arm does (a helper model, a
     build, the -gpu of older records), so each arm that is not surely another backend's is meant."""
+    from bench_common import without_metal
     from render_dashboard import arm_of
     name = named_row(line)
     if not name or not line.startswith("FAIL "):
@@ -137,13 +138,14 @@ def mac_failed_arms(line, present):
     if not (opts.get("backend") or ("round" in opts and name[0] in ("litert-lm", "llama.cpp"))):
         return None
     arm = RUNTIME_VARIANT.sub("", arm_of("mac", name[0], opts))
-    if arm in present and (opts.get("engine-build") or opts.get("drafter")):
+    if opts.get("engine-build") or arm in present and opts.get("drafter"):
         return {arm}
     mine = opts.get("backend") or "gpu"
     others = {x for b in ("cpu", "gpu", "npu") if b != mine for x in (f"{name[0]}-{b}", arm_of("mac", name[0], {"backend": b}))} - {arm}
     meant = {x for x in present if (x == name[0] or x.startswith(name[0] + "-"))
              and not any(x == o or o != name[0] and x.startswith(o + "-") for o in others)}
-    return meant or {arm}       # a backend that left no record: its row alone
+    released = {x for x in meant if x == without_metal(x)}      # a line names the Metal build of LiteRT-LM where it means it
+    return released or {arm}       # a backend that left no record: its row alone
 
 
 def groups_named(name, groups):

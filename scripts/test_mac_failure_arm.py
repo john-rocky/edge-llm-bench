@@ -42,7 +42,10 @@ class MacFailure(unittest.TestCase):
                 ("gpu", {"litert-lm-gpu", "litert-lm-cpu"}, {"litert-lm-gpu"}),
                 ("cpu", {"litert-lm"}, {"litert-lm-cpu"}),                           # the CPU left no record: the GPU goes out
                 ("cpu", {"litert-lm-gpu"}, {"litert-lm-cpu"}),
-                ("gpu", {"litert-lm-metal"}, {"litert-lm-metal"}),
+                ("gpu", {"litert-lm-metal"}, {"litert-lm"}),
+                ("gpu", {"litert-lm", "litert-lm-metal"}, {"litert-lm"}),            # the build's own line names it
+                ("gpu engine-build=v0.21.0-metal", {"litert-lm", "litert-lm-metal"}, {"litert-lm-metal"}),
+                ("gpu engine-build=v0.21.0-metal", {"litert-lm"}, {"litert-lm-metal"}),     # the build left no record: the released one goes out
                 ("cpu", {"litert-lm-cpu", "litert-lm-cpu-drafter-on"}, {"litert-lm-cpu", "litert-lm-cpu-drafter-on"}),
                 ("gpu", {"litert-lm", "litert-lm-cpu-drafter-on", "litert-lm-npu"}, {"litert-lm"})):
             with self.subTest(backend=backend, present=sorted(present)):
