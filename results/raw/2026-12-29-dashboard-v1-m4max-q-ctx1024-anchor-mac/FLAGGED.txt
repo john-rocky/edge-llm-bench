@@ -1,0 +1,1 @@
+GATE_FAIL mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat first='SPREAD 22.8' retry='SPREAD 16.2' (retry kept; ⚠ downstream)
