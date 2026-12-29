@@ -48,9 +48,9 @@ FASTER = {
     "scripts/windows_week.py": [("ASK_AGAIN = 60 ", "ASK_AGAIN = 0.3 "), ("GRACE = 45 ", f"GRACE = {0.2 * SLOW} "), ("LAST_WORD = 5 ", f"LAST_WORD = {SLOW} "), ("LEAST = 20 ", "LEAST = 0.05 "),
                                 ("TAIL = 10 ", "TAIL = 0 "), ("FETCH = 3 ", "FETCH = 0 "), ("\"-WindowsWaitMinutes\", \"45\"", f"\"-WindowsWaitMinutes\", \"{0.1 * SLOW}\"")],
     "scripts/windows_ssh_executor.py": [("WAIT_RECONNECT_SECONDS = 30", "WAIT_RECONNECT_SECONDS = 0.5"),
-                                        ("UNREACHABLE_LIMIT_SECONDS = 600", f"UNREACHABLE_LIMIT_SECONDS = {6 * SLOW}")],
-    # no shorter than in the harness: a slow host needs longer to read the module, and longer to find the PC away
-    "scripts/dashboard_job.py": [("LEFTOVER_WAIT_S = 60 ", f"LEFTOVER_WAIT_S = {60 * SLOW} ")],
+                                        ("UNREACHABLE_LIMIT_SECONDS = 600", f"UNREACHABLE_LIMIT_SECONDS = {20 * SLOW}")],
+    # The nightly helper reads all its imports before it can even ask the PC for an answer.
+    "scripts/dashboard_job.py": [("LEFTOVER_WAIT_S = 60 ", f"LEFTOVER_WAIT_S = {180 * SLOW} ")],
 }
 
 
@@ -198,9 +198,10 @@ class Week(unittest.TestCase):
                 *sorted(self.pc.glob("bench/week-*/logs/*/job.log"))]
         return "\n".join(f"--- {p}\n{p.read_text(encoding='utf-8', errors='replace')[-6000:]}" for p in logs if p.exists())
 
-    def until(self, what, seconds=150):
-        end = time.time() + seconds * SLOW
-        while time.time() < end:
+    def until(self, what, seconds=240):
+        # The first line can require the same chain of process starts as a whole firing.
+        end = time.monotonic() + seconds * SLOW
+        while time.monotonic() < end:
             got = what()
             if got:
                 return got
@@ -232,6 +233,33 @@ class Week(unittest.TestCase):
     def one_by_one(self):
         """From now on an engine ends only when the test says so (ends)."""
         (self.scene / "one-by-one").mkdir()
+
+    def runs_in_order(self, job):
+        """With one_by_one set, let each run finish only after the caller has seen its start."""
+        seen = 0
+
+        def next_start():
+            starts = re.findall(r"\] (\S+_run\d+) start:", self.job_words())
+            return starts[seen:] or job.poll() is not None
+
+        while job.poll() is None:
+            starts = self.until(next_start)
+            if job.poll() is not None:
+                break
+            run, = starts
+            yield run
+            seen += 1
+            (self.scene / "one-by-one" / "go").touch()
+
+    def pause_at(self, name):
+        """The start line precedes creation of the engine. Its first output proves it is there."""
+        self.one_by_one()
+        job = self.start("auto", "--only", KEY)
+        for run in self.runs_in_order(job):
+            if run == name:
+                self.until(lambda: any(p.stat().st_size for p in self.pc.glob(f"bench/week-*/logs/*/{name}.log")))
+                return job
+        self.fail(f"{name} never ran\n{self.said()}")
 
     def ends(self, run, times=1):
         """Lets the engine of `run` end, once it is there; `times` = how often the run was started by then."""
@@ -582,12 +610,11 @@ class Week(unittest.TestCase):
         self.assertEqual(len(self.records()), 2)
 
     def test_a_stopped_list_says_what_it_left(self):
-        (self.scene / "engine-seconds").write_text(str(2 * SLOW), encoding="utf-8")
         self.schedule["devices"][KEY]["parts"].pop(0)
         self.write()
-        job = self.start("auto", "--only", KEY)
-        self.until(self.running("r00_run1 start"))
+        job = self.pause_at("r00_run1")
         next(self.pc.glob("bench/week-*/logs/*/job.log")).with_name("job.stop").touch()
+        self.as_they_come()
         self.assertEqual(job.wait(timeout=240 * SLOW), 5, "no row was whole yet")
         self.no_trace()
         self.assertRegex(self.ledger()[-1]["reason"], "^no row gave a record: job.stop is in the log folder;")
@@ -755,7 +782,7 @@ try { "b:$(Invoke-Undisturbed @{ id = 'r00' } 0 1 60)" } catch { "b threw:$_" }
         self.assertIn("gave back its file cache: memory 24 -> 24 GiB free, commit 10.2 -> 30", log)
 
     def not_free(self, words, minutes=0.3):
-        self.schedule["devices"][KEY]["start_within_minutes"] = minutes
+        self.schedule["devices"][KEY]["start_within_minutes"] = minutes * SLOW
         self.write()
         self.fire(rc=3)
         row = self.ledger()[-1]
@@ -774,12 +801,12 @@ try { "b:$(Invoke-Undisturbed @{ id = 'r00' } 0 1 60)" } catch { "b threw:$_" }
     def test_this_host_uses_the_pc(self):
         self.hold.write_text("another tool\n", encoding="utf-8")
         for n in range(1, 4):
-            self.not_free("held: another tool", 0.02)
+            self.not_free("held: another tool", 0.05)
             self.assertEqual("a person gives the PC a free window" in self.ledger()[-1]["reason"], n > 2)
         self.assertEqual(self.hold.read_text(encoding="utf-8"), "another tool\n")
         self.hold.unlink()
         self.facts["in_use"] = ["sh", "-c", "echo a row of the queue; exit 1"]
-        self.not_free("in use: a row of the queue", 0.02)
+        self.not_free("in use: a row of the queue", 0.05)
         self.assertFalse(self.hold.exists() or (self.pc / "ssh.log").exists())
 
     def test_the_hold_is_only_ours_to_give_back(self):
@@ -813,7 +840,7 @@ try { "b:$(Invoke-Undisturbed @{ id = 'r00' } 0 1 60)" } catch { "b threw:$_" }
         (logs / f"{KEY}-week.json").write_text(json.dumps({"id": "20261201-083000", "started": "2026-12-01 08:30:00",
                                                           "release": "2026-12-01T12:30", "runs": [], "hold": text}), encoding="utf-8")
         self.facts["in_use"] = ["sh", "-c", "exit 1"]
-        self.not_free("in use", 0.02)       # its hold went first, then this firing's own question was asked
+        self.not_free("in use", 0.05)       # its hold went first, then this firing's own question was asked
         self.assertFalse(self.hold.exists() or (self.pc / "ssh.log").exists())
 
     def test_a_third_firing_with_one_cause_waits_for_a_person(self):
@@ -889,14 +916,18 @@ try { "b:$(Invoke-Undisturbed @{ id = 'r00' } 0 1 60)" } catch { "b threw:$_" }
                 self.assertIn("the NPU row of LiteRT-LM v9.9.9 needs the OpenVINO runtime its dispatch library was built for", why)
 
     def test_another_takes_it_at_the_same_moment(self):
-        self.facts["week"]["settleSeconds"] = 100
-        self.write()
+        # Setting the marks asks whether Linux is running. Have the other user arrive on that call.
         note = self.share / "active" / "other.txt"
+        wsl = self.pc / "bin/wsl.exe"
+        standin.script(wsl, f"""#!/bin/bash
+if [[ -f "{self.mark}" && ! -e "$STANDIN/scene/taken" ]]; then
+    echo "other-user 10:00" > "{note}"
+    touch "$STANDIN/scene/taken"
+fi
+""" + wsl.read_text())
         job = self.start("auto", "--only", KEY)
-        self.until(self.mark.exists)
-        note.write_text("other-user 10:00", encoding="utf-8")
-        self.until(lambda: not self.mark.exists() and not self.note.exists())
-        time.sleep(0.5)
+        self.until(lambda: "waiting for the host: taken: other.txt: other-user 10:00" in self.said())
+        self.assertFalse(self.mark.exists() or self.note.exists())
         self.assertFalse(self.running()(), "nothing runs while the other holds it")
         note.unlink()
         self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
@@ -1083,14 +1114,13 @@ Get-GpuEngineUsers"""
         self.assertGreaterEqual(min(slots), max(phones) + 30)
 
     def test_a_row_disturbed_to_the_end_waits_for_the_next_slot(self):
+        self.one_by_one()
         job = self.start("auto", "--only", KEY)
-        while job.poll() is None:       # a connection inside every run of the second row
-            log = next(iter(sorted(self.pc.glob("bench/week-*/logs/*-1/job.log"))), None)
-            lines = log.read_text(encoding="utf-8").splitlines() if log else []
-            if lines and re.search(r"r01-\S+ start", lines[-1]):
+        for run in self.runs_in_order(job):
+            if run.startswith("r01-"):     # a connection inside every run of the second row
                 with open(self.pc / "ssh.log", "a", encoding="utf-8") as fh:
                     fh.write(datetime.datetime.now().isoformat() + "\n")
-            time.sleep(0.05)
+        self.as_they_come()
         self.assertEqual(job.returncode, 0, self.said())
         self.no_trace()
         first = self.ledger()[0]["reason"]
@@ -1118,18 +1148,17 @@ Get-GpuEngineUsers"""
 
     def test_a_row_of_the_npu_waits_for_it_to_the_end(self):
         (self.scene / "npu").write_text("31", encoding="utf-8")
-        job = self.start("auto", "--only", KEY)
-        self.until(self.running("r02_run2 put off: GPU and NPU engines at 31 %"))
-        self.until(self.running("r05-2-decode_run1 start"))
+        job = self.pause_at("r05-2-decode_run1")
+        self.assertTrue(self.running("r02_run2 put off: GPU and NPU engines at 31 %")(), self.said())
         (self.scene / "npu").unlink()
+        self.as_they_come()
         self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
         self.assertEqual([r["reason"] for r in self.ledger()], ["2 of 2 rows", "6 of 6 rows"])
 
     # ------------------------------------------------------------ one side goes away
 
     def test_this_host_goes_away(self):
-        job = self.start("auto", "--only", KEY)
-        self.until(self.running("r00_run2 start"))
+        job = self.pause_at("r00_run2")
         os.killpg(job.pid, signal.SIGKILL)
         job.wait()
         self.assertTrue(self.hold.exists() and self.mark.exists())
@@ -1144,14 +1173,18 @@ Get-GpuEngineUsers"""
         (self.repo / "logs" / "dashboard-job" / "ledger.tsv").unlink()
         state.write_text(week, encoding="utf-8")
         self.hold.write_text(mine, encoding="utf-8")
-        done = self.until(lambda: next((p for p in self.pc.glob("bench/week-*/job.done") if json.loads(week)["id"] in str(p)), None), 200)
-        self.assertEqual(done.read_text(encoding="utf-8"), "OK", self.said())
+        self.as_they_come()
+        done = self.pc / "bench" / ("week-" + json.loads(week)["id"]) / "job.done"
+        self.assertEqual(self.until(lambda: done.exists() and done.read_text(encoding="utf-8"), 200), "OK", self.said())
         self.until(lambda: not self.pc_processes(), 20)
         self.assertFalse(self.mark.exists() or self.note.exists(), "the PC takes its marks away by itself")
         self.assertEqual(self.ledger(), [])
         # the shared firing that night; as soon as it has read its code a post moves the checkout under it
         job, said = self.start("auto"), self.repo / "logs" / "dashboard-job"
-        self.until(lambda: any(windows_week.dj.LEFTOVER_LOADED in p.read_text(encoding="utf-8") for p in said.glob("*-leftover-windows.log")))
+        def loaded():
+            return any(windows_week.dj.LEFTOVER_LOADED in p.read_text(encoding="utf-8") for p in said.glob("*-leftover-windows.log"))
+        self.until(lambda: loaded() or job.poll() is not None)
+        self.assertTrue(loaded(), self.said())
         for path in [*self.repo.glob("scripts/*.py"), *self.repo.glob("android/bench/*.py")]:
             path.write_text("raise SystemExit('this code came with a move of the checkout')\n", encoding="utf-8")
         job.wait(timeout=240 * SLOW)
@@ -1164,11 +1197,12 @@ Get-GpuEngineUsers"""
         self.no_trace()
 
     def test_the_pc_restarts(self):
-        job = self.start("auto", "--only", KEY)
-        self.until(self.running("r02_run1 start"))
+        job = self.pause_at("r02_run1")
         (self.scene / "down").touch()
         self.end_processes()
-        time.sleep(2)
+        self.until(lambda: not self.pc_processes())
+        self.as_they_come()
+        self.until(lambda: "SSH session 2 ended:" in self.said())
         self.assertTrue(self.mark.exists(), "a restart leaves the marks")
         (self.scene / "down").unlink()
         self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
@@ -1180,10 +1214,14 @@ Get-GpuEngineUsers"""
         self.assertEqual(self.ledger()[-1]["reason"], "4 of 4 rows")
 
     def test_the_pc_gives_no_answer_when_the_slot_starts(self):
+        # The first attempt is scp. Each retry starts with ssh to remove a partial copy.
+        ssh = self.pc / "bin-near/ssh"
+        standin.script(ssh, '#!/bin/bash\necho retry >> "$STANDIN/retries"\n' + ssh.read_text())
         (self.scene / "down").touch()
         job = self.start("auto", "--only", KEY)
         self.until(lambda: "does not take the week's folder (scp: exit 255: ssh: connect to host pc port 22: Operation timed out)" in self.said())
-        time.sleep(2)
+        retries = self.pc / "retries"
+        self.until(lambda: retries.exists() and len(retries.read_text().splitlines()) >= 2)
         self.assertIsNone(job.poll(), "it asks again")
         (self.scene / "down").unlink()
         self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
@@ -1325,7 +1363,7 @@ Get-GpuEngineUsers"""
         self.no_trace()
 
     def test_the_pc_gives_no_answer_until_the_start_is_too_late(self):
-        self.schedule["devices"][KEY]["start_within_minutes"] = 0.1
+        self.schedule["devices"][KEY]["start_within_minutes"] = 0.1 * SLOW
         self.write()
         (self.scene / "down").touch()
         self.fire(rc=5)
@@ -1336,10 +1374,11 @@ Get-GpuEngineUsers"""
         end = datetime.datetime.now() + datetime.timedelta(seconds=75 * SLOW)
         self.schedule["devices"][KEY]["release_by"] = f"{end + datetime.timedelta(seconds=59):%H:%M}"
         self.write()
-        job = self.start("auto", "--only", KEY)
-        self.until(self.running("r00_run2 start"))
+        job = self.pause_at("r00_run2")
         (self.scene / "down").touch()
         self.end_processes()
+        self.until(lambda: not self.pc_processes())
+        self.as_they_come()
         self.assertEqual(job.wait(timeout=240 * SLOW), 5, self.said())
         row = self.ledger()[-1]
         self.assertRegex(row["reason"], "^the PC gave no answer until .* its records are fetched at the next firing")
@@ -1354,9 +1393,9 @@ Get-GpuEngineUsers"""
         engine = self.pc / "bench" / "engines" / "litert-v0.21.0" / "litert_lm_advanced_main_windows.exe"
         preference = self.pc / "registry" / str(engine).replace("/", "_")
         preference.write_text("GpuPreference=1;", encoding="utf-8")
-        run = subprocess.Popen([str(engine), "300"], executable="/bin/sleep")
+        run = subprocess.Popen([str(engine)], executable="/bin/cat", stdin=subprocess.PIPE)
         self.addCleanup(run.wait)
-        self.addCleanup(run.kill)
+        self.addCleanup(run.stdin.close)
         (self.scene / "down").unlink()
         self.fire("auto")
         self.assertTrue(run.poll() is None and preference.exists() and theirs.exists(), "another's work goes on")
@@ -1367,8 +1406,7 @@ Get-GpuEngineUsers"""
         self.assertRegex(self.own_lines()[-1]["reason"], "^no row gave a record|^\\d of 2 rows", self.said())
 
     def test_only_the_driver_is_ended(self):
-        job = self.start("auto", "--only", KEY)
-        self.until(self.running("r01_run2 start"))
+        job = self.pause_at("r01_run2")
         log = next(self.pc.glob("bench/week-*/job.log")).read_text(encoding="utf-8")
         os.kill(int(re.search(r"pid (\d+)", log)[1]), signal.SIGKILL)
         self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
@@ -1376,10 +1414,7 @@ Get-GpuEngineUsers"""
         self.assertIn("the PC: FAILED its process was ended", self.ledger()[-1]["reason"])
 
     def test_the_driver_and_its_list_are_ended(self):
-        (self.scene / "engine-seconds").write_text("300", encoding="utf-8")
-        job = self.start("auto", "--only", KEY)
-        self.until(self.running("r00_run1 start"))
-        time.sleep(1)
+        job = self.pause_at("r00_run1")
         lines = subprocess.run(["ps", "-ww", "-eo", "pid=,args="], capture_output=True, text=True, check=True).stdout.splitlines()
         ours = [int(ln.split()[0]) for ln in lines if str(self.pc / "bench" / "week-") in ln and "-Do guard" not in ln and "powershell" not in ln
                 and ("run_job.ps1" in ln or "-Do run" in ln)]
@@ -1400,11 +1435,10 @@ Get-GpuEngineUsers"""
             self.assertEqual(week.attend({}, until), done)
 
     def test_the_week_and_its_guard_are_ended(self):
-        end = datetime.datetime.now() + datetime.timedelta(seconds=45 * SLOW)
+        end = datetime.datetime.now() + datetime.timedelta(seconds=75 * SLOW)
         self.schedule["devices"][KEY]["release_by"] = f"{end + datetime.timedelta(seconds=59):%H:%M}"
         self.write()
-        job = self.start("auto", "--only", KEY)
-        self.until(self.running("r00_run2 start"))
+        job = self.pause_at("r00_run2")
         lines = subprocess.run(["ps", "-ww", "-eo", "pid=,args="], capture_output=True, text=True, check=True).stdout.splitlines()
         for ln in lines:        # all but the open session
             if str(self.pc) in ln and " -File " in ln and " -Text " not in ln:
@@ -1678,11 +1712,11 @@ Get-Download $file $to $archive
     def test_an_older_list_stops_during_a_silent_session(self):
         import threading
         week, state, _ = self.finished_week()
-        state["release"] = (datetime.datetime.now() + datetime.timedelta(seconds=1)).isoformat()
+        state["release"] = (datetime.datetime.now() + datetime.timedelta(seconds=SLOW)).isoformat()
         stopped = threading.Event()
 
         def wait(*args):
-            self.assertTrue(stopped.wait(5))
+            self.assertTrue(stopped.wait(30 * SLOW))
             self.assertFalse(self.hold.exists())
             return "STOPPED"
 
@@ -1696,32 +1730,42 @@ Get-Download $file $to $archive
     def test_a_timer_at_the_end_cannot_take_the_next_hold(self):
         import threading
         week, state, _ = self.finished_week()
-        state["release"] = (datetime.datetime.now() + datetime.timedelta(seconds=0.1)).isoformat()
+        state["release"] = (datetime.datetime.now() + datetime.timedelta(seconds=SLOW)).isoformat()
         read, resume, stopped = threading.Event(), threading.Event(), threading.Event()
+        resumed = []
         main, original = threading.current_thread(), windows_week.hold_text
 
         def hold(path):
             text = original(path)
             if threading.current_thread() is not main:
                 read.set()
-                resume.wait(1)
+                resumed.append(resume.wait(30 * SLOW))
             return text
 
+        # The callback has read the old hold. Let it finish when close waits for it.
+        # Without the join, fetch installs the new hold before the callback resumes.
+        join = threading.Timer.join
+        def finish(timer):
+            resume.set()
+            join(timer)
+
         def answer(*args):
-            self.assertTrue(read.wait(5))
+            self.assertTrue(read.wait(30 * SLOW))
             return "OK"
 
         def fetch(*args):
             self.hold.write_text("another owner")
             resume.set()
-            self.assertTrue(stopped.wait(5))
+            self.assertTrue(stopped.wait(30 * SLOW))
             raise OSError
 
         with mock.patch.object(windows_week, "host_facts", return_value=self.facts), \
                 mock.patch.object(week, "environment"), mock.patch.object(week, "attend", answer), \
+                mock.patch.object(threading.Timer, "join", finish), \
                 mock.patch.object(windows_week, "hold_text", hold), mock.patch.object(week, "fetch", fetch), \
                 mock.patch.object(week, "stop_files", lambda s: stopped.set()), self.assertRaises(windows_week.End):
             week.close(state, datetime.datetime.now() + datetime.timedelta(minutes=1))
+        self.assertEqual(resumed, [True])
         self.assertEqual(original(self.hold), "another owner")
 
     def test_the_hold_ends_before_the_last_ssh_session(self):
@@ -1959,7 +2003,7 @@ function Start-Sleep {}
 """ + body + (switch + cases if start else ""))
         got = subprocess.run([PWSH, "-NoProfile", "-File", str(script), "-WeekDir", str(folder), "-Do", "start" if start else "look"],
                              env={**self.env(), "PATH": str(self.pc / "bin") + ":" + os.environ["PATH"]},
-                             text=True, capture_output=True, timeout=20 * SLOW)
+                             text=True, capture_output=True, timeout=90 * SLOW)
         self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
         return got.stdout.splitlines()
 
@@ -2039,16 +2083,27 @@ try { Assert-EngineFree $dir; 'free' } catch { "$_" }
 """, evening=False), [r"a process is running from engines\llama-cpu"])
 
     def test_morning_stops_a_stalled_download(self):
-        self.file_curl('''
+        self.file_curl(f'''
+    echo $$ > "$to.pid"
     printf a > "$to"
-    read -rt 5 <> <(:)
+    read -rt {30 * SLOW} <> <(:)
     printf abc > "$to"
 ''')
         self.assertEqual(self.file_step("""
-$fileEnd = [DateTime]::UtcNow.AddSeconds(2)
-$week.stopAt = $fileEnd
+# Expire the deadline only after curl has written its prefix. Keep the real time check.
+$check = ${function:Assert-FileTime}
+function Get-CurlProcess {
+    Get-Process -Id ([int][IO.File]::ReadAllText("$part.pid")) -ErrorAction SilentlyContinue
+}
+function Assert-FileTime([long]$Bytes = 0) {
+    if ([IO.File]::Exists($part) -and [IO.File]::ReadAllText($part) -eq 'a' -and (Get-CurlProcess)) {
+        $script:fileEnd = $week.stopAt = [DateTime]::UtcNow
+    }
+    & $check $Bytes
+}
 try { Get-Download $file $to } catch { "$_" }
 [IO.File]::ReadAllText($part)
+if (Get-CurlProcess) { "curl still running" }
 """, evening=False), ["the time was up", "a"])
 
     def test_evening_hash_checks_for_stop_between_reads(self):
@@ -2121,13 +2176,14 @@ exit 28
 
     def test_evening_download_ends_on_time(self):
         model, part = self.slow_download()
-        job = self.evening(45 * SLOW)
-        self.until(part.exists)
+        seconds = 75 * SLOW
+        job = self.evening(seconds)
+        self.until(lambda: part.exists() and part.read_bytes() == b"Q")
         args = (self.pc / "curl.log").read_text().split()
         self.assertIn("--max-time", args)
         self.assertEqual(args[args.index("-C") + 1], "-")
-        self.assertTrue(0 < int(args[args.index("--max-time") + 1]) <= 45 * SLOW)
-        self.assertEqual(job.wait(timeout=75 * SLOW), windows_week.dj.EXIT_DEVICE, self.said())
+        self.assertTrue(0 < int(args[args.index("--max-time") + 1]) <= seconds)
+        self.assertEqual(job.wait(timeout=seconds + 30 * SLOW), windows_week.dj.EXIT_DEVICE, self.said())
         self.no_trace()
         self.assertIn(model.name, self.ledger()[-1]["reason"])
         self.assertEqual(part.read_bytes(), b"Q")
@@ -2144,12 +2200,13 @@ exit 28
 
     def test_evening_short_for_a_hash(self):
         model = self.pc / "models" / native.GGUF
+        # Leave time for PowerShell to start but keep the sparse file too large to read.
         with model.open("wb") as fh:
-            fh.truncate(20 * 2**30)
+            fh.truncate(int(30 * SLOW * 2**30))
         next(f for f in self.files["files"] if f["file"] == model.name)["bytes"] = model.stat().st_size
         self.files_path.write_text(json.dumps(self.files))
         self.on_hash(f'if ($LiteralPath -eq "{model}") {{ throw "hash began" }}')
-        self.assertEqual(self.evening(60).wait(timeout=120 * SLOW), windows_week.dj.EXIT_DEVICE, self.said())
+        self.assertEqual(self.evening(90 * SLOW).wait(timeout=120 * SLOW), windows_week.dj.EXIT_DEVICE, self.said())
         self.assertIn(f"{model.name} (too little time", self.ledger()[-1]["reason"])
 
     def test_evening_stop_during_hash(self):
@@ -2198,7 +2255,7 @@ exit 28
     def interrupt_evening(self, sender, asleep=False):
         model, part = self.slow_download()
         self.evening()
-        self.until(part.exists)
+        self.until(lambda: part.exists() and part.read_bytes() == b"Q")
         if not sender:
             self.end_jobs()
         week, = self.pc.glob("bench/week-*")
@@ -2477,7 +2534,7 @@ fi
         cells.write_text("".join(ln + (" threads=2" if "backend=cpu" in ln else "") + "\n" for ln in cells.read_text(encoding="utf-8").splitlines()), encoding="utf-8")
         # what others compute on the PC is no reason to wait, for nothing is timed; somebody's mark is one
         self.facts["wsl_drop_cache"] = True
-        self.schedule["devices"][KEY]["start_within_minutes"] = 0.3
+        self.schedule["devices"][KEY]["start_within_minutes"] = 0.3 * SLOW
         self.write()
         busy = {"wsl-running": "", "wsl-percent": "40", "free-gib": "8", "free-commit-gib": "10.2", "cpu": "60", "gpu-mib": "3000"}
         for name, value in busy.items():
