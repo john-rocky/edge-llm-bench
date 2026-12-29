@@ -2301,6 +2301,13 @@ function Invoke-Run($Launch, $Row, $Run) {
                     for word in ("b", "11 bytes", "1073741834 bytes free", "1073741824 stay"):
                         self.assertIn(word, why)
 
+    def test_caches_of_another_model_stay_in_place(self):
+        self.job["launches"][1].update(tool="litert", args=["{model:m.litertlm}"])
+        other = self.tmp / "m.litertlm_backup.litertlm_1_2.xnnpack_cache"
+        other.write_bytes(b"other model")
+        self.assertEqual(self.fire(21), "OK")
+        self.assertEqual(other.read_bytes(), b"other model")
+
     def test_caches_of_earlier_jobs_make_room_first(self):
         # The disk reads fuller by what lies beside the models, so the room depends on who is first.
         cache = self.tmp / "package_cache.ps1"

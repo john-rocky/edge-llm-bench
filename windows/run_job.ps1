@@ -453,7 +453,7 @@ function Remove-GpuPreference([string]$Exe) {
 # The engine's GPU caches of one model file (ml_drift's program and weight caches beside it). Callers wrap it in @().
 function Get-GpuCaches([string]$ModelFile) {
     $path = Join-Path $ModelDir $ModelFile
-    $rx = '^' + [regex]::Escape((Split-Path $path -Leaf)) + '_.+_mldrift_(program|weight)_cache\.bin$'
+    $rx = '^' + [regex]::Escape((Split-Path $path -Leaf)) + '_\d+(_\d+)?_mldrift_(program|weight)_cache\.bin$'
     return @(Get-ChildItem (Split-Path $path) -File | Where-Object { $_.Name -match $rx })
 }
 

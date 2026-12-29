@@ -40,7 +40,7 @@ function Get-EngineCaches([string]$ModelDir, $Job) {
         if (($_.args -join ' ') -match '\{model:([^}]+)\}') { [regex]::Escape($Matches[1]) }
     })
     if (-not $models.Count) { return }
-    $rx = '^(' + ($models -join '|') + ')_.+(\.xnnpack_cache|_mldrift_(weight|program)_cache\.bin)$'
+    $rx = '^(' + ($models -join '|') + ')_\d+(_\d+)?(\.xnnpack_cache|_mldrift_(weight|program)_cache\.bin)$'
     Get-ChildItem -LiteralPath $ModelDir -File | Where-Object { $_.Name -match $rx }
 }
 
