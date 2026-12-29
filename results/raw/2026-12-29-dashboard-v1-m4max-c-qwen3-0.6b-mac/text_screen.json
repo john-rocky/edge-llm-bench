@@ -1,0 +1,53 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-29T13:48:31+09:00",
+ "written_by": "scripts/session_check.py ea9f5cfdc",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "core-ai-ane core-ai/qwen3-0.6b-stock-ctx2048 long-context-1024-gen256 (1.0.0-10-gbd3c539)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, let's tackle this query. The user wants me to list 25 distinct things on-device AI that a phone can do a cloud model can't, with explanations. Th…",
+   "run_rules": {
+    "0CDF678C-E7C1-490C-9239-D30223EFA815": [],
+    "1BABC000-D789-4C79-A6AC-FB271CDA0218": [],
+    "3E1AD87A-2420-4D92-925A-BABDF1D802C2": [],
+    "B5257BF3-B981-4BC0-A5B3-1C44C75868EE": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "Okay, the user wants an explanation of on-device AI in simple terms. Let me start by understanding what on-device AI is. From what I remember, AI is a big topi…",
+   "run_rules": {
+    "0FC25512-734B-4A6E-95D1-DC50536B961F": [],
+    "8AE733F5-E273-4BD8-9400-43409C5A4710": [],
+    "B4D77985-88D8-437B-8826-A92538B9D501": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "1A791E82-28AC-4B1D-BF69-6F17B9DA01AB": [],
+    "4C733126-8DE1-44BF-A0E1-8FDE8006306C": [],
+    "8F4D1635-04AA-4CAA-8CCE-49A5BA16BDB8": []
+   }
+  }
+ }
+}
