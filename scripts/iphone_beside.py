@@ -645,7 +645,19 @@ def pairs_of(root, old, new):
         if (said.get("kind"), said.get("old"), said.get("new")) != (KIND, old, new):
             continue
         sittings += 1
-        for entry in mac_beside.read_json(path.with_name("beside_pairs.json"), {}).get("pairs", []):
+        pairs = mac_beside.read_json(path.with_name("beside_pairs.json"), {}).get("pairs", [])
+        if said.get("phone"):
+            # A stop after close but before session leaves an attempt without publishable pairs.
+            if not said.get("blocks"):
+                continue
+            engine, tag = said["beside"].split("=", 1)
+            name = session_name(said["blocks"][0]["began"][:10], said["phone"], engine, tag)
+            folder = path.parent.parent / name
+            if mac_beside.read_json(folder / "SESSION.json", {}).get("admitted") is not True:
+                continue
+            ready = mac_beside.read_json(folder / "beside_pairs.json", {}).get("pairs", [])
+            pairs = [p for p in pairs if p in ready]
+        for entry in pairs:
             have[entry["slug"]] = have.get(entry["slug"], 0) + bool(entry.get("counts"))
     return have, sittings
 

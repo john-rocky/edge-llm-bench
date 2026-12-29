@@ -305,6 +305,20 @@ class Ends(Beside):
         self.assertEqual(copies, sources)
         self.assertEqual(len(list(folder.glob("device-jsonl/*__besidev2.json"))), 8)
 
+    def test_pairs_wait_for_the_session_to_reach_the_post(self):
+        code, pairs, _, said = self.sit()
+        self.assertEqual(code, 0)
+        raw = self.tmp / "results/raw"
+        day = said["blocks"][0]["began"][:10]
+        out = (raw / "c1").rename(raw / f"{day}-iphone-beside-litert-lm-v2-p")
+        session = raw / b.session_name(day, "p", "litert-lm", "v2")
+        # A stop before the final rename leaves only the working copy of the pairs.
+        staged = session.rename(out / "staged")
+        history = lambda: b.pairs_of(self.tmp, said["old"], said["new"])
+        self.assertEqual(history(), ({}, 1))
+        staged.rename(session)
+        self.assertEqual(history(), ({p["slug"]: 1 for p in pairs}, 1))
+
     def test_the_session_names_the_phone_as_the_schedule_does(self):
         path = self.tmp / "ops/dashboard-v1/schedule.json"
         path.parent.mkdir(parents=True, exist_ok=True)
