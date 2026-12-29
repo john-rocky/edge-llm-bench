@@ -930,6 +930,8 @@ first step and reply of a cell come from one pass.
 - In our Mac and iPhone app the first text of LiteRT-LM can come so late that it says nothing about the first token. It is left
   out when 50 or more tokens were held back, when it comes more than 50 mean steps after the prompt in a later pass, or more
   than a minute after it. Every other record lies far below these three lines (2,928 records up to 2026-12-23).
+  The last two lines also hold on a Mac for a program that we time to its first text. mlx-vlm shows a reply of Gemma 4 word by
+  word, and Japanese has no spaces: there the text came with the last token.
 - Our Mac and iPhone app has a second clock for the prompt. Where the two clocks do not fit together in half of the runs or
   more, the number has no order.
   - In an engine's own benchmark the second clock is the time of the whole call (`wallSeconds`). The engine's prompt time and

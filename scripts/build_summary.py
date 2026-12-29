@@ -45,7 +45,7 @@ import run_flags  # noqa: E402
 import same_way  # noqa: E402
 import stored_reply  # noqa: E402
 from parsers import llama_timings, RE_LLAMA_BRACKET, is_llama_bench_record, llama_bench_counted  # noqa: E402
-from prompt_clock import ONE_ENGINE  # noqa: E402
+from prompt_clock import FIRST_TEXT, ONE_ENGINE  # noqa: E402
 
 OUT = os.path.join(ROOT, "results", "summary")
 
@@ -1134,7 +1134,8 @@ HELD_TOKENS, LATE_STEPS, STOOD_STILL_MS = 50, 50, 60_000
 def first_text_late(d):
     """Why a record's time to first token is none, in words; "" where it may stand. A time of 0 ms is no time: no text was handed
     over in the run (4 records of gemma-3-270m, v0.18.0, iPhone 17 Pro). The first text of a LiteRT-LM text task on the Mac or
-    iPhone can also come so late that it says nothing about the first token.
+    iPhone can also come so late that it says nothing about the first token. So can that of any program on a Mac that is timed from
+    the call to the first text: mlx-vlm hands a reply of Gemma 4 over word by word, and a Japanese reply has no spaces.
     Three signs, each far from every other record (2,928 records to 2026-12-23):
     - text held back: tokens picked but not handed over one by one (generatedTokenCount - streamedChunkCount). Qwen3-1.7B in
       v0.16.0 has 401 and 476 of them (16 records), every other record fewer than 20. A round with a helper model hands all its tokens
@@ -1145,8 +1146,9 @@ def first_text_late(d):
     m = d.get("metrics", {})
     if m.get("firstTokenLatencyMS") == 0:
         return "no first text was recorded"
-    if (platform_of(d) not in ("mac", "ios") or not (d.get("runtime") or "").startswith("litert-lm")
-            or (d.get("task") or "").startswith(("native-", "endurance"))):
+    if (platform_of(d) not in ("mac", "ios") or (d.get("task") or "").startswith(("native-", "endurance"))
+            or not ((d.get("runtime") or "").startswith("litert-lm")
+                    or (d.get("conditions") or {}).get("firstTokenClock") == FIRST_TEXT)):
         return ""
     first, tokens, prompt, decode = (m.get(k) for k in ("firstTokenLatencyMS", "promptTokenCount", "promptTokensPerSecond", "decodeTokensPerSecond"))
     if not (first and tokens and prompt and decode):

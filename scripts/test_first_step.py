@@ -193,6 +193,20 @@ class Summary(unittest.TestCase):
             with self.subTest(case):
                 self.assertEqual((row(*case)[0], row(*case)[2]), (case[0], None))
 
+    def test_a_text_that_mlx_vlm_held_back_to_the_end(self):
+        """A Japanese reply of 256 tokens has no spaces, so its text comes with the last token. English comes word by word."""
+        def said(first, clock="call to first text", runtime="mlx-vlm-drafter-off"):
+            return build_summary.first_text_late({
+                "runtime": runtime, "task": "short-chat-japanese-gen256", "device": {"modelIdentifier": "Mac16,9", "systemName": "macOS"},
+                "conditions": {"firstTokenClock": clock} if clock else {},
+                "metrics": {"firstTokenLatencyMS": first, "promptTokenCount": 100, "promptTokensPerSecond": 1000.0, "decodeTokensPerSecond": 50.0,
+                            "generatedTokenCount": 256}})
+        self.assertEqual(said(5200), "first text held back: it came 255 average reply steps after the prompt")
+        self.assertEqual(said(5200, runtime="mlx-lm"), said(5200))
+        self.assertEqual(said(140), "")
+        self.assertEqual(said(5200, clock="prompt pass and first pick"), "")       # llama-server says when the token was picked
+        self.assertEqual(said(5200, clock=None), "")
+
     def test_a_round_with_a_helper_model_is_one_text(self):
         """257 tokens in 65 texts: a first step and 64 rounds of 4 tokens."""
         def said(texts, **helper):

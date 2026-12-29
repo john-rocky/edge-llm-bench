@@ -5956,7 +5956,7 @@ HELPER_TEXT_NOTE = 'A “no” in “same text” means that the two speeds are 
 HELPER_MEMORY = ("On a Mac the peak memory is the process’s phys_footprint in MiB, from the prompt to the end of the reply. MLX and mlx-vlm keep the "
                  "weights in memory of their own, so the weights are in their numbers. LiteRT-LM and llama.cpp give the GPU the weights in a "
                  "mapped file, so they are not in theirs.")
-HELPER_UNTIMED = "first token not timed"
+HELPER_UNTIMED, HELPER_HELD = "first token not timed", "first text held back"
 HELPER_LEFT_OUT = "What this table leaves out, and why"
 HELPER_AVAILABILITY = "Which models have a helper model"
 HELPER_AVAILABILITY_COLUMNS = ("model", *drafters.HELPER_PROGRAMS.values())
@@ -6047,6 +6047,8 @@ def helper_left_out():
 def helper_clock_note(a):
     if a["ttft_estimate"] or any("estimate" in word for word in a["ttft_words"]):
         return " (estimate)"
+    if a["ttft_left_out"].startswith(HELPER_HELD):
+        return f" ({HELPER_HELD})"
     if a["ttft_left_out"] or a["ttft_words"] or (a["ttft"] is None and a["n"]):
         return f" ({HELPER_UNTIMED})"
     return ""

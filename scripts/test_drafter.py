@@ -1900,6 +1900,15 @@ class Apart(Fixture):
         with unittest.mock.patch.object(judge, "_raw_file", self.raw):
             self.assertIn("<td>160 / 205 (estimate)</td>", page.render(news.compute(folder)))
 
+    def test_a_first_text_that_came_with_the_end_of_the_reply(self):
+        folder = test_history_page.helper_example(os.path.join(self.dir, "helper"))
+        for r in folder.rows:
+            if drafter_of(r["runtime"]) == "on":
+                r.update(ttft_ms="", first_step_ms="", first_step_max_ms="", ttft_left_out="first text held back: it came 255 average reply steps after the prompt")
+        self.assertIn("| 160.0 / — (first text held back) |", self.helper_markdown(folder))
+        with unittest.mock.patch.object(judge, "_raw_file", self.raw):
+            self.assertIn("<td>160 / — (first text held back)</td>", page.render(news.compute(folder)))
+
     def test_helper_that_never_guessed_says_none_used(self):
         for n, (mode, report) in enumerate((("adaptive", {"guessedTokens": 0, "acceptedTokens": 0}),
                                             ("adaptive", {"passthroughReason": "no-draft"}),
