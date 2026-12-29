@@ -480,6 +480,25 @@ class HostTest(Quiet):
                 week.scrub(folder)
             self.assertEqual((folder / "a.log").read_text(), f"listening on unix://{told}/x/server.sock, models in ~/models\n")
 
+    def test_restart_replaces_a_disturbed_launch(self):
+        # The runner stopped after writing the records and before setting them aside.
+        stem = week.capture_stem(engines.LLAMA, "org/b", cpu.NATIVE)
+        folder = self.temp / "out/camp"
+        folder.mkdir(parents=True)
+        records = folder / (stem + ".jsonl")
+        records.with_suffix(".log").write_text("first launch")
+        saved = [dict(runtime=engines.LLAMA, task=cpu.NATIVE, model=dict(id="org/b"),
+                      metrics=dict(harnessStamp=cpu.LLAMA_STAMP, coldRun=i == 0,
+                                   promptTokensPerSecond=71, decodeTokensPerSecond=8),
+                      conditions={"notAlone": "other work beside the decode"} if i == 2 else {})
+                 for i in range(cpu.RUNS)]
+        records.write_text("".join(json.dumps(r) + "\n" for r in saved))
+        code, manifest, host = self.run_list()
+        self.assertEqual((code, manifest["cells_with_records"]), (0, 4))
+        self.assertNotIn("notAlone", records.read_text())
+        self.assertIn(stem, self.launched)
+        self.assertTrue(any("notAlone" in (folder / name).read_text() for name in host["setAside"]))
+
     def test_the_same_run_again_does_what_is_missing(self):
         """The machine went down in the third launch: its log is there, its records are not."""
         self.wrong = {"llama.cpp_org_b": KeyboardInterrupt()}

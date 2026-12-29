@@ -373,7 +373,13 @@ class Week:
             saved = [json.loads(line) for line in records.read_text().splitlines()]
             if any(not matches_prompt(opts, r) for r in saved):
                 raise ValueError(f"{records.name} used another native prompt. Take another campaign name.")
-            return saved
+            if not any("notAlone" in r["conditions"] for r in saved):
+                return saved
+            # A stop can interrupt capture_alone before it sets the disturbed files aside.
+            suffix = cpu.SET_ASIDE + str(time.time_ns())
+            for path in (records, records.with_suffix(".log")):
+                if path.exists():
+                    path.rename(path.with_name(path.name + suffix))
         if time.monotonic() >= self.deadline:
             raise cpu.HostBusy(f"the list did not end in its {self.args.minutes} minutes")
         path = model_path(model, opts)
