@@ -40,6 +40,33 @@ class ColourEvidence(unittest.TestCase):
             for groups in (evidence._trial_rows(path), evidence._pair_index(path)[1]):
                 self.assertEqual([r["source_record"] for rows in groups.values() for r in rows], ["1"])
 
+    def test_a_difference_needs_a_green_in_that_pair(self):
+        # Only B and C differ in the records we ask about. B drew at random, as did A.
+        line = {k: (k, {"sampler": k != "C"}) for k in KEYS}
+        def between(one, other):
+            return {one[0], other[0]} == {"B", "C"}
+        def unlike(plat, task, one, other, metric):
+            return [(w, "one", "other") for w in reasons] if between(one, other) else []
+        reasons = ["not the same context length", "not timed in the same state", "not the same wording",
+                   "the prompt had not the same number of tokens", "the first token was not timed by the same clock"]
+        def doubts(green, effects=None):
+            return list(evidence.pair_doubts(row_colours.board, "mac", "short-chat", line, SPEED, effects or {}, green))
+        with patch.multiple(row_colours.board, unlike=unlike, _warmer_by=lambda p, a, b: between(a, b),
+                            _heat_effect=lambda p, a, b: None if between(a, b) else 1,
+                            _hidden_tag_ms=lambda p, t, a, b, m: between(a, b),
+                            prompt_allowance=lambda p, t, a, b, m: between(a, b)):
+            draw = "Tokens were drawn at random and the cost for this number is unknown"
+            self.assertEqual(doubts(set()), [])
+            self.assertEqual(doubts({"A"}), [("A", draw)])
+            expected = reasons + ["The runs started warmer here and the cost for this number is unknown",
+                                  "The runs did not take turns and the cost of heat for this number is unknown",
+                                  "The first text may follow an unrecorded token", "A repeated token stood in for text"]
+            for green in ({"B"}, {"C"}, {"A", "B"}):
+                notes = doubts(green)
+                self.assertCountEqual([w for k, w in notes if k == "B"], [*expected, draw])
+                self.assertCountEqual([w for k, w in notes if k == "C"], expected)
+            self.assertNotIn(("B", draw), doubts({"C"}, {"B": [effect(105)._replace(kind="draw")]}))
+
     def test_examples(self):
         for label, numbers, changes, kept in (
             ("A", (110, 100), {"B": [effect(105)]}, {"A": "best"}),

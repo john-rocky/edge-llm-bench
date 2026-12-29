@@ -410,8 +410,11 @@ class SameState(unittest.TestCase):
         line = {i: cell("mac", arm, [v] * 3, NATIVE, metric=metric)
                 for i, (arm, v) in enumerate(zip(("mlx-swift", "litert-lm", "llama.cpp"), fast))}
         gains = {("FIXTURE-MAC", "GPU", "LiteRT-LM", board.widths.NUMBER[metric], NATIVE): 0.4}
+        for _, a in line.values():
+            a["open"] = {metric: {"words": ["an untried file"]}}
         with patch.object(board.widths, "prompt_lines", return_value=gains):
             got = board.row_marks("mac", NATIVE, line, metric, estimate=dict(enumerate(fast)))
+        self.assertEqual({k for k, notes in got.notes.items() if ("an untried file",) * 2 in notes}, {0, 2})
         self.assertEqual((got.marks, got.why), ({0: "best", 1: "grey"}, {1: board.PROMPT_COST}))
         dice = random.Random(26)
         for turn in range(1500):
@@ -646,7 +649,9 @@ class SameState(unittest.TestCase):
                 self.assertEqual("the side that drew its tokens" in words, who is None, words)
                 self.assertEqual(board.by_numbers("mac", LONG, *pair)[0], "open" if who is None else "order")
             marked = board.row_marks("mac", LONG, {"file": one, "other": other})
-            self.assertEqual(any("cost for this number is unknown" in whole for _, whole in marked.notes.get("file", ())), ours > theirs)
+            draw = "Tokens were drawn at random and the cost for this number is unknown"
+            self.assertEqual([whole for _, whole in marked.notes["file"]].count(draw), 1)
+            self.assertNotIn(draw, str(marked.notes.get("other")))
             self.assertEqual(marked.marks.get("file"), "best" if ours > theirs else None)
             self.assertIn(note.capitalize() + ".", board.row_notes("mac", LONG, one))
             self.assertNotIn(note, board._with_file_note("mac", *one, str(ours), "—")[0])
@@ -2016,6 +2021,82 @@ class SameState(unittest.TestCase):
         self.assertEqual(self.letters((400, 900), "ttft_ms"), "g-")
         self.assertEqual(board.row_marks("mac", NATIVE, {"a": cell("mac", "mlx-swift", [1] * 3, NATIVE)}, "mem_peak_mb"), ({}, {}, {}, None, {}, None, (), (), None))
 
+    def test_slower_numbers_keep_their_own_doubts(self):
+        package = "our own build; the maker's package has not been measured here"
+        draw = "Tokens were drawn at random and the cost for this number is unknown"
+
+        def untried(a):
+            return dict(a, sampler="file", open={"decode_tps": {"words": [package, package]}})
+
+        for speeds in ((200, 100), (300, 200, 100)):
+            with self.subTest(speeds=speeds):
+                change = {i: untried for i in range(1, len(speeds))}
+                got = self.colours(speeds, change=change)
+                self.assertEqual(got.marks, {"a": "best"})
+                for key in "bc"[:len(speeds) - 1]:
+                    self.assertEqual([whole for _, whole in got.notes[key] if whole in (package, draw)], [package, draw])
+                self.assertNotIn(package, str(got.notes.get("a")))
+        file = board.UNTRIED_FILE
+        got = self.colours((300, 200, 100), change={1: lambda a: dict(a, open={"decode_tps": {"words": [file]}}), 2: untried})
+        self.assertIn(("another file not tried", file), got.notes["b"])
+        self.assertIn(("the maker's package not tried here", package), got.notes["c"])
+
+    def test_doubts_wait_for_a_surviving_green(self):
+        evidence = row_colours.colour_evidence
+        trial = evidence.Effect("measured form", 140, 140, "a measured form gives a different result (trial)", "try it", "test", True)
+        with patch.object(row_colours, "width", return_value=Fraction(5)), \
+                patch.object(evidence, "collect", return_value=({"b": [trial]}, {"b": ["untried package"]})), \
+                patch.object(row_colours, "_known_of", return_value=("numbers", ["not the same wording"])):
+            got = self.colours((130, 100))
+        self.assertEqual((got.marks, got.note, list(got.notes)), ({}, None, ["a"]))
+        self.assertIn("no green, because", got.notes["a"][0][0])
+        self.assertIn("140", got.notes["a"][0][0])
+
+    def test_no_doubts_for_one_number_grey_numbers_or_no_width(self):
+        with patch.object(row_colours.colour_evidence, "collect", side_effect=AssertionError):
+            self.assertEqual(self.colours((100,), unlike={"a": "alone"}).notes, {"a": [("alone", "alone")]})
+            grey = self.colours((200, 100), outside={"a": "wrong", "b": "out"})
+            self.assertEqual((grey.marks, grey.why, grey.notes), ({"a": "grey", "b": "grey"}, {"a": "wrong", "b": "out"}, {}))
+            form = self.colours((200, 100), forms={"b": "other build"})
+            self.assertEqual((form.marks, form.notes), ({}, {"b": [("other build", "other build")]}))
+            self.assertEqual(self.colours((200, 100), evidence=False).notes, {})
+            with patch.object(row_colours, "width", return_value=None):
+                skipped = self.colours((200, 100), unlike={"b": "own words"})
+                self.assertEqual((skipped.marks, skipped.notes), ({}, {"b": [("own words", "own words")]}))
+                self.assertIn("not compared", skipped.uncompared[0])
+
+    def test_doubts_stay_on_their_processor_and_speed(self):
+        arms = ("litert-lm-gpu", "llama.cpp-gpu", "litert-lm-cpu")
+        def changed(a):
+            return dict(a, open={metric: {"words": ["untried here"]} for metric in board.SPEEDS})
+        change = dict.fromkeys(range(3), changed)
+        reply = self.colours((300, 200, 100), arms=arms, change=change)
+        self.assertEqual(reply.marks, {"a": "best"})
+        self.assertEqual({k for k, notes in reply.notes.items() if ("untried here",) * 2 in notes}, {"a", "b"})
+        prompt = self.colours((300, 200, 100), "prefill_tps", change, arms=arms, outside={"a": "wrong"})
+        self.assertEqual((prompt.marks, prompt.notes), ({"a": "grey"}, {}))
+
+    def test_estimate_and_callers_words_stay_beside_their_doubts(self):
+        def changed(a):
+            return dict(a, open={"prefill_tps": {"words": ["untried here"]}})
+        got = self.colours((300, 200, 100), "prefill_tps", {1: changed, 2: changed}, estimate={"b": 200}, unlike={"c": "my words"})
+        self.assertEqual(got.marks, {"a": "best"})
+        self.assertEqual(set(got.pairs.values()), {"numbers"})
+        for key, original in (("b", row_colours.UNTIMED), ("c", "my words")):
+            self.assertEqual([few for few, _ in got.notes[key]], [original, "untried here"] + (["prompt clock not known"] if key == "c" else []))
+
+    def test_only_the_shared_reason_that_is_printed_can_replace_a_doubt(self):
+        sessions, context = "measured in different sessions", "not the same context length"
+        with patch.object(row_colours, "_known_of", return_value=("numbers", [sessions, context])), \
+                patch.object(board, "unlike", return_value=[(context, "short", "long")]):
+            for arms in (("litert-lm-gpu", "llama.cpp-gpu", "litert-lm-cpu", "llama.cpp"),
+                         ("litert-lm-cpu", "llama.cpp", "litert-lm-gpu", "llama.cpp-gpu")):
+                got = self.colours((300, 100, 300, 100), arms=arms)
+                self.assertEqual(got.note, ("measured in different sets of runs", sessions))
+                for key in "abcd":
+                    self.assertEqual(got.notes[key].count(("different context lengths", context)), 1)
+                    self.assertNotIn(got.note, got.notes[key])
+
     def test_green_includes_the_width_from_the_fastest(self):
         with patch.object(row_colours, "width", return_value=row_colours.Fraction(5)):
             for values, marks in (((100, 96, 92, 88), "gg--"), ((4350, 4330, 4140), "gg-"), ((4350, 4330, 4100), "gg-"), ((100, 96, 91.5), "gg-"), ((100, 95), "g-")):
@@ -2387,7 +2468,7 @@ class SameState(unittest.TestCase):
         with patch.object(row_colours, "_known_of", lambda plat, task, one, other, *_: ("order", []) if "mlx-swift" in (one[0], other[0]) else ("numbers", [apart])):
             got = board.row_marks("mac", NATIVE, line)
         self.assertEqual((got.marks, got.note, got.pairs["b", "c"], got.reasons), ({"a": "best"}, None, "numbers", (sets,)))
-        self.assertEqual(got.notes, {"a": [(state, "not timed in the same state")]})
+        self.assertEqual(got.notes, {k: [(state, "not timed in the same state")] for k in ("a", "c")})
         self.assertEqual(board.table_note({"A": row_(sets), "B": got}), ("The numbers in this table were measured in different sets of runs.", {}))
 
     def test_each_processor_has_its_own_colours(self):

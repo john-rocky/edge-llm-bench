@@ -534,12 +534,21 @@ def fastest(row, metric):
     return _of_the_line(judge.fastest, row, metric) or (None, {})
 
 
+def _visible(row, runtimes):
+    return {rt: line for rt, line in row["cells"].items() if (runtimes is None or rt in runtimes) and not line.get("fallback")}
+
+
+def _forms(row, visible):
+    return judge.colour_forms(row["platform"], row["task"], {rt: _asked(cell["current"]) for rt, cell in visible.items()},
+                              {rt for rt, cell in visible.items() if older(cell) or cell["outdated"]})
+
+
 def marks(row, metric, runtimes=None, *, evidence=True):
     """The colours of a row's numbers and the notes beside them (row_colours.row_marks), by the names of row["cells"]. runtimes: the columns that the table
     shows, None = all of them. Older versions and builds outside releases keep their colour. Memory has no order and
     no colour here, because the programs do not hold their files in the same kind of memory (methodology/memory.md): it is grey where it is known to be
     wrong, else it has notes only."""
-    visible = {rt: line for rt, line in row["cells"].items() if (runtimes is None or rt in runtimes) and not line.get("fallback")}
+    visible = _visible(row, runtimes)
     cells = {rt: line for rt, line in visible.items() if printed(line["current"], metric)[0]}
     points, where = settled(row), (row["platform"], row["task"])
     line, shown = {rt: _asked(points[rt]) for rt in cells}, {rt: printed(points[rt], metric) for rt in cells}
@@ -547,15 +556,15 @@ def marks(row, metric, runtimes=None, *, evidence=True):
         why = {rt: reason for rt, one in line.items() if (reason := judge.known_wrong(*where, *one, metric))}
         notes = {rt: [note] for rt, one in line.items() if rt not in why and (note := judge.memory_note(row["platform"], *one))}
         return judge.RowMarks(dict.fromkeys(why, "grey"), why, notes, None, {}, None)
-    forms = judge.colour_forms(*where, {rt: _asked(points[rt]) for rt in visible},
-                               {rt for rt, cell in visible.items() if older(cell) or cell["outdated"]})
-    found = judge.row_marks(*where, line, metric, decimals((points[rt] for rt in cells), metric), forms=forms,
+    affected = file_colours(row, metric, cells)
+    found = judge.row_marks(*where, line, metric, decimals((points[rt] for rt in cells), metric), forms=_forms(row, visible),
+                            file_places=affected,
                             display_digits=lambda value: number_decimals(metric, value),
                             spans={rt: span for rt, (_, span) in shown.items() if span}, evidence=evidence,
                             estimate={rt: value for rt, (value, span) in shown.items() if span and None in span},
                             unlike={rt: f"older version {version_name(x['current']['engine'])}" for rt, x in cells.items()
                                     if x["outdated"] and not judge.release_mark(x["current"]["a"])})
-    if not (affected := file_colours(row, metric, cells)):
+    if not affected:
         return found
     by_column = {rt: judge.place(row["platform"], line["arm"]) for rt, line in cells.items()}
     places = affected.keys() & by_column.values()
@@ -614,13 +623,19 @@ def visible_marks(row, metric, runtimes=None):
     if found.files and not found.marks:      # the note about the files says why no colour stands there: a reason for one of them adds nothing
         notes = {rt: rest for rt, values in notes.items() if (rest := [pair for pair in values if not LOST_COLOUR.search(pair[0])])}
     if metric in judge.SPEEDS:
-        for rt, rank in found.marks.items():
-            if rank == "best":
-                point = row["cells"][rt]["current"]
-                existing = notes.get(rt, [])
-                said = " ".join(itertools.chain(*existing))
-                if words := list(record_doubts(point, metric, said)):
-                    notes[rt] = [*existing, *((word, word) for word in words)]
+        green = {rt for rt, rank in found.marks.items() if rank == "best"}
+        # Pairs are bidirectional, within one processor and speed. They include alternative builds.
+        rivals = {rt for rt, other in found.pairs if other in green} - green
+        if rivals:
+            rivals.difference_update(_forms(row, _visible(row, runtimes)))
+        for rt in row["cells"]:
+            if rt not in green and rt not in rivals:
+                continue
+            point = row["cells"][rt]["current"]
+            existing = notes.get(rt, [])
+            said = " ".join(itertools.chain(*existing))
+            if words := list(record_doubts(point, metric, said)):
+                notes[rt] = [*existing, *((word, word) for word in words)]
     if "eligible" in row:
         if note and note[0] == "files of different bits":
             note = None

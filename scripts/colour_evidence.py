@@ -11,7 +11,7 @@ from fractions import Fraction
 from math import inf
 from pathlib import Path
 from statistics import median
-from typing import NamedTuple
+from typing import NamedTuple, Union
 
 import prompt_clock
 import run_flags
@@ -21,7 +21,7 @@ from bench_common import of_sessions_that_count
 class Effect(NamedTuple):
     kind: str
     low: Fraction
-    high: Fraction | float
+    high: Union[Fraction, float]
     reason: str
     finish: str
     records: str
@@ -629,7 +629,7 @@ def _reply_clock_range(board, task, point, printed):
 
 
 def collect(board, plat, task, where, line, values, metric, spans):
-    """Collect sizes from the number's own records and from applicable paired measurements."""
+    """Collect measured effects and each number's own doubts. Differences wait until we know which greens survive."""
     effects, doubts = collections.defaultdict(list), collections.defaultdict(list)
     for k, one in line.items():
         arm, a = one
@@ -754,28 +754,33 @@ def collect(board, plat, task, where, line, values, metric, spans):
                 effects[k].extend(_project_first_token(e, tokens, times[k], values[k]) for e in measured.get(k, ()))
     elif metric == "decode_tps":
         _anchors(board, plat, task, line, effects)
+        for k, one in line.items():
+            if board._second_pass_effect(plat, one, metric) != 1:
+                doubts[k].append("The second pass alone supplied this number")
+    return effects, doubts
+
+
+def pair_doubts(board, plat, task, line, metric, effects, green):
+    """Yield the number concerned and the difference, in both directions where it applies to both."""
     for k, one in line.items():
         for o, other in line.items():
-            if k == o:
+            if k == o or (k not in green and o not in green):
                 continue
             for why, mine, theirs in board.unlike(plat, task, one, other, metric):
                 if mine != theirs and why.startswith(("the context length", "not the same context length",
                                                        "not timed in the same state", "not the same wording",
                                                        "the prompt had not", "the first token was not timed")):
-                    doubts[k].append(why)
+                    yield k, why
             if board._warmer_by(plat, one, other):
-                doubts[k].append("The runs started warmer here and the cost for this number is unknown")
+                yield k, "The runs started warmer here and the cost for this number is unknown"
             if board._heat_effect(plat, one, other) != 1:
-                doubts[k].append("The runs did not take turns and the cost of heat for this number is unknown")
+                yield k, "The runs did not take turns and the cost of heat for this number is unknown"
             if board._hidden_tag_ms(plat, task, one, other, metric):
-                doubts[k].append("The first text may follow an unrecorded token")
-            if one[1].get("sampler") and not other[1].get("sampler") and not any(e.kind == "draw" for e in effects[k]):
-                doubts[k].append("Tokens were drawn at random and the cost for this number is unknown")
+                yield k, "The first text may follow an unrecorded token"
+            if one[1].get("sampler") and not other[1].get("sampler") and not any(e.kind == "draw" for e in effects.get(k, ())):
+                yield k, "Tokens were drawn at random and the cost for this number is unknown"
             if board.prompt_allowance(plat, task, one, other, metric):
-                doubts[k].append("A repeated token stood in for text")
-            if metric == "decode_tps" and board._second_pass_effect(plat, one, metric) != 1:
-                doubts[k].append("The second pass alone supplied this number")
-    return effects, doubts
+                yield k, "A repeated token stood in for text"
 
 
 def _source_key(source, record):

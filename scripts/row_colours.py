@@ -261,7 +261,7 @@ def colour_forms(plat, task, line, ineligible=()):
 
 
 def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unlike=None, estimate=None, *,
-              forms=None, spans=None, evidence=True, display_digits=None):
+              forms=None, spans=None, evidence=True, display_digits=None, file_places=()):
     """The colours of one row. Only numbers of one processor are held against each other. line: {key: (arm, arm_row result)}, every number that the
     row shows for this metric. estimate: {key: value}, the one number by which a prompt speed is painted whose first word was not timed and which the
     table prints as a range; without it such a number goes by ordered_number, never by its upper end.
@@ -277,6 +277,7 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
     can download, an older version, a reply that repeats itself, an estimate, or `unlike`: {key: why}, a caller's own words. note and wide: one such pair
     or None, the ※ beside the model's name, for what concerns the row: note, as two days; wide, where two green numbers are more than 5 % apart. days is a third one, for a caller
     who knows that numbers of the row are of two sets of runs (standings.visible_marks). FileRowMarks adds a pair for colours that depend on the public files in front.
+    file_places: processors where the page will remove green for file choice. No doubt here rests on those colours.
     table_note takes out what holds for most rows of a table.
     uncompared: sentences, () = none: where width() is None, the numbers of that processor have no colour but grey, no order and no reason for a ※ of the
     row; table_note says such a sentence once. reasons: the few words of every reason for the row, note's own first; so table_note calls no row an exception
@@ -295,8 +296,9 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
     for key in judged:
         if key not in why:
             rows[board.place(plat, line[key][0])].append(key)
+    doubts = {}
     for where, keys in rows.items():
-        doubts, note_colours = {}, set()
+        note_colours = set()
         own = {k: ([(unlike[k], unlike[k])] if k in unlike else []) + _of_itself(plat, task, judged[k], metric, k in estimate) for k in keys}
         if len(keys) > 1:
             device = judged[keys[0]][1].get("device", "")
@@ -320,12 +322,12 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
                 sure = (_sure_colours(read, value, {k: v for k, v in without.items() if k in read}, metric, percent)
                         if len(read) > 1 else {})
             colours = {k: "best" for k in read if sure.get(k) == "best"}
-            note_colours = set(colours)
             if evidence and colours and len(read) > 1:
                 row_values = {k: value[k] for k in read}
-                measured, doubts = colour_evidence.collect(board, plat, task, where, {k: judged[k] for k in read},
-                                                          {k: colour_evidence.exact(shown[k]) for k in read}, metric, spans or {})
-                measured = colour_evidence.rounded_effects(measured, precision)
+                compared = {k: judged[k] for k in read}
+                effects, personal = colour_evidence.collect(board, plat, task, where, compared,
+                                                            {k: colour_evidence.exact(shown[k]) for k in read}, metric, spans or {})
+                measured = colour_evidence.rounded_effects(effects, precision)
                 kept = colour_evidence.surviving(colours, row_values, measured, metric, percent)
                 for k in colours:
                     if k in kept:
@@ -335,6 +337,12 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
                     own[k].append(colour_evidence.loss_note(column_name(k, judged), column_name(source, judged),
                                                             metric, precision, point[source], effect, joint, row_values[source]))
                 colours = kept
+                if colours and where not in file_places:
+                    doubts.update(personal)
+                    for k, words in colour_evidence.pair_doubts(board, plat, task, compared, metric, effects, colours):
+                        doubts.setdefault(k, []).append(words)
+            if where not in file_places:
+                note_colours = set(colours)
             marks.update(colours)
             green = [k for k in read if colours.get(k) == "best"]
             if any(_better(value[k], value[o], metric, CLEAR) for k, o in itertools.permutations(green, 2)):
@@ -364,23 +372,23 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
                 if not whose:
                     left.append(w)
             (of_row if coloured else others).update(list(dict.fromkeys(left)))
-        row_words = {note_words(words) for words in of_row}
-        for k, words_in_record in doubts.items():
-            if k not in marks:
-                continue
-            for words in dict.fromkeys(words_in_record):
-                few = note_words(words)
-                already = {existing for existing, _ in own[k]}
-                if few in already or few in row_words:
-                    continue
-                if words.startswith("older version") and any(w.startswith("older version") for w in already):
-                    continue
-                own[k].append((few, words))
         notes.update({k: said for k, said in own.items() if said})
+    most = max(of_row, key=of_row.get, default=None)        # the reason that most pairs share, the first where several do
+    # Only the reason chosen for the row can stand in for a note beside a number.
+    shared = most and note_words(most)
+    for k, words_in_record in doubts.items():
+        already = {few for few, _ in notes.get(k, ())}
+        for words in words_in_record:
+            few = note_words(words)
+            if few == shared or few in already:
+                continue
+            if words.startswith("older version") and any(w.startswith("older version") for w in already):
+                continue
+            notes.setdefault(k, []).append((few, words))
+            already.add(few)
     for k, words in forms.items():
         if k in judged:
             notes.setdefault(k, []).append((words, words))
-    most = max(of_row, key=of_row.get, default=None)        # the reason that most pairs share, the first where several do
     reasons = tuple(dict.fromkeys(note_words(w) for w, _ in (*of_row.most_common(), *others.most_common())))
     return RowMarks(marks, why, notes, most and (note_words(most), most), pairs, wide, uncompared, reasons)
 

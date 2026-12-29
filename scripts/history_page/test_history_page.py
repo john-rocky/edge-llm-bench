@@ -7079,6 +7079,75 @@ class HistoryPage(unittest.TestCase):
                 self.assertRegex(first, r'<td(?: class="first")?>20\.0(?:<|※)')
                 self.assertEqual("a reply repeats itself or does not address the question" in page, not alike)
 
+    def test_slower_numbers_carry_their_doubts_without_changing_the_order(self):
+        import colour_evidence
+        metric = "decode_tps"
+        package = "our own build; the maker's package has not been measured here"
+        draw = "Tokens were drawn at random and the cost for this number is unknown"
+        collect = colour_evidence.collect
+
+        def with_doubts(board, plat, task, where, line, values, speed, spans):
+            effects, doubts = collect(board, plat, task, where, line, values, speed, spans)
+            if speed == metric:
+                for rt in line:
+                    if rt != "llama.cpp":
+                        doubts[rt].extend((package, draw))
+            return effects, doubts
+
+        for size in (2, 3):
+            self.fresh()
+            runs = [(*one[:2], v, 1000, {"model": "Tiny-1B"}) for one, v in zip((self.theirs, self.ours, self.third), (300, 200, 100))]
+            self.results.session("2026-12-23", runs[:size], run="0001")
+            data = news.compute(records.read(self.results.path), "LiteRT-LM")
+            (row,), = data["tables"].values()
+            row["id"] = "tiny"
+            names = list(row["cells"])
+            before = standings.visible_marks(row, metric)
+            order = first_screen.proven(row, metric)
+            self.assertEqual(first_screen.shown(row, metric)[0], "behind")
+            with unittest.mock.patch.object(colour_evidence, "collect", with_doubts), \
+                    unittest.mock.patch.object(page_module, "END", page_module.End()):
+                after = standings.visible_marks(row, metric)
+                self.assertEqual((after.marks, after.pairs), ({"llama.cpp": "best"}, before.pairs))
+                self.assertEqual(after._replace(notes=before.notes), before)
+                self.assertEqual(first_screen.proven(row, metric), order)
+                self.assertEqual(first_screen.shown(row, metric), ("behind", True))
+                self.assertIn("In decode, LiteRT-LM is behind in 1 row", digest.painted([row], "LiteRT-LM"))
+                table = page_module.Colours(data, [row], names, [metric])
+                for rt in names:
+                    colour, sign = table.number(row, rt, metric)
+                    self.assertEqual(colour, "best" if rt == "llama.cpp" else "")
+                    if rt != "llama.cpp":
+                        self.assertEqual(sign, page_module.MARK)
+                        for reason in (package, draw):
+                            self.assertEqual([whole for _, whole in after.notes[rt]].count(reason), 1)
+                html = table.html()
+                for reason in (package, draw):
+                    self.assertEqual(html.count("※ " + page_module.esc(judge.note_words(reason))), 1)
+                    self.assertIn(page_module.sentence(reason), page_module.END.reasons)
+                self.assertIn("Tiny-1B", html)
+                self.assertFalse(any(table.covered.values()))
+
+    def test_record_doubts_only_for_columns_compared_with_green(self):
+        self.results.session("2026-12-23", [self.ours, self.theirs, self.third, ("llama.cpp", "b13500", 30, 500)], run="0001")
+        _, _, gpu = self.marks()
+        cpu = self.marks(where="CPU")[2]
+        row = dict(gpu, cells={**gpu["cells"], "CPU": cpu["cells"]["llama.cpp"]}, other_files=None)
+        metric, marker = "decode_tps", "from the record"
+        def visited(shown=None):
+            with unittest.mock.patch.object(standings, "record_doubts", return_value=[marker]) as record:
+                found = standings.visible_marks(row, metric, shown)
+            seen = {rt for rt, notes in found.notes.items() if (marker, marker) in notes}
+            self.assertEqual(record.call_count, len(seen))
+            return seen
+        self.assertEqual(visited(), set(gpu["cells"]))
+        self.assertEqual(visited(["LiteRT-LM", "llama.cpp", "CPU"]), {"LiteRT-LM", "llama.cpp"})
+        self.assertEqual(visited(["LiteRT-LM", "CPU"]), set())
+        with unittest.mock.patch.object(judge, "colour_forms", return_value={"ONNX Runtime": "other build"}):
+            self.assertEqual(visited(), {"LiteRT-LM", "llama.cpp"})
+        row["cells"]["ONNX Runtime"] = dict(row["cells"]["ONNX Runtime"], fallback=True)
+        self.assertEqual(visited(), {"LiteRT-LM", "llama.cpp"})
+
     def test_record_doubts_follow_the_measurements_and_keep_existing_notes(self):
         def notes(platform, arm, metric, said="", *, stamp="", task=LONG, model="org/model",
                   day="2026-12-22", clock="", total=1, recorded=True, fall=1, context=None, fixed=None):
@@ -8947,7 +9016,8 @@ class HistoryPage(unittest.TestCase):
         with unittest.mock.patch.object(first_screen, "listed", return_value=listed):
             for who in ("LiteRT-LM", "llama.cpp"):
                 table, _, marked, _ = self.first_lines(listed, who)["reply speed"]
-                self.assertEqual((table, marked), ({"depends on the file": 1}, int(digest.green(front, metric, who)[1])))
+                self.assertTrue(digest.green(front, metric, who)[1])
+                self.assertEqual((table, marked), ({"depends on the file": 1}, 0))
                 self.assertEqual(first_screen.counts_json(dict(data, subject=who))["speeds"][metric]["all"], table)
         html = page_module.render(data)
         self.assertIn("the colours depend on the file", html)
@@ -8972,6 +9042,10 @@ class HistoryPage(unittest.TestCase):
                 self.assertEqual(standings.marks(dict(row, other_files=None), metric, evidence=False).marks, front)
                 found = standings.marks(row, metric, evidence=False)
                 self.assertEqual(found.marks, wanted)
+                with unittest.mock.patch.object(standings, "record_doubts", return_value=["from the record"]) as record:
+                    visible = standings.visible_marks(row, metric)
+                self.assertEqual(visible.marks, wanted)
+                self.assertEqual(record.call_count, 3 if wanted else 0)
                 if wanted:
                     self.assertIsNone(found.files)
                 else:

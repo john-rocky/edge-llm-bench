@@ -1822,7 +1822,8 @@ which counter sees what.
   - A number stays in ordinary type with a ※ if a reading can take its green away. The note below the table gives
     the runtime, speed and value that can take the green away, and what run would settle it.
     Where several readings must change together, it names the one farthest from the displayed value.
-    A doubt with no size measured here also gets a ※ when the number has a colour.
+    A doubt with no size measured here also gets a ※, beside the number that it concerns, green or not. That holds for every
+    speed that has a green number on the same processor. A difference between two numbers is said where one of the two is green.
   - A mark beside the model applies to the whole row. A mark beside a number applies to that number.
     The note below the table names the models it belongs to. A reason shared by more than half the rows
     may be stated once with its exceptions. A difference in file bits alone adds no mark to a front row.
