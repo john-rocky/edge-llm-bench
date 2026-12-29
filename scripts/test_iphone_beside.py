@@ -541,6 +541,18 @@ class Morning(Beside):
         b.iphone_app.name_weekly(self.shelf, THIS, number="20261224.5")          # it is the week's app now, and no pair of anything
         self.assertEqual(due(), [])
 
+    def test_only_consecutive_runs_without_a_pair_end_the_mornings(self):
+        for n in range(3):
+            self.made(n, [False, False])
+        self.made(3, [True, False])
+        gone = []
+        for n in range(4, 8):
+            self.assertEqual(len(b.due(self.tmp, self.shelf, self.cells, 2, gone)), 1)
+            self.made(n, [False, False])
+        self.assertEqual(b.due(self.tmp, self.shelf, self.cells, 2, gone), [])
+        self.assertEqual(gone, [("20261224.3", "20261224.4", "litert-lm", 4, 2)])
+        self.assertEqual(b.pairs_of(self.tmp, "20261224.3", "20261224.4")[1], 8)
+
     def test_an_app_that_never_gives_a_pair_is_left_to_a_person(self):
         for n in range(4):
             gone = []

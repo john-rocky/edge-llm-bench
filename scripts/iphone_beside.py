@@ -639,12 +639,18 @@ def close_again(args):
 
 def pairs_of(root, old, new):
     """({slug: pairs that count}, sittings) of these two apps so far."""
-    have, sittings = {}, 0
+    return pair_history(root, old, new)[:2]
+
+
+def pair_history(root, old, new):
+    """The counts, all sittings for the order of the apps, and consecutive sittings without a counting pair."""
+    have, sittings, empty = {}, 0, 0
     for path in sorted(Path(root).glob("results/raw/*-iphone-beside-*/compare.json")):
         said = mac_beside.read_json(path, {})
         if (said.get("kind"), said.get("old"), said.get("new")) != (KIND, old, new):
             continue
         sittings += 1
+        empty += 1
         pairs = mac_beside.read_json(path.with_name("beside_pairs.json"), {}).get("pairs", [])
         if said.get("phone"):
             # A stop after close but before session leaves an attempt without publishable pairs.
@@ -659,7 +665,9 @@ def pairs_of(root, old, new):
             pairs = [p for p in pairs if p in ready]
         for entry in pairs:
             have[entry["slug"]] = have.get(entry["slug"], 0) + bool(entry.get("counts"))
-    return have, sittings
+            if entry.get("counts"):
+                empty = 0
+    return have, sittings, empty
 
 
 def alternatives(root, old):
@@ -675,7 +683,7 @@ def alternatives(root, old):
 
 def due(root, shelf, cells, wanted, gone=None):
     """[(number, runtime, rows)]: the newest app of each engine beside the week's app, with the rows that lack a pair, the one
-    with the fewest sittings first. After twice the sittings it should have had, an app is left to a person: it goes into `gone`."""
+    with the fewest sittings first. After twice the wanted number in a row without a pair, an app goes into `gone`."""
     weekly, newest = shelf.weekly() or {}, {}
     if not weekly.get("number"):
         return []
@@ -684,12 +692,12 @@ def due(root, shelf, cells, wanted, gone=None):
         newest[new["beside"].split("=")[0]] = new["number"]
     out = []
     for runtime, number in newest.items():
-        have, sittings = pairs_of(root, weekly["number"], number)
+        have, sittings, empty = pair_history(root, weekly["number"], number)
         rows = [row for row in rows_of(cells, runtime) if have.get(row.slug, 0) < wanted]
-        if rows and sittings < 2 * wanted:
+        if rows and empty < 2 * wanted:
             out.append((sittings, number, runtime, rows))
         elif rows and gone is not None:
-            gone.append((weekly["number"], number, runtime, sittings, len(rows)))
+            gone.append((weekly["number"], number, runtime, empty, len(rows)))
     return [entry[1:] for entry in sorted(out, key=lambda e: e[:2])]
 
 
@@ -700,7 +708,7 @@ def left_out(shelf, gone):
     new = [g for g in gone if f"{g[1]} beside {g[0]}" not in told]
     if new:
         shelf.write(path, {**told, **{f"{number} beside {old}": stamp() for old, number, *_ in new}})
-    return "; ".join(f"{number} ({runtime}) does not run beside {old} again: {sittings} runs, and {rows} of its rows still lack pairs, "
+    return "; ".join(f"{number} ({runtime}) does not run beside {old} again: {sittings} runs in a row without a pair, and {rows} of its rows still lack pairs, "
                      f"by a person: read BESIDE.txt in results/raw/*-iphone-beside-{runtime}-*" for old, number, runtime, sittings, rows in new)
 
 
