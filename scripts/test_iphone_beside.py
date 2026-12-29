@@ -21,6 +21,7 @@ import night_report
 import cell_gate
 import iphone_beside as b
 import iphone_store
+import phone_line
 import test_iphone_app
 from test_iphone_app import PHONE, SCRIPTS, THIS
 
@@ -874,6 +875,21 @@ mac litert-lm m/4 short-chat
             self.assertEqual(b.rest_s(rows, 0, True), 4 * block + 2 * b.SWAP_S + b.BACK_S)
         self.assertEqual(b.fitting(rows, b.rest_s(rows, 0, True), True), rows)
         self.assertEqual(b.fitting([rows[2], rows[0]], b.rest_s(rows[:1], 0, True), True), rows[:1])     # the long one is passed over
+
+    def test_a_child_that_ignores_term_outlives_the_shell(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(b, "RUNNER", "wait.sh"):
+            root = Path(folder)
+            (root / b.RUNNER).write_text("echo $$ > leader\n(trap '' TERM; exec sleep 60) &\necho $! > child\nwait\n")
+            with mock.patch.object(os, "killpg", wraps=os.killpg) as sent:
+                code = b.runner(root, "x", "c", "d", "a", time.time(), time.time() + 1)
+            leader, child = (int((root / name).read_text()) for name in ("leader", "child"))
+            try:
+                self.assertEqual(code, 124)
+                self.assertNotIn(child, phone_line.session_pids(leader))
+                sent.assert_has_calls([mock.call(leader, signal.SIGTERM), mock.call(leader, signal.SIGKILL)])
+            finally:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(leader, signal.SIGKILL)
 
     def test_a_runner_that_does_not_end(self):
         with mock.patch.object(b, "RUNNER", "test_iphone_beside_sleep.sh"), mock.patch.dict(os.environ):

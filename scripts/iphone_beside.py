@@ -48,6 +48,7 @@ import iphone_app
 import iphone_store
 import mac_beside
 import mac_build
+import phone_line
 from mac_beside import Refused
 from validate_cells import sampler_of
 
@@ -208,19 +209,17 @@ def on_the_phone(rows, cells, dev, extra=None):
 def runner(root, rows_file, campaign, device, app_id, deadline, end):
     """One call of the iPhone runner into results/raw/<campaign>, ended at `end`. Its exit code; 124 when it was ended."""
     env = {**os.environ, "BENCH_UDID": device, "APP": app_id, "CAMPAIGN": campaign, "BENCH_GATE_DEADLINE": str(int(deadline))}
-    ran = subprocess.Popen(["bash", str(root / RUNNER), "run", str(rows_file)], cwd=root, env=env, stdin=subprocess.DEVNULL,
-                           start_new_session=True)
+    run = phone_line.Run(["bash", str(root / RUNNER), "run", str(rows_file)], cwd=root, env=env)
     try:
-        return ran.wait(timeout=max(end - time.time(), 1))
+        run.go()
+        return run.p.wait(timeout=max(end - time.time(), 1))
     except subprocess.TimeoutExpired:
         return 124
     finally:
-        for sign, grace in ((signal.SIGTERM, 15), (signal.SIGKILL, 5)):
-            if ran.poll() is None:
-                with contextlib.suppress(ProcessLookupError, PermissionError):       # macOS: EPERM for a group that has ended
-                    os.killpg(ran.pid, sign)
-                with contextlib.suppress(subprocess.TimeoutExpired):
-                    ran.wait(timeout=grace)
+        # Even after bash exits, a launch or a group of gtimeout's own can still be using the phone.
+        left = run.stop(grace=7, wait=2)        # in all less than the ten seconds after which the job ends this program by force
+        if left:
+            raise Ended(f"the runner still has processes after KILL: {left}")
 
 
 def records_of(folder):
