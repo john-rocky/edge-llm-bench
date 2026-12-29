@@ -69,7 +69,7 @@ def prepare(work, folder):
     """Each counter reads the files of the preceding step, including at import time."""
     for component in ("scripts", "methodology", "devices"):
         shutil.copytree(ROOT / component, work / component, ignore=shutil.ignore_patterns("__pycache__", "*.local.json"))
-    for name in ("android", "matrices", "ops", "prompts", "environment.lock.json", "schema"):
+    for name in ("android", "windows", "matrices", "ops", "prompts", "environment.lock.json", "schema"):
         (work / name).symlink_to(ROOT / name, target_is_directory=(ROOT / name).is_dir())
     (work / "models").mkdir()
     for path in (ROOT / "models").iterdir():

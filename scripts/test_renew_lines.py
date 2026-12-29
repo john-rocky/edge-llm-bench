@@ -52,6 +52,16 @@ class Renew(unittest.TestCase):
     def tables(self):
         return [(self.root / name).read_bytes() for name in lines.TABLES]
 
+    def test_windows_packages_are_recognized_on_both_sides_of_renewal(self):
+        import render_leaderboard as board
+        work = self.root / "work"
+        with mock.patch.object(lines, "run"):
+            lines.prepare(work, None)
+        pins = "windows/engine-pins.json"
+        packages = board._windows_packages(lines.ROOT / pins)
+        self.assertTrue(packages)
+        self.assertEqual(board._windows_packages(work / pins), packages)
+
     def test_night(self):
         self.command()
         before = self.tables()
