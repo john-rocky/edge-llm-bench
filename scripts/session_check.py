@@ -78,7 +78,7 @@ from parsers import llama_cpu_part_unsaid, llama_launch_parts, llama_looks, llam
 from dashboard_job import anchor_cells, beside_cell_of, counted_stats, is_beside_capture, load_cells, session_stats  # noqa: E402
 from parsers import GPU_ACCELERATOR_PREBUILT, builds_weight_cache, litert_gpu_accelerator, text_integrity  # noqa: E402
 from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, FIRST_TOKEN_APART, START_DROP, arm_row,  # noqa: E402
-                                is_full_and_counted, on_lab_phone, place, prompts_unlike, shallow_cap, text_fail_flags)
+                                is_full_and_counted, on_lab_phone, place, program, prompts_unlike, shallow_cap, text_fail_flags)
 import changed  # noqa: E402
 import count_moves  # noqa: E402
 import held_rows  # noqa: E402
@@ -2494,7 +2494,8 @@ class Check:
         the same phone (cell_gate.fell: its two bars and what it compares), against this dir's other
         launches and every earlier one of the committed summary; no --history to remember, and nothing
         the runner's gate has to do (GATE_RETRY=0). Only like is compared: the same engine version, since
-        a slower release is a drop for the regression watch and no fall, and the same content of the file.
+        a slower release is a drop for the regression watch and no fall, the same program
+        (render_leaderboard.program) and the same content of the file.
         Only llama.cpp on the CPU is also held against the file's other tasks: it is where a whole row fell
         with nothing but the short chat to show it, while another engine may be slow after a long input by
         itself, in every launch and with free clocks. A mark, never a removal: the run stays in its number,
@@ -2507,7 +2508,7 @@ class Check:
                     and str(row.get("first_ever")).lower() != "true")
 
         def file_of(row):
-            return tuple(row.get(k) or "" for k in ("device", "runtime", "model_id", "model_file", "engine_version"))
+            return (*(row.get(k) or "" for k in ("device", "runtime", "model_id", "model_file", "engine_version")), program(row))
 
         def content_of(row):
             """The sha256 of the row's model file; from its record where the summary is older than the column."""

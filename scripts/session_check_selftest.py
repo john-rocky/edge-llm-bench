@@ -1327,13 +1327,15 @@ def check_fell_launches(tmp):
     raw = os.path.join(tmp, "fell", "results", "raw")
     os.makedirs(raw)
 
-    def sitting(name, task, speeds, minutes, model="fake/fell", runtime="llama.cpp", engine=PINS["llama.cpp"], sha="c"):
+    def sitting(name, task, speeds, minutes, model="fake/fell", runtime="llama.cpp", engine=PINS["llama.cpp"], sha="c", onchip=False):
         recs = []
         for i, v in enumerate(speeds):
             r = ddp_record(i, runtime, engine, model=model, task=task, prompt=19 if task == "short-chat" else 1024)
             r["timestamp"] = now(minutes + i)
             r["model"].update(sha256=sha * 64, file="fell.gguf")
             r["metrics"].update(decodeTokensPerSecond=v, firstEver=False)
+            if onchip:
+                r["conditions"].update(engineSettings={"GGML_OPENCL_FA_GMEM": "1"}, openclFaGmem=["kernel_flash_attn_gmem"])
             recs.append(r)
         return ddp_unit(raw, f"2099-09-0{name}-android", cells=[recs])
 
@@ -1355,9 +1357,12 @@ def check_fell_launches(tmp):
     later = sitting("4-dashboard-v1-later", "short-chat", [400.0, 400.0, 400.0], 120, model="fake/later")
     et = sitting("1-dashboard-v1-et", "short-chat", [11.0, 11.1, 11.2], -120, model="fake/et", runtime="executorch-xnnpack")
     npu = sitting("1-dashboard-v1-npu", "short-chat", [100.0, 101.0, 99.0], -120, model="fake/npu", runtime="litert-lm-cpu", engine="v0.21.0")
+    gpu = lambda name, minutes, speed, onchip: sitting(name, "short-chat", [speed, speed + .1, speed - .1], minutes, model="fake/gpu",
+                                                       runtime="llama.cpp-gpu", engine="b13642-snapdragon", onchip=onchip)
+    gpus = [gpu("1-dashboard-v1-gpu", -120, 100.0, True), gpu("2-dashboard-v1-gpu", 0, 25.0, False), gpu("3-dashboard-v1-gpu", 0, 25.0, True)]
     hist = os.path.join(tmp, "fell-history.csv")
     with open(hist, "w", newline="") as fh:
-        rows = rows_of(chats) + rows_of(later) + rows_of(et) + rows_of(npu)
+        rows = rows_of(chats) + rows_of(later) + rows_of(et) + rows_of(npu) + rows_of(gpus[0])
         # as a summary from before the column: the content is read from the records
         w = csv.DictWriter(fh, fieldnames=[k for k in rows[0] if k != "model_sha256"], extrasaction="ignore")
         w.writeheader()
@@ -1372,7 +1377,7 @@ def check_fell_launches(tmp):
     quarter = lambda name, **k: sitting(f"2-dashboard-v1-{name}", "short-chat", [25.0, 25.1, 24.9], 0, model="fake/npu", runtime="litert-lm-cpu", **k)
     unlike = [quarter("newer", engine="v0.22.0"), quarter("older", engine="v0.18.0"), quarter("content", engine="v0.21.0", sha="d")]
     like = quarter("like", engine="v0.21.0")
-    units = [low, one, half, old, slow, *unlike, like]
+    units = [low, one, half, old, slow, *unlike, like, *gpus[1:]]
     _, res, _ = run(units, "--no-text-screen", history=hist)
     fell = lambda unit: [x["percent"] for x in res[os.path.basename(unit)]["fell"]]
     ok(fell(low) == [4, 8, 6] and not any(map(fell_file, units)),
@@ -1385,6 +1390,8 @@ def check_fell_launches(tmp):
        f"({[fell(u) for u in units]})")
     ok(not any(map(fell, unlike)) and fell(like) == [25, 25, 25],
        f"only the same engine version and file content is a reference ({[fell(u) for u in unlike + [like]]})")
+    ok([fell(u) for u in gpus[1:]] == [[], [25, 25, 25]],
+       f"llama.cpp with on-chip attention is no reference for the program without it ({[fell(u) for u in gpus[1:]]})")
     ok(not any("fell" in f["rule"] for u in units for f in res[os.path.basename(u)]["findings"]),
        "a fall is no finding: it holds no sitting")
     notes = [n for n in r["notes"] if n.startswith("reply fell: ")]
