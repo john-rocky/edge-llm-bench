@@ -1907,11 +1907,7 @@ def post_again(top, args, today, after_push):
 
 def ledger_commits(top, col):
     """The commits this step made before (a column of the ledger), so a push carries no other."""
-    path = os.path.join(top, LOG_REL, LEDGER_NAME)
-    if not os.path.exists(path):
-        return set()
-    with open(path) as fh:
-        return {r.get(col) for r in csv.DictReader(fh, delimiter="\t") if r.get(col)}
+    return {r.get(col) for r in ledger_rows(top) if r.get(col)}
 
 
 def push(repo, sha, mine, on, what, before_push=None, reads=None):
@@ -3183,10 +3179,12 @@ def write_ledger(top, row):
     d = os.path.join(top, LOG_REL)
     os.makedirs(d, exist_ok=True)
     path = os.path.join(d, LEDGER_NAME)
-    new = not os.path.exists(path)
-    with open(path, "a") as fh:
-        if new:
+    with open(path, "a+", encoding="utf-8") as fh:
+        size = os.fstat(fh.fileno()).st_size
+        if not size:
             fh.write("\t".join(LEDGER_COLS) + "\n")
+        elif os.pread(fh.fileno(), 1, size - 1) != b"\n":
+            fh.write("\n")      # a full disk cut the last line
         fh.write("\t".join(re.sub(r"[\t\r\n]+", " ", str(row.get(k) or "")) for k in LEDGER_COLS) + "\n")
 
 

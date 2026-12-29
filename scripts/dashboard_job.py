@@ -5818,7 +5818,7 @@ def free_floor_gb(dev):
 def read_lines(path):
     if not os.path.exists(path):
         return []
-    with open(path) as stream:
+    with open(path, encoding="utf-8", errors="replace") as stream:      # a full disk can cut a line inside a character
         return [ln.rstrip("\n") for ln in stream]
 
 
@@ -6516,9 +6516,12 @@ def ledger(row, checkout=True):
     stays = switches.not_sent(SWITCH) if row.get("exit") == EXIT_OK and row.get("campaign") and not NO_POST else ""
     if stays:
         row = dict(row, reason=f"{row.get('reason')}; {stays}")
-    with open(path, "a") as fh:
+    with open(path, "a+", encoding="utf-8") as fh:
         fcntl.flock(fh, fcntl.LOCK_EX)
-        if not os.fstat(fh.fileno()).st_size:
+        size = os.fstat(fh.fileno()).st_size
+        if size and os.pread(fh.fileno(), 1, size - 1) != b"\n":
+            fh.write("\n")      # a full disk cut the last line
+        if not size:
             fh.write("started\tended\tdevice\tcampaign\tverdict\treason\texit\tminutes\tattempt\n")
         fh.write("\t".join(str(row.get(k, "")) for k in
                            ("started", "ended", "device", "campaign", "verdict", "reason",
@@ -11557,7 +11560,7 @@ def day_firing(schedule, args):
 def day_waits():
     """What the sittings by day (§19) made other programs wait so far -> one line, from the ledger."""
     try:
-        with open(os.path.join(LOG_DIR, "ledger.tsv"), encoding="utf-8") as fh:
+        with open(os.path.join(LOG_DIR, "ledger.tsv"), encoding="utf-8", errors="replace") as fh:
             rows = [dict(zip(("started", "ended", "device", "campaign", "verdict", "reason"), ln.rstrip("\n").split("\t"))) for ln in fh]
     except FileNotFoundError:
         rows = []

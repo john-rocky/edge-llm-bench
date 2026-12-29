@@ -3147,9 +3147,12 @@ def ledger(top, started, t0, verdict, words, code):
     path = os.path.join(top, LEDGER_REL)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     row = (started, time.strftime("%F %T"), NAME, "", verdict, " ".join(words.split()), code, round((time.monotonic() - t0) / 60, 1), 1)
-    with open(path, "a", encoding="utf-8") as fh:
-        if fh.tell() == 0:
+    with open(path, "a+", encoding="utf-8") as fh:
+        size = os.fstat(fh.fileno()).st_size
+        if not size:
             fh.write("\t".join(LEDGER_HEAD) + "\n")
+        elif os.pread(fh.fileno(), 1, size - 1) != b"\n":
+            fh.write("\n")      # a full disk cut the last line
         fh.write("\t".join(map(str, row)) + "\n")
 
 

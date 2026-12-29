@@ -238,9 +238,12 @@ def run_firing(cmd, device):
     for wait in (0, 60, 240):       # the disk that ended the job may not take its line yet either
         time.sleep(wait)
         try:
-            with open(os.path.join(folder, "ledger.tsv"), "a", encoding="utf-8") as fh:
-                if fh.tell() == 0:
+            with open(os.path.join(folder, "ledger.tsv"), "a+", encoding="utf-8") as fh:
+                size = os.fstat(fh.fileno()).st_size
+                if not size:
                     fh.write("started\tended\tdevice\tcampaign\tverdict\treason\texit\tminutes\tattempt\n")
+                elif os.pread(fh.fileno(), 1, size - 1) != b"\n":
+                    fh.write("\n")      # the full disk cut the last line
                 fh.write("\t".join(" ".join(str(cell).split()) for cell in row) + "\n")
             break
         except OSError as e:

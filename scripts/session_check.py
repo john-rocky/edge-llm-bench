@@ -494,8 +494,8 @@ class Repo:
             p = path or (os.path.join(self.top, "logs", "dashboard-job", "ledger.tsv") if self.top else None)
             rows = []
             if p and os.path.exists(p):
-                with open(p) as fh:
-                    rows = list(csv.DictReader(fh, delimiter="\t"))
+                with open(p, encoding="utf-8", errors="replace") as fh:
+                    rows = [r for r in csv.DictReader(fh, delimiter="\t", quoting=csv.QUOTE_NONE) if None not in r.values()]
             self._ledger = rows
         return self._ledger
 
