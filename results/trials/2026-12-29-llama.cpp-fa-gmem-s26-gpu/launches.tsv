@@ -90,3 +90,11 @@ run	launch	model	task	side	counted	prompt_tokens	reply_tokens	prompt_tok_s	reply
 29 December, third	6	Qwen3 4B	1,024 / 256	without	yes	1024	256	501.703	18.567		15.829	2.2272 2.2272	36.6
 29 December, third	7	Qwen3 4B	1,024 / 256	without	yes	1024	256	502.529	18.6684		15.7507	2.2272 2.2272	36.5
 29 December, third	8	Qwen3 4B	1,024 / 256	with the setting	yes	1024	256	503.763	19.5916		15.0995	2.4960 2.4384	36.4
+29 December, fourth	1	Qwen3 1.7B	8,192-token text	without	warm-up	7843	256	1046.5	8.06495	7494.53	39.1128	3.6288 4.6080	29.6
+29 December, fourth	2	Qwen3 1.7B	8,192-token text	with the setting	warm-up	7843	256	931.249	29.6088	8422.02	17.0343	3.3984 3.8592	34.7
+29 December, fourth	3	Qwen3 1.7B	8,192-token text	without	yes	7843	256	1010.26	8.08905	7763.39	39.2875	3.3024 3.6480	34.9
+29 December, fourth	4	Qwen3 1.7B	8,192-token text	with the setting	yes	7843	256	925.019	29.3532	8478.75	17.166	3.3024 3.6480	35.3
+29 December, fourth	5	Qwen3 1.7B	8,192-token text	with the setting	yes	7843	256	929.307	29.2396	8439.62	17.1607	3.3024 3.6480	35.1
+29 December, fourth	6	Qwen3 1.7B	8,192-token text	without	yes	7843	256	1015.55	7.86347	7722.88	40.1513	3.1872 3.3984	35.3
+29 December, fourth	7	Qwen3 1.7B	8,192-token text	without	yes	7843	256	1011.62	8.02636	7752.9	39.5232	3.1872 3.1296	35.3
+29 December, fourth	8	Qwen3 1.7B	8,192-token text	with the setting	yes	7843	256	924.432	29.3041	8484.13	17.186	3.3024 3.6480	35.3
