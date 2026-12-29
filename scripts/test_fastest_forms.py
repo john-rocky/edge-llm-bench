@@ -502,13 +502,18 @@ class TheTableOfThisRepository(unittest.TestCase):
             self.assertEqual(line["whole"] == "1.2448", device == "Mac16,9")
 
     def test_the_leads_that_the_trials_of_2026_12_23_are_about(self):
-        _, found = forms.run(forms.ROOT)
+        # The trials explain the leads on that day. A later run can change either side of a lead.
+        newest = forms.newest_rows
+
+        def on_trial_day(rows, schedule):
+            return newest((r for r in rows if os.path.basename(r["campaign"])[:10] <= "2026-12-23"), schedule)
+
+        with unittest.mock.patch.object(forms, "newest_rows", on_trial_day):
+            _, found = forms.run(forms.ROOT)
         told = {(b["shown"], b["place"][1], b["model"]): k for a, b, metric, _, k, _ in forms.leads(found)
                 if (a["place"][2], b["place"][2], metric, b["task"]) == ("litert-lm", "llama.cpp", "prefill_tps", "long-context-1024-gen256")}
         for device, place, model, want in (("Galaxy S26", "GPU", "Qwen 3 1.7B", 2), ("Galaxy S26", "GPU", "Qwen 3 4B", 2), ("Galaxy S26", "CPU", "Gemma 4 E2B", 3)):
-            old = [r for r in found["rows"] if (r["shown"], r["place"][1:], r["model"], r["task"]) == (device, (place, "llama.cpp"), model, "long-context-1024-gen256") and not r["ok"]]
-            if old and (device, place, model) in told:      # until the row is measured again in the new form
-                self.assertEqual(told[(device, place, model)], want, (device, place, model))
+            self.assertEqual(told[device, place, model], want, (device, place, model))
 
     def test_every_runtime_and_place_has_a_line_and_nothing_is_red(self):
         out, err = io.StringIO(), io.StringIO()
