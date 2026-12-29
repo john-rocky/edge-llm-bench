@@ -17888,6 +17888,49 @@
    }
   }
  },
+ "b95b09c6f55c88763c0fbc2090a521d978bc4c11a6b9b0878acee1be32908437": {
+  "read_from": "litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 4.724,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 7416332288,
+    "bpw": 4.503,
+    "width": "4",
+    "widths": {
+     "4": 0.9999,
+     "32": 0.0001
+    },
+    "forms": {
+     "INT4 block 32": 0.9999,
+     "FLOAT32": 0.0001
+    }
+   },
+   "embedding": {
+    "weights": 536870912,
+    "bpw": 8.008,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 536870912,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   }
+  }
+ },
  "ba76c33b8886c0fe178d00ab649af0c30fd5d70f5a5f9de0d7ef418f81038090": {
   "read_from": "litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4.litertlm",
   "format": "litertlm",

@@ -13324,6 +13324,26 @@
       }
      },
      "model_type": "mistral3"
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Ministral-3-8B-Instruct-2512",
+     "file": "Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200.litertlm",
+     "revision": "386cab555dd05a32ab12fbfb9b1c3ceae8e0bd82",
+     "sha256": "b95b09c6f55c88763c0fbc2090a521d978bc4c11a6b9b0878acee1be32908437",
+     "shards": 1,
+     "bytes": 5030920192,
+     "set": "w4e8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-29",
+       "record": "results/answer-check/2026-12-29/litert-lm__litert-community_Ministral-3-8B-Instruct-2512_Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200.litertlm__cpu__2026-12-29T030034.225806.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -13359,7 +13379,8 @@
     },
     "w4e8": {
      "litert-lm": [
-      "litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4.litertlm"
+      "litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4.litertlm",
+      "litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200.litertlm"
      ],
      "llama.cpp": [
       "mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf"
@@ -13387,7 +13408,10 @@
    "skip": {},
    "unread": [],
    "weekly_round": false,
-   "base_revision": "d2ff65a33fc5f72d77a65a2bc366feefd44ca320"
+   "base_revision": "d2ff65a33fc5f72d77a65a2bc366feefd44ca320",
+   "litert_repos": [
+    "litert-community/Ministral-3-8B-Instruct-2512"
+   ]
   },
   {
    "added": "2026-12-18",

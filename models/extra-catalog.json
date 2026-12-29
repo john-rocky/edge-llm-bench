@@ -414,15 +414,15 @@
    "parameterCountB": 8.92
   },
   {
-   "id": "litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4",
+   "id": "litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200",
    "displayName": "Ministral 3 8B (w4e8)",
    "quantization": "body INT4 block 32; embedding INT8 per channel; head INT4 block 32",
    "hfRepoId": "litert-community/Ministral-3-8B-Instruct-2512",
    "hfFilePatterns": [
-    "Ministral-3-8B-Instruct-2512_int4.litertlm"
+    "Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200.litertlm"
    ],
-   "primaryFile": "Ministral-3-8B-Instruct-2512_int4.litertlm",
-   "onDiskSizeMB": 5039,
+   "primaryFile": "Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200.litertlm",
+   "onDiskSizeMB": 5031,
    "parameterCountB": 8.92
   },
   {

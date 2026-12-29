@@ -508,17 +508,17 @@ mac mlx-swift mistralai/Ministral-3-3B-Instruct-2512 native-benchmark-1024x256 e
 
 # --- Ministral 3 8B w4e8 ---
 # From a Mac with 16 GB, 15.7 GB of files:
-#   litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4.litertlm revision 13172844abc7
+#   litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200.litertlm revision 386cab555dd0
 #   mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf revision ce8c9ba8f94d
 #   mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 revision 7df4777c4c02
-mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 short-chat runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200 short-chat runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf short-chat runs=4 cooldown=60 context-tokens=2048
 
 # --- Falcon-H1R-7B w8 ---
