@@ -55,7 +55,8 @@ MARKS = re.compile(r"<\|(?:message_model|content_text|end_message)\|>")
 # On Linux an MLX folder is read by mlx-lm, while the bench runs it with mlx-swift. A folder mlx-lm cannot load was not
 # asked anything: no verdict on the file.
 NOT_LOADED = re.compile(r"ValueError: (?:Model type \S+ not supported|The model at .* requires importing and running a custom|"
-                        r"Received \d+ parameters not in model: \s*language_model\.)")
+                        r"Received \d+ parameters not in model: \s*language_model\.)"
+                        r"|UnknownNameError: \S+ is not built in, and no plug-in gives it in mlx_lm\.models\b")    # mlx-lm after 0.32.2
 
 
 def sha256(path: Path) -> str:

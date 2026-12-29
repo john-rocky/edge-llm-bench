@@ -1743,10 +1743,11 @@ def main() -> int:
         ("mlx-swift", "ValueError: Model type lfm3 not supported.", None),
         ("mlx-swift", "ValueError: Received 600 parameters not in model: \nlanguage_model.model.x", None),
         ("mlx-swift", "ValueError: The model at ~/x requires importing and running a custom model file", None),
+        ("mlx-swift", "UnknownNameError: lfm4 is not built in, and no plug-in gives it in mlx_lm.models.", None),
         ("mlx-swift", "RuntimeError: out of memory", None),
         ("mlx-swift", "ValueError: Received 1 parameters not in model: \nmodel.nrom.weight", None), ("litert-lm", "ValueError: Model type x not supported.", None),
         ("mlx-swift", "ValueError: Model type lfm3 not supported.", four("", "")))],
-       ["not loaded"] * 3 + ["fail"] * 4, "a folder mlx-lm cannot load has no verdict; every other error is a fail")
+       ["not loaded"] * 4 + ["fail"] * 4, "a folder mlx-lm cannot load has no verdict; every other error is a fail")
     said = lambda *texts, **kw: {"runtime": "llama.cpp", "answers": [{"question": q, "text": x, "hit_the_limit": False}
                                                                     for (q, _), x in zip(ac.QUESTIONS, texts)], **kw}
     prose = ("France has had several seats of government over the centuries, among them Versailles and Vichy, but its parliament, its "
