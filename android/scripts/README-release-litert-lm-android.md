@@ -10,7 +10,13 @@ python3 android/scripts/release_litert_lm_android.py "$TAG" --work-dir "$BUILD_W
 
 Each archive carries three files beside the binaries, and each release attaches them: `LICENSE-LiteRT-LM.txt`, `LICENSE-Dawn.txt` and `THIRD_PARTY_LICENSES.txt`. The first two are in `android/scripts/release_licenses/`. The third lists what is linked into the tag's binaries. The command above writes it itself, from the same build, into `$BUILD_WORK/build/android/bin/$TAG/`; a file committed as `release_licenses/$TAG/THIRD_PARTY_LICENSES.txt` is taken instead.
 
-Building and preparing never wait for it. `--publish` publishes by itself when the build's file covers the binaries and holds no component, licence kind or copyright line that the newest committed file of an earlier tag did not. Else it ends with exit 4, names what is new in one line (also written to `~/.cache/edge-llm-bench/release-notices.log`, which `./bench night-report` puts into the morning sheet), and publishes nothing until a person has read the file and committed it at that path. `third_party_licenses.py diff OLD NEW` lists the whole difference.
+Building and preparing never wait for it. If the build's file covers the binaries and the source notices are settled, `--publish` compares it with the newest committed file of an earlier tag. It proceeds automatically if there are no new components, licence kinds or copyright holders and no changes to existing terms.
+
+An existing component's terms change if its declaration changes or a text names a licence kind absent from both its earlier declaration and its earlier texts. A text the script cannot identify also counts if it adds a line absent from all the component's earlier texts. In any text, a line about terms counts if the earlier file holds it nowhere, however it was wrapped. Each further version of a crate is compared with the crate's earlier entry. This check ignores blank lines, copyright lines and source locations in `Notices in its source files`.
+
+Exit 6 means that all of it is plain, and leaves `THIRD_PARTY_LICENSES.diff` beside the build's file. No licence kind may be new to the file. Each new component's declaration and licence texts must use only Apache-2.0, MIT, BSD-2-Clause or BSD-3-Clause. Existing components may gain holders under any unchanged terms. Once the difference has been read, `--publish --notices-read SHA256` with the SHA-256 of that notices file publishes it.
+
+Exit 4 means that a person reads the file and commits it at the path above. Both are written to `~/.cache/edge-llm-bench/release-notices.log`. `./bench night-report` lists them and calls for a person after exit 4 alone. `third_party_licenses.py diff OLD NEW` lists the whole difference.
 
 To write it by hand, for a tag that is already built:
 

@@ -277,7 +277,8 @@ class ReleaseDayTest(unittest.TestCase):
             self.assertEqual(holds(render(first, ("second", "another text\n"))), ["new components: second"])
             grown = ("first", first[1] + "Copyright 2027 Two\nGNU GENERAL PUBLIC LICENSE\n")
             self.assertEqual(holds(render(grown)),
-                             ["new licence kinds: GPL", "new copyright lines in: first"])
+                             ["new licence kinds: GPL", "new copyright lines in: first",
+                              "changed licence texts in: first"])
             (root / "v0.1.0" / notices.NAME).unlink()
             self.assertEqual(holds(render(first)), ["no earlier tag's file to compare with"])
             (root / "v0.2.0").mkdir()
@@ -518,6 +519,99 @@ class ReleaseDayTest(unittest.TestCase):
                 redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as stderr:
             result = release.main(argv)
         return result, actions, stderr.getvalue()
+
+    def publish_notices(self, case="plain", digest=None, addition=True):
+        notices = release.third_party_licenses
+        directory, _ = self.fake_build()
+        build = release.read_build(directory, TAG, TAG)
+        for label in (TAG, TAG + "-pregpu"):
+            (self.work / f"{label}.md").write_text(f"Checked {label}.\n")
+        first = {"name": "larch", "licence": "MIT", "files": [("LICENSE", "Permission is hereby granted, free of charge")]}
+        second = {**first, "name": "pine"}
+        if case in ("unknown", "mixed"):
+            second["files"] = [("LICENSE", "Terms unknown")]
+        previous = self.work / "v0.1.0" / notices.NAME
+        previous.parent.mkdir()
+        previous.write_text(notices.render("v0.1.0", [first]))
+        if case == "changed terms":
+            first["files"] = [("LICENSE", "Keep a copy of this notice.")]
+        built = directory / notices.NAME
+        if case != "missing":
+            parts = [first, second] if addition else [first]
+            if case == "mixed":
+                parts.append({**first, "name": "elm"})
+            data = notices.render(TAG, parts).encode().replace(b"\n", b"\r\n", 1)
+            built.write_bytes(data.replace(notices.END.encode(), b"") if case == "broken" else data)
+        if case == "unsettled":
+            (directory / notices.UNSETTLED).write_text("twig.cc: copied from a branch\n")
+        if case == "check":
+            (directory / "libFake.so").write_bytes(b"external/thorn/src/leaf.cc")
+        log = self.work / "notices.log"
+        argv = [TAG, "--work-dir", str(self.work / "release"), "--from-built", str(self.work),
+                "--device-note-dir", str(self.work), "--publish"]
+        if digest:
+            argv += ["--notices-read", hashlib.sha256(built.read_bytes()).hexdigest() if digest == "right" else digest]
+        with patch.object(release, "release_exists", return_value=False), \
+                patch.object(release, "resolve_tag", return_value="1" * 40), \
+                patch.object(release, "read_pair", return_value=[build]), \
+                patch.object(release, "publish_target", return_value="8" * 40), \
+                patch.object(release, "read_licenses", self.read_licenses), \
+                patch.object(notices, "previous_file", return_value=None if case == "no prior" else previous), \
+                patch.dict(os.environ, {"BENCH_NOTICES_LOG": str(log)}), \
+                patch.object(release, "publish_releases") as published, \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
+            status = release.main(argv)
+        if case == "plain" and digest == "right":
+            self.assertEqual(status, 0, err.getvalue())
+            published.assert_called_once()
+            top = release.archive_root(TAG)
+            with tarfile.open(self.work / "release" / f"{top}.tar.gz") as archive:
+                self.assertEqual(archive.extractfile(f"{top}/{notices.NAME}").read(), data)
+            self.assertFalse(log.exists())
+            return
+        published.assert_not_called()
+        diff = built.with_suffix(".diff")
+        if case == "plain":
+            self.assertEqual(status, 6, err.getvalue())
+            for words in (err.getvalue(), log.read_text()):
+                self.assertIn(f"{TAG} plain news: new components: pine", words)
+            lines = diff.read_text().splitlines()
+            self.assertEqual(lines[:2], [f"--- {previous}", f"+++ {built}"])
+            self.assertIn(f"+{notices.COMPONENT}pine =====", lines)
+        else:
+            self.assertEqual(status, 4, err.getvalue())
+            self.assertIn(f"{TAG} waits: publishing needs a person", log.read_text())
+            if case == "changed terms":
+                self.assertIn("changed licence texts in: larch", err.getvalue())
+            if case in ("check", "unsettled") and addition:      # one hold hides no other
+                self.assertIn("new components: pine", err.getvalue())
+            self.assertFalse(diff.exists())
+
+    def test_plain_news_leave_a_diff(self):
+        self.publish_notices()
+
+    def test_the_digest_of_the_file_publishes_it(self):
+        self.publish_notices(digest="right")
+
+    def test_another_digest_publishes_nothing(self):
+        self.publish_notices(digest="0" * 64)
+
+    def test_a_digest_settles_no_changed_terms(self):
+        self.publish_notices("changed terms", "right", addition=False)
+
+    def test_a_digest_settles_no_other_hold(self):
+        for case in ("check", "unsettled", "no prior", "unknown", "mixed", "broken", "missing"):
+            for addition in ((False, True) if case in ("check", "unsettled", "no prior") else (True,)):
+                with self.subTest(case=case, addition=addition), tempfile.TemporaryDirectory() as work:
+                    with patch.object(self, "work", Path(work)):
+                        self.publish_notices(case, "right" if case != "missing" else "0" * 64, addition)
+
+    def test_notices_read_requires_publish(self):
+        argv = [TAG, "--work-dir", str(self.work), "--notices-read", "0" * 64]
+        with redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit) as stop:
+            release.main(argv)
+        self.assertEqual(stop.exception.code, 2)
+        self.assertIn("--notices-read requires --publish", err.getvalue())
 
     def test_a_held_publication_ends_with_its_own_code_and_creates_nothing(self):
         for label in (TAG, TAG + "-pregpu"):

@@ -272,6 +272,169 @@ class CollectTest(Scratch):
         self.assertEqual(notices.version_and_source("g", facts["g"]), ("123", "https://github.com/g/g.git"))
 
 
+class ExistingComponentTest(unittest.TestCase):
+    def test_changed_terms_without_new_holders(self):
+        mit = "Permission is hereby granted, free of charge"
+        gpl = "GNU GENERAL PUBLIC LICENSE"
+        others = [part("birch", text=mit, licence="MIT"), part("ash", text=gpl, licence="GPL")]
+        old = notices.render("v1", others + [part("reed")])
+        for label, changed in [
+                ("declaration", part("reed", licence="MIT")),
+                ("shared MIT text", part("reed", text=mit)),
+                ("GPL alongside Apache", part("reed", text=APACHE + gpl)),
+                ("unknown replacement", part("reed", text="Keep this notice with every copy.")),
+                ("location outside source notices", part("reed", text="    in reed.h"))]:
+            with self.subTest(case=label):
+                new = notices.render("v2", others + [changed])
+                self.assertEqual(notices.news(old, new), ["changed licence texts in: reed"])
+                self.assertFalse(notices.plain(old, new))
+
+    def test_unchanged_terms(self):
+        mit = "Permission is hereby granted, free of charge"
+        terms = "Keep this notice.\nSend a copy."
+        reed = part("reed", text=terms, licence="Apache-2.0 OR MIT")
+        others = [part("ash"), part("birch", text=mit, licence="MIT")]
+        old = notices.render("v1", others + [{**reed, "files": [("LICENSE", APACHE), ("COPYING", terms)]}])
+        for label, files in [
+                ("renamed", [("LICENSE", APACHE), ("NOTE", terms)]),
+                ("removed lines", [("COPYING", "Keep this notice.")]),
+                ("lines from two texts", [("LICENSE", "Apache License\n\nSend a copy.")]),
+                ("declared kind in another file", [("LICENSE", APACHE), ("LICENSE-MIT", mit)]),
+                ("two kinds in one file", [("LICENSE", APACHE + mit)])]:
+            with self.subTest(case=label):
+                new = notices.render("v2", others + [{**reed, "files": files}])
+                self.assertEqual(notices.news(old, new), [])
+                self.assertTrue(notices.plain(old, new))
+
+    def test_a_line_about_terms_beside_a_known_licence(self):
+        mit = "Permission is hereby granted, free of charge, to any person.\nThe notice shall be kept."
+        old = notices.render("v1", [part("reed", text=mit, licence="MIT"), part("willow", text=APACHE + "\nbirch:\n" + mit)])
+        for label, reed, willow, expected in [
+                ("restriction", mit + "\nNo commercial use.", None, ["changed licence texts in: reed"]),
+                ("another part's terms", mit, "\nlarch:\nCopying is permitted in any medium.", ["changed licence texts in: willow"]),
+                ("another name in a list", mit, "\nlarch:\n" + mit, []),
+                ("wrapped anew", "Permission is hereby granted, free of\ncharge, to any person. The\nnotice shall be kept.", None, []),
+                ("comment marks", mit + "\n# The notice shall be kept.", None, [])]:
+            with self.subTest(case=label):
+                new = notices.render("v2", [part("reed", text=reed, licence="MIT"),
+                                            part("willow", text=APACHE + "\nbirch:\n" + mit + (willow or ""))])
+                self.assertEqual(notices.news(old, new), expected)
+                self.assertEqual(notices.plain(old, new), not expected)
+
+    def test_a_second_version_of_a_crate(self):
+        mit = "Permission is hereby granted, free of charge"
+        ash = part("ash")
+        old = notices.render("v1", [ash, part("reed (Rust crate)", text=mit, licence="MIT")])
+        same = part("reed 1.2.0 (Rust crate)", text=mit, licence="MIT")
+        for other, expected in [
+                (part("reed 2.0.0 (Rust crate)", text=mit, licence="MIT"), []),
+                (part("reed 2.0.0 (Rust crate)"), ["changed licence texts in: reed 2.0.0 (Rust crate)"])]:
+            with self.subTest(licence=other["licence"]):
+                new = notices.render("v2", [ash, same, other])
+                self.assertEqual(notices.news(old, new), expected)
+                self.assertEqual(notices.plain(old, new), not expected)
+
+    def test_new_holder_in_an_unknown_text(self):
+        terms = "Keep this notice."
+        old = notices.render("v1", [part("reed", text=terms)])
+        new = notices.render("v2", [part("reed", text=terms + "\nCopyright 2026 Copper Finch")])
+        self.assertEqual(notices.news(old, new), ["new copyright lines in: reed"])
+        self.assertTrue(notices.plain(old, new))
+
+    def test_changed_shared_text_names_each_component(self):
+        old = notices.render("v1", [part("reed"), part("ash")])
+        new = notices.render("v2", [part(name, text="Send a copy.") for name in ("reed", "ash")])
+        self.assertEqual(notices.news(old, new), ["changed licence texts in: ash, reed"])
+        self.assertEqual(notices.news(old, new, most=1), ["changed licence texts in: ash and 1 more"])
+
+    def test_mpl_holder_with_and_without_a_new_zlib_part(self):
+        fern = part("fern", text="Mozilla Public License Version 2.0", licence="MPL-2.0")
+        moss = part("moss", text="This software is provided 'as-is'", licence="Zlib")
+        old = notices.render("v1", [fern, moss])
+        holder = "Copyright 2026 Copper Finch"
+        fern["files"].append((notices.NOTICES_IN_SOURCES, holder + "\n    in leaf.h"))
+        for extra in ([], [{**moss, "name": "twig"}]):
+            with self.subTest(new_zlib=bool(extra)):
+                new = notices.render("v2", [fern, moss, *extra])
+                additions = ["new components: twig"] if extra else []
+                self.assertEqual(notices.news(old, new), additions + ["new copyright lines in: fern"])
+                self.assertEqual(notices.plain(old, new), not extra)
+
+
+class PlainTest(unittest.TestCase):
+    def test_new_parts_and_holders(self):
+        mit = "Permission is hereby granted, free of charge"
+        bsd = "Redistribution and use in source and binary forms. Neither the name"
+        mpl = "Mozilla Public License Version 2.0"
+        zlib = "This software is provided 'as-is'"
+        holder = "\nCopyright 2026 Copper Finch"
+        seed = [part("reed"), part("burr", text=mit, licence="MIT"), part("kite", text=bsd, licence="BSD-3-Clause"),
+                part("fern", text=mpl, licence="MPL-2.0"), part("moss", text=zlib, licence="Zlib"),
+                part("peat", text="GNU GENERAL PUBLIC LICENSE", licence="GPL")]
+        old = notices.render("v1", seed)
+        added = part("leaf", text=mit, licence="MIT")
+        other = part("twig", text=zlib, licence="Zlib")
+        apache = part("bud")
+        dual = part("sprig (Rust crate)", text=mit, licence="MIT OR Apache-2.0")
+        dual["files"].append(("LICENSE-APACHE", APACHE))
+
+        def extra(component, text, name="NOTICE"):
+            return {**component, "files": [*component["files"], (name, text)]}
+
+        source = f"From leaf.c:\n\n{mit}\n\nSecond paragraph.\n\nFrom twig.h:\n\n"
+        for label, expected, parts in [
+                ("MIT", True, [added]),
+                ("Apache with NOTICE", True, [extra(apache, holder)]),
+                ("BSD crate", True, [part("root (Rust crate)", text=bsd, licence="BSD-3-Clause")]),
+                ("dual crate", True, [dual]),
+                ("Zlib", False, [other]),
+                ("MIT field with GPL text", False, [part("stem", text="GNU GENERAL PUBLIC LICENSE", licence="MIT")]),
+                ("unknown text", False, [extra(added, "Terms unknown", "COPYING")]),
+                ("NOTICE without Apache", False, [extra(added, holder)]),
+                ("mixed parts", False, [added, other]),
+                ("foreign NOTICE", False, [extra(apache, mit, "NOTICE.txt")]),
+                ("foreign NOTICE mark", False, [extra(apache, "GNU GENERAL PUBLIC LICENSE")]),
+                ("Apache words only in NOTICE", False, [extra(added, APACHE)]),
+                ("hidden mark", False, [part("stem", text=APACHE + "GNU GENERAL PUBLIC LICENSE")]),
+                ("unknown field", False, [part("stem", licence="MIT WITH thorn")]),
+                ("source grants", True, [extra(added, source + bsd, notices.NOTICES_IN_SOURCES)]),
+                ("unknown source grant", False, [extra(added, source + "Terms unknown", notices.NOTICES_IN_SOURCES)]),
+                ("bare holder before grant", False, [extra(added, holder + "\n    in a.c\n\n" + source + mit,
+                                                           notices.NOTICES_IN_SOURCES)])]:
+            with self.subTest(case=label):
+                self.assertEqual(notices.plain(old, notices.render("v2", seed + parts)), expected)
+        for label, expected, index, changed in [
+                ("Apache holder", True, 0, part("reed", text=APACHE + holder)),
+                ("MPL holder", True, 3, part("fern", text=mpl + holder, licence="MPL-2.0")),
+                ("changed field", False, 0, part("reed", text=APACHE + holder, licence="MIT")),
+                ("changed text kind", False, 0, part("reed", text=mit + holder)),
+                ("new kind", False, 0, part("reed", text=APACHE + "Redistribution and use in source and binary forms"))]:
+            with self.subTest(case=label):
+                parts = seed.copy()
+                parts[index] = changed
+                self.assertEqual(notices.plain(old, notices.render("v2", parts)), expected)
+
+    def test_one_new_holder_in_two_parts(self):
+        mpl = "Mozilla Public License Version 2.0"
+        old = [part("reed"), part("fern", text=mpl, licence="MPL-2.0")]
+        holder = "\nCopyright 2026 Copper Finch"
+        new = [part("reed", text=APACHE + holder), part("fern", text=mpl + holder, licence="MPL-2.0")]
+        self.assertTrue(notices.plain(notices.render("v1", old), notices.render("v2", new)))
+
+    def test_a_new_kind_even_when_allowed(self):
+        seed = [part("seed")]
+        new = seed + [part("petal", licence="MIT", text="Permission is hereby granted, free of charge")]
+        self.assertFalse(notices.plain(notices.render("v1", seed), notices.render("v2", new)))
+
+    def test_unreadable_or_missing_text(self):
+        seed = [part("seed")]
+        old = notices.render("v1", seed)
+        new = notices.render("v2", seed + [part("leaf")])
+        for broken in (new.replace("= seed /", "= gone /"), new.replace(notices.END, ""), ""):
+            with self.subTest(tail=broken[-60:]):
+                self.assertFalse(notices.plain(old, broken))
+
+
 class CommittedFilesTest(unittest.TestCase):
     """The committed files against the names read from the published archives (testdata)."""
 
@@ -284,6 +447,30 @@ class CommittedFilesTest(unittest.TestCase):
                 marks = BENCH / f"android/scripts/testdata/third_party_licenses/{tag}.marks"
                 self.assertEqual(notices.check((folder / notices.NAME).read_text(encoding="utf-8"),
                                                [marks], notices.read_table()), [])
+
+    def test_each_component_as_an_addition(self):
+        tag = "v0.21.0"
+        text = notices.license_path(tag).read_text(encoding="utf-8")
+        self.assertEqual(notices.news(text, text), [])
+        components = notices.parse(text)
+        self.assertEqual(len(components), 131)
+        # Reprint shared texts under their next owner when the first owner is omitted.
+        texts = {f"{c['name']} / {name}": body for c in components for name, body in c["texts"].items()}
+        for c in components:
+            c["files"] = [*c["texts"].items(), *((name, texts[key]) for name, key in c["same"].items())]
+        held = set()
+        for index, c in enumerate(components):
+            old = notices.render(tag, components[:index] + components[index + 1:])
+            if not notices.plain(old, text):
+                held.add(c["name"])
+        self.assertEqual(held, {
+            "cpuinfo", "aho-corasick (Rust crate)", "bytemuck (Rust crate)", "byteorder (Rust crate)",
+            "foldhash (Rust crate)", "macro_rules_attribute (Rust crate)", "memchr (Rust crate)",
+            "egl_headers", "eigen_archive", "fft2d", "highway", "kissfft", "KleidiAI", "miniaudio", "minizip",
+            "nlohmann_json", "opengl_headers", "org_tensorflow", "SafeInt", "sentencepiece", "stb", "XNNPACK",
+            "zlib", "Android NDK (libc++, compiler runtime, system headers)", "Dawn and Tint", "SPIRV-Headers",
+            "Vulkan-Headers", "Vulkan-Utility-Libraries", "Pillow (image resizing)", "UTF functions in RE2",
+            "Crates inside the Rust standard library", "LiteRT GPU accelerator and what it carries"})
 
 
 if __name__ == "__main__":

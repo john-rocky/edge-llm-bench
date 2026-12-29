@@ -12,7 +12,7 @@ write  reads a finished bazel build of the two tools and lists every outside rep
        LiteRT-LM that says it is a port of other code is named for a person.
 check  reads the written file and the shipped binaries. A library whose name stands in a binary and
        has no component in the file is a failure, and so is a component without a licence text.
-diff   names what a file holds that an earlier one did not: components, licence kinds, copyright lines.
+diff   lists new components, licence kinds and copyright holders, and components whose terms changed.
 
 android/scripts/README-release-litert-lm-android.md has the commands."""
 import argparse
@@ -53,6 +53,9 @@ GRANT = re.compile(r"(?i)permission is hereby granted|permission to use, copy|re
                    r"|this software is provided .as-is|boost software license")
 PORTED = re.compile(r"(?i)\b(port of|ported from|adapted from|borrowed from|code (is |was )?(copied|taken|derived) from"
                     r"|(copied|taken|derived) from (https?://|\[\d+\]))")
+# words that tell what a licence allows
+TERMS = re.compile(r"\b(licen[sc]\w*|permi\w*|commercial\w*|restrict\w*|prohibit\w*|provided|must|shall|may|only|condition\w*"
+                   r"|grant\w*|warrant\w*|redistribut\w*|terms|used?|public domain|copyleft)\b")
 SOURCES = (".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".inc", ".inl", ".rs", ".s", ".S", ".cl")
 NOTICES_IN_SOURCES = "Notices in its source files"
 UNSETTLED = "THIRD_PARTY_LICENSES.unsettled.txt"
@@ -652,21 +655,87 @@ def check(text, binaries, table):
     return problems
 
 
-def held_matter(text):
-    """(component names, licence kinds, {copyright line: a component that carries it}) of a file."""
-    names, kinds, lines = set(), set(), {}
-    for component in parse(text):
-        # a second version of a crate renames the first: the name without its version
-        names.add(re.sub(r" \d+\.\d+\.\d+\S*( \(Rust crate\))$", r"\1", component["name"]))
+def text_kinds(body):
+    kinds = set(filter(None, spdx(body).split(" / ")))
+    kinds.update(kind for kind, mark in OTHER_KINDS.items() if re.search(mark, body))
+    return kinds
+
+
+def file_kinds(components):
+    kinds = set()
+    for component in components:
         if component["name"].endswith(" (Rust crate)"):  # a crate states its licence itself
             kinds.update(re.split(r" OR | AND |/", component["licence"]))
         for body in component["texts"].values():
-            kinds.update(filter(None, spdx(body).split(" / ")))
-            kinds.update(kind for kind, mark in OTHER_KINDS.items() if re.search(mark, body))
+            kinds.update(text_kinds(body))
+    return kinds
+
+
+def crate_name(name):
+    """NAME without the version that a second version of a crate adds to it."""
+    return re.sub(r" \d+\.\d+\.\d+\S*( \(Rust crate\))$", r"\1", name)
+
+
+def held_matter(text):
+    """(component names, licence kinds, {copyright line: a component that carries it}) of a file."""
+    components = parse(text)
+    names, lines = set(), {}
+    for component in components:
+        names.add(crate_name(component["name"]))
+        for body in component["texts"].values():
             for line in body.split("\n"):
                 if COPYRIGHT_LINE.search(line):
                     lines.setdefault(holder_key(line), component["name"])
-    return names, kinds, lines
+    return names, file_kinds(components), lines
+
+
+def licence_entries(parts):
+    """Resolve shared texts so each component can be compared under its own name."""
+    files = {f"{c['name']} / {path}": body for c in parts for path, body in c["texts"].items()}
+    entries = {}
+    for component in parts:
+        shared = {path: files.get(key, "") for path, key in component["same"].items()}
+        entries[component["name"]] = component["licence"], component["texts"] | shared
+    return entries
+
+
+def declared_kinds(licence):
+    return set(re.split(r" OR | AND | */ *", licence))
+
+
+def unwrapped(line):
+    """LINE without comment marks, spacing and capitals."""
+    return " ".join(re.sub(r"^[\s#*/;!|>\"'.-]+", "", line).split()).lower()
+
+
+def changed_licences(before, after):
+    def kinds(files):
+        return {kind for body in files.values() for kind in text_kinds(body)}
+
+    def terms(files):
+        return {line for path, body in files.items() for line in body.split("\n")
+                if line.strip() and not COPYRIGHT_LINE.search(line)
+                and not (path == NOTICES_IN_SOURCES and line.startswith("    in "))}
+
+    old_lines = [unwrapped(line) for _, files in before.values() for body in files.values() for line in body.split("\n")]
+    read, whole = set(old_lines), " ".join(filter(None, old_lines))
+
+    def differs(entry, old_entry):
+        (licence, files), (old_licence, old_files) = entry, old_entry
+        if licence != old_licence or kinds(files) - kinds(old_files) - declared_kinds(old_licence):
+            return True
+        # A line can move between files without changing the component's terms.
+        unknown = {path: body for path, body in files.items() if not spdx(body)}
+        if unknown and terms(unknown) - terms(old_files):
+            return True
+        # Beside a licence that spdx() knows, a line about terms counts when the old file holds it nowhere.
+        return any(TERMS.search(line) and line not in read and line not in whole for line in map(unwrapped, terms(files)))
+
+    earlier = {}
+    for name, entry in before.items():
+        earlier.setdefault(crate_name(name), []).append(entry)
+    return {name for name, entry in after.items() if entry not in earlier.get(crate_name(name), [entry])
+            and all(differs(entry, old) for old in earlier[crate_name(name)])}
 
 
 def news(old, new, most=8):
@@ -686,7 +755,41 @@ def news(old, new, most=8):
     holders = {lines[line] for line in lines.keys() - old_lines.keys()} - added
     if holders:
         found.append(f"new copyright lines in: {some(holders)}")
+    changed = changed_licences(licence_entries(parse(old)), licence_entries(parse(new)))
+    if changed:
+        found.append(f"changed licence texts in: {some(changed)}")
     return found
+
+
+def plain(old, new):
+    def check_new(licence, files):
+        require(declared_kinds(licence) <= allowed, "unknown declaration")
+        found, notice = set(), False
+        for path, body in files.items():
+            require(not any(re.search(mark, body, re.I) for mark in OTHER_KINDS.values()), "other licence")
+            if Path(path).name.upper() in ("NOTICE", "NOTICE.TXT", "NOTICE.MD"):
+                require(spdx(body) in ("", "Apache-2.0") and not GRANT.search(" ".join(body.split())), "other terms")
+                notice = True
+            else:
+                for text in re.split(r"\n(?=From .+:\n|.*\n    in )", body) if path == NOTICES_IN_SOURCES else [body]:
+                    found.update(spdx(text).split(" / "))
+        require(found <= allowed and (not notice or "Apache-2.0" in found), "unknown terms")
+
+    try:
+        old_parts, new_parts = parse(old), parse(new)
+        for parts in (old_parts, new_parts):
+            require(not entry_problems(parts) and len({c["name"] for c in parts}) == len(parts), "unclear entry")
+        before, after = licence_entries(old_parts), licence_entries(new_parts)
+        if changed_licences(before, after):
+            return False
+        known = file_kinds(old_parts)
+        allowed = known & {"Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause"}
+        require(file_kinds(new_parts) <= known, "new licence kind")
+        for name in after.keys() - before.keys():
+            check_new(*after[name])
+        return True
+    except LicenseError:
+        return False
 
 
 def previous_file(tag, root=LICENSE_ROOT):
@@ -845,7 +948,7 @@ def run_diff(args):
     for line in found:
         print(line)
     if not found:
-        print("nothing new: no component, licence kind or copyright line that the earlier file did not hold")
+        print("nothing new: no new component, licence kind or copyright holder and no changed licence terms")
     return 3 if found else 0
 
 

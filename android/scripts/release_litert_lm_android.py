@@ -3,6 +3,7 @@
 import argparse
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
+import difflib
 import fcntl
 import filecmp
 import hashlib
@@ -53,6 +54,7 @@ GH_ENV = {**os.environ, "GH_PROMPT_DISABLED": "1", "GH_NO_UPDATE_NOTIFIER": "1"}
 
 
 NOTICES_HELD = 4  # the exit code when publishing waits for a person to read the third-party file
+NOTICES_READ_FIRST = 6
 
 
 class ReleaseError(Exception):
@@ -71,7 +73,9 @@ class Fix:
 
 
 class NoticesHeld(ReleaseError):
-    pass
+    def __init__(self, message, code=NOTICES_HELD):
+        super().__init__(message)
+        self.code = code
 
 
 def read_licenses(tag, built=None, scripts=SCRIPTS):
@@ -109,17 +113,17 @@ def check_third_party(licenses, builds, tag, scripts=SCRIPTS):
                     f"{held or '(none)'}; {build.label} ships the accelerator of {version}")
 
 
-def notice_holds(tag, licenses, builds, scripts=SCRIPTS):
-    """Why publishing the archives of TAG waits for a person, [] when it does not. A committed file has
-    been read by one; the build's own file publishes by itself when it holds no component, licence kind
-    or copyright line that the newest committed file of an earlier tag did not."""
+def notice_holds(tag, licenses, builds, scripts=SCRIPTS, publish_args=None):
+    """Why publishing the archives of TAG waits, [] when it does not. A committed file has been read by a person.
+    The build's own file publishes by itself when nothing in it is new against the newest committed file of an
+    earlier tag. When all that is new is plain, and nothing else holds, publishing ends with NOTICES_READ_FIRST."""
     name = third_party_licenses.NAME
     if name not in licenses:
         return [f"no {name}: the build step could not write it (its log: notices.{tag}.log)"]
     holds = []
     try:
         check_third_party(licenses, builds, tag, scripts)
-    except (ReleaseError, third_party_licenses.LicenseError) as exc:
+    except (ReleaseError, third_party_licenses.LicenseError, UnicodeError) as exc:
         holds.append(str(exc))
     root = scripts / "release_licenses"
     if not (root / tag / name).is_file():
@@ -132,7 +136,22 @@ def notice_holds(tag, licenses, builds, scripts=SCRIPTS):
         if previous is None:
             holds.append("no earlier tag's file to compare with")
         else:
-            holds += third_party_licenses.news(previous.read_text(encoding="utf-8"), licenses[name].decode("utf-8"))
+            old, new = previous.read_text(encoding="utf-8"), licenses[name].decode("utf-8", errors="replace")
+            try:
+                found = third_party_licenses.news(old, new)
+            except third_party_licenses.LicenseError as exc:      # a file that cannot be read has no news
+                found = [] if str(exc) in holds else [str(exc)]
+            if publish_args and found and not holds and third_party_licenses.plain(old, new):
+                if publish_args.notices_read == hashlib.sha256(licenses[name]).hexdigest():
+                    return []
+                built = builds[0].directory / name
+                diff = difflib.unified_diff(old.splitlines(True), new.splitlines(True), str(previous), str(built))
+                built.with_suffix(".diff").write_text("".join(diff), encoding="utf-8")
+                words = "plain news: " + "; ".join(found)      # night_report.py calls for a person at "waits"
+                note_held(tag, words)
+                raise NoticesHeld(f"NOTICES {tag} {words}. Read {built.with_suffix('.diff')}, then rerun with --notices-read and the file's SHA-256.",
+                                  NOTICES_READ_FIRST)
+            holds += found
     return holds
 
 
@@ -146,7 +165,7 @@ def note_held(tag, words):
     path = notices_log()
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as log:
-        log.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {tag} waits: {words}\n")
+        log.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {tag} {words}\n")
 
 
 def write_notices(args, source, scratch, ndk, built, env, log_path):
@@ -604,11 +623,11 @@ def same_output(staged, destination):
 def package(args, builds, fixes, device_notes, publishing=False):
     cpu = builds[0]
     licenses = read_licenses(args.tag, cpu.directory)
-    holds = notice_holds(args.tag, licenses, builds)
+    holds = notice_holds(args.tag, licenses, builds, publish_args=args if publishing else None)
     if holds:
         words = "; ".join(holds)
         if publishing:
-            note_held(args.tag, f"publishing needs a person: {words}")
+            note_held(args.tag, f"waits: publishing needs a person: {words}")
             raise NoticesHeld(f"NOTICES {args.tag}: publishing waits for a person: {words}. Read the file, commit it "
                               f"as android/scripts/release_licenses/{args.tag}/{third_party_licenses.NAME} (the "
                               "build's own copy stands in its build folder) and publish again.")
@@ -1013,6 +1032,7 @@ def main(argv=None):
     modes.add_argument("--from-built", type=Path, metavar="DIR", help="read DIR/TAG and DIR/TAG-pregpu; "
                        "prepare offline unless --publish is given")
     parser.add_argument("--publish", action="store_true", help="verify existing GitHub releases and create any missing ones")
+    parser.add_argument("--notices-read", metavar="SHA256", help="digest of the notices file whose difference has been read")
     parser.add_argument("--not-latest", action="store_true", help="keep both releases from being marked Latest")
     parser.add_argument("--device-note-dir", type=Path, help="directory with checked TAG.md and TAG-pregpu.md")
     parser.add_argument("--replay-device-notes", action="store_true", help="offline from-built only: render checked "
@@ -1022,6 +1042,8 @@ def main(argv=None):
         parser.error("expected a LiteRT-LM tag of the form vMAJOR.MINOR.PATCH")
     if args.jobs is not None and args.jobs < 1:
         parser.error("--jobs must be positive")
+    if args.notices_read is not None and not args.publish:
+        parser.error("--notices-read requires --publish")
     if args.publish and not args.from_built:
         parser.error("--publish requires --from-built")
     if args.publish and not args.device_note_dir:
@@ -1063,7 +1085,7 @@ def main(argv=None):
                     show(release_command(label, args.work_dir, target, not_latest=args.not_latest))
     except NoticesHeld as exc:
         print(f"release_litert_lm_android: {exc}", file=sys.stderr)
-        return NOTICES_HELD
+        return exc.code
     except (ReleaseError, OSError, ValueError, ET.ParseError, tarfile.TarError, zipfile.BadZipFile) as exc:
         print(f"release_litert_lm_android: {exc}", file=sys.stderr)
         return 1
