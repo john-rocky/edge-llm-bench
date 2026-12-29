@@ -55,7 +55,7 @@ from device_probe import THERMAL_NAMES  # noqa: E402
 import version_pins  # noqa: E402
 from engine_settings import MLX_VARIABLE, mlx_variable  # noqa: E402,F401
 from bench_common import (_alone, ADAPTIVE_WORDS, JAPANESE_TASK, HELPER_QUESTIONS, TEXT_KINDS, COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RISE_LIMIT, VERSION_NIGHT, in_cells, artifact_entry, atomic_write, engine_of,  # noqa: E402
-                          bandwidth_utilization, corrected_quant, drafter_of, file_is, fmt_bw, in_order, launch_rows, logical_model, other_pass, several_passes,
+                          bandwidth_utilization, corrected_quant, drafter_of, file_is, fmt_bw, in_order, helper_gave_up, launch_rows, logical_model, other_pass, several_passes,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD, plain_arm, without_metal, without_short_launches,
                           cores_beside, load_read, LOAD_READ, engine_words, share_of_rows, SLOWED, slowed_down, TEXT_PROMPT, text_prompt)
 from regression_rule import SPREAD_FLAG as SPREAD_FLAG  # noqa: E402
@@ -5918,7 +5918,7 @@ def drafter_reports(a):
 
 def _guesses(conditions):
     return [d for c in conditions if isinstance(d := c.get("drafter"), dict)
-            and d.get("guessedTokens") and not d.get("passthroughReason")]
+            and d.get("guessedTokens") and not helper_gave_up(d)]
 
 
 def drafter_names(reports):
@@ -6045,7 +6045,7 @@ def helper_clock_note(a):
 
 def no_helper_guesses(conditions):
     """A record explicitly says the enabled helper made no guesses."""
-    return any(isinstance(d := c.get("drafter"), dict) and (d.get("guessedTokens") == 0 or d.get("passthroughReason"))
+    return any(isinstance(d := c.get("drafter"), dict) and (d.get("guessedTokens") == 0 or helper_gave_up(d))
                for c in conditions)
 
 

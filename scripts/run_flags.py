@@ -27,7 +27,7 @@ methodology/fairness-rules.md §14 is the rule in words.
 import functools
 import re
 
-from bench_common import drafter_of
+from bench_common import drafter_of, helper_gave_up
 
 ENDS, TELLS, UNKNOWN = "ends the run", "tells something", "is not in the table"
 # The rule that leaves an ENDS run out, for a surface's words: RUN_ENDED here, the other two have their own column in
@@ -339,7 +339,7 @@ def flags_of(record):
         if not asked_for_draft:
             flags.append("drafter-did-not-run")
     elif half == "on" or not half and asked_for_draft:
-        if not guessed or draft.get("passthroughReason"):
+        if not guessed or helper_gave_up(draft):
             flags.append("drafter-did-not-run")
     elif guessed or asked_for_draft:
         flags.append("drafter-ran-unasked")

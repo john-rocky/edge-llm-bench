@@ -130,6 +130,13 @@ ADAPTIVE_WORDS = "with a helper model, switched by the program"
 _DRAFTER = _re.compile(r"-drafter-(on|off|adaptive)(?=-metal(?: |$)| |$)")
 
 
+def helper_gave_up(draft: dict) -> bool:
+    """True when the program went on without its helper. MLX Swift also gives a reason when only the state for a next turn was lost,
+    after the last token: that reply had its helper to the end."""
+    reason = str(draft.get("passthroughReason") or "")
+    return bool(reason) and not reason.endswith("continuation discarded")
+
+
 def drafter_of(arm):
     """The mode for the arm of such a half, None for every other arm."""
     half = _DRAFTER.search((arm or "").removesuffix("-prompt-text"))

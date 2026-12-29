@@ -1377,6 +1377,8 @@ class Logs(unittest.TestCase):
                                  ({"speculativeDecoding": True}, ["drafter-did-not-run"]),
                                  ({"speculativeDecoding": True, "drafter": {**did, "passthroughReason": "could not stage"}},
                                   ["drafter-did-not-run"]),
+                                 ({"speculativeDecoding": True, "drafter": {**did, "passthroughReason":
+                                     "MTP drafter state could not be normalized; continuation discarded"}}, []),
                                  ({"speculativeDecoding": True, "drafter": {"file": "h.gguf"}}, ["drafter-did-not-run"]),
                                  ({"speculativeDecoding": False, "drafter": did}, ["drafter-ran-unasked"]), ({"drafter": did}, ["drafter-ran-unasked"])):
             self.assertEqual(run_flags.flags_of({"conditions": conditions}), want)
