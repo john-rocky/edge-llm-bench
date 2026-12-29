@@ -307,6 +307,34 @@ def hf_snapshot(root):
     return folder
 
 
+class Thinking(unittest.TestCase):
+    def test_the_template_hears_what_the_app_says(self):
+        """mlx-lm 0.32.2, tokenizer_utils.py: its wrapper passes enable_thinking=has_thinking when the caller passes nothing"""
+        said = []
+
+        class Inner:
+            chat_template = "stand-in"
+
+            def apply_chat_template(self, messages, **options):
+                said.append(options.get("enable_thinking"))
+                return messages[0]["content"]
+
+        class Wrapper:
+            chat_template, _chat_template, _tokenizer = "stand-in", None, Inner()
+
+            def apply_chat_template(self, messages, **options):
+                return self._tokenizer.apply_chat_template(messages, **{"enable_thinking": True, **options})
+
+            def encode(self, text, add_special_tokens=True):
+                return [1] * len(text)
+
+        for model, told in (("mlx-community/gemma-4-e4b-it-4bit", None), ("mlx-community/Qwen3-4B-4bit", None),
+                            ("mlx-community/Qwen3.5-4B-MLX-4bit", False), ("ornith-ai/Ornith-1.5-9B-MLX-4bit", False),
+                            ("mlx-community/MiniCPM5-2B-8bit", True)):
+            mlxlm_mac.prepare_prompt(Wrapper(), "question", thinking=mlxlm_mac.told_to_think(model))
+            self.assertIs(said.pop(), told, model)
+
+
 class Registry(unittest.TestCase):
     def test_repo_registry(self):
         """The committed entries: the pin 0.32.5 in the lock, 0.33.0 beside it, both with mlx-lm 0.32.2."""

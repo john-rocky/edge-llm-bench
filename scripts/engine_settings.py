@@ -274,9 +274,11 @@ def mlx_native(runtime, args):
     return s
 
 
-def mlx_template():
+def mlx_template(thinking=None):
     s = Settings()
     s.template = s.keywords(tokenize=False, add_generation_prompt=True)
+    if thinking is not None:
+        s.template.update(s.keywords(enable_thinking=thinking))
     s.encode = s.keywords(add_special_tokens=False)
     return s
 

@@ -130,8 +130,9 @@ text and the thinking setting before drawing a conclusion. This check changes no
 Not yet: our Mac and iPhone app and `scripts/run_linux_cpu.py` do not read this table. The app sets thinking by the family of a
 model (`RunConditions.familyThinking`, or `ModelInfo.chatTemplateThinking` where an entry names it) for LiteRT-LM, llama.cpp and
 MLX: every Qwen3.5 and Ornith 1.5 is told off there, and MiniCPM5 is told on. The app's other runtimes are told nothing.
-`scripts/run_linux_cpu.py` takes the setting from `models/tracked-models.json`, where most models, MiniCPM5 too, have none and
-are told nothing.
+MLX's Python tool (`mlx-lm`) passes `enable_thinking = true` by itself to every model that can think. Its rows here go around
+that and say what the app says. `scripts/run_linux_cpu.py` takes the setting from `models/tracked-models.json`, where most
+models, MiniCPM5 too, have none and are told nothing.
 
 Records from before this rule keep their setting (`conditions.thinking`) and their count: Qwen3.5 of every size ran with
 thinking off from 2026-12-19. Two were told nothing for some days more: MLX until 2026-12-23, and llama.cpp in eight runs on the

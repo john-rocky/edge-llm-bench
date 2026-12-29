@@ -390,8 +390,8 @@ def build_record(args, ctx, index, res, text, first_stop, wall, before, after):
     else:
         conditions.update(stopTokensIgnored=True, firstStopIndex=first_stop, prefillStepSize=PREFILL_STEP)
     if not vlm and ctx["chat_template"] == "jinja":
-        # nothing is passed to the template (no enable_thinking): its own default decides, as the schema names it
-        conditions["thinking"] = "template-default"
+        told = told_to_think(args.model_id)     # None: nothing is passed, the template's own default decides, as the schema names it
+        conditions["thinking"] = "template-default" if told is None else told
     return pass_record(args, ctx, index, res, text, wall, before, after, metrics, flags, conditions, stamp, basis)
 
 
@@ -520,14 +520,24 @@ def write_record(rec, output):
     append_launch(output, [record_line(rec)])
 
 
-def prepare_prompt(tokenizer, text, plan=None):
+def told_to_think(model_id):
+    """What the Mac app tells the template of a model (RunConditions.familyThinking). None: nothing."""
+    name = model_id.lower()
+    if "minicpm5" in name:
+        return True
+    return False if "qwen3.5" in name or "ornith-1.5" in name else None
+
+
+def prepare_prompt(tokenizer, text, plan=None, thinking=None):
     """One user turn under the folder's chat template (mlx-lm's tokenizer wrapper over the HF
     tokenizer) -> (ids, "jinja" | "bare"). The template's own BOS stays; no second one is added."""
     if getattr(tokenizer, "chat_template", None):
-        chat = settings("mlx-template")
+        chat = settings("mlx-template", thinking)
         if plan is not None:
             plan.record.update(chat.record)
-        rendered = tokenizer.apply_chat_template([{"role": "user", "content": text}], **chat.template)
+        # mlx-lm's wrapper passes enable_thinking=True for every model that can think when nothing is said, so the tokenizer inside it is asked
+        inner = tokenizer if getattr(tokenizer, "_chat_template", None) else getattr(tokenizer, "_tokenizer", tokenizer)
+        rendered = inner.apply_chat_template([{"role": "user", "content": text}], **chat.template)
         return tokenizer.encode(rendered, **chat.encode), "jinja"
     return tokenizer.encode(text), "bare"
 
@@ -569,7 +579,8 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights, plan,
         chat_template, prompt_count, eos = "jinja", None, set()
     else:
         tokenizer = frontend
-        prompt, chat_template = prepare_prompt(tokenizer, question, plan)
+        thinking = told_to_think(args.model_id)
+        prompt, chat_template = prepare_prompt(tokenizer, question, plan, thinking)
         prompt_count, eos = len(prompt), set(tokenizer.eos_token_ids)
         tokenizer._eos_token_ids = set(plan.record["_eos_token_ids"])  # mlx-lm measures the whole budget
 
@@ -578,7 +589,7 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights, plan,
         if vlm:
             prompt = tokenizer.apply_chat_template([{"role": "user", "content": question}], **plan.template)
         else:
-            prompt = prepare_prompt(tokenizer, question)[0]
+            prompt = prepare_prompt(tokenizer, question, thinking=thinking)[0]
         parts, last, at_first, first_at, last_at = [], None, None, None, None
         for last in stream_generate(model, frontend, prompt, **plan.options):
             last_at = time.perf_counter()
