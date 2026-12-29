@@ -1968,6 +1968,15 @@ Test-Path -LiteralPath $to
 if (Test-Path -LiteralPath $part) { [IO.File]::ReadAllText($part) }
 """, evening=False), ["not ready", "False", "ab"])
 
+    def test_required_download_before_optional_weights(self):
+        self.assertEqual(self.file_step("""
+function Get-DiskFree { 53GB }
+$week | Add-Member NoteProperty minFreeDiskGiB 45
+$week.parts = @(@{weightBytes = 10GB})
+Test-FreeSpace $to 1GB
+try { Test-FreeSpace $to 9GB } catch { "too large" }
+""", evening=False), ["too large"])
+
     def test_resume_needs_space_only_for_the_missing_bytes(self):
         self.file_curl('''
     printf c >> "$to"

@@ -322,10 +322,7 @@ function Test-FreeSpace([string]$To, [long]$Bytes) {
     $drive = [IO.Path]::GetPathRoot($To)
     $free = Get-DiskFree $drive
     $reserve = [double]$week.minFreeDiskGiB * 1GB
-    if ($drive -eq [IO.Path]::GetPathRoot($WeekDir)) {
-        # Lists run one at a time and release their weights between lists.
-        $reserve += [int64]($week.parts | Measure-Object -Property weightBytes -Maximum).Maximum
-    }
+    # Fetch required files first. Each list grants space for weights from what remains.
     if ($free - $Bytes -lt $reserve) {
         if ($week.filesOnly -and $drive -eq $disk.drive) { $pending[$To] = $Bytes }
         throw "$(Split-Path $To -Leaf) not fetched: the disk has $free bytes free, $reserve stay"
