@@ -1,0 +1,11 @@
+Here are 25 distinct things an on-device AI on a phone can do that a cloud model generally cannot:
+
+1. **Real-time, offline voice recognition for private conversations.** An on-device model can process audio directly on the phone, ensuring complete privacy and near-instantaneous response times. This is crucial for sensitive applications where data must never leave the local device.
+
+2. **Instantaneous on-device gesture recognition for accessibility.** The AI can interpret complex, nuanced hand gestures in real-time for immediate device control. This eliminates network latency, making interactions feel immediate and responsive to the user's physical actions.
+
+3. **Personalized, on-device sentiment analysis for private journaling.** The AI can analyze the tone and emotion within a user's private text entries immediately upon typing. This allows for immediate, context-aware feedback without sending sensitive personal data to a remote server for processing.
+
+4. **Encrypted, on-device facial recognition for secure authentication.** The system can create and verify user identity using facial biometrics entirely on the device's secure enclave. This ensures that sensitive identity verification processes are never exposed to external servers or third-party databases.
+
+5. **Edge-based anomaly detection in sensor data.** The

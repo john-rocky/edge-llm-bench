@@ -1,0 +1,239 @@
+{
+  "schemaVersion": 1,
+  "id": "bc606ed7-8998-4732-bacb-b205504cfd65",
+  "runtime": "litert-lm-gpu",
+  "engineVersion": "v0.21.0",
+  "engineArtifact": "bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b",
+  "model": {
+    "id": "litert-community/Qwen3-4B",
+    "quantization": "INT4 (mixed, blockwise gs32)",
+    "file": "litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm",
+    "sha256": "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce",
+    "bytes": 2272935936
+  },
+  "task": "short-chat",
+  "timestamp": "2026-12-29T21:47:39Z",
+  "device": {
+    "modelIdentifier": "SM-S942Q",
+    "systemName": "Android",
+    "systemVersion": "16",
+    "securityPatch": "2026-08-05",
+    "systemBuild": "BP4A.251205.006/S942QOPS1AZH9",
+    "soc": "SM8850",
+    "product": "m1q",
+    "batteryLevel": 0.79,
+    "batteryState": "charging",
+    "serialSha256": "ba2ac4288e9e43851f4ac49a6236c1fe7332c6aed901e6c377db517eaf14bc55"
+  },
+  "conditions": {
+    "sampler": "engine-default",
+    "cpuAffinity": "none",
+    "cpuSetupForm": 1,
+    "engineCommand": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu /data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --speculative_decoding=off",
+    "cpusAllowedList": "0-7",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 3513.6,
+        "start": 3628.8,
+        "hw": 3628.8,
+        "cpus": "0-5"
+      },
+      "policy6": {
+        "min": 3974.4,
+        "start": 4742.4,
+        "hw": 4742.4,
+        "cpus": "6-7"
+      }
+    },
+    "gpuState": {
+      "maxClockMHz": 1300,
+      "thermalLevel": 0,
+      "startTempC": 33.7,
+      "endTempC": 56.2,
+      "topClockMHz": 1300,
+      "msAtClockMHz": {
+        "1300": 12676,
+        "222": 1
+      },
+      "meanClockMHz": 1300
+    },
+    "besideCores": 0.32,
+    "besideOver": "pass",
+    "engineCores": 0.22,
+    "engineMajorFaults": 688,
+    "memoryParts": {
+      "atPeak": {
+        "residentMB": 949.9,
+        "anonMB": 70.8,
+        "fileMB": 878.7,
+        "shmemMB": 0.4,
+        "atSeconds": 5.2
+      },
+      "steady": {
+        "residentMB": 952.9,
+        "anonMB": 71.1,
+        "fileMB": 881.4,
+        "shmemMB": 0.4,
+        "atSeconds": 11.4
+      },
+      "peakSeconds": [
+        1.6,
+        2.1
+      ],
+      "peakDuring": [
+        "load"
+      ]
+    },
+    "contextTokens": 2048,
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 0,
+    "batteryTemperatureInitialC": 30.3,
+    "batteryTemperatureFinalC": 30.5,
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "2",
+    "elapsedSeconds": 17.5,
+    "speculativeDecoding": false,
+    "exitCode": 0,
+    "backendRegistered": [
+      "Choose backend: gpu",
+      "max_tokens: 2048",
+      "RegisterAccelerator: ptr=<addr>, name=LiteRT GPU",
+      "Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.",
+      "RegisterAccelerator: ptr=<addr>, name=YNNPackAccelerator",
+      "YNNPACK CPU accelerator registered.",
+      "RegisterAccelerator: ptr=<addr>, name=CpuAccelerator",
+      "XNNPACK CPU accelerator registered.",
+      "Replacing 556 out of 556 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 0 (prefill_128).",
+      "Replacing 556 out of 556 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 1 (prefill_1024).",
+      "Replacing 518 out of 518 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 2 (decode)."
+    ],
+    "engineBuild": "v0.21.0-pregpu",
+    "gpuAccelerator": "prebuilt-dynamic",
+    "gpuAcceleratorLine": "INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.",
+    "gpuPrograms": {
+      "state": "cache",
+      "graphs": 3,
+      "fromCache": 3
+    },
+    "gpuMemory": {
+      "absent": "switched off (BENCH_GPU_MEMORY=1 reads it)"
+    },
+    "roundPlace": {
+      "round": 3,
+      "place": 3,
+      "of": 4
+    },
+    "restBeforeLaunch": {
+      "seconds": 300,
+      "from": "own"
+    },
+    "roundIndex": null,
+    "launchIndex": null,
+    "launchID": "72133c97-ae07-448b-9913-a65218265832",
+    "elapsedScope": "whole-launch",
+    "stateAndMemoryScope": "whole-launch",
+    "batteryLevelFinal": 0.79,
+    "thermalGateTimedOut": false,
+    "thermalGateTimeoutNonNominal": false,
+    "initialThermalNonNominal": false,
+    "outputTokenBudget": 128,
+    "allocationWitnessTokens": [
+      2048
+    ],
+    "invalidDecodeCount": 0,
+    "protocolFlags": [],
+    "engineSettings": {
+      "--backend": "gpu",
+      "--max_num_tokens": "2048",
+      "--max_output_tokens": "128",
+      "--num_iterations": "2",
+      "--async": "false",
+      "--benchmark": true,
+      "--benchmark_prefill_tokens": "0",
+      "--benchmark_decode_tokens": "0",
+      "--use_session": "false",
+      "--speculative_decoding": "off"
+    },
+    "countedPass": 2,
+    "restBeforeSecondPassSeconds": 0,
+    "loadSeconds": 4.713,
+    "passStartedAt": "2026-12-29T21:47:26.843Z",
+    "cpuMaxFreqPassMHz": {
+      "policy0": {
+        "min": 3628.8,
+        "start": 3628.8,
+        "hw": 3628.8,
+        "cpus": "0-5",
+        "mean": 3628.8
+      },
+      "policy6": {
+        "min": 4742.4,
+        "start": 4742.4,
+        "hw": 4742.4,
+        "cpus": "6-7",
+        "mean": 4742.4
+      }
+    },
+    "besideEngineCores": 0.32,
+    "coreBusyPercent": {
+      "0": 21,
+      "1": 13,
+      "2": 1,
+      "3": 1,
+      "4": 12,
+      "5": 12,
+      "6": 5,
+      "7": 1
+    },
+    "besideNames": [
+      "[kswapd0]:6%",
+      "system_server:3%",
+      "[zram_comp]:1%"
+    ],
+    "besideBenchPercent": 1,
+    "besideNamesSeconds": 17.3,
+    "besideOnEngineCores": {
+      "name": "[kswapd0]",
+      "percent": 6,
+      "bench": false,
+      "lastCore": 1
+    },
+    "startToFirstWordBasis": "the engine's first token",
+    "launchFirstEver": false,
+    "iterationIndex": 1,
+    "regime": "cold",
+    "textCheck": {
+      "status": "PASS",
+      "alphanumericCount": 458,
+      "distinctWords": 69,
+      "taskTerms": true,
+      "flags": [],
+      "method": "r3-r4-response-boundary + lexical screen; full text retained"
+    },
+    "textOutputSHA256": "aa8e7d2b6f651ad6982f41367ce6392be3398cfffbee1ee5c21573983ac73434"
+  },
+  "metrics": {
+    "harnessStamp": "2026-08-android-cli-v1+two-pass",
+    "initialThermalState": "nominal",
+    "finalThermalState": "nominal",
+    "memoryMedianResidentMB": 952.796875,
+    "memoryPeakResidentMB": 987.81640625,
+    "firstEver": false,
+    "firstTokenLatencyMS": 410.0,
+    "promptTokensPerSecond": 51.27,
+    "decodeTokensPerSecond": 24.72,
+    "promptTokenCount": 19,
+    "generatedTokenCount": 128,
+    "firstStepMS": 232.571,
+    "startToFirstWordMS": 5426.3,
+    "coldRun": true
+  },
+  "provenance": {
+    "rawLog": "litert-lm-gpu_litert-community_Qwen3-4B_short-chat_2026-12-29T21-47-39.605799_run1.log",
+    "harness": "android/bench/run_cell.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024; the engine process only: how much of the GPU's buffers (weights, KV cache, compute) is in VmRSS / VmHWM depends on the GPU (methodology/android.md, GPU memory and VmRSS)",
+    "modelShaSource": "device",
+    "decodedText": "litert-lm-gpu_litert-community_Qwen3-4B_short-chat_2026-12-29T21-47-39.605799_run1_iter1.decoded.txt"
+  }
+}

@@ -1,0 +1,3 @@
+CELL_SKIP llama.cpp unsloth/Qwen3-4B-GGUF short-chat exclude-on=s26 reason=a-faster-public-file-runs-on-this-phone
+CELL_SKIP llama.cpp unsloth/Qwen3-4B-GGUF short-chat beside=b13642 exclude-on=s26 reason=a-faster-public-file-runs-on-this-phone
+CELL_LEFT_OUT llama.cpp mlboydaisuke/edge-llm-bench-files short-chat beside=b13642 cause=no-time-this-week launches=0 build=b13642-snapdragon

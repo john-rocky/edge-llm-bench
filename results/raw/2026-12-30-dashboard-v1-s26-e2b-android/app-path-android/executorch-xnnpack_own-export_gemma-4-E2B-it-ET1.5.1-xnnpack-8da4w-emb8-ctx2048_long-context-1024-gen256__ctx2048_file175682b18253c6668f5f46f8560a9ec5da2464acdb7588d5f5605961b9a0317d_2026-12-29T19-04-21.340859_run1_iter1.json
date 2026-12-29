@@ -1,0 +1,242 @@
+{
+  "schemaVersion": 1,
+  "id": "31a53486-0d82-4478-9df7-864a8d6d88e5",
+  "runtime": "executorch-xnnpack",
+  "engineVersion": "v1.6.0",
+  "engineArtifact": "5cd6e97f81698d2284cfefaf82732ccb1773347919a84fade6d7d5a6a8b41dab",
+  "model": {
+    "id": "own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048",
+    "quantization": "8da4w+emb8 (export_gemma4.py): int8 dynamic activations x int4 weights, group 128, HQQ scale-only on the Linear layers (a Linear whose input width is not a multiple of 128 stays unquantized); embeddings int8 per-row; fp32 compute and KV cache; text decoder only; own export, ExecuTorch 1.5.1",
+    "file": "gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte",
+    "sha256": "f1db0147579216e39dad7c747ebc9331fb44b9165330805ee2bb12a1a213f384",
+    "bytes": 3964857088,
+    "hfRevision": "3e22461f65e89153144f8adb70e3b8c2cc9845a7"
+  },
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-29T19:04:21Z",
+  "device": {
+    "modelIdentifier": "SM-S942Q",
+    "systemName": "Android",
+    "systemVersion": "16",
+    "securityPatch": "2026-08-05",
+    "systemBuild": "BP4A.251205.006/S942QOPS1AZH9",
+    "soc": "SM8850",
+    "product": "m1q",
+    "batteryLevel": 0.79,
+    "batteryState": "charging",
+    "serialSha256": "ba2ac4288e9e43851f4ac49a6236c1fe7332c6aed901e6c377db517eaf14bc55"
+  },
+  "conditions": {
+    "sampler": "greedy (--temperature 0: argmax)",
+    "cpuAffinity": "none",
+    "cpuSetupForm": 1,
+    "engineCommand": "sh -c 'exec ./executorch-v1.6.0/et_gemma4_passes --model_path=/data/local/tmp/llmbench/models/own-export_gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte --tokenizer_path=/data/local/tmp/llmbench/models/own-export_gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.tokenizer.json --prompt=\"$(cat /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt)\" --temperature=0 --max_new_tokens=256 --cpu_threads=8 --passes=2 --rest=120 2>/data/local/tmp/llmbench/run_err.txt'",
+    "cpusAllowedList": "0-7",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 1996.8,
+        "start": 3628.8,
+        "hw": 3628.8,
+        "cpus": "0-5"
+      },
+      "policy6": {
+        "min": 1977.6,
+        "start": 4742.4,
+        "hw": 4742.4,
+        "cpus": "6-7"
+      }
+    },
+    "gpuState": {
+      "maxClockMHz": 1300,
+      "thermalLevel": 0,
+      "startTempC": 33.7,
+      "endTempC": 46.9,
+      "topClockMHz": 1300,
+      "msAtClockMHz": {
+        "422": 49,
+        "222": 32
+      },
+      "meanClockMHz": 343
+    },
+    "besideCores": 0.2,
+    "besideOver": "pass",
+    "engineCores": 3.72,
+    "engineMajorFaults": 462,
+    "memoryParts": {
+      "atPeak": {
+        "residentMB": 3061.7,
+        "anonMB": 3030.4,
+        "fileMB": 31.0,
+        "shmemMB": 0.3,
+        "atSeconds": 3.1
+      },
+      "steady": {
+        "residentMB": 3064.1,
+        "anonMB": 3021.3,
+        "fileMB": 42.6,
+        "shmemMB": 0.3,
+        "atSeconds": 155.5
+      },
+      "peakSeconds": [
+        2.6,
+        3.1
+      ],
+      "peakDuring": [
+        "pass 1"
+      ]
+    },
+    "contextTokens": 2048,
+    "promptVersion": "noref-2026-10-19",
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 0,
+    "batteryTemperatureInitialC": 30.3,
+    "batteryTemperatureFinalC": 35.2,
+    "clockWait": {
+      "waitedSeconds": 0.0,
+      "limitSeconds": 1200,
+      "timedOut": false
+    },
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "2",
+    "elapsedSeconds": 236.8,
+    "exitCode": 0,
+    "executorchRunner": "gemma4_e2e_runner",
+    "maxOutputTokens": 256,
+    "chatMode": "gemma4_e2e_runner's built-in turn template (Gemma4Runner::build_input_ids: BOS, turn start, 'user\\n', the prompt, turn end, '\\n', turn start, 'model\\n'); --prompt = prompts/text/<task>.txt",
+    "thinkingPolicy": "the runner's built-in template has no thinking control; reasoning tokens, if any, count against the same budget",
+    "cpuThreadsPolicy": "asked for: --cpu_threads=8",
+    "contextSource": "recipe.json export_args.max_seq_len; the .pte has no metadata method (no get_max_context_len): its KV cache buffers were read as [1, 1, 2048, \u2026] when the export was inspected",
+    "contextBudget": 2048,
+    "cpuThreads": 8,
+    "runnerDefaults": "--enable_workspace_sharing true (XNNPACK workspace sharing + weight cache)",
+    "passProgram": "et_gemma4_passes",
+    "warm": false,
+    "threads": 8,
+    "threadsChosenBy": "bench",
+    "roundPlace": {
+      "round": 2,
+      "place": 4,
+      "of": 8
+    },
+    "restBeforeLaunch": {
+      "seconds": 300,
+      "from": "own"
+    },
+    "roundIndex": null,
+    "launchIndex": null,
+    "launchID": "6d034c8a-1135-4568-b6c6-be4ea5a3b67f",
+    "elapsedScope": "whole-launch",
+    "stateAndMemoryScope": "whole-launch",
+    "batteryLevelFinal": 0.79,
+    "thermalGateTimedOut": false,
+    "thermalGateTimeoutNonNominal": false,
+    "initialThermalNonNominal": false,
+    "outputTokenBudget": 256,
+    "invalidDecodeCount": 0,
+    "protocolFlags": [
+      "cpu-capped"
+    ],
+    "engineSettings": {
+      "--temperature": "0",
+      "--max_new_tokens": "256",
+      "--cpu_threads": "8",
+      "--passes": "2",
+      "--rest": "120"
+    },
+    "countedPass": 2,
+    "restBeforeSecondPassSeconds": 120,
+    "loadSeconds": 2.47,
+    "passStartedAt": "2026-12-29T19:00:26.867Z",
+    "cpuMaxFreqPassMHz": {
+      "policy0": {
+        "min": 2496,
+        "start": 3628.8,
+        "hw": 3628.8,
+        "cpus": "0-5",
+        "mean": 2938.4
+      },
+      "policy6": {
+        "min": 2438.4,
+        "start": 4742.4,
+        "hw": 4742.4,
+        "cpus": "6-7",
+        "mean": 3064.1
+      }
+    },
+    "besideEngineCores": 0.2,
+    "coreBusyPercent": {
+      "0": 51,
+      "1": 49,
+      "2": 43,
+      "3": 45,
+      "4": 49,
+      "5": 48,
+      "6": 51,
+      "7": 57
+    },
+    "besideNames": [
+      "system_server:2%",
+      "bench sh:1%"
+    ],
+    "besideBenchPercent": 1,
+    "besideNamesSeconds": 236.6,
+    "besideOnEngineCores": {
+      "name": "system_server",
+      "percent": 2,
+      "bench": false,
+      "lastCore": 0
+    },
+    "startToFirstWordBasis": "the engine's first token",
+    "launchFirstEver": false,
+    "iterationIndex": 1,
+    "regime": "cold",
+    "textCheck": {
+      "status": "PASS",
+      "alphanumericCount": 1086,
+      "distinctWords": 120,
+      "taskTerms": true,
+      "flags": [],
+      "method": "r3-r4-response-boundary + lexical screen; full text retained"
+    },
+    "textOutputSHA256": "484c00eb0bad496e79b7b7e5613b350329dc61473f94ef0e2d4e7e95e8478f33"
+  },
+  "metrics": {
+    "harnessStamp": "2026-08-android-cli-v1+executorch-runner-stats+threads-8+two-pass",
+    "initialThermalState": "nominal",
+    "finalThermalState": "nominal",
+    "memoryMedianResidentMB": 3064.1328125,
+    "memoryPeakResidentMB": 3147.28515625,
+    "firstEver": false,
+    "promptTokenCount": 1123,
+    "promptTokensPerSecond": 252.98621731989152,
+    "generatedTokenCount": 256,
+    "decodeTokensPerSecond": 5.415402861126563,
+    "firstTokenLatencyMS": 4438.977,
+    "loadTimeSeconds": 2.47,
+    "questionToFirstTokenMS": 4444.0,
+    "startToFirstWordMS": 6931.1,
+    "memoryPeakEngineReportedMB": 3071.0,
+    "coldRun": true
+  },
+  "provenance": {
+    "rawLog": "executorch-xnnpack_own-export_gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_long-context-1024-gen256__ctx2048_file175682b18253c6668f5f46f8560a9ec5da2464acdb7588d5f5605961b9a0317d_2026-12-29T19-04-21.340859_run1.log",
+    "harness": "android/bench/run_cell.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024; executorch: memoryPeakResidentMB = the larger of that and the runner's own peak (memoryPeakEngineReportedMB: the largest VmRSS it read at each decode step, its report's 'Memory (peak)', MB = MiB)",
+    "modelShaSource": "device",
+    "definitions": "prefill tok/s = prompt tokens / prefill ms * 1000, prefill = the one text_decoder forward over the prompt (Gemma4Runner::generate_text opens the window after it has tokenized the prompt, so prefill excludes tokenization).\nTTFT ms = the same prefill window (Gemma4Stats::time_to_first_token_ms, text only).\ndecode tok/s = generated tokens / generation ms * 1000, generation = from after the first token is sampled from the prefill logits to the end of the decode loop (Gemma4Runner::decode_loop); generated tokens = every token of the reply, the prefill-sampled one included, so the window holds one forward pass fewer than the count.\ncold = pass 1 of an et_gemma4_passes process, the first after the model is loaded. warm = a later pass of that process: the whole prompt again on the loaded model, from an empty cache (android/executorch/passes.h). Every pass is measured.\nquestionToFirstTokenMS = from the generate call to the first token, the prompt's tokenization included.\nClock: std::chrono::steady_clock; et_gemma4_passes prints the library's times unrounded, and those are taken.",
+    "recipe": "gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.recipe.json",
+    "recipeSha256": "f95276df781d23ba8c040b8e572f5f0da5451e0a0003d572c9e62971b04f2e94",
+    "recipeAlias": "et1.5.1-gemma4-xnnpack-8da4w-g128-emb8",
+    "exporter": "examples/models/gemma4/export_gemma4.py",
+    "modelProvenance": "own export with the ExecuTorch tag's own exporter (recipe.json beside the .pte); not a published artifact",
+    "promptFile": "prompts/text/long-context-1024-gen256.txt",
+    "promptSha256": "740112dbbb11f873ec6c905fab30be30b431acff09d78d38c815b02a83f753fe",
+    "tokenizer": "gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.tokenizer.json",
+    "tokenizerSha256": "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f",
+    "textExtraction": "stdout minus the final newline (std::endl after the token stream)",
+    "statsReport": "=== Gemma 4 Performance Report ===\n  Model load:        2.47 s\n  Prefill:           4.19 s (1123 tokens, 268 tok/s)\n  Generation:        57.66 s (256 tokens, 4 tok/s)\n  TTFT:              4.19 s\n  Total:             61.85 s\n  Memory (load):     2928 MB\n  Memory (peak):     3071 MB",
+    "decodedText": "executorch-xnnpack_own-export_gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_long-context-1024-gen256__ctx2048_file175682b18253c6668f5f46f8560a9ec5da2464acdb7588d5f5605961b9a0317d_2026-12-29T19-04-21.340859_run1_iter1.decoded.txt"
+  },
+  "outputSample": "Here are 25 distinct things an on-device AI on a phone can do that a cloud model generally cannot:\n\n1. **Real-time, offline voice recognition for private conversations.** An on-device model can proces"
+}
