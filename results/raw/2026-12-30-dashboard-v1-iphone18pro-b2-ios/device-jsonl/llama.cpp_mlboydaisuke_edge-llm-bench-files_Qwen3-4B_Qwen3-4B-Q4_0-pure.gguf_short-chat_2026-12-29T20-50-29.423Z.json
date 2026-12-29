@@ -1,0 +1,83 @@
+{
+  "conditions": {
+    "chatTemplate": "jinja",
+    "contextTokensAllocated": 2048,
+    "flashAttn": "auto, set to enabled",
+    "passState": "after a full pass",
+    "run": 4,
+    "thinking": "template-default"
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "AD25D0FB-09E2-4B27-AF83-8E08793305F3",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 43.27580112833518,
+    "decodeTokensPerSecondWallClock": 42.93895842537126,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 138,
+    "generatedTokenCount": 128,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 23.175954818725586,
+    "interTokenLatencyP95MS": 24.3380069732666,
+    "interTokenLatencyP99MS": 24.84595775604248,
+    "memoryAfterGenerationMB": 430.20703125,
+    "memoryAfterLoadMB": 430.16015625,
+    "memoryBaselineMB": 430.16015625,
+    "memoryFinalResidentMB": 2632.890625,
+    "memoryMedianMB": 430.20703125,
+    "memoryMedianResidentMB": 2632.890625,
+    "memoryPeakDuringDecodeMB": 430.20703125,
+    "memoryPeakResidentMB": 2632.890625,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 19,
+    "promptTokensPerSecond": 145.1157695389322,
+    "promptTokensPerSecondWallClock": 137.63727539881364,
+    "stopReason": "length",
+    "streamedChunkCount": 128,
+    "totalGenerationTimeSeconds": 3.0957549810409546
+  },
+  "model": {
+    "displayName": "Qwen3-4B (w4)",
+    "hfFilePatterns": [
+      "Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf"
+    ],
+    "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+    "id": "mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf",
+    "onDiskSizeMB": 2269,
+    "parameterCountB": 4.02,
+    "primaryFile": "Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf",
+    "quantization": "body Q4_0; embedding Q4_0"
+  },
+  "outputSample": "<think>\nOkay, the user wants me to explain on-device AI in simple terms. Let me start by recalling what on-device AI is. It's when AI processing happens on the user's device instead of in the cloud. But how do I break this down?\n\nFirst, I should define AI. Maybe start with \"AI is like a smart system that helps computers make decisions.\" Then, explain that normally, AI uses the cloud, which is the internet. But on-device AI is different.\n\nWait, the user might not know what the cloud is. Maybe I should mention that the cloud is like a remote server. So, on-device",
+  "parameters": {
+    "maxTokens": 128,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "short-chat",
+  "timestamp": "2026-12-29T20:50:29Z"
+}

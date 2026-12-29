@@ -1,0 +1,5 @@
+CELL_SKIP mlx-swift mlx-community/Qwen3-4B-4bit short-chat reason=another-public-file-of-this-model-runs-here
+CELL_SKIP llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat reason=another-public-file-of-this-model-runs-here
+CELL_SKIP core-ai core-ai/qwen3-4b-gpu short-chat reason=core-ai-bundle-not-on-the-iphone
+CELL_SKIP mlx-swift mlx-community/Qwen3-4B-4bit long-context-1024-gen256 reason=another-public-file-of-this-model-runs-here
+CELL_SKIP llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M long-context-1024-gen256 reason=another-public-file-of-this-model-runs-here

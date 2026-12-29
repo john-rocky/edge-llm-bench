@@ -1,0 +1,2 @@
+GATE_FAIL onnxruntime-genai onnx-community/Qwen3-4B-ONNX short-chat retry='SPREAD 6.2' (retry kept; flagged capture in device-jsonl-flagged/)
+GATE_FAIL onnxruntime-genai onnx-community/Qwen3-4B-ONNX long-context-1024-gen256 retry='HOT nominal,fair,serious,serious' (retry kept; flagged capture in device-jsonl-flagged/)
