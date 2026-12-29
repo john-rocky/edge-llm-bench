@@ -35,7 +35,7 @@ The model is a local folder: --file <folder>, or the Hugging Face cache snapshot
 (HF_HUB_CACHE, else HF_HOME/hub, else ~/.cache/huggingface/hub). Nothing is downloaded
 (HF_HUB_OFFLINE=1); a folder that is not staged exits 75 before anything loads.
 
-No record names the home folder or another program of the Mac (write_record): the folder stands as ~, a model of the
+No record names the home folder or another program of the Mac (record_line): the folder stands as ~, a model of the
 Hugging Face cache as <repository>/<commit>, and the programs busy beside a run as one sum.
 
 Exit: 0 = every run ok, 1 = a run failed (its record stays), 75 = not staged or not the
@@ -60,11 +60,12 @@ import sys
 import time
 import uuid
 
-from bench_common import JAPANESE_TASK, TEXT_KINDS, drafter_text_task
+from bench_common import JAPANESE_TASK, TEXT_KINDS, atomic_write, drafter_text_task
 import drafters
 from mac_footprint import FootprintSampler
 import measured_files
 import program_names
+from validate_cells import MLXLM_TASKS, TEXT_BUDGETS
 
 REPO = Path(__file__).resolve().parents[1]
 # With the new clock, firstTokenLatencyMS is a time of this program, read as the test app reads it; before, it was the package's own prompt time
@@ -74,7 +75,7 @@ VLM = "mlx-vlm"
 VLM_STAMP = "mlx-vlm-mac-v1-first-text"
 VLM_DEFINITIONS = "mlx_vlm.stream_generate reports prompt_tps and generation_tps on its last response"
 VLM_MEMORY_BASIS = "mlx_vlm.stream_generate peak_memory in GB, with the allocator high-water reset before the run"
-TASKS = ("short-chat", "long-context-1024-gen256", "long-context-2048-gen256")
+TASKS = tuple(task for task in TEXT_BUDGETS if task in MLXLM_TASKS)
 PACKAGES = ("mlx", "mlx-metal", "mlx-lm")
 # the engine build: every entry hashes these (relative to the folder holding the mlx package)
 LIBRARIES = ("mlx/core.cpython-314-darwin.so", "mlx/lib/libmlx.dylib", "mlx/lib/mlx.metallib")
@@ -276,9 +277,7 @@ def task_text(task):
 
 
 def task_budget(task):
-    budgets = dict(line.split() for line in (REPO / "prompts" / "text" / "budgets.tsv").read_text().splitlines()
-                   if line.strip() and not line.startswith("#"))
-    return int(budgets[task])
+    return TEXT_BUDGETS[task]
 
 
 def prompt_version(task):
@@ -484,8 +483,8 @@ def sum_only(others):
     return [f"other programs:{round(sum(float(m[1]) for m in shares), 1):g}%"] if others else others
 
 
-def write_record(rec, output):
-    """Append a record to its file: the one place for it, also for another program that measures with this module."""
+def record_line(rec):
+    """Validate and redact a pass before it goes into the capture."""
     model, cond, prov = dict(rec["model"]), dict(rec["conditions"]), dict(rec["provenance"])
     parts = Path(prov["modelFolder"]).parts
     if len(parts) > 2 and parts[-3].startswith("models--") and parts[-2] == "snapshots":      # of the Hugging Face cache, wherever it lies
@@ -506,8 +505,19 @@ def write_record(rec, output):
     note = validate(rec)
     if note:
         rec["provenance"]["schemaCheck"] = note
-    with output.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(rec, ensure_ascii=False, allow_nan=False) + "\n")
+    return json.dumps(rec, ensure_ascii=False, allow_nan=False) + "\n"
+
+
+def append_launch(output, lines):
+    """Publish all passes together. A stop leaves any earlier rounds intact."""
+    with atomic_write(output, encoding="utf-8") as stream:
+        if output.exists():
+            stream.write(output.read_text(encoding="utf-8"))
+        stream.writelines(lines)
+
+
+def write_record(rec, output):
+    append_launch(output, [record_line(rec)])
 
 
 def prepare_prompt(tokenizer, text, plan=None):
@@ -619,6 +629,8 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights, plan,
 
 def passes(args, ctx, log, generate, finish, record, prompt_count=None, prepare=lambda: None, reset=lambda: None, pid=None):
     """One first pass, then the counted passes. Keep a failed pass and stop that launch."""
+    lines = []
+
     def failed_run(index, what, error, before, tic):
         """A run that raised stays in the capture as a failed record (failed-runs-stay)."""
         wall = time.perf_counter() - tic
@@ -631,7 +643,7 @@ def passes(args, ctx, log, generate, finish, record, prompt_count=None, prepare=
         for key in ("generatedTokenCount", "decodeTokensPerSecondWallClock"):
             rec["metrics"].pop(key, None)
         rec["status"] = "failed"
-        write_record(rec, args.output)
+        lines.append(record_line(rec))
         return without_home(f"Trial {index}: FAILED ({what}: {type(error).__name__}: {error})")
 
     with FootprintSampler(pid) as sampler:
@@ -652,7 +664,8 @@ def passes(args, ctx, log, generate, finish, record, prompt_count=None, prepare=
                 line = failed_run(index, "run raised" if index else "first pass raised", e, before, tic)
                 print(line, flush=True)
                 log.write(line + "\n")
-                return 1
+                failed = True
+                break
             wall = time.perf_counter() - tic
             footprint = sampler.end()
             beside = host_beside(began, pid) if began else {}
@@ -664,7 +677,7 @@ def passes(args, ctx, log, generate, finish, record, prompt_count=None, prepare=
             for key in ("hostLoad", "hostGpu"):
                 if read := {**(look.get(key) or {}), **({"pass": beside[key]} if beside.get(key) else {})}:
                     rec["conditions"][key] = read
-            write_record(rec, args.output)
+            lines.append(record_line(rec))
             metrics = rec["metrics"]
             line = (f"Trial {index}: prompt_tps={metrics.get('promptTokensPerSecond')}, generation_tps={metrics.get('decodeTokensPerSecond')}, "
                     f"peak_memory_MB={peak / 1e6 if isinstance(peak, (int, float)) else peak}, first_text_s={res.get('first_text_s')}, total_time={wall:.3f}, "
@@ -672,6 +685,7 @@ def passes(args, ctx, log, generate, finish, record, prompt_count=None, prepare=
             print(line, flush=True)
             log.write(line + "\n")
             failed = failed or rec["status"] != "ok"
+    append_launch(args.output, lines)
     return 1 if failed else 0
 
 

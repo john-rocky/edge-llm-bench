@@ -51,15 +51,19 @@ RUNTIMES = {"mlx-swift", "llama.cpp", "coreml-llm", "litert-lm", "executorch",
             # Python MLX (mlx + mlx-metal + mlx-lm) in a registered venv, the pinned release and a
             # newer one beside it (Mac only; scripts/mlxlm_mac.py, docs/dashboard-cells-v1.md)
             "mlx-lm", "mlx-vlm"}
-TASKS = {"short-chat", "long-context-512", "long-context-1024",
-         "long-context-1024-gen256", "long-context-2048-gen256", "long-context",
+# Some stand-alone drivers ship only scripts. They still know the basic ExecuTorch tasks.
+EXECUTORCH_TASKS = {"short-chat", "long-context-1024-gen256"}
+BUDGET_FILE = Path(ROOT, "prompts/text/budgets.tsv")
+TEXT_BUDGETS = {
+    task: int(budget)
+    for task, budget in (line.split() for line in BUDGET_FILE.read_text().splitlines()
+                         if line.strip() and not line.startswith("#"))
+} if BUDGET_FILE.exists() else {}
+MLXLM_TASKS = {task for task in TEXT_BUDGETS if task == "short-chat" or re.fullmatch(r"long-context-\d+-gen256", task)}
+TASKS = EXECUTORCH_TASKS | MLXLM_TASKS | {"long-context-512", "long-context-1024", "long-context",
          # the 2048 blocks with a tail that calls them filler (scripts/gen_task_prompts.py
          # NOREF_TAIL; the Swift catalog has it since 2026-10-17)
          "long-context-2048-gen256-noref",
-         "long-context-4096-gen256", "long-context-8192-gen256",
-         "long-context-16384-gen256", "long-context-32768-gen256",
-         "long-context-3072-gen256", "long-context-7168-gen256",
-         "long-context-15360-gen256", "long-context-31744-gen256",
          "long-context-3k",
          "long-context-8k", "long-context-32k", "cactus-parity", "sustained",
          "energy", "quality", "lifecycle",
@@ -199,8 +203,11 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None, drafter_table=None):
         return f"drafter= on {plat} {rt}: {why or 'no runner here passes it on'}"
     if not drafter_text_task(task):
         return "drafter= needs a real text: the forced token counts say nothing of a guess, and LiteRT-LM refuses them with it"
-    if plat == "mac" and rt in ("llama.cpp", "mlx-vlm") and task not in TEXT_BUDGETS:
-        return f"drafter= on Mac {rt} needs a task with a line in prompts/text/budgets.tsv, {task} has none"
+    if plat == "mac" and rt in ("llama.cpp", "mlx-vlm"):
+        if task not in TEXT_BUDGETS:
+            return f"drafter= on Mac {rt} needs a task with a line in prompts/text/budgets.tsv, {task} has none"
+        if not Path(ROOT, "prompts/text", task + ".txt").is_file():
+            return f"drafter= on Mac {rt} needs the missing question file prompts/text/{task}.txt"
     files = drafter_files if drafter_table is None else partial(drafter_files, table=drafter_table)
     own = opts.get("drafter-file")
     if opts.get("anchor") == "1":
@@ -322,7 +329,6 @@ ANDROID_LLAMA_BACKENDS = {"npu", "gpu"}
 # ExecuTorch delegate the runner build carries, per platform runner (android/bench/run_cell.py,
 # scripts/executorch_mac.py)
 EXECUTORCH_BACKENDS = {"android": {"xnnpack", "vulkan", "qnn"}, "mac": {"xnnpack", "mlx", "metal", "coreml"}}
-EXECUTORCH_TASKS = {"short-chat", "long-context-1024-gen256"}
 # an iPhone executorch row: the app built from ios/BenchmarkApp/project-executorch.yml, the
 # ExecuTorch SwiftPM runtime with the XNNPACK delegate only (docs/executorch-arm-v1.md "iPhone")
 EXECUTORCH_BACKENDS["ios"] = {"xnnpack", "mlx"}
@@ -341,8 +347,6 @@ COREAI_STOCK_ID = re.compile(r"^core-ai/.+-stock-ctx(\d+|default)(?:-[a-z0-9]+)?
 ORTGENAI_BACKENDS = {"mac": {"cpu", "webgpu"}, "android": {"cpu"}, "ios": {"cpu"}}
 ORTGENAI_TASKS = {"short-chat", "long-context-1024-gen256"}
 HF_REVISION = re.compile(r"^[0-9a-f]{40}$")
-# mlx-lm: the tasks of v1 and the registries its versions come from (scripts/mlxlm_mac.py)
-MLXLM_TASKS = {"short-chat", "long-context-1024-gen256", "long-context-2048-gen256"}
 LOCK_PATH = os.path.join(ROOT, "environment.lock.json")
 BESIDE_PINS_PATH = os.path.join(ROOT, "ops", "beside-pins.json")
 

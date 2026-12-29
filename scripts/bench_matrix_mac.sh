@@ -893,17 +893,15 @@ run_python_cell(){
   # One capture attempt of an MLX or llama-server cell. One process:
   # the model loads once, one warm-up generation, then the cell's runs. Exit 75 = not the
   # registered environment or the folder is not staged (nothing ran); 1 = a run failed.
-  local -a launch=(env ${mlx_setting:+"$mlx_setting"} "$driver_py" "$driver" "${driver_args[@]}" --pause "${MLXLM_PAUSE:-0}"
+  # Allow the driver to reap a slow server before gtimeout kills it.
+  local -a launch=(gtimeout --foreground --kill-after=15 "${CELL_TIMEOUT:-1800}"
+                   env ${mlx_setting:+"$mlx_setting"} "$driver_py" "$driver" "${driver_args[@]}" --pause "${MLXLM_PAUSE:-0}"
                    --output "$OUT/${slug}.jsonl" --campaign-dir "$OUT")
-  if [ -z "$server" ]; then
-    "${launch[@]}"
-    return
-  fi
   # A signal to just this shell must reach the runner while it waits for the server.
   local rc=0 pid
   "${launch[@]}" &
   pid=$!
-  trap 'kill -TERM "$pid" 2>/dev/null; wait "$pid"; exit 143' HUP INT TERM
+  trap 'trap "" HUP INT TERM; kill -TERM "$pid" 2>/dev/null; wait "$pid"; exit 143' HUP INT TERM
   wait "$pid" || rc=$?
   trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
   return "$rc"
@@ -1266,7 +1264,7 @@ run_cell(){
     fi
   fi
   local -a driver_args=()
-  local driver_py="" driver=""
+  local driver_py="" driver="" identity="${drafter:+ drafter=$drafter}"
   if [[ "$rt" = mlx-lm || "$rt" = mlx-vlm || -n "$server" ]]; then
     driver="$REPO/scripts/mlxlm_mac.py"
     local mlx_file mlx_rev driver_check driver_rc
@@ -1286,6 +1284,7 @@ run_cell(){
     else
       slug="${slug}_$(printf '%s' "$mlx_identity" | shasum -a 256 | cut -c1-12)"
     fi
+    identity+="${beside:+ beside=$beside} capture=${slug}.jsonl"
     [ -n "$mlx_file" ] && driver_args+=(--file "$mlx_file")
     [ -n "$mlx_rev" ] && driver_args+=(--revision "$mlx_rev")
     [ -n "$beside" ] && driver_args+=(--beside "$beside")
@@ -1314,9 +1313,10 @@ run_cell(){
       0) ;;
       75) echo "SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=$rt-not-staged ($driver_check)" \
             | tee -a "$OUT/SKIPPED.txt"; return ;;
-      *) echo "FAIL $rt $mid $task${beside:+ beside=$beside} preflight (exit $driver_rc): $driver_check" \
+      *) echo "FAIL $rt $mid $task$identity preflight (exit $driver_rc): $driver_check" \
             | tee -a "$OUT/FAILURES.txt"; return ;;
     esac
+    comparison_write_target "$OUT/${slug}.jsonl" || return 2
   fi
   if [ "$DRY_RUN" = 1 ]; then
     if [ "$pair" = 1 ]; then
@@ -1465,10 +1465,14 @@ CHECK_PROMPT
     else
       log "CELL $rt / $mid / $task backend=$backend ctx=$ctx runs=$runs round=$round ($(date +%H:%M:%S)) (one engine process: run 1 cold, runs 2..$runs warm)"
     fi
-    run_capture
-    case "$rt:$?" in
+    local rc=0
+    run_capture || rc=$?
+    case "$rt:$rc" in
       *:0) ;;
       litert-lm-npu:75|mlx-lm:75|mlx-vlm:75|llama.cpp:75) echo "SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=inputs-not-staged" | tee -a "$OUT/SKIPPED.txt"; return ;;
+      mlx-lm:*|mlx-vlm:*|llama.cpp:*)
+        echo "FAIL $rt $mid $task$identity round=$round exit=$rc" | tee -a "$OUT/FAILURES.txt"
+        [ "$rc" = 1 ] || return ;;
       *) echo "FAIL $rt $mid $task backend=$backend ctx=$ctx round=$round" >> "$OUT/FAILURES.txt" ;;
     esac
     post_capture_gate
@@ -1506,18 +1510,20 @@ skip_text(){ # <what helps>: the row asks for a text and its program does not kn
 }
 
 captured(){
-  local count=$round
+  local count=$round passes=$runs
+  # The Python driver publishes the first pass and all later passes together.
+  [ -z "${driver:-}" ] || passes=$((runs + 1))
   [ -z "${start:-}" ] || count=1
   # Resume-safe: a JSONL that already holds >= runs records (x rounds so far) is a finished cell for this round.
   [ "${FORCE:-0}" != "1" ] && [ -s "$OUT/${slug}.jsonl" ] \
-    && [ "$(grep -c '"task"' "$OUT/${slug}.jsonl" 2>/dev/null || echo 0)" -ge $((runs * count)) ]
+    && [ "$(grep -c '"task"' "$OUT/${slug}.jsonl" 2>/dev/null || echo 0)" -ge $((passes * count)) ]
 }
 
 # A re-run repeats a reply that repeats itself: the capture is flagged and kept, never retried. Asked last, of the capture that
 # stands. The tables keep the number with the reason beside it, in no order (scripts/stored_reply.py). rt/mid/task are run_cell's.
 flag_loop(){ # <verdict>
   case "$1" in DEGENERATE*)
-    echo "GATE_FAIL $rt $mid $task${drafter:+ drafter=$drafter}${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt} verdict='$1' (the reply repeats itself — not retried, a re-run repeats it too)" \
+    echo "GATE_FAIL $rt $mid $task$identity${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt} verdict='$1' (the reply repeats itself — not retried, a re-run repeats it too)" \
       | tee -a "$OUT/FLAGGED.txt" ;;
   esac
 }
@@ -1528,17 +1534,18 @@ post_capture_gate(){
   # *.jsonl glob) and the cell re-runs ONCE after a real cooldown. SHORT is
   # never retried here — that is a failure, and failed runs stay. bash dynamic
   # scope: rt/mid/task/runs/slug (and ort_args / npu_args / extra) are run_cell locals.
-  local gate gate2
+  local gate gate2 basis=auto
+  [ -z "$driver" ] || basis=warm
   if [ -f "$OUT/${slug}.jsonl" ] && [ "${GATE_RETRY:-1}" = "1" ]; then
-    gate="$(python3 "$REPO/scripts/cell_gate.py" --runs "$runs" --jsonl "$OUT/${slug}.jsonl")" || true
+    gate="$(python3 "$REPO/scripts/cell_gate.py" --basis "$basis" --runs "$runs" --jsonl "$OUT/${slug}.jsonl")" || true
     case "$gate" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
       log "gate: $gate — quarantine + cooldown ${GATE_COOLDOWN:-180}s, re-run once"
       mv "$OUT/${slug}.jsonl" "$OUT/${slug}.jsonl.attempt1"
       sleep "${GATE_COOLDOWN:-180}"
-      run_capture || echo "FAIL $rt $mid $task${backend:+ backend=$backend}${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt}${build:+ engine-build=$build} (gate retry)" >> "$OUT/FAILURES.txt"
-      gate2="$(python3 "$REPO/scripts/cell_gate.py" --runs "$runs" --jsonl "$OUT/${slug}.jsonl" 2>/dev/null)" || true
+      run_capture || echo "FAIL $rt $mid $task$identity${backend:+ backend=$backend}${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt}${build:+ engine-build=$build} (gate retry)" >> "$OUT/FAILURES.txt"
+      gate2="$(python3 "$REPO/scripts/cell_gate.py" --basis "$basis" --runs "$runs" --jsonl "$OUT/${slug}.jsonl" 2>/dev/null)" || true
       case "$gate2" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
-        echo "GATE_FAIL $rt $mid $task${drafter:+ drafter=$drafter}${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt}${build:+ engine-build=$build} first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
+        echo "GATE_FAIL $rt $mid $task$identity${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt}${build:+ engine-build=$build} first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
           | tee -a "$OUT/FLAGGED.txt" ;;
       esac
       gate="$gate2" ;;

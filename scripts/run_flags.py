@@ -40,7 +40,7 @@ TABLE = [
     (r"engine-exit-(-?\d+|None)", ENDS, RUN_ENDED, "the engine exited with another code than 0, or with none"),
     (r"engine-timeout|timeout", ENDS, RUN_ENDED, "the runner ended the engine at its time limit"),
     (r"host-adb-failure", ENDS, RUN_ENDED, "the connection to the phone broke during the launch"),
-    (r"(run|warm-up) raised", ENDS, RUN_ENDED, "the engine raised an error (the flag goes on with ': ' and the error)"),
+    (r"(run|warm-up|first pass) raised", ENDS, RUN_ENDED, "the engine raised an error (the flag goes on with ': ' and the error)"),
     (r"stop-(error|cancelled|hang|max_length)", ENDS, RUN_ENDED,
      "the stop reason: generation ended before its end (max_length: ONNX Runtime GenAI's context was full)"),
     (r"status-failed", ENDS, RUN_ENDED, "the runner marked the record as failed and wrote no flag"),

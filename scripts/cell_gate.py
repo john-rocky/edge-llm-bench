@@ -130,6 +130,11 @@ def cold_only(recs):
     return [r for r in recs if r.get("metrics", {}).get("coldRun")]
 
 
+def warm_only(recs):
+    """The later passes, order kept (--basis warm)."""
+    return [r for r in recs if r.get("metrics", {}).get("coldRun") is False]
+
+
 def counted_only(recs):
     """The records of each launch's counted pass, order kept (--basis counted)."""
     return [r for r in recs for c in [r.get("conditions") or {}]
@@ -216,9 +221,9 @@ def main(argv=None):
     ap.add_argument("--history", nargs="*", default=[],
                     help="earlier records of the same phone, runtime and model file, any task "
                          "(.json files, or one .jsonl); enables FELL")
-    ap.add_argument("--basis", choices=("auto", "cold", "counted"), default="auto",
+    ap.add_argument("--basis", choices=("auto", "cold", "warm", "counted"), default="auto",
                     help="cold = judge only coldRun records (for example, on a first-pass-only row). "
-                         "counted = judge only the records of the pass that counts")
+                         "warm = judge only later passes. counted = judge only the records of the pass that counts")
     ap.add_argument("--no-spread", action="store_true",
                     help="judge warm runs by COLLAPSE's 50%% bar, never by --spread-flag (a phone's CPU cells: "
                          "the clock can vary between launches)")
@@ -230,7 +235,7 @@ def main(argv=None):
     except (OSError, json.JSONDecodeError) as e:
         print(f"SHORT 0 ({e.__class__.__name__})")
         return 1
-    judged = {"auto": list, "cold": cold_only, "counted": counted_only}[a.basis]
+    judged = {"auto": list, "cold": cold_only, "warm": warm_only, "counted": counted_only}[a.basis]
     recs = judged(recs)
     recs = recs[-a.runs:]
     if len(recs) < a.runs:

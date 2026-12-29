@@ -26,7 +26,7 @@ HELPER = "mtp-" + NAME + ".gguf"
 TASK = "short-chat-code-gen256"
 
 SERVER = r'''#!/usr/bin/env python3
-import json, os, sys, time
+import json, os, signal, sys, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -44,6 +44,11 @@ def save(value):
     with (folder / "calls").open("a") as log:
         print(json.dumps(value), file=log)
 save(args)
+if os.getenv("SLOW_EXIT"):
+    def slow_stop(*_):
+        (folder / "stopping").touch()
+        time.sleep(60)
+    signal.signal(signal.SIGTERM, slow_stop)
 (folder / "pid").write_text(str(os.getpid()))
 print("loading model", args[1], file=sys.stderr, flush=True)
 if mode == "refuse":
@@ -63,7 +68,7 @@ class Handler(BaseHTTPRequestHandler):
         self.server.turn += 1
         if mode == "die" and n:
             os._exit(7)
-        if mode == "wait":
+        if mode == "wait" or (mode == "wait-later" and n):
             (folder / "waiting").touch()
             time.sleep(60)
         timings = dict(cache_n=0, prompt_n=27, prompt_ms=624.839, prompt_per_second=43.21113118739387,
@@ -331,6 +336,28 @@ class ServerTest(unittest.TestCase):
     def test_stop_sent_only_to_the_list_reaps_server(self):
         self.stop_during_pass(["bash", str(ROOT / "scripts/bench_matrix_mac.sh"), "run", str(PAIR)])
 
+    def test_stop_reaps_a_slow_server(self):
+        self.env["SLOW_EXIT"] = "1"
+        self.stop_during_pass(["bash", str(ROOT / "scripts/bench_matrix_mac.sh"), "run", str(PAIR)])
+        self.assertTrue((self.home / "stopping").exists())
+
+    def test_timeout_during_a_later_pass_reaps_the_server(self):
+        cells = self.home / "row.cells"
+        cells.write_text(PAIR.read_text().splitlines()[1] + "\n")
+        cmd = ["bash", str(ROOT / "scripts/bench_matrix_mac.sh"), "run", str(cells)]
+        for slow in ("", "1"):
+            with self.subTest(slow=slow):
+                env = dict(self.env, MODE="wait-later", CELL_TIMEOUT="15", SLOW_EXIT=slow, BENCH_LIST_LAID="1")
+                result = subprocess.run(cmd, env=env, text=True, capture_output=True, timeout=120)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertTrue((self.home / "waiting").exists(), result.stdout + result.stderr)
+                self.assert_gone()
+                self.assertEqual((self.home / "stopping").exists(), bool(slow))
+                log, = self.out.glob("*.log")
+                self.assertIn(f"drafter=on capture={log.stem}.jsonl round=1 exit=124", result.stdout)
+                self.assertFalse(list(self.out.glob("*.jsonl")))
+                (self.home / "waiting").unlink()
+
     def stop_during_pass(self, cmd):
         with subprocess.Popen(cmd, env=dict(self.env, MODE="wait")) as process:
             try:
@@ -381,6 +408,16 @@ class ServerTest(unittest.TestCase):
         for lost in (0, 1):
             found = {name: [{}] * (5 - lost) for name in names}
             self.assertEqual(bool(mac_week_import.row_faults(session, found, rows)), bool(lost))
+
+    def test_dry_run_needs_the_question_and_its_budget(self):
+        import contextlib
+        for missing in ("text", "budget"):
+            with self.subTest(missing=missing), patch.dict(os.environ, self.env), contextlib.redirect_stderr(io.StringIO()) as err, \
+                    patch.object(runner.mac, "REPO", self.home if missing == "text" else ROOT), \
+                    patch.dict(runner.mac.TEXT_BUDGETS, {}, clear=missing == "budget"):
+                self.assertEqual(runner.main(self.cmd[2:] + ["--dry-run"]), runner.mac.EXIT_NOT_STAGED)
+                self.assertIn(TASK + ".txt" if missing == "text" else "budgets.tsv", err.getvalue())
+        self.assertFalse(self.capture.exists())
 
     def test_wrong_program_skips_both_halves(self):
         subprocess.run(["bash", str(ROOT / "scripts/bench_matrix_mac.sh"), "run", str(PAIR)],

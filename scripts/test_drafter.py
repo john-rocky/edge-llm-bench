@@ -474,6 +474,13 @@ class ListCheck(Fixture):
             why = validate_cells.drafter_error("mac", "llama.cpp", mid, task, opts)
             self.assertEqual("budgets.tsv" in why, refused, why)
 
+    def test_a_budget_does_not_supply_the_question(self):
+        with unittest.mock.patch.object(validate_cells, "ROOT", self.dir):
+            for program in ("llama.cpp", "mlx-vlm"):
+                with self.subTest(program=program):
+                    why = validate_cells.drafter_error("mac", program, "org/model", "short-chat", {"drafter": "off"})
+                    self.assertIn("prompts/text/short-chat.txt", why)
+
     def test_two_files_cannot_share_a_mac_capture(self):
         models = ["maker/repo/file.1", "maker/repo/file_1"]
         rows = [f"mac litert-lm {model} short-chat runs=2 drafter={half}" for model in models for half in ("off", "on")]

@@ -1409,6 +1409,7 @@ class Check:
         side_only = ("litert-lm-npu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack")
         tag = next((w[7:] for w in parts[3:] if w.startswith("beside=")), None)
         pick = next((w[8:] for w in parts[3:] if w.startswith("sampler=")), None)
+        capture = next((w[8:] for w in parts[3:] if w.startswith("capture=")), None)
 
         half = next((w[8:] for w in parts[3:] if w.startswith("drafter=")), None)
 
@@ -1420,6 +1421,7 @@ class Check:
             return of_build == build and (build or arm == rt.removesuffix("-prompt-text") or arm.startswith(rt + "-") and arm not in side_only)
         near = [(p, r, record_arm(r) or "") for p, r in recs
                 if (not pick or sampler_of(r) == pick)
+                and (not capture or os.path.basename(p) == capture)
                 and text_prompt(r) == ("native-prompt=text" in parts or rt.endswith("-prompt-text"))
                 and (r.get("model") or {}).get("id") == model and r.get("task") == task
                 and (of_release(p, tag) if tag else not is_beside_capture(platform_of(r), r["runtime"], model, task, p))]

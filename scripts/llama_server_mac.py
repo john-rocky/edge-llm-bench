@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Run a Mac helper pair in llama.cpp's pinned server. Only --prepare can download the program."""
 import argparse
+import contextlib
 import http.client
 import json
 import os
 from pathlib import Path
 import re
+import signal
 import socket
 import subprocess
 import sys
@@ -124,7 +126,35 @@ def record(args, ctx, index, res, text, first_stop, wall, before, after):
     return rec
 
 
-def run(args, tag, archive, program, files, model, draft):
+@contextlib.contextmanager
+def server_process(command, raw):
+    """Defer a stop during spawn and let only the first signal interrupt the driver."""
+    child = stopped = None
+
+    def stop(number, frame):
+        nonlocal stopped
+        if stopped is None:
+            stopped = number
+            if child is not None:
+                raise SystemExit(128 + number)
+
+    signals = (signal.SIGINT, signal.SIGHUP, signal.SIGTERM)
+    before = {n: signal.signal(n, stop) for n in signals if signal.getsignal(n) != signal.SIG_IGN}
+    try:
+        child = subprocess.Popen(command, env=environment(), stdout=raw, stderr=subprocess.STDOUT)
+        if stopped:
+            raise SystemExit(128 + stopped)
+        yield child
+    finally:
+        # A stop can also interrupt the normal shutdown in llama_server.running.
+        if child is not None and child.poll() is None:
+            child.kill()
+            child.wait()
+        for number, handler in before.items():
+            signal.signal(number, handler)
+
+
+def run(args, tag, archive, program, files, model, draft, question):
     file, helper = files[0], files[-1]
     enabled = args.drafter == "on"
     with socket.socket() as port:
@@ -134,7 +164,7 @@ def run(args, tag, archive, program, files, model, draft):
                     prefix=[str(program)], helper=draft if enabled else None, inside=enabled and not draft,
                     spec_type=helper.get("specType", "draft-mtp"), draft_max=helper.get("draftMax"))
     budget = mac.task_budget(args.task)
-    body = parsers.llama_server_request(mac.task_text(args.task), file["thinking"], top_1=True, budget=budget, plan=True)
+    body = parsers.llama_server_request(question, file["thinking"], top_1=True, budget=budget, plan=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     log = args.output.with_suffix(".log")
     bits = Path(os.environ[drafters.WEEK_TABLE]).with_name("file-bits.json") if os.environ.get(drafters.WEEK_TABLE) else model_list.model_files.BITS_FILE
@@ -173,9 +203,8 @@ def run(args, tag, archive, program, files, model, draft):
     # llama-server writes absolute paths. Keep its output private and store only the scrubbed log.
     with tempfile.TemporaryFile() as raw, log.open("a", encoding="utf-8") as stream:
         began = time.perf_counter()
-        child = subprocess.Popen(plan.args, env=environment(), stdout=raw, stderr=subprocess.STDOUT)
         try:
-            with llama_server.running(child, lambda: llama_server.request(address, "/health")):
+            with server_process(plan.args, raw) as child, llama_server.running(child, lambda: llama_server.request(address, "/health")):
                 ctx["load_seconds"] = round(time.perf_counter() - began, 3)
                 ctx["context"] = llama_server.request(address, "/props")["default_generation_settings"]["n_ctx"]
                 return mac.passes(args, ctx, stream, generate, finish, record, prepare=log_size, pid=child.pid)
@@ -202,6 +231,9 @@ def main(argv=None):
             parser.error("provide the model id, task, output and drafter mode")
         if args.runs < 1 or args.pause < 0 or args.context_tokens < 1 or not mac.drafter_text_task(args.task):
             parser.error("expected a text task, positive runs and context, and a nonnegative pause")
+        if args.task not in mac.TEXT_BUDGETS:
+            raise mac.NotStaged(f"{args.task} has no budget in prompts/text/budgets.tsv")
+        question = mac.task_text(args.task)
         mac.pass_output(args)
         tag, archive = release()
         program = binary(tag, archive)
@@ -215,8 +247,7 @@ def main(argv=None):
         print(mac.without_home(f"NOT STAGED llama-server: {exc}"), file=sys.stderr)
         return mac.EXIT_NOT_STAGED
     try:
-        with compare.ended_by_signals():
-            return run(args, tag, archive, program, files, model, draft)
+        return run(args, tag, archive, program, files, model, draft, question)
     except (OSError, ValueError, KeyError, http.client.HTTPException) as exc:
         print(mac.without_home(f"FAILED llama-server: {exc}"), file=sys.stderr)
         return 1

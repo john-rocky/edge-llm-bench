@@ -88,6 +88,20 @@ TAGS = {"litert-lm": r"v[0-9]+\.[0-9]+\.[0-9]+", "llama.cpp": r"b[0-9]+"}
 PROGRAM_ERRORS = (OSError, EOFError, HTTPException, tarfile.TarError, zlib.error, bench_setup.Stop, *release.NO_FORM)
 
 
+def python_driver(runtime, opts):
+    return runtime in ("mlx-lm", "mlx-vlm") or (runtime == "llama.cpp" and "drafter" in opts)
+
+
+def long_tokens(row):
+    """Nominal length of a Python driver's input above 2,048 tokens."""
+    _, runtime, _, task, *_ = row.split()
+    if python_driver(runtime, options(row)) and task in mlxlm_mac.TASKS and task.startswith("long-context-"):
+        tokens = int(task.split("-")[2])
+        if tokens > 2048:
+            return tokens
+    return 0
+
+
 class Item:
     """One model of the list with its rows and files."""
 
@@ -120,16 +134,23 @@ class Item:
         """A launch left out, with the content that was planned where known."""
         return {"row": row, "state": "left out", "reason": reason, "planned_sha256": self.planned.get(row, self.planned.get(tuple(row.split()[1:3]), ""))}
 
-    def memory(self, runtime):
+    def memory(self, row):
         """Bytes of memory that must be free before a launch. Without a record, half of the Mac's memory is enough to try:
         a small Mac never has a large file and more free, and `trial` tells whether it runs."""
+        runtime = row.split()[1]
         size = next(f["bytes"] for f in self.files if f["runtime"] == runtime)
-        return int(self.needs[runtime] * GIB if runtime in self.needs else min(size + ROOM, compare.memory_bytes() / 2))
+        base = self.needs[runtime] * GIB if runtime in self.needs else min(size + ROOM, compare.memory_bytes() / 2)
+        tokens = long_tokens(row)
+        # Allow extra room for the growing KV cache and prefill buffers. The exact need is model-dependent.
+        return int(base) + tokens * 256 * 1024
 
     def seconds(self, row):
         """What a row takes on an M4 Max with its rests; a smaller Mac needs longer (docs/weekly-on-your-mac.md)."""
         launch = self.launch_seconds or 10 + 3 * max((f["bytes"] for f in self.files), default=0) / 1e9
         opts = options(row)
+        tokens = long_tokens(row)
+        if tokens:
+            launch += (int(opts.get("runs", 4)) + 1) * (tokens - 2048) / 512
         seconds = launch + int(opts.get("cooldown", REST)) + OVERHEAD
         if "beside" in opts:
             seconds *= launches(row) - 1
@@ -737,9 +758,9 @@ class Session:
         # MLX prints the notes of a compiler and a place in its source below the error itself.
         return next((line for line in said if "Fatal error: " in line), said[0] if said else code)[:300]
 
-    def gate(self, capture, runs):
-        ran = subprocess.run([sys.executable, str(ROOT / "scripts/cell_gate.py"), "--runs", str(runs), "--jsonl",
-                              str(capture)], capture_output=True, text=True)
+    def gate(self, capture, runs, basis):
+        ran = subprocess.run([sys.executable, str(ROOT / "scripts/cell_gate.py"), "--basis", basis,
+                              "--runs", str(runs), "--jsonl", str(capture)], capture_output=True, text=True)
         return ran.stdout.strip() or "SHORT 0"
 
     def flag(self, text):
@@ -785,7 +806,7 @@ class Session:
                 if capture:
                     set_aside([capture], "cut")
                 self.pinned(line["reason"], env)
-                return [self.launch(row, env, need)]
+                return [self.launch(row, env, need, seconds=seconds)]
             return [(line, capture)]
         second = {**line, "row": twin}
         other = mac_beside.capture(self.folder, capture.stem, options(twin)["beside"]) if capture else None
@@ -802,13 +823,14 @@ class Session:
         """Wait for quiet, run the unit and check the first capture as for an ordinary row."""
         _, runtime, mid, task, *_ = row.split()
         opts = options(row)
+        driver = python_driver(runtime, opts)
         rest, disturbed, first_gate, tries, spent = int(opts.get("cooldown", REST)), [], "", 0, 0
         if runner_rests(row, twin):
             rest = min(rest, quiet_mac.WINDOW)
         while True:
             start, seen = quiet_mac.wait(self.mac, self.limits, rest, need, self.until, self.say, self.tell)
-            if twin and self.mac.clock() + seconds > self.until:
-                raise quiet_mac.TimeUp("the pair would pass end_by")
+            if (twin or long_tokens(row)) and self.mac.clock() + seconds > self.until:
+                raise quiet_mac.TimeUp("the pair would pass end_by" if twin else "the row would pass end_by")
             before, log = self.captures(), self.folder / "runner.log"
             legs = set((self.folder / "beside").glob("*.jsonl")) if twin else set()
             tries, logged = tries + 1, log.stat().st_size if log.exists() else 0
@@ -860,7 +882,7 @@ class Session:
                 return {**done, "state": "failed", "reason": self.last_words(logged), "no_record": True}, None
             if len(fresh) > 1:
                 raise ValueError(f"one row wrote {len(fresh)} captures: {', '.join(f.name for f in fresh)}")
-            verdict = self.gate(fresh[0], opts.get("runs", 4))
+            verdict = self.gate(fresh[0], opts.get("runs", 4), "warm" if driver else "auto")
             if verdict.startswith(("SHORT", "DEAD")):
                 set_aside(unit, "cut")
                 reason = verdict.split()[2] if verdict.startswith("DEAD ") and " drafter-" in verdict else self.last_words(logged)
@@ -871,6 +893,8 @@ class Session:
                 self.say(f"  once more, its runs disagree or were hot: {verdict}")
                 continue
             name = f"{runtime} {mid} {task}" + (f" drafter={opts['drafter']}" if "drafter" in opts else "")
+            if driver:
+                name += f" capture={fresh[0].name}"
             if verdict.startswith("DEGENERATE"):
                 self.flag(f"GATE_FAIL {name} verdict='{verdict}' (the reply repeats itself — not retried, "
                           "a re-run repeats it too)")
@@ -967,10 +991,10 @@ class Session:
                 runtime = row.split()[1]
                 if not item.why_not(row) and runtime not in notes:
                     notes[runtime] = self.larger_than_free(item, runtime)
-                    if notes[runtime] and (reason := self.trial(row, env, item.memory(runtime))):
+                    if notes[runtime] and (reason := self.trial(row, env, item.memory(row))):
                         if self.unproved():
                             self.pinned(reason, env)
-                            reason = self.trial(row, env, item.memory(runtime))
+                            reason = self.trial(row, env, item.memory(row))
                         if reason:
                             reason = away([f for f in item.files if f["runtime"] == runtime], self.say) or reason
                             item.out[runtime] = f"{notes[runtime]}, and its trial run failed: {reason}"
@@ -1015,7 +1039,7 @@ class Session:
         runtime = row.split()[1]
         seconds = item.seconds(row) + (item.seconds(twin) if twin else 0)
         remaining = seconds * self.pace - int(options(row).get("cooldown", REST))
-        result = self.measure(row, env, item.memory(runtime), twin, remaining)
+        result = self.measure(row, env, item.memory(row), twin, remaining)
         first = result[0][0]
         if first["state"] == "failed":
             gone = away([f for f in item.files if f["runtime"] == runtime], self.say)
@@ -1423,7 +1447,8 @@ def plan(ctx, *, mac=None):
             anchor = item.anchor if not parts else None
             if anchor and away([anchor], ctx.log):
                 anchor = None
-            absent = [f for f in compare.missing_models(once(item.files + ([anchor] if anchor else [])), None) if f["ref"] not in counted]
+            files = staging_files(item.files + ([anchor] if anchor else []))
+            absent = [f for f in compare.missing_models(files, None) if f["ref"] not in counted]
             counted.update(f["ref"] for f in absent)
             full = disk_short(item, absent, disk)
             parts.append({"name": item.name, "rows": [row for row in item.rows if not item.why_not(row)],
@@ -1462,7 +1487,7 @@ def fetch_all(ctx):
         anchor = ""
         if first and away([first], ctx.log):
             first = None    # the night goes on without it
-        absent = compare.missing_models(once(item.files + ([first] if first else [])), None)
+        absent = compare.missing_models(staging_files(item.files + ([first] if first else [])), None)
         if reason := away(absent, ctx.log) or disk_short(item, absent) or fetch(absent, ctx.log):
             short.append(f"{item.name}: {reason}")
     return short

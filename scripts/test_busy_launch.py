@@ -18,7 +18,7 @@ import test_executorch_mac as et
 import test_mac_beside as pair
 
 REV = "a" * 40
-ROW = f"mac mlx-lm mlx-community/test-model-4bit short-chat runs=4 revision={REV}"
+ROW = f"mac mlx-lm mlx-community/test-model-4bit short-chat runs=3 revision={REV}"
 FILE = "mlx-lm_mlx-community_test-model-4bit_short-chat_" + hashlib.sha256(("|" + REV).encode()).hexdigest()[:12] + ".jsonl"
 FULL = [7] * 4
 IDLE = [1] * 4
@@ -154,7 +154,7 @@ if __name__ == "__main__":
 
     def test_gpu_stays_busy(self):
         data = records(1, [1], gpu=20)
-        self.assertEqual(self.run_cells(ROW.replace("runs=4", "runs=1"), launches={1: data.decode()}, FAULT="gpu"), ["pin"])
+        self.assertEqual(self.run_cells(ROW.replace("runs=3", "runs=1"), launches={1: data.decode()}, FAULT="gpu"), ["pin"])
         self.assertIn("GPU wait 180", self.output)
         self.assertEqual((self.camp / FILE).read_bytes(), data)
         self.assertFalse((self.camp / (FILE + ".busy")).exists())
@@ -305,7 +305,7 @@ if __name__ == "__main__":
         self.assertEqual(self.marks(), [f"{name}: other programs used at least six cores or 10% of GPU time during 2 launches"])
 
     def test_disabled(self):
-        self.assertEqual(self.measure([8], rows=(ROW.replace("runs=4", "runs=1"),), BUSY_RETRY="0"), ["pin"])
+        self.assertEqual(self.measure([8], rows=(ROW.replace("runs=3", "runs=1"),), BUSY_RETRY="0"), ["pin"])
         self.assertEqual(len(self.told("FLAGGED.txt")), 1)
         self.assertFalse(list(self.camp.glob("*.busy")))
 

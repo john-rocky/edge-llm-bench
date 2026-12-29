@@ -121,11 +121,14 @@ def load(path):
     return object(), Tokenizer()
 
 def stream_generate(model, tokenizer, prompt, max_tokens, prefill_step_size):
+    n = 0
     if os.getenv("STUB_READ") != "slow":  # keep file I/O out of the pass timed against the slow reader
         calls = os.path.join(os.path.dirname(__file__), "calls.txt")
         with open(calls, "a") as fh:
             fh.write("call\\n")
         n = sum(1 for _ in open(calls))
+        if str(n) == os.environ.get("STUB_HANG_AT"):
+            time.sleep(600)
         if os.environ.get("STUB_FAIL_AT") and n == int(os.environ["STUB_FAIL_AT"]):
             raise RuntimeError("stand-in engine error" + os.environ.get("STUB_ERROR", ""))
     import mlx.core
@@ -136,6 +139,8 @@ def stream_generate(model, tokenizer, prompt, max_tokens, prefill_step_size):
     if os.getenv("STUB_READ") == "periodic":
         time.sleep(prompt_s)  # The separate sampler needs real time between its readings.
     clock.sleep(prompt_s)
+    if str(n) == os.environ.get("STUB_SLOW_AT"):
+        reply_s *= 2
     for i in range(max_tokens):
         clock.sleep(reply_s / max_tokens)
         tok = 2 if i == 10 else 3 + (i * 7) % 200
@@ -263,7 +268,7 @@ def fake_venv(root, name, mlx, metal, lm, speed):
         (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {dist.replace('_', '-')}\nVersion: {version}\n")
     (venv / "bin").mkdir()
     py = venv / "bin" / "python"
-    py.write_text(f'#!/bin/sh\nPYTHONPATH="${{SHADOW_PATH:+$SHADOW_PATH:}}{site}" exec "{sys.executable}" "$@"\n')
+    py.write_text(f'#!/bin/sh\nPYTHONPATH="${{SHADOW_PATH:+$SHADOW_PATH:}}{site}${{PYTHONPATH:+:$PYTHONPATH}}" exec "{sys.executable}" "$@"\n')
     py.chmod(0o755)
     return venv, libs
 
@@ -349,10 +354,15 @@ class Cells(unittest.TestCase):
                            (f"mac mlx-lm {MODEL} long-context-1024-gen256 file=rel/dir", "local folder path"),
                            (f"mac mlx-lm {MODEL} long-context-1024-gen256 file=/x revision={REV}", "exactly one of"),
                            (base + " context-tokens=2048", "takes no context-tokens="),
-                           (f"mac mlx-lm {MODEL} long-context-3072-gen256 revision={REV}", "v1 tasks"),
+                           (f"mac mlx-lm {MODEL} long-context-2048-gen256-noref revision={REV}", "v1 tasks"),
                            (f"android mlx-lm {MODEL} short-chat revision={REV}", "Mac-only")):
             errors, _ = self.check(line)
             self.assertTrue(any(want in e for e in errors), (line, errors))
+        for size in (3072, 4096, 7168, 8192, 15360, 16384, 31744, 32768):
+            task = f"long-context-{size}-gen256"
+            self.assertIn(task, mlxlm_mac.TASKS)
+            errors, _ = self.check(f"mac mlx-lm {MODEL} {task} revision={REV}")
+            self.assertEqual(errors, [], task)
         _, rows = self.check(f"mac llama.cpp {MODEL} short-chat beside=b13368")
         self.assertEqual(len(rows), 0, "other Mac runtimes' beside rows stay dropped")
 
@@ -832,6 +842,8 @@ with FootprintSampler() as sampler:
         recs = [json.loads(line) for line in out2.read_text().splitlines()]
         self.assertEqual([(x["status"], x["conditions"]["runIndex"], x["metrics"]["coldRun"]) for x in recs], [("failed", 0, True)])
         self.assertIn("first pass raised", recs[0]["conditions"]["protocolFlags"][-1])
+        import run_flags
+        self.assertEqual(run_flags.lookup("first pass raised"), (run_flags.ENDS, run_flags.RUN_ENDED))
 
     def test_refusals(self):
         out = Path(self.tmp.name) / "refuse.jsonl"
@@ -992,6 +1004,81 @@ with FootprintSampler() as sampler:
         for name in captures:
             self.assertEqual(dashboard_job.is_beside_capture("mac", "mlx-lm", MODEL, "long-context-1024-gen256",
                                                              str(camp / name)), "_beside0_33_0_" in name)
+
+    def test_long_matrix_gate_retries_the_warm_passes(self):
+        import dashboard_job
+        from render_dashboard import load_cells
+
+        task = "long-context-31744-gen256"
+        cells = Path(self.tmp.name) / "gate.cells"
+        cells.write_text(f"mac mlx-lm {MODEL} {task} revision={REV} runs=2\n")
+        env = dict(self.env, CAMPAIGN="long-gate", GATE_RETRY="1", GATE_COOLDOWN="0", ROUNDS="1",
+                   STUB_SLOW_AT=str(self.calls(self.venv_a) + 3))
+        cmd = ["bash", str(self.repo / "scripts/bench_matrix_mac.sh"), "run", str(cells)]
+        run = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertIn("gate: SPREAD", run.stdout)
+        capture = self.repo / "results/raw/long-gate" / dashboard_job.mac_capture_name(load_cells(cells)[0])
+        self.addCleanup(shutil.rmtree, capture.parent)
+        self.assertEqual(len(capture.read_text().splitlines()), 3)
+        quarantine = capture.with_suffix(".jsonl.attempt1")
+        self.assertEqual(len(quarantine.read_text().splitlines()), 3)
+        self.assertFalse((capture.parent / "FLAGGED.txt").is_file())
+
+    def test_long_matrix_timeout_and_resume(self):
+        import dashboard_job
+        import session_check
+        from render_dashboard import load_cells
+
+        root = Path(self.tmp.name)
+        task = "long-context-32768-gen256"
+        cells = root / "long.cells"
+        cells.write_text(f"mac mlx-lm {MODEL} {task} revision={REV} runs=1 beside=0.33.0 cooldown=0\n")
+        env = dict(self.env, BENCH_RAW_ROOT=str(root / "custom-raw"), GATE_RETRY="1", GATE_COOLDOWN="0", ROUNDS="2")
+        # Use the real checkout's checker and summary, with the staged shell runner and package registries.
+        driver = """
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv.pop(1))
+import run_mac_matrix
+run_mac_matrix.RUNNER = Path(sys.argv.pop(1))
+sys.exit(run_mac_matrix.main())
+"""
+        cmd = [sys.executable, "-c", driver, str(SCRIPTS), str(self.repo / "scripts/bench_matrix_mac.sh"),
+               str(cells), "--campaign", "long"]
+        capture = root / "custom-raw" / "long" / dashboard_job.mac_capture_name(load_cells(cells)[0])
+        calls = self.calls(self.venv_b)
+        cut = subprocess.run(cmd, env=dict(env, CELL_TIMEOUT="3", STUB_HANG_AT=str(calls + 4)),
+                             capture_output=True, text=True, timeout=30)
+        self.assertEqual(cut.returncode, 0, cut.stdout + cut.stderr)
+        self.assertIn("exit=124", cut.stdout)
+        self.assertIn("cooldown 0s", cut.stdout)
+        first = [json.loads(line) for line in capture.read_text().splitlines()]
+        self.assertEqual([r["conditions"]["runIndex"] for r in first], [0, 1])
+        failure = (capture.parent / "FAILURES.txt").read_text().strip()
+        self.assertIn(f"beside=0.33.0 capture={capture.name}", failure)
+        self.assertEqual(session_check.Check.cell_records(failure, [(str(capture), r) for r in first]), 2)
+        wrong = capture.with_name(capture.stem[:-12] + "b" * 12 + capture.suffix)
+        self.assertEqual(session_check.Check.cell_records(failure, [(str(wrong), first[0])]), 0)
+
+        resumed = subprocess.run(cmd + ["--summary-dir", str(root / "long-summary")], env=env,
+                                 capture_output=True, text=True, timeout=90)
+        self.assertEqual(resumed.returncode, 0, resumed.stdout + resumed.stderr)
+        self.assertIn("already captured", resumed.stdout)
+        recs = [json.loads(line) for line in capture.read_text().splitlines()]
+        self.assertEqual([r["conditions"]["runIndex"] for r in recs], [0, 1, 0, 1])
+        self.assertEqual([r["id"] for r in recs[:2]], [r["id"] for r in first[:2]])
+        prompt = (self.repo / "prompts/text" / f"{task}.txt").read_text()
+        expected = 1 + len("<bos><user>" + prompt + "<model>") // 4
+        self.assertEqual([r["metrics"]["promptTokenCount"] for r in recs], [expected] * 4)
+        self.assertTrue(all(r["metrics"]["generatedTokenCount"] == 256 for r in recs))
+        self.assertEqual(list(capture.parent.glob("*.jsonl*")), [capture])
+        with (root / "long-summary/device-runs.csv").open(newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        self.assertEqual([(r["task"], r["cold_run"]) for r in rows], [(task, state) for state in ("True", "False") * 2])
+        gate = subprocess.run([sys.executable, str(SCRIPTS / "cell_gate.py"), "--basis", "warm", "--runs", "2",
+                               "--jsonl", str(capture)], capture_output=True, text=True)
+        self.assertEqual((gate.returncode, gate.stdout.strip()), (0, "OK"))
 
     def test_session_check_pin(self):
         import session_check

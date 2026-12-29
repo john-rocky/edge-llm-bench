@@ -83,17 +83,19 @@ class Mac(unittest.TestCase):
 
         # All three programs speak the stand-in's command line. Give them different reply speeds.
         program = standin.PROGRAM.replace(' / runtime / ', ' / ("mlx-swift" if runtime == "mlx-vlm" else runtime) / ')
-        program = program.replace("speeds[i]", "speeds[i] + ({'litert-lm':20, 'llama.cpp':-15}.get(runtime, 0) if half == 'on' else 0)")
+        program = program.replace("speeds[i]", "speeds[min(i, 3)] + ({'litert-lm':20, 'llama.cpp':-15}.get(runtime, 0) if half == 'on' else 0)")
         program = program.replace('"outputSample": text', '''"decodedText": ("端末上で人工知能を使うと、データを外部に送らずに処理できます。たとえば、携帯電話の中で写真を整理することができます。" if "japanese" in task else "On-device AI runs on a phone. " + text)''')
         Path(os.environ["YS_BIN"]).write_text(program)
 
         def launch(session, row, env):
             _, runtime, mid, task, *_ = row.split()
             half = this_mac.options(row).get("drafter", "")
+            # The Python drivers record a first pass before the four counted ones.
+            passes = "5" if runtime == "mlx-vlm" or (runtime == "llama.cpp" and half) else "4"
             self.calls.append(row)
             dest = session.folder / f"{runtime}-{task}-{half}.jsonl"
             subprocess.run([env["YS_BIN"], "run", "--runtime", runtime, "--model-id", mid, "--task", task,
-                            "--litert-drafter", half, "--runs", "4", "--output", str(dest)], env=env, check=True)
+                            "--litert-drafter", half, "--runs", passes, "--output", str(dest)], env=env, check=True)
             self.fixture.mac.pass_time(20)
             return self.fixture.mac.read()
         for change in (patch.object(this_mac, "read_list", files), patch.object(this_mac.Session, "start_runner", launch)):

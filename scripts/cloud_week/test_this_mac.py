@@ -435,6 +435,44 @@ class WeekTest(unittest.TestCase):
         self.assertNotIn(str(self.top), json.dumps(line))
         self.assertIn("whether anybody can download", build())
 
+    def test_a_long_python_mlx_row_resumes_after_a_stop(self):
+        from test_mlxlm_mac import entry, fake_venv
+
+        venv, libraries = fake_venv(self.top, "mlx", "0.32.5", "0.32.5", "0.32.2", 1.0)
+        python = venv / "bin/python"
+        lock = self.top / "lock.json"
+        lock.write_text(json.dumps({"arms": {"mlx-lm": {"mac": entry(venv, "0.32.5", libraries)}}}))
+        python.write_text(python.read_text().rstrip() + f' --lock "{lock}"\n')
+        task = "long-context-32768-gen256"
+        row = f"mac mlx-lm {ANCHOR} {task} revision={'a' * 40} runs=1 cooldown=7"
+        self.cells.write_text(row + "\n")
+        _, items, _ = this_mac.read_list(self.cells)
+        item, = items
+        short = row.replace(task, "long-context-2048-gen256")
+        self.assertGreater(item.seconds(row), item.seconds(short))
+        self.assertGreater(item.memory(row), item.memory(short))
+        ctx = SimpleNamespace(older={}, less=[], own_list=False, settings={"lists": {"this-mac": str(self.cells)}},
+                              run="0001", results=self.top / "results", dry_run=True, log=self.log.append)
+        launch = this_mac.Session.start_runner
+
+        def stop_after_capture(session, cell, env):
+            launch(session, cell, env)
+            raise quiet_mac.TimeUp("the session was stopped")
+
+        with patch.dict(os.environ, MLXLM_PYTHON=str(python)):
+            part, = this_mac.plan(ctx, mac=self.mac)["parts"]
+            self.assertEqual((part["rows"], part["download_gb"], part["minutes"]), ([row], 0, round(item.minutes(), 1)))
+            with patch.object(this_mac.Session, "start_runner", stop_after_capture):
+                result, stopped = self.go()
+            self.assertEqual(result["state"], "partial")
+            self.assertEqual(len(list(stopped.glob("*.jsonl.cut*"))), 1)
+            self.mac.pass_time(3600)
+            result, completed = self.go()
+        self.assertEqual(result["state"], "complete", self.log)
+        measured, = self.session(completed)["jobs"][0]["launches"]
+        self.assertEqual((measured["row"], measured["gate"]), (row, "OK"))
+        self.assertEqual(measured["seconds_estimated"], round(item.seconds(row)))
+
     def test_a_quiet_week(self):
         result, folder = self.go()
         self.assertEqual((result["state"], result["line"]), ("complete", "2 models measured"), self.log)
@@ -2398,7 +2436,7 @@ class ListTest(unittest.TestCase):
                 file, = [f for f in item.files if f["runtime"] == "mlx-lm"]
                 self.assertEqual(file["model_id"], python[0].split()[2])
                 with patch.object(compare, "memory_bytes", return_value=16 * mac_list.GIB):
-                    self.assertGreater(item.memory("mlx-lm"), 0)
+                    self.assertGreater(item.memory(python[0]), 0)
                 for row in python:
                     self.assertIn("runs=3", row)
                     self.assertIn("revision=" + file["revision"], row)

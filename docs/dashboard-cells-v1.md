@@ -365,9 +365,14 @@ mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 revision=<
   in `_beside<version>` before the folder hash, so the page and the session check keep the two rows apart.
 - The measurement is mlx-lm's own benchmark loop: one load, one generation the loop calls its warm-up, then `runs=` more
   in the same process. The first is a whole pass of the task and has a record too (cold, `passState` `first pass`), so
-  that a launch shows where it begins; no number counts it. Each decodes exactly the task budget with the stop tokens emptied, greedy, prefill step
-  2048; the prompt is the task's text as one user turn under the folder's chat template. Tasks: `short-chat`,
-  `long-context-1024-gen256` and `long-context-2048-gen256`.
+  that a launch shows where it begins. Only later passes count. Each uses greedy decoding for the full reply budget
+  with stop tokens disabled and a prefill step of 2,048. The chat template wraps the text as one user turn.
+- Use `short-chat` or any `long-context-<length>-gen256` in `prompts/text/budgets.tsv`. The `-noref` variant is excluded.
+  The length is nominal. Each engine counts the tokens after applying its own template. Swift can stop early.
+  For two counted passes use `runs=2` here and `runs=3` with Swift, which includes the first pass in its count.
+- The runner applies `CELL_TIMEOUT` to each launch and honors the row's `cooldown=`. The weekly planner allows
+  extra time and memory for longer texts. The capture gains a launch in one step. A stop leaves earlier rounds
+  in place. If generation raises an error, the passes so far and the failed record stay together.
 - In `mlx-lm-mac-v2-first-text`, and in `mlx-lm-mac-v1-2026-12-25` (one set of 2K texts), the first-token clock includes the
   chat template and tokenizer and stops at the first nonempty text. The wall-clock reply rate counts the tokens after that text through the last token.
 - Alternate the two versions within the sitting: list the pinned and the beside line of each model next to each
