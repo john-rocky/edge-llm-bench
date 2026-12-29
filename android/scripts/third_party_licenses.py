@@ -54,8 +54,9 @@ GRANT = re.compile(r"(?i)permission is hereby granted|permission to use, copy|re
 PORTED = re.compile(r"(?i)\b(port of|ported from|adapted from|borrowed from|code (is |was )?(copied|taken|derived) from"
                     r"|(copied|taken|derived) from (https?://|\[\d+\]))")
 # words that tell what a licence allows
-TERMS = re.compile(r"\b(licen[sc]\w*|permi\w*|commercial\w*|restrict\w*|prohibit\w*|provided|must|shall|may|only|condition\w*"
-                   r"|grant\w*|warrant\w*|redistribut\w*|terms|used?|public domain|copyleft)\b")
+TERMS = re.compile(r"\b((sub)?licen[sc]\w*|permi\w*|commercial\w*|restrict\w*|prohibit\w*|provided|must|shall|may|only|condition\w*"
+                   r"|grant\w*|warrant\w*|(re)?distribut\w*|terms|used?|public domain|copyleft|sell|sold|sale|modif\w*|cannot|fees?"
+                   r"|royalt\w*|requir\w*)\b")
 SOURCES = (".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".inc", ".inl", ".rs", ".s", ".S", ".cl")
 NOTICES_IN_SOURCES = "Notices in its source files"
 UNSETTLED = "THIRD_PARTY_LICENSES.unsettled.txt"
@@ -703,6 +704,9 @@ def declared_kinds(licence):
     return set(re.split(r" OR | AND | */ *", licence))
 
 
+STANDARD = {"Apache-2.0": "LICENSE-APACHE", "MIT": "LICENSE-MIT"}      # the plain texts of two licences, in the folder of the Rust library
+
+
 def unwrapped(line):
     """LINE without comment marks, spacing and capitals."""
     return " ".join(re.sub(r"^[\s#*/;!|>\"'.-]+", "", line).split()).lower()
@@ -717,9 +721,6 @@ def changed_licences(before, after):
                 if line.strip() and not COPYRIGHT_LINE.search(line)
                 and not (path == NOTICES_IN_SOURCES and line.startswith("    in "))}
 
-    old_lines = [unwrapped(line) for _, files in before.values() for body in files.values() for line in body.split("\n")]
-    read, whole = set(old_lines), " ".join(filter(None, old_lines))
-
     def differs(entry, old_entry):
         (licence, files), (old_licence, old_files) = entry, old_entry
         if licence != old_licence or kinds(files) - kinds(old_files) - declared_kinds(old_licence):
@@ -728,7 +729,10 @@ def changed_licences(before, after):
         unknown = {path: body for path, body in files.items() if not spdx(body)}
         if unknown and terms(unknown) - terms(old_files):
             return True
-        # Beside a licence that spdx() knows, a line about terms counts when the old file holds it nowhere.
+        # Beside a licence that spdx() knows, a line about terms counts when the component did not have it.
+        standard = [read_text(LICENSE_ROOT / "rust" / STANDARD[kind]) for kind in declared_kinds(old_licence) & STANDARD.keys()]
+        old_lines = [unwrapped(line) for body in [*old_files.values(), *standard] for line in body.split("\n")]
+        read, whole = set(old_lines), " ".join(filter(None, old_lines))
         return any(TERMS.search(line) and line not in read and line not in whole for line in map(unwrapped, terms(files)))
 
     earlier = {}

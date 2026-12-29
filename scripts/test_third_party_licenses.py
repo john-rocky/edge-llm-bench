@@ -308,15 +308,18 @@ class ExistingComponentTest(unittest.TestCase):
 
     def test_a_line_about_terms_beside_a_known_licence(self):
         mit = "Permission is hereby granted, free of charge, to any person.\nThe notice shall be kept."
-        old = notices.render("v1", [part("reed", text=mit, licence="MIT"), part("willow", text=APACHE + "\nbirch:\n" + mit)])
+        clause = part("larch", text=mit + "\nAdvertising must name the authors.", licence="MIT")
+        old = notices.render("v1", [clause, part("reed", text=mit, licence="MIT"), part("willow", text=APACHE + "\nbirch:\n" + mit)])
         for label, reed, willow, expected in [
                 ("restriction", mit + "\nNo commercial use.", None, ["changed licence texts in: reed"]),
+                ("restriction in other words", mit + "\nModified copies cannot be sold.", None, ["changed licence texts in: reed"]),
+                ("a clause that only another part had", mit + "\nAdvertising must name the authors.", None, ["changed licence texts in: reed"]),
                 ("another part's terms", mit, "\nlarch:\nCopying is permitted in any medium.", ["changed licence texts in: willow"]),
                 ("another name in a list", mit, "\nlarch:\n" + mit, []),
                 ("wrapped anew", "Permission is hereby granted, free of\ncharge, to any person. The\nnotice shall be kept.", None, []),
                 ("comment marks", mit + "\n# The notice shall be kept.", None, [])]:
             with self.subTest(case=label):
-                new = notices.render("v2", [part("reed", text=reed, licence="MIT"),
+                new = notices.render("v2", [clause, part("reed", text=reed, licence="MIT"),
                                             part("willow", text=APACHE + "\nbirch:\n" + mit + (willow or ""))])
                 self.assertEqual(notices.news(old, new), expected)
                 self.assertEqual(notices.plain(old, new), not expected)
