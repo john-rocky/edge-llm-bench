@@ -71,7 +71,8 @@ if kind == "run" and case == "little disk":
     sys.exit(73)
 if kind == "run" and case == "other build":
     sys.exit(75)
-if kind == "fetch" and case == "cut-back":
+if kind == "fetch" and (case == "cut-back" or case == "cut-once" and not os.path.exists(os.path.join(home, case))):
+    open(os.path.join(home, case), "w").close()
     sys.stdout.buffer.write(b"half")
     sys.exit(255)
 if kind == "run" and case == "go":
@@ -1058,6 +1059,7 @@ def other_local_cases(tmp):
 
 def held_cases(tmp):
     print("--- anything short of a whole, compared build holds the page: said once, tried again when it can help")
+    pj.BACK_WAIT_S = 0
     w = World(tmp, "held")
     for i, (case, env, why, calls_want, again) in enumerate((
             ("the host is gone", dict(FAKE_SSH="gone"), "connect to host <address> port 22", ["send"], ["send"]),
@@ -1067,7 +1069,8 @@ def held_cases(tmp):
             ("it has too little disk", dict(FAKE_SSH="little disk"), "waits for the host: 79.5 GiB free", ["send", "run"], ["send", "run"]),
             ("another build runs there", dict(FAKE_SSH="other build"), "waits for the host: another build", ["send", "run"], ["send", "run"]),
             ("ssh is cut during the build", dict(FAKE_SSH="cut"), "exit 255, ssh to the page host failed or was cut", ["send", "run"], ["send", "run"]),
-            ("ssh is cut on the way back", dict(FAKE_SSH="cut-back"), "did not come back from the page host (exit 255", ["send", "run", "fetch"], []),
+            ("ssh is cut on the way back", dict(FAKE_SSH="cut-back"), "did not come back from the page host in 3 tries (exit 255",
+             ["send", "run", "fetch", "fetch", "fetch"], []),
             ("no end mark", dict(FAKE_SSH="no-end"), "no end mark from the page host: exit 0", ["send", "run"], []),
             ("the end mark of another run", dict(FAKE_SSH="other-end"), "no end mark from the page host: exit 0", ["send", "run"], []),
             ("every step 0, the end mark not", dict(FAKE_SSH="end-one"), "ended with exit 0, rc=1", ["send", "run", "fetch"], []),
@@ -1122,6 +1125,12 @@ def held_cases(tmp):
         rc, out, calls = w.run(FAKE_SSH="slow")
     ok(rc == 1 and "no answer in 1 s" in w.rows()[-1]["note"], "no answer in time: held")
     w.set_keys(w.keys)
+    last = w.sitting("cut-once")
+    with patch.object(pj.Job, "ssh", autospec=True, side_effect=pj.Job.ssh) as ssh:
+        rc, out, calls = w.run(FAKE_SSH="cut-once")
+    ok(rc == 0 and calls == ["send", "run", "fetch", "fetch"] and w.is_out(last)
+       and {c.args[2] for c in ssh.call_args_list if "tar -czf - -C" in c.args[1]} == {pj.BACK_LIMIT_S},
+       "ssh is cut once on the way back: the same build is fetched again and goes out")
     with tempfile.NamedTemporaryFile() as big:
         big.truncate(6_000_000)
         ok(pj.copy_limit(big.name) == 120 + 200, "a file of 6 MB has 320 s to reach the host")

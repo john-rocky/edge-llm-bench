@@ -79,6 +79,8 @@ HOST_SCRIPT = "tools/host_build.sh"
 HOST_WAITS_S = 6300             # beside the build itself: an hour in line there, half an hour of waits for the load, and some more
 COPY_LIMIT_S = 120              # for one copy to or from the host; one that is sent has more by its size (copy_limit):
 SLOW_LINE = 30_000              # the time it takes at so many bytes a second. The phones' records go out over the same line
+BACK_LIMIT_S = 900              # for the built page on its way back over one connection, each time it is fetched. A dead line ends by itself in two minutes
+BACK_TRIES, BACK_WAIT_S = 3, 20  # it lies there whole: fetching it again costs minutes, building it again two hours
 COPY_LINES = 8                  # it goes in so many pieces at once: over a long way one connection stays slow, however free the line is
 RECORD_PATHS = ("--", ".", ":(top,exclude)README.md", ":(top,exclude)FOLDERS.txt")
 SSH = ("ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", "-o", "ServerAliveInterval=30",
@@ -549,10 +551,15 @@ class Job:
     def bring_back(self, there, listed_sha):
         """-> ({file: sha256} as the host lists them, None or why the build cannot be used)."""
         archive, got = os.path.join(self.work, "build.tar.gz"), os.path.join(self.work, "build")
-        with open(archive, "wb") as fh:
-            rc, _, err = self.ssh(f"tar -czf - -C {there} dist dist.sha256 checks", COPY_LIMIT_S, stdout=fh)
-        if rc != 0:
-            return {}, f"the build did not come back from the page host (exit {rc}: {err})"
+        for tries in range(BACK_TRIES):
+            if tries:
+                time.sleep(BACK_WAIT_S)
+            with open(archive, "wb") as fh:
+                rc, _, err = self.ssh(f"tar -czf - -C {there} dist dist.sha256 checks", BACK_LIMIT_S, stdout=fh)
+            if rc == 0:
+                break
+        else:
+            return {}, f"the build did not come back from the page host in {BACK_TRIES} tries (exit {rc}: {err})"
         try:
             with tarfile.open(archive) as tar:
                 tar.extractall(got, filter="data")
