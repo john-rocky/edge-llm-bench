@@ -1,0 +1,357 @@
+[2026-12-29T12:12:46.6111142+09:00] job 20261229-083716: 126 launches
+[2026-12-29T12:12:46.6111142+09:00] no run starts at or after 2026-12-29T03:20:00Z (-StopAt)
+[2026-12-29T12:12:46.6271901+09:00] GPU reads while a GPU run's engine runs: none (-GpuSampleSeconds 0)
+[2026-12-29T12:12:46.9119860+09:00] engine QoS: High QoS on every run's engine process (-EngineQos on)
+[2026-12-29T12:13:07.7231368+09:00] Processor Information counters loaded in 4993 ms (the job's first read)
+[2026-12-29T12:13:30.9362112+09:00] read the sha256 of gemma-4-E2B-it_intel_PTL.litertlm in 23 s: 8c0877f721ff0c057a007b330bbf9f6ec4d0278e730f88db95f2252372c701e8
+[2026-12-29T12:13:41.8078385+09:00] r00_run1 start: C:\Users\USER\bench\engines\google-0.21.0\py\python.exe C:\Users\USER\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\Users\USER\models\Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --backend=cpu --threads=default --cache-dir C:\Users\USER\bench\week-20261229-083716\jobs\20261229-083716-2\weights-1a09960fd4af1acb41f5 --context 2048 --passes 4 --chat C:\Users\USER\bench\week-20261229-083716\jobs\20261229-083716-2\prompts\short-chat.txt --max-output 128
+[2026-12-29T12:14:09.5337713+09:00] r00_run1 exit=0 timedOut=False elapsed=22.7 peakMB=987 engineQos=high 0.058 s after the engine started
+[2026-12-29T12:14:48.4422645+09:00] r00_run2 start: C:\Users\USER\bench\engines\google-0.21.0\py\python.exe C:\Users\USER\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\Users\USER\models\Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --backend=cpu --threads=default --cache-dir C:\Users\USER\bench\week-20261229-083716\jobs\20261229-083716-2\weights-1a09960fd4af1acb41f5 --context 2048 --passes 4 --chat C:\Users\USER\bench\week-20261229-083716\jobs\20261229-083716-2\prompts\short-chat.txt --max-output 128
+[2026-12-29T12:15:04.7125537+09:00] r00_run2 exit=0 timedOut=False elapsed=11.7 peakMB=960 engineQos=high 0.339 s after the engine started
+[2026-12-29T12:15:43.5747572+09:00] r00_run3 start: C:\Users\USER\bench\engines\google-0.21.0\py\python.exe C:\Users\USER\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\Users\USER\models\Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --backend=cpu --threads=default --cache-dir C:\Users\USER\bench\week-20261229-083716\jobs\20261229-083716-2\weights-1a09960fd4af1acb41f5 --context 2048 --passes 4 --chat C:\Users\USER\bench\week-20261229-083716\jobs\20261229-083716-2\prompts\short-chat.txt --max-output 128
+[2026-12-29T12:15:59.3448612+09:00] r00_run3 exit=0 timedOut=False elapsed=11.1 peakMB=959 engineQos=high 0.338 s after the engine started
+[2026-12-29T12:16:43.4959640+09:00] r00_run4 start: C:\Users\USER\bench\engines\google-0.21.0\py\python.exe C:\Users\USER\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\Users\USER\models\Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --backend=cpu --threads=default --cache-dir C:\Users\USER\bench\week-20261229-083716\jobs\20261229-083716-2\weights-1a09960fd4af1acb41f5 --context 2048 --passes 4 --chat C:\Users\USER\bench\week-20261229-083716\jobs\20261229-083716-2\prompts\short-chat.txt --max-output 128
+[2026-12-29T12:16:59.1971647+09:00] r00_run4 exit=0 timedOut=False elapsed=11.1 peakMB=960 engineQos=high 0.326 s after the engine started
+[2026-12-29T12:17:29.2257337+09:00] r01_run1 put off: not enough time left: it takes 4 min, 2 were left
+[2026-12-29T12:17:29.2417701+09:00] r01_run2 put off: not enough time left: it takes 4 min, 2 were left
+[2026-12-29T12:17:29.2417701+09:00] r01_run3 put off: not enough time left: it takes 4 min, 2 were left
+[2026-12-29T12:17:29.2417701+09:00] r01_run4 put off: not enough time left: it takes 4 min, 2 were left
+[2026-12-29T12:17:29.2577910+09:00] r02_run1 put off: not enough time left: it takes 4 min, 2 were left
+[2026-12-29T12:17:29.2577910+09:00] r02_run2 put off: not enough time left: it takes 4 min, 2 were left
+[2026-12-29T12:17:29.2577910+09:00] r02_run3 put off: not enough time left: it takes 4 min, 2 were left
+[2026-12-29T12:17:29.2735340+09:00] r02_run4 put off: not enough time left: it takes 4 min, 2 were left
+[2026-12-29T12:17:38.0186351+09:00] r03_run1 start: C:\Users\USER\bench\engines\llama-cpu\llama-server.exe -m C:\Users\USER\models\Qwen3-0.6B-Q4_0.gguf -c 2048 -n 128 --temp 0 --top-p 1 --spec-type none -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift --host 127.0.0.1 --port 0
+[2026-12-29T12:17:46.9448084+09:00] r03_run1 exit=1 timedOut=False elapsed=5.8 peakMB=950 engineQos=high 0.287 s after the engine started
+[2026-12-29T12:18:25.6734863+09:00] r04_run1 start: C:\Users\USER\bench\engines\llama-cpu@b13683\llama-server.exe -m C:\Users\USER\models\Qwen3-0.6B-Q4_0.gguf -c 2048 -n 128 --temp 0 --top-p 1 --spec-type none -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift --host 127.0.0.1 --port 0
+[2026-12-29T12:18:37.0873254+09:00] r04_run1 exit=1 timedOut=False elapsed=8.3 peakMB=953 engineQos=high 0.297 s after the engine started
+[2026-12-29T12:19:07.1403433+09:00] r04_run1 disturbed: 1 SSH connection inside it (kept as disturbed\r04_run1-1)
+[2026-12-29T12:19:12.5152763+09:00] r04_run1 put off: Windows' search indexer at work
+[2026-12-29T12:19:19.8276181+09:00] r04_run2 start: C:\Users\USER\bench\engines\llama-cpu@b13683\llama-server.exe -m C:\Users\USER\models\Qwen3-0.6B-Q4_0.gguf -c 2048 -n 128 --temp 0 --top-p 1 --spec-type none -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift --host 127.0.0.1 --port 0
+[2026-12-29T12:19:28.5343371+09:00] r04_run2 exit=1 timedOut=False elapsed=5.7 peakMB=952 engineQos=high 0.338 s after the engine started
+[2026-12-29T12:20:07.2540215+09:00] r03_run2 put off: the time was up
+[2026-12-29T12:20:07.2648438+09:00] r03_run3 put off: the time was up
+[2026-12-29T12:20:07.2675157+09:00] r04_run3 put off: the time was up
+[2026-12-29T12:20:07.2695329+09:00] r05_run1 put off: the time was up
+[2026-12-29T12:20:07.2695329+09:00] r06_run1 put off: the time was up
+[2026-12-29T12:20:07.2753860+09:00] r06_run2 put off: the time was up
+[2026-12-29T12:20:07.2852632+09:00] r05_run2 put off: the time was up
+[2026-12-29T12:20:07.2872730+09:00] r05_run3 put off: the time was up
+[2026-12-29T12:20:07.2921180+09:00] r06_run3 put off: the time was up
+[2026-12-29T12:20:07.2921180+09:00] r06_run4 put off: the time was up
+[2026-12-29T12:20:07.2921180+09:00] r05_run4 put off: the time was up
+[2026-12-29T12:20:07.2990805+09:00] r07_run1 put off: the time was up
+[2026-12-29T12:20:07.2990805+09:00] r08_run1 put off: the time was up
+[2026-12-29T12:20:07.3090783+09:00] r08_run2 put off: the time was up
+[2026-12-29T12:20:07.3110919+09:00] r07_run2 put off: the time was up
+[2026-12-29T12:20:07.3131056+09:00] r07_run3 put off: the time was up
+[2026-12-29T12:20:07.3170692+09:00] r08_run3 put off: the time was up
+[2026-12-29T12:20:07.3190770+09:00] r08_run4 put off: the time was up
+[2026-12-29T12:20:07.3190770+09:00] r07_run4 put off: the time was up
+[2026-12-29T12:20:07.3309681+09:00] r09_run1 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.3309681+09:00] r09_run2 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.3468045+09:00] r09_run3 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.3468045+09:00] r09_run4 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.3468045+09:00] r10_run1 put off: not enough time left: it takes 4 min, 0 were left
+[2026-12-29T12:20:07.3627393+09:00] r10_run2 put off: not enough time left: it takes 4 min, 0 were left
+[2026-12-29T12:20:07.3627393+09:00] r10_run3 put off: not enough time left: it takes 4 min, 0 were left
+[2026-12-29T12:20:07.3627393+09:00] r10_run4 put off: not enough time left: it takes 4 min, 0 were left
+[2026-12-29T12:20:07.3783850+09:00] r11_run1 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.3783850+09:00] r11_run2 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.3783850+09:00] r11_run3 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.3940176+09:00] r11_run4 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.3940176+09:00] r12_run1 put off: the time was up
+[2026-12-29T12:20:07.3940176+09:00] r13_run1 put off: the time was up
+[2026-12-29T12:20:07.3940176+09:00] r13_run2 put off: the time was up
+[2026-12-29T12:20:07.4098125+09:00] r12_run2 put off: the time was up
+[2026-12-29T12:20:07.4098125+09:00] r12_run3 put off: the time was up
+[2026-12-29T12:20:07.4098125+09:00] r13_run3 put off: the time was up
+[2026-12-29T12:20:07.4098125+09:00] r14_run1 put off: the time was up
+[2026-12-29T12:20:07.4098125+09:00] r15_run1 put off: the time was up
+[2026-12-29T12:20:07.4259265+09:00] r15_run2 put off: the time was up
+[2026-12-29T12:20:07.4259265+09:00] r14_run2 put off: the time was up
+[2026-12-29T12:20:07.4381091+09:00] r14_run3 put off: the time was up
+[2026-12-29T12:20:07.4401188+09:00] r15_run3 put off: the time was up
+[2026-12-29T12:20:07.4418684+09:00] r15_run4 put off: the time was up
+[2026-12-29T12:20:07.4438742+09:00] r14_run4 put off: the time was up
+[2026-12-29T12:20:07.4438742+09:00] r16_run1 put off: the time was up
+[2026-12-29T12:20:07.4438742+09:00] r17_run1 put off: the time was up
+[2026-12-29T12:20:07.4438742+09:00] r17_run2 put off: the time was up
+[2026-12-29T12:20:07.4438742+09:00] r16_run2 put off: the time was up
+[2026-12-29T12:20:07.4577190+09:00] r16_run3 put off: the time was up
+[2026-12-29T12:20:07.4577190+09:00] r17_run3 put off: the time was up
+[2026-12-29T12:20:07.4577190+09:00] r17_run4 put off: the time was up
+[2026-12-29T12:20:07.4577190+09:00] r16_run4 put off: the time was up
+[2026-12-29T12:20:07.4734433+09:00] r18_run1 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.4734433+09:00] r18_run2 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.4734433+09:00] r18_run3 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.4893760+09:00] r18_run4 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.4893760+09:00] r19_run1 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.4893760+09:00] r19_run2 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.5055921+09:00] r19_run3 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.5055921+09:00] r19_run4 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.5183754+09:00] r20_run1 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.5214344+09:00] r20_run2 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.5214344+09:00] r20_run3 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.5373629+09:00] r20_run4 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.5373629+09:00] r21_run1 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.5373629+09:00] r21_run2 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.5373629+09:00] r21_run3 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.5534532+09:00] r21_run4 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.5534532+09:00] r22_run1 put off: the time was up
+[2026-12-29T12:20:07.5534532+09:00] r23_run1 put off: the time was up
+[2026-12-29T12:20:07.5534532+09:00] r23_run2 put off: the time was up
+[2026-12-29T12:20:07.5693309+09:00] r22_run2 put off: the time was up
+[2026-12-29T12:20:07.5693309+09:00] r22_run3 put off: the time was up
+[2026-12-29T12:20:07.5693309+09:00] r23_run3 put off: the time was up
+[2026-12-29T12:20:07.5693309+09:00] r24_run1 put off: the time was up
+[2026-12-29T12:20:07.5693309+09:00] r25_run1 put off: the time was up
+[2026-12-29T12:20:07.5693309+09:00] r25_run2 put off: the time was up
+[2026-12-29T12:20:07.5854123+09:00] r24_run2 put off: the time was up
+[2026-12-29T12:20:07.5854123+09:00] r24_run3 put off: the time was up
+[2026-12-29T12:20:07.5854123+09:00] r25_run3 put off: the time was up
+[2026-12-29T12:20:07.5854123+09:00] r25_run4 put off: the time was up
+[2026-12-29T12:20:07.5854123+09:00] r24_run4 put off: the time was up
+[2026-12-29T12:20:07.6014787+09:00] r26_run1 put off: the time was up
+[2026-12-29T12:20:07.6014787+09:00] r27_run1 put off: the time was up
+[2026-12-29T12:20:07.6014787+09:00] r27_run2 put off: the time was up
+[2026-12-29T12:20:07.6014787+09:00] r26_run2 put off: the time was up
+[2026-12-29T12:20:07.6014787+09:00] r26_run3 put off: the time was up
+[2026-12-29T12:20:07.6014787+09:00] r27_run3 put off: the time was up
+[2026-12-29T12:20:07.6172081+09:00] r27_run4 put off: the time was up
+[2026-12-29T12:20:07.6172081+09:00] r26_run4 put off: the time was up
+[2026-12-29T12:20:07.6172081+09:00] r28_run1 put off: not enough time left: it takes 9 min, 0 were left
+[2026-12-29T12:20:07.6332803+09:00] r28_run2 put off: not enough time left: it takes 9 min, 0 were left
+[2026-12-29T12:20:07.6332803+09:00] r28_run3 put off: not enough time left: it takes 9 min, 0 were left
+[2026-12-29T12:20:07.6332803+09:00] r28_run4 put off: not enough time left: it takes 9 min, 0 were left
+[2026-12-29T12:20:07.6489739+09:00] r29_run1 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.6489739+09:00] r29_run2 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.6489739+09:00] r29_run3 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.6648346+09:00] r29_run4 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.6648346+09:00] r30_run1 put off: not enough time left: it takes 7 min, 0 were left
+[2026-12-29T12:20:07.6648346+09:00] r30_run2 put off: not enough time left: it takes 7 min, 0 were left
+[2026-12-29T12:20:07.6807666+09:00] r30_run3 put off: not enough time left: it takes 7 min, 0 were left
+[2026-12-29T12:20:07.6807666+09:00] r30_run4 put off: not enough time left: it takes 7 min, 0 were left
+[2026-12-29T12:20:07.6807666+09:00] r31_run1 put off: the time was up
+[2026-12-29T12:20:07.6967446+09:00] r32_run1 put off: the time was up
+[2026-12-29T12:20:07.6967446+09:00] r32_run2 put off: the time was up
+[2026-12-29T12:20:07.6967446+09:00] r31_run2 put off: the time was up
+[2026-12-29T12:20:07.6967446+09:00] r31_run3 put off: the time was up
+[2026-12-29T12:20:07.6967446+09:00] r32_run3 put off: the time was up
+[2026-12-29T12:20:07.6967446+09:00] r33_run1 put off: the time was up
+[2026-12-29T12:20:07.7124351+09:00] r34_run1 put off: the time was up
+[2026-12-29T12:20:07.7124351+09:00] r34_run2 put off: the time was up
+[2026-12-29T12:20:07.7124351+09:00] r33_run2 put off: the time was up
+[2026-12-29T12:20:07.7124351+09:00] r33_run3 put off: the time was up
+[2026-12-29T12:20:07.7124351+09:00] r34_run3 put off: the time was up
+[2026-12-29T12:20:07.7124351+09:00] r34_run4 put off: the time was up
+[2026-12-29T12:20:07.7282655+09:00] r33_run4 put off: the time was up
+[2026-12-29T12:20:07.7282655+09:00] r35_run1 put off: the time was up
+[2026-12-29T12:20:07.7282655+09:00] r36_run1 put off: the time was up
+[2026-12-29T12:20:07.7282655+09:00] r36_run2 put off: the time was up
+[2026-12-29T12:20:07.7282655+09:00] r35_run2 put off: the time was up
+[2026-12-29T12:20:07.7440604+09:00] r35_run3 put off: the time was up
+[2026-12-29T12:20:07.7460754+09:00] r36_run3 put off: the time was up
+[2026-12-29T12:20:07.7460754+09:00] r36_run4 put off: the time was up
+[2026-12-29T12:20:07.7460754+09:00] r35_run4 put off: the time was up
+[2026-12-29T12:20:07.7460754+09:00] r37_run1 put off: not enough time left: it takes 6 min, 0 were left
+[2026-12-29T12:20:07.7599824+09:00] r37_run2 put off: not enough time left: it takes 6 min, 0 were left
+[2026-12-29T12:20:07.7599824+09:00] r37_run3 put off: not enough time left: it takes 6 min, 0 were left
+[2026-12-29T12:20:07.7599824+09:00] r37_run4 put off: not enough time left: it takes 6 min, 0 were left
+[2026-12-29T12:20:07.7761008+09:00] r38_run1 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.7761008+09:00] r38_run2 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.7761008+09:00] r38_run3 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.7921108+09:00] r38_run4 put off: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:07.7921108+09:00] r39_run1 put off: not enough time left: it takes 8 min, 0 were left
+[2026-12-29T12:20:07.8080830+09:00] r39_run2 put off: not enough time left: it takes 8 min, 0 were left
+[2026-12-29T12:20:07.8080830+09:00] r39_run3 put off: not enough time left: it takes 8 min, 0 were left
+[2026-12-29T12:20:07.8080830+09:00] r39_run4 put off: not enough time left: it takes 8 min, 0 were left
+[2026-12-29T12:20:07.8239117+09:00] r40_run1 put off: the time was up
+[2026-12-29T12:20:07.8259269+09:00] r41_run1 put off: the time was up
+[2026-12-29T12:20:07.8259269+09:00] r41_run2 put off: the time was up
+[2026-12-29T12:20:07.8259269+09:00] r40_run2 put off: the time was up
+[2026-12-29T12:20:07.8259269+09:00] r40_run3 put off: the time was up
+[2026-12-29T12:20:07.8398609+09:00] r41_run3 put off: the time was up
+[2026-12-29T12:20:07.8398609+09:00] r42_run1 put off: the time was up
+[2026-12-29T12:20:07.8398609+09:00] r43_run1 put off: the time was up
+[2026-12-29T12:20:07.8398609+09:00] r43_run2 put off: the time was up
+[2026-12-29T12:20:07.8398609+09:00] r42_run2 put off: the time was up
+[2026-12-29T12:20:07.8398609+09:00] r42_run3 put off: the time was up
+[2026-12-29T12:20:07.8559675+09:00] r43_run3 put off: the time was up
+[2026-12-29T12:20:07.8559675+09:00] r43_run4 put off: the time was up
+[2026-12-29T12:20:07.8559675+09:00] r42_run4 put off: the time was up
+[2026-12-29T12:20:07.8559675+09:00] r44_run1 put off: the time was up
+[2026-12-29T12:20:07.8559675+09:00] r45_run1 put off: the time was up
+[2026-12-29T12:20:07.8559675+09:00] r45_run2 put off: the time was up
+[2026-12-29T12:20:07.8716283+09:00] r44_run2 put off: the time was up
+[2026-12-29T12:20:07.8716283+09:00] r44_run3 put off: the time was up
+[2026-12-29T12:20:07.8716283+09:00] r45_run3 put off: the time was up
+[2026-12-29T12:20:07.8716283+09:00] r45_run4 put off: the time was up
+[2026-12-29T12:20:07.8716283+09:00] r44_run4 put off: the time was up
+[2026-12-29T12:20:07.9215746+09:00] r01_run1 left out: not enough time left: it takes 4 min, 0 were left
+[2026-12-29T12:20:07.9293898+09:00] r01_run2 left out: not enough time left: it takes 4 min, 0 were left
+[2026-12-29T12:20:07.9371875+09:00] r01_run3 left out: not enough time left: it takes 4 min, 0 were left
+[2026-12-29T12:20:07.9432297+09:00] r01_run4 left out: not enough time left: it takes 4 min, 0 were left
+[2026-12-29T12:20:07.9492691+09:00] r02_run1 left out: not enough time left: it takes 4 min, 0 were left
+[2026-12-29T12:20:07.9550511+09:00] r02_run2 left out: not enough time left: it takes 4 min, 0 were left
+[2026-12-29T12:20:07.9610869+09:00] r02_run3 left out: not enough time left: it takes 4 min, 0 were left
+[2026-12-29T12:20:07.9688805+09:00] r02_run4 left out: not enough time left: it takes 4 min, 0 were left
+[2026-12-29T12:20:08.0053656+09:00] r04_run1 left out: the time was up
+[2026-12-29T12:20:08.0150146+09:00] r03_run2 left out: the time was up
+[2026-12-29T12:20:08.0150146+09:00] r03_run3 left out: the time was up
+[2026-12-29T12:20:08.0150146+09:00] r04_run3 left out: the time was up
+[2026-12-29T12:20:08.0150146+09:00] r05_run1 left out: the time was up
+[2026-12-29T12:20:08.0150146+09:00] r06_run1 left out: the time was up
+[2026-12-29T12:20:08.0309340+09:00] r06_run2 left out: the time was up
+[2026-12-29T12:20:08.0309340+09:00] r05_run2 left out: the time was up
+[2026-12-29T12:20:08.0309340+09:00] r05_run3 left out: the time was up
+[2026-12-29T12:20:08.0309340+09:00] r06_run3 left out: the time was up
+[2026-12-29T12:20:08.0469237+09:00] r06_run4 left out: the time was up
+[2026-12-29T12:20:08.0469237+09:00] r05_run4 left out: the time was up
+[2026-12-29T12:20:08.0469237+09:00] r07_run1 left out: the time was up
+[2026-12-29T12:20:08.0469237+09:00] r08_run1 left out: the time was up
+[2026-12-29T12:20:08.0627295+09:00] r08_run2 left out: the time was up
+[2026-12-29T12:20:08.0627295+09:00] r07_run2 left out: the time was up
+[2026-12-29T12:20:08.0627295+09:00] r07_run3 left out: the time was up
+[2026-12-29T12:20:08.0627295+09:00] r08_run3 left out: the time was up
+[2026-12-29T12:20:08.0787140+09:00] r08_run4 left out: the time was up
+[2026-12-29T12:20:08.0787140+09:00] r07_run4 left out: the time was up
+[2026-12-29T12:20:08.0787140+09:00] r09_run1 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.0947316+09:00] r09_run2 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.0947316+09:00] r09_run3 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.0947316+09:00] r09_run4 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.1108743+09:00] r10_run1 left out: not enough time left: it takes 4 min, 0 were left
+[2026-12-29T12:20:08.1108743+09:00] r10_run2 left out: not enough time left: it takes 4 min, 0 were left
+[2026-12-29T12:20:08.1266820+09:00] r10_run3 left out: not enough time left: it takes 4 min, 0 were left
+[2026-12-29T12:20:08.1266820+09:00] r10_run4 left out: not enough time left: it takes 4 min, 0 were left
+[2026-12-29T12:20:08.1266820+09:00] r11_run1 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.1424112+09:00] r11_run2 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.1424112+09:00] r11_run3 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.1582665+09:00] r11_run4 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.1582665+09:00] r12_run1 left out: the time was up
+[2026-12-29T12:20:08.1582665+09:00] r13_run1 left out: the time was up
+[2026-12-29T12:20:08.1582665+09:00] r13_run2 left out: the time was up
+[2026-12-29T12:20:08.1742365+09:00] r12_run2 left out: the time was up
+[2026-12-29T12:20:08.1742365+09:00] r12_run3 left out: the time was up
+[2026-12-29T12:20:08.1742365+09:00] r13_run3 left out: the time was up
+[2026-12-29T12:20:08.1840142+09:00] r14_run1 left out: the time was up
+[2026-12-29T12:20:08.1880269+09:00] r15_run1 left out: the time was up
+[2026-12-29T12:20:08.1900325+09:00] r15_run2 left out: the time was up
+[2026-12-29T12:20:08.1940429+09:00] r14_run2 left out: the time was up
+[2026-12-29T12:20:08.1960487+09:00] r14_run3 left out: the time was up
+[2026-12-29T12:20:08.1960487+09:00] r15_run3 left out: the time was up
+[2026-12-29T12:20:08.1960487+09:00] r15_run4 left out: the time was up
+[2026-12-29T12:20:08.2059815+09:00] r14_run4 left out: the time was up
+[2026-12-29T12:20:08.2059815+09:00] r16_run1 left out: the time was up
+[2026-12-29T12:20:08.2059815+09:00] r17_run1 left out: the time was up
+[2026-12-29T12:20:08.2059815+09:00] r17_run2 left out: the time was up
+[2026-12-29T12:20:08.2220516+09:00] r16_run2 left out: the time was up
+[2026-12-29T12:20:08.2220516+09:00] r16_run3 left out: the time was up
+[2026-12-29T12:20:08.2220516+09:00] r17_run3 left out: the time was up
+[2026-12-29T12:20:08.2220516+09:00] r17_run4 left out: the time was up
+[2026-12-29T12:20:08.2377911+09:00] r16_run4 left out: the time was up
+[2026-12-29T12:20:08.2377911+09:00] r18_run1 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.2377911+09:00] r18_run2 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.2560145+09:00] r18_run3 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.2620315+09:00] r18_run4 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.2680451+09:00] r19_run1 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.2697921+09:00] r19_run2 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.2697921+09:00] r19_run3 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.2855871+09:00] r19_run4 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.2875992+09:00] r20_run1 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.2875992+09:00] r20_run2 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.3034506+09:00] r20_run3 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.3034506+09:00] r20_run4 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.3034506+09:00] r21_run1 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.3173530+09:00] r21_run2 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.3173530+09:00] r21_run3 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.3331604+09:00] r21_run4 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.3331604+09:00] r22_run1 left out: the time was up
+[2026-12-29T12:20:08.3331604+09:00] r23_run1 left out: the time was up
+[2026-12-29T12:20:08.3331604+09:00] r23_run2 left out: the time was up
+[2026-12-29T12:20:08.3331604+09:00] r22_run2 left out: the time was up
+[2026-12-29T12:20:08.3492766+09:00] r22_run3 left out: the time was up
+[2026-12-29T12:20:08.3549259+09:00] r23_run3 left out: the time was up
+[2026-12-29T12:20:08.3549259+09:00] r24_run1 left out: the time was up
+[2026-12-29T12:20:08.3619483+09:00] r25_run1 left out: the time was up
+[2026-12-29T12:20:08.3649730+09:00] r25_run2 left out: the time was up
+[2026-12-29T12:20:08.3649730+09:00] r24_run2 left out: the time was up
+[2026-12-29T12:20:08.3649730+09:00] r24_run3 left out: the time was up
+[2026-12-29T12:20:08.3649730+09:00] r25_run3 left out: the time was up
+[2026-12-29T12:20:08.3649730+09:00] r25_run4 left out: the time was up
+[2026-12-29T12:20:08.3807665+09:00] r24_run4 left out: the time was up
+[2026-12-29T12:20:08.3807665+09:00] r26_run1 left out: the time was up
+[2026-12-29T12:20:08.3807665+09:00] r27_run1 left out: the time was up
+[2026-12-29T12:20:08.3807665+09:00] r27_run2 left out: the time was up
+[2026-12-29T12:20:08.3807665+09:00] r26_run2 left out: the time was up
+[2026-12-29T12:20:08.3961073+09:00] r26_run3 left out: the time was up
+[2026-12-29T12:20:08.3961073+09:00] r27_run3 left out: the time was up
+[2026-12-29T12:20:08.3961073+09:00] r27_run4 left out: the time was up
+[2026-12-29T12:20:08.3961073+09:00] r26_run4 left out: the time was up
+[2026-12-29T12:20:08.4121199+09:00] r28_run1 left out: not enough time left: it takes 9 min, 0 were left
+[2026-12-29T12:20:08.4141322+09:00] r28_run2 left out: not enough time left: it takes 9 min, 0 were left
+[2026-12-29T12:20:08.4141322+09:00] r28_run3 left out: not enough time left: it takes 9 min, 0 were left
+[2026-12-29T12:20:08.4278592+09:00] r28_run4 left out: not enough time left: it takes 9 min, 0 were left
+[2026-12-29T12:20:08.4278592+09:00] r29_run1 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.4278592+09:00] r29_run2 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.4438432+09:00] r29_run3 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.4438432+09:00] r29_run4 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.4438432+09:00] r30_run1 left out: not enough time left: it takes 7 min, 0 were left
+[2026-12-29T12:20:08.4600439+09:00] r30_run2 left out: not enough time left: it takes 7 min, 0 were left
+[2026-12-29T12:20:08.4600439+09:00] r30_run3 left out: not enough time left: it takes 7 min, 0 were left
+[2026-12-29T12:20:08.4759637+09:00] r30_run4 left out: not enough time left: it takes 7 min, 0 were left
+[2026-12-29T12:20:08.4759637+09:00] r31_run1 left out: the time was up
+[2026-12-29T12:20:08.4759637+09:00] r32_run1 left out: the time was up
+[2026-12-29T12:20:08.4759637+09:00] r32_run2 left out: the time was up
+[2026-12-29T12:20:08.4759637+09:00] r31_run2 left out: the time was up
+[2026-12-29T12:20:08.4917544+09:00] r31_run3 left out: the time was up
+[2026-12-29T12:20:08.4917544+09:00] r32_run3 left out: the time was up
+[2026-12-29T12:20:08.4917544+09:00] r33_run1 left out: the time was up
+[2026-12-29T12:20:08.4917544+09:00] r34_run1 left out: the time was up
+[2026-12-29T12:20:08.4917544+09:00] r34_run2 left out: the time was up
+[2026-12-29T12:20:08.5079009+09:00] r33_run2 left out: the time was up
+[2026-12-29T12:20:08.5079009+09:00] r33_run3 left out: the time was up
+[2026-12-29T12:20:08.5079009+09:00] r34_run3 left out: the time was up
+[2026-12-29T12:20:08.5079009+09:00] r34_run4 left out: the time was up
+[2026-12-29T12:20:08.5079009+09:00] r33_run4 left out: the time was up
+[2026-12-29T12:20:08.5241118+09:00] r35_run1 left out: the time was up
+[2026-12-29T12:20:08.5241118+09:00] r36_run1 left out: the time was up
+[2026-12-29T12:20:08.5241118+09:00] r36_run2 left out: the time was up
+[2026-12-29T12:20:08.5241118+09:00] r35_run2 left out: the time was up
+[2026-12-29T12:20:08.5241118+09:00] r35_run3 left out: the time was up
+[2026-12-29T12:20:08.5402187+09:00] r36_run3 left out: the time was up
+[2026-12-29T12:20:08.5402187+09:00] r36_run4 left out: the time was up
+[2026-12-29T12:20:08.5402187+09:00] r35_run4 left out: the time was up
+[2026-12-29T12:20:08.5402187+09:00] r37_run1 left out: not enough time left: it takes 6 min, 0 were left
+[2026-12-29T12:20:08.5561986+09:00] r37_run2 left out: not enough time left: it takes 6 min, 0 were left
+[2026-12-29T12:20:08.5561986+09:00] r37_run3 left out: not enough time left: it takes 6 min, 0 were left
+[2026-12-29T12:20:08.5561986+09:00] r37_run4 left out: not enough time left: it takes 6 min, 0 were left
+[2026-12-29T12:20:08.5719244+09:00] r38_run1 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.5719244+09:00] r38_run2 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.5719244+09:00] r38_run3 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.5880080+09:00] r38_run4 left out: not enough time left: it takes 5 min, 0 were left
+[2026-12-29T12:20:08.5880080+09:00] r39_run1 left out: not enough time left: it takes 8 min, 0 were left
+[2026-12-29T12:20:08.6041694+09:00] r39_run2 left out: not enough time left: it takes 8 min, 0 were left
+[2026-12-29T12:20:08.6041694+09:00] r39_run3 left out: not enough time left: it takes 8 min, 0 were left
+[2026-12-29T12:20:08.6041694+09:00] r39_run4 left out: not enough time left: it takes 8 min, 0 were left
+[2026-12-29T12:20:08.6041694+09:00] r40_run1 left out: the time was up
+[2026-12-29T12:20:08.6200424+09:00] r41_run1 left out: the time was up
+[2026-12-29T12:20:08.6200424+09:00] r41_run2 left out: the time was up
+[2026-12-29T12:20:08.6200424+09:00] r40_run2 left out: the time was up
+[2026-12-29T12:20:08.6200424+09:00] r40_run3 left out: the time was up
+[2026-12-29T12:20:08.6200424+09:00] r41_run3 left out: the time was up
+[2026-12-29T12:20:08.6360905+09:00] r42_run1 left out: the time was up
+[2026-12-29T12:20:08.6360905+09:00] r43_run1 left out: the time was up
+[2026-12-29T12:20:08.6360905+09:00] r43_run2 left out: the time was up
+[2026-12-29T12:20:08.6360905+09:00] r42_run2 left out: the time was up
+[2026-12-29T12:20:08.6360905+09:00] r42_run3 left out: the time was up
+[2026-12-29T12:20:08.6518415+09:00] r43_run3 left out: the time was up
+[2026-12-29T12:20:08.6518415+09:00] r43_run4 left out: the time was up
+[2026-12-29T12:20:08.6518415+09:00] r42_run4 left out: the time was up
+[2026-12-29T12:20:08.6518415+09:00] r44_run1 left out: the time was up
+[2026-12-29T12:20:08.6518415+09:00] r45_run1 left out: the time was up
+[2026-12-29T12:20:08.6679972+09:00] r45_run2 left out: the time was up
+[2026-12-29T12:20:08.6679972+09:00] r44_run2 left out: the time was up
+[2026-12-29T12:20:08.6679972+09:00] r44_run3 left out: the time was up
+[2026-12-29T12:20:08.6679972+09:00] r45_run3 left out: the time was up
+[2026-12-29T12:20:08.6679972+09:00] r45_run4 left out: the time was up
+[2026-12-29T12:20:08.6842558+09:00] r44_run4 left out: the time was up

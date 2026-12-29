@@ -1,0 +1,260 @@
+{
+ "campaign": "results/raw/2026-12-29-dashboard-v1-winpc-chat-r2-windows",
+ "phase": "payload",
+ "cells": "matrices/dashboard-windows-v1.cells",
+ "device_key": "winpc",
+ "device_display": "Windows laptop",
+ "device_identifier": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+ "platform": "windows",
+ "attempt": 1,
+ "started": "2026-12-29 08:37:13",
+ "ended": "2026-12-29 12:20:16",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "anchor": null,
+ "runner_exit": 0,
+ "reason": "1 rows whole",
+ "cells_expected": 46,
+ "cells_with_records": 1,
+ "gate_deferred": [
+  {
+   "cell": "litert-lm-gpu_litert-community_Qwen3-0.6B_short-chat",
+   "verdict": "not enough time left: it takes 4 min, 0 were left",
+   "row": "windows litert-lm litert-community/Qwen3-0.6B short-chat backend=gpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "litert-lm-gpu-igpu_litert-community_Qwen3-0.6B_short-chat",
+   "verdict": "not enough time left: it takes 4 min, 0 were left",
+   "row": "windows litert-lm litert-community/Qwen3-0.6B short-chat backend=gpu adapter=igpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "llama.cpp_ggml-org_Qwen3-0.6B-GGUF_short-chat",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp ggml-org/Qwen3-0.6B-GGUF short-chat file=Qwen3-0.6B-Q4_0.gguf context-tokens=2048 runs=3 passes=4"
+  },
+  {
+   "cell": "llama.cpp_ggml-org_Qwen3-0.6B-GGUF_short-chat__besideb13683",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp ggml-org/Qwen3-0.6B-GGUF short-chat file=Qwen3-0.6B-Q4_0.gguf context-tokens=2048 runs=3 passes=4 beside=b13683"
+  },
+  {
+   "cell": "llama.cpp-gpu_ggml-org_Qwen3-0.6B-GGUF_short-chat",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp ggml-org/Qwen3-0.6B-GGUF short-chat backend=gpu file=Qwen3-0.6B-Q4_0.gguf context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "llama.cpp-gpu_ggml-org_Qwen3-0.6B-GGUF_short-chat__besideb13683",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp ggml-org/Qwen3-0.6B-GGUF short-chat backend=gpu file=Qwen3-0.6B-Q4_0.gguf context-tokens=2048 runs=4 beside=b13683"
+  },
+  {
+   "cell": "llama.cpp-cuda_ggml-org_Qwen3-0.6B-GGUF_short-chat",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp ggml-org/Qwen3-0.6B-GGUF short-chat backend=cuda file=Qwen3-0.6B-Q4_0.gguf context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "llama.cpp-cuda_ggml-org_Qwen3-0.6B-GGUF_short-chat__besideb13683",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp ggml-org/Qwen3-0.6B-GGUF short-chat backend=cuda file=Qwen3-0.6B-Q4_0.gguf context-tokens=2048 runs=4 beside=b13683"
+  },
+  {
+   "cell": "litert-lm-cpu_litert-community_Qwen3-1.7B_short-chat__package",
+   "verdict": "not enough time left: it takes 5 min, 0 were left",
+   "row": "windows litert-lm litert-community/Qwen3-1.7B short-chat backend=cpu file=Qwen3_1.7B.litertlm context-tokens=2048 runs=4 engine=package passes=4"
+  },
+  {
+   "cell": "litert-lm-gpu_litert-community_Qwen3-1.7B_short-chat",
+   "verdict": "not enough time left: it takes 4 min, 0 were left",
+   "row": "windows litert-lm litert-community/Qwen3-1.7B short-chat backend=gpu file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "litert-lm-gpu-igpu_litert-community_Qwen3-1.7B_short-chat",
+   "verdict": "not enough time left: it takes 5 min, 0 were left",
+   "row": "windows litert-lm litert-community/Qwen3-1.7B short-chat backend=gpu adapter=igpu file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "llama.cpp_mlboydaisuke_edge-llm-bench-files_Qwen3-1.7B_short-chat",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B short-chat file=Qwen3-1.7B-Q4_0-pure.gguf context-tokens=2048 runs=3 passes=4"
+  },
+  {
+   "cell": "llama.cpp_mlboydaisuke_edge-llm-bench-files_Qwen3-1.7B_short-chat__besideb13683",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B short-chat file=Qwen3-1.7B-Q4_0-pure.gguf context-tokens=2048 runs=3 passes=4 beside=b13683"
+  },
+  {
+   "cell": "llama.cpp-gpu_mlboydaisuke_edge-llm-bench-files_Qwen3-1.7B_short-chat",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B short-chat backend=gpu file=Qwen3-1.7B-Q4_0-pure.gguf context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "llama.cpp-gpu_mlboydaisuke_edge-llm-bench-files_Qwen3-1.7B_short-chat__besideb13683",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B short-chat backend=gpu file=Qwen3-1.7B-Q4_0-pure.gguf context-tokens=2048 runs=4 beside=b13683"
+  },
+  {
+   "cell": "llama.cpp-cuda_mlboydaisuke_edge-llm-bench-files_Qwen3-1.7B_short-chat",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B short-chat backend=cuda file=Qwen3-1.7B-Q4_0-pure.gguf context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "llama.cpp-cuda_mlboydaisuke_edge-llm-bench-files_Qwen3-1.7B_short-chat__besideb13683",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B short-chat backend=cuda file=Qwen3-1.7B-Q4_0-pure.gguf context-tokens=2048 runs=4 beside=b13683"
+  },
+  {
+   "cell": "litert-lm-cpu_litert-community_gemma-4-E2B-it-litert-lm_short-chat__package",
+   "verdict": "not enough time left: it takes 5 min, 0 were left",
+   "row": "windows litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=cpu file=gemma-4-E2B-it.litertlm context-tokens=2048 runs=4 engine=package passes=4"
+  },
+  {
+   "cell": "litert-lm-gpu_litert-community_gemma-4-E2B-it-litert-lm_short-chat",
+   "verdict": "not enough time left: it takes 5 min, 0 were left",
+   "row": "windows litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=gpu file=gemma-4-E2B-it.litertlm context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "litert-lm-gpu-igpu_litert-community_gemma-4-E2B-it-litert-lm_short-chat",
+   "verdict": "not enough time left: it takes 5 min, 0 were left",
+   "row": "windows litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=gpu adapter=igpu file=gemma-4-E2B-it.litertlm context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "litert-lm-npu_litert-community_gemma-4-E2B-it-litert-lm_short-chat",
+   "verdict": "not enough time left: it takes 5 min, 0 were left",
+   "row": "windows litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=npu file=gemma-4-E2B-it_intel_PTL.litertlm runs=4"
+  },
+  {
+   "cell": "llama.cpp_unsloth_gemma-4-E2B-it-qat-GGUF_short-chat",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF short-chat file=gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf context-tokens=2048 runs=3 passes=4"
+  },
+  {
+   "cell": "llama.cpp_unsloth_gemma-4-E2B-it-qat-GGUF_short-chat__besideb13683",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF short-chat file=gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf context-tokens=2048 runs=3 passes=4 beside=b13683"
+  },
+  {
+   "cell": "llama.cpp-gpu_unsloth_gemma-4-E2B-it-qat-GGUF_short-chat",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF short-chat backend=gpu file=gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "llama.cpp-gpu_unsloth_gemma-4-E2B-it-qat-GGUF_short-chat__besideb13683",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF short-chat backend=gpu file=gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf context-tokens=2048 runs=4 beside=b13683"
+  },
+  {
+   "cell": "llama.cpp-cuda_unsloth_gemma-4-E2B-it-qat-GGUF_short-chat",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF short-chat backend=cuda file=gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "llama.cpp-cuda_unsloth_gemma-4-E2B-it-qat-GGUF_short-chat__besideb13683",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF short-chat backend=cuda file=gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf context-tokens=2048 runs=4 beside=b13683"
+  },
+  {
+   "cell": "litert-lm-cpu_litert-community_Qwen3-4B_short-chat__package",
+   "verdict": "not enough time left: it takes 9 min, 0 were left",
+   "row": "windows litert-lm litert-community/Qwen3-4B short-chat backend=cpu file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 runs=4 engine=package passes=4"
+  },
+  {
+   "cell": "litert-lm-gpu_litert-community_Qwen3-4B_short-chat",
+   "verdict": "not enough time left: it takes 5 min, 0 were left",
+   "row": "windows litert-lm litert-community/Qwen3-4B short-chat backend=gpu file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "litert-lm-gpu-igpu_litert-community_Qwen3-4B_short-chat",
+   "verdict": "not enough time left: it takes 7 min, 0 were left",
+   "row": "windows litert-lm litert-community/Qwen3-4B short-chat backend=gpu adapter=igpu file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "llama.cpp_mlboydaisuke_edge-llm-bench-files_Qwen3-4B_short-chat",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B short-chat file=Qwen3-4B-Q4_0-pure.gguf context-tokens=2048 runs=3 passes=4"
+  },
+  {
+   "cell": "llama.cpp_mlboydaisuke_edge-llm-bench-files_Qwen3-4B_short-chat__besideb13683",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B short-chat file=Qwen3-4B-Q4_0-pure.gguf context-tokens=2048 runs=3 passes=4 beside=b13683"
+  },
+  {
+   "cell": "llama.cpp-gpu_mlboydaisuke_edge-llm-bench-files_Qwen3-4B_short-chat",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B short-chat backend=gpu file=Qwen3-4B-Q4_0-pure.gguf context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "llama.cpp-gpu_mlboydaisuke_edge-llm-bench-files_Qwen3-4B_short-chat__besideb13683",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B short-chat backend=gpu file=Qwen3-4B-Q4_0-pure.gguf context-tokens=2048 runs=4 beside=b13683"
+  },
+  {
+   "cell": "llama.cpp-cuda_mlboydaisuke_edge-llm-bench-files_Qwen3-4B_short-chat",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B short-chat backend=cuda file=Qwen3-4B-Q4_0-pure.gguf context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "llama.cpp-cuda_mlboydaisuke_edge-llm-bench-files_Qwen3-4B_short-chat__besideb13683",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B short-chat backend=cuda file=Qwen3-4B-Q4_0-pure.gguf context-tokens=2048 runs=4 beside=b13683"
+  },
+  {
+   "cell": "litert-lm-cpu_litert-community_gemma-4-E4B-it-litert-lm_short-chat__package",
+   "verdict": "not enough time left: it takes 6 min, 0 were left",
+   "row": "windows litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat backend=cpu file=gemma-4-E4B-it.litertlm context-tokens=2048 runs=4 engine=package passes=4"
+  },
+  {
+   "cell": "litert-lm-gpu_litert-community_gemma-4-E4B-it-litert-lm_short-chat",
+   "verdict": "not enough time left: it takes 5 min, 0 were left",
+   "row": "windows litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat backend=gpu file=gemma-4-E4B-it.litertlm context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "litert-lm-gpu-igpu_litert-community_gemma-4-E4B-it-litert-lm_short-chat",
+   "verdict": "not enough time left: it takes 8 min, 0 were left",
+   "row": "windows litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat backend=gpu adapter=igpu file=gemma-4-E4B-it.litertlm context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "llama.cpp_unsloth_gemma-4-E4B-it-qat-GGUF_short-chat",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF short-chat file=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf context-tokens=2048 runs=3 passes=4"
+  },
+  {
+   "cell": "llama.cpp_unsloth_gemma-4-E4B-it-qat-GGUF_short-chat__besideb13683",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF short-chat file=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf context-tokens=2048 runs=3 passes=4 beside=b13683"
+  },
+  {
+   "cell": "llama.cpp-gpu_unsloth_gemma-4-E4B-it-qat-GGUF_short-chat",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF short-chat backend=gpu file=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "llama.cpp-gpu_unsloth_gemma-4-E4B-it-qat-GGUF_short-chat__besideb13683",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF short-chat backend=gpu file=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf context-tokens=2048 runs=4 beside=b13683"
+  },
+  {
+   "cell": "llama.cpp-cuda_unsloth_gemma-4-E4B-it-qat-GGUF_short-chat",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF short-chat backend=cuda file=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf context-tokens=2048 runs=4"
+  },
+  {
+   "cell": "llama.cpp-cuda_unsloth_gemma-4-E4B-it-qat-GGUF_short-chat__besideb13683",
+   "verdict": "the time was up",
+   "row": "windows llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF short-chat backend=cuda file=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf context-tokens=2048 runs=4 beside=b13683"
+  }
+ ],
+ "carries": [],
+ "repeated_runs": 0,
+ "releases": {
+  "litert-lm": [
+   "v0.21.0"
+  ],
+  "llama.cpp": [
+   "b13368",
+   "b13683"
+  ]
+ },
+ "low_clock_runs": 1,
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

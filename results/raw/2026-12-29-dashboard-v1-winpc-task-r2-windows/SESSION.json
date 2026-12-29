@@ -1,0 +1,34 @@
+{
+ "campaign": "results/raw/2026-12-29-dashboard-v1-winpc-task-r2-windows",
+ "phase": "payload",
+ "cells": "matrices/dashboard-windows-native-v1.cells",
+ "device_key": "winpc",
+ "device_display": "Windows laptop",
+ "device_identifier": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+ "platform": "windows",
+ "attempt": 1,
+ "started": "2026-12-29 08:37:13",
+ "ended": "2026-12-29 12:20:16",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "anchor": null,
+ "runner_exit": 0,
+ "reason": "45 rows whole",
+ "cells_expected": 45,
+ "cells_with_records": 45,
+ "gate_deferred": [],
+ "carries": [],
+ "repeated_runs": 3,
+ "releases": {
+  "litert-lm": [
+   "v0.21.0"
+  ],
+  "llama.cpp": [
+   "b13368",
+   "b13683"
+  ]
+ },
+ "low_clock_runs": 3,
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

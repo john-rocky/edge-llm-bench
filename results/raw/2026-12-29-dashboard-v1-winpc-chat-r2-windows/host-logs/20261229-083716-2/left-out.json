@@ -1,0 +1,676 @@
+{
+    "runs":  [
+                 {
+                     "name":  "r01_run1",
+                     "why":  "not enough time left: it takes 4 min, 0 were left"
+                 },
+                 {
+                     "name":  "r01_run2",
+                     "why":  "not enough time left: it takes 4 min, 0 were left"
+                 },
+                 {
+                     "name":  "r01_run3",
+                     "why":  "not enough time left: it takes 4 min, 0 were left"
+                 },
+                 {
+                     "name":  "r01_run4",
+                     "why":  "not enough time left: it takes 4 min, 0 were left"
+                 },
+                 {
+                     "name":  "r02_run1",
+                     "why":  "not enough time left: it takes 4 min, 0 were left"
+                 },
+                 {
+                     "name":  "r02_run2",
+                     "why":  "not enough time left: it takes 4 min, 0 were left"
+                 },
+                 {
+                     "name":  "r02_run3",
+                     "why":  "not enough time left: it takes 4 min, 0 were left"
+                 },
+                 {
+                     "name":  "r02_run4",
+                     "why":  "not enough time left: it takes 4 min, 0 were left"
+                 },
+                 {
+                     "name":  "r04_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r03_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r03_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r04_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r05_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r06_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r06_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r05_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r05_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r06_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r06_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r05_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r07_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r08_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r08_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r07_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r07_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r08_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r08_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r07_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r09_run1",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r09_run2",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r09_run3",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r09_run4",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r10_run1",
+                     "why":  "not enough time left: it takes 4 min, 0 were left"
+                 },
+                 {
+                     "name":  "r10_run2",
+                     "why":  "not enough time left: it takes 4 min, 0 were left"
+                 },
+                 {
+                     "name":  "r10_run3",
+                     "why":  "not enough time left: it takes 4 min, 0 were left"
+                 },
+                 {
+                     "name":  "r10_run4",
+                     "why":  "not enough time left: it takes 4 min, 0 were left"
+                 },
+                 {
+                     "name":  "r11_run1",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r11_run2",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r11_run3",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r11_run4",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r12_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r13_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r13_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r12_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r12_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r13_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r14_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r15_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r15_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r14_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r14_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r15_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r15_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r14_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r16_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r17_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r17_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r16_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r16_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r17_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r17_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r16_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r18_run1",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r18_run2",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r18_run3",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r18_run4",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r19_run1",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r19_run2",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r19_run3",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r19_run4",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r20_run1",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r20_run2",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r20_run3",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r20_run4",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r21_run1",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r21_run2",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r21_run3",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r21_run4",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r22_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r23_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r23_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r22_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r22_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r23_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r24_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r25_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r25_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r24_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r24_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r25_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r25_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r24_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r26_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r27_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r27_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r26_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r26_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r27_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r27_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r26_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r28_run1",
+                     "why":  "not enough time left: it takes 9 min, 0 were left"
+                 },
+                 {
+                     "name":  "r28_run2",
+                     "why":  "not enough time left: it takes 9 min, 0 were left"
+                 },
+                 {
+                     "name":  "r28_run3",
+                     "why":  "not enough time left: it takes 9 min, 0 were left"
+                 },
+                 {
+                     "name":  "r28_run4",
+                     "why":  "not enough time left: it takes 9 min, 0 were left"
+                 },
+                 {
+                     "name":  "r29_run1",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r29_run2",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r29_run3",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r29_run4",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r30_run1",
+                     "why":  "not enough time left: it takes 7 min, 0 were left"
+                 },
+                 {
+                     "name":  "r30_run2",
+                     "why":  "not enough time left: it takes 7 min, 0 were left"
+                 },
+                 {
+                     "name":  "r30_run3",
+                     "why":  "not enough time left: it takes 7 min, 0 were left"
+                 },
+                 {
+                     "name":  "r30_run4",
+                     "why":  "not enough time left: it takes 7 min, 0 were left"
+                 },
+                 {
+                     "name":  "r31_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r32_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r32_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r31_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r31_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r32_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r33_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r34_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r34_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r33_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r33_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r34_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r34_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r33_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r35_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r36_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r36_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r35_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r35_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r36_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r36_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r35_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r37_run1",
+                     "why":  "not enough time left: it takes 6 min, 0 were left"
+                 },
+                 {
+                     "name":  "r37_run2",
+                     "why":  "not enough time left: it takes 6 min, 0 were left"
+                 },
+                 {
+                     "name":  "r37_run3",
+                     "why":  "not enough time left: it takes 6 min, 0 were left"
+                 },
+                 {
+                     "name":  "r37_run4",
+                     "why":  "not enough time left: it takes 6 min, 0 were left"
+                 },
+                 {
+                     "name":  "r38_run1",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r38_run2",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r38_run3",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r38_run4",
+                     "why":  "not enough time left: it takes 5 min, 0 were left"
+                 },
+                 {
+                     "name":  "r39_run1",
+                     "why":  "not enough time left: it takes 8 min, 0 were left"
+                 },
+                 {
+                     "name":  "r39_run2",
+                     "why":  "not enough time left: it takes 8 min, 0 were left"
+                 },
+                 {
+                     "name":  "r39_run3",
+                     "why":  "not enough time left: it takes 8 min, 0 were left"
+                 },
+                 {
+                     "name":  "r39_run4",
+                     "why":  "not enough time left: it takes 8 min, 0 were left"
+                 },
+                 {
+                     "name":  "r40_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r41_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r41_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r40_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r40_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r41_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r42_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r43_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r43_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r42_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r42_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r43_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r43_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r42_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r44_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r45_run1",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r45_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r44_run2",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r44_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r45_run3",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r45_run4",
+                     "why":  "the time was up"
+                 },
+                 {
+                     "name":  "r44_run4",
+                     "why":  "the time was up"
+                 }
+             ]
+}

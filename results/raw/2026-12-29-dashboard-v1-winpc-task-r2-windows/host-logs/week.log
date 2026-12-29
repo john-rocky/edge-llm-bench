@@ -1,0 +1,30 @@
+[2026-12-29T08:37:20.8475146+09:00] week week-20261229-083716, pid 13168
+[2026-12-29T08:37:59.0397715+09:00] the host is free and quiet: started
+[2026-12-29T08:39:21.3807436+09:00] 15 model files read and as registered, in 79 s
+[2026-12-29T08:39:21.3967735+09:00] task: started (20261229-083716-1)
+[2026-12-29T08:49:21.6684071+09:00] task: 10 launches done
+[2026-12-29T08:59:21.9004393+09:00] task: 27 launches done
+[2026-12-29T09:09:21.9221059+09:00] task: 48 launches done
+[2026-12-29T09:19:22.3572603+09:00] task: 63 launches done
+[2026-12-29T09:29:22.8353328+09:00] task: 74 launches done
+[2026-12-29T09:39:23.0790171+09:00] task: 92 launches done
+[2026-12-29T09:49:23.2638759+09:00] task: 111 launches done
+[2026-12-29T09:59:23.6247740+09:00] task: 122 launches done
+[2026-12-29T10:09:23.9638355+09:00] task: 133 launches done
+[2026-12-29T10:19:24.1840275+09:00] task: 154 launches done
+[2026-12-29T10:29:24.5850236+09:00] task: 167 launches done
+[2026-12-29T10:39:24.6976437+09:00] task: 170 launches done
+[2026-12-29T10:49:25.1869424+09:00] task: 178 launches done
+[2026-12-29T10:59:25.6017017+09:00] task: 186 launches done
+[2026-12-29T11:09:25.8505417+09:00] task: 200 launches done
+[2026-12-29T11:19:27.8095818+09:00] task: 218 launches done
+[2026-12-29T11:29:28.4912948+09:00] task: 227 launches done
+[2026-12-29T11:39:28.9846291+09:00] task: 234 launches done
+[2026-12-29T11:49:29.6066836+09:00] task: 242 launches done
+[2026-12-29T11:59:29.7825270+09:00] task: 257 launches done
+[2026-12-29T12:09:29.8587293+09:00] task: 274 launches done
+[2026-12-29T12:12:45.7529158+09:00] task: OK
+[2026-12-29T12:12:45.7529158+09:00] chat: started (20261229-083716-2)
+[2026-12-29T12:20:08.9244613+09:00] chat: OK
+[2026-12-29T12:20:08.9405786+09:00] mark removed: C:\Users\USER\pcup\busy.txt
+[2026-12-29T12:20:08.9405786+09:00] mark removed: C:\Users\USER\pcup\active\edge-bench-week.txt
