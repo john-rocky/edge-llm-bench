@@ -246,7 +246,7 @@ class Swap(Base):
         self.phone(files=files)
         a.name_weekly(self.shelf, THIS, app=self.plain)
         gone = []
-        with mock.patch.object(a.iphone_store, "remove", side_effect=lambda dev, drop: gone.append((dev, drop.path)) or ""):
+        with mock.patch.object(a.iphone_store, "remove", side_effect=lambda dev, drop, timeout: gone.append((dev, drop.path)) or ""):
             a.drop_old_caches(self.shelf, THIS)
             self.assertEqual(gone, [({"udid": THIS, "app": a.APP}, f"tmp/litert-{n}") for n in ("v1-20261224.1", "v2-20261224.2")])
             gone.clear()
@@ -487,7 +487,7 @@ class Nightly(Base):
         self.assertFalse(json.loads(main("state")[1])["is_weekly"])
         self.assertEqual(main("settle")[0], 0)
         self.phone(files={"Documents/results/r.json": 1, "tmp/litert-v2-20261224.2/m.xnnpack_cache": 30})
-        with mock.patch.object(a.iphone_store, "remove", side_effect=lambda dev, drop: gone.append(drop.path) or ""):
+        with mock.patch.object(a.iphone_store, "remove", side_effect=lambda dev, drop, timeout: gone.append(drop.path) or ""):
             gone = []
             self.assertEqual((main("tidy")[0], gone), (0, ["tmp/litert-v2-20261224.2"]))
         self.assertEqual(self.now()["number"], "1")

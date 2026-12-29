@@ -263,6 +263,46 @@ class Ends(Beside):
         self.assertIsNone(said["week_app_back"])
         self.assertIsNotNone(self.shelf.open())
 
+    def test_the_warm_up_used_the_last_second(self):
+        until = b.clock(self.args().until)
+        now = [until - 5400]
+
+        def warm(*args):
+            now[0] = until - b.BACK_S
+
+        with mock.patch.object(b.time, "time", lambda: now[0]), mock.patch.object(b.iphone_app, "launch", warm):
+            self.assertEqual(self.sit()[0], 1)
+        self.assertFalse(self.deadlines)
+
+    def test_a_deletion_ends_with_the_time_of_the_phone(self):
+        drops = [b.iphone_store.Drop(f"tmp/litert-v9-2026122{n}.1", 5) for n in (1, 2)]
+        with mock.patch.object(b.time, "time", lambda: 100), mock.patch.object(b.iphone_store, "read_files", return_value={}),                 mock.patch.object(b.iphone_app, "old_caches", return_value=drops), mock.patch.object(b.iphone_store, "remove", return_value="") as gone:
+            with b.iphone_app.by(107):
+                b.iphone_app.drop_old_caches(self.shelf, THIS)
+            self.assertEqual([call.kwargs["timeout"] for call in gone.call_args_list], [7, 7])
+            with b.iphone_app.by(100):
+                b.iphone_app.drop_old_caches(self.shelf, THIS)
+        self.assertEqual(gone.call_count, 2)
+
+    def test_the_last_install_cannot_borrow_time_from_the_next_firing(self):
+        app = b.iphone_app
+        app.put(self.shelf, THIS, "20261224.4")
+        real = app.devicectl
+        calls, now = [], [100]
+
+        def ask(*args, timeout):
+            calls.append((args[0], timeout))
+            if args[0] == "install":
+                now[0] += timeout
+                return 124, "timeout"
+            return real(*args, timeout=timeout)
+
+        with mock.patch.object(app, "devicectl", ask), mock.patch.object(b.time, "time", lambda: now[0]), app.by(107):
+            self.assertRaises(app.Phone, app.back, self.shelf, THIS, sleep=lambda s: self.fail("late pause"))
+        self.assertEqual(calls, [("info", 7), ("install", 7)])
+        self.assertIsNotNone(self.shelf.open())
+        self.assertEqual(app.settle(self.shelf, THIS), "")
+
     def test_the_runner_fails(self):
         self.refused(self.sit(runner=self.spoiled(lambda n, folder: 124 if n == 3 else 0)), "block 3 of 4: the runner ended with 124")
 
@@ -499,6 +539,13 @@ class Morning(Beside):
         said = self.morning(code=b.LOST)[0]
         self.assertIn("THE WEEK'S APP IS NOT ON THE PHONE", said)
         self.assertEqual(night_report.BY_PERSON.search(said)[1], "python3 scripts/iphone_app.py back --phone p")
+
+    def test_an_end_by_force_with_the_app_still_away_calls_a_person(self):
+        self.shelf.write(self.shelf.note, {"began": "today"})
+        said, _ = self.morning(code=124)
+        self.assertIn("THE WEEK'S APP IS NOT ON THE PHONE", said)
+        self.assertEqual(night_report.BY_PERSON.search(said)[1], "python3 scripts/iphone_app.py back --phone p")
+        self.assertIsNotNone(self.shelf.open())
 
     def test_an_app_that_never_begins_is_said_once(self):
         calls = lambda **how: "by a person" in (self.morning(**how)[0] or "")
@@ -960,6 +1007,13 @@ mac litert-lm m/4 short-chat
             finally:
                 with contextlib.suppress(ProcessLookupError):
                     os.killpg(leader, signal.SIGKILL)
+
+    def test_no_runner_after_its_cutoff(self):
+        with mock.patch.object(phone_line, "Run") as run:
+            run.return_value.stop.return_value = []
+            with self.assertRaises(b.Ended):
+                b.runner(Path("."), "x", "c", "d", "a", 1, 1)
+        run.assert_not_called()
 
     def test_a_runner_that_does_not_end(self):
         with mock.patch.object(b, "RUNNER", "test_iphone_beside_sleep.sh"), mock.patch.dict(os.environ):

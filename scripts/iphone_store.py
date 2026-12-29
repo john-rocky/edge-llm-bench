@@ -451,14 +451,17 @@ def read_free(dev):
     return int(m[1]) if rc == 0 and m else None
 
 
-def read_files(dev):
-    """{path from the container's root: bytes} of every file of the app; Unread when the listing fails twice or does not
-    look like the container."""
+def read_files(dev, deadline=None):
+    """{path from the container's root: bytes} of every file of the app; Unread when the listing fails twice, does not
+    look like the container, or `deadline` (epoch seconds) has come."""
     why = ""
     for _ in range(2):      # the first listing of a session can fail and the next one pass
         with tempfile.TemporaryDirectory() as tmp:
             out = os.path.join(tmp, "files.json")
-            rc, said = call(["xcrun", "devicectl", "device", "info", "files", *container(dev), "-j", out])
+            left = CALL_S if deadline is None else min(CALL_S, deadline - time.time())
+            if left <= 0:
+                raise Unread("the time of the phone is over")
+            rc, said = call(["xcrun", "devicectl", "device", "info", "files", *container(dev), "-j", out], timeout=left)
             if rc:
                 why = f"devicectl exit {rc}: {' '.join(said.split())[-160:]}"
                 continue

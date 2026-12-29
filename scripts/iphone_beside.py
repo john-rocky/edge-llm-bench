@@ -196,7 +196,7 @@ def on_the_phone(rows, cells, dev, extra=None):
     """(rows whose model is there, {name: why} of the others): nothing is downloaded inside a sitting."""
     items = {(i.runtime, i.model): i for i in iphone_store.items_of(cells, extra)}
     try:
-        store = iphone_store.Store(iphone_store.read_files(dev))
+        store = iphone_store.Store(iphone_store.read_files(dev, iphone_app.deadline.get()))
     except iphone_store.Unread as exc:
         raise Ended(f"the phone does not tell its files: {exc}") from exc
     lacks = {(i.runtime, i.model) for i in iphone_store.lacks(store, items.values())}
@@ -208,11 +208,13 @@ def on_the_phone(rows, cells, dev, extra=None):
 
 def runner(root, rows_file, campaign, device, app_id, deadline, end):
     """One call of the iPhone runner into results/raw/<campaign>, ended at `end`. Its exit code; 124 when it was ended."""
+    if time.time() >= end:
+        raise Ended("no time is left for the runner")
     env = {**os.environ, "BENCH_UDID": device, "APP": app_id, "CAMPAIGN": campaign, "BENCH_GATE_DEADLINE": str(int(deadline))}
     run = phone_line.Run(["bash", str(root / RUNNER), "run", str(rows_file)], cwd=root, env=env)
     try:
         run.go()
-        return run.p.wait(timeout=max(end - time.time(), 1))
+        return run.p.wait(timeout=max(end - time.time(), 0))
     except subprocess.TimeoutExpired:
         return 124
     finally:
@@ -477,17 +479,18 @@ def blocks(out, said, old, new, rows, runtime, shelf, args, until, sleep=time.sl
         note(out, said)
         if time.time() + rest_s(rows, n, home, wait=0) > until:
             raise Ended(f"block {n + 1} of 4 and what follows would not end by {time.strftime('%H:%M', time.localtime(until))}")
-        there = iphone_app.put(shelf, args.device, app["number"], args.app_id, f"beside {new['beside']}")
-        entry["installed"] = stamp()
-        if there["number"] != app["number"]:
-            raise Ended(f"the phone has the app {there['number']}")
-        if not swap_at(n, home):
-            iphone_app.launch(args.device, args.app_id)
-        for row in warm_rows(rows):
-            iphone_app.launch(args.device, args.app_id, row.warm_up())
-        sleep(rows[0].cooldown)      # the runner rests before every row but its first
+        end = until - BACK_S        # nothing on the phone but the way back uses the time after it
+        with iphone_app.by(end):
+            there = iphone_app.put(shelf, args.device, app["number"], args.app_id, f"beside {new['beside']}")
+            entry["installed"] = stamp()
+            if there["number"] != app["number"]:
+                raise Ended(f"the phone has the app {there['number']}")
+            if not swap_at(n, home):
+                iphone_app.launch(args.device, args.app_id)
+            for row in warm_rows(rows):
+                iphone_app.launch(args.device, args.app_id, row.warm_up())
+            sleep(iphone_app.seconds(rows[0].cooldown))      # the runner rests before every row but its first
         entry["measured"] = stamp()
-        end = until - BACK_S
         later = rest_s(rows, n + 1, home) if n < 3 else BACK_S
         entry["exit"] = args.runner(args.root, rows_file, f"{args.campaign}/blocks/{n + 1}-{side}", args.device, args.app_id,
                                     until - later, end)
@@ -518,8 +521,13 @@ def note(out, said):
 
 def sit(args, sleep=time.sleep):
     """One sitting -> the exit code. The phone is held by the caller, and nobody else uses it."""
-    shelf = iphone_app.Shelf(args.phone, args.root)
     until = clock(args.until)
+    with iphone_app.by(until):
+        return sitting(args, iphone_app.Shelf(args.phone, args.root), until, sleep)
+
+
+def sitting(args, shelf, until, sleep):
+    """sit() while every call to the phone ends by UNTIL."""
     try:
         why = iphone_app.settle(shelf, args.device, args.app_id)
         if why:
@@ -572,6 +580,8 @@ def sit(args, sleep=time.sleep):
             log(str(exc))
         else:
             untold = way.get("untold", "")
+    if shelf.open() is not None:
+        code = LOST
     said["week_app_back"] = stamp() if code != LOST else None
     if untold:
         said["untold"], code = untold, code or 1
@@ -819,6 +829,8 @@ def pairs_of_the_morning(job, schedule, key, root, cells, waiting, now, plan_pos
                                        "--wanted", str(said["sittings"]), "--device", dev["udid"], "--app-id", dev["app"],
                                        "--phone", key, "--root", str(root), "--campaign", name],
                                 env=env, timeout=max(0, until - time.time()) + BACK_S)
+        if shelf.open() is not None:        # ended by force on its way back, or the phone took too long
+            code = LOST
         word = {0: "every row has its pair", 1: "not every row has its pair", WAITS: "nothing was begun",
                 LOST: "THE WEEK'S APP IS NOT ON THE PHONE. The next run brings it back first; sooner, with the cable in and the phone "
                       f"unlocked, by a person: python3 scripts/iphone_app.py back --phone {key}"}

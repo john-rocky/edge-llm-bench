@@ -4307,7 +4307,7 @@ def week_app(dev, hold, until=None):
     if shelf.open() is None and shelf.weekly() is None:
         return
     cmd = [sys.executable, os.path.join(ROOT, "scripts", "iphone_app.py"), "settle", "--device", dev["udid"],
-           "--app-id", dev["app"], "--phone", key]
+           "--app-id", dev["app"], "--phone", key] + (["--deadline", str(until.timestamp())] if until else [])
     timeout = phone_seconds(SETTLE_S, until)
     code = run_on_phone(hold, cmd, timeout=timeout) if timeout >= 1 else 124
     if not code:

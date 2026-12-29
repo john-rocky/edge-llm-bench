@@ -24,6 +24,7 @@ Exit 0: the phone says so; 1: it does not; 75: the phone cannot be asked now.
 """
 import argparse
 import contextlib
+from contextvars import ContextVar
 import datetime
 import json
 import os
@@ -59,6 +60,31 @@ class Phone(Exception):
     """The phone did not answer, or not with what was asked for."""
 
 
+# The time at which the phone goes back. A sitting sets it once for every call to the phone, those of the way back too.
+deadline = ContextVar("iphone_deadline", default=None)
+
+
+@contextlib.contextmanager
+def by(end):
+    outer = deadline.get()
+    token = deadline.set(end if outer is None else min(outer, end))
+    try:
+        yield
+    finally:
+        deadline.reset(token)
+
+
+def seconds(limit=float("inf")):
+    """What is left of LIMIT seconds before the phone goes back; Phone when nothing is."""
+    end = deadline.get()
+    if end is None:
+        return limit
+    left = end - time.time()
+    if left <= 0:
+        raise Phone("the time of the phone is over")
+    return min(limit, left)
+
+
 def log(text):
     print(f"iphone_app: {text}", file=sys.stderr, flush=True)
 
@@ -84,10 +110,10 @@ def installed(device, app=APP):
     with tempfile.TemporaryDirectory() as folder:
         out = Path(folder) / "apps.json"
         for again in (True, False):         # the first call after a while can fail and the next one pass
-            code, said = devicectl("info", "apps", "--device", device, "--bundle-id", app, "--json-output", out)
+            code, said = devicectl("info", "apps", "--device", device, "--bundle-id", app, "--json-output", out, timeout=seconds(ASK_S))
             if not code or not again:
                 break
-            time.sleep(AGAIN_S)
+            time.sleep(seconds(AGAIN_S))
         if code:
             raise Phone(f"the phone does not say which app it has: {last_words(said)}")
         try:
@@ -186,8 +212,8 @@ def app_size(path):
 def install(device, path, app_id=APP, wait_s=0):
     """One install, marked like every large copy to a phone (host_stage). It waits at most `wait_s` for a measurement of this
     computer to end, and then goes on. (what the phone has afterwards, what the install printed)."""
-    with host_stage("app install", app_size(path), env={**os.environ, RELEASE_BY: str(time.time() + wait_s)}):
-        code, said = devicectl("install", "app", "--device", device, path, timeout=INSTALL_S)
+    with host_stage("app install", app_size(path), env={**os.environ, RELEASE_BY: str(time.time() + seconds(wait_s))}):
+        code, said = devicectl("install", "app", "--device", device, path, timeout=seconds(INSTALL_S))
     there = installed(device, app_id)
     if code:
         log(f"the install ended with {code}: {last_words(said)}")
@@ -215,7 +241,7 @@ def tell(weekly, there):
 def launch(device, app_id=APP, args=FIRST, timeout=FIRST_S):
     """One launch that counts for nothing: iOS can end the first one after an install, and an engine builds its caches in the
     first one with a model. Whether it ran."""
-    code, said = devicectl("process", "launch", "--console", "--terminate-existing", "--device", device, app_id, "--", *args, timeout=timeout)
+    code, said = devicectl("process", "launch", "--console", "--terminate-existing", "--device", device, app_id, "--", *args, timeout=seconds(timeout))
     ran = "YARDSTICK_RUN_OK" in said
     log(f"a launch that counts for nothing ({args[2]} {args[4]}): {'ran' if ran else f'did not run (exit {code})'}")
     return ran
@@ -252,7 +278,8 @@ def back(shelf, device, app_id=APP, tries=TRIES, sleep=time.sleep):
     weekly, why = shelf.weekly(), "nobody has named the week's app"
     for n in range(tries if weekly else 0):
         if n:
-            sleep(PAUSE_S)
+            sleep(seconds(PAUSE_S))
+        seconds()
         try:
             path = shelf.folder(weekly)
             before = installed(device, app_id)
@@ -330,12 +357,16 @@ def drop_old_caches(shelf, device, app_id=APP):
     if not weekly or shelf.open() is not None:
         return
     try:
-        drops = old_caches(iphone_store.read_files(dev), weekly)
+        drops = old_caches(iphone_store.read_files(dev, deadline.get()), weekly)
     except iphone_store.Unread as exc:
         log(f"the caches of other LiteRT-LM versions were not looked for: {exc}")
         return
     for drop in drops:
-        wrong = iphone_store.remove(dev, drop)
+        try:
+            left = seconds(iphone_store.REMOVE_S)
+        except Phone:
+            break
+        wrong = iphone_store.remove(dev, drop, timeout=left)
         log(f"{drop.path} ({drop.size / 1e9:.2f} GB, another app's cache): {wrong or 'deleted'}")
 
 
@@ -361,6 +392,7 @@ def main(argv=None):
     parser.add_argument("--app-id", default=APP)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--tell", metavar="FILE")
+    parser.add_argument("--deadline", type=float, default=float("inf"), help="settle: when the phone goes back (epoch seconds)")
     parser.add_argument("--number")
     parser.add_argument("--app")
     args = parser.parse_args(argv)
@@ -384,7 +416,8 @@ def main(argv=None):
         elif args.command == "tidy":
             drop_old_caches(shelf, args.device, args.app_id)
         elif args.command == "settle":
-            why = settle(shelf, args.device, args.app_id)
+            with by(args.deadline):
+                why = settle(shelf, args.device, args.app_id)
             if why:
                 raise Phone(why)
         else:
