@@ -239,11 +239,11 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None, drafter_table=None):
         except ValueError as exc:
             return str(exc)
         return ""
-    if rt == "llama.cpp" and own:
+    if rt == "llama.cpp":
         import drafters
         table = drafters.load_table() if drafter_table is None else drafter_table
-        entry = table.get(rt, {}).get(mid, {}).get(own, {})
-        if "/" in own or entry.get("specType", "draft-mtp") != "draft-mtp" or "draftMax" in entry:
+        entry = table.get(rt, {}).get(mid, {}).get(own or opts.get("file"), {})
+        if "/" in (own or "") or entry.get("specType", "draft-mtp") != "draft-mtp" or "draftMax" in entry:
             return "on a phone llama.cpp takes only draft-mtp from the same repository, with its default number of guesses"
     if plat == "mac" and mac_week is not None:
         return "" if opts.get("exclude") or mid in mac_week else "drafter=: this file holds no helper model by models/drafters.json"

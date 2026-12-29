@@ -697,6 +697,9 @@ class ListCheck(Fixture):
         self.assertEqual(dashboard_job.cells_files_wanted([path])[repo], [name])
         phone = f"android llama.cpp {target} short-chat file=LFM3-1.7B-Q8_0.gguf runs=2 drafter-file={helper} drafter=on"
         self.assertIn("only draft-mtp from the same repository", " ".join(self.errors(phone)))
+        # a helper inside the file whose page asks for more guesses than the phone's program makes by itself
+        inside = "android llama.cpp unsloth/Qwen3.5-4B-MTP-GGUF short-chat file=Qwen3.5-4B-Q4_0.gguf runs=2 drafter=on"
+        self.assertIn("default number of guesses", " ".join(self.errors(inside)))
 
     def test_add_external_gguf_reads_the_helpers_repository(self):
         table = Path(self.dir, "drafters.json")
@@ -1520,6 +1523,21 @@ class Logs(unittest.TestCase):
             for half, want in (("on", True), ("off", False), (None, False)):
                 command = run_cell.engine_command(runtime, backend, "/m", "short-chat", "/p", 128, None, None, drafter=half, drafter_dev=helper)[0]
                 self.assertEqual(run_cell.guessing_conditions(command), {"speculativeDecoding": want}, command)
+
+    def test_a_phone_pair_does_not_think(self):
+        """Qwen3.5 4B thinks in an ordinary row on a phone. In a pair no program does, and the record says so."""
+        gguf = "/m/Qwen3.5-4B-Q4_0.gguf"
+        for half, thinks in ((None, True), ("off", False), ("on", False)):
+            word = str(thinks).lower()
+            for runtime, backend, file, two_pass, said in (
+                    ("litert-lm", "gpu", "/m/Qwen3.5-4B.litertlm", False, f"--enable_thinking={word}"),
+                    ("llama.cpp", None, gguf, False, '"enable_thinking":' + word), ("llama.cpp", None, gguf, True, {True: ".think.http", False: ".nothink.http"}[thinks])):
+                with self.subTest(half=half, runtime=runtime, two_pass=two_pass):
+                    command = run_cell.engine_command(runtime, backend, file, "short-chat", "/p/short-chat.txt", 128, None, None, two_pass=two_pass, drafter=half)[0]
+                    self.assertIn(said, command)
+            self.assertIs(run_cell.llama_chat_conditions(gguf, True, bool(half))["thinking"], thinks)
+            request = Path(run_cell.two_pass_files("short-chat", gguf, None, bool(half))["request"][0]).read_bytes()
+            self.assertIs(json.loads(request.partition(b"\r\n\r\n")[2])["chat_template_kwargs"]["enable_thinking"], thinks)
 
     def test_the_gate_checks_the_whole_reply(self):
         import cell_gate

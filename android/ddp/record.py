@@ -729,8 +729,9 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                            "contextTokens": job["ctxNote"],
                            **({"nativePrompt": "text"} if job.get("nativePrompt") == "text" else {}),
                            **({"promptVersion": job["promptVersion"]} if job.get("promptVersion") else {}),
-                           **(run_cell.llama_chat_conditions(model_dev, two_pass)
-                              if two_pass and runtime == "llama.cpp" else
+                           **(run_cell.litert_chat_conditions(shown_bare) if job.get("drafter") else {}),
+                           **(run_cell.llama_chat_conditions(model_dev, two_pass, bool(job.get("drafter")))
+                              if (two_pass or job.get("drafter")) and runtime == "llama.cpp" else
                               {"chatMode": "single-turn template default (-st)"}
                               if runtime == "llama.cpp" and not job["task"].startswith("native-") else {}),
                            "thermalRawStatus": raw_status,
@@ -749,7 +750,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                            "wrapperSha256": job["wrapper"]["sha256"],
                            **({f"{name}Sha256": prov["sha"].get(device) for name, device in
                                (("twoPassScript", f"{run_cell.DEV_DIR}/{run_cell.TWO_PASS_SCRIPT}"),
-                                ("request", run_cell.llama_request_path(job["promptDevice"], model_dev)))}
+                                ("request", run_cell.llama_request_path(job["promptDevice"], model_dev, bool(job.get("drafter")))))}
                               if two_pass and runtime == "llama.cpp" else {})},
         }
         gpu_memory.start(job["backend"], read=bool(job.get("gpuMemory")))

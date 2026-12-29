@@ -478,7 +478,7 @@ def _guessing(make):
     pair, None for every other row; drafter_dev = llama.cpp's helper model on the phone where it is a file of its own."""
     @functools.wraps(make)
     def command(d, *args, engine_build=None, drafter=None, drafter_dev=None, **options):
-        cmd, binname, *rest = make(d, *args, engine_build=engine_build, **options)
+        cmd, binname, *rest = make(d, *args, engine_build=engine_build, **({"pair": True} if drafter else {}), **options)
         flag, since, tag = d.GUESSING_OFF.get(binname, ("", (), ""))
         release = re.search(tag, engine_build or "")
         takes = flag and (not engine_build or release and tuple(map(int, release.groups())) >= since)
@@ -508,7 +508,7 @@ def _guessing(make):
 @_guessing
 def _phone(d, runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
                    context_tokens, engine_dir=None, ynnpack=None, engine_build=None, bench_phase=None,
-                   regime="cold", two_pass=False, ubatch=None, side_threads=None, phone=None, passes=None, native_prompt=None):
+                   regime="cold", two_pass=False, ubatch=None, side_threads=None, phone=None, passes=None, native_prompt=None, pair=False):
     """The on-device command line for one run. Returns (cmd, binname, sampler, ctx_note).
     engine_dir = a side build ({ENGINES_DIR}/<tag>): the tool by absolute path; llama.cpp
     with every layer on the backend's device, LiteRT-LM on the NPU, or LiteRT-LM on cpu / gpu
@@ -521,7 +521,7 @@ def _phone(d, runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
     the text task twice in one process (counts_second_pass); without it llama-cli's one pass and
     LiteRT-LM's iterations as before; passes = how many it makes, None = PASSES. ubatch = -ub of llama.cpp's plain file on the CPU (ubatch_problem);
     None = no flag, the engine's own 512. side_threads = the -t of a build that is no Snapdragon one (a Windows row, which
-    drops the flag); None = what the Snapdragon build's own script passes."""
+    drops the flag); None = what the Snapdragon build's own script passes. pair = a row with drafter=: neither half thinks."""
     prompt_flag = ""
     if native_prompt == "text":
         if runtime != "litert-lm" or not task.startswith("native-benchmark-") or not prompt_dev:
@@ -603,7 +603,7 @@ def _phone(d, runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
                 f"--num_iterations={iterations} --async=false --benchmark --benchmark_prefill_tokens=0 "
                 f"--benchmark_decode_tokens=0 --use_session=false{ynn}")
         if d.litert_thinking_flag_ok(engine_build):
-            core += f" {d.litert_thinking_flag(model_dev)}".rstrip()
+            core += f" {d.litert_thinking_flag(model_dev, pair)}".rstrip()
         if not two_pass:
             return core, "litert_lm_advanced_main", "engine-default", ctx_note
         rest = d.second_pass_rest(runtime, backend, engine_build)
@@ -637,9 +637,9 @@ def _phone(d, runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
                 return (f"{tool_dir}/llama-bench -m {model_dev} {cpu_threads} {d.llama_bench_counts(task, bench_phase)} "
                         f"-o json{stay}"), "llama-bench", d.parsers.LLAMA_BENCH_SAMPLER, d.llama_bench_context(task, bench_phase)
             if two_pass:
-                return d.llama_two_pass_command(tool_dir, cpu_flags + log + stay, prompt_dev, model_dev, backend, passes), \
+                return d.llama_two_pass_command(tool_dir, cpu_flags + log + stay, prompt_dev, model_dev, backend, passes, pair), \
                     "llama-server", sampler, ctx
-            think = f" {d.llama_thinking_flags(d.thinking(model_dev))}".rstrip()
+            think = f" {d.llama_thinking_flags(d.thinking(model_dev, pair))}".rstrip()
             return (f"{tool_dir}/llama-cli{'' if log else d.llama_log_flag(engine_dir)} -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
                     f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}{log}{stay}"), \
                 "llama-cli", d.llama_sampler(model_dev), ctx
@@ -663,8 +663,8 @@ def _phone(d, runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
                 return d.llama_two_pass_command(
                     tool_dir, f"-lv 4{flags} -m {model_dev} -t {threads} -c {ctx} -n {max_tokens or budget} "
                     f"{pick} -ngl 99 -fa on -ub {d.SIDE_UBATCH} --device {device}",
-                    prompt_dev, model_dev, backend, passes), "llama-server", sampler, ctx
-            think = f" {d.llama_thinking_flags(d.thinking(model_dev))}".rstrip()
+                    prompt_dev, model_dev, backend, passes, pair), "llama-server", sampler, ctx
+            think = f" {d.llama_thinking_flags(d.thinking(model_dev, pair))}".rstrip()
             return (f"{tool_dir}/{d.SNAPDRAGON_CHAT_TOOL} -lv 4{flags} -m {model_dev} -t {threads} "
                     f"-c {ctx} -f {prompt_dev} -n {max_tokens or budget} --temp 0 --top-p 1 -st{think} "
                     f"-ngl 99 -fa on -ub {d.SIDE_UBATCH} --device {device}"), d.SNAPDRAGON_CHAT_TOOL, d.llama_sampler(model_dev), ctx
@@ -672,14 +672,14 @@ def _phone(d, runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
             return (f"./llama-bench -m {model_dev} {cpu_threads} {d.llama_bench_counts(task, bench_phase)} -o json"), \
                 "llama-bench", d.parsers.LLAMA_BENCH_SAMPLER, d.llama_bench_context(task, bench_phase)
         if two_pass:
-            return d.llama_two_pass_command(d.DEV_DIR, cpu_flags, prompt_dev, model_dev, backend, passes), "llama-server", sampler, ctx
+            return d.llama_two_pass_command(d.DEV_DIR, cpu_flags, prompt_dev, model_dev, backend, passes, pair), "llama-server", sampler, ctx
         # -st (single-turn): b8999's llama-cli REJECTS --no-conversation ("not
         # supported") and then loops forever echoing "> " on stdin EOF —
         # measured as a silent 1800 s hang. Single-turn chat runs the template
         # once and exits; the model's template defaults apply (Qwen3: thinking
         # ON), the models of THINKING with their setting said aloud, disclosed
         # via conditions.chatMode / thinking.
-        think = f" {d.llama_thinking_flags(d.thinking(model_dev))}".rstrip()
+        think = f" {d.llama_thinking_flags(d.thinking(model_dev, pair))}".rstrip()
         return (f"./llama-cli{d.llama_log_flag()} -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
                 f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}"), \
             "llama-cli", d.llama_sampler(model_dev), ctx

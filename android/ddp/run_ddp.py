@@ -758,7 +758,7 @@ def plan(cells_file, device_id, campaign, args):
                              "bytes": os.path.getsize(prompt_local), "sha256": psha, "device": prompt_dev,
                              "object": f"{INPUTS}/prompts/{psha}/{cell['task']}.txt"})
             if two_pass and rt == "llama.cpp":
-                for local, device in run_cell.two_pass_files(cell["task"], model_dev, choices).values():
+                for local, device in run_cell.two_pass_files(cell["task"], model_dev, choices, bool(opts.get("drafter"))).values():
                     fsha, name = sha256_file(local), os.path.basename(device)
                     push.append({"kind": "prompt", "name": name, "local": local, "bytes": os.path.getsize(local),
                                  "sha256": fsha, "device": device, "object": f"{INPUTS}/prompts/{fsha}/{name}"})

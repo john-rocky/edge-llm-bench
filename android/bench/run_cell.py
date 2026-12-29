@@ -1472,12 +1472,12 @@ def push_prompt(task, serial, native_prompt=None):
     return dev_path, budget
 
 
-def two_pass_files(task, model, record=None):
+def two_pass_files(task, model, record=None, pair=False):
     """The two files a llama.cpp launch of two passes reads beside the prompt -> {"script": (local, device path),
     "request": (local, device path)}: TWO_PASS_SCRIPT, and the HTTP request made from the task's prompt, kept in the
     host's temporary folder under its sha256."""
     with open(os.path.join(ROOT, "prompts", "text", f"{task}.txt"), encoding="utf-8") as fh:
-        body = settings("request", "matrix", fh.read(), thinking=thinking(model), top_1=SAMPLER_TOP_1)
+        body = settings("request", "matrix", fh.read(), thinking=thinking(model, pair), top_1=SAMPLER_TOP_1)
         if record is not None:
             record.update(body.record)
         request = parsers.llama_server_http(body.options)
@@ -1488,12 +1488,12 @@ def two_pass_files(task, model, record=None):
             fh.write(request)
         os.replace(part, local)
     return {"script": (os.path.join(ROOT, "android", "bench", TWO_PASS_SCRIPT), f"{DEV_DIR}/{TWO_PASS_SCRIPT}"),
-            "request": (local, llama_request_path(f"{DEV_DIR}/prompts/{task}.txt", model))}
+            "request": (local, llama_request_path(f"{DEV_DIR}/prompts/{task}.txt", model, pair))}
 
 
-def push_two_pass(task, model, serial, record=None):
+def push_two_pass(task, model, serial, record=None, pair=False):
     """two_pass_files on the phone. -> their sha256 for the record's provenance."""
-    files = two_pass_files(task, model, record)
+    files = two_pass_files(task, model, record, pair)
     for local, device in files.values():
         push_exact(local, device, serial)
     return {f"{name}Sha256": sha256_file(local) for name, (local, _) in
@@ -1525,9 +1525,11 @@ THINKING = (("gemma-4", False), ("qwen3.5-0.8b", False), ("qwen3.5-2b", False), 
 LITERT_SAYS_NOTHING = ("gemma-4",)  # their files answer at once by themselves; the command stays as it was
 
 
-def thinking(model):
+def thinking(model, pair=False):
     """True / False = the enable_thinking the chat template of this model gets, None = nothing is said (THINKING). `model` =
-    a model id, a file name, or a path on the device, of which only the file name counts."""
+    a model id, a file name, or a path on the device, of which only the file name counts. No row with drafter= (`pair`) thinks."""
+    if pair:
+        return False
     name = (os.path.basename(model) if model.startswith("/") else model).lower()
     return next((value for key, value in THINKING if key in name), None)
 
@@ -1537,9 +1539,9 @@ def llama_thinking_flags(value):
     return "" if value is None else "--chat-template-kwargs " + shlex.quote('{"enable_thinking":%s}' % str(value).lower())
 
 
-def litert_thinking_flag(model):
+def litert_thinking_flag(model, pair=False):
     """advanced_main's word for it (LiteRT-LM 0.21 on: litert_thinking_flag_ok); "" where nothing is said."""
-    value = thinking(model)
+    value = thinking(model, pair)
     if value is None or any(key in os.path.basename(model).lower() for key in LITERT_SAYS_NOTHING):
         return ""
     return f"--enable_thinking={str(value).lower()}"
@@ -1582,9 +1584,9 @@ def llama_log_flag(engine_dir=None):
     return "" if build and int(build[1]) < LLAMA_LOG_SINCE else " -lv 4"
 
 
-def llama_chat_conditions(model, two_pass=False):
+def llama_chat_conditions(model, two_pass=False, pair=False):
     """conditions.chatMode / thinking of a llama.cpp prompt row: llama-cli's flags, or two_pass's request body."""
-    value = thinking(model)
+    value = thinking(model, pair)
     if value is None:
         return {"chatMode": "one user turn, GGUF template default (llama-server)" if two_pass else
                             "single-turn template default (-st)", "thinking": "template-default"}
@@ -1667,10 +1669,10 @@ def executorch_pass_fields(passes, et, budget, declared_context, cpu_threads=Non
     return counted
 
 
-def llama_request_path(prompt_dev, model):
+def llama_request_path(prompt_dev, model, pair=False):
     """The HTTP request of a prompt on the phone, beside the prompt: <task>.http, <task>.nothink.http or
     <task>.think.http, after what the model's template is told (thinking; push_two_pass)."""
-    return prompt_dev[:-len(".txt")] + {None: "", False: ".nothink", True: ".think"}[thinking(model)] + ".http"
+    return prompt_dev[:-len(".txt")] + {None: "", False: ".nothink", True: ".think"}[thinking(model, pair)] + ".http"
 
 
 def longest_launch(timeout, two_pass, rest, passes=None):
@@ -1680,11 +1682,11 @@ def longest_launch(timeout, two_pass, rest, passes=None):
     return passes * timeout + (passes - 1) * rest if two_pass else timeout
 
 
-def llama_two_pass_command(tool_dir, flags, prompt_dev, model_dev, backend, passes=None):
+def llama_two_pass_command(tool_dir, flags, prompt_dev, model_dev, backend, passes=None, pair=False):
     """llama-server through TWO_PASS_SCRIPT: the arm's llama-cli flags, and those that make a second pass a full one."""
     passes = passes or PASSES
     return (f"sh {DEV_DIR}/{TWO_PASS_SCRIPT} " + (f"--passes={passes} " if passes != 2 else "")
-            + f"{llama_request_path(prompt_dev, model_dev)} "
+            + f"{llama_request_path(prompt_dev, model_dev, pair)} "
             f"{second_pass_rest('llama.cpp', backend)} {PASS_LIMIT} {tool_dir} {flags} {parsers.LLAMA_SERVER_FLAGS}")
 
 
@@ -3222,8 +3224,8 @@ def main():
         push_verified(model_local, model_dev, args.serial, want_sha=listed["sha256"])
     else:
         model_dev, model_local = ensure_model(args.model_id, args.file, args.runtime, args.serial, args.revision)
-        if drafter_path(args):
-            ensure_model(args.model_id, args.drafter_file, args.runtime, args.serial)
+    if drafter_path(args):
+        ensure_model(args.model_id, args.drafter_file, args.runtime, args.serial)
     if et:
         args.file = cell_file
     large = over_limit(args.model_id, args.runtime, args.file, args.revision, None if listed else phone_settings.key_of(args.serial), args.backend,
@@ -3281,7 +3283,7 @@ def main():
         print(phone_settings.mask_words(args.runtime, dev.get("modelIdentifier")))
     cpu_threads = phone_settings.threads(args.runtime, args.backend, dev.get("modelIdentifier"))
     clock_limit, clock_back = clock_limits(args.backend, args.clock_wait)
-    pass_files = push_two_pass(args.task, model_dev, args.serial, plan.record) if two_pass and args.runtime == "llama.cpp" else {}
+    pass_files = push_two_pass(args.task, model_dev, args.serial, plan.record, bool(args.drafter)) if two_pass and args.runtime == "llama.cpp" else {}
     rest = second_pass_rest(args.runtime, args.backend, args.engine_build) if two_pass else 0
     # --regime warm (warm_capable, checked above): one launch of WARM_ITERATIONS iterations, one record
     # per run from the last one (the parse below)
@@ -3742,7 +3744,7 @@ def main():
                            **({"deviceReservation": reservation} if reservation else {}),
                            **({"settings": args.set} if args.set else {}),
                            **({"promptVersion": prompt_ver} if prompt_ver else {}),
-                           **(llama_chat_conditions(model_dev, two_pass)
+                           **(llama_chat_conditions(model_dev, two_pass, bool(args.drafter))
                               if args.runtime == "llama.cpp"
                               and not args.task.startswith("native-") else {}),
                            **(litert_chat_conditions(cmd)
