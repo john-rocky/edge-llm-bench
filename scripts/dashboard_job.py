@@ -11315,6 +11315,9 @@ def newer_app(schedule, key, args=None):
     comes of it, the day's list stays what it was."""
     started, t0 = time.strftime("%F %T"), time.time()
     try:
+        dev = schedule.get("devices", {}).get(key, {})
+        if dev.get("beside") and outside_window(dev, datetime.datetime.now()):
+            return
         import iphone_beside        # as iphone_app in the step above
         said = iphone_beside.morning(sys.modules[__name__], schedule, key, None, args)
     except Exception as e:  # noqa: BLE001 — a fault here is told and costs no result of the day

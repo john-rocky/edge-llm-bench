@@ -732,6 +732,17 @@ class Hooks(unittest.TestCase):
     def test_android(self):
         self.assertEqual(self.order("android", ["app"]), ["day", "check", "posts"])
 
+    def test_the_pair_keeps_the_phones_own_window(self):
+        dev = dict(platform="iphone", auto_window="05:30-08:00", beside=dict(until="07:50"))
+        schedule = {"devices": {"p": dev}}
+        for hour, minute, calls in ((23, 59, 0), (5, 29, 0), (5, 30, 1), (8, 0, 0)):
+            now = datetime.datetime(2026, 12, 31, hour, minute)
+            with mock.patch.object(dashboard_job.datetime, "datetime", wraps=datetime.datetime) as clock, \
+                    mock.patch.object(b, "morning", return_value=None) as morning:
+                clock.now.return_value = now
+                dashboard_job.newer_app(schedule, "p")
+                self.assertEqual(morning.call_count, calls, now)
+
     def test_the_day_line_of_the_phone_stays_its_last(self):
         with mock.patch.object(b, "morning", lambda *args: "every row has its pair"):
             dashboard_job.newer_app({}, "p")
