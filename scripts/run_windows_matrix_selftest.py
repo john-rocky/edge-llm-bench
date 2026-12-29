@@ -2339,6 +2339,13 @@ function Invoke-Run($Launch, $Row, $Run) {
         (self.paths[1] / ".bench-weights").write_text("b")
         self.check_room(3, "gpu b other c more", resume=True)
 
+    def test_alternating_qos_keeps_the_rows_of_the_list(self):
+        script = self.tmp / "test.ps1"
+        script.write_text(script.read_text().replace('Say "ran', 'Say "row $Row"\n    Say "ran'))
+        self.args.extend(["-EngineQos", "alt"])
+        self.assertEqual(self.fire(0), "OK")
+        self.assertEqual(re.findall(r"row (\d+)", self.log), ["1", "3"] * 2)
+
     def test_only_cpu(self):
         self.job["launches"] = [x for x in self.job["launches"] if x["args"]]
         self.assertTrue(self.fire(0).startswith("FAILED"))

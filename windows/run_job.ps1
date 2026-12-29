@@ -1460,6 +1460,7 @@ try {
         }
     }
     $leftOut = @{ runs = @() }
+    $original = @($job.launches)
     if ($job.cpuWeights) {
         if ($PurgeEngineCaches) { Clear-PackageWeights $JobDir $job }
         $cleanWeights = $true
@@ -1504,7 +1505,7 @@ try {
     foreach ($step in (Get-RunOrder @($job.launches))) {
         $launch = @($job.launches)[$step.row]
         $r = $step.run + $(if ($launch.firstRun) { [int]$launch.firstRun - 1 } else { 0 })
-        $runs += [pscustomobject]@{ launch = $launch; row = $step.row; run = $r; name = "$($launch.id)_run$r"; why = ""; ran = $false
+        $runs += [pscustomobject]@{ launch = $launch; row = [array]::IndexOf($original, $launch); run = $r; name = "$($launch.id)_run$r"; why = ""; ran = $false
             lacks = $(if ($Undisturbed) { Get-NotReady $launch } else { "" }) }
     }
     foreach ($x in $runs) {
