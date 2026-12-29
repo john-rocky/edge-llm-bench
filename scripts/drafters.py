@@ -49,14 +49,40 @@ PROGRAMS = {*HELPER_PROGRAMS, "core-ai", "executorch", "onnxruntime-genai"}
 WORDS = {"published", "other tool only", "none found", "did not run here"}
 NOT_LOOKED = "not looked at yet"
 WEEK_TABLE = "BENCH_WEEK_MAC_DRAFTER_TABLE"
-# mlx-vlm 0.8.6 models with rollback_speculative_cache, and the text MTP families used here.
 SWIFT_QWEN = {"qwen3_5", "qwen3_5_text", "qwen3_5_moe", "qwen3_8", "qwen3_8_text", "qwen3_8_moe"}
 SWIFT_LFM = {"lfm2", "lfm2_moe"}
-VLM_ROLLBACK = {"gemma4", "lfm2", "llama", "qwen3", "qwen3_5"}
+MLX_LABELS = {"mtp": "MTP", "dspark": "DSpark", "dflash": "DFlash", "dflash2": "DFlash2"}
+# mlx-vlm 0.8.6 language models with layer capture and rollback_speculative_cache.
+VLM_ROLLBACK = {
+    "gemma4", "gemma4_unified", "lfm2", "lfm2_moe", "lfm2_vl", "lfm2-vl", "llama", "mistral", "iquestcoder", "nanbeige",
+    "qwen3", "internvl", "oxr", "mage_vl", "llava_onevision2", "qwen3_5", "qwen3_5_text", "qwen3_5_moe", "qwen3_5_moe_text",
+    "minicpmv4_6", "minicpmv4_7", "clef", "prism_hadamard_qwen35", "qwen4_exp", "qwen4", "qwen4_text", "qwen4_moe", "qwen4_moe_text",
+    "deepseek_v41", "inkling2", "inkling2_loop", "kimi_k3", "laguna", "minicpm5_moe", "minimax_m3", "minimax_m3_vl",
+    "mistral3", "mistral_large4", "muse_glimmer", "nemotron_h", "nemotron_h_puzzle", "nemotron_h_nano_omni",
+    "nemotron_h_omni", "nemotronh_nano_omni_reasoning_v3", "ricursive",
+}
 VLM_MTP_TARGETS = {
-    "qwen3_5_mtp": {"qwen3_5", "qwen3_5_text", "qwen3_5_moe", "qwen3_5_moe_text", "qwen3_next"},
-    "gemma4_assistant": {"gemma4", "gemma4_text"},
-    "gemma4_unified_assistant": {"gemma4_unified", "gemma4_unified_text"},
+    "qwen3_5_mtp": {"qwen3_5", "qwen3_5_text", "qwen3_5_moe", "qwen3_5_moe_text"},
+    "gemma4_assistant": {"gemma4"},
+    "gemma4_unified_assistant": {"gemma4_unified"},
+    "qwen4_exp_mtp": {"qwen4_exp", "qwen4_moe", "qwen4_moe_text"},
+    "bailing_hybrid_mtp": {"bailing_hybrid"},
+    "deepseek_v4_mtp": {"deepseek_v4"},
+    "ernie5_5_mtp": {"ernie5_5_moe"},
+    "glm5_next_mtp": {"glm5_next"},
+    "glm_moe_dsa_mtp": {"glm_moe_dsa"},
+    "granite_docling_mtp": {"granite_docling"},
+    "hy_v4_mtp": {"hy_v4"},
+    "inkling_mtp": {"inkling", "inkling_mm_model"},
+    "mellum_mtp": {"mellum"},
+    "mistral5_mtp": {"mistral5"},
+    "nemotron_h_mtp": {"nemotron_h", "nemotron_h_puzzle", "nemotron_h_nano_omni", "nemotron_h_omni", "nemotronh_nano_omni_reasoning_v3"},
+}
+VLM_DSPARK_TARGETS = {
+    "deepseek_v4_dspark": {"deepseek_v4"},
+    "deepseek_v41_dspark": {"deepseek_v41"},
+    "inkling2_dspark": {"inkling2", "inkling2_loop"},
+    "mistral_large4_dspark": {"mistral_large4"},
 }
 
 
@@ -214,6 +240,35 @@ def language_rows():
     return rows
 
 
+def check_first(program, repo, entries):
+    first = None
+    for key, entry in entries.items():
+        if "first" not in entry:
+            continue
+        url = entry["first"]
+        if program not in ("mlx-swift", "mlx-vlm") or entry.get("where") != "beside":
+            raise ValueError("first is for MLX helpers only")
+        if not isinstance(url, str) or not url.startswith("https://") or not _source_exists(url):
+            raise ValueError(f"{program} {repo} {key}: first needs an https address")
+        if first is not None:
+            raise ValueError(f"{program} {repo}: two helpers marked first: {first}, {key}")
+        first = key
+    return first
+
+
+def check_revisions(table):
+    """Both MLX programs read a helper from one folder, so every entry of its repository needs the same revision."""
+    seen = {}
+    for program in ("mlx-swift", "mlx-vlm"):
+        for repo, entries in table.get(program, {}).items():
+            for helper, entry in entries.items():
+                if not isinstance(entry.get("revision"), str) or not re.fullmatch("[0-9a-f]{40}", entry["revision"]):
+                    raise ValueError(f"{program} {repo} {helper}: missing or invalid revision")
+                name, revision = seen.setdefault(helper, (f"{program} {repo}", entry["revision"]))
+                if revision != entry.get("revision"):
+                    raise ValueError(f"{helper} has two revisions: {revision} ({name}) and {entry.get('revision')} ({program} {repo})")
+
+
 def check_words(path):
     registered = {(mid, program) for mid, program, *_ in registrations(load_table(TABLE))}
     seen = set()
@@ -352,14 +407,6 @@ def mac_pair(mid, helper=None, table=None):
     return file, gguf_helper(file["repo"], helper, table, file["file"])
 
 
-def vlm_dspark(draft):
-    """The three layouts read by mlx-vlm 0.8.6's DSparkConfig.from_dict."""
-    architectures = draft.get("architectures") or []
-    return (draft.get("speculators_model_type") == "dspark" or draft.get("model_type") == "dspark"
-            or "Qwen3DSparkModel" in architectures or "Lfm2DSparkDraftModel" in architectures
-            or (draft.get("dflash_config") or {}).get("projector_type") == "dspark")
-
-
 def check_mlx_address(target, helper):
     if not all(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*", repo) for repo in (target, helper)):
         raise ValueError("MLX target and helper must each be OWNER/NAME")
@@ -378,16 +425,49 @@ def mlx_entry(target, helper, revision, runtime="mlx-swift"):
 
 def mlx_kinds(kind, draft, runtime):
     helper_kind = draft.get("model_type", "")
-    if runtime == "mlx-swift" and any(t.startswith(("gemma4", "gemma_4")) for t in (kind, helper_kind)):
-        raise ValueError("Gemma 4 helpers require MLXVLM and its Gemma 4 target. The Mac program links MLXLLM.")
-    qwen = helper_kind in ("qwen3_5_mtp", "qwen3_8_mtp") and kind in SWIFT_QWEN
-    swift_dspark = (runtime == "mlx-swift" and kind in SWIFT_LFM and helper_kind == "qwen3"
-                    and "Lfm2DSparkDraftModel" in draft.get("architectures", []))
-    dspark = runtime == "mlx-vlm" and vlm_dspark(draft)
-    fits = kind in VLM_MTP_TARGETS.get(helper_kind, ()) if runtime == "mlx-vlm" else qwen or swift_dspark
-    if not dspark and not fits:
-        raise ValueError(f"MLX helper architecture {helper_kind!r} is incompatible with {kind!r}")
-    return swift_dspark, dspark
+    if runtime == "mlx-swift":
+        if any(t.startswith(("gemma4", "gemma_4")) for t in (kind, helper_kind)):
+            raise ValueError("Gemma 4 helpers require MLXVLM and its Gemma 4 target. The Mac program links MLXLLM.")
+        if helper_kind in ("qwen3_5_mtp", "qwen3_8_mtp") and kind in SWIFT_QWEN:
+            return "mtp"
+        if kind in SWIFT_LFM and helper_kind == "qwen3" and "Lfm2DSparkDraftModel" in draft.get("architectures", []):
+            return "dspark"
+    else:
+        # mlx_vlm/utils.py get_model_type dispatches before the round loop is chosen.
+        spec = draft.get("speculators_model_type")
+        helper_kind = (helper_kind or spec or "").lower()
+        architectures = draft.get("architectures") or []
+        metadata = draft.get("dflash_config")
+        if not helper_kind or draft.get("model_file") or "eagle3" in (helper_kind, spec) or any("eagle3" in a.lower() for a in architectures):
+            raise ValueError(f"Missing or incompatible mlx-vlm helper architecture {helper_kind!r}")
+        if "DFlash2DraftModel" in architectures:
+            if not isinstance(metadata, dict):
+                raise ValueError("DFlash2 needs a dflash_config object")
+            return "dflash2"
+        if metadata is not None and not isinstance(metadata, dict):
+            raise ValueError("DFlash and DSpark need a dflash_config object")
+        if "Gemma4DSparkModel" in architectures:
+            return "dspark"
+        if "Qwen3DSparkModel" in architectures or spec == "dspark":
+            helper_kind = "dspark"
+        elif metadata is not None:
+            rank = draft.get("markov_rank") or metadata.get("markov_rank") or 0
+            helper_kind = "dspark" if metadata.get("projector_type") == "dspark" or int(rank) > 0 else helper_kind + "_dflash"
+        elif helper_kind in ("dspark", "qwen3_dspark"):
+            raise ValueError("DSpark needs a dflash_config object")
+        if helper_kind == "dspark":
+            if (metadata or {}).get("projector_type") not in (None, "dspark"):
+                raise ValueError("Incompatible DSpark projector")
+            return "dspark"
+        if helper_kind == "laguna_dflash" and draft.get("model_type") == "laguna":
+            return "dflash"
+        if helper_kind in ("qwen3_dflash", "gemma4_dflash", "muse_glimmer_assistant"):
+            return "dflash"
+        if helper_kind == "gemma4_dspark" or kind in VLM_DSPARK_TARGETS.get(helper_kind, ()):
+            return "dspark"
+        if kind in VLM_MTP_TARGETS.get(helper_kind, ()):
+            return "mtp"
+    raise ValueError(f"MLX helper architecture {helper_kind!r} is incompatible with {kind!r}")
 
 
 class DimensionMismatch(ValueError):
@@ -396,36 +476,111 @@ class DimensionMismatch(ValueError):
 
 def check_mlx(config, draft, runtime):
     kind = config.get("model_type", "")
-    swift_dspark, dspark = mlx_kinds(kind, draft, runtime)
-    if dspark:
+    algorithm = mlx_kinds(kind, draft, runtime)
+    label = MLX_LABELS[algorithm]
+    if runtime == "mlx-vlm" and algorithm == "dspark":
         draft = {**(draft.get("transformer_layer_config") or {}), **draft}
-    config = config.get("text_config", config)
-    helper_kind, backbone = draft.get("model_type"), draft.get("backbone_hidden_size")
-    draft = draft.get("text_config", draft)
-    hidden = draft.get("hidden_size")
-    if swift_dspark:
-        hidden = draft.get("target_hidden_size", hidden)
-    if helper_kind in ("gemma4_assistant", "gemma4_unified_assistant"):
-        hidden = backbone
-    for key, value in (("hidden_size", hidden), ("vocab_size", draft.get("vocab_size"))):
+    config = config.get("text_config") or config
+    helper_kind = draft.get("model_type")
+    text = draft
+    if algorithm == "mtp" or runtime == "mlx-swift" or helper_kind in VLM_DSPARK_TARGETS:
+        text = draft.get("text_config", draft)
+    hidden = text.get("hidden_size")
+    if runtime == "mlx-swift" and algorithm == "dspark":
+        hidden = text.get("target_hidden_size", hidden)
+    if runtime == "mlx-vlm" and algorithm == "mtp":
+        hidden = draft.get("backbone_hidden_size") or draft.get("target_hidden_size") or hidden
+    for key, value in (("hidden_size", hidden), ("vocab_size", text.get("vocab_size"))):
         if type(value) is not int or value <= 0 or value != config.get(key):
             field = "embedding length (hidden size)" if key == "hidden_size" else "vocabulary size"
-            if dspark:
-                raise DimensionMismatch(f"The DSpark helper's {field} is {value!r} but the model's is {config.get(key)!r}.")
-            raise DimensionMismatch(f"MLX helper {key} {value!r} does not match the target's {field} of {config.get(key)!r}")
-    if dspark:
-        metadata = draft.get("dflash_config") or {}
-        depth = config.get("num_hidden_layers")
-        expected = metadata.get("num_target_layers", draft.get("num_target_layers"))
-        if expected is not None and expected != depth:
-            raise ValueError(f"DSpark needs {expected} target layers but this model has {depth}.")
-        layers = metadata.get("target_layer_ids", draft.get("target_layer_ids", draft.get("aux_hidden_state_layer_ids", [])))
-        if type(depth) is not int or depth < 1:
-            raise ValueError("The target model must give its number of layers.")
-        if not isinstance(layers, list) or any(type(i) is not int or i < 0 or i >= depth for i in layers):
-            raise ValueError("DSpark names a layer outside this model's range.")
-        if kind not in VLM_ROLLBACK:
-            raise ValueError(f"mlx-vlm 0.8.6 cannot take back guessed tokens for {kind!r}.")
+            raise DimensionMismatch(f"MLX {label} helper {key} {value!r} does not match the target's {field} of {config.get(key)!r}")
+    if runtime == "mlx-swift":
+        return
+    if algorithm == "mtp":
+        fields = {
+            "qwen4_exp_mtp": ("hc_count",),
+            "bailing_hybrid_mtp": ("num_hidden_layers",),
+            "ernie5_5_mtp": ("num_hidden_layers", "hc_mult", "n_routed_experts"),
+            "hy_v4_mtp": ("num_attention_heads", "qk_nope_head_dim", "v_head_dim", "kv_lora_rank", "n_routed_experts", "moe_intermediate_size"),
+        }
+        for key in fields.get(helper_kind, ()):
+            if config.get(key) != text.get(key):
+                raise DimensionMismatch(f"MTP helper {key} does not match the target")
+        return
+
+    check_vlm_layers(kind, config, draft, algorithm)
+
+
+def check_vlm_layers(kind, config, draft, algorithm):
+    # A block drafter's own layer count need not equal the target's depth.
+    label = MLX_LABELS[algorithm]
+    helper_kind = draft.get("model_type")
+    metadata = {**draft, **(draft.get("dflash_config") or {})}
+    depth = config.get("num_hidden_layers")
+    if type(depth) is not int or depth < 1:
+        raise ValueError(f"The target model must give its number of layers for {label}.")
+    expected = metadata.get("num_target_layers")
+    layers = metadata.get("target_layer_ids", None if algorithm == "dspark" else [1, 8, 15, 22, 29])
+    if algorithm == "dflash2":
+        if expected is None:
+            expected = draft.get("num_target_layers")
+        for key in ("block_size", "conv_kernel_size", "conv_group_size", "selector_rank", "selector_top_k"):
+            if type(metadata.get(key)) is not int or metadata[key] <= 0:
+                raise ValueError(f"DFlash2 needs a positive {key}.")
+        if config["hidden_size"] % metadata["conv_group_size"]:
+            raise ValueError("DFlash2 conv_group_size must divide the hidden size.")
+        if metadata["selector_top_k"] > config["vocab_size"] or not 0 <= metadata.get("mask_token_id", 248070) < config["vocab_size"]:
+            raise ValueError("DFlash2 selector or mask is outside the vocabulary.")
+        block = metadata.get("runtime_block_size", min(5, metadata["block_size"]))
+        if block is not None and (type(block) is not int or not 2 <= block <= metadata["block_size"]):
+            raise ValueError("DFlash2 runtime_block_size must be between 2 and block_size.")
+        if draft.get("is_causal") or draft.get("hidden_act", "silu") != "silu":
+            raise ValueError("DFlash2 needs noncausal blocks and SiLU.")
+    elif helper_kind in VLM_DSPARK_TARGETS:
+        text = draft.get("text_config") or {}
+        expected = text.get("num_hidden_layers")
+        mtp = text.get("mtp_config") or {}
+        if helper_kind == "mistral_large4_dspark":
+            layers = [int(i) for i in mtp.get("target_activation_layers", "").split(",")]
+        elif helper_kind == "inkling2_dspark":
+            layers = mtp.get("target_layer_ids")
+            loop = config.get("loop_config") or {}
+            if any(text.get(k) != config.get(k) for k in ("model_type", "loop_config", "num_hidden_layers")):
+                raise ValueError("DSpark needs the matching Inkling 2 model.")
+            # This model can also tap the state after the last layer visit.
+            visits = depth + (loop["core_end"] - loop["core_start"]) * (loop["num_passes"] - 1) if loop else depth
+            if not layers or layers[-1] != visits:
+                raise ValueError("DSpark needs the last Inkling 2 layer visit.")
+            expected = depth = visits + 1
+        else:
+            layers = layers or text.get("dspark_target_layer_ids")
+    elif algorithm == "dspark":
+        if helper_kind == "gemma4_dspark" or "Gemma4DSparkModel" in (draft.get("architectures") or []):
+            if expected is None:
+                raise ValueError("Gemma 4 DSpark needs the target depth.")
+        elif draft.get("dflash_config") is None:
+            layers = draft.get("aux_hidden_state_layer_ids", layers)
+    elif helper_kind == "muse_glimmer_assistant":
+        if kind != "muse_glimmer":
+            raise ValueError("Muse Glimmer DFlash needs a Muse Glimmer model.")
+        expected = draft.get("num_target_layers", 52)
+        layers = draft.get("target_layer_ids") or [1, 13, 25, 37, 49]
+    elif helper_kind == "laguna":
+        if expected is None or not layers or len(layers) != draft.get("num_hidden_layers"):
+            raise ValueError("Laguna DFlash needs the target depth and one target layer per draft layer.")
+    if kind == "mistral3" and config.get("model_type") != "mistral4":
+        raise ValueError(f"{label} needs a Mistral 4 text model to capture layers.")
+    if expected is not None and expected != depth:
+        raise ValueError(f"{label} needs {expected} target layers but this model has {depth}.")
+    if not isinstance(layers, list) or not layers or any(type(i) is not int or i < 0 or i >= depth for i in layers):
+        raise ValueError(f"{label} names a layer outside this model's range.")
+    if layers != sorted(set(layers)):
+        raise ValueError(f"{label} needs unique, increasing target layer numbers.")
+    # Plain DFlash can also verify through a shared cache transaction.
+    if kind == "deepseek_v4" and (helper_kind == "deepseek_v4_dspark" or algorithm == "dflash" and helper_kind != "laguna"):
+        return
+    if kind not in VLM_ROLLBACK:
+        raise ValueError(f"mlx-vlm 0.8.6 cannot take back guessed tokens for {kind!r} with {label}.")
 
 
 def mlx_record(helper, commit, weights, files):
@@ -460,6 +615,8 @@ def row_target(program, files, table, helper, plain, fastest=None):
         elif beside and program in ("mlx-swift", "mlx-vlm"):
             if len(beside) == 1:
                 return file, beside[0], "on"
+            if helper is None:
+                helper = check_first(program, repo, entries)
             if helper not in beside:
                 raise ValueError(f"{program} has several helpers for {repo} ({', '.join(beside)}). Choose one with --helper OWNER/NAME.")
             return file, helper, "on"
@@ -548,6 +705,7 @@ def write_rows(args):
 
 
 def save_table(table):
+    check_revisions(table)
     with atomic_write(TABLE, encoding="utf-8") as fh:
         json.dump(table, fh, indent=1, sort_keys=True)
         fh.write("\n")
@@ -578,6 +736,7 @@ def main(argv=None):
     add.add_argument("file")
     add.add_argument("--revision", default="main")
     add.add_argument("--mode", choices=("on", "adaptive"), help="the mode the LiteRT-LM file's page recommends")
+    add.add_argument("--first", metavar="URL", help="MLX: https page recommending this helper for the model")
     add.add_argument("--block-size", type=int, help="mlx-vlm: the --draft-block-size that the helper's own page asks for; without it the helper's config decides")
     add.add_argument("--spec-type", choices=SPEC_TYPES)
     add.add_argument("--draft-max", type=int)
@@ -594,13 +753,20 @@ def main(argv=None):
             if args.command == "rows":
                 return write_rows(args)
             count = check_words(args.path)
-            missing = registered_models(load_table(TABLE)) - language_rows().keys()
+            table = load_table(TABLE)
+            for program, repos in table.items():
+                for repo, entries in repos.items():
+                    check_first(program, repo, entries)
+            check_revisions(table)
+            missing = registered_models(table) - language_rows().keys()
             if missing:
                 raise ValueError(f"{LANGUAGES_FILE}: missing models: {', '.join(sorted(missing))}")
         except (OSError, ValueError) as exc:
             sys.exit(str(exc))
         print(f"OK {args.path}: {count} model and program pairs")
         return
+    if args.first is not None and args.runtime not in ("mlx-swift", "mlx-vlm"):
+        ap.error("--first is for MLX helpers only")
     if args.mode and args.runtime != "litert-lm":
         ap.error("--mode is for LiteRT-LM only")
     if args.model is not None and (args.runtime != "llama.cpp" or args.model not in tracked_models()):
@@ -610,9 +776,16 @@ def main(argv=None):
             ap.error("--spec-type and --draft-max are for llama.cpp")
         if args.draft_max is not None and args.draft_max < 1:
             ap.error("--draft-max must be positive")
+    table = load_table(TABLE)
     if args.runtime in ("mlx-swift", "mlx-vlm"):
         try:
+            entries = table.get(args.runtime, {}).get(args.repo, {})
+            first = args.first if args.first is not None else entries.get(args.file, {}).get("first")
+            if first is not None:
+                check_first(args.runtime, args.repo, {**entries, args.file: dict(where="beside", first=first)})
             entry = mlx_entry(args.repo, args.file, args.revision, args.runtime)
+            if first is not None:
+                entry["first"] = first
             if args.block_size:
                 if args.runtime != "mlx-vlm" or args.block_size < 2:
                     raise ValueError("--block-size is for mlx-vlm, two tokens or more")
@@ -645,9 +818,11 @@ def main(argv=None):
             entry["specType"] = args.spec_type
         if args.draft_max:
             entry["draftMax"] = args.draft_max
-    table = load_table(TABLE)
     table.setdefault(args.runtime, {}).setdefault(args.repo, {})[args.file] = entry
-    save_table(table)
+    try:
+        save_table(table)
+    except ValueError as exc:
+        sys.exit(str(exc))
     print(f"{args.repo} {args.file}: {entry['where']}")
 
 

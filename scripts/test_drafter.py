@@ -432,6 +432,63 @@ class GeneratedRows(Fixture):
             rows = self.rows("qwen3.5-4b", "--helper", "other/helper")
             self.assertEqual({opts["drafter-file"] for _, rt, _, _, opts in rows if rt == "mlx-swift"}, {"other/helper"})
 
+    def test_first_chooses_an_mlx_helper_unless_named(self):
+        table = drafters.load_table()
+        repo = "mlx-community/Qwen3.5-4B-MLX-4bit"
+        for program in ("mlx-vlm", "mlx-swift"):
+            entries = table[program][repo]
+            entries["other/helper"] = dict(entries[MLX_HELPER], first="https://example.org/model")
+        with unittest.mock.patch.object(drafters, "load_table", return_value=table):
+            for args, wanted in (((), "other/helper"), (("qwen3.5-4b", "--helper", MLX_HELPER), MLX_HELPER)):
+                rows = self.rows(*args)
+                self.assertEqual({(rt, opts["drafter-file"]) for _, rt, mid, _, opts in rows if mid == repo},
+                                 {("mlx-vlm", wanted), ("mlx-swift", wanted)})
+
+    def test_add_and_check_first_per_mlx_program(self):
+        table = Path(self.dir, "drafters.json")
+        table.write_text(json.dumps(drafters.load_table()))
+        url = "https://example.org/model"
+        entry = drafters.load_table()["mlx-swift"][MLX_TARGET][MLX_HELPER]
+        with unittest.mock.patch.object(drafters, "TABLE", table), contextlib.redirect_stdout(io.StringIO()), \
+                unittest.mock.patch.object(drafters, "mlx_entry", side_effect=lambda *args: dict(entry)):
+            for program in ("mlx-vlm", "mlx-swift"):
+                drafters.main(["add", program, MLX_TARGET, MLX_HELPER, "--first", url])
+                self.assertEqual(drafters.load_table(table)[program][MLX_TARGET][MLX_HELPER]["first"], url)
+            drafters.main(["check"])
+            data = drafters.load_table(table)
+            for address, why in ((url, "two helpers"), ("http://example.org", "https"), ("https://", "https")):
+                data["mlx-vlm"][MLX_TARGET]["other/helper"] = dict(where="beside", first=address)
+                table.write_text(json.dumps(data))
+                with self.assertRaisesRegex(SystemExit, why):
+                    drafters.main(["check"])
+
+    def test_mlx_revision_is_required(self):
+        for entry in ({}, {"revision": "a" * 39}, {"revision": "x" * 40}, {"revision": 7}):
+            with self.subTest(entry=entry), self.assertRaisesRegex(ValueError, "revision"):
+                drafters.check_revisions({"mlx-vlm": {"org/m": {"org/h": entry}}})
+
+    def test_add_refuses_a_second_revision(self):
+        table = Path(self.dir, "drafters.json")
+        entry = dict(where="beside", revision="a" * 40)
+        old = json.dumps({"mlx-swift": {MLX_TARGET: {MLX_HELPER: entry}}})
+        table.write_text(old)
+        with unittest.mock.patch.object(drafters, "TABLE", table), \
+                unittest.mock.patch.object(drafters, "mlx_entry", return_value=dict(entry, revision="b" * 40)), \
+                self.assertRaisesRegex(SystemExit, "two revisions"):
+            drafters.main(["add", "mlx-vlm", MLX_TARGET, MLX_HELPER])
+        self.assertEqual(table.read_text(), old)
+
+    def test_check_refuses_two_revisions_of_one_mlx_helper(self):
+        table = drafters.load_table()
+        for program in ("mlx-swift", "mlx-vlm"):
+            table[program][MLX_TARGET] = {"owner/helper": dict(where="beside", revision="a" * 40)}
+        drafters.check_revisions(table)
+        table["mlx-vlm"][MLX_TARGET]["owner/helper"]["revision"] = "b" * 40
+        path = Path(self.dir, "drafters.json")
+        path.write_text(json.dumps(table))
+        with unittest.mock.patch.object(drafters, "TABLE", path), self.assertRaisesRegex(SystemExit, "two revisions: a+ .* and b+ "):
+            drafters.main(["check"])
+
     def test_litert_mode_comes_from_the_file(self):
         table = drafters.load_table()
         table["litert-lm"][LITERT.split()[1]]["gemma-4-E2B-it.litertlm"]["mode"] = "adaptive"
@@ -726,7 +783,7 @@ class ListCheck(Fixture):
         # Pairing fields of MiniCPM5-2B and LFM2.5-2.6B, including the helper's own depth.
         for kind, depth, vocab, architecture, fields in (
                 ("llama", 42, 130560, "Qwen3DSparkModel", dict(num_target_layers=42, target_layer_ids=[1, 10, 20, 30, 39])),
-                ("lfm2", 30, 128000, "Lfm2DSparkDraftModel", dict(dflash_config=dict(num_target_layers=30, target_layer_ids=[2, 9, 17, 21, 27])))):
+                ("lfm2", 30, 128000, "Lfm2DSparkDraftModel", dict(markov_rank=256, dflash_config=dict(num_target_layers=30, target_layer_ids=[2, 9, 17, 21, 27])))):
             target = dict(model_type=kind, hidden_size=2048, num_hidden_layers=depth, vocab_size=vocab)
             draft = dict(model_type="qwen3", architectures=[architecture], hidden_size=2048, num_hidden_layers=5, vocab_size=vocab, **fields)
             self.assertEqual(self.dspark(target, draft), dict(where="beside", revision="b" * 40, sha256="a" * 64, bytes=15, shards=1))
@@ -734,20 +791,56 @@ class ListCheck(Fixture):
                 with self.assertRaisesRegex(ValueError, reason):
                     self.dspark({**target, key: target[key] + 1}, draft)
             with self.assertRaisesRegex(ValueError, "incompatible"):
-                self.dspark(target, dict(draft, architectures=[]))
+                self.dspark(target, dict(draft, architectures=[], dflash_config=None))
 
     def test_mlx_vlm_dspark_needs_rollback_and_valid_layers_even_without_a_target_depth(self):
         # K2 Horizon's speculators config has the backbone in transformer_layer_config.
         target = dict(hidden_size=4096, num_hidden_layers=36, vocab_size=250624)
         draft = dict(speculators_model_type="dspark", aux_hidden_state_layer_ids=[2, 10, 18, 26, 34],
                      transformer_layer_config=dict(model_type="qwen3", hidden_size=4096, num_hidden_layers=4, vocab_size=250624))
-        for kind in ("k2_horizon", "nanbeige"):
+        for kind in ("k2_horizon", "lfm3"):
             with self.assertRaisesRegex(ValueError, "cannot take back guessed tokens.*" + kind):
                 self.dspark(dict(target, model_type=kind), draft)
-        for kind in ("qwen3", "gemma4", "qwen3_5"):
+        for kind in ("qwen3", "gemma4", "qwen3_5", "gemma4_unified", "nanbeige"):
             self.assertEqual(self.dspark(dict(model_type=kind, text_config=target), draft)["where"], "beside")
         with self.assertRaisesRegex(ValueError, "outside"):
             self.dspark(dict(target, model_type="llama", num_hidden_layers=34), draft)
+
+    def test_mlx_vlm_dflash_uses_the_target_layers(self):
+        text = dict(hidden_size=2560, vocab_size=248320, num_hidden_layers=32)
+        target = dict(model_type="qwen3_5", text_config=text)
+        draft = dict(model_type="qwen3", architectures=["DFlashDraftModel"], hidden_size=2560, vocab_size=248320,
+                     num_hidden_layers=6, num_target_layers=32, dflash_config=dict(block_size=16, target_layer_ids=[1, 5, 9, 13, 17, 21, 25, 29]))
+        drafters.check_mlx(target, draft, "mlx-vlm")
+        with self.assertRaisesRegex(ValueError, "DFlash.*target layers"):
+            drafters.check_mlx(target, dict(draft, num_target_layers=36), "mlx-vlm")
+        with self.assertRaisesRegex(ValueError, "DFlash.*outside"):
+            drafters.check_mlx(target, dict(draft, dflash_config=dict(target_layer_ids=[32])), "mlx-vlm")
+        for other in (dict(draft, dflash_config=None), dict(draft, speculators_model_type="eagle3"),
+                      dict(speculators_model_type="dflash", architectures=["DFlashDraftModel"], transformer_layer_config=text)):
+            with self.assertRaisesRegex(ValueError, "incompatible"):
+                drafters.check_mlx(target, other, "mlx-vlm")
+        with self.assertRaisesRegex(ValueError, "incompatible"):
+            drafters.check_mlx(target, draft, "mlx-swift")
+
+    def test_mlx_vlm_dflash2_needs_its_config_and_rollback(self):
+        target = dict(model_type="qwen3_5", hidden_size=5120, vocab_size=248320, num_hidden_layers=64)
+        metadata = dict(block_size=8, conv_group_size=16, conv_kernel_size=2, selector_rank=256, selector_top_k=16,
+                        mask_token_id=248070, target_layer_ids=[5, 19, 33, 47, 61])
+        draft = dict(model_type="qwen3", architectures=["DFlash2DraftModel"], hidden_size=5120, vocab_size=248320,
+                     num_hidden_layers=5, num_target_layers=64, dflash_config=metadata)
+        drafters.check_mlx(target, draft, "mlx-vlm")
+        for fields, why in ((dict(vocab_size=1), "vocabulary"), (dict(hidden_size=2560), "hidden size"),
+                            (dict(dflash_config=dict(metadata, target_layer_ids=[5, 5])), "increasing"),
+                            (dict(dflash_config=dict(metadata, conv_group_size=0)), "conv_group_size")):
+            with self.assertRaisesRegex(ValueError, "DFlash2.*" + why):
+                drafters.check_mlx(target, {**draft, **fields}, "mlx-vlm")
+        with self.assertRaisesRegex(ValueError, "cannot take back guessed tokens.*lfm3"):
+            drafters.check_mlx(dict(target, model_type="lfm3"), draft, "mlx-vlm")
+        spec = dict(speculators_model_type="dflash2", architectures=["DFlash2DraftModel"],
+                    transformer_layer_config=target, aux_hidden_state_layer_ids=[5, 19, 33, 47, 61])
+        with self.assertRaisesRegex(ValueError, "DFlash2.*dflash_config"):
+            drafters.check_mlx(target, spec, "mlx-vlm")
 
     def test_mlx_vlm_registers_a_gemma_helper_by_its_backbone_width(self):
         target, helper, commit = "made-up/gemma-4", "made-up/gemma-4-assistant", "d" * 40
@@ -1115,6 +1208,41 @@ assert 'helper_search' in sys.modules
         self.assertEqual(sum(url.endswith("/config.json") for url in self.reads), 3)
         self.assertIn(f"https://huggingface.co/pack/A/resolve/{self.commit}/config.json", self.reads)
 
+    def test_find_refuses_a_second_revision(self):
+        old = json.dumps({"mlx-swift": {"other/model": {"maker/A-assistant-5bit": dict(where="beside", revision="b" * 40)}}})
+        self.table.write_text(old)
+        self.listed("mlx-swift", "", model_type="gemma4")
+        self.pages["pack/A", "config.json"] = json.dumps(dict(model_type="gemma4", hidden_size=8, vocab_size=16))
+        self.pages["maker/A-assistant-5bit", "config.json"] = json.dumps(dict(model_type="gemma4_assistant", backbone_hidden_size=8, vocab_size=16))
+        self.repos["maker/A-assistant-5bit"] = {"config.json": (50, None), "model.safetensors": (5, "a" * 64)}
+        self.assertIn("maker/A-assistant-5bit", self.find())
+        with self.assertRaisesRegex(SystemExit, "two revisions"):
+            self.find("--write")
+        self.assertEqual(self.table.read_text(), old)
+
+    def test_find_keeps_first_and_reports_a_second_helper_for_review(self):
+        self.listed("mlx-swift", "", model_type="qwen3")
+        target = dict(model_type="qwen3", hidden_size=2560, vocab_size=151936, num_hidden_layers=36)
+        self.pages["pack/A", "config.json"] = json.dumps(target)
+        repo = "maker/A-DFlash-b16"
+        draft = dict(target, architectures=["DFlashDraftModel"], num_hidden_layers=5, num_target_layers=36,
+                     block_size=16, dflash_config=dict(mask_token_id=151669, target_layer_ids=[1, 9, 17, 25, 33]))
+        self.pages[repo, "config.json"] = json.dumps(draft)
+        self.repos[repo] = {"config.json": (50, None), "model.safetensors": (10, "b" * 64)}
+        self.find("--write")
+        table = drafters.load_table()
+        table["mlx-vlm"]["pack/A"][repo]["first"] = "https://example.org/model"
+        drafters.save_table(table)
+        self.repos[repo]["model.safetensors"] = (12, "c" * 64)
+        other = "maker/A-DFlash2"
+        self.pages[other, "config.json"] = json.dumps(dict(draft, architectures=["DFlash2DraftModel"], conv_kernel_size=2,
+                                                          conv_group_size=16, selector_rank=256, selector_top_k=16))
+        self.repos[other] = self.repos[repo]
+        self.assertIn("review a mlx-vlm pack/A " + other, self.find("--write"))
+        entries = drafters.load_table()["mlx-vlm"]["pack/A"]
+        self.assertEqual(list(entries), [repo])
+        self.assertEqual((entries[repo]["first"], entries[repo]["bytes"]), ("https://example.org/model", 12))
+
     def test_guesses_are_only_from_one_value_on_the_helpers_page(self):
         self.listed(embedding_length=16)
         self.helper("maker/A-MTP")
@@ -1154,8 +1282,9 @@ assert 'helper_search' in sys.modules
         self.pages["pack/A-8bit", "config.json"] = config
         self.pages[known, "README.md"] += " or --draft-block-size 3"
         assistant("maker/A-assistant-4bit", 4)
-        self.assertIn(known + " 6", self.find())
-        self.assertNotIn("maker/A-assistant-4bit", self.reads)
+        found = self.find()
+        self.assertIn("a mlx-vlm pack/A-8bit " + known + " 6", found)
+        self.assertIn("review a mlx-vlm pack/A maker/A-assistant-4bit", found)
         assistant("pack/A-assistant-8bit", 8)
         self.assertIn("pack/A-assistant-8bit default", self.find())
 

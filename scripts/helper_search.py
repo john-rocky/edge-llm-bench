@@ -48,7 +48,7 @@ def publish(drafters, sources):
         drafters.load_words.cache_clear()
 
 
-HELPER_WORD = r"mtp|dspark|dflash2?|assistant|draft(?:er)?|eagle[23]?|speculat(?:ive(?:[-_]decoding)?|or)"
+HELPER_WORD = r"mtp|dspark|dflash2?(?:-b[0-9]+)?|assistant|draft(?:er)?|eagle[23]?|speculat(?:ive(?:[-_]decoding)?|or)"
 FORMAT_WORD = r"gguf|mlx|safetensors|[1-9]\d?-?bit|(?:bf|f|fp|mxfp|nvfp|int)\d+|oq\d+(?:\.5)?[eh]?|i?q\d+(?:_[0-9ksml]+)*"
 HELPER_SUFFIX = rf"(?:[-_.](?:{HELPER_WORD}|{FORMAT_WORD}))+$"
 
@@ -328,6 +328,8 @@ class Search:
         old = self.table.get(program, {}).get(target, {}).get(key, {})
         repo, name = self.address(program, target, key, entry)
         entry = entry.copy()
+        if "first" in old:
+            entry["first"] = old["first"]
         if program != "mlx-swift":
             numbers = self.numbers[mid, program, repo, name]
             saved = next(iter(numbers)) if len(numbers) == 1 else None
@@ -435,22 +437,30 @@ class Search:
         return False
 
     def review(self, m, gaps):
-        cards = search_cards(filter="base_model:" + m["base"])
+        cards = {card["id"]: card for card in search_cards(filter="base_model:" + m["base"])}
+        if "mlx-vlm" in gaps:
+            for repo in self.repositories(m["base"]):
+                cards.setdefault(repo, self.cards[repo])
         counts, tried = defaultdict(int), defaultdict(int)
-        for card in sorted(cards, key=lambda c: (-c.get("downloads", 0), c["id"])):
+        for card in sorted(cards.values(), key=lambda c: (-c.get("downloads", 0), c["id"])):
             repo = card["id"]
-            if owner(repo) in self.accounts or owner(repo) == owner(m["base"]) or not helper_name(repo, m["base"]):
+            known = owner(repo) in self.accounts or owner(repo) == owner(m["base"])
+            if not helper_name(repo, m["base"]):
                 continue
             # Look at the three most downloaded repositories for each helper word.
             word = re.search(HELPER_WORD, repo.split("/")[1], re.I)[0].lower()
-            if tried[word] >= 3:
-                continue
-            tried[word] += 1
+            if not known:
+                if tried[word] >= 3:
+                    continue
+                tried[word] += 1
             self.cards[repo] = card
             for program, files in gaps.items():
                 if counts[program] == 3:
                     continue
                 for f in files:
+                    entries = self.table.get(program, {}).get(f["repo"], {})
+                    if repo in entries or known and not (program == "mlx-vlm" and entries):
+                        continue
                     try:
                         choice = self.candidates(program, f, [repo])
                     except OSError:
@@ -491,6 +501,8 @@ class Search:
                     continue
             found_any |= found
             if targets and not found and program != "litert-lm":
+                gaps[program] = targets
+            elif found and program == "mlx-vlm" and self.preferred[m["id"], program]:
                 gaps[program] = targets
         if gaps:
             try:

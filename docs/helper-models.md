@@ -22,6 +22,6 @@ Read the reply speeds in tokens per second, first without the helper and then wi
 
 ## Where the helper comes from
 
-LiteRT-LM reads a helper inside the model file. In adaptive mode the program decides when to use it. Both halves of a llama.cpp pair use the pinned `llama-server`, which the run fetches. A GGUF can hold its own helper or use a second GGUF. MLX Swift and `mlx-vlm` read a separate helper from another model repository. The [register](../models/drafters.json) gives the files for MTP, DSpark and DFlash.
+LiteRT-LM reads a helper inside the model file. In adaptive mode the program decides when to use it. Both halves of a llama.cpp pair use the pinned `llama-server`, which the run fetches. A GGUF can hold its own helper or use a second GGUF. MLX Swift and `mlx-vlm` read a separate helper from another model repository. The [register](../models/drafters.json) gives the files for MTP, DSpark and DFlash. `mlx-vlm` also supports DFlash 2. If an MLX file has several helpers, the benchmark uses the one marked `first` in the register.
 
 `./bench setup mac` installs the Mac program. For `mlx-vlm` you also need a separate Python environment. If it is missing, the command prints the install commands and runs the other programs.
