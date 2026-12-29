@@ -241,7 +241,7 @@ def check_words(path):
 def helper_header(source, name):
     """Return the GGUF metadata and the location of the helper, if any."""
     if source.read(0, 8) == b"LITERTLM":
-        return {}, model_bits.litertlm_helper(model_bits.litertlm_sections(source))
+        return {}, model_bits.litertlm_helper(source, model_bits.litertlm_sections(source))
     cursor = model_bits.Cursor(source)
     count, values = model_bits.gguf_facts(cursor)
     return values, model_bits.gguf_where(values, name, model_bits.gguf_tensors(cursor, count))

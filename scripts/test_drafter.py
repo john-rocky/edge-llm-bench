@@ -818,19 +818,19 @@ def gguf(*tensors, **values):
     return unittest.mock.Mock(read=lambda pos, size: data[pos:pos + size])
 
 
-def litert_file():
-    """A small LiteRT-LM file with an Artisan decoder and a named drafter section."""
+def litert_file(section=True, tensors=False):
+    """A small LiteRT-LM file with an Artisan decoder. Its drafter is a named section or lies among the decoder's tensors."""
     import model_bits_selftest as fixture
 
     def packed(fields, magic=b""):
         vtable, table = fixture.flat(fields)
         return struct.pack("<I", 4 + len(magic) + len(vtable)) + magic + vtable + table
 
-    tensors = fixture.dense()
+    tensors = fixture.dense() | (fixture.weight("eevee.pre_proj", 64, 128, 8, fixture.I8) if tensors else {})
     graph = packed({2: [{0: [{1: kind, 2: i, 3: name} for i, (name, (kind, size)) in enumerate(tensors.items())]}],
                     4: [{2: size} for kind, size in tensors.values()]}, b"TFL3")
     sections = [{0: [{0: "model_type", 2: {0: name}}], 1: start, 2: start + len(graph), 3: 3}
-                for name, start in [(drafters.model_bits.ARTISAN_SECTION, 512), ("tf_lite_mtp_drafter", 512 + len(graph))]]
+                for name, start in [(drafters.model_bits.ARTISAN_SECTION, 512), ("tf_lite_mtp_drafter" if section else "tf_lite_metadata", 512 + len(graph))]]
     data = b"LITERTLM" + bytes(16) + struct.pack("<Q", 512) + packed({1: {0: sections}})
     return data.ljust(512, b"\0") + graph + bytes(8)
 
@@ -927,6 +927,9 @@ class Find(Fixture):
         with unittest.mock.patch.object(self.mb, "litertlm_sections", wraps=self.mb.litertlm_sections) as sections:
             model_files.remember(known, "litert", str(path), self.mb.read_model(str(path)))
             self.assertEqual(sections.call_count, 1)
+        for section, tensors, helper in ((True, False, "inside"), (False, True, "inside"), (False, False, None)):
+            path.write_bytes(litert_file(section, tensors))
+            self.assertEqual(self.mb.read_model(str(path)).get("helper"), helper, (section, tensors))
         src = gguf(BODY, NEXT, **{"general.architecture": "a", "a.block_count": 3, "a.nextn_predict_layers": 1})
         with unittest.mock.patch.object(self.mb, "gguf_facts", wraps=self.mb.gguf_facts) as facts:
             model_files.remember(known, "gguf", "a.gguf", self.mb.read_gguf([src]))

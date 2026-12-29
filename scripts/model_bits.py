@@ -892,6 +892,7 @@ def program_weights(src, begin: int, end: int) -> list[dict]:
 
 
 ARTISAN_SECTION = "tf_lite_artisan_text_decoder"
+ARTISAN_HELPER = "eevee."  # the names of the tensors of a helper model in that section
 # what stands beside the weights there, each FLOAT32 or, for the row sums, INT32
 ARTISAN_ASIDE = re.compile(r"\.(scale|(input|output)_activation_static_scale|[kv]_cache_static_quantized_scale|"
                            r"w_quantized_scale\.f16_rescale_inv)$")
@@ -933,13 +934,13 @@ def artisan_shape(name: str, size: dict[str, int]) -> tuple[str, int, int]:
 def artisan_weights(tensors: dict[str, tuple[int, int]]) -> list[tuple[str, dict]]:
     """The weights of {name: (TFLite type, stored bytes)}. Every tensor is a flat byte array there, and the type does
     not prove the width (a 2-bit token table is typed INT8): each width comes from the bytes and the shape, has to be
-    2, 4 or 8, and has to agree with a 4-bit type. The drafter's own weights ("eevee.") are left out, as the
+    2, 4 or 8, and has to agree with a 4-bit type. The drafter's own weights (ARTISAN_HELPER) are left out, as the
     drafter sections of the other files are."""
     size = {n: b for n, (_, b) in tensors.items()}
     hidden = size.get("transformer.final_norm.scale", 0)
     out = []
     for full, (kind, stored) in tensors.items():
-        if full.startswith("eevee."):
+        if full.startswith(ARTISAN_HELPER):
             continue
         if not full.startswith("transformer."):
             raise ValueError(f"{full}: a tensor outside the decoder: this form is not read")
@@ -1025,15 +1026,21 @@ def weight_places(src, sections: list[dict]) -> list[tuple]:
     return sorted(out)
 
 
-def litertlm_helper(sections):
+def litertlm_helper(src, sections: list[dict]) -> str | None:
+    """"inside" when the file holds a helper model: as a section of its own or among the tensors of an Artisan decoder."""
     if any("mtp_drafter" in str(value).lower() for section in sections for value in section["items"].values()):
         return "inside"
+    for s in sections:
+        if s["items"].get("model_type", "").lower() == ARTISAN_SECTION and src.read(s["begin"] + 4, 4) == b"TFL3":
+            if any(name.startswith(ARTISAN_HELPER) for name in artisan_tensors(src, s["begin"], s["end"])):
+                return "inside"
+    return None
 
 
 def read_litertlm(src) -> dict:
     tally, stored, sections = Tally(), {}, []
     everything = litertlm_sections(src)
-    extra = {"helper": helper} if (helper := litertlm_helper(everything)) else {}
+    extra = {"helper": helper} if (helper := litertlm_helper(src, everything)) else {}
     for s in everything:
         if src.read(s["begin"] + 4, 4) != b"TFL3":
             continue
