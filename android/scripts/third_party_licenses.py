@@ -738,8 +738,11 @@ def changed_licences(before, after):
     earlier = {}
     for name, entry in before.items():
         earlier.setdefault(crate_name(name), []).append(entry)
-    return {name for name, entry in after.items() if entry not in earlier.get(crate_name(name), [entry])
-            and all(differs(entry, old) for old in earlier[crate_name(name)])}
+    def previous(name):
+        return [before[name]] if name in before else earlier.get(crate_name(name), [])
+
+    return {name for name, entry in after.items() if (old := previous(name))
+            and entry not in old and all(differs(entry, other) for other in old)}
 
 
 def news(old, new, most=8):

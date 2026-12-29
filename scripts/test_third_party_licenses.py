@@ -324,6 +324,13 @@ class ExistingComponentTest(unittest.TestCase):
                 self.assertEqual(notices.news(old, new), expected)
                 self.assertEqual(notices.plain(old, new), not expected)
 
+    def test_a_crate_cannot_take_another_versions_terms(self):
+        first = part("reed 1.0.0 (Rust crate)")
+        other = part("reed 2.0.0 (Rust crate)", text="Permission is hereby granted, free of charge", licence="MIT")
+        old = notices.render("v1", [first, other])
+        new = notices.render("v2", [{**other, "name": first["name"]}, other])
+        self.assertEqual(notices.news(old, new), ["changed licence texts in: " + first["name"]])
+
     def test_a_second_version_of_a_crate(self):
         mit = "Permission is hereby granted, free of charge"
         ash = part("ash")
