@@ -1,0 +1,7 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-29-dashboard-v1-m4max-g-ctx1024-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat.jsonl	1	2026-12-29T06:38:35Z	2026-12-29T06:38:36Z	2	2	3	1.77	3.01
+2026-12-29-dashboard-v1-m4max-g-ctx1024-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it-gpu_native-benchmark-1024x256_gpu_ctx2048.jsonl	1	2026-12-29T06:44:04Z	2026-12-29T06:44:09Z	3	6	6	1.04	2.88
+2026-12-29-dashboard-v1-m4max-g-ctx1024-mac	litert-lm_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256_cpu_ctx2048.jsonl	1	2026-12-29T06:49:48Z	2026-12-29T06:50:15Z	3	28	28	1.48	3.60
+2026-12-29-dashboard-v1-m4max-g-ctx1024-mac	llama_cpp_unsloth_gemma-4-E2B-it-qat-GGUF_gemma-4-E2B-it-qat-UD-Q4_K_XL_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-29T06:55:40Z	2026-12-29T06:55:45Z	3	6	6	3.07	4.32
+2026-12-29-dashboard-v1-m4max-g-ctx1024-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-29T06:37:45Z	2026-12-29T06:37:46Z	2	2	3	0.84	1.50
+2026-12-29-dashboard-v1-m4max-g-ctx1024-mac	mlx-swift_mlx-community_gemma-4-e2b-it-4bit_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-29T07:01:07Z	2026-12-29T07:01:12Z	3	6	6	2.35	5.05
