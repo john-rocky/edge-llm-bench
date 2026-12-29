@@ -391,6 +391,22 @@ FAIL litert-lm org/model long-context-1024-gen256 ctx=2048 round=1
         said = "\n".join(line for line in said.splitlines() if not line.startswith("error:"))
         self.assertEqual(this_mac.Session.last_words(session, 0), "the program ended with code 1")
 
+    def test_a_crash_in_mlx_gives_the_error_above_the_notes_of_the_compiler(self):
+        said = """=== CELL mlx-swift / org/model / long-context-1024-gen256 ctx=2048 runs=4 round=1 (18:10:33) ===
+MLX/ErrorHandler.swift:345: Fatal error: [metal::Device] Unable to build metal library from source
+mlx/backend/metal/kernels/steel/attn/kernels/steel_attention_nax.h:950:122: error: reference to overloaded function could not be resolved
+[[kernel, max_total_threads_per_threadgroup(WM * WN * 32)]] void attention_nax_dsplit(
+                                                                 ^
+
+ at mlx-swift/Source/Cmlx/mlx-c/mlx/c/transforms.cpp:15
+the program ended with code 133
+
+=== campaign dir: results/raw/week ===
+"""
+        session = SimpleNamespace(printed=lambda start: said, runner_code=1)
+        self.assertEqual(this_mac.Session.last_words(session, 0),
+                         "MLX/ErrorHandler.swift:345: Fatal error: [metal::Device] Unable to build metal library from source")
+
     def test_a_model_with_an_unexplained_row_is_still_open(self):
         item = SimpleNamespace(base="model")
         job = {"base": item.base, "rows": ["one", "two"], "state": "complete",

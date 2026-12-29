@@ -685,6 +685,7 @@ class Session:
         lines = self.printed(start).split("=== campaign dir:", 1)[0].splitlines()
         # The runner prints its own summary after the program and lists earlier failures too.
         code = f"the runner ended with code {self.runner_code}" if self.runner_code else "the launch wrote no record and gave no reason"
+        said = []
         for line in reversed(lines):
             if line.startswith("=== CELL "):
                 break
@@ -692,8 +693,9 @@ class Session:
                 code = line
             elif line.strip() and not line.startswith(("===", "REFUSED ", "leg mark ", "dropped a weight cache:",
                                                            "this launch wrote the weight cache itself:", "INFO: [")):
-                return line.strip()[:300]
-        return code
+                said.append(line.strip())
+        # MLX prints the notes of a compiler and a place in its source below the error itself.
+        return next((line for line in said if "Fatal error: " in line), said[0] if said else code)[:300]
 
     def gate(self, capture, runs):
         ran = subprocess.run([sys.executable, str(ROOT / "scripts/cell_gate.py"), "--runs", str(runs), "--jsonl",

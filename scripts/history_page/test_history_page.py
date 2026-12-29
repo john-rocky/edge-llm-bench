@@ -7715,7 +7715,8 @@ class HistoryPage(unittest.TestCase):
 
     def test_a_failure_says_what_its_line_says(self):
         """The runtime stopped only where a signal ended it. A smaller code can be the bench's, and a job without a report never ran."""
-        for day, (rest, why) in enumerate((("rc=139", "the runtime stopped with an error (exit code 139)"), ("rc=5", "a run of it ended with an error (exit code 5)"),
+        for day, (rest, why) in enumerate((("rc=139", "the runtime stopped with an error (exit code 139)"),
+                                           ("exit=133", "the runtime stopped with an error (exit code 133)"), ("rc=5", "a run of it ended with an error (exit code 5)"),
                                            ("ddp=m1q-36 session=s job=j no-job-report", "the device lab gave no report of its job"),
                                            ("ddp=m1q-36 session=s job=j execution=e result=SUCCEEDED clean=0/3", "a run of it ended with an error"),
                                            ("preflight (exit 3)", "the check before the run stopped it (exit 3)")), 1):

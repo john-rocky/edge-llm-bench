@@ -323,7 +323,7 @@ def _read_notes(folder, name):
             if len(words) < 3:
                 continue
             backend = re.search(r"\bbackend=(\S+)", line)
-            code, context = re.search(r"\brc=(-?\d+)", line), re.search(r"\b(?:ctx|context-tokens)=(\d+)", line)
+            code, context = re.search(r"(?<![\w-])(?:rc|exit)=(-?\d+)", line), re.search(r"\b(?:ctx|context-tokens)=(\d+)", line)
             pick = next((w[8:] for w in words[3:] if w.startswith("sampler=")), "")
             text = "native-prompt=text" in words or words[0].endswith("-prompt-text")
             failures[(_with_backend(words[0].removesuffix("-prompt-text"), backend), words[1], file_of(line), words[2], code.group(1) if code else "", beside_of(line),
