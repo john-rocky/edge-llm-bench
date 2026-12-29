@@ -2432,6 +2432,21 @@ def job_message_case(tmp):
     dirs = sitting(os.path.join(tmp, "results/raw"), 1, names=True)
     facts = dp.sitting_facts(tmp, dirs)
     public_message_case(facts)
+    import record_truth
+    import sitting_facts
+    # A release can carry any rule by its own name when held_rows.py has no words for it.
+    rules = {*dp.held.WORDS, *dp.held.REPEAT, *dp.held.PERSON, *dp.ACTION, *record_truth.RULES,
+             *sitting_facts.MARKS, "busy-launch"}
+    refused = []
+    for rule in sorted(rules):
+        row = dp.held.Row(("runtime", "model", "task", "v2"))
+        row.add(rule, None)
+        tag, n, why = dp.held.release_words([dict(group=row.group, why_public=row.why())])[0]
+        back = [(rule, row.why()), (f"beside {tag}", f"{dp.lines_of(n)}, {why}")]
+        msg = dp.commit_message(dict(facts, rows_back=back), 1, 3, [])
+        if dp.REFUSED_WORDS.search(msg) or dp.STANDING_WORDS.search(msg) or dp.public_text(row.why()) not in msg:
+            refused.append(rule)
+    ok(not refused, f"every held row and release passes the message check (refused {refused})")
     # a hand sitting's cells file outside the repository: its file name only, never its private folder
     for outside in ("/Users/someone/work/drafts/p8/pair-3.cells", "~/work/pair-3.cells"):
         named = dp.quote_matrix(outside)
