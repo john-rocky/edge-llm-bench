@@ -1361,7 +1361,7 @@ CHECK_PROMPT
         log "gate: $gate — quarantine + cooldown ${GATE_COOLDOWN:-180}s, re-run once"
         mv "$OUT/${slug}.jsonl" "$OUT/${slug}.jsonl.attempt1"
         sleep "${GATE_COOLDOWN:-180}"
-        run_et_cell || echo "FAIL $rt $mid $task (gate retry)" >> "$OUT/FAILURES.txt"
+        run_et_cell || echo "FAIL $rt $mid $task backend=$backend (gate retry)" >> "$OUT/FAILURES.txt"
         gate2="$(python3 "$REPO/scripts/cell_gate.py" --runs "$runs" --jsonl "$OUT/${slug}.jsonl" 2>/dev/null)" || true
         case "$gate2" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
           echo "GATE_FAIL $rt $mid $task first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
@@ -1482,7 +1482,7 @@ post_capture_gate(){
       log "gate: $gate — quarantine + cooldown ${GATE_COOLDOWN:-180}s, re-run once"
       mv "$OUT/${slug}.jsonl" "$OUT/${slug}.jsonl.attempt1"
       sleep "${GATE_COOLDOWN:-180}"
-      run_capture || echo "FAIL $rt $mid $task${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt}${build:+ engine-build=$build} (gate retry)" >> "$OUT/FAILURES.txt"
+      run_capture || echo "FAIL $rt $mid $task${backend:+ backend=$backend}${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt}${build:+ engine-build=$build} (gate retry)" >> "$OUT/FAILURES.txt"
       gate2="$(python3 "$REPO/scripts/cell_gate.py" --runs "$runs" --jsonl "$OUT/${slug}.jsonl" 2>/dev/null)" || true
       case "$gate2" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
         echo "GATE_FAIL $rt $mid $task${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt}${build:+ engine-build=$build} first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \

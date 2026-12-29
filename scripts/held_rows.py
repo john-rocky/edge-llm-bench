@@ -125,6 +125,17 @@ def named_row(line):
     return (*parts[:3], next((p.split("=", 1)[1] for p in parts[3:] if p.startswith("beside=")), ""))
 
 
+def mac_failure_arm(line):
+    """The Mac runner names the CLI runtime and backend separately."""
+    from render_dashboard import arm_of
+    name = named_row(line)
+    if name and line.startswith("FAIL "):
+        opts = dict(word.split("=", 1) for word in line.split() if "=" in word)
+        if opts.get("backend") or ("round" in opts and name[0] in ("litert-lm", "llama.cpp")):
+            return arm_of("mac", name[0], opts)
+    return None
+
+
 def groups_named(name, groups):
     """The groups of a dir that a named row means. An Android failure line can name the bare runtime while the records
     carry the backend's arm (session_check.cell_records reads it the same way)."""
@@ -335,7 +346,11 @@ def plan(results, dirs):
                 groups = d.missing()
             elif rule in ("failures", "flagged", "flagged-text"):
                 name = named_row(detail)
-                groups = name and (groups_named(name, d.groups) or [row_group(*name)])
+                arm = mac_failure_arm(detail) if d.session.get("platform") == "mac" else None
+                if arm:
+                    groups = [row_group(arm, *name[1:])]
+                else:
+                    groups = name and (groups_named(name, d.groups) or [row_group(*name)])
             else:
                 groups = {m["group"] for m in about}
             release = bool(groups) and all(len(g) > 3 for g in groups)

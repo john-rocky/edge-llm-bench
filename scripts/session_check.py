@@ -1370,10 +1370,14 @@ class Check:
         tag = next((w[7:] for w in parts[3:] if w.startswith("beside=")), None)
         pick = next((w[8:] for w in parts[3:] if w.startswith("sampler=")), None)
 
-        def named(arm):
+        mac_arm = held_rows.mac_failure_arm(line)
+
+        def named(arm, record):
+            if mac_arm and platform_of(record) == "mac":
+                return arm == mac_arm
             of_build = arm != without_metal(arm)    # LiteRT-LM's Metal build: its line names it, and no other line means it
             return of_build == build and (build or arm == rt.removesuffix("-prompt-text") or arm.startswith(rt + "-") and arm not in side_only)
-        return [(p, r) for p, r in recs if named(record_arm(r) or "")
+        return [(p, r) for p, r in recs if named(record_arm(r) or "", r)
                 and (not pick or sampler_of(r) == pick)
                 and text_prompt(r) == ("native-prompt=text" in parts or rt.endswith("-prompt-text"))
                 and (r.get("model") or {}).get("id") == model and r.get("task") == task
