@@ -1,0 +1,53 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-29T14:53:59+09:00",
+ "written_by": "scripts/session_check.py ea9f5cfdc",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "core-ai-ane core-ai/qwen3-4b-stock-ctx2048 long-context-1024-gen256 (1.0.0-10-gbd3c539)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do on a phone that a cloud model can't. Let me start by recalling what on-devi…",
+   "run_rules": {
+    "496187B1-41FC-4921-B486-37D2ACE7C901": [],
+    "49FC3855-7A6B-431E-BF55-FB6922BC9309": [],
+    "6A5C3305-6EDD-45C8-A068-2803E712C212": [],
+    "DFD18D1D-15D4-47E8-BD8E-0D23E8818C30": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "Okay, the user wants an explanation of on-device AI in simple terms. Let me start by understanding what on-device AI is. From what I remember, AI is a big topi…",
+   "run_rules": {
+    "1797C206-0123-4FCC-B783-AC4D9B29B807": [],
+    "21742D41-C9FB-4A70-8FCE-9F74C907E0D3": [],
+    "7FFCC332-5697-4033-B11F-1DF89383B8E3": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "BB626D4F-2B50-47C8-9F5F-B9B624E6D23F": [],
+    "D84B063A-8030-4DDA-9E97-A312856E2E86": [],
+    "ED42876F-6E96-46A4-BC61-E420A04D4B13": []
+   }
+  }
+ }
+}
