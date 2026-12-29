@@ -15,9 +15,9 @@ As of 2026-12-23 it was checked with made-up phones only: no session on a real p
 
 | for | you need |
 |---|---|
-| the plan | this repository and python3; two clones, below |
+| the plan | this repository, Python 3.9 or newer and the two clones below |
 | a session | a cloud phone, billed to your project: steps 1 and 2 of [ddp-phone.md](ddp-phone.md). Or a Galaxy S26, a Pixel 8a or a Pixel 11 Pro on a USB cable (`--route adb:s26`, `adb:pixel8a`, `adb:pixel11pro`): it needs `adb`, and the first try says which file wants the phone's serial number |
-| the search for a commit | a Linux machine you reach by ssh, with git, git-lfs, bazelisk, python3 and an Android NDK |
+| the search for a commit | a Linux machine with git, git-lfs, bazelisk, python3 and an Android NDK: one you reach by ssh, or the one you sit at with `--build-host local` |
 
 ```bash
 git clone --filter=blob:none --no-checkout https://github.com/google-ai-edge/LiteRT-LM ~/src/LiteRT-LM
@@ -26,14 +26,14 @@ git clone --filter=blob:none --no-checkout https://github.com/google/XNNPACK ~/s
 
 ## Three steps
 
-**1. The plan.** Nothing is measured, built or billed. `:74` is the line of the row in the cells file; `--metric` is
-`prefill` (prompt speed) or `decode` (reply speed). If `./bench digest` or a cloud week found the fall, the text prints the command
-for it under "Slower". It names the file with the fall in place of the row and the versions: `.dashboard/history/changes.json:2` is the
-second fall of that file, and without a number the command lists them all. After `./bench digest --results <folder>` the file is
+**1. The plan.** Nothing is measured, built or billed. `:68` is the line of the row in the cells file; `--metric` is
+`prefill` (prompt speed) or `decode` (reply speed). If `./bench digest` or a cloud week found a fall that this search can
+take, the text prints the command for it under "Slower". It names the file with the fall in place of the row and the versions:
+`.dashboard/history/changes.json:2` is the second fall of that file. Without a number the command takes the only fall, or lists them when there are several. After `./bench digest --results <folder>` the file is
 `<folder>/page/changes.json`.
 
 ```bash
-./bench bisect matrices/dashboard-text-v1.cells:74 --good v0.18.0 --bad v0.19.0 --metric decode \
+./bench bisect matrices/dashboard-text-v1.cells:68 --good v0.18.0 --bad v0.19.0 --metric decode \
     --route ddp:m1q-36 --src "$HOME/src/LiteRT-LM" --clone XNNPACK="$HOME/src/XNNPACK" \
     --campaign my-search --dry-run
 ```
@@ -45,11 +45,12 @@ phone minutes and builds the whole search may take. That can be more than a day 
 With a phone on your own cable (`--route adb:<key>`) the same lines come before the first session too, and say that the search takes the phone.
 
 **2. One session: does the drop come back?** The same command with `--max-sessions 1 --go` in place of `--dry-run`. The answer is
-the line under question 1. Exit 8: there is no drop, you are done. Exit 1 with "too small to decide in one session": no drop
-was seen, but one of 3 to 5 % may be there. Measure once more with `--turns 6` and a new `--campaign`; the same command only reads
-the first session again. Exit 5: the last line names the next question. If that is
-the first question again, one session was not enough: `--max-sessions 2`. If it is another one, the drop is there: go on with
-step 3. With any other exit the last line says what the next step needs.
+the line under question 1. Exit 8: there is no drop, or the two versions did not do the same work. The line says which, and you are done. Exit 1 with "too small to decide in one session": the text says how
+large a drop may still be there. If that much matters, measure once more with `--turns 6` and a new `--campaign`; the same command only
+reads the first session again. On exit 5, look for `stopped:` after the timestamp. If it mentions `--max-dollars`,
+the next session may cost more than your limit. If the first question comes up again or the caches need to match,
+repeat with `--max-sessions 2`. Go on with step 3 once the drop is confirmed. With any other exit the last line gives the code. When that line is
+`BISECT_DONE`, `BISECT.md` says what was found. After `BISECT_STOP`, the line itself gives the reason.
 
 `--go` is your word that a billed session, and later a build, may start. Whether a version is slower is decided by one rule,
 `scripts/changed.py`; until it has, this tool says "lower in this session, not decided yet" and spends nothing without `--go`.
@@ -103,7 +104,7 @@ with it taken out has the same speed as before: it is not the cause, or somethin
 
 **Do not report a commit from any line of this table but the first.**
 
-| exit | last line starts with | what it means |
+| exit | verdict or reason | what it means |
 |---|---|---|
 | 0 | `commit`, `merge` | shown by taking it out, in two sessions. `DRAFT.md` holds a text for you to check and rewrite |
 | 1 | `candidate` | one commit is left, but it was not shown to be the cause |

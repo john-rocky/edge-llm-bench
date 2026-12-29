@@ -8,7 +8,7 @@ A neutral, reproducible benchmark harness for local LLM engines on real devices.
 | How many school maths questions does a file answer correctly? | [Count right answers](docs/right-answers.md) with `./bench answers` |
 | Is LiteRT-LM faster than the best of the others, and where? | `./bench page --subject litert-lm` shows the [listed processors](methodology/first-screen.tsv) first, then the others by device, and ranks only comparable runs (one to three minutes) |
 | Where are your newest numbers? Is the new release in them? | `./bench dashboard` writes `DASHBOARD.md`: a table for each Mac and phone, with the engine version and the day of every number |
-| Is my model in the weekly run? If not, why? | `./bench track <model> --dry-run`, with the name it has on Hugging Face. It counts planned rows, not stored numbers |
+| Is my model in the weekly run? If not, why? | `./bench track <model> --dry-run`, with the name it has on Hugging Face. It counts the runs that are stored and the rows that are planned |
 | Which operation takes the time when a model is slow? | `./bench profile "<row>"` reruns an Android LiteRT-LM CPU or GPU row and shows time by operation. Read [a saved profile](results/raw/2026-09-11-catalog-x13-s26-android/profiles/PROFILE.md) offline. |
 | Do my numbers agree with yours? | `./bench check-against mine.csv`, with your numbers in [these columns](docs/check-against.md) |
 | Can this run every week, on phones in my own cloud project? | yes: write [two values](docs/cloud-week.md), the project and a bucket. A first run costs about 0.81 dollars, a week at most 36 (55 with a new LiteRT-LM release). `./bench cloud-week --first --dry-run` needs no account. With `--stand-in` in place of `--dry-run` you see a whole run, also without an account, with made-up numbers. You can also run [weekly on your own Mac](docs/weekly-on-your-mac.md). |
@@ -58,7 +58,7 @@ This clone leaves out the raw records, which take about 1 GB of disk space. `das
 Run these commands from the top of your clone.
 
 ```bash
-export BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket>
+export BENCH_CLOUD_PROJECT='my-project' BENCH_CLOUD_BUCKET='my-bucket'
 ./bench cloud-week --first
 ```
 

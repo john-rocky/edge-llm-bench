@@ -10,12 +10,12 @@ New here? [engine-bisect-guide.md](engine-bisect-guide.md) is the one page to st
 # (public source files are read for it; nothing is measured, built or billed)
 ./bench bisect 2026-01-01-s26-model1b-cpu-1024 --route ddp:m1q-36 --dry-run
 # the walk, from an alert of logs/dashboard-job/bisect-requests.json or from a row (<cells file>:<line>)
-./bench bisect matrices/dashboard-text-v1.cells:74 --good v0.18.0 --bad v0.19.0 --metric prefill --route ddp:m1q-36 \
+./bench bisect matrices/dashboard-text-v1.cells:68 --good v0.18.0 --bad v0.19.0 --metric prefill --route ddp:m1q-36 \
     --clone XNNPACK="$HOME/src/XNNPACK" --build-host builder --build-work /data/bisect --build-ndk /opt/android-ndk-r29
 # from a fall in the change file of ./bench digest: the row, the versions and the speed are read from it (:2 = the second it lists)
 ./bench bisect .dashboard/history/changes.json:2 --route ddp:m1q-36 --dry-run
-# the same questions asked of records that are on disk already: nothing is measured or built
-./bench bisect matrices/dashboard-text-v1.cells:74 --good v0.18.0 --bad v0.19.0 --metric prefill --replay results/raw/<campaign>
+# the same questions asked of records that are on disk already ($campaign = the name of their folder): nothing is measured or built
+./bench bisect matrices/dashboard-text-v1.cells:68 --good v0.18.0 --bad v0.19.0 --metric prefill --replay "results/raw/$campaign"
 ```
 
 A changed **answer** (`--verdict text:contains=…`) is searched in another way, one commit per session: the second half

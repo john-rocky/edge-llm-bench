@@ -30,7 +30,7 @@ Then write two values and start:
 git clone --depth 1 --filter=blob:none --sparse https://github.com/john-rocky/edge-llm-bench
 cd edge-llm-bench
 git sparse-checkout set --no-cone '/*' '!/results/raw/'
-export BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket>
+export BENCH_CLOUD_PROJECT='my-project' BENCH_CLOUD_BUCKET='my-bucket'
 ./bench cloud-week --first --dry-run    # what it would do and cost; needs no account
 ./bench cloud-week --first
 ```
@@ -93,10 +93,10 @@ If some runs fail but every row still has a number, the last line names the fail
 **Without GitHub,** let any scheduler start the command once a day. As a line of a crontab:
 
 ```
-17 3 * * * cd <your clone> && PATH=<folder of gcloud>:$PATH BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket> EDGE_LLM_BENCH_SCHEDULED=1 ./bench cloud-week >> cloud-week.log 2>&1
+17 3 * * * cd '/path/to/clone' && PATH='/path/to/gcloud/bin':$PATH BENCH_CLOUD_PROJECT='my-project' BENCH_CLOUD_BUCKET='my-bucket' EDGE_LLM_BENCH_SCHEDULED=1 ./bench cloud-week >> cloud-week.log 2>&1
 ```
 
-Set [`tell`](#settings) there too: nobody reads that log, and without `tell` a number that got slower stands only in its last line and on the page.
+Set [`tell`](#settings) there too. Without it you learn that a number got slower only from the last line of that log, the page, `page/digest.txt` or `page/changes.json`.
 
 That computer has to stay signed in. A company can let a sign-in with `gcloud auth login` end after 1 to 24 hours. A virtual machine in Google Cloud signs in as its own service account: give that account the two roles above, and the machine the access scope `cloud-platform`.
 
@@ -137,7 +137,7 @@ A job is sent only if the most it can cost still fits. If the money is short, th
 
 **A shared spending limit.** Put an executable file named `~/.config/edge-llm-bench/before-paid-job` on each computer that sends jobs. After the weekly limit check, the runner passes two arguments. The first is the lab timeout in minutes multiplied by the price per minute, in dollars with two decimals. The second is the job name. The weekly limit also allows time for file transfers. Only exit 0 within 30 seconds lets the job go ahead. A refusal or a file that cannot run ends that job and the week continues. The runner shows the command's output. A missing file changes nothing. `--dry-run` says when the file is there and never runs it.
 
-Save this four-line example as the file and run `chmod +x ~/.config/edge-llm-bench/before-paid-job`. It reserves up to ten dollars per day in a text file in your home folder. It uses `flock` on Linux so simultaneous runs sharing the file take turns. Reservations stay even if a job runs short or the lab refuses it.
+Run `mkdir -p ~/.config/edge-llm-bench`, save this example as the file and run `chmod +x ~/.config/edge-llm-bench/before-paid-job`. It reserves up to ten dollars per day in a text file in your home folder. It uses `flock` on Linux so simultaneous runs sharing the file take turns. Reservations stay even if a job runs short or the lab refuses it.
 
 ```sh
 #!/bin/sh -e
@@ -196,7 +196,7 @@ A file `cloud-week.json` changes the defaults. It lies where you start the comma
 | `engines` | | your own builds of LiteRT-LM: `[{"label": …, "archive": "gs://…", "sha256": …}]` |
 | `tell` | | a command that gets the path of a text when a number changed, when a number may have changed and the next run decides, when that run confirms it or does not show it any more, when a number that had recovered falls again, when a build of your own gave no number, or when a run did without something it was asked for or did not end well; examples for [a chat](examples/tell-chat.sh) and [a file](examples/tell.sh) |
 | `alive` | | a command called once at the end of each scheduled start, even when nothing was due. It gets a file with one line giving the UTC time, what happened and when the next week may begin (`-` if still running or unknown). [Two ways to hear when the computer goes silent](weekly-on-your-mac.md#when-the-mac-does-not-start-at-all) |
-| `hook` | | a command that gets the results folder of each phone, once |
+| `hook` | | a command that gets each finished results folder, once at most |
 | `results` | `"cloud-week-results"` | the folder for the results; on GitHub inside your repository, because the job looks only there for a changed number |
 | `page_url` | | the address of the page, if you publish it yourself; the text and the last line name it |
 
@@ -215,11 +215,11 @@ A nightly build can be measured too, but the command does not find it by itself:
 
 In a list of your own, give a LiteRT-LM row on the GPU four starts (`runs=4`). The first one builds a cache and does not count, and a comparison of two versions needs three that do: with fewer, a new release runs beside the old one for four weeks instead of two.
 
-A list for the iPhone needs the names, sizes and sha256 of its model files beside it, in `other.files.json`, as [ours](../matrices/ddp-iphone-weekly-v1.files.json) has them. Its rows can set `runs`, `context-tokens`, `cool-wait`, `backend` and `turns`. A row that asks for anything else, for example `ynnpack=1`, is not measured: the command names the row and the setting before it sends a job, and ends with exit code 1.
+A list for the iPhone needs the names, sizes and sha256 of its model files beside it, in `other.files.json`, as [ours](../matrices/ddp-iphone-weekly-v1.files.json) has them. Its rows can set `runs`, `context-tokens`, `cool-wait`, `backend`, `turns`, `mlx-native-step`, `context-was` and `native-prompt` (an app that does not know `native-prompt=text` leaves the row out). A row that asks for anything else, for example `ynnpack=1`, is not measured: the command names the row and the setting before it sends a job, and ends with exit code 1.
 
 A model file from a Hugging Face repository that is not public can be measured too: set `HF_TOKEN`, on GitHub as a secret of that name. Use a token that may only read that repository. The log names the models and their files, so let the repository with the workflow be a private one then.
 
-`./bench cloud-week --dry-run` asks for the first byte of every file of your own lists. It names the rows whose file it does not get, and its exit code is not 0 then. The same holds for a build of `engines` that it cannot use. Without a sign-in it cannot read your build at all: it then counts the build's rows like those of the LiteRT-LM release it starts from, says so, and checks nothing of the archive.
+`./bench cloud-week --dry-run` asks the Hub for the first byte of every model file that the planned jobs of your own lists need. It names the rows whose file it does not get, and its exit code is not 0 then. The same holds for a build of `engines` that it cannot use. Without a sign-in it cannot read your build at all: it then counts the build's rows like those of the LiteRT-LM release it starts from, says so, and checks nothing of the archive.
 
 Every row of a list is read before anything is paid. A word that the command does not know, for example a misspelled one, or a row that stands there twice stops it with exit code 2 and the number of the line.
 
@@ -241,11 +241,11 @@ Speculative decoding is off except in the “With and without a helper model” 
 
 On your Mac, [`./bench helpers`](helper-models.md) lists the models you can measure with and without a helper and shows how to start.
 
-`./bench page` writes `index.html`, and `./bench digest` writes `digest.txt` and `changes.json`. Every run calls both; with `--results <folder>` you can call them for any results folder. `digest` ends with exit code 0 when no change is certain, 10 when a number changed (no error), and 2 when it cannot read the folder. Two versions with fewer than three runs a side are "cannot tell" there (`cannot_tell` in `changes.json`): neither changed nor unchanged. With `--run` and the name of a folder in `raw/`, `digest` says what that run said when it was made, also after later runs.
+`./bench page` writes `index.html`, and `./bench digest` writes `digest.txt` and `changes.json`. A run calls both when it has new results; with `--results <folder>` you can call them for any results folder. `digest` ends with exit code 0 when no change is certain, 10 when a number changed (no error), and 2 when it cannot read the folder. Two versions with fewer than three counted runs a side are usually "cannot tell" there (`cannot_tell` in `changes.json`): neither changed nor unchanged. Two runs a side are enough only for a large change whose runs do not overlap. With `--run` and the name of a folder in `raw/`, `digest` says what that run said when it was made, also after later runs.
 
-Under a line that says "Slower" stands a command: it searches for the release, the library or the commit behind the fall ([guide](engine-bisect-guide.md)). As printed, it shows the plan and the price and bills nothing.
+Under "Slower" stands a command when the search can take the fall, which is a speed of LiteRT-LM on an Android phone. It looks for the release, the library or the commit behind it ([guide](engine-bisect-guide.md)). As printed, it shows the plan, with the price when the phones are rented, and bills nothing.
 
-The three files in `page/` are those of the newest run. The bucket also keeps those of every run, as `page/0001.html`, `page/0001.txt` and `page/0001.json`. Where a run makes its page again at a later start, that one is `page/0001-2.html`, and so on. A record that comes back damaged is named and does not count; the other records of the phone do.
+The three files in `page/` are those of the newest run, if the run may overwrite files in the bucket. Its text names those it could not replace. The bucket also keeps those of every run, as `page/0001.html`, `page/0001.txt` and `page/0001.json`. Where a run makes its page again at a later start, that one is `page/0001-2.html`, and so on. A record that comes back damaged is named and does not count; the other records of the phone do.
 
 Keep all of `edge-llm-bench/week/`. Each run reads earlier records to compare versions and to see how much repeated runs of a version vary. Keep `automation/sessions/` until you have imported older archives, and keep a local run's `ddp/` until you have imported its folder. New archives include the session outputs the import needs. The models and programs in `automation/inputs/` are copied again as needed.
 

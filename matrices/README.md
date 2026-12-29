@@ -1,9 +1,7 @@
 # Matrix cell files
 
 Each line defines one benchmark configuration. The platform runners (Mac, iPhone, Android, Windows)
-and regression tools read the same format. It replaces the lists in
-`scripts/cells_*.txt` without tying the format to particular models. Those older files record
-which configurations the published runs used.
+and regression tools read the same format, which replaced `scripts/cells_*.txt`.
 
 ## Grammar
 
@@ -12,12 +10,12 @@ which configurations the published runs used.
 ```
 
 - Whitespace-separated, `#` starts a comment, blank lines ignored.
-- `platform`: `ios` | `mac` | `android` | `windows`. Runners filter to their own platform and
+- `platform`: `ios` | `mac` | `android` | `windows` | `linux`. Runners filter to their own platform and
   ignore the rest, so one file can describe a cross-platform matrix. `windows` rows run through
   `scripts/windows_ssh_executor.py` (`windows/README.md`), not through `./bench matrix`.
 - `runtime`: a `RuntimeKind` raw value (`mlx-swift`, `llama.cpp`, `litert-lm`,
   `core-ai`, `cactus`, `coreml-llm`, `executorch`, `anemll`, `apple-fm`),
-  `uzu` (Mac-only Python SDK driver; `docs/uzu-arm-v1.md`), or
+  `mlx-lm` or `mlx-vlm` (Mac), `litert` (Mac and Android TTS), `uzu` (Mac, `docs/uzu-arm-v1.md`), or
   `onnxruntime-genai` (ONNX Runtime GenAI on a published GenAI folder:
   `scripts/ortgenai_mac.py` on the Mac, `android/bench/run_cell.py` on Android;
   every row names `backend=`, `file=`, `revision=` and `context-tokens=`;
@@ -44,7 +42,7 @@ which configurations the published runs used.
 | key | meaning |
 |---|---|
 | `beside=<tag>` | a newer release measured beside the pinned line in the same session, with a slot of its own ([docs/dashboard-cells-v1.md](../docs/dashboard-cells-v1.md), "A newer release beside the pinned row"). On the Mac a `litert-lm`, `llama.cpp` or `mlx-swift` line with it stands right after its pinned line and runs a second program (`./bench setup mac --beside <tag>`, for MLX Swift `python3 scripts/build_mac_beside.py <version> --register`) |
-| `runs=N` | process-launch run count for this cell (default: runner's `RUNS`, 4) |
+| `runs=N` | how often the row runs. On Android and Windows these are launches (3 when nothing is said), on a Mac and an iPhone the passes of one launch (4 when nothing is said, 3 on the iPhones of `./bench cloud-week`). MLX's Python packages and `llama-server` make one pass more on a Mac, a first one that does not count |
 | `context-tokens=N` | forwarded to the harness `--context-tokens` |
 | `max-tokens=N` | forwarded to the harness `--max-tokens` |
 | `turns=<label>` | Adjacent Mac rows with the same label and task run forwards and backwards (A B C C B A). Each row keeps both launches in one file. The retry gate stays off for these rows. |
@@ -60,7 +58,7 @@ which configurations the published runs used.
 | `native-prompt=text` | LiteRT-LM `native-benchmark-PxD` only. Give LiteRT-LM the matching long-context text repeated to at least 2P words. It cuts the text to P tokens. Omit for the original fill. A mixture of experts reads the fill faster than a text, so its rows need the option, and `scripts/validate_cells.py` warns without it. Update yardstick or BenchmarkApp if the runner refuses the row. |
 | `mlx-native-step=package` or `mlx-native-step=<n>` | Mac and iPhone `mlx-swift` native benchmarks use the package's own prompt step by default. A trial can request 1 to 1023 tokens. |
 | `sampler=file\|top1` | On Mac and iPhone LiteRT-LM text and forced benchmark rows using the CPU or GPU, `file` uses the model's sampler and `top1` takes the most likely token. |
-| `drafter=on\|off\|adaptive` | Android `litert-lm` / `llama.cpp` and Mac `litert-lm` / `mlx-swift` / `mlx-vlm` / `llama.cpp` text rows: the same row twice, with and without a small helper model that guesses the next tokens for the large one to check (speculative decoding, MTP). Both rows stand in one file. Pair `off` with `on`, or with `adaptive` on LiteRT-LM v0.19.0 or later, where the program decides when to use the helper. The [LiteRT-LM guide](https://developers.google.com/edge/litert-lm/cli/usage#mtp) recommends `on` on GPUs. Use `adaptive` for a file whose own page recommends it. The list check refuses a single half, a task with forced token counts, an engine build without the switch and a file that holds no helper model (`models/drafters.json`, written by `scripts/drafters.py`). Both take the likeliest token each time (LiteRT-LM `--sampler_top_k=1`, llama.cpp `--temp 0`, MLX Swift `temperature: 0`, mlx-vlm `temperature=0`). The records' runtime ends in `-drafter-on`, `-drafter-off` or `-drafter-adaptive`, so none of them is pooled or ranked with the row without the word. An `on` run whose log does not show the helper model at work counts nowhere. Why the other runtimes have no such row: `NO_DRAFTER` in `scripts/validate_cells.py`. To compare the two runs on your Mac, write the list with `python3 scripts/drafters.py rows qwen3.5-4b --out pair.cells`, put `{"devices": ["this-mac"], "lists": {"this-mac": "pair.cells"}}` in a settings file beside it and run `./bench cloud-week --settings FILE`. |
+| `drafter=on\|off\|adaptive` | Android `litert-lm` / `llama.cpp` and Mac `litert-lm` / `mlx-swift` / `mlx-vlm` / `llama.cpp` text rows: the same row twice, with and without a small helper model that guesses the next tokens for the large one to check (speculative decoding, MTP). Both rows stand in one file. Pair `off` with `on`, or with `adaptive` on LiteRT-LM v0.19.0 or later, where the program decides when to use the helper. The [LiteRT-LM guide](https://developers.google.com/edge/litert-lm/cli/usage#mtp) recommends `on` on GPUs. Use `adaptive` for a file whose own page recommends it. The list check refuses a single half, a task with forced token counts, an engine build without the switch and a file that holds no helper model (`models/drafters.json`, written by `scripts/drafters.py`). Both take the likeliest token each time (LiteRT-LM `--sampler_top_k=1`, llama.cpp `--temp 0`, MLX Swift `temperature: 0`, mlx-vlm `temperature=0`). The records' runtime ends in `-drafter-on`, `-drafter-off` or `-drafter-adaptive`, so none of them is pooled or ranked with the row without the word. An `on` run whose log does not show the helper model at work counts nowhere. Why the other runtimes have no such row: `NO_DRAFTER` in `scripts/validate_cells.py`. On Mac, get `mlx-vlm` setup from `./bench helpers qwen3.5-4b --dry-run`. Then run `python3 scripts/drafters.py rows qwen3.5-4b --out pair.cells`, save `{"devices": ["this-mac"], "lists": {"this-mac": "pair.cells"}}` beside it as `FILE` and run `./bench cloud-week --settings FILE`. |
 | `drafter-file=<name>` | with `drafter=` on Android `llama.cpp` rows: the helper model's GGUF in the same Hub repository, where it is a file of its own (`mtp-gemma-4-E2B-it.gguf`). It is sent to the phone for the `on` row only. On a Mac omit this option on both halves if the model's own GGUF holds the helper. For a separate helper, name it on both halves as `FILE.gguf` or `OWNER/NAME/FILE.gguf` for another repository. Both run in the pinned `llama-server` ([example](mac-llama-helper.cells)). On Mac `mlx-swift` and `mlx-vlm` rows: the helper model's own Hub repository (`mlx-community/Qwen3.5-4B-MTP-4bit`), named in both rows |
 | `adapter=igpu` | `windows` `litert-lm` `backend=gpu` rows only: the GPU the row asks Windows for, when it is not the one the engine takes by itself (the discrete one). `igpu` = the integrated GPU, through Windows' per-app graphics preference (`GpuPreference=1;` on the tool's exe; `windows/run_job.ps1` sets it before each run and removes it after). Arm identity: the records carry `litert-lm-gpu-igpu`, each keeps the GPU its run's log selected (`conditions.gpuAdapter`), and a run whose log names another GPU, or that ran without its value, is not counted (`windows/README.md` "Two GPUs") |
 | `threads=N` | How many CPU threads the engine runs with: Windows CPU rows of LiteRT-LM and llama.cpp (1–16) and Mac rows of ExecuTorch with `backend=xnnpack` (1–32). The record and its harness stamp name the count, and the row stays in the same column of the tables. A Windows CPU row of llama.cpp also takes `threads-prompt=N`, the count for the prompt alone. |
@@ -89,8 +87,7 @@ which configurations the published runs used.
 - `release-regression-litert.cells` — the cells re-measured when a LiteRT-LM
   release ships.
 - `dashboard-text-v1.cells` — the dashboard's initial text-only model set
-  (Gemma 4 E2B/E4B, Qwen3 0.6B/1.7B/4B) across LiteRT-LM / MLX / llama.cpp on
-  every platform, plus (v2, 2026-09-08) the Core AI arm on iPhone and Mac —
+  (Gemma 4 E2B/E4B, Qwen3 0.6B/1.7B/4B) with LiteRT-LM and llama.cpp on Android, iOS and Mac, and MLX Swift on iOS and Mac, plus (v2, 2026-09-08) Core AI on iPhone and Mac —
   own side-loaded exports, the Gemma 4 rows `exclude=` with their reason —
   with Qwen3.5-0.8B and LFM3-1.7B on all three platforms and Qwen3.8-27B
   and Gemma 4 26B-A4B on Mac since 2026-12-19. See
@@ -102,10 +99,9 @@ which configurations the published runs used.
   instrument (LiteRT-LM `main` `omni/asr` CLI) are defined in `docs/asr-rtf-v1.md`.
 - `dashboard-text-v1-android-{t,qwen06,qwen17,e2b,qwen4b-short,qwen4b-long,b2}.cells` split the Android rows for storage
   or time limits. The job can rotate pushed copies between files.
-- `dashboard-text-v1-ios-{t,b,a}.cells` and `dashboard-text-v1-mac-{t,u,b,a}.cells` split the iPhone 18 Pro and M4 Max
+- `dashboard-text-v1-ios-{t,b1,b2,a}.cells` and `dashboard-text-v1-mac-{t,u,b,a}.cells` split the iPhone 18 Pro and M4 Max
   sets into one session per file. On each platform, part t covers the 2026-12-19
-  additions (the Mac's two large models: part u). Every split starts with the parent set's session anchor and keeps
-  the parent's rows byte-identical and in order.
+  additions (the Mac's two large models: part u). Every split starts with the parent set's anchor and keeps the parent's rows in their order. It can leave an option of a row out.
 - `iphone-beside-v1.cells` — the short list for an engine's new version beside the pinned one on the iPhone
   (scripts/iphone_beside.py takes the rows of the engine that differs; no `beside=` on ios rows).
 - `vl-response-v1.cells` — the vision-language response-time cells (SmolVLM2-500M,
@@ -140,4 +136,4 @@ python3 scripts/validate_cells.py --catalog catalog.json FILE # preflight model 
 
 `catalog.json` comes from `yardstick list --json` (the Mac CLI compiles the same
 `ModelCatalog.swift` the iOS app ships, so it validates iPhone cells too).
-CI runs the plain form on every push (`cells-valid` job).
+CI runs the plain form on pull requests and pushes to `main` (`cells-valid` job).
