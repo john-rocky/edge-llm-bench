@@ -27,7 +27,7 @@ for _p in (pathlib.Path(__file__).resolve().parent, pathlib.Path(__file__).resol
 import cpu_library  # noqa: E402
 import cpu_weights  # noqa: E402
 import parsers  # noqa: E402
-from litertlm_timing import first_times  # noqa: E402
+from litertlm_timing import first_times, mtp_report  # noqa: E402
 
 PINS_PATH = pathlib.Path(__file__).resolve().parents[1] / "windows" / "engine-pins.json"
 SCRIPT = "litertlm_package_windows.py"
@@ -86,6 +86,8 @@ def launch(row, file: str, budget: int | None, passes: int, pin: dict, cache: st
             args += ["--native-prompt-file", f"{{job}}\\prompts\\{row.task}.txt"]
     else:
         args += ["--chat", f"{{job}}\\prompts\\{row.task}.txt", "--max-output", str(budget)]
+    if row.drafter:
+        args.append(f"--drafter={row.drafter}")
     if row.adapter:
         return {"tool": folder + "\\pyreal", "exe": "python.exe", "args": args, "env": {"PYTHONHOME": PYTHON_HOME}}
     return {"tool": folder, "exe": "py\\python.exe", "args": args}
@@ -232,5 +234,6 @@ def read(row, console: str, file: str, passes: int, pin: dict, adapter_substr: s
     version, artifact = engine(head, pin)
     if head and version.startswith("unknown"):
         flags.append("engine-not-the-pinned-one")
-    return {"samples": samples, "clocks": clocks, "texts": [str(run.get("answer") or "") for run in runs], "conditions": cond, "flags": flags, "off": bool(off),
+    return {"drafts": [mtp_report(run) if run.get("mtp_num_draft_tokens") else None for run in runs],
+            "samples": samples, "clocks": clocks, "texts": [str(run.get("answer") or "") for run in runs], "conditions": cond, "flags": flags, "off": bool(off),
             "engine": (version, artifact)}

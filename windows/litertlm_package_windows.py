@@ -37,11 +37,15 @@ def one_message(engine, ready, text, budget, turn):
     """The benchmark info of one turn, with the answer and the seconds to its first token and first text."""
     with engine.create_conversation(**turn.options) as talk:
         pieces, channels, first, start = [], set(), None, time.perf_counter()
+        stats = None
         for piece in talk.send_message_stream(text):
             first = first if first is not None else time.perf_counter() - start
+            stats = getattr(piece, "executor_stats", None) or stats
             channels.update(piece.channels)
             pieces += [*piece.channels.values(), str(piece)]
         info = chat_times(talk, ready, start, first)
+    if stats and isinstance(stats.metrics, dict):
+        info.update({k: v for k, v in stats.metrics.items() if k.startswith("mtp_")})
     return dict(info, max_output_tokens=budget,
                 reached_max_output=info["last_decode_token_count"] >= budget, channels=sorted(channels), answer="".join(pieces))
 
@@ -58,6 +62,7 @@ def main():
     parser.add_argument("--native-prompt-file")
     parser.add_argument("--decode", type=int)
     parser.add_argument("--chat")
+    parser.add_argument("--drafter", choices=("off", "on", "adaptive"))
     parser.add_argument("--max-output", type=int, default=128)
     parser.add_argument("--cache-dir")
     args = parser.parse_args()
@@ -65,6 +70,8 @@ def main():
         parser.error("--cache-dir is required on the CPU and only there")
     if bool(args.chat) == bool(args.prefill and args.decode):
         parser.error("either --chat or --prefill and --decode")
+    if args.drafter and not args.chat:
+        parser.error("--drafter needs --chat")
     threads = None if args.threads == "default" else int(args.threads)
     if args.backend == "gpu" and (threads is not None or args.ynnpack != "auto"):
         parser.error("--threads and --ynnpack are for the CPU")
@@ -87,13 +94,14 @@ def main():
         with open(args.native_prompt_file, encoding="utf-8") as f:
             prompt = f.read()
     plan = settings("package", litert_lm, args.backend, args.context, args.cache_dir, threads,
-                    args.ynnpack, args.prefill, args.decode, api="windows", prompt=prompt)
+                    args.ynnpack, args.prefill, args.decode, api="windows", prompt=prompt, drafter=args.drafter)
     if args.chat:
         with open(args.chat, encoding="utf-8") as f:
             text = f.read()
         engine = litert_lm.Engine(args.model, **plan.options)
         ready = time.perf_counter()
-        turn = settings("conversation", litert_lm, args.max_output)
+        turn = settings("conversation", litert_lm, args.max_output, "mac-gpu" if args.drafter else "stream",
+                        False if args.drafter else None)
         plan.record.update(turn.record)
         run = lambda: one_message(engine, ready, text, args.max_output, turn)
     else:

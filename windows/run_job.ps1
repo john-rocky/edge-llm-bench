@@ -1019,6 +1019,10 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
     # start, so only a file that changed meanwhile is read here)
     $modelSha = [ordered]@{}
     if (($Launch.args -join " ") -match "\{model:([^}]+)\}") { $modelSha = Get-ModelShas $Matches[1] }
+    if ($Launch.drafterFile) {
+        $draft = Get-ModelShas $Launch.drafterFile
+        foreach ($file in $draft.Keys) { $modelSha[$file] = $draft[$file] }
+    }
     $words = @($Launch.args | ForEach-Object { Quote-Arg (Resolve-Arg $_ (Split-Path $tool)) })
     $argLine = $words -join " "
     $weights = $null

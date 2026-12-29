@@ -386,10 +386,13 @@ def drafted(text):
         if not match or not int(match[2]):
             out.append(None)
             continue
-        accepted, guessed = int(match[1]), int(match[2])
-        out.append({"guessedTokens": guessed, "acceptedTokens": accepted,
-                    "acceptedPct": round(100 * accepted / guessed, 1), "tokensPerRound": float(match[3])})
+        out.append(draft_stats(int(match[1]), int(match[2]), float(match[3])))
     return out or [None]
+
+
+def draft_stats(accepted, guessed, length):
+    return {"guessedTokens": guessed, "acceptedTokens": accepted,
+            "acceptedPct": round(100 * accepted / guessed, 1), "tokensPerRound": length}
 
 
 def drafter_flags(drafts, drafter):
@@ -644,7 +647,7 @@ def llama_two_pass_gave_up(console):
     return why if re.search(r" (?:was not complete after|was not ready after|did not say where it listens within) \d+ s$", why) else ""
 
 
-def parse_llama_two_pass(console):
+def parse_llama_two_pass(console, *, drafts=None):
     """The console of android/bench/llama_two_pass.sh -> (passes, launch).
 
     passes = one {"metrics", "reply", "flags", "startedAt", "endedAt"} per pass the script began, in order. launch =
@@ -680,16 +683,21 @@ def parse_llama_two_pass(console):
             launch["stopped"] = int(words[0]) if words[0].lstrip("-").isdigit() else None
             launch["why"] = " ".join(words[1:])
     for n, one in enumerate(passes, 1):
-        one["metrics"], one["reply"], one["flags"] = parse_llama_server("\n".join(texts.get(n, [])))
+        counts = {}
+        one["metrics"], one["reply"], one["flags"] = parse_llama_server("\n".join(texts.get(n, [])), draft=counts)
+        if drafts is not None and counts.get("guessedTokens") and n <= len(drafts):
+            # The response has the counts even when the log lacks the mean length.
+            drafts[n - 1] = draft_stats(counts["acceptedTokens"], counts["guessedTokens"],
+                                        (drafts[n - 1] or {}).get("tokensPerRound"))
     launch["log"] = "\n".join(log)
     return passes, launch
 
 
-def llama_two_pass_results(console, context_tokens, budget, expected=2):
+def llama_two_pass_results(console, context_tokens, budget, expected=2, *, drafts=None):
     """A llama_two_pass.sh launch in the form context_prompt_results gives LiteRT-LM's two iterations -> (iterations, checks,
     passes, launch); passes and launch as parse_llama_two_pass. expected: the passes the launch was asked for. Flags: benchmark-iteration-count-…, iteration-<n>-<what
     parse_llama_server or pass_flags says>, prompt-tokens-differ-between-passes, two-pass-launch-failed."""
-    passes, launch = parse_llama_two_pass(console)
+    passes, launch = parse_llama_two_pass(console, drafts=drafts)
     invalid = len(re.findall(r"Invalid decode", console, re.IGNORECASE))
     flags = [] if launch["why"] == "ok" else ["two-pass-launch-failed"]
     if len(passes) != expected:

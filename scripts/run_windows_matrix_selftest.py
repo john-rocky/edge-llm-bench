@@ -34,6 +34,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import fastest_forms  # noqa: E402
 import build_summary  # noqa: E402
+import drafters  # noqa: E402
 import hide_windows_account  # noqa: E402
 import model_bits  # noqa: E402
 import record_conditions  # noqa: E402
@@ -1481,6 +1482,10 @@ class TextRows(Case):
         path = self.tmp / "raw" / name / "llama.cpp-cuda_unsloth_Qwen3-0.6B-GGUF_short-chat.jsonl"
         return clean, total, [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
+    def test_an_ordinary_row_says_nothing_of_a_helper(self):
+        *_, records = self.text_records(self.text_plan(runs=1), [self.console([self.answer(400, 50)] * 2)], "baseline")
+        self.assertEqual({(r["runtime"], r["conditions"]["speculativeDecoding"], "drafter" in r["conditions"]) for r in records}, {("llama.cpp-cuda", False, False)})
+
     def test_a_text_record_counts_its_passes_as_runs(self):
         answers = [self.answer(400.0, 50.0), self.answer(900.0, 60.0, cached=18)]
         *_, records = self.text_records(self.text_plan(runs=1), [self.console(answers)], "text")
@@ -1771,6 +1776,235 @@ def edited(at: int, **values):
         return [*lines[:at], "LITERTLM_RUN " + json.dumps(run), *lines[at + 1:]]
     return runs
 
+
+class Drafters(Case):
+    lit = "litert-community/gemma-4-E2B-it-litert-lm"
+    bundle = "gemma-4-E2B-it.litertlm"
+    gg = "ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_0"
+    helper = "mtp-Qwen3.5-4B-Q4_0.gguf"
+    inside = "ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q4_K_M"
+    cli = f"windows litert-lm {lit} short-chat backend=gpu context-tokens=2048 runs=3 file={bundle}"
+    server = f"windows llama.cpp {gg} short-chat backend=cuda context-tokens=2048 runs=3 drafter-file={helper}"
+    specs = [f"{lit}={bundle}:1", f"{gg}=Qwen3.5-4B-Q4_0.gguf:2", f"{gg}={helper}:3",
+             f"{inside}=Ornith-1.5-9B-Q4_K_M.gguf:4"]
+
+    registered = drafters.load_table()["llama.cpp"]["ggml-org/Qwen3.5-4B-GGUF"][helper]["sha256"]
+
+    def pair(self, line, mode="on", specs=None, before="", **options):
+        cells = self.cells(f"{before}{line} drafter=off\n{line} drafter={mode}\n")
+        self.assertEqual(validate_cells.validate_file(cells)[0], [])
+        return rwm.plan_job([cells], "c", self.pins, rwm.parse_model_specs(specs or self.specs), **options)
+
+    def test_bad_rows(self):
+        real = "drafter= needs a real text: the forced token counts say nothing of a guess, and LiteRT-LM refuses them with it"
+        old = "drafter=: engine-build=b11721 is older than the engine's words for it, or names no release"
+        on = self.cli + " drafter=on"
+        for line, why in (
+                (on.replace("short-chat", TASK), real), (on.replace("short-chat", "endurance-chat-10m"), real),
+                (on.replace("gpu", "npu"), "drafter= on windows litert-lm: no runner here passes it on"),
+                (on.replace(self.bundle, "other.litertlm"), "drafter=: other.litertlm holds no helper model by models/drafters.json"),
+                (on + " drafter-file=a.gguf", "drafter-file= is for llama.cpp: LiteRT-LM's helper model lies in the model's own file"),
+                (self.server + " drafter=adaptive", "drafter=adaptive is for LiteRT-LM only; llama.cpp cannot switch the helper model on and off as it runs"),
+                (self.server.split(" drafter-file")[0] + " drafter=on", "drafter=: Qwen3.5-4B-Q4_0.gguf holds no helper model by models/drafters.json"),
+                (self.server.replace(self.helper, "bad.gguf") + " drafter=on", "drafter-file=bad.gguf: not a helper model in models/drafters.json"),
+                (self.server + " drafter=on engine-build=b11721", old), (self.server + " drafter=on beside=b11721", old),
+                (self.server, "drafter-file= goes with drafter=on|off"), (on, "drafter=on stands alone")):
+            with self.subTest(line=line):
+                path = self.cells(line)
+                self.assertIn(why, "\n".join(validate_cells.validate_file(path)[0]))
+                with self.assertRaises(ValueError) as error:
+                    rwm.load_rows([path])
+                self.assertIn(why, str(error.exception))
+        with self.assertRaisesRegex(ValueError, "older than"):
+            self.pair(self.server, llama_tag="b11721")
+        with self.assertRaisesRegex(ValueError, self.helper):
+            self.pair(self.server, specs=self.specs[:2])
+
+    def test_local_files_and_old_builds(self):
+        for line, label in ((self.cli, "litert_label"), (self.cli + " engine=package", "package_label")):
+            with self.assertRaisesRegex(ValueError, "older than"):
+                self.pair(line, **{label: "v0.18.0"})
+        main = self.tmp / "Qwen3.5-4B-Q4_0.gguf"
+        main.write_bytes(b"target")
+        (main.parent / self.helper).write_bytes(b"draft")
+        plan = self.pair(self.server, specs=[f"{self.gg}={main}"])
+        self.assertEqual([x["bytes"] for x in plan.job["models"]], [6, 5])
+        self.assertEqual({x["drafterFile"] for x in plan.job["launches"]}, {self.helper})
+
+    def test_resume_checks_mode_and_helper(self):
+        plan = self.pair(self.server)
+        logs = self.tmp / "logs"
+        self.host_run(plan, logs)
+        meta = logs / "r01_run1.json"
+        old = meta.read_text()
+        for before, after in (("draft-mtp", "none"), (self.helper, "wrong.gguf")):
+            meta.write_text(old.replace(before, after))
+            with self.assertRaisesRegex(RuntimeError, "drafter"):
+                rwm.check_runs(plan, logs)
+        plan, logs = self.pair(self.cli), self.tmp / "logs-cli"
+        self.host_run(plan, logs)
+        rwm.check_runs(plan, logs)
+        meta = logs / "r00_run1.json"       # the launch of an ordinary row: no helper either, but the file's own sampler
+        meta.write_text(meta.read_text().replace(" --sampler_top_k=1", ""))
+        with self.assertRaisesRegex(RuntimeError, "drafter"):
+            rwm.check_runs(plan, logs)
+
+    def test_litert_commands(self):
+        for mode in ("on", "adaptive"):
+            for extra in ("", " engine=package"):
+                plan = self.pair(self.cli + extra, mode)
+                for launch, half in zip(plan.job["launches"], ("off", mode)):
+                    expected = (rf'{LITERT_HEAD} --backend=gpu --model_path=C:\m\{self.bundle} '
+                                r'"--input_prompt_file=<job dir>\prompts\short-chat.txt" --max_num_tokens=2048 --max_output_tokens=128 '
+                                '--num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 '
+                                f'--use_session=false --sampler_top_k=1 --speculative_decoding={half} --preferred_device_substr=NVIDIA')
+                    if extra:
+                        folder = rf"C:\b\engines\{PACKAGE_PIN['folder']}\py"
+                        expected = (rf'{folder}\python.exe {folder}\..\litertlm_package_windows.py --model C:\m\{self.bundle} '
+                                    rf'--backend=gpu --context 2048 --passes 2 --chat "<job dir>\prompts\short-chat.txt" --max-output 128 --drafter={half}')
+                    self.assertEqual(ex.dry_command(launch), expected)
+                self.assertEqual([x["firstRun"] for x in plan.job["launches"]], [1, 1, 2, 2, 3, 3])
+        plan = self.pair(self.cli.replace("gpu", "cpu"))
+        for launch, half in zip(plan.job["launches"], ("off", "on")):
+            self.assertIn(f" --backend=cpu --model_path=C:\\m\\{self.bundle} ", ex.dry_command(launch))
+            self.assertTrue(ex.dry_command(launch).endswith(f" --use_session=false --sampler_top_k=1 --speculative_decoding={half}"), ex.dry_command(launch))
+        self.pair(self.cli.replace("gpu", "cpu") + " engine=package")
+        with mock.patch.dict(os.environ, BENCH_WINDOWS_ENGINE_QOS="alt"), self.assertRaisesRegex(RuntimeError, "one half of a drafter= pair"):
+            ex.run(plan, self.tmp, None)
+
+    def test_server_commands_and_turns(self):
+        plan = self.pair(self.server)
+        launches = plan.job["launches"]
+        self.assertEqual([x["id"] for x in launches], ["r00", "r01", "r01", "r00", "r00", "r01"])
+        self.assertEqual([(x["name"], x["bytes"]) for x in plan.job["models"]], [("Qwen3.5-4B-Q4_0.gguf", 2), (self.helper, 3)])
+        for row, launch, spec in zip(plan.rows, launches, ("none", rf"draft-mtp -md C:\m\{self.helper} -ngld 99")):
+            self.assertEqual(ex.dry_command(launch),
+                             r"C:\b\engines\llama-cuda\llama-server.exe -lv 4 -m C:\m\Qwen3.5-4B-Q4_0.gguf -c 2048 -n 128 "
+                             f"--temp 0 --top-k 1 --repeat-penalty 1.0 -ngl 99 -fa on --spec-type {spec} -np 1 --no-cache-prompt "
+                             "--cache-ram 0 --ctx-checkpoints 0 --no-context-shift --host 127.0.0.1 --port 0")
+            body = json.loads(ex.request_file(row, plan))
+            self.assertEqual(body, parsers.llama_server_request(rwm.prompt_file("short-chat").read_text(), False, top_1=True, budget=128))
+        for backend in ("cpu", "gpu"):
+            line = self.server.split(" drafter-file")[0].replace(self.gg, self.inside).replace("cuda", backend)
+            plan = self.pair(line)
+            self.assertEqual(plan.rows[1].arm, ("llama.cpp" if backend == "cpu" else "llama.cpp-gpu") + "-drafter-on")
+            words = plan.job["launches"][1]["args"]
+            self.assertNotIn("-md", words)
+            self.assertIn("draft-mtp", words)
+            self.assertIn("-lv", words)
+            self.assertFalse(plan.choices[1].options["chat_template_kwargs"]["enable_thinking"])
+        name = "LiquidAI/LFM2.5-2.6B-GGUF/LFM2.5-2.6B-Q4_K_M"
+        helper = "LFM2.5-2.6B-DSpark-Q4_K_M.gguf"
+        line = self.server.replace(self.gg, name).replace(self.helper, "LiquidAI/LFM2.5-2.6B-DSpark-GGUF/" + helper)
+        for target in (line, line.replace("LiquidAI/LFM2.5-2.6B-DSpark-GGUF/", "")):
+            plan = self.pair(target, specs=[f"{name}=LFM2.5-2.6B-Q4_K_M.gguf:1", f"{name}={helper}:2"])
+            self.assertIn(rf"--spec-type draft-dspark -md C:\m\{helper} -ngld 99 --spec-draft-n-max 10 ", ex.dry_command(plan.job["launches"][1]))
+        registered = drafters.load_table()["llama.cpp"]["LiquidAI/LFM2.5-2.6B-GGUF"]["LiquidAI/LFM2.5-2.6B-DSpark-GGUF/" + helper]["sha256"]
+        for _, rec in self.logs(plan, "dspark", digest=registered):
+            self.assertEqual({k: rec["conditions"]["drafter"][k] for k in ("repo", "file", "sha256")},
+                             dict(repo="LiquidAI/LFM2.5-2.6B-DSpark-GGUF", file=helper, sha256=registered))
+        both = f"{self.server} drafter=off\n{self.server} drafter=on\n"       # pairs run one after the other, each half in turn
+        plan = self.pair(line, specs=[*self.specs, f"{name}=LFM2.5-2.6B-Q4_K_M.gguf:1", f"{name}={helper}:2"], before=both)
+        self.assertEqual([x["id"] for x in plan.job["launches"]], [f"r0{n}" for n in (0, 1, 1, 0, 0, 1, 2, 3, 3, 2, 2, 3)])
+        plan = self.pair(self.server, before=self.server.split(" drafter-file")[0] + "\n")       # an ordinary row beside the pair finds its own file
+        self.assertEqual(plan.models[rwm.model_key(plan.rows[0])][0].name, "Qwen3.5-4B-Q4_0.gguf")
+
+    def logs(self, plan, name, reverse=False, evidence="both", digest=registered, said=""):
+        campaign = self.tmp / "raw" / name
+        logs = campaign / "host-logs" / "inv"
+        starts = []
+
+        def output(launch, run, text, meta):
+            starts.append(f"{launch['id']}_run{run} start: {ex.dry_command(launch)}")
+            active = (launch["id"] == "r01") != reverse
+            if launch.get("passes"):
+                meta["modelSha256"].pop(plan.rows[0].drafter_file, None)
+                meta["modelSha256"].update({plan.rows[0].drafter_file: digest} if digest else {})
+                answer = TextRows.answer(400, 50)
+                if active and evidence != "log":
+                    answer = answer.replace('"cache_n"', '"draft_n": 55, "draft_n_accepted": 44, "cache_n"')
+                text = TextRows.console(TextRows(), [answer] * 2)
+                if active and evidence != "answer":
+                    timing = "".join(f"slot print_timing: id  0 | task {n} | draft acceptance = 0.80000 (   44 accepted /    55 generated), mean len =  {3.32+n}\n"
+                                     for n in range(2))
+                    text = text.replace("===TWO_PASS stopped", timing + "===TWO_PASS stopped")
+            elif "--chat" in launch["args"]:
+                text = text.replace('"answer": "', '"answer": "' + said)
+                if active:
+                    text = text.replace('"pass":', '"mtp_num_draft_tokens":72,"mtp_num_accepted_tokens":40,"mtp_rounds":24,"mtp_emitted_tokens":64,"pass":')
+            else:
+                mtp = ("  Speculative Decoding (MTP):\n    Acceptance rate:   55.6% (40 of 72 drafted tokens)\n"
+                       "    Tokens per round:  2.67 (64 emitted)\n") if active else ""
+                text = ("max_tokens: 2048\nINFO: [environment.cc:559] Selected adapter: " + NVIDIA + "\n" +
+                        ("I0000 00:00:1.000000 1 litert_lm_lib.cc:1612] Running single-turn conversation\n"
+                         "A phone can answer offline, and no word of the question leaves it.\n"
+                         f"BenchmarkInfo:\n{mtp}Prefill Turn 1: Processed 21 tokens in 100.00ms duration.\n"
+                         "Decode Turn 1: Processed 128 tokens\nTime to first token: 0.42 s\n"
+                         "Prefill Speed: 210.0 tokens/sec\nDecode Speed: 50.0 tokens/sec\n") * 2)
+            return text, meta
+
+        self.host_run(plan, logs, output)
+        (logs / "job.log").write_text("\n".join(starts))
+        with contextlib.redirect_stdout(io.StringIO()):
+            rwm.write_records(plan, campaign, "inv", litert_label=LITERT_LABEL, litert_pins=LITERT_PINS)
+        return [(str(p), json.loads(line)) for p in campaign.glob("*.jsonl") for line in p.read_text().splitlines()]
+
+    def test_records(self):
+        for n, line in enumerate((self.server, self.cli, self.cli + " engine=package")):
+            mode = "adaptive" if n == 2 else "on"
+            plan = self.pair(line, mode)
+            records = self.logs(plan, str(n))
+            for half in ("off", mode):
+                found = session_check.Check.row_records(f"{line.split()[1]} {line.split()[2]} short-chat drafter={half}", records)
+                self.assertEqual(len(found), 6)
+                for path, rec in found:
+                    cond = rec["conditions"]
+                    self.assertEqual(build_summary.device_row(path, rec, {})["runtime"], ("litert-lm-gpu" if n else "llama.cpp-cuda") + "-drafter-" + half)
+                    self.assertEqual(record_conditions.missing(rec), [])
+                    self.assertEqual(cond["protocolFlags"], [])
+                    self.assertIs(cond["speculativeDecoding"], half != "off")
+                    self.assertEqual((cond["sampler"], cond["thinking"]), ("greedy", False))
+                    expected = {"where": "inside"} if n else dict(where="beside", repo="ggml-org/Qwen3.5-4B-GGUF", file=self.helper, sha256=self.registered)
+                    if half != "off":
+                        expected.update(dict(guessedTokens=72, acceptedTokens=40, acceptedPct=55.6, tokensPerRound=2.67) if n else
+                                        dict(guessedTokens=55, acceptedTokens=44, acceptedPct=80.0, tokensPerRound=3.32 if cond["run"] == 1 else 4.32))
+                    self.assertEqual(cond["drafter"], expected)
+                    self.assertEqual(rec["model"]["sha256"], sha_of(rec["model"]["file"]))
+
+    def test_a_helper_file_of_another_content(self):
+        """It has no repository, and a launch whose digest is missing stops no other row."""
+        plan = self.pair(self.server)
+        for n, (digest, said) in enumerate((("0" * 64, {"sha256": "0" * 64}), (None, {}))):
+            records = self.logs(plan, f"other{n}", digest=digest)
+            self.assertEqual(len(records), 12)
+            for _, rec in records:
+                helper = rec["conditions"]["drafter"]
+                self.assertEqual({k: helper[k] for k in helper if k in ("where", "repo", "file", "sha256")}, dict(where="beside", file=self.helper, **said))
+                self.assertEqual(rec["model"]["sha256"], sha_of(rec["model"]["file"]))
+
+    def test_a_reply_of_the_package_counts_nothing(self):
+        line = "slot print_timing: id  0 | task 1 | draft acceptance = 0.80000 (    4 accepted /     5 generated), mean len =  2.00 "
+        plan = self.pair(self.cli + " engine=package")
+        for _, rec in self.logs(plan, "said", said=line):
+            on = rec["runtime"].endswith("-on")
+            self.assertEqual(rec["conditions"]["drafter"].get("guessedTokens"), 72 if on else None)
+
+    def test_server_counts_from_either_source(self):
+        for evidence in ("answer", "log"):
+            records = self.logs(self.pair(self.server), evidence, evidence=evidence)
+            for _, rec in records:
+                if rec["runtime"].endswith("-on"):
+                    cond = rec["conditions"]
+                    self.assertEqual(cond["protocolFlags"], [])
+                    self.assertEqual(cond["drafter"]["acceptedTokens"], 44)
+                    if evidence == "answer":
+                        self.assertIsNone(cond["drafter"]["tokensPerRound"])
+
+    def test_idle_and_unasked(self):
+        for n, line in enumerate((self.server, self.cli, self.cli + " engine=package")):
+            for _, rec in self.logs(self.pair(line), str(n), reverse=True):
+                expected = "drafter-did-not-run" if rec["runtime"].endswith("-on") else "drafter-ran-unasked"
+                self.assertIn(expected, rec["conditions"]["protocolFlags"])
 
 class PackageRows(Case):
     """engine=package: LiteRT-LM from Google's own wheel."""

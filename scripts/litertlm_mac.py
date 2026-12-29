@@ -14,6 +14,7 @@ import time
 from bench_common import DRAFTER_MODES, TEXT_KINDS
 from engine_settings import settings
 from litertlm_npu_mac import capture_log
+from litertlm_timing import mtp_report
 import measured_files
 import mlxlm_mac as mac
 from mlxlm_mac import NotStaged
@@ -169,20 +170,13 @@ def record(args, ctx, index, res, text, first_stop, wall, before, after):
     if args.drafter:
         conditions["speculativeDecoding"] = args.drafter != "off"
     stats = res["stats"].metrics if res.get("stats") else {}
-    rounds, guessed = stats.get("mtp_rounds"), stats.get("mtp_num_draft_tokens")
+    guessed = stats.get("mtp_num_draft_tokens")
     if args.drafter == "on" and not guessed:
         flags.append("drafter-did-not-run")
     if args.drafter in (None, "off") and guessed:
         flags.append("drafter-ran-unasked")
     if guessed is not None:
-        report = {"where": "inside", "guessedTokens": guessed}
-        if (accepted := stats.get("mtp_num_accepted_tokens")) is not None:
-            report["acceptedTokens"] = accepted
-            if guessed:
-                report["acceptedPct"] = round(100 * accepted / guessed, 1)
-        if rounds and (emitted := stats.get("mtp_emitted_tokens")) is not None:
-            report["tokensPerRound"] = round(emitted / rounds, 2)
-        conditions["drafter"] = report
+        conditions["drafter"] = mtp_report(stats)
     stamp = STAMP + ("+litert-one-engine" if native else "-first-text")
     return mac.pass_record(args, ctx, index, res, text, wall, before, after, metrics, flags, conditions, stamp, ctx["memory_basis"])
 

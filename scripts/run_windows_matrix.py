@@ -68,7 +68,7 @@ RSS_BASIS = "PeakWorkingSet64 of the engine process, read every 0.5 s while it r
 NAMESPACE = uuid.UUID("5d3f8a2e-1c47-4b8e-9a51-7e2c0f6b9d14")
 GPU_SUBSTR = "NVIDIA"
 ROW_KEYS = {"backend", "context-tokens", "runs", "ynnpack", "local", "file", "exclude", "manual", "adapter", "regime",
-            "beside", "cpu-threads", "threads", "threads-prompt", "engine", "passes", "native-prompt"}
+            "beside", "cpu-threads", "threads", "threads-prompt", "engine", "passes", "native-prompt", "drafter", "drafter-file"}
 # A LiteRT-LM GPU row's adapter= (validate_cells.ADAPTERS) -> what the host is told and what the run's log has to show.
 # LiteRT-LM's WebGPU path asks Dawn by a power preference (use_low_power=0, from the GPU priority) and reads no device
 # flag, so a row without adapter= runs on the discrete GPU (the run's `Selected adapter:` line has to name NVIDIA,
@@ -207,6 +207,12 @@ class WinRow:
     engine: str = ""
     passes: int = 0  # 0 takes the job default
     native_prompt: str = ""
+    drafter: str = ""
+    drafter_file: str = ""
+    drafter_repo: str = ""
+    drafter_sha: str = ""
+    spec_type: str = "draft-mtp"
+    draft_max: int | None = None
 
     def asked_threads(self, phase: str | None = None) -> int:
         """The count this row, or one launch of its llama-bench run, was told; 0: none, the engine's own."""
@@ -408,7 +414,7 @@ def fetch_engines(engines_dir: pathlib.Path, pins: dict, labels: list, dry_run: 
 
 def load_rows(cells_files: list, engines: list | None = None) -> list:
     """Parse and check windows rows from one or more cells files."""
-    rows, problems = [], []
+    rows, problems, halves = [], [], {}
     for cells in cells_files:
         for lineno, raw in enumerate(pathlib.Path(cells).read_text(encoding="utf-8").splitlines(), 1):
             line = raw.split("#", 1)[0].strip()
@@ -420,7 +426,15 @@ def load_rows(cells_files: list, engines: list | None = None) -> list:
             if engines and not any(rt.startswith(e) for e in engines):
                 continue
             where = f"{cells}:{lineno} (windows {rt} {mid} {task})"
-            backend = opts.get("backend", "")
+            if why := validate_cells.drafter_error(plat, rt, mid, task, opts):
+                problems.append(f"{where}: {why}")
+                continue
+            mode, helper = opts.get("drafter", ""), {}
+            backend, file = opts.get("backend", ""), opts.get("file", "")
+            if mode:
+                halves.setdefault(validate_cells.drafter_pair_key(plat, rt, mid, task, opts), {})[mode] = where
+                if rt == "llama.cpp":
+                    _, file, helper = validate_cells.windows_gguf(mid, opts)
             ctx = opts.get("context-tokens", "")
             ynnpack = opts.get("ynnpack") == "1"
             adapter = opts.get("adapter", "")
@@ -471,9 +485,15 @@ def load_rows(cells_files: list, engines: list | None = None) -> list:
             threads = [int(opts.get(k, "0")) for k in ("threads", "threads-prompt")]
             arm = (run_cell.arm_name(rt, backend or None, ynnpack or None) + (f"-{adapter}" if adapter else "")
                    + (f"-threads{cpu_threads}" if cpu_threads else ""))
+            if mode:
+                arm += f"-drafter-{mode}"
             runs = int(opts.get("runs", "3"))
             rows.append(WinRow(len(rows), rt, backend, mid, task, runs, int(ctx or 0),
-                               ynnpack, arm, opts.get("file", ""), adapter, regime, opts.get("beside", ""), cpu_threads, *threads, engine, int(opts.get("passes", 0)), opts.get("native-prompt", "")))
+                               ynnpack, arm, file, adapter, regime, opts.get("beside", ""), cpu_threads, *threads, engine,
+                               int(opts.get("passes", 0)), opts.get("native-prompt", ""), mode,
+                               helper.get("file", ""), helper.get("repo", ""), helper.get("sha256", ""),
+                               helper.get("specType", "draft-mtp"), helper.get("draftMax")))
+    validate_cells.drafter_pairs(halves, problems)
     seen = {}
     for row in rows:
         if row.stem in seen:
@@ -517,10 +537,15 @@ def server_args(args: list, ctx_checkpoints: int | None = None) -> list:
     return settings("windows-server", sys.modules[__name__], args, ctx_checkpoints).args
 
 
+def server_inputs(row: WinRow, model_filename: str) -> dict:
+    return dict(prompt=prompt_file(row.task).read_text(encoding="utf-8"),
+                thinking=False if row.drafter else run_cell.thinking(model_filename),
+                top_1=bool(row.drafter), budget=task_budget(row.task) if row.drafter else None)
+
+
 def server_request(row: WinRow, model_filename: str) -> dict:
-    """The body a text row's llama-server gets, every pass the same (parsers.llama_server_request)."""
-    return parsers.llama_server_request(prompt_file(row.task).read_text(encoding="utf-8"),
-                                        run_cell.thinking(model_filename))
+    """The body a text row's llama-server gets, every pass the same."""
+    return settings("request", "matrix", **server_inputs(row, model_filename)).options
 
 
 def in_turn(rows: list) -> list:
@@ -532,6 +557,8 @@ def in_turn(rows: list) -> list:
     from render_dashboard import model_row
     if any(row.native for row in rows):
         raise ValueError("--in-turn: a native-benchmark row's launches do not take turns")
+    if any(row.drafter for row in rows):
+        raise ValueError("--in-turn: the two halves of a drafter= row already take turns with each other")
     if any(row.beside for row in rows):
         raise ValueError("--in-turn: the two releases of a beside= row already take turns with each other")
     groups = {}
@@ -568,12 +595,18 @@ def parse_model_specs(specs: list) -> dict:
     return out
 
 
-def resolve_model(row: WinRow, model_specs: dict) -> tuple:
+def resolve_model(row: WinRow, model_specs: dict, beside: pathlib.Path | None = None) -> tuple:
     mid = row.model_id.lower()
     hit = None
     if row.file_opt:
         hit = model_specs.get((row.runtime, mid, row.file_opt)) or model_specs.get(("", mid, row.file_opt))
-    hit = hit or model_specs.get((row.runtime, mid)) or model_specs.get(("", mid))
+    if not hit and beside and beside.with_name(row.file_opt).is_file():
+        hit = (beside.with_name(row.file_opt), None)
+    if not row.drafter:
+        hit = hit or model_specs.get((row.runtime, mid)) or model_specs.get(("", mid))
+        if not hit and row.runtime == "llama.cpp":      # an id with a helper file too: the model's own is the one that the id names
+            own = row.model_id.rpartition("/")[2].removesuffix(".gguf") + ".gguf"
+            hit = model_specs.get((row.runtime, mid, own)) or model_specs.get(("", mid, own))
     if hit is None:
         name = row.file_opt or "<path>"
         raise ValueError(f"{row.runtime} {row.model_id}: pass --model-file {row.model_id}={name}")
@@ -591,7 +624,8 @@ def releases_in_turn(rows: list, launches: dict) -> list:
     every pair cannot be called faster. A row without another release beside it keeps its launches as they are."""
     groups = {}
     for row in rows:
-        groups.setdefault(row.cell, []).append(row)
+        key = (bench_common.plain_arm(row.arm), *row.cell[1:], row.beside) if row.drafter else row.cell
+        groups.setdefault(key, []).append(row)
     out = []
     for group in groups.values():
         if len(group) == 1:
@@ -616,10 +650,18 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
              engines: list | None = None, run_timeout_s: int = 1800,
              llama_tag: str | None = None, ctx_checkpoints: int | None = None, take_turns: bool = False,
              passes: int = TEXT_PASSES, native_passes: int = NATIVE_PASSES,
-             package_label: str = "", private_weights: bool = False) -> Plan:
+             package_label: str = "", private_weights: bool = False, litert_label: str = "") -> Plan:
     if native_passes not in (4, 5):
         raise ValueError(f"native_passes={native_passes}: a native-benchmark launch makes 4 passes or 5 (its number is the middle of 2 to 4)")
     rows, turns, packages = load_rows(cells_files, engines), {}, {}
+    for row in rows:
+        if not row.drafter:
+            continue
+        build = package_label if row.package else litert_label
+        if row.server:
+            build = llama_tag or os.environ.get("BENCH_WIN_LLAMA_TAG") or default_llama_tag()
+        if why := validate_cells.drafter_build_error(row.runtime, row.beside or build):
+            raise ValueError(why)
     for version in {row.beside for row in rows if row.package}:
         pin = windows_package.pinned(version or package_label, pins_path=PINS_PATH)
         if not pin:
@@ -639,6 +681,10 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
         if key not in models:
             models[key] = resolve_model(row, model_specs)
         name = models[key][0].name
+        if row.drafter_file:
+            helper = dataclasses.replace(row, file_opt=row.drafter_file)
+            if model_key(helper) not in models:
+                models[model_key(helper)] = resolve_model(helper, model_specs, beside=models[key][0])
         if (row.beside or row.native_prompt) and row.runtime == "litert-lm" and not row.package:
             # the engine writes its caches beside the model file: another release gets the file under a folder of its own
             folder = row.beside + ("__prompt-text" if row.native_prompt else "")
@@ -696,8 +742,9 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
                                  f"{row.task} record could not name its llama-server")
             # the executor writes the request's file (write_job), run_job.ps1 sends it `passes` times
             choice = settings("windows-server", sys.modules[__name__], choice.args, ctx_checkpoints)
-            body = settings("request", "matrix", prompt_file(row.task).read_text(encoding="utf-8"),
-                            thinking=run_cell.thinking(name))
+            body = settings("request", "matrix", **server_inputs(row, name))
+            if row.drafter_file:
+                launch["drafterFile"] = row.drafter_file
             choice.record.update(body.record)
             choice.options = body.options
             launch.update(exe=LLAMA_SERVER_EXE, args=choice.args, passes=count,
@@ -990,8 +1037,8 @@ def _launch_fields(row: WinRow, console: str, ctx: dict, gpu_substr: str = GPU_S
         cond.update(device)
         samples = list(samples) + [{}] * max(0, passes - len(samples))
         return samples, cond, parsers.context_prompt_texts(console), off
-    samples, cond, made, server = parsers.llama_two_pass_results(console, row.ctx or None, ctx["budget"], passes)
-    said = run_cell.thinking(ctx["model"])
+    samples, cond, made, server = parsers.llama_two_pass_results(console, row.ctx or None, ctx["budget"], passes, drafts=ctx.get("drafts"))
+    said = False if row.drafter else run_cell.thinking(ctx["model"])
     cond = {
         **cond,
         "chatMode": "one user turn to llama-server /v1/chat/completions, GGUF template"
@@ -1101,6 +1148,14 @@ def check_runs(plan: Plan, logs: pathlib.Path, litert_dir: str = "") -> int:
                 wanted = [("model file", command_file(command, ("--model_path=", "-m", "--model")),
                            plan.models[model_key(row)][0].name),
                           ("engine folder", folder, plan.packages[row.beside]["folder"] if row.package else engine_folder(row.tool, litert_dir))]
+                if row.drafter:
+                    option, mode = ("--drafter=" if row.package else "--speculative_decoding="), row.drafter
+                    if row.server:
+                        option, mode = "--spec-type", row.spec_type if row.drafter == "on" else "none"
+                    helper = row.drafter_file if row.drafter == "on" else ""
+                    greedy = row.package or row.server or command_file(command, ("--sampler_top_k=",)) == "1"
+                    if command_file(command, (option,)) != mode or command_file(command, ("-md",)) != helper or not greedy:
+                        differences.append(f"{name}: the run's drafter settings differ from {row.stem}")
                 if row.native and row.runtime == "litert-lm":
                     actual = command_file(command, ("--native-prompt-file", "--input_prompt_file="))
                     expected = f"{row.task}.txt" if row.native_prompt else ""
@@ -1520,7 +1575,16 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
         key = (row.arm, row.engine, path.name, row.ctx, row.beside) + (("native-prompt=text",) if row.native_prompt else ())
         for run_idx, (launch,) in runs_of(row, logs, key, built):
             name, meta, console = launch["name"], launch["meta"], launch["console"]
-            named, told = model_identity([meta], path.name, (model_shas or {}).get(path.name))
+            identity, digest = meta, None
+            if row.drafter_file:
+                hashes = dict(meta.get("modelSha256") or {})
+                digest = hashes.pop(row.drafter_file, None)
+                if digest != (model_shas or {}).get(row.drafter_file, digest):       # two readings of one file, as in model_identity
+                    digest = None
+                identity = dict(meta, modelSha256=hashes)
+            named, told = model_identity([identity], path.name, (model_shas or {}).get(path.name))
+            drafts = ctx["drafts"] = [] if row.package else parsers.drafted(console)
+            drafts.extend([None] * (passes - len(drafts)))
             if row.package:
                 read = windows_package.read(row, console, path.name, passes, package, _adapter_substr(row), meta)
                 if stamp == WEEK_STAMP and builds_cache(row, read["conditions"], False):
@@ -1528,6 +1592,9 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                         complete.add(name)
                     continue
                 samples, checks, texts, off = _package_text_fields(row, read, ctx["budget"], passes)
+                for n, report in enumerate(read["drafts"][:passes]):
+                    if report:
+                        drafts[n] = report
                 version, artifact = read["engine"]
                 if choice and "engineSettings" in checks:
                     checks["engineSettings"].update(choice.record)
@@ -1535,6 +1602,11 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                 samples, checks, texts, off = _launch_fields(row, console, ctx, passes=passes)
             exit_code, timed_out = meta.get("exitCode"), bool(meta.get("timedOut"))
             flags = list(checks.get("protocolFlags") or []) + thread_flags(row, console)
+            # An unassigned server line can expose unasked guesses, but cannot stand in for a pass.
+            flags.extend(parsers.drafter_flags(drafts[:passes] if row.drafter == "on" else drafts, row.drafter))
+            # another content than the registered one is a file of this PC: it has its own sha256 and no repository
+            helper = (run_cell.drafter_file_conditions(row.drafter_file, row.drafter_repo if digest == row.drafter_sha else None, row.drafter_file,
+                                                       {row.drafter_file: digest}) if row.drafter or any(drafts) else None)
             if row.server:
                 exit_code = None  # the job ended the server (serverEnd says after what): its exit code says nothing
             if timed_out:
@@ -1602,6 +1674,11 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                         "restBeforeSecondPassSeconds": 0,
                         "protocolFlags": pflags,
                     }
+                    if row.drafter:
+                        cond.update(speculativeDecoding=row.drafter != "off", sampler="greedy", thinking=False)
+                    if helper:
+                        report = drafts[i - 1] if i <= len(drafts) else None
+                        cond["drafter"] = {**helper, **(report or {})}
                     if row.package and i in read["clocks"]:
                         cond["firstTokenClock"] = read["clocks"][i]
                     if launch["again"]:
@@ -1756,7 +1833,8 @@ def main(argv=None) -> int:
         specs = parse_model_specs(args.model_file)
         plan = plan_job(args.cells, campaign, pins, specs, engines, llama_tag=args.llama_tag,
                         ctx_checkpoints=args.ctx_checkpoints, take_turns=args.in_turn,
-                        passes=args.passes, native_passes=args.native_passes)
+                        passes=args.passes, native_passes=args.native_passes,
+                        litert_label="" if args.litert_label == "unknown" else args.litert_label)
     except (ValueError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

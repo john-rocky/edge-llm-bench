@@ -302,6 +302,50 @@ class Temporary(unittest.TestCase):
         patcher.start()
 
 
+class MatrixWorker(Temporary):
+    def test_package_options_and_counters(self):
+        import runpy
+        from unittest.mock import MagicMock
+        script = REPO / "windows/litertlm_package_windows.py"
+        with patch.object(sys, "path", sys.path.copy()):
+            worker = runpy.run_path(str(script))
+        lm = MagicMock()
+        names = ("OFF", "ON", "ADAPTIVE")
+        lm.SpeculativeDecodingMode = {name: types.SimpleNamespace(name=name) for name in names}
+        engine = lm.Engine.return_value
+        talk = engine.create_conversation.return_value.__enter__.return_value
+        stats = dict(mtp_num_draft_tokens=72, mtp_num_accepted_tokens=40, mtp_rounds=24, mtp_emitted_tokens=64)
+        talk.send_message_stream.return_value = [types.SimpleNamespace(channels={}, executor_stats=types.SimpleNamespace(metrics=stats))]
+        for name in names:
+            args = [str(script), "--model", "a.litertlm", "--chat", str(script), "--backend=gpu", "--context", "2048",
+                    "--passes", "1", "--drafter=" + name.lower()]
+            with patch.dict(sys.modules, litert_lm=lm), patch.object(sys, "argv", args), contextlib.redirect_stdout(io.StringIO()) as out, \
+                    patch.dict(worker["main"].__globals__, sha256=lambda p: "a" * 64, chat_times=lambda *a: dict(last_decode_token_count=1)):
+                worker["main"]()
+            lm.SpeculativeDecodingConfig.assert_called_with(mode=lm.SpeculativeDecodingMode[name])
+            self.assertIs(lm.Engine.call_args.kwargs["speculative_decoding_config"], lm.SpeculativeDecodingConfig.return_value)
+            self.assertEqual(engine.create_conversation.call_args.kwargs["extra_context"], {"enable_thinking": False})
+            self.assertEqual(lm.SamplerConfig.call_args.kwargs["top_k"], 1)
+            run = json.loads(out.getvalue().split("LITERTLM_RUN ")[1])
+            self.assertEqual(run["engineSettings"]["speculative_decoding_config.mode"], name)
+            self.assertEqual({key: run[key] for key in stats}, stats)
+
+    def test_job_hashes_both_files(self):
+        job = (REPO / "windows/run_job.ps1").read_text()
+        commands = job[job.index("    $modelSha = [ordered]"):job.index("    $words = @($Launch.args")]
+        self.assertIn("Get-ModelShas $Launch.drafterFile", commands)
+        shell = shutil.which("powershell.exe") or shutil.which("pwsh")
+        if not shell:
+            self.skipTest("no PowerShell here")
+        script = self.temp / "hashes.ps1"
+        script.write_text("$ErrorActionPreference = 'Stop'\n"
+                          "function Get-ModelShas($Name) { return @{ $Name = 'read' } }\n"
+                          "$Launch = @{ args = @('-m','{model:m.gguf}','-md','{model:h.gguf}'); drafterFile = 'h.gguf' }\n"
+                          + commands + "\n$modelSha | ConvertTo-Json -Compress\n")
+        got = subprocess.check_output([shell, "-NoProfile", "-NonInteractive", "-File", str(script)], text=True)
+        self.assertEqual(json.loads(got), {"m.gguf": "read", "h.gguf": "read"})
+
+
 class PinTest(unittest.TestCase):
     def test_the_pin_file_names_every_engine(self):
         found = engines.engines(REPO)

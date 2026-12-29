@@ -45,7 +45,7 @@ def settings(route, *args, **kwargs):
 
 
 def package(lm, backend, context, cache=None, threads=None, ynnpack="auto",
-            prefill=None, decode=None, api="shared", device=None, prompt=None):
+            prefill=None, decode=None, api="shared", device=None, prompt=None, drafter=None):
     """The three package interfaces take different backend objects and drafting switches."""
     s = Settings(dict(backend=backend))
     if device is None:
@@ -78,8 +78,8 @@ def package(lm, backend, context, cache=None, threads=None, ynnpack="auto",
         s.options.update(s.keywords(prefill_tokens=prefill, decode_tokens=decode))
     if not native:
         s.options["enable_benchmark"] = True  # counters only
-    if api == "shared":
-        mode = lm.SpeculativeDecodingMode.OFF
+    if api == "shared" or drafter:
+        mode = lm.SpeculativeDecodingMode[drafter.upper()] if drafter else lm.SpeculativeDecodingMode.OFF
         s.options["speculative_decoding_config"] = lm.SpeculativeDecodingConfig(mode=mode)
         s.record["speculative_decoding_config.mode"] = getattr(mode, "name", mode)
     elif native and api == "mac":
@@ -92,13 +92,9 @@ def package(lm, backend, context, cache=None, threads=None, ynnpack="auto",
 
 
 def litert_mac(lm, context, ring, drafter, prefill, budget):
-    s = package(lm, "gpu", context, ":nocache", prefill=prefill, decode=budget, api="mac-gpu", device=lm.Backend.GPU())
+    s = package(lm, "gpu", context, ":nocache", prefill=prefill, decode=budget, api="mac-gpu", device=lm.Backend.GPU(), drafter=drafter)
     if ring:
         s.options.update(s.keywords(use_ringbuffers_local_attention=True))
-    if drafter:
-        mode = lm.SpeculativeDecodingMode[drafter.upper()]
-        s.options["speculative_decoding_config"] = lm.SpeculativeDecodingConfig(mode=mode)
-        s.record["speculative_decoding_config.mode"] = mode.name
     return s
 
 
@@ -185,19 +181,23 @@ def server(platform, model=None, host=None, port=None, threads=None, context=Non
         s.flag("--ctx-checkpoints", "0")
     s.flag("--jinja")
     s.flag("--reasoning-format", "none")
-    s.flag("--spec-type", spec_type if helper or inside else "none")
+    server_drafting(s, helper, spec_type, draft_max, inside)
     if platform == "mac":
-        if helper:
-            s.args.extend(["-md", helper])
-            s.flag("-ngld", "99")
-        if (helper or inside) and draft_max is not None:
-            s.flag("--spec-draft-n-max", str(draft_max))
         return s
     if platform == "linux" and context is not None:
         s.flag("--ctx-checkpoints", "0")
     if platform == "pc" or context is not None:
         s.args.extend(["-lv", "4"])
     return s
+
+
+def server_drafting(s, helper, spec_type, draft_max, inside):
+    s.flag("--spec-type", spec_type if helper or inside else "none")
+    if helper:
+        s.args.extend(["-md", helper])
+        s.flag("-ngld", "99")
+    if (helper or inside) and draft_max is not None:
+        s.flag("--spec-draft-n-max", str(draft_max))
 
 
 def request(kind, prompt, budget=None, thinking=None, stream=True, top_1=False):
@@ -809,14 +809,23 @@ def _windows(d, row, model_filename, budget, gpu_substr, bench_phase, passes, na
         side_threads=d.CPU_THREADS_DROPPED,
         ynnpack=row.ynnpack or None,
         bench_phase=bench_phase,
-        regime=row.regime, native_prompt=row.native_prompt,
+        regime=row.regime, native_prompt=row.native_prompt, drafter=row.drafter or None,
     )[0]
+    if row.drafter:
+        cmd = cmd.replace("--enable_thinking=true", "--enable_thinking=false")
+        if row.server:
+            cmd = cmd.replace(d.parsers.LLAMA_SAMPLER_FLAGS, d.parsers.LLAMA_GREEDY_FLAGS)
+            if row.drafter == "on":
+                draft = Settings()
+                helper = f"{{model:{row.drafter_file}}}" if row.drafter_file else None
+                server_drafting(draft, helper, row.spec_type, row.draft_max, not helper)
+                cmd = cmd.replace(d.run_cell.DRAFTER_ON["llama-cli"], " ".join(draft.args))
     for shell, dos in d.THINKING_WORDS.items():
         cmd = cmd.replace(shell, dos)
     words, out = cmd.split()[1:], []
     while words:
         word = words.pop(0)
-        if row.runtime == "llama.cpp" and (word in d.ANDROID_FLAGS or word == "-lv" and not row.backend):
+        if row.runtime == "llama.cpp" and (word in d.ANDROID_FLAGS or word == "-lv" and not row.backend and not row.drafter):
             words.pop(0)    # on the CPU -lv comes from BENCH_LLAMA_LENGTHS, a switch for the phones
         else:
             out.append(word)

@@ -180,7 +180,7 @@ class LaunchTest(unittest.TestCase):
         limits = {"RUNS", "CONTEXT", "OTHERS_LIMIT", "PHASE_SECONDS", "COVERED", "QUIET_READINGS", "WATCH_SECONDS", "LAUNCHES"}
         found, seen = hashlib.sha256(), set()
         shared = {Path(cpu.__file__).with_name("litertlm_timing.py"): {"chat_times", "_positive", "first_times"},
-                  Path(cpu.__file__).with_name("engine_settings.py"): {"server", "request", "package", "conversation"},
+                  Path(cpu.__file__).with_name("engine_settings.py"): {"server", "server_drafting", "request", "package", "conversation"},
                   Path(cpu.cpu_weights.__file__): {"Launch", "evidence", "snapshot", "missing", "folder", "BUILD", "LOAD"},
                   Path(run_linux_cpu.__file__): {"machine"},
                   Path(run_linux_cpu.__file__).with_name("llama_server.py"): {"request"}}   # what a launch takes from the comparison's file
@@ -199,10 +199,10 @@ class LaunchTest(unittest.TestCase):
                         found.update(" ".join(lines[n - 1].split()).encode())
         self.assertLessEqual(measuring | limits, seen)
         found = found.hexdigest()[:12]
-        # Only Mac pairs can use a helper inside the GGUF. Linux still sends --spec-type none and the same request.
+        # Mac and Windows share the helper switches. Linux still sends --spec-type none and the same request.
         # The Python package on a Mac's GPU has a kind of conversation of its own. The one that Linux asks for is the same.
         # Adding the unit after measurement leaves the clocks and the engine calls unchanged.
-        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "ee158b50ec90"))
+        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "629012c3d14b"))
 
     @unittest.skipUnless(sys.platform == "linux", "reads /proc")
     def test_other_work_on_this_host_is_seen(self):

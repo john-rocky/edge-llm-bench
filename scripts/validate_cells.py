@@ -164,6 +164,31 @@ def drafter_build(runtime, build):
     return bool(tag) and (not build or bool(release) and tuple(map(int, release.groups())) >= since)
 
 
+def drafter_build_error(rt, build):
+    if not drafter_build(rt, build):
+        return f"drafter=: engine-build={build} is older than the engine's words for it, or names no release"
+    return ""
+
+
+def windows_gguf(mid, opts, table=None):
+    """The target repository and file, and the helper's settings. The PC stores files by name."""
+    import drafters
+    repo, _, stem = mid.rpartition("/")
+    if "/" not in repo:
+        repo, stem = mid, ""
+    file = opts.get("file") or (stem and stem.removesuffix(".gguf") + ".gguf")
+    table = drafters.load_table() if table is None else table
+    entries = table.get("llama.cpp", {}).get(repo, {})
+    own = opts.get("drafter-file")
+    if not own:
+        return repo, file, entries.get(file, {})
+    if own not in entries:
+        found = [name for name in entries if name.split("/")[-1] == own]
+        if len(found) == 1:
+            own, = found
+    return repo, file, drafters.gguf_helper(repo, own, table, file)
+
+
 def drafter_files(runtime, repo, where, table=None):
     """The files of a repository that hold a helper model "inside" the model's own file, or that are one "beside" it
     (models/drafters.json, written by scripts/drafters.py from the files' headers)."""
@@ -200,7 +225,8 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None, drafter_table=None):
         rt = "litert-lm"     # the same embedded helpers and pair rules
     if opts["drafter"] == "adaptive" and rt != "litert-lm":
         return f"drafter=adaptive is for LiteRT-LM only; {rt} cannot switch the helper model on and off as it runs"
-    supported = (plat == "mac" and rt in HELPER_PROGRAMS) or (plat == "android" and rt in ("litert-lm", "llama.cpp"))
+    supported = (plat == "mac" and rt in HELPER_PROGRAMS) or (
+        rt in ("litert-lm", "llama.cpp") and (plat == "android" or plat == "windows" and opts.get("backend") != "npu"))
     if (why := NO_DRAFTER.get((plat, rt)) or NO_DRAFTER.get(rt)) or not supported:
         return f"drafter= on {plat} {rt}: {why or 'no runner here passes it on'}"
     if not drafter_text_task(task):
@@ -220,8 +246,9 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None, drafter_table=None):
         if own not in files(rt, mid, "beside"):
             return f"drafter-file={own}: not a helper model in models/drafters.json (python3 scripts/drafters.py add {rt} {mid} {own})"
         return ""
-    if not drafter_build(rt, opts.get("engine-build")):
-        return f"drafter=: engine-build={opts['engine-build']} is older than the engine's words for it, or names no release"
+    build = opts.get("engine-build") or (opts.get("beside") if plat == "windows" else None)
+    if why := drafter_build_error(rt, build):
+        return why
     if rt == "litert-lm" and own:
         return "drafter-file= is for llama.cpp: LiteRT-LM's helper model lies in the model's own file"
     if rt == "llama.cpp" and plat == "mac":
@@ -239,7 +266,7 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None, drafter_table=None):
         except ValueError as exc:
             return str(exc)
         return ""
-    if rt == "llama.cpp":
+    if plat == "android" and rt == "llama.cpp":
         import drafters
         table = drafters.load_table() if drafter_table is None else drafter_table
         entry = table.get(rt, {}).get(mid, {}).get(own or opts.get("file"), {})
@@ -248,14 +275,21 @@ def drafter_error(plat, rt, mid, task, opts, mac_week=None, drafter_table=None):
     if plat == "mac" and mac_week is not None:
         return "" if opts.get("exclude") or mid in mac_week else "drafter=: this file holds no helper model by models/drafters.json"
     file, repo = opts.get("file"), mid
+    if plat == "windows" and rt == "llama.cpp":
+        try:
+            repo, file, helper = windows_gguf(mid, opts, drafter_table)
+        except ValueError as exc:
+            return str(exc)
+        if file and (own or helper.get("where") == "inside"):
+            return ""
     if plat == "mac":       # its row names the file with the model: an id of the Mac program, else OWNER/NAME/<file> (model_list.catalog_id)
         owner, name, rest = (mid.split("/", 2) + ["", ""])[:3]
         repo, file = f"{owner}/{name}", file or catalog_file(mid) or (rest and rest.removesuffix(".litertlm") + ".litertlm")
     beside = files(rt, repo, "beside")
-    if own and own not in beside:
-        return f"drafter-file={own}: not a helper model in models/drafters.json (python3 scripts/drafters.py add {rt} {repo} {own})"
     if not file:
         return "drafter= needs file=: which model file it is says whether it holds a helper model"
+    if own and own not in beside:
+        return f"drafter-file={own}: not a helper model in models/drafters.json (python3 scripts/drafters.py add {rt} {repo} {own})"
     if not own and file not in files(rt, repo, "inside"):
         return (f"drafter=: {file} holds no helper model by models/drafters.json"
                 + (f"; name the one beside it: drafter-file={beside[0]}" if beside else f" (python3 scripts/drafters.py add {rt} {repo} {file} reads it)"))
@@ -720,6 +754,8 @@ def parse_line(line):
             raise ValueError("sampler= needs a Mac or iPhone LiteRT-LM text or native benchmark row on the CPU or GPU")
         if "drafter" in opts and opts["sampler"] != "top1":
             raise ValueError("drafter= always takes the most likely token, so sampler=file cannot run")
+    if plat == "windows" and rt == "llama.cpp" and "drafter" in opts and opts.get("backend") == "cpu":
+        del opts["backend"]  # The Windows CPU arm is the bare runtime.
     return plat, rt, mid, task, opts
 
 
@@ -805,6 +841,27 @@ def one_token(rt, mid, task, opts):
         return model_list.ONE_TOKEN if model_list.asks_one_token(rt, mid, task, opts) else ""
     except (ImportError, FileNotFoundError):
         return ""
+
+
+def drafter_pair_key(plat, rt, mid, task, opts):
+    ignored = ("drafter",) if plat == "windows" or plat == "mac" and rt != "litert-lm" else ("drafter", "drafter-file")
+    return plat, rt, mid, task, tuple(sorted((k, v) for k, v in opts.items() if k not in ignored))
+
+
+def drafter_pairs(halves, errors):
+    paired_kinds = set()
+    for (_, _, _, task, _), found in halves.items():
+        if len(found) == 2 and "off" in found:
+            paired_kinds.add(task)
+        elif len(found) == 1:
+            half, where = next(iter(found.items()))
+            need = "on (or drafter=adaptive on LiteRT-LM)" if half == "off" else "off"
+            errors.append(f"{where}: drafter={half} stands alone: the same row with drafter={need} belongs into this file")
+        elif len(found) == 3:
+            errors.append(f"{found['adaptive']}: all three drafter= modes are listed; pair off with either on or adaptive")
+        else:
+            errors.append(f"{found['adaptive']}: a pair needs drafter=off with either on or adaptive")
+    return paired_kinds
 
 
 def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAULT_SCHEDULE, *, mac_week=None, drafter_table=None, fragment=False):
@@ -1299,9 +1356,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                         first, model = captures.setdefault(name, (where, mid))
                         if first != where:
                             errors.append(f"{where}: {mid} and {first}: {model} share the capture {name}")
-                    ignored = ("drafter",) if plat == "mac" and rt != "litert-lm" else ("drafter", "drafter-file")
-                    rest = tuple(sorted((k, v) for k, v in opts.items() if k not in ignored))
-                    halves.setdefault((plat, rt, mid, task, rest), {})[opts["drafter"]] = where
+                    halves.setdefault(drafter_pair_key(plat, rt, mid, task, opts), {})[opts["drafter"]] = where
                 elif task in HELPER_QUESTIONS:
                     key = (rt, mid) if plat == "mac" and (rt in HELPER_PROGRAMS or rt == "litert-lm-python") and opts.get("anchor") != "1" else None
                     if key:
@@ -1363,18 +1418,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 if mid not in catalog.get(rt, []):
                     errors.append(f"{where}: model id {mid!r} not in the "
                                   f"{rt} catalog (side-loaded? add local=1)")
-    paired_kinds = set()
-    for (_, _, _, task, _), found in halves.items():
-        if len(found) == 2 and "off" in found:
-            paired_kinds.add(task)
-        elif len(found) == 1:
-            half, where = next(iter(found.items()))
-            need = "on (or drafter=adaptive on LiteRT-LM)" if half == "off" else "off"
-            errors.append(f"{where}: drafter={half} stands alone: the same row with drafter={need} belongs into this file")
-        elif len(found) == 3:
-            errors.append(f"{found['adaptive']}: all three drafter= modes are listed; pair off with either on or adaptive")
-        else:
-            errors.append(f"{found['adaptive']}: a pair needs drafter=off with either on or adaptive")
+    paired_kinds = drafter_pairs(halves, errors)
     # A Mac program without a helper can run the full set on its own (drafters.py rows --plain).
     errors.extend(f"{where}: {task} needs drafter= or a pair for the same task in this file"
                   for task, where, key in plain_kinds if task not in paired_kinds and plain_mac.get(key) != HELPER_QUESTIONS.keys())

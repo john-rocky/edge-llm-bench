@@ -35,7 +35,7 @@ windows/build_litert_lm.ps1 makes that dir and that entry. The NPU row loads Ope
                               (run_job.ps1 -GpuSampleSeconds; default 0 = no read while it runs)
   BENCH_WINDOWS_ENGINE_QOS    on | off | alt: High QoS on each run's engine process, none, or every other run of a
                               row (run_job.ps1 -EngineQos; default on); each record's conditions.engineQos says what
-                              the job did; alt is refused with llama.cpp native-benchmark rows
+                              the job did; alt is refused with llama.cpp native-benchmark rows and drafter= pairs
   BENCH_WINDOWS_BETWEEN_RUNS_SECONDS  the pause after each engine launch (run_job.ps1 -BetweenRunsSeconds; default 30)
   BENCH_WINDOWS_QUIET_WAIT_MINUTES  how long a run waits for a quiet host before it starts all the same, its record
                               saying so (run_job.ps1 -QuietWaitMinutes; default 30)
@@ -583,6 +583,8 @@ def dry_command(launch: dict) -> str:
 
 
 def run(plan: rwm.Plan, campaign_dir: pathlib.Path, args) -> int:
+    if engine_qos() == "alt" and any(row.drafter for row in plan.rows):
+        raise RuntimeError("BENCH_WINDOWS_ENGINE_QOS=alt would give one half of a drafter= pair High QoS and the other none: on or off with these rows")
     if any(row.two_launch for row in plan.rows) and engine_qos() == "alt":
         raise RuntimeError("BENCH_WINDOWS_ENGINE_QOS=alt switches by run_job.ps1's launch entry, and a llama-bench run "
                            "is two of them (prefill, decode): on or off with these rows")

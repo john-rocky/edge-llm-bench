@@ -20,6 +20,20 @@ def chat_times(conversation, ready, start, first):
     return dict(info, prefill_turns=turns, first_token_in_second=token, first_text_in_second=first)
 
 
+def mtp_report(stats):
+    """What the helper did in one conversation, from the final message's executor stats."""
+    rounds, guessed = stats.get("mtp_rounds"), stats.get("mtp_num_draft_tokens")
+    if guessed is not None:
+        report = {"where": "inside", "guessedTokens": guessed}
+        if (accepted := stats.get("mtp_num_accepted_tokens")) is not None:
+            report["acceptedTokens"] = accepted
+            if guessed:
+                report["acceptedPct"] = round(100 * accepted / guessed, 1)
+        if rounds and (emitted := stats.get("mtp_emitted_tokens")) is not None:
+            report["tokensPerRound"] = round(emitted / rounds, 2)
+        return report
+
+
 def _positive(value):
     return type(value) in (float, int) and math.isfinite(value) and value > 0
 
