@@ -1,0 +1,113 @@
+{
+ "campaign": "results/raw/2026-12-29-dashboard-v1-m4max-release-mac",
+ "phase": "payload",
+ "cells": "logs/dashboard-job/release-2026-12-29-m4max.cells",
+ "device_key": "m4max",
+ "device_display": "Mac Studio (M4 Max)",
+ "device_identifier": "Mac16,9",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-29 02:14:27",
+ "ended": "2026-12-29 02:26:35",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 0.983 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "verdict": "COMPLETED",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 503.4305584385389,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-29-dashboard-v1-m4max-release-anchor-mac",
+     "median": 512.1289459288494,
+     "n": 4,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-29-dashboard-v1-m4max-release-anchor-mac",
+     "median": 512.1289459288494,
+     "n": 4,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-29-dashboard-v1-m4max-release-anchor-mac",
+     "median": 512.1289459288494,
+     "n": 4,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 0.9830152395027503
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-29-dashboard-v1-m4max-release-anchor-mac",
+     "median": 436.65105248269435,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-29-dashboard-v1-m4max-release-anchor-mac",
+     "median": 436.65105248269435,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-29-dashboard-v1-m4max-release-anchor-mac",
+     "median": 436.65105248269435,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-29-dashboard-v1-m4max-release-anchor-mac",
+ "runner_exit": 0,
+ "cells_expected": 4,
+ "cells_with_records": 4,
+ "part": "release",
+ "beside": [
+  "REFUSED mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 beside=0.33.1 reason=pinned-line (the pinned program's own capture says SPREAD 10.7)",
+  "PAIR llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 beside=b13683: decode 305.8 -> 307.4 tok/s (+0.5 %; widest between a release's own launches: -3.5 % and +0.6 %), old new new old, 6 and 6 warm runs",
+  "REFUSED mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 beside=0.33.1 reason=pinned-line (its pinned line did not run and pass right before it in this run)",
+  "REFUSED mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 beside=0.33.1 reason=pinned-line (the pinned program's own capture says SPREAD 5.6)",
+  "REFUSED mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 beside=0.33.1 reason=pinned-line (its pinned line did not run and pass right before it in this run)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1",
+ "pins": {
+  "commit": "857bd8a54e05e78bbd45451eccda7d621bf60c48",
+  "on_main_at": "2026-12-28T20:31:12+09:00"
+ },
+ "not_in_this_commit": 1
+}

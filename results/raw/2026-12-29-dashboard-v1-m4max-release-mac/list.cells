@@ -1,0 +1,7 @@
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 turns=qwen3.5-0.8b-1k
+mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 turns=qwen3.5-0.8b-1k beside=0.33.1
+mac llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 turns=qwen3.5-0.8b-1k
+mac llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 turns=qwen3.5-0.8b-1k beside=b13683
+mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 turns=lfm3-1.7b-1k
+mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 turns=lfm3-1.7b-1k beside=0.33.1

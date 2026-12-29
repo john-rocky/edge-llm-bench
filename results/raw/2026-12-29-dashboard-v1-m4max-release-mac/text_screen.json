@@ -1,0 +1,98 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-29T02:27:42+09:00",
+ "written_by": "scripts/session_check.py 9df65879f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Real-time Neural Translation** A cloud model might translate text into a different language, but a phone's AI can instantly translate it into your native …",
+   "run_rules": {
+    "02BB2623-B97B-4097-B1E9-0E2216D03349": [],
+    "0A4CDE2B-D43E-44BE-8B70-EE511CB55254": [],
+    "0AD276CA-167C-4102-8795-60DAF727585D": [],
+    "2C69236C-FBA7-49B8-8E58-1788B11F88B6": [],
+    "410FBD85-796B-4CA3-AD02-52D72D6DB77C": [],
+    "52DC7042-C945-4B32-8F8D-204EA2295AB9": [],
+    "AF040932-418F-4AAD-B72D-74A048F14BF3": [],
+    "D80CB4EA-BB71-49D1-A44A-E7D1F6A44862": []
+   }
+  },
+  "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 (b13683)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Real-time Neural Translation** A cloud model might translate text into a different language, but a phone's AI can instantly translate it into your native …",
+   "run_rules": {
+    "10B58AEC-5FC4-4F8C-86C3-A51D17E26A60": [],
+    "2DEBE7F5-4120-4986-8996-F7EDC30099B8": [],
+    "4AF13675-D69F-4C95-AD08-72D02CD2FC44": [],
+    "9D6EFA35-308F-43C8-B971-56794DAF192F": [],
+    "AE0B0248-8BDA-436B-AE0F-98D3F8AB600C": [],
+    "BCBDD466-00E8-4F9E-ACFD-8CC0D95B78FF": [],
+    "CDE244DE-D9B5-40BA-A0C1-3567BF8A9395": [],
+    "DC72B76C-CD24-43A4-AA48-F4C36EC5B531": []
+   }
+  },
+  "mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "We need to answer: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 dis…",
+   "run_rules": {
+    "101408D2-FF16-4B07-89A2-C0AE2CD5AC0C": [],
+    "27A0F77C-563C-4C9E-B22F-F89840A027B1": [],
+    "367B4206-500C-485F-8BA4-0E32FBE80AD2": [],
+    "4BF7ACE7-0065-4399-B366-F611A22EDEB8": [],
+    "70DE21FD-F02B-4EE9-B790-433381C6179F": [],
+    "8C8B1AD5-212B-4682-8C62-D542209CECAF": [],
+    "E147F274-A55D-476D-B1B2-1FE86A15CB39": [],
+    "EB432FE3-F974-450F-88CD-4C9B0BD320FA": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "69398154-E776-44D8-8B34-98F2277F64F2": [],
+    "9E057977-97AA-48DA-B04F-9BE35975BCD2": [],
+    "B1CF758F-0F2D-4D90-876C-9D7068539A62": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Automatic Data Compression:** Cloud storage models often struggle to compress files efficiently due to the need for a server to process every file, wherea…",
+   "run_rules": {
+    "1E3C6C9D-D239-452C-9613-E90D710AA1A7": [],
+    "29743E2E-A899-46CF-A83D-BB63FDA02646": [],
+    "2DBC7116-41CB-4527-B067-BD2E9C1A47F1": [],
+    "528D3F72-B702-4C01-8DB0-D016A51B1A3F": [],
+    "5D3DD5B5-FECD-46DF-B0AE-9665DD421340": [],
+    "A7DA2FD8-F65B-491A-81D0-5EA32156FA7E": [],
+    "BD14027A-EFB1-4A0A-B50D-6C3730411333": [],
+    "E7245F8A-D8BB-4E28-80CE-9EE0CF229D39": []
+   }
+  }
+ }
+}

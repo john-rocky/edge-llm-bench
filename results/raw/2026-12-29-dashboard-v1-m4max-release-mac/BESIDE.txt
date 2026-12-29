@@ -1,0 +1,5 @@
+REFUSED mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 beside=0.33.1 reason=pinned-line (the pinned program's own capture says SPREAD 10.7)
+PAIR llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 beside=b13683: decode 305.8 -> 307.4 tok/s (+0.5 %; widest between a release's own launches: -3.5 % and +0.6 %), old new new old, 6 and 6 warm runs
+REFUSED mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 beside=0.33.1 reason=pinned-line (its pinned line did not run and pass right before it in this run)
+REFUSED mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 beside=0.33.1 reason=pinned-line (the pinned program's own capture says SPREAD 5.6)
+REFUSED mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 beside=0.33.1 reason=pinned-line (its pinned line did not run and pass right before it in this run)
