@@ -78,7 +78,7 @@ from parsers import llama_cpu_part_unsaid, llama_launch_parts, llama_looks, llam
 from dashboard_job import anchor_cells, beside_cell_of, counted_stats, is_beside_capture, load_cells, session_stats  # noqa: E402
 from parsers import GPU_ACCELERATOR_PREBUILT, builds_weight_cache, litert_gpu_accelerator, text_integrity  # noqa: E402
 from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, FIRST_TOKEN_APART, START_DROP, arm_row,  # noqa: E402
-                                is_full_and_counted, on_lab_phone, place, prompts_unlike, shallow_cap)
+                                is_full_and_counted, on_lab_phone, place, prompts_unlike, shallow_cap, text_fail_flags)
 import changed  # noqa: E402
 import count_moves  # noqa: E402
 import held_rows  # noqa: E402
@@ -1702,7 +1702,9 @@ class Check:
         for cell, items in by_cell.items():
             cells[cell] = runs = []
             for p, r, row in items:
-                if row["first_ever"] == "True" or run_flags.BEGAN_HOT in run_flags.row_flags(row) \
+                # An empty answer can be a zero-speed record even on a successful retry's first attempt.
+                # The summary also screens stored replies that have no runner text check.
+                if row["first_ever"] == "True" or text_fail_flags(row) or run_flags.BEGAN_HOT in run_flags.row_flags(row) \
                         or not all(run_flags.counts(f) for f in run_flags.flags_of(r)):
                     continue
                 _, found = resolve_raw_log(p, r, self.path, self.repo.top)
