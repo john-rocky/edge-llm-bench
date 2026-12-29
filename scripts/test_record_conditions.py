@@ -84,6 +84,82 @@ class Folders(unittest.TestCase):
 
 
 class New(Folders):
+    def launch(self, rows, **env):
+        output = self.home / "launch.jsonl"
+        output.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        with mock.patch.dict(os.environ, env):
+            self.assertEqual(rc.main(["launch", str(output)]), 0)
+        return [json.loads(line) for line in output.read_text().splitlines()]
+
+    def test_each_program_keeps_every_field(self):
+        rows = [dict(runtime=arm, engineVersion="0.33.1", metrics={"a": [1, 2]}, device={"chip": "M4"})
+                for arm in ("mlx-lm", "uzu", "mlx-vlm")]
+        rows[-1]["unit"] = "0123456789"
+        self.assertEqual(self.launch(rows, BENCH_UNIT="abcdef1234"), [dict({"unit": "abcdef1234"}, **r) for r in rows])
+
+    def test_a_reply_with_a_line_end_of_unicode_stays_one_line(self):
+        row = dict(runtime="litert-lm-npu", outputSample="a\u2028b", metrics={})
+        self.assertEqual(self.launch([row], BENCH_UNIT="abcdef1234"), [dict(row, unit="abcdef1234")])
+
+    def test_a_line_with_nothing_to_add_keeps_its_bytes(self):
+        output, raw = self.home / "launch.jsonl", b'{"runtime":"mlx-lm", "metrics": {"a": 1.50}, "outputSample": "\xe6\x97\xa5"}  \r\n'
+        for unit, want in (("", raw), ("abcdef1234", b'{"runtime": "mlx-lm", "metrics": {"a": 1.5}, "outputSample": "\xe6\x97\xa5", "unit": "abcdef1234"}  \r\n')):
+            output.write_bytes(raw)
+            with mock.patch.dict(os.environ, BENCH_UNIT=unit):
+                self.assertEqual(rc.main(["launch", str(output)]), 0)
+            self.assertEqual(output.read_bytes(), want)
+
+    def test_compare_dates_only_a_program_that_is_no_release(self):
+        import compare
+        import mac_program
+
+        path = self.home / "yardstick"
+        path.touch()
+        os.utime(path, (1704110400, 1704110400))     # noon of 2024-01-01, UTC
+        for source in ("own build", "YS_BIN"):
+            for released, days in ((False, ["2024-01-01", None, None]), (True, [None] * 3)):
+                with mock.patch.object(mac_program, "find", return_value=mac_program.Program(path, None, source)), \
+                        mock.patch.object(mac_program, "released", return_value=released):
+                    cmd = compare.run_command("compare", self.home, self.home, self.home)
+                self.assertFalse([word for word in cmd if word.startswith("BENCH_OWN") and str(self.home) in word])
+                env = dict(word.split("=", 1) for word in cmd if word.startswith("BENCH_OWN"))
+                rows = [dict(record(), engineVersion=v) for v in ("main-abc", "v0.21.0", "onnxruntime-genai 0.17.1 (release ios xcframework)")]
+                self.assertEqual([r.get("release_day") for r in self.launch(rows, **env)], days)
+
+    def test_a_day_in_the_version(self):
+        rows = [dict(runtime=arm, engineVersion=version) for arm, version in
+                (("uzu", "head-2026-11-03"), ("uzu", "head-abcd"), ("uzu", "head-2026-22-99"), ("mlx-lm", "0.33.1"), ("llama.cpp", "b13368-snapdragon"))]
+        self.assertEqual(self.launch(rows, BENCH_UNIT="", BENCH_OWN_PROGRAM_DAY="2024-01-01"), [dict(rows[0], release_day="2026-11-03"), *rows[1:]])
+
+    def test_the_day_in_a_build_note(self):
+        for version, note, day in (("main-abc", "bazel source build, 2026-10-27; commit abc", "2026-10-27"),
+                                   ("main-abc", "at abc (2026-11-20T11:24:01-08:00), 2026-11-21 05:52-05:54 JST", "2026-11-21"),     # the commit's time first
+                                   ("main-abc", "its 26eddcb5 (2026-10-12) raises the count; built 2026-10-20 21:11:51 JST", "2026-10-20"),
+                                   ("public-0.19.0", "objects 2026-10-29T01:42-01:43Z, fetched 2026-11-04", "2026-10-29"),
+                                   ("main-abc", "NDK 29.0.13113456", None), ("main-abc", None, None), (None, "on 2026-10-27", "2026-10-27"),
+                                   ("v0.21.0", "on 2026-10-27", None), ("b13368-snapdragon", "on 2026-10-27", None),
+                                   ("onnxruntime-genai 0.17.0 (release aar) + onnxruntime-android 1.30.0 (Maven)", "benchmark built 2026-10-07", None)):
+            self.assertEqual(rc.build_day(version, note), day, (version, note))
+
+    def test_external_core_ai_trials(self):
+        source = self.home / "raw.json"
+        source.write_text(json.dumps({"trials": [{}, {}]}))
+        subprocess.run([sys.executable, str(ROOT / "scripts/import_coreai_llm_benchmark.py"), str(source),
+                        "--model-id", "model", "--task", "native-benchmark-1024x256", "--engine-version", "head-2026-10-30",
+                        "--out-dir", str(self.home)], env=dict(os.environ, BENCH_UNIT="123abc456d", PATH=""),
+                        capture_output=True, check=True)
+        trials = [json.loads(p.read_text()) for p in self.home.glob("*_trial*.json")]
+        self.assertEqual([(r.get("unit"), r.get("release_day")) for r in trials], [("123abc456d", "2026-10-30")] * 2)
+
+    def test_native_import_uses_a_mac_build_day_only_on_the_mac(self):
+        path = self.home / "native.json"
+        row = dict(runtime="core-ai-ane", engineVersion="head-2026-11-02", unit="abcdef0123")
+        path.write_text(json.dumps(row))
+        rc.main(["folder", str(self.home)])
+        self.assertEqual(json.loads(path.read_text()), row)
+        rc.main(["folder", str(self.home), "--mac"])
+        self.assertEqual(json.loads(path.read_text()), dict(row, release_day="2026-11-02"))
+
     def test_a_mac_launch(self):
         sha, output = self.cached("model.litertlm", b"weights"), self.home / "cell.jsonl"
         before = json.dumps(record(cold=True)) + "\n"
@@ -152,6 +228,8 @@ class New(Folders):
         self.assertEqual([(r["conditions"]["run"], r["conditions"]["runs"], r["model"]["sha256"]) for r in found],
                          [(1, 3, sha), (2, 3, sha), (3, 3, sha)], run.stdout + run.stderr)
         self.assertEqual([(rc.new_form(r), rc.missing(r)) for r in found], [(True, [])] * 3)
+        here = rc.which_unit.this_computer() if sys.platform.startswith("linux") else None      # on a Mac the ioreg above says nothing
+        self.assertEqual({r.get("unit") for r in found}, {here})
 
     def test_the_folder_the_program_reads_first(self):
         self.cached("model.litertlm", b"in the cache")
@@ -180,13 +258,14 @@ class New(Folders):
         for name, r in cells.items():
             r.setdefault("device", {})["processorCount"] = 6
             (folder / f"{name}.json").write_text(json.dumps(r))
-        with mock.patch.object(rc, "ask_hub", side_effect=AssertionError("the cache has it")):
+        with mock.patch.dict(os.environ, BENCH_UNIT="abcd001122"), mock.patch.object(rc, "ask_hub", side_effect=AssertionError("the cache has it")):
             self.assertEqual(rc.main(["folder", str(folder)]), 0)
         a, b, lone, other = (json.loads((folder / f"{n}.json").read_text()) for n in cells)
         self.assertEqual([r["conditions"] for r in (a, b)], [{"run": n, "threads": 4, "threadsChosenBy": "bench"} for n in (1, 2)])
         self.assertEqual((a["model"]["sha256"], a["provenance"]), (sha, {"runnerForm": 2, "modelShaSource": "commit"}))
         self.assertEqual(rc.missing(lone), ["which run of its process it is (conditions.run)"])   # its first run is not here
-        self.assertEqual(other, cells["other"])
+        self.assertEqual(other, dict(cells["other"], unit="abcd001122"))
+        self.assertEqual({r["unit"] for r in (a, b, lone)}, {"abcd001122"})
         stamp = (folder / "a.json").stat().st_mtime_ns
         rc.fill_folder(folder)
         self.assertEqual((folder / "a.json").stat().st_mtime_ns, stamp)   # a second pull changes nothing

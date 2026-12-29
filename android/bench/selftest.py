@@ -976,6 +976,8 @@ def key_layout(rec):
     """A record's keys, top level and one level below, in order ("conditions.screen")."""
     out = []
     for k, v in rec.items():
+        if k == "unit":    # like serialSha256, only when the phone is known
+            continue
         out += [f"{k}.{sub}" for sub in v if sub != "serialSha256"] if isinstance(v, dict) else [k]
     return out
 
@@ -1562,6 +1564,7 @@ def check_captures():
     r = recs[0][1] if len(recs) == 1 else {}
     ok(r.get("model", {}).get("bytes") == os.path.getsize(sha_model)
        and r.get("device", {}).get("serialSha256") == hashlib.sha256(b"FAKESELF").hexdigest()
+       and r.get("unit") == hashlib.sha256(b"FAKESELF").hexdigest()[:10]
        and "FAKESELF" not in json.dumps(r),
        "pair witnesses: model.bytes, the serial as its sha256 and never raw")
     ok(r.get("conditions", {}).get("deviceReservation")
@@ -1569,6 +1572,15 @@ def check_captures():
        and r.get("accuracy") == {"reference_model_sha256": "c" * 64, **score},
        f"pair witnesses: the reservation and the model's accuracy from the environment (got "
        f"{r.get('conditions', {}).get('deviceReservation')}, {r.get('accuracy')})")
+    manifest = os.path.join(tmp, "week-files.json")
+    with open(manifest, "w") as fh:
+        json.dump({"fake/sha": {sha_model: {"local": sha_model, "sha256": sha_want}}}, fh)
+    env["BENCH_WEEK_FILES"] = manifest
+    rc, own, _, _ = sha_cell("week")
+    del env["BENCH_WEEK_FILES"]
+    unit = hashlib.pbkdf2_hmac("sha256", b"FAKESELF", b"edge-llm-bench unit", 1_000_000).hex()[:10]
+    ok(rc == 0 and len(own) == 1 and own[0][1].get("unit") == unit and "serialSha256" not in own[0][1]["device"]
+       and "FAKESELF" not in json.dumps(own[0][1]), "one's own phone has only the slow hash of the serial")
     env["BENCH_RESERVATION"] = "tomorrow"
     rc, recs_bad, _, pushed = sha_cell("bad-reservation")
     ok(rc != 0 and not recs_bad and not pushed, f"a malformed BENCH_RESERVATION stops before any record (rc {rc})")
@@ -1787,6 +1799,7 @@ def check_gate_and_endurance():
     out_c = os.path.join(raw_root, "selftest-c", "app-path-android")
     erecs = records(out_c, "litert-lm-gpu_fake_model_endurance-chat-30m")
     ok(len(erecs) == 1, f"1 endurance record (got {len(erecs)})")
+    ok([r.get("unit") for _, r in erecs] == [hashlib.sha256(b"FAKESELF").hexdigest()[:10]], "endurance: the phone, as its other rows name it")
     if erecs:
         _, r = erecs[0]
         e = r.get("endurance", {})
@@ -2934,7 +2947,8 @@ def check_side_builds():
         with open(os.path.join(npu_eng, name), "w") as fh:
             fh.write("sha256=" + npu_sha[name])
     fixture_pins = json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))
-    fixture_pins["litert-lm"][npu_tag] = {"litert_lm_advanced_main_sha256": npu_sha["litert_lm_advanced_main"],
+    fixture_pins["litert-lm"][npu_tag] = {"built": "compiled 2026-08-21, tested 2026-08-23",
+                                          "litert_lm_advanced_main_sha256": npu_sha["litert_lm_advanced_main"],
                                           "so_files": {n: npu_sha[n] for n in npu_files[1:]}}
     pins_path = os.path.join(tmp, "engine-pins.fixture.json")
     json.dump(fixture_pins, open(pins_path, "w"))
@@ -2970,6 +2984,7 @@ def check_side_builds():
     ok(rc == 0, f"campaign L exits 0 (got {rc})")
     out_l = os.path.join(side_raw, "selftest-l", "app-path-android")
     lnpu = [r for _, r in records(out_l, "litert-lm-npu_")]
+    ok([r.get("release_day") for r in lnpu] == ["2026-08-21"] * 2, "first date in the NPU build note")
     if len(lnpu) == 2:
         r = lnpu[0]
         c = r["conditions"]

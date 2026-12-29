@@ -43,6 +43,7 @@ import run_windows_matrix as rwm  # noqa: E402
 import session_check  # noqa: E402
 from run_windows_matrix import parsers, run_cell  # noqa: E402
 import validate_cells  # noqa: E402
+import which_unit  # noqa: E402
 import windows_ssh_executor as ex  # noqa: E402
 
 DATA = pathlib.Path(__file__).resolve().parent / "testdata" / "windows-native"
@@ -220,11 +221,15 @@ class Case(unittest.TestCase):
                 (logs / f"{launch['id']}_run{run}.log").write_text(out[0], encoding="utf-8")
                 (logs / f"{launch['id']}_run{run}.json").write_text(json.dumps(out[1]), encoding="utf-8")
 
-    def records(self, text: str = SIX, change=None, pins: dict | None = None, name: str = "camp"):
+    def records(self, text: str = SIX, change=None, pins: dict | None = None, name: str = "camp", unit=None):
         """-> (clean, total, planned, {arm: its records}), from the host's logs of the rows."""
         plan = self.plan(text)
         campaign = self.tmp / "raw" / name
-        self.host_run(plan, campaign / "host-logs" / "inv", change)
+        logs = campaign / "host-logs" / "inv"
+        self.host_run(plan, logs, change)
+        if unit:
+            host = logs / "host.json"
+            host.write_text(json.dumps(dict(rwm.read_json(host), unit=unit)), encoding="utf-8")
         with contextlib.redirect_stdout(io.StringIO()) as said:
             clean, total = rwm.write_records(plan, campaign, "inv", litert_label=LITERT_LABEL, pins=pins or self.pins,
                                              litert_pins=LITERT_PINS, harness=ex.HARNESS)
@@ -780,6 +785,14 @@ class Records(Case):
         check.check_cell_prefill("gpu", items, when)
         self.assertIsNone(check.ctx["prefill_seen"][-1]["previous"])
 
+    def test_host_unit(self):
+        for unit in (None, "0123456789"):
+            with self.subTest(unit=unit):
+                _, total, _, arms = self.records(name=str(unit), unit=unit)
+                self.assertEqual(total, 18)
+                self.assertEqual({("unit" in r, r.get("unit")) for records in arms.values() for r in records},
+                                 {(unit is not None, unit)})
+
     def test_native_prompt_records(self):
         for text in (False, True):
             rows = SIX.replace("regime=warm", "regime=warm native-prompt=text") if text else SIX
@@ -1255,6 +1268,14 @@ class JobScriptHash(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         return run.stdout.splitlines()
 
+    def test_which_pc(self):
+        function = re.search(r"^function Get-BenchUnit\b.*?^}$", self.script, re.M | re.S)[0]
+        guid = "0a1b2c3d-0000-4444-8888-0123456789ab"
+        self.assertEqual(self.powershell(function + f"""
+function Get-ItemProperty {{ param($Path, $ErrorAction) if ($value -eq 'none') {{ throw 'no such key' }}; return @{{ MachineGuid = $value }} }}
+ConvertTo-Json -Compress @(foreach ($value in @('none', '', ' {guid} ')) {{ Get-BenchUnit }})
+"""), [json.dumps([None, None, which_unit.of_id(guid)], separators=(",", ":"))])
+
     def test_the_script_parses_and_reads_a_file_once(self):
         job = rwm.REPO / "windows" / "run_job.ps1"
         self.assertEqual(self.powershell(f"$e = $null; $null = [System.Management.Automation.Language.Parser]::ParseFile("
@@ -1452,6 +1473,7 @@ class TextRows(Case):
         self.host_run(plan, logs, lambda launch, run, _, meta: (consoles[run - 1], {**meta, "exitCode": 1}))
         host = json.loads((logs / "host.json").read_text(encoding="utf-8"))
         pin = self.pins[plan.labels["llama-cuda"]]
+        host["unit"] = "0123456789"
         host["binaries"].update({f"llama-cuda/{n}": sha for n, sha in rwm.llama_server_files(pin).items()})
         (logs / "host.json").write_text(json.dumps(host), encoding="utf-8")
         with contextlib.redirect_stdout(io.StringIO()):
@@ -1462,6 +1484,7 @@ class TextRows(Case):
     def test_a_text_record_counts_its_passes_as_runs(self):
         answers = [self.answer(400.0, 50.0), self.answer(900.0, 60.0, cached=18)]
         *_, records = self.text_records(self.text_plan(runs=1), [self.console(answers)], "text")
+        self.assertEqual({r.get("unit") for r in records}, {"0123456789"})
         self.assertEqual([(r["conditions"]["run"], r["conditions"]["runs"], r["model"]["sha256"]) for r in records],
                          [(1, 2, sha_of(GGUF)), (2, 2, sha_of(GGUF))])
         self.assertEqual([record_conditions.missing(r) for r in records], [[], []])

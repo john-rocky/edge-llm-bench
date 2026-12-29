@@ -174,6 +174,7 @@ def reconcile(campaign, last=False, catalog=None):
                 row["model"].pop("file", None)
             identity = ((row["model"]["sha256"], "same launch") if row["model"].get("sha256")
                         else record_conditions.on_the_hub(row))
+            record_conditions.add_machine(row)
             record_conditions.fill(row, None, None, *identity)
             gaps = [key for key, value in (("engineVersion", row.get("engineVersion")),
                     ("model.quantization", row["model"].get("quantization")),

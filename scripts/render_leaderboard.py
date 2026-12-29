@@ -56,7 +56,7 @@ import version_pins  # noqa: E402
 from engine_settings import MLX_VARIABLE, mlx_variable  # noqa: E402,F401
 from bench_common import (_alone, runtime_display, ADAPTIVE_WORDS, JAPANESE_TASK, HELPER_QUESTIONS, TEXT_KINDS, COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RISE_LIMIT, VERSION_NIGHT, in_cells, artifact_entry, atomic_write, engine_of,  # noqa: E402
                           bandwidth_utilization, corrected_quant, drafter_of, file_is, fmt_bw, in_order, helper_gave_up, launch_rows, logical_model, other_pass, several_passes,
-                          KNOWN_WRONG, KNOWN_WRONG_HEAD, plain_arm, without_metal, without_short_launches,
+                          KNOWN_WRONG, KNOWN_WRONG_HEAD, plain_arm, release_name, without_metal, without_short_launches,
                           cores_beside, load_read, LOAD_READ, engine_words, share_of_rows, SLOWED, slowed_down, TEXT_PROMPT, text_prompt)
 from regression_rule import SPREAD_FLAG as SPREAD_FLAG  # noqa: E402
 from reasons import reason_text  # noqa: E402
@@ -4107,7 +4107,6 @@ def device_name(model_identifier):
 
 # a version number alone; a caller can read it by this name and take the numbers apart itself
 _VERSION_TAG = re.compile(r"^v?\d+(\.\d+)+$")
-_RELEASE_NAME = re.compile(r"v?(\d+(?:\.\d+)+)$|b(\d+)(?:-snapdragon|-win-(?:cpu|vulkan|cuda-[\d.]+)-x64)?$")
 
 
 def _mlx_swift_lm(version):
@@ -4120,7 +4119,7 @@ def _mlx_swift_lm(version):
 
 def _release_numbers(version):
     """The numbers of a release from its name (v0.21.0, b13368, b11469-snapdragon, b11721-win-cuda-13.4-x64), None for a label or a hash."""
-    m = _RELEASE_NAME.match(version or "")
+    m = release_name(version)
     return _mlx_swift_lm(version) or [int(n) for n in (m[1] or m[2]).split(".")] if m else None
 
 

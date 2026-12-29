@@ -56,6 +56,7 @@ import parsers  # noqa: E402
 import record_conditions  # noqa: E402
 import run_cell  # noqa: E402
 import validate_cells  # noqa: E402
+import which_unit  # noqa: E402
 import windows_package  # noqa: E402
 
 LITERT_EXE = "litert_lm_advanced_main_windows.exe"
@@ -1404,6 +1405,7 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
                 "task": row.task,
                 "timestamp": start,
                 "device": common["device"],
+                **common["unit_fields"],
                 "conditions": cond,
                 "metrics": metrics,
                 "provenance": {"rawLog": raw_log, "harness": harness, "rssBasis": RSS_BASIS,
@@ -1447,6 +1449,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
     logs = campaign_dir / log_subdir / invocation
     check_runs(plan, logs, litert_dir)
     host = read_json(logs / "host.json")
+    unit = {"unit": host["unit"]} if which_unit.valid(host.get("unit")) else {}
     shas = host.get("binaries") or {}
     device = {
         "systemName": "Windows",
@@ -1503,6 +1506,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
         if row.native:
             model = {"id": row.model_id, "quantization": quant, "file": path.name, "onDiskSizeBytes": size}
             ran, good = write_native_records(row, campaign_dir, f"{log_subdir}/{invocation}", {
+                "unit_fields": unit,
                 "settings": chosen, "engineVersion": version, "engineArtifact": artifact, "model": model, "device": device, "device_sha": read,
             }, build, harness, built, stamp, passes, package, complete)
             clean, total = clean + good, total + ran
@@ -1653,6 +1657,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                         "task": row.task,
                         "timestamp": utc_timestamp(start),
                         "device": device,
+                        **unit,
                         "conditions": cond,
                         "metrics": metrics,
                         "outputSample": value[:200],

@@ -48,7 +48,8 @@ import parsers  # noqa: E402
 import run_cell  # noqa: E402
 import scrub  # noqa: E402
 import turns  # noqa: E402
-from bench_common import JAPANESE_TASK, TEXT_KINDS, plain_arm  # noqa: E402
+import which_unit  # noqa: E402
+from bench_common import JAPANESE_TASK, TEXT_KINDS, build_day, plain_arm  # noqa: E402
 from device_probe import THERMAL_NAMES  # noqa: E402
 
 HARNESS = "android/ddp/run_ddp.py"
@@ -338,6 +339,11 @@ def records_for_execution(job, exec_dir, out_dir, meta):
     pins = run_cell.load_pins()
     engine_version, engine_artifact = witness(job["binname"], prov["sha"], pins, engine_dir)
     litert_build = litert_build_name(job, engine_artifact, pins)
+    phone_unit = which_unit.of_digest(props.get("ro.serialnoSha256"))
+    entry = pins.get(runtime, {}).get(job.get("engineTag")) or {}
+    if entry.get("engine_version", job.get("engineTag")) != engine_version:
+        entry = pins.get(runtime, {}).get(engine_version, {})
+    day = build_day(engine_version, entry.get("built"))
     model_sha = prov["sha"].get(job["modelDevice"])
     if model_sha is None:
         missing.append(f"model.sha256: no provenance.txt line for {job['modelDevice']}")
@@ -721,6 +727,8 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             "device": {**dev, "batteryLevel": batt["batteryLevel"], "batteryState": batt["batteryState"],
                        **({"serialSha256": props["ro.serialnoSha256"]} if props.get("ro.serialnoSha256") else {}),
                        "ddp": ddp_device},
+            **({"unit": phone_unit} if phone_unit else {}),
+            **({"release_day": day} if day else {}),
             "conditions": {"sampler": sampler, **({"engineSettings": job["engineSettings"]} if "engineSettings" in job else {}),
                            "cpuAffinity": f"taskset {job['mask']}" if job["mask"] else "none",
                            "cpuSetupForm": run_cell.CPU_SETUP_FORM,

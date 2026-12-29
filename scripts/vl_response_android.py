@@ -72,6 +72,7 @@ from vl_response_mac import ANSI, DISPLAY, TASK_SETS, gpu_accelerator, parse_ben
 from device_probe import adb, battery, device_info, thermal_status  # noqa: E402
 from validate_cells import parse_line  # noqa: E402
 import list_copy  # noqa: E402
+import which_unit  # noqa: E402
 
 HARNESS_STAMP = "vl-response-v1-android-2026-09-26"
 DEV_DIR = "/data/local/tmp/edge-llm-bench/vl"
@@ -313,7 +314,7 @@ def one_run(args, ctx, cell, run_idx, log):
                   "hfRevision": cell["revision"], "quantization": cell["quant_label"],
                   "onDiskSizeMB": round(os.path.getsize(cell["local_path"]) / 1e6, 1), "sha256": cell["sha256"]},
         "modelRevision": cell["revision"],
-        "task": cell["task"],
+        "task": cell["task"], "unit": which_unit.of_lab_phone(serial),
         "device": dict(ctx["device"], batteryState=before["batteryState"], batteryLevel=before["batteryLevel"],
                        cpuMaxFreqKHz=before["cpuMaxFreqKHz"], cpuFreqCapped=before["cpuFreqCapped"]),
         "conditions": {"engineSettings": plan.record,

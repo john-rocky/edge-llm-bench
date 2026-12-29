@@ -7,7 +7,7 @@ into its own records, and missing() asks them of those too.
 The program itself writes some of them. fill() adds the others to the records of a launch that has just ended, missing()
 names what a record still lacks (the conditions note in session_check.py), and read() gives all of them for a comparison, for
 records of older runners too, each with what it is known from. None is guessed: what neither the record nor a file of
-its session proves stays absent. Records of the other programs come back unchanged; those programs write their own.
+its session proves stays absent. Other programs write their own conditions. All programs can identify the unit and a Mac build can name its day.
 The Android runner records GGML_OPENCL_FA_GMEM in conditions.engineSettings when a phone's GPU setting or set= supplies it.
 conditions.openclFaGmem contains the OpenCL program names from the engine's log. An empty list means the switch was on and
 the log showed no on-chip attention program.
@@ -34,7 +34,8 @@ from types import SimpleNamespace
 import measured_files
 from measured_files import one_hash, parts  # noqa: F401  (the Windows runner imports parts)
 import model_bits
-from bench_common import LITERT_CPU_THREADS, TEXT_PROMPT, atomic_write, engine_of, plain_arm, text_prompt
+import which_unit
+from bench_common import LITERT_CPU_THREADS, TEXT_PROMPT, atomic_write, build_day, engine_of, plain_arm, released, text_prompt
 
 ENGINE_DEFAULT = "engine default"   # conditions.threads of a run that set no number (the Android runner's word)
 OLD_FILES = measured_files.OLD_FILES
@@ -518,6 +519,18 @@ def missing(record):
         ("the size of the context", not mlx and not size)) if absent]
 
 
+def add_machine(record, mac=False):
+    """The machine that ran it, as its runner read it (BENCH_UNIT), never the computer that a phone hangs on. For a Mac also the day of a build
+    that is no release: a date in its version, or that of the program that `./bench compare` was given."""
+    if which_unit.valid(unit := os.environ.get("BENCH_UNIT")):
+        record.setdefault("unit", unit)
+    version = record.get("engineVersion")
+    if mac and not released(version):
+        day = build_day(version, version) or is_app(record) and os.environ.get("BENCH_OWN_PROGRAM_DAY")
+        if day:
+            record.setdefault("release_day", day)
+
+
 def fill_launch(output, offset=0, runs=None):
     """The records a Mac launch appended to `output` from byte `offset` on. A line a time limit cut off stays as it is."""
     raw = output.read_bytes() if output.exists() else b""
@@ -532,28 +545,35 @@ def fill_launch(output, offset=0, runs=None):
                 raise
     if not records:
         return
+    before = {i: json.dumps(record) for i, record in records.items()}
     fill_in_order(list(records.values()), lambda record: here(record, output.parent), runs)
-    for record in records.values():
-        name_helper(record)
     for i, record in records.items():
-        lines[i] = json.dumps(record, ensure_ascii=False).encode() + b"\n"
+        add_machine(record, mac=True)
+        if is_app(record):
+            name_helper(record)
+        text, end = lines[i].rstrip(), lines[i][len(lines[i].rstrip()):]
+        if json.dumps(record) != before[i]:      # a line with nothing to add keeps the program's own bytes
+            text = json.dumps(record, ensure_ascii=text.isascii()).encode()     # a line end that a reply holds stays escaped
+        lines[i] = text + (end if end.endswith(b"\n") else end + b"\n")
     mode = output.stat().st_mode & 0o777
     with atomic_write(output, "wb") as fh:
         os.fchmod(fh.fileno(), mode)
         fh.write(raw[:offset] + b"".join(lines))
 
 
-def fill_folder(folder):
-    """The records of an iPhone sitting, one file each."""
+def fill_folder(folder, mac=False):
+    """The records of an iPhone sitting or native import, one file each."""
     cells = {}
     for path in folder.glob("*.json"):
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
         except ValueError:
             continue    # session_check.py names it
-        if isinstance(record, dict) and asks(record):
-            key = record["runtime"], record["model"].get("id"), record["task"], text_prompt(record)
-            cells.setdefault(key, []).append((str(record.get("timestamp") or ""), str(path), record, json.dumps(record)))
+        if not isinstance(record, dict) or not record.get("runtime"):
+            continue
+        key = (record["runtime"], record["model"].get("id"), record["task"], text_prompt(record)) if asks(record) else None
+        cells.setdefault(key, []).append((str(record.get("timestamp") or ""), str(path), record, json.dumps(record)))
+        add_machine(record, mac)
     for cell in cells.values():
         cell.sort(key=lambda r: r[:2])
         fill_in_order([record for _, _, record, _ in cell], lambda record: on_the_hub(record, folder.parent))
@@ -570,7 +590,9 @@ def main(argv=None):
     launch.add_argument("output", type=Path)
     launch.add_argument("--offset", type=int, default=0)
     launch.add_argument("--runs", type=int)
-    sub.add_parser("folder").add_argument("folder", type=Path)
+    folder = sub.add_parser("folder")
+    folder.add_argument("folder", type=Path)
+    folder.add_argument("--mac", action="store_true")
     bundle = sub.add_parser("bundle")
     for name in ("model_id", "device", "app"):
         bundle.add_argument(name)
@@ -579,7 +601,7 @@ def main(argv=None):
         if args.command == "launch":
             fill_launch(args.output, args.offset, args.runs)
         elif args.command == "folder":
-            fill_folder(args.folder)
+            fill_folder(args.folder, args.mac)
         else:
             print(bundle_on_phone(args.model_id, args.device, args.app))
     except (KeyError, OSError, ValueError, subprocess.SubprocessError) as exc:

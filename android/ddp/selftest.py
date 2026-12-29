@@ -1013,6 +1013,7 @@ done
     write(os.path.join(build, "libFake.so"), "library\n")
     sha = lambda name: run_cell.sha256_file(os.path.join(build, name))
     pins = {"android_pins": {"litert-lm": tag}, "litert-lm": {tag: {
+        "built": "built 2026-12-19, checked 2026-12-20",
         "litert_lm_main_sha256": sha("litert_lm_main"),
         "litert_lm_advanced_main_sha256": sha("litert_lm_advanced_main"),
         "so_files": {"libFake.so": sha("libFake.so")}}}}
@@ -1184,6 +1185,8 @@ done
                and row["conditions"]["ddp"]["pair"] == "old-new"
                and row["conditions"]["ddp"]["jobId"] == "job-pair"
                and row["conditions"]["ddp"]["serialSha256"] == scrub.serial_sha256("HOSTRUN0001")
+               and row.get("unit") == scrub.serial_sha256("HOSTRUN0001")[:10]
+               and row.get("release_day") == "2026-12-19"
                and row["engineVersion"] == tag
                and c["modelDevice"].split("/")[-1] in record.read(os.path.join(rec_out, row["provenance"]["rawLog"]))
                for row in rows) and sorted(row["conditions"]["ddp"]["runIndex"] for row in rows) == [1, 1, 2, 2],

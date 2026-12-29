@@ -49,6 +49,7 @@ from asr_rtf_mac import (DISPLAY, HARNESS_STAMP, MODEL_NAMES, TASK_SETS,  # noqa
                          build_stream, normalize, quant_label, sha256, wer_counts)
 from validate_cells import parse_line  # noqa: E402
 import list_copy  # noqa: E402
+import which_unit  # noqa: E402
 
 DEFAULT_BUNDLE = "com.daisukemajima.asrbench"
 
@@ -175,7 +176,7 @@ def one_run(args, ctx, cell, run_idx, log):
                   "hfRevision": cell["revision"], "quantization": quant_label(cell["model_name"], cell["file"]),
                   "onDiskSizeMB": round(os.path.getsize(cell["local_path"]) / 1e6, 1), "sha256": cell["sha256"]},
         "modelRevision": cell["revision"],
-        "task": cell["task"],
+        "task": cell["task"], **({"unit": unit} if (unit := which_unit.of_number(ctx["device"].get("udid"))) else {}),
         "device": dict(ctx["device"], batteryState=(res or {}).get("batteryState"),
                        batteryLevel=(res or {}).get("batteryLevelInitial"),
                        lowPowerMode=((res or {}).get("device") or {}).get("lowPowerMode")),

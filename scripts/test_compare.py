@@ -887,7 +887,8 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(validate_cells.validate_file(plan / "compare.cells", require_anchor=True)[0], [])
         self.assertIn(str(plan / "compare.cells"), cmd)
         self.assertEqual(cmd[cmd.index("--") + 1:], [
-            "env", f"BENCH_RAW_ROOT={campaign.parent}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",
+            "env", f"BENCH_OWN_PROGRAM_DAY={datetime.date.fromtimestamp(self.stand_in.stat().st_mtime)}",
+            f"BENCH_RAW_ROOT={campaign.parent}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",
             f"BENCH_MODELS_DIR={plan / 'models'}", f"HF_HUB_CACHE={plan / 'models/.home/.cache/huggingface/hub'}",
             f"HF_HOME={plan / 'models/.home/.cache/huggingface'}", f"BENCH_MODEL_HOME={plan / 'models/.home'}",
             "HF_HUB_OFFLINE=1", "ROUNDS=1", "GATE_RETRY=0", sys.executable,

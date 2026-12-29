@@ -201,7 +201,8 @@ class LaunchTest(unittest.TestCase):
         found = found.hexdigest()[:12]
         # Only Mac pairs can use a helper inside the GGUF. Linux still sends --spec-type none and the same request.
         # The Python package on a Mac's GPU has a kind of conversation of its own. The one that Linux asks for is the same.
-        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "41106d621b8a"))
+        # Adding the unit after measurement leaves the clocks and the engine calls unchanged.
+        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "ee158b50ec90"))
 
     @unittest.skipUnless(sys.platform == "linux", "reads /proc")
     def test_other_work_on_this_host_is_seen(self):
@@ -275,7 +276,8 @@ class LaunchTest(unittest.TestCase):
                 cpu.check_metrics(dict(promptTokenCount=p, generatedTokenCount=d,
                                        promptTokensPerSecond=rate, decodeTokensPerSecond=30), cpu.NATIVE)
 
-    def test_a_record_says_why_its_reply_ended_and_what_it_was_allowed(self):
+    @patch("which_unit.this_computer", return_value="0123456789")
+    def test_a_record_says_why_its_reply_ended_and_what_it_was_allowed(self, unit):
         """Both together tell a short answer from one that was cut."""
         timings = {"prompt_n": 20, "predicted_n": 40, "prompt_per_second": 300, "predicted_per_second": 30, "prompt_ms": 70}
         reply = "The phone answers without a network. " * 4 + "It also works on"
@@ -288,6 +290,7 @@ class LaunchTest(unittest.TestCase):
                 records = cpu.launch(Path(folder), "x", engines.LLAMA, "llama.cpp", Path("m"), dict(id="org/a", sha256="b" * 64), "short-chat",
                                      dict(cpusAllowedList="0,1", cpuThreads=2, maxOutputTokens=256), dict(systemName="Linux"), None,
                                      engines.releases()[engines.LLAMA], (Path("llama-server"), "b1"), 1)
+                self.assertEqual({r.get("unit") for r in records}, {"0123456789"})
                 budget = cpu.gen_task_prompts.PROMPTS["short-chat"][1]
                 self.assertEqual({r["conditions"]["outputTokenBudget"] for r in records}, {budget})
                 found = {record_truth.reply_whole(record_truth.Run("", r, reply=r["outputSample"])) for r in records}

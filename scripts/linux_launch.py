@@ -41,6 +41,7 @@ import run_linux_cpu
 from run_linux_cpu import INSTRUMENT, RECORD_PLATFORM, RUN_MARK, request
 import run_mac_matrix as matrix
 import stored_reply
+import which_unit
 
 sys.path.insert(0, str(matrix.REPO))
 from android.bench import parsers  # noqa: E402
@@ -508,6 +509,7 @@ def launch(directory, stem, runtime, arm, path, model, task, conditions, device,
                           thinking="template-default" if thinking is None else thinking)
         if task in gen_task_prompts.VERSIONS:
             conditions["promptVersion"] = gen_task_prompts.VERSIONS[task]
+    unit = which_unit.this_computer()
     records = []
     for i, (metrics, reply, alone, cold) in enumerate(runs, 1):
         metrics.update(coldRun=cold, prefillTokensPerSecond=metrics["promptTokensPerSecond"],
@@ -521,6 +523,8 @@ def launch(directory, stem, runtime, arm, path, model, task, conditions, device,
                       conditions=dict(conditions, **alone, run=i, runs=RUNS, warm=not cold,
                                       outputTokenBudget=conditions["maxOutputTokens"]),  # as a phone's record names it
                       provenance=dict(campaign=directory.name, rawLog=log.name, instrument=instrument))
+        if unit:
+            record["unit"] = unit
         if task != NATIVE:
             # text-check-rule: the runner's own screen, as the Android runner stamps it (build_summary reads it)
             text = reply or ""

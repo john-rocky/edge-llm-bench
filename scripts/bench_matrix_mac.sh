@@ -774,10 +774,22 @@ busy_checked(){ # <command...>: one launch. One that other programs disturbed is
 }
 marked(){ busy_checked marked_once "$@"; }
 
+# A program beside yardstick writes its own conditions. What it appended gets the machine, and the day of a build without a number.
+other_program(){
+  local file="$OUT/$slug.jsonl" offset=0 rc=0
+  if [ -f "$file" ]; then offset=$(wc -c < "$file") || offset=""; fi
+  "$@" || rc=$?
+  if [ -n "$offset" ] && [ -s "$file" ]; then
+    python3 "$REPO/scripts/record_conditions.py" launch "$file" --offset "$offset" ||
+      echo "warning: ${file##*/}: its new records do not say which machine ran them" >&2
+  fi
+  return "$rc"
+}
+
 marked_once(){ # <command...>: one capture that run_capture does not start, under a mark of its own -> the command's exit code
   local leg="" rc=0
   leg="$(leg_open)"
-  "$@" || rc=$?
+  other_program "$@" || rc=$?
   leg_close "$leg"
   return "$rc"
 }
@@ -925,9 +937,9 @@ capture_once(){
   local leg=""
   leg="$(leg_open)"
   case "$rt" in
-    onnxruntime-genai) run_ort_cell || rc=$? ;;
-    litert-lm-npu) run_npu_cell || rc=$? ;;
-    *) if [ -n "$driver" ]; then run_python_cell || rc=$?; else run_ys_cell || rc=$?; fi ;;
+    onnxruntime-genai) other_program run_ort_cell || rc=$? ;;
+    litert-lm-npu) other_program run_npu_cell || rc=$? ;;
+    *) if [ -n "$driver" ]; then other_program run_python_cell || rc=$?; else run_ys_cell || rc=$?; fi ;;
   esac
   leg_close "$leg"
   if [ -n "$native_t0" ]; then
@@ -991,7 +1003,7 @@ native_import(){ # the Core AI native cell's console lines -> schema-v1 records 
     --like "$like" --launch-times "$(paste -sd, "$times")" --device "$dev" \
     --instrument "core-ai llm-benchmark measurement (CoreAIRuntime.nativeBenchmarkStock) via yardstick --coreai-native-benchmark" \
     2>> "$OUT/native_import.log" || rc=$?
-  python3 "$REPO/scripts/record_conditions.py" folder "$OUT/app-path-native" 2>> "$OUT/native_import.log" || rc=$?
+  python3 "$REPO/scripts/record_conditions.py" folder "$OUT/app-path-native" --mac 2>> "$OUT/native_import.log" || rc=$?
   if [ "$rc" = 0 ]; then
     echo "NATIVE_IMPORTED ${slug}.jsonl -> app-path-native/ (--like $(basename "$like"))"
     # an earlier round's or launch's pending line for this cell no longer holds
@@ -1606,6 +1618,8 @@ cmd_run(){
     done
     return
   fi
+  BENCH_UNIT="$(python3 "$REPO/scripts/which_unit.py")" || BENCH_UNIT=""
+  export BENCH_UNIT
   if mac_cells "$cells_file" 2>/dev/null | awk '!($1 == "llama.cpp" && / drafter=/) {print $1}' | grep -vxE 'uzu|onnxruntime-genai|litert-lm-npu|litert-lm-python|mlx-lm|mlx-vlm' >/dev/null; then
     check_binary
   else

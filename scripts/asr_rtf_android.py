@@ -48,6 +48,7 @@ from asr_rtf_mac import (DISPLAY, HARNESS_STAMP, MODEL_NAMES, TASK_SETS,  # noqa
 from device_probe import adb, battery, device_info, thermal_status  # noqa: E402
 from validate_cells import parse_line  # noqa: E402
 import list_copy  # noqa: E402
+import which_unit  # noqa: E402
 
 DEV_DIR = "/data/local/tmp/edge-llm-bench/asr"
 LOG_SIG = re.compile(r"(I0000 |W0000 |E0000 |F0000 |VERBOSE: |DEBUG: |INFO: |WARNING: |ERROR: |FATAL: |=== Source|\s+@\s+0x|omni/asr/|T0=|EXIT=)")
@@ -249,7 +250,7 @@ def one_run(args, ctx, cell, run_idx, log):
                   "hfRevision": cell["revision"], "quantization": quant_label(cell["model_name"], cell["file"]),
                   "onDiskSizeMB": round(os.path.getsize(cell["local_path"]) / 1e6, 1), "sha256": cell["sha256"]},
         "modelRevision": cell["revision"],
-        "task": cell["task"],
+        "task": cell["task"], "unit": which_unit.of_lab_phone(serial),
         "device": dict(ctx["device"], batteryState=before["batteryState"], batteryLevel=before["batteryLevel"],
                        cpuMaxFreqKHz=before["cpuMaxFreqKHz"], cpuFreqCapped=before["cpuFreqCapped"]),
         "conditions": {"engineSettings": plan.record,"asrChunkMilliseconds": cell["chunk_ms"], "asrOverlapRatio": ctx["overlap_ratio"],

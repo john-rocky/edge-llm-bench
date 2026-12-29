@@ -342,8 +342,12 @@ def run(args):
     with open(os.path.join(args.out, log_name), "w") as fh:
         fh.writelines(console)
 
+    unit = rc.phone_unit(args.serial)
+    day = rc.bench_common.build_day(engine_version, pins.get("litert-lm", {}).get(engine_version, {}).get("built"))
     rec = {
         "schemaVersion": 1,
+        **({"unit": unit} if unit else {}),
+        **({"release_day": day} if day else {}),
         "id": str(uuid.uuid4()),
         "runtime": arm,
         "engineVersion": engine_version,

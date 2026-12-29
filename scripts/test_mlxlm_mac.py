@@ -28,6 +28,7 @@ import measured_files  # noqa: E402
 import mlxlm_mac  # noqa: E402
 import public_files  # noqa: E402
 import validate_cells  # noqa: E402
+import which_unit  # noqa: E402
 
 unittest.mock.patch.object(public_files, "not_public", return_value="").start()      # the made-up records name files that no table has
 
@@ -981,6 +982,8 @@ with FootprintSampler() as sampler:
         camp = self.repo / "results" / "raw" / "turns"
         self.addCleanup(shutil.rmtree, camp)  # The next test reads all campaigns of the shared checkout.
         self.assertEqual(sorted(len(p.read_text().splitlines()) for p in camp.glob("*.jsonl")), [3, 3, 6, 6])   # the first pass of a launch is a record too
+        if sys.platform.startswith("linux"):    # the runner names the machine in the records of the programs beside yardstick too
+            self.assertEqual({json.loads(line).get("unit") for p in camp.glob("*.jsonl") for line in p.read_text().splitlines()}, {which_unit.this_computer()})
         self.assertIn("turns: x rows=2 launches-per-row=2 gate=off", (camp / "session_provenance.txt").read_text())
         for text, words in ((f"{long} turns=x\n{short}\n{long} beside=0.33.0 turns=x\n", "do not stand next to each other"),
                             (f"{long} turns=x\n{short}\n", "in turns with what?"),

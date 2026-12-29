@@ -662,6 +662,16 @@ function Get-ModelShas([string]$Name) {
     return $shas
 }
 
+function Get-BenchUnit {
+    # which single PC: the first ten digits of the SHA-256 of the random id that Windows gave itself, as scripts/which_unit.py does it
+    try {
+        $id = ([string](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Cryptography').MachineGuid).Trim()
+        if (-not $id) { return $null }
+        $hash = [Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($id))
+        return [BitConverter]::ToString($hash).Replace('-', '').Substring(0, 10).ToLowerInvariant()
+    } catch { return $null }
+}
+
 function Get-HostFacts {
     $cs = Get-CimInstance Win32_ComputerSystem
     $os = Get-CimInstance Win32_OperatingSystem
@@ -694,6 +704,7 @@ function Get-HostFacts {
         model           = $(if ($DeviceModel) { $DeviceModel } else { $cs.Model })
         manufacturer    = $cs.Manufacturer
         systemModel     = $cs.Model
+        unit            = Get-BenchUnit
         os              = $(if ($ubr) { "$($os.Caption) $($os.Version).$ubr" } else { "$($os.Caption) $($os.Version)" })
         cpu             = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name.Trim()
         gpus            = $gpus

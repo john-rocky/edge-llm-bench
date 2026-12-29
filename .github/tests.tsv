@@ -109,6 +109,7 @@ weekly-job-selftest	226	python scripts/dashboard_post_selftest.py	post-sitting s
 linux-week-selftest	506	python scripts/held_rows_selftest.py	rows kept back: the checker's prompt speed of each release, the post step's rows, the job's rerun (temp git checkouts; no device, no network)
 weekly-job-selftest	18	python scripts/session_check_selftest.py	session checker verdicts (synthetic campaign dirs in a temp dir; no device, network or git history)
 weekly-job-selftest	2	python scripts/test_sitting_facts.py	whether the records of one Mac or iPhone run set belong together: device, time, passes, context (made-up records)
+weekly-job-selftest	3	python scripts/test_which_unit.py	one machine has one unit whichever program asks, and its serial number stands nowhere (stand-ins)
 weekly-job-selftest	2	python scripts/test_record_conditions.py	the conditions a Mac or iPhone record names for a comparison (made-up records and Hub caches; no device, no network)
 page-job-selftest	234	python scripts/night_report_selftest.py	morning check (made-up weeks in a temp dir, the live answers injected; no device, no launchd, no network)
 weekly-job-selftest	20	python scripts/test_still_measuring.py	the look from outside whether the computer that measures is alive (a small web server in the place of GitHub; no network)

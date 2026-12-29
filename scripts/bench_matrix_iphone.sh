@@ -694,6 +694,12 @@ print(report)
 PY
 }
 
+if [ "${DRY_RUN:-0}" != 1 ] && { [ "${1:-}" = run ] || [ "${1:-}" = pull ]; }; then
+  # which single phone (scripts/which_unit.py), never the unit of the Mac that it hangs on. Without an answer the records do not say it
+  BENCH_UNIT="$(BENCH_UDID="$DEV" python3 "$REPO/scripts/which_unit.py" --iphone)" || BENCH_UNIT=""
+  export BENCH_UNIT
+fi
+
 case "${1:-}" in
   run)    shift; trap 'exit 130' INT; cmd_run "$@" ;;   # as in bench_matrix_mac.sh
   pull)   cmd_pull ;;

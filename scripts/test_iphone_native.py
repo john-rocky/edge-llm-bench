@@ -1,5 +1,6 @@
 """Attached iPhone matrix runner and record reconciliation regressions."""
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -19,7 +20,7 @@ SCRIPTS = Path(__file__).resolve().parent
 TASK = "native-benchmark-1024x256"
 RUNNER = ("bench_matrix_iphone.sh", "lib/matrix_common.sh", "validate_cells.py", "cell_gate.py", "import_native_benchmark.py",
           "import_iphone_native.py", "phone_host_gate.py", "iphone_screen.py", "iphone_store.py", "prefetch_models.py",
-          "measured_files.py", "record_conditions.py", "model_bits.py", "bench_common.py",
+          "which_unit.py", "device_ids.py", "measured_files.py", "record_conditions.py", "model_bits.py", "bench_common.py",
           "list_copy.py", "stored_reply.py", "run_flags.py", "../android/bench/parsers.py")
 
 # Stand-in for 'devicectl device': the app writes files while launched, while
@@ -503,10 +504,14 @@ class AttachedNative(unittest.TestCase):
             asked, listed = root / "asked", root / "listed"
             tool = root / "quiet_wait.py"
             tool.write_text(f"import pathlib, time\npathlib.Path({str(asked)!r}).touch()\ntime.sleep(600)\n")
+            identifiers = root / "ids.json"
+            udid = "00008110-123456789ABCDEF0"
+            identifiers.write_text(json.dumps({"phone": {"coredevice": "fixture", "udid": udid}}))
             ranks = root / "ranks"
             ranks.write_text("slot 0-24 0-60\n")
             env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
                        BENCH_UDID="fixture", CAMPAIGN="fixture", TMPDIR=temp, DRY_RUN="0", FAKE_LISTED=str(listed),
+                       EDGE_LLM_BENCH_DEVICE_IDS=str(identifiers),
                        BASE_COOLDOWN="0", THERMAL_COOLDOWN="0", FAKE_RESULTS=str(phone),
                        BENCH_PHONE_WAIT_TOOL=str(tool), QUIET_RANKS=str(ranks), BENCH_PHONE_RELEASE_BY="",
                        HF_HUB_CACHE=str(root / "hub"), HF_HUB_OFFLINE="1")
@@ -531,6 +536,8 @@ class AttachedNative(unittest.TestCase):
             self.assertFalse(list((out / "app-path-native").glob("*m_native*.json")))
             rows = [json.loads(f.read_text()) for f in (out / "device-jsonl").glob("*_native-*.json")]
             self.assertEqual(len(rows), 10)
+            unit = hashlib.pbkdf2_hmac("sha256", udid.encode(), b"edge-llm-bench unit", 1_000_000).hex()[:10]
+            self.assertEqual({r.get("unit") for r in rows + bundled}, {unit})
             self.assertEqual({(r["runtime"], r["conditions"]["run"]) for r in rows},
                              {(rt, i) for rt in ("mlx-swift", "llama.cpp", "llama.cpp-cpu",
                                                 "litert-lm", "litert-lm-cpu") for i in (1, 2)})

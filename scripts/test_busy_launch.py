@@ -72,6 +72,9 @@ class Launch(pair.Checkout):
             path = self.work / "bin" / command
             path.write_text("#!/bin/sh\necho fixed\n")
             path.chmod(0o755)
+        # a computer that tells no number of its own: nothing to add, so the records stay as the program wrote them, byte for byte
+        unit = self.repo / "scripts/which_unit.py"
+        unit.write_text(unit.read_text().replace('if __name__ == "__main__":', "if False:"))
         helper = self.repo / "scripts/mac_host_busy.py"
         helper.write_text(helper.read_text().replace('if __name__ == "__main__":', '''
 if __name__ == "__main__":

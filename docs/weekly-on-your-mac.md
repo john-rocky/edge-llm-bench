@@ -3,6 +3,9 @@
 Your Mac measures LiteRT-LM, llama.cpp and MLX (Swift package) on the same models, each with its own file, once a week, at
 night. Nothing is built: the benchmark program and the model files are downloaded and checked.
 
+Each result can include a short code called `unit`. It tells your Mac apart from others of the same model.
+The results never store your Mac’s serial number.
+
 ## Switch it on and off
 
 You need a Mac with Apple silicon and macOS 27 or newer, and a clone of this repository. The [README](../README.md) begins

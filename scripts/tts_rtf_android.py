@@ -83,6 +83,7 @@ import tts_rtf_mac  # noqa: E402
 from device_probe import adb, battery, device_info, thermal_status, screen_conditions  # noqa: E402
 from validate_cells import parse_line  # noqa: E402
 import list_copy  # noqa: E402
+import which_unit  # noqa: E402
 
 HARNESS_STAMP = "tts-rtf-v1-android-2026-09-29"
 PKG = "com.google.ai.edge.examples.text_to_speech_lm"
@@ -439,7 +440,7 @@ def one_run(args, ctx, cell, run_idx, log, idle_before, warmup=False):
             "onDiskSizeMB": round(sum(ctx["sizes"][h] or 0 for h in files) / 1e6, 1), "sha256": ctx["file_shas"][cell["file"]],
         },
         "modelRevision": ctx["model_revision"],
-        "task": cell["task"],
+        "task": cell["task"], "unit": which_unit.of_lab_phone(serial),
         "device": dict(ctx["device"], batteryState=before["batteryState"], batteryLevel=before["batteryLevel"],
                        cpuMaxFreqKHz=before["cpuMaxFreqKHz"], cpuFreqCapped=before["cpuFreqCapped"]),
         "conditions": {

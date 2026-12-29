@@ -7,6 +7,7 @@ case-insensitive substring of model.id to a canonical display name. Order
 matters — first hit wins, so more specific patterns come first (see the OptiQ
 and CQ4 comments: builds that must not pool stay distinct).
 """
+import datetime as _datetime
 import re as _re
 
 DEVICE_DISPLAY = {
@@ -666,6 +667,32 @@ def current_label(quant):
     for old, new in REWORDED_LABELS:
         quant = quant and quant.replace(old, new)
     return quant
+
+
+_RELEASE_NAME = _re.compile(r"v?(\d+(?:\.\d+)+)$|b(\d+)(?:-snapdragon|-win-(?:cpu|vulkan|cuda-[\d.]+)-x64)?$")
+
+
+def release_name(version):
+    """The match of a release name (v0.21.0, b13368, b11469-snapdragon) with its numbers, None for a label or a hash."""
+    return _RELEASE_NAME.match(version) if isinstance(version, str) else None
+
+
+def released(version):
+    """Whether a version is that of a release: v0.21.0, b13368, b11469-snapdragon, or in ONNX Runtime GenAI's words "0.17.0 (release aar)"."""
+    return release_name(version) is not None or "(release " in str(version)
+
+
+def build_day(version, note):
+    """The day in the note of a build that is no release: the one after "built", else the first. A full time (2026-10-13T14:10:14-07:00) is
+    that of a commit."""
+    if not isinstance(note, str) or released(version):
+        return None
+    day = r"(\d{4}-\d{2}-\d{2})(?!\d|T\d{2}:\d{2}:\d{2}[-+])"
+    found = _re.search(r"\bbuilt (?:on )?" + day, note) or _re.search(r"(?<!\d)" + day, note)
+    try:
+        return _datetime.date.fromisoformat(found[1]).isoformat() if found else None
+    except ValueError:
+        return None
 
 
 def release_of_stamp(platform, stamp):

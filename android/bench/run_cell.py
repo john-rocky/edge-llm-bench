@@ -134,6 +134,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from engine_settings import settings  # noqa: E402
 import beside_failures  # noqa: E402  (what a newer release's failed row ends with)
 import beside_guard  # noqa: E402  (what a newer release beside the pinned row may cost)
+import which_unit  # noqa: E402
 import bench_common  # noqa: E402  (what an engine takes where nothing gives it a number of threads)
 import measured_files  # noqa: E402  (which model file a row measures, and where this host has it)
 import ortgenai_recipe  # noqa: E402  (stdlib lookup of the recipe registry)
@@ -1125,6 +1126,11 @@ def push_by(local, dev_path, serial, timeout):
         adb(["shell", f"rm -f {dev_path}"], serial, retries=1)
         raise SystemExit(f"{words}: the push of {os.path.basename(local)} was not over and was stopped; its part of the "
                          f"file is off the phone ({dev_path})")
+
+
+def phone_unit(serial):
+    """Which single phone (scripts/which_unit.py). The weekly run on one's own phone (BENCH_WEEK_FILES) shows no digest of its serial number."""
+    return which_unit.of_number(serial) if os.environ.get("BENCH_WEEK_FILES") else which_unit.of_lab_phone(serial)
 
 
 def push_verified(local, dev_path, serial, want_sha=None):
@@ -3407,6 +3413,8 @@ def main():
         cache_built = "present" in out
 
     os.makedirs(args.out, exist_ok=True)
+    unit = phone_unit(args.serial)
+    day = bench_common.build_day(engine_version, pins.get(args.runtime, {}).get(engine_tag, {}).get("built"))
     gpu_memory.start(args.backend)
     ok, ends = 0, []
     # same-state-rule: the launch that builds the engine's caches is no run of the cell, and one more takes its place. Not in
@@ -3730,6 +3738,8 @@ def main():
                        "batteryState": batt["batteryState"],
                        **({"serialSha256": hashlib.sha256(args.serial.encode()).hexdigest()}
                           if args.serial and not listed else {})},
+            **({"unit": unit} if unit else {}),
+            **({"release_day": day} if day else {}),
             "conditions": {"sampler": sampler,
                            "cpuAffinity": f"taskset {mask}" if mask else "none",
                            "cpuSetupForm": CPU_SETUP_FORM,

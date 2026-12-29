@@ -12,6 +12,8 @@ import os
 import platform
 import subprocess
 
+import record_conditions
+
 
 def mac_model_identifier():
     try:
@@ -66,6 +68,7 @@ def main():
                          "COREAI_STATIC_INPUTS patch for PLE models"),
             },
         }
+        record_conditions.add_machine(rec, mac=True)
         name = f"core-ai_{args.model_id.replace('/', '_')}_{args.task}_trial{i}.json"
         json.dump(rec, open(os.path.join(args.out_dir, name), "w"), indent=2)
     print(f"imported {len(d.get('trials', []))} trials -> {args.out_dir}")

@@ -692,7 +692,9 @@ def run_command(campaign, plan, raw, summary, files=()):
     home = plan / "models/.home"
     hf_home = home / ".cache/huggingface"
     cache = hf_home / "hub"
-    return ["env", *mac_program.runner_env(mac_program.find(ROOT)),
+    program = mac_program.find(ROOT)
+    return ["env", *mac_program.runner_env(program),
+            *([f"BENCH_OWN_PROGRAM_DAY={datetime.date.fromtimestamp(program.path.stat().st_mtime)}"] if program and not mac_program.released(program) else []),
             *(["MLX_SDPA_D512_MIN_KL=1000000"] if any(f.get("sdpa") for f in files) else []),
             *([f"BENCH_LITERT_CACHE_DIR={plan / 'models' / CACHES}"] if caches_with_the_models() else []),
             f"BENCH_RAW_ROOT={raw}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",

@@ -11,6 +11,9 @@ On an arm64 Android phone, turn on USB debugging in Developer options.
 Connect it with a data cable, unlock it, run `adb devices` and allow this computer on the phone.
 Leave it charging, cool and idle. If several phones are attached, unplug the others for now.
 
+Each result can include a short code called `unit`. It tells your phone apart from others of the same model.
+The results never store your phone’s serial number.
+
 ## First result
 
 ```bash
