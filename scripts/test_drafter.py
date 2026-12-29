@@ -224,13 +224,46 @@ class Commands(Fixture):
         self.assertEqual(len(skips), 3)
         self.assertTrue(all("update yardstick" in line for line in skips))
         self.assertEqual(sum(task in line for line in skips), 2)
-        self.assertIn("drafter=adaptive", skips[-1])
+        self.assertIn(" drafter=adaptive ", skips[-1].partition(" reason=")[0] + " ")
         self.assertEqual(old.stdout.count("DRY-RUN "), 1)
         with open(program, "a", encoding="utf-8") as fh:
             fh.write(f"# {JAPANESE_TASK}\n")
         new = subprocess.run(command, env=env, capture_output=True, text=True, check=True)
         self.assertEqual(new.stdout.count("DRY-RUN "), 4)
         self.assertIn("--litert-drafter adaptive", new.stdout)
+
+    def test_mac_skips_and_failures_name_the_half_and_build(self):
+        runner = Path(ROOT, "scripts/bench_matrix_mac.sh")
+        script = runner.read_text().rsplit('case "${1:-}" in', 1)[0]
+        script += """
+DRY_RUN=0 first=1 turn_group=""
+litert_library(){ echo v0.21.0-metal; }
+weight_cache_room(){ return 1; }
+run_capture(){ return 1; }
+post_capture_gate(){ flag_loop DEGENERATE; }
+run_cell 1 'litert-lm m short-chat drafter=on'
+BENCH_LITERT_CACHE_KEEP=1
+run_cell 1 'litert-lm m short-chat drafter=off engine-build=v0.20.0-metal'
+run_cell 1 'litert-lm m short-chat drafter=on'
+PATH="$OUT:$PATH"
+echo '#!/bin/sh' > "$OUT/python3"
+echo 'exit 75' >> "$OUT/python3"
+chmod +x "$OUT/python3"
+run_cell 1 'llama.cpp m short-chat drafter=off'
+echo '#!/bin/sh' > "$OUT/python3"
+run_capture(){ return 75; }
+run_cell 1 'llama.cpp m short-chat drafter=on'
+"""
+        subprocess.run(["bash", "-c", script, str(runner)], check=True, capture_output=True,
+                       env=dict(os.environ, BENCH_OUT_DIR=self.dir, BASE_COOLDOWN="0", BENCH_LITERT_CACHE_KEEP="0"))
+        for file, halves in (("SKIPPED", ["on", "off", "off", "on"]), ("FAILURES", ["on"]), ("FLAGGED", ["on"])):
+            lines = Path(self.dir, file + ".txt").read_text().splitlines()
+            self.assertEqual(len(lines), len(halves))
+            for line, half in zip(lines, halves):
+                with self.subTest(line=line):
+                    self.assertEqual(line.count("drafter=" + half), 1)
+                    if "litert-lm" in line:
+                        self.assertEqual(line.count("engine-build=" + ("v0.20.0" if half == "off" else "v0.21.0") + "-metal"), 1)
 
     def test_android_adaptive_uses_the_fixed_budget_and_the_engines_switch(self):
         row = LITERT_ROW.replace("short-chat", "short-chat-from-text-gen256")
@@ -1555,6 +1588,23 @@ class Apart(Fixture):
         self.assertEqual([f["arm"] for f in found.failed], ["litert-lm-gpu-drafter-on", "litert-lm-gpu"])
         self.assertEqual([f["arm"] for f in found.skipped], ["litert-lm-gpu-drafter-off"])
 
+    def test_a_reason_cannot_change_the_half_or_build(self):
+        folder = Path(self.results.path, "raw", self.sitting)
+        old = "litert-lm-drafter-adaptive m short-chat reason=old (with drafter=adaptive)"
+        reason = "reason=missing drafter=on backend=gpu beside=v9 engine-build=v0.21.0-metal"
+        metal = "litert-lm m short-chat drafter=off engine-build=v0.21.0-metal"
+        lines = ["SKIPPED " + row for row in (old, metal, "litert-lm m short-chat " + reason)]
+        (folder / "SKIPPED.txt").write_text("\n".join(lines))
+        (folder / "FAILURES.txt").write_text(f"FAIL {metal} {reason}\nFAIL llama.cpp-drafter-on m short-chat drafter=on\n")
+        found = records.read(self.results.path)
+        arms = ["litert-lm-drafter-adaptive", "litert-lm-metal-drafter-off", "litert-lm"]
+        with self.subTest("skips"):
+            self.assertEqual([(r["arm"], r["beside"]) for r in found.skipped], [(arm, None) for arm in arms])
+        with self.subTest("failures"):
+            self.assertEqual([r["arm"] for r in found.failed], [arms[1], "llama.cpp-drafter-on"])
+        with self.subTest("not run"):
+            self.assertEqual(list(dashboard_job.not_run.skip_lines(lines)), [(arm, "m", "short-chat", None, None) for arm in arms])
+
     def test_a_lone_half_is_no_pair(self):
         self.assertTrue(judge.has_pair(self.rows))
         for half in ("off", "on"):
@@ -1621,6 +1671,10 @@ class Apart(Fixture):
         line = "GATE_FAIL litert-lm m short-chat drafter=on"
         self.assertEqual(session_check.Check.row_records(line + " engine-build=v0.21.0-metal", pair), pair[1:])
         self.assertEqual(session_check.Check.row_records(line, pair), pair[:1])
+        plain = "FAIL litert-lm m short-chat"
+        self.assertFalse(session_check.Check.row_records(plain, pair))
+        old = "FAIL litert-lm-drafter-on m short-chat reason=old drafter=off engine-build=v0.21.0-metal"
+        self.assertEqual(session_check.Check.row_records(old, pair), pair[:1])
 
     def test_no_order_and_the_difference_is_named(self):
         for one, other, why in (("litert-lm-gpu-drafter-on", "litert-lm-gpu", "helper model that guesses the next tokens"),

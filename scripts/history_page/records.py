@@ -21,11 +21,11 @@ import build_summary  # noqa: E402
 import record_conditions  # noqa: E402
 import lab_pairs  # noqa: E402
 import list_copy  # noqa: E402
-from bench_common import TEXT_KINDS, in_cells, matches_prompt  # noqa: E402
+from bench_common import TEXT_KINDS, drafter_of, in_cells, matches_prompt, plain_arm  # noqa: E402
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 from render_dashboard import arm_of, load_admission, withdrawn_words  # noqa: E402
-from validate_cells import parse_exclude_on, parse_line, sampler_of, stamped_release  # noqa: E402
+from validate_cells import METAL_BUILD, parse_exclude_on, parse_line, sampler_of, stamped_release  # noqa: E402
 
 # the tasks that measure decode and prompt speed; speech, image and energy tasks have their own reports
 SPEED_TASK = re.compile(rf"^(short-chat|{'|'.join(TEXT_KINDS)}|long-context(-.+)?|native-benchmark-\d+x\d+)$")
@@ -309,24 +309,23 @@ def _read_notes(folder, name):
     base = os.path.join(folder.raw, name)
     for sub in ("", "app-path-android"):
         for line in _lines(os.path.join(base, sub, "SKIPPED.txt")):
+            line, _, reason = line.partition(" reason=")
             words = line.split()
             if len(words) < 4 or not words[0].endswith(("SKIP", "SKIPPED")):
                 continue
-            reason = re.search(r"reason=(.+)$", line)
-            backend = re.search(r"\bbackend=(\S+)", line)
-            folder.skipped.append({"sitting": name, "arm": _with_backend(words[1], backend) + _half(words), "model_id": words[2], "file": file_of(line),
-                                   "task": words[3], "reason": reason.group(1).strip() if reason else "", "beside": beside_of(line)})
+            folder.skipped.append({"sitting": name, "arm": _with_backend(words[1:]), "model_id": words[2], "file": file_of(line),
+                                   "task": words[3], "reason": reason.strip(), "beside": beside_of(line)})
         failures = collections.Counter()
         for line in _lines(os.path.join(base, sub, "FAILURES.txt")):
+            line = line.partition(" reason=")[0]
             words = line.split()
             words = words[1:] if words and words[0] == "FAIL" else words
             if len(words) < 3:
                 continue
-            backend = re.search(r"\bbackend=(\S+)", line)
             code, context = re.search(r"(?<![\w-])(?:rc|exit)=(-?\d+)", line), re.search(r"\b(?:ctx|context-tokens)=(\d+)", line)
             pick = next((w[8:] for w in words[3:] if w.startswith("sampler=")), "")
             text = "native-prompt=text" in words or words[0].endswith("-prompt-text")
-            failures[(_with_backend(words[0].removesuffix("-prompt-text"), backend) + _half(words), words[1], file_of(line), words[2], code.group(1) if code else "", beside_of(line),
+            failures[(_with_backend(words), words[1], file_of(line), words[2], code.group(1) if code else "", beside_of(line),
                       _stopped(line, code and int(code.group(1))), context.group(1) if context else "", pick, text)] += 1
         for (arm, model_id, file, task, code, beside, why, context, pick, text), times in failures.items():
             folder.failed.append({"sitting": name, "arm": arm, "model_id": model_id, "file": file, "task": task,
@@ -384,12 +383,18 @@ def beside_of(line):
 
 def _half(words):
     """The end of the name of a row with or without its helper model, "" for any other row."""
-    return next(("-drafter-" + word[8:] for word in words if word.startswith("drafter=")), "")
+    half = drafter_of(words[0]) or next((word[8:] for word in words[3:] if word.startswith("drafter=")), "")
+    return f"-drafter-{half}" if half else ""
 
 
-def _with_backend(runtime, backend):
+def _with_backend(words):
     """SKIPPED.txt and FAILURES.txt name a runtime with its processor (litert-lm-gpu) or as runtime plus backend=."""
-    return f"{runtime}-{backend.group(1)}" if backend and not runtime.endswith("-" + backend.group(1)) else runtime
+    runtime = plain_arm(words[0])
+    opts = dict(w.split("=", 1) for w in words[3:] if "=" in w)
+    backend = "metal" if METAL_BUILD.fullmatch(opts.get("engine-build", "")) else opts.get("backend")
+    if backend and not runtime.endswith("-" + backend):
+        runtime += "-" + backend
+    return runtime + _half(words)
 
 
 def _lines(path, blank=False):

@@ -1397,7 +1397,7 @@ class Check:
     @staticmethod
     def row_records(line, recs):
         """The (path, record) pairs of the arm, model and task that a line of FAILURES.txt or FLAGGED.txt names."""
-        parts = line.split()
+        parts = line.partition(" reason=")[0].split()
         if parts[:1] in (["FAIL"], ["GATE_FAIL"]):
             parts = parts[1:]
         if len(parts) < 3:
@@ -1411,18 +1411,21 @@ class Check:
         pick = next((w[8:] for w in parts[3:] if w.startswith("sampler=")), None)
         capture = next((w[8:] for w in parts[3:] if w.startswith("capture=")), None)
 
-        half = next((w[8:] for w in parts[3:] if w.startswith("drafter=")), None)
+        half = drafter_of(rt) or next((w[8:] for w in parts[3:] if w.startswith("drafter=")), None)
+        text = "native-prompt=text" in parts or rt.endswith("-prompt-text")
+        rt = plain_arm(rt)
+        build = build or rt != without_metal(rt)
 
         def named(arm):
-            if half and drafter_of(arm) != half:
+            if drafter_of(arm) != half:
                 return False
             arm = plain_arm(arm)
             of_build = arm != without_metal(arm)    # LiteRT-LM's Metal build: its line names it, and no other line means it
-            return of_build == build and (build or arm == rt.removesuffix("-prompt-text") or arm.startswith(rt + "-") and arm not in side_only)
+            return of_build == build and (build or arm == rt or arm.startswith(rt + "-") and arm not in side_only)
         near = [(p, r, record_arm(r) or "") for p, r in recs
                 if (not pick or sampler_of(r) == pick)
                 and (not capture or os.path.basename(p) == capture)
-                and text_prompt(r) == ("native-prompt=text" in parts or rt.endswith("-prompt-text"))
+                and text_prompt(r) == text
                 and (r.get("model") or {}).get("id") == model and r.get("task") == task
                 and (of_release(p, tag) if tag else not is_beside_capture(platform_of(r), r["runtime"], model, task, p))]
         on_mac = held_rows.mac_failed_arms(line, {held_rows.RUNTIME_VARIANT.sub("", arm) for _, r, arm in near if platform_of(r) == "mac"})

@@ -116,40 +116,47 @@ def group_text(group):
 
 
 def named_row(line):
-    """(arm, model, task, release beside the pinned one or "") a FAILURES.txt or FLAGGED.txt line names, or None."""
-    parts = line.split()
+    """(arm, model, task, release beside the pinned one or "") a FAILURES.txt or FLAGGED.txt line names, or None. The drafter= of
+    a line stands behind its arm, as in the records: that half of a pair with and without a helper model."""
+    parts = line.partition(" reason=")[0].split()
     if parts[:1] and parts[0] in ("FAIL", "GATE_FAIL"):
         parts = parts[1:]
     if len(parts) < 3 or "/" not in parts[1] or "=" in parts[0] or "=" in parts[2]:
         return None
-    return (*parts[:3], next((p.split("=", 1)[1] for p in parts[3:] if p.startswith("beside=")), ""))
+    drafter, beside = (next((p.split("=", 1)[1] for p in parts[3:] if p.startswith(f"{word}=")), "") for word in ("drafter", "beside"))
+    return parts[0] + (f"-drafter-{drafter}" if drafter else ""), *parts[1:3], beside
 
 
 def mac_failed_arms(line, present):
     """The arms that a Mac failure line with a backend means among `present`, the arms that the records of its model and
-    task have here; None for any other line. The line does not say everything that an arm of LiteRT-LM or llama.cpp does (a
-    helper model, the -gpu of older records), so each arm of its backend is meant; the Metal build only where the line names it."""
-    from bench_common import plain_arm
+    task have here; None for any other line. The line does not say everything that an arm of LiteRT-LM or llama.cpp does (the
+    -gpu of older records), so each arm of its backend is meant; the Metal build and a helper model only where the line names them."""
+    from bench_common import drafter_of, plain_arm
     from render_dashboard import arm_of
     name = named_row(line)
     if not name or not line.startswith("FAIL "):
         return None
-    opts = dict(word.split("=", 1) for word in line.split() if "=" in word)
-    if not (opts.get("backend") or ("round" in opts and name[0] in ("litert-lm", "llama.cpp"))):
+    opts = dict(word.split("=", 1) for word in line.partition(" reason=")[0].split() if "=" in word)
+    runtime, opts["drafter"] = name[0].partition("-drafter-")[0], drafter_of(name[0])
+    if not (opts.get("backend") or ("round" in opts and runtime in ("litert-lm", "llama.cpp"))):
         return None
-    arm = RUNTIME_VARIANT.sub("", arm_of("mac", name[0], opts))
-    if name[0] not in ("litert-lm", "llama.cpp") or opts.get("engine-build") or arm in present and opts.get("drafter"):
+    arm = RUNTIME_VARIANT.sub("", arm_of("mac", runtime, opts))
+    if runtime not in ("litert-lm", "llama.cpp") or opts.get("engine-build") or opts["drafter"]:
         return {arm}
-    mine = {plain_arm(arm), f"{name[0]}-{opts.get('backend') or 'gpu'}"}
-    return {x for x in present if plain_arm(x) in mine} or {arm}       # a backend that left no record: its row alone
+    mine = {arm, f"{runtime}-{opts.get('backend') or 'gpu'}"}
+    return {x for x in present if plain_arm(x) in mine and not drafter_of(x)} or {arm}       # a backend that left no record: its row alone
 
 
 def groups_named(name, groups):
     """The groups of a dir that a named row means. An Android failure line can name the bare runtime while the records
-    carry the backend's arm (session_check.cell_records reads it the same way)."""
-    arm = name[0]
-    want = row_group(*name)
-    return {g for g in groups if g[1:] == want[1:] and (g[0] == want[0] or (g[0].startswith(arm + "-") and g[0] not in SIDE_ARMS))}
+    carry the backend's arm (session_check.cell_records reads it the same way). A row with a helper model and the same row
+    without one never stand for each other."""
+    (arm, _, helper), want = name[0].partition("-drafter-"), row_group(*name)
+
+    def means(there):
+        plain, _, half = there.partition("-drafter-")
+        return there == want[0] or half == helper and there.startswith(arm + "-") and plain not in SIDE_ARMS
+    return {g for g in groups if g[1:] == want[1:] and means(g[0])}
 
 
 class Row:

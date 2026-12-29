@@ -402,7 +402,7 @@ class MacWeekImport(unittest.TestCase):
                    for n, suffix in enumerate(("", "-drafter-on", "-drafter-off"))]
         recs = [(path, rec) for path, _, rec in records]
         with self.subTest("session"):
-            self.assertEqual(session_check.Check.row_records(old, recs), recs)
+            self.assertEqual(session_check.Check.row_records(old, recs), recs[:1])
             self.assertEqual(session_check.Check.row_records(off, recs), recs[-1:])
         with self.subTest("import"):
             data = (old + off).encode()

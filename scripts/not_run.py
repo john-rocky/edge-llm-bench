@@ -35,6 +35,9 @@ same (its launch ended without a number, or its release was left out after a lau
 import collections
 import re
 
+from bench_common import METAL_ARM, drafter_of, plain_arm
+from validate_cells import METAL_BUILD
+
 NO_MODEL, NO_FILE, TOO_LARGE, NO_TOOL, TOO_OLD, LEFT_OUT, TOO_WARM, DEFERRED, NO_NUMBER, FEW_RUNS = REASONS = (
     "no-model", "no-file", "file-too-large", "no-tool", "program-too-old", "release-left-out", "battery-stop", "gate-deferred", "no-number", "few-runs")
 WEEK, ONCE, NO = "week", "once", "no"
@@ -86,12 +89,19 @@ def skip_lines(lines):
     counts, and beside a reason of NAMED each further one: the app did not answer in one round and was too old in the next."""
     out = {}
     for m in filter(None, map(SKIP_LINE.match, lines)):
-        said = dict(kv.split("=", 1) for kv in m[5].split())
+        options, _, reason = m[5].partition(" reason=")
+        said = dict(kv.split("=", 1) for kv in options.split())
         left = m[1] == "CELL_LEFT_OUT"
         words = (f"{said['beside']}: {said.get('cause', 'left out')}" if left and "beside" in said else
                  (m[5] + m[6]).partition("reason=")[2] or (m[5] + m[6]).strip())
-        name = m[2] + (TEXT if said.get("native-prompt") == "text" and not m[2].endswith(TEXT) else "")
-        why = LEFT_OUT if left else NAMED.get(said.get("reason"), SKIPPED)
+        name = plain_arm(m[2])
+        if name == "litert-lm" and METAL_BUILD.fullmatch(said.get("engine-build", "")):
+            name = METAL_ARM
+        if half := drafter_of(m[2]) or said.get("drafter"):
+            name += "-drafter-" + half
+        if said.get("native-prompt") == "text" or m[2].endswith(TEXT):
+            name += TEXT
+        why = LEFT_OUT if left else NAMED.get(reason.partition(" ")[0], SKIPPED)
         there = out.setdefault((name, m[3], m[4], said.get("beside"), said.get("regime")), [])
         if not there or {why, there[0][0]} <= {*NAMED.values()}:
             there.append((why, words))

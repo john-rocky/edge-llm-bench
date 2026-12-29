@@ -46,9 +46,12 @@ class MacFailure(unittest.TestCase):
                 ("gpu", {"litert-lm", "litert-lm-metal"}, {"litert-lm"}),            # the build's own line names it
                 ("gpu engine-build=v0.21.0-metal", {"litert-lm", "litert-lm-metal"}, {"litert-lm-metal"}),
                 ("gpu engine-build=v0.21.0-metal", {"litert-lm"}, {"litert-lm-metal"}),     # the build left no record: the released one goes out
-                ("cpu", {"litert-lm-cpu", "litert-lm-cpu-drafter-on"}, {"litert-lm-cpu", "litert-lm-cpu-drafter-on"}),
+                ("cpu", {"litert-lm-cpu", "litert-lm-cpu-drafter-on"}, {"litert-lm-cpu"}),           # a row with a helper model says drafter=
                 ("gpu", {"litert-lm", "litert-lm-cpu-drafter-on", "litert-lm-npu"}, {"litert-lm"}),
-                ("gpu", {"litert-lm", "litert-lm-drafter-on"}, {"litert-lm", "litert-lm-drafter-on"}),
+                ("gpu", {"litert-lm", "litert-lm-drafter-on"}, {"litert-lm"}),
+                ("gpu drafter=on", {"litert-lm", "litert-lm-drafter-off", "litert-lm-drafter-on"}, {"litert-lm-drafter-on"}),
+                ("gpu drafter=on", {"litert-lm", "litert-lm-drafter-off"}, {"litert-lm-drafter-on"}),       # this half left no record
+                ("cpu drafter=off", {"litert-lm-cpu", "litert-lm-drafter-off", "litert-lm-cpu-drafter-off"}, {"litert-lm-cpu-drafter-off"}),
                 ("cpu", {"litert-lm-cpu", "litert-lm", "litert-lm-drafter-on"}, {"litert-lm-cpu"})):
             with self.subTest(backend=backend, present=sorted(present)):
                 self.assertEqual(self.plan_of(line.format(backend), present), wanted)
@@ -61,6 +64,13 @@ class MacFailure(unittest.TestCase):
                 ("executorch", "xnnpack", {"executorch-mlx", "executorch-xnnpack"}, "executorch")):       # a kernel variant goes by the plain name
             with self.subTest(runtime=runtime, backend=backend):
                 self.assertEqual(self.plan_of(f"FAIL {runtime} org/model short-chat backend={backend} round=1", present), {wanted})
+
+    def test_a_helper_model_where_the_line_has_no_backend(self):
+        arms = {"mlx-swift", "mlx-swift-drafter-off", "mlx-swift-drafter-on"}
+        for words, wanted in (("", "mlx-swift"), (" drafter=on", "mlx-swift-drafter-on"), (" drafter=off", "mlx-swift-drafter-off")):
+            for line in (f"FAIL mlx-swift org/model short-chat{words} round=2", f"GATE_FAIL mlx-swift org/model short-chat{words} first='SPREAD 9' retry='SPREAD 8'"):
+                with self.subTest(line=line):
+                    self.assertEqual(self.plan_of(line, arms), {wanted})
 
     def test_older_records_are_counted_and_held(self):
         folder = next((p for p in sorted((Path(__file__).resolve().parents[1] / "results/raw").glob("*-mac"))

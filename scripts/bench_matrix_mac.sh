@@ -148,7 +148,7 @@ metal_build_ready(){
   [ -n "$build" ] || return 0
   has="$(litert_library)"
   [ "$has" = "$build" ] && return 0
-  echo "SKIPPED $rt $mid $task engine-build=$build reason=not-this-programs-litert-lm (${has:-unnamed})"
+  echo "SKIPPED $rt $mid $task$identity reason=not-this-programs-litert-lm (${has:-unnamed})"
   return 1
 }
 
@@ -521,7 +521,7 @@ build_weight_cache(){ # before the row's cooldown -> 1 when the row cannot run
     drop_weight_caches
   fi
   if ! weight_cache_room; then
-    echo "SKIPPED $rt $mid $task${backend:+ backend=$backend} reason=no-room-for-the-weight-cache (BENCH_DISK_FLOOR_GB=${BENCH_DISK_FLOOR_GB:-4})" \
+    echo "SKIPPED $rt $mid $task$identity${backend:+ backend=$backend} reason=no-room-for-the-weight-cache (BENCH_DISK_FLOOR_GB=${BENCH_DISK_FLOOR_GB:-4})" \
       | tee -a "$OUT/SKIPPED.txt"
     return 1
   fi
@@ -669,7 +669,7 @@ dry_run_ys_cell(){
     return ;;
   esac
   if ! ys_args; then
-    printf 'DRY-RUN SKIPPED %s %s %s reason=backend-option-is-litert-lm-only\n' "$rt" "$mid" "$task"
+    printf 'DRY-RUN SKIPPED %s %s %s reason=backend-option-is-litert-lm-only\n' "$rt" "$mid" "$task$identity"
     return
   fi
   local xs=""
@@ -1112,16 +1112,10 @@ run_cell(){
   [ "$drafter" != adaptive ] || needed=short-chat-japanese-gen256
   if [ -z "$server" ] && [ "$rt" != mlx-vlm ] && { [ -f "$YS" ] || [ "$DRY_RUN" != 1 ]; }; then
     if [ -n "$needed" ] && ! LC_ALL=C grep -qFa -- "$needed" "$YS"; then
-      reason="program-too-old (update yardstick to a build supporting ${task}${drafter:+ with drafter=$drafter})"
+      reason="program-too-old (update yardstick to a build supporting ${task}${drafter:+ with the helper set to $drafter})"
     elif [ "$rt" = mlx-swift ] && [ -n "$drafter" ] && ! LC_ALL=C grep -qa -- --mlx-drafter-model "$YS"; then
       reason="program-without-mlx-drafter (update yardstick to a build supporting --mlx-drafter and --mlx-drafter-model)"
     fi
-  fi
-  if [ -n "$reason" ]; then
-    local said="SKIPPED $rt${drafter:+-drafter-$drafter} $mid $task reason=$reason"
-    echo "$said" >&2
-    [ "$DRY_RUN" = 1 ] || echo "$said" >> "$OUT/SKIPPED.txt"
-    return 0
   fi
   build="$(cell_opt engine-build "" ${opts[@]+"${opts[@]}"})"
   # Capture file = cell identity. backend= and context-tokens= are part of it
@@ -1157,6 +1151,13 @@ run_cell(){
       build="$(litert_library)"
       case "$build" in *-metal) ;; *) build="" ;; esac ;;
   esac
+  local identity="${drafter:+ drafter=$drafter}${build:+ engine-build=$build}"
+  if [ -n "$reason" ]; then
+    local said="SKIPPED $rt $mid $task$identity reason=$reason"
+    echo "$said" >&2
+    [ "$DRY_RUN" = 1 ] || echo "$said" >> "$OUT/SKIPPED.txt"
+    return 0
+  fi
   [ -n "$build" ] && slug="${slug}_$(echo "$build" | tr '.' '_')"
 
   if [ "$rt" = "uzu" ]; then
@@ -1264,7 +1265,7 @@ run_cell(){
     fi
   fi
   local -a driver_args=()
-  local driver_py="" driver="" identity="${drafter:+ drafter=$drafter}"
+  local driver_py="" driver=""
   if [[ "$rt" = mlx-lm || "$rt" = mlx-vlm || -n "$server" ]]; then
     driver="$REPO/scripts/mlxlm_mac.py"
     local mlx_file mlx_rev driver_check driver_rc
@@ -1306,12 +1307,12 @@ run_cell(){
     if [ "$DRY_RUN" = 1 ]; then
       printf 'DRY-RUN %s%s%s -> %s.jsonl\n' "$rt" "${beside:+ beside=$beside}" "${mlx_setting:+ $mlx_setting}" "$slug"
       [ "$driver_rc" = 0 ] && echo "$driver_check" \
-        || echo "DRY-RUN SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=$rt-not-staged ($driver_check)"
+        || echo "DRY-RUN SKIPPED $rt $mid $task$identity reason=$rt-not-staged ($driver_check)"
       return
     fi
     case "$driver_rc" in
       0) ;;
-      75) echo "SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=$rt-not-staged ($driver_check)" \
+      75) echo "SKIPPED $rt $mid $task$identity reason=$rt-not-staged ($driver_check)" \
             | tee -a "$OUT/SKIPPED.txt"; return ;;
       *) echo "FAIL $rt $mid $task$identity preflight (exit $driver_rc): $driver_check" \
             | tee -a "$OUT/FAILURES.txt"; return ;;
@@ -1469,7 +1470,7 @@ CHECK_PROMPT
     run_capture || rc=$?
     case "$rt:$rc" in
       *:0) ;;
-      litert-lm-npu:75|mlx-lm:75|mlx-vlm:75|llama.cpp:75) echo "SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=inputs-not-staged" | tee -a "$OUT/SKIPPED.txt"; return ;;
+      litert-lm-npu:75|mlx-lm:75|mlx-vlm:75|llama.cpp:75) echo "SKIPPED $rt $mid $task$identity reason=inputs-not-staged" | tee -a "$OUT/SKIPPED.txt"; return ;;
       mlx-lm:*|mlx-vlm:*|llama.cpp:*)
         echo "FAIL $rt $mid $task$identity round=$round exit=$rc" | tee -a "$OUT/FAILURES.txt"
         [ "$rc" = 1 ] || return ;;
@@ -1480,7 +1481,7 @@ CHECK_PROMPT
   fi
 
   if ! ys_args; then
-    echo "SKIPPED $rt $mid $task reason=backend-option-is-litert-lm-only" | tee -a "$OUT/SKIPPED.txt"
+    echo "SKIPPED $rt $mid $task$identity reason=backend-option-is-litert-lm-only" | tee -a "$OUT/SKIPPED.txt"
     return
   fi
   if [ "$pair" = 1 ]; then
@@ -1504,7 +1505,7 @@ CHECK_PROMPT
 
 skip_text(){ # <what helps>: the row asks for a text and its program does not know the option (not_run.py reads the reason)
   # A dry run leaves no line in SKIPPED.txt. bash dynamic scope: rt/mid/task/backend/beside/native_prompt are run_cell locals.
-  local said="SKIPPED $rt $mid $task${backend:+ backend=$backend}${beside:+ beside=$beside} native-prompt=$native_prompt reason=program-without-native-prompt ($1)"
+  local said="SKIPPED $rt $mid $task$identity${backend:+ backend=$backend}${beside:+ beside=$beside} native-prompt=$native_prompt reason=program-without-native-prompt ($1)"
   echo "$said" >&2
   [ "$DRY_RUN" = 1 ] || echo "$said" >> "$OUT/SKIPPED.txt"
 }
@@ -1542,10 +1543,10 @@ post_capture_gate(){
       log "gate: $gate — quarantine + cooldown ${GATE_COOLDOWN:-180}s, re-run once"
       mv "$OUT/${slug}.jsonl" "$OUT/${slug}.jsonl.attempt1"
       sleep "${GATE_COOLDOWN:-180}"
-      run_capture || echo "FAIL $rt $mid $task$identity${backend:+ backend=$backend}${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt}${build:+ engine-build=$build} (gate retry)" >> "$OUT/FAILURES.txt"
+      run_capture || echo "FAIL $rt $mid $task$identity${backend:+ backend=$backend}${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt} (gate retry)" >> "$OUT/FAILURES.txt"
       gate2="$(python3 "$REPO/scripts/cell_gate.py" --basis "$basis" --runs "$runs" --jsonl "$OUT/${slug}.jsonl" 2>/dev/null)" || true
       case "$gate2" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
-        echo "GATE_FAIL $rt $mid $task$identity${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt}${build:+ engine-build=$build} first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
+        echo "GATE_FAIL $rt $mid $task$identity${sampler:+ sampler=$sampler}${native_prompt:+ native-prompt=$native_prompt} first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
           | tee -a "$OUT/FLAGGED.txt" ;;
       esac
       gate="$gate2" ;;
