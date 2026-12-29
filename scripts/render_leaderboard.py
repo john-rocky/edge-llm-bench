@@ -5954,8 +5954,8 @@ HELPER = ("A small helper model guesses the next tokens and the main model check
           "The replies can still differ, and how much the helper does depends on the question.")
 HELPER_TEXT_NOTE = 'A “no” in “same text” means that the two speeds are for different replies.'
 HELPER_MEMORY = ("On a Mac the peak memory is the process’s phys_footprint in MiB, from the prompt to the end of the reply. MLX and mlx-vlm keep the "
-                 "weights in memory of their own, so the weights are in their numbers. LiteRT-LM gives the GPU the weights in a mapped file, "
-                 "so they are not in its number.")
+                 "weights in memory of their own, so the weights are in their numbers. LiteRT-LM and llama.cpp give the GPU the weights in a "
+                 "mapped file, so they are not in theirs.")
 HELPER_UNTIMED = "first token not timed"
 HELPER_LEFT_OUT = "What this table leaves out, and why"
 HELPER_AVAILABILITY = "Which models have a helper model"
@@ -5966,7 +5966,7 @@ def helper_settings(programs):
     """What the programs of a table were told in the runs with a helper. The numbers that a helper's page asks for stand in models/drafters.json."""
     table = drafters.load_table()
 
-    def limits(program, key, flag):
+    def limits(program, key, words):
         asked = collections.defaultdict(set)
         for model, helpers in table.get(program, {}).items():
             for entry in helpers.values():
@@ -5978,14 +5978,14 @@ def helper_settings(programs):
                     asked[entry[key], entry.get("where") == "inside"].add(name)
         sizes = "; ".join(f"{size} for {', '.join(sorted(models))}" + (" with the helper in the model file" if inside else "")
                           for (size, inside), models in sorted(asked.items()))
-        return f", or as many as the helper’s page asks for with {flag} ({sizes})." if sizes else "."
+        return f", or {words} ({sizes})." if sizes else "."
 
     lines = {"litert-lm": "LiteRT-LM has speculative decoding on, as its guide recommends for every task on a GPU.",
              "mlx-swift": "MLX makes as many guesses a round as the helper was made for.",
-             "mlx-vlm": "mlx-vlm makes as many guesses a round as the helper was made for"
-                        + limits("mlx-vlm", "blockSize", "--draft-block-size"),
+             "mlx-vlm": "mlx-vlm sets the number of guesses a round itself"
+                        + limits("mlx-vlm", "blockSize", "one less than the --draft-block-size that the helper’s page asks for"),
              "llama.cpp": "llama.cpp makes at most 3 guesses a round by default"
-                          + limits("llama.cpp", "draftMax", "--spec-draft-n-max")}
+                          + limits("llama.cpp", "draftMax", "as many as the helper’s page asks for with --spec-draft-n-max")}
     return " ".join(["All questions ran with the same settings.", *(line for program, line in lines.items() if program in programs)])
 
 
@@ -6017,9 +6017,10 @@ def helper_notes(programs, mac_server=False, models=()):
         *card_notes(models),
         HELPER_MEMORY,
         helper_settings(programs),
-        *(["On a Mac these llama.cpp pairs run in llama-server, outside the app."] if mac_server else []),
+        *(["On a Mac these llama.cpp pairs run in llama-server, outside the app. Its first token is its own time until the token is "
+           "picked. For the other programs it is the time until the first text arrives."] if mac_server else []),
         "“Without” is the same model file with the helper switched off or its separate file left out.",
-        *(["LiteRT-LM itself reports the speed with the helper. It counts the first step too, so it reads up to 0.5 % low."] if "litert-lm" in programs else []),
+        *(["LiteRT-LM itself reports the speed with the helper. It counts the first step too, which moves the number by about 1 % at most."] if "litert-lm" in programs else []),
         *([] if "llama.cpp" in programs else ["llama.cpp can use a helper model too. It has not been measured with one here yet."]),
         f"{fixed.rstrip('.')} ({prompt_file}).",
     ]
@@ -6131,7 +6132,24 @@ def drafter_pairs(halves):
         yield None, off[choose(off)], None
 
 
-def drafter_lines(device_rows):
+def helper_file(row):
+    """The same file with or without the Android runner's repository prefix (history_page.names.file_name)."""
+    mid = row["model_id"]
+    name = os.path.basename(row.get("model_file") or "")
+    prefix = mid.replace("/", "_") + "_"
+    return (name.removeprefix(prefix) or name) if name else "/".join(mid.split("/")[2:])
+
+
+def has_pair(rows):
+    """Did one campaign measure a file with and without its helper model?"""
+    seen = collections.defaultdict(set)
+    for r in rows:
+        if (half := drafter_of(r["runtime"])) and r["model_id"] and r["device"] and (key := drafter_key(r))[0] and key[0] not in ("flat", "raw"):
+            seen[r.get("platform") or "?", r["device"], plain_arm(r["runtime"]), r["model_id"], helper_file(r), r["task"], key].add(half)
+    return any("off" in halves and len(halves) > 1 for halves in seen.values())
+
+
+def drafter_lines(device_rows, mac_models=None):
     """The rows with drafter= in their list, on every text task: each model with its helper model beside the same row without it, in no
     other table. A ratio stands there only for two halves of one campaign."""
     from render_dashboard import fmt as dashboard_fmt
@@ -6140,10 +6158,12 @@ def drafter_lines(device_rows):
     for r in device_rows:
         half = drafter_of(r["runtime"])
         if (half or r["task"] in TEXT_KINDS) and r["model_id"] and r["device"]:
-            mid, file = r["model_id"], os.path.basename(r.get("model_file") or "")
+            mid, file = r["model_id"], helper_file(r)
             tracked = drafters.tracked_id(mid, file)
             models.add((r["task"], tracked))
             model = drafters.tracked_models()[tracked]["name"] if tracked else logical_model(mid)
+            if mac_models is not None and half and r.get("platform") == "mac":
+                mac_models.add((model, mid, file))
             key = (r["device"], model, r["task"], plain_arm(r["runtime"]), mid, file, half is None, r.get("platform") or "?")
             points = cells.setdefault(key, {}).setdefault(half, {})
             points.setdefault(drafter_key(r) if half else None, {"rows": []})["rows"].append(r)
@@ -6492,12 +6512,11 @@ def generate():
         lines[head:head] = [said, ""]
     long_rows = long_input_rows(device_rows)
     lines += long_input_lines(device_rows, prepared=long_rows)
-    pairs = drafter_lines(device_rows)
-    lines += pairs
     mac_models = {(model, slot[1], r.get("model_file") or "") for (plat, _), models in tree.items() if plat == "mac"
                   for model, arms in models.items() for slot, rows in arms.items() for r in rows}
     mac_models.update((r["model"], r["model_id"], r["number"][1]["model_file"]) for r in long_rows if r["platform"] == "mac")
-    lines += helper_availability_lines(mac_models) if pairs else []
+    lines += drafter_lines(device_rows, mac_models)
+    lines += helper_availability_lines(mac_models) if has_pair(device_rows) else []
     lines.append(END)
     return "\n".join(lines) + "\n"
 

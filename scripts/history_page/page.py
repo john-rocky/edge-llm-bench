@@ -1885,19 +1885,8 @@ def drafter_table(data, rows):
 
     details, programs, models, mac_server = [], set(), set(), False
     for row in rows:
-        cells = collections.defaultdict(dict)
         selected = {}
-        # A fixed release can have just one half. Look for pairs before choosing a release.
-        helpers = [line for line in (*row["cells"].values(), *row["older"]) if drafter_of(line["arm"])]
-        current = S.now(row)
-        plain = [line for line in current["cells"].values() if not drafter_of(line["arm"])] if current else []
-        for line in (*helpers, *plain):
-            half = drafter_of(line["arm"])
-            for point in line["every"] if half else [line["current"]]:
-                key = plain_arm(line["arm"]), point["model_id"], point["file"], half is None
-                points = cells[key].setdefault(half, {})
-                points[judge.drafter_key(point["rows"][0]) if half else None] = dict(point, line=line)
-        for (arm, model, file, plain), halves in sorted(cells.items()):
+        for (arm, model, file, plain), halves in sorted(S.pair_cells(row).items()):
             mid = drafters.tracked_id(model, file, row["model"])
             models.add((row["task"], mid))
             if arm == "llama.cpp" and not plain and row["platform"] == "mac":
@@ -1938,12 +1927,14 @@ def drafter_table(data, rows):
 
 def helper_availability(data):
     """Which models have a helper model, for a page with at least one pair."""
-    if not any(data["pairs"].values()):
+    if not judge.has_pair(r for line in data["lines"] for p in line["every"] for r in p["rows"]):
         return ""
     models = drafters.availability_rows(
         (row["model"], point["model_id"], point["file"])
-        for (platform, _, _, _), rows in data["tables"].items() if platform == "mac"
-        for row in S.all_files(rows) for line in row["cells"].values() for point in (line["current"],))
+        for tables in (data["tables"], data["pairs"])
+        for (platform, _, _, _), rows in tables.items() if platform == "mac"
+        for row in S.all_files(rows) for line in row["cells"].values() if tables is data["tables"] or drafter_of(line["arm"])
+        for point in (line["current"],))
     if not models:
         return ""
     heads = "".join(f'<th scope="col">{esc(name)}</th>' for name in judge.HELPER_AVAILABILITY_COLUMNS)

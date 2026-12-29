@@ -120,6 +120,27 @@ class Where(unittest.TestCase):
         text = subprocess.check_output(shlex.split(now.split(" > ")[0]), cwd=self.root, text=True)
         self.assertEqual(text, "mac litert-lm acme/Tiny-1B short-chat sampler=top1\n")
 
+    def test_a_half_measured_again_alone_does_not_stand_for_the_pair(self):
+        for day, halves in (("2027-01-11", {"off": 30, "on": 60}), ("2027-01-12", {"off": 90})):
+            for half, speed in halves.items():
+                self.measured(day + "-pair-mac", day, [speed] * 4, device="D-1", runtime="litert-lm-drafter-" + half, platform="mac")
+        for half, speed in (("off", 30), ("on", 60)):
+            number = self.line("Number", "Tiny-1B", "Desk", "litert-lm-drafter-" + half, "short-chat")
+            self.assertIn(f"{speed}.0 tok/s decode", number)
+            self.assertIn("11 January", number)
+
+    def test_old_helper_halves_are_in_the_helper_table_for_every_question(self):
+        self.measured("2027-01-12-new", "2027-01-12", [20, 21, 22])
+        for task in ("short-chat", "long-context-1024-gen256", "short-chat-code-gen256"):
+            for half in ("off", "on"):
+                self.measured("2026-10-10-pair", "2026-10-10", [30] * 4, device="D-1", platform="mac",
+                              runtime="litert-lm-drafter-" + half, task=task)
+            with self.subTest(task=task):
+                line = self.line("Page", "Tiny-1B", "Desk", "litert-lm-drafter-on", task)
+                self.assertIn('under "With and without a helper model"', line)
+                self.assertNotIn("weeks before the last run", line)
+                self.assertNotIn("column", line)
+
     def test_a_small_clone(self):
         """docs/cloud-week.md leaves out results/, the README results/raw/. Each command that is printed, typed as it stands, brings what is missing."""
         def git(*args, cwd):

@@ -106,7 +106,8 @@ def tracked_id(artifact, file="", label=""):
     import model_files
     names, files = model_index()
     repo = "/".join(artifact.split("/")[:2])
-    if mid := inside_models().get((repo, Path(file).name)):
+    name = Path(file).name.removeprefix(repo.replace("/", "_") + "_")     # on a phone the file's name begins with the repository
+    if mid := inside_models().get((repo, name)):
         return mid
     repo = repo.lower()
     for found in (files.get((repo, Path(file).name.lower())), files.get(repo),

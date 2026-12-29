@@ -314,7 +314,7 @@ def _read_notes(folder, name):
                 continue
             reason = re.search(r"reason=(.+)$", line)
             backend = re.search(r"\bbackend=(\S+)", line)
-            folder.skipped.append({"sitting": name, "arm": _with_backend(words[1], backend), "model_id": words[2], "file": file_of(line),
+            folder.skipped.append({"sitting": name, "arm": _with_backend(words[1], backend) + _half(words), "model_id": words[2], "file": file_of(line),
                                    "task": words[3], "reason": reason.group(1).strip() if reason else "", "beside": beside_of(line)})
         failures = collections.Counter()
         for line in _lines(os.path.join(base, sub, "FAILURES.txt")):
@@ -326,7 +326,7 @@ def _read_notes(folder, name):
             code, context = re.search(r"(?<![\w-])(?:rc|exit)=(-?\d+)", line), re.search(r"\b(?:ctx|context-tokens)=(\d+)", line)
             pick = next((w[8:] for w in words[3:] if w.startswith("sampler=")), "")
             text = "native-prompt=text" in words or words[0].endswith("-prompt-text")
-            failures[(_with_backend(words[0].removesuffix("-prompt-text"), backend), words[1], file_of(line), words[2], code.group(1) if code else "", beside_of(line),
+            failures[(_with_backend(words[0].removesuffix("-prompt-text"), backend) + _half(words), words[1], file_of(line), words[2], code.group(1) if code else "", beside_of(line),
                       _stopped(line, code and int(code.group(1))), context.group(1) if context else "", pick, text)] += 1
         for (arm, model_id, file, task, code, beside, why, context, pick, text), times in failures.items():
             folder.failed.append({"sitting": name, "arm": arm, "model_id": model_id, "file": file, "task": task,
@@ -380,6 +380,11 @@ def beside_of(line):
     """The version that a line names because it runs beside the pinned one (beside=), None where it names none."""
     found = re.search(r"\bbeside=(\S+)", line)
     return found.group(1) if found else None
+
+
+def _half(words):
+    """The end of the name of a row with or without its helper model, "" for any other row."""
+    return next(("-drafter-" + word[8:] for word in words if word.startswith("drafter=")), "")
 
 
 def _with_backend(runtime, backend):

@@ -373,6 +373,9 @@ class Page:
             return None
         shown = next(r for r in table if any(x["every"] is line["every"] for x in (*r["cells"].values(), *r["older"])))
         newest = max(datetime.date.fromisoformat(x["current"]["captured"]) for x in shown["cells"].values())
+        if drafter_of(row.arm):     # as in the table: of the last pair that is whole, not of this half's newest run
+            pairs = [pair for halves in standings.pair_cells(shown).values() for _, *pair in standings.judge.drafter_pairs(halves)]
+            line = next((dict(line, current=p) for pair in pairs for p in pair if p and p["line"]["every"] is line["every"]), line)
         return types.SimpleNamespace(
             line=line, row=shown, inside=any(x["every"] is line["every"] for x in shown["cells"].values()), old=(self.last_day - newest).days > 7 * standings.STALE_WEEKS,
             heading=task_words(row.task, table)[0], device=self.device_words(row.device))
@@ -428,9 +431,10 @@ def page_line(row, place):
     if not place:
         return "nowhere: no session of it counts"
     column, label = place.line["runtime"], f"{place.row['model']} {place.row['label']}".strip()
-    old = f", under \"last measured more than {standings.STALE_WEEKS} weeks before the last run\"" if place.old else ""
+    helper = drafter_of(row.arm) or row.task in TEXT_KINDS
+    old = f", under \"last measured more than {standings.STALE_WEEKS} weeks before the last run\"" if place.old and not helper else ""
     text = f"`./bench page` writes it. Section \"{place.device}\", part \"{row.processor}\", table \"{place.heading}\"{old}, line \"{label}\""
-    if row.task in TEXT_KINDS:
+    if helper:
         return f'{text}, under "With and without a helper model"'
     if place.inside:
         return f"{text}, column \"{column}\""

@@ -7,6 +7,7 @@ The two commands differ in the engine's own switch alone, the list check refuses
 show what its row asks for counts nowhere, and no table, order or rank takes one kind of row for the other. No device, no network.
 """
 import contextlib
+import csv
 import datetime
 import difflib
 import hashlib
@@ -1401,6 +1402,64 @@ class Apart(Fixture):
         self.rows = records.read(self.results.path).rows
         self.arms = {arm: judge.arm_row([r for r in self.rows if (r["runtime"], r["task"]) == (arm, TEXT)]) for arm, *_ in rows}
 
+    def test_a_newer_release_in_the_pairs_does_not_age_the_plain_rows(self):
+        def marks():
+            lines, last, *_ = news.judged_lines(records.read(self.results.path))
+            standings.mark_newest(lines, last)
+            return {(line["arm"], line["task"]): (line["newest"], line["outdated"]) for line in lines if not drafter_of(line["arm"])}
+        before = marks()
+        self.results.session("2026-12-21", [("llama.cpp-gpu-drafter-" + half, "b13400", 31.0, 1000.0, {"task": TEXT, "cold": True})
+                                            for half in ("off", "on")], run="0002")
+        self.assertEqual(marks(), before)
+
+    def test_a_failed_half_is_not_the_plain_row(self):
+        folder = Path(self.results.path, "raw", self.sitting)
+        row = "litert-lm org/m short-chat backend=gpu"
+        (folder / "FAILURES.txt").write_text(f"FAIL {row} drafter=on rc=1\nFAIL {row} rc=1\n")
+        (folder / "SKIPPED.txt").write_text(f"SKIP {row} drafter=off reason=no file\n")
+        found = records.read(self.results.path)
+        self.assertEqual([f["arm"] for f in found.failed], ["litert-lm-gpu-drafter-on", "litert-lm-gpu"])
+        self.assertEqual([f["arm"] for f in found.skipped], ["litert-lm-gpu-drafter-off"])
+
+    def test_a_lone_half_is_no_pair(self):
+        self.assertTrue(judge.has_pair(self.rows))
+        for half in ("off", "on"):
+            self.assertFalse(judge.has_pair(r for r in self.rows if drafter_of(r["runtime"]) in (None, half)))
+
+    def test_a_pair_uses_the_file_name_on_the_page(self):
+        off, on = [next(dict(r) for r in self.rows if drafter_of(r["runtime"]) == half) for half in ("off", "on")]
+        off["model_file"] = "m.litertlm"
+        on["model_file"] = on["model_id"].replace("/", "_") + "_" + off["model_file"]
+        with self.subTest("Android"):
+            self.assertTrue(judge.has_pair([off, on]))
+            self.assertIn("| 1.57 |", "\n".join(judge.drafter_lines([off, on])))
+        with self.subTest("no device"):
+            self.assertFalse(judge.has_pair([dict(off, device=""), dict(off, runtime=on["runtime"], device="")]))
+        with self.subTest("no file"):
+            del off["model_file"], on["model_file"]
+            self.assertTrue(judge.has_pair([off, on]))
+
+    @unittest.mock.patch.object(drafters, "load_words", lambda: test_history_page.HELPER_WORDS)
+    def test_a_mac_pair_alone_names_its_model_in_the_list_of_helpers(self):
+        folder = test_history_page.helper_example(os.path.join(self.dir, "helper"))
+        folder.rows = [r for r in folder.rows if drafter_of(r["runtime"])]
+        for kind, text in (("Markdown", self.helper_markdown(folder)), ("HTML", page.render(news.compute(folder)))):
+            with self.subTest(kind=kind):
+                table = text.partition("Which models have a helper model")[2]
+                self.assertIn("Gemma 4 E2B", table)
+                self.assertIn("published (2026-12-28)", table)
+
+    def test_the_files_of_one_model_have_one_name(self):
+        with open(Path(judge.ROOT, "results/summary/device-runs.csv"), newline="") as fh:
+            row = dict.fromkeys(next(csv.reader(fh)), "")
+        row.update(platform="mac", device="Mac16,9", timestamp="2026-12-29T10:00:00Z", campaign="c", task=TEXT, decode_tps="50", cold_run="False",
+                   gen_tokens="256", context_tokens="2048", source="x")
+        files = (("llama.cpp", "b13368", INSIDE.replace("2B", "9B"), "Qwen3.5-9B-Q4_0.gguf"), ("mlx-vlm", "0.8.6", "mlx-community/Qwen3.5-9B-MLX-4bit", "a" * 40))
+        folder = records.Folder("example/results")
+        records.add_summary_rows(folder, [dict(row, runtime=f"{program}-drafter-{half}", engine_version=version, model_id=mid, model_file=file)
+                                          for program, version, mid, file in files for half in ("off", "on")])
+        self.assertEqual({line["model"] for line in standings.build_lines(folder)}, {"Qwen3.5 9B"})
+
     def test_no_number_pools_the_two(self):
         self.assertEqual({arm: (a["n"], round(a["cold_median"])) for arm, a in self.arms.items()},
                          {"litert-lm-gpu": (3, 50), "litert-lm-gpu-drafter-off": (3, 51), "litert-lm-gpu-drafter-on": (3, 80),
@@ -1720,7 +1779,7 @@ class Apart(Fixture):
                              "mlx-community/gemma-4-e4b-it-4bit": {"a/helper": {"blockSize": 4}}, "mlx-community/Qwen3.8-27B-4bit": {"a/helper": {}}}}
         with unittest.mock.patch.object(judge.drafters, "load_table", return_value=table):
             said = judge.helper_settings({"mlx-vlm"})
-            self.assertIn("asks for with --draft-block-size (4 for Gemma 4 E4B; 6 for Gemma 4 31B, Gemma 4 E2B).", said)
+            self.assertIn("--draft-block-size that the helper’s page asks for (4 for Gemma 4 E4B; 6 for Gemma 4 31B, Gemma 4 E2B).", said)
             self.assertNotIn("LiteRT-LM", said)
         with unittest.mock.patch.object(judge.drafters, "load_table", return_value={"mlx-vlm": {}}):
             self.assertNotIn("--draft-block-size", judge.helper_settings({"mlx-vlm"}))

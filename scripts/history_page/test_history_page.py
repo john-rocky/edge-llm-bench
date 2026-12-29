@@ -174,8 +174,8 @@ HELPER_WORDS = {("gemma-4-e2b-it", "litert-lm"): ("published", "2026-12-28"),
                 ("qwen3-0.6b", "litert-lm"): ("none found", "2026-12-28")}
 
 
-def helper_example(base, *, mode="on", report=None, missing=False, task="short-chat-code-gen256"):
-    """A Mac pair, plus the same model in a main table and another program on the same question."""
+def helper_example(base, *, mode="on", report=None, missing=False, task="short-chat-code-gen256", pair=True):
+    """A Mac pair, plus the same model in a main table and another program on the same question. pair=False leaves the half with the helper out."""
     results = Results(base)
     gemma = ("litert-community/gemma-4-E2B-it-litert-lm", "gemma-4-E2B-it.litertlm")
     mlx = ("mlx-community/gemma-4-e2b-it-4bit", "")
@@ -187,8 +187,8 @@ def helper_example(base, *, mode="on", report=None, missing=False, task="short-c
         ("litert-lm", "v0.21.0", 51.0, 1000.0, {"source": gemma, "task": "short-chat", **common}),
         ("mlx-swift", "3.33.0", 60.0, 1000.0, {"source": mlx, "task": "short-chat", **common}),
         ("litert-lm-drafter-off", "v0.21.0", 51.0, 1000.0, {"source": gemma, "task": task, "speculativeDecoding": False, **common}),
-        (f"litert-lm-drafter-{mode}", "v0.21.0", 80.0, 1000.0,
-         {"source": gemma, "task": task, "speculativeDecoding": True, "drafter": report, **common}),
+        *([(f"litert-lm-drafter-{mode}", "v0.21.0", 80.0, 1000.0,
+            {"source": gemma, "task": task, "speculativeDecoding": True, "drafter": report, **common})] if pair else []),
         ("mlx-swift", "3.33.0", 60.0, 1000.0, {"source": mlx, "task": task, **common}),
         ("litert-lm", "v0.21.0", 45.0, 1000.0, {"task": task, **common}),
     ], runs=1, phone=mac, device="this-mac")
@@ -301,8 +301,7 @@ class HelperTableTest(unittest.TestCase):
                 self.assertIn("<td>none used</td>", self.page(self.data(mode=mode, report=report)))
 
     def test_a_page_without_a_pair_has_no_list_of_helpers(self):
-        data = dict(self.data(), pairs={})
-        shown = self.page(data)
+        shown = self.page(self.data(pair=False))
         self.assertIn("Gemma 4 E2B", shown)
         self.assertNotIn("Which models have a helper model", shown)
 
@@ -6358,6 +6357,15 @@ class HistoryPage(unittest.TestCase):
             self.assertRegex(self.standing(self.page())[0], r"llama\.cpp b13642 .*70\.0")
             self.results.session("2026-12-24", [ours, old], run="0003")      # and gives it back when the other one runs again
             self.assertRegex(self.standing(self.page())[0], r"llama\.cpp b13368 .*50\.0")
+
+    def test_a_later_helper_pair_does_not_choose_the_plain_release(self):
+        ours = ("litert-lm-gpu", "v0.21.0", 60, 900)
+        self.results.session("2026-12-10", [ours, ("llama.cpp-gpu", "b13368", 10, 500)], run="0001")
+        self.results.session("2026-12-17", [ours, ("llama.cpp-gpu", "b14000", 20, 500)], run="0002")
+        self.results.session("2026-12-24", [(f"llama.cpp-gpu-drafter-{half}", "b13368", 30, 500)
+                                            for half in ("off", "on")], run="0003")
+        with self.pinned("b14000"):
+            self.assertRegex(self.standing(self.page())[0], r"llama\.cpp b14000 .*20\.0")
 
     def test_a_newer_release_beside_another_build_of_the_pinned_one_takes_no_place(self):
         """The newer one ran as the general build, on a night with the pinned one's build for Snapdragon alone, and on one with the pinned one on the GPU alone."""

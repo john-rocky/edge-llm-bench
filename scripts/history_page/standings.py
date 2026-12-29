@@ -251,7 +251,7 @@ def build_lines(folder):
         _stand(line, [p for p in points if (version_key(p["engine"]) or ()) == newest])
         mid = line["points"][-1]["model_id"]
         line["model"] = model_name(mid, name)
-        if drafter_of(arm) and (tracked := judge.drafters.inside_models().get((repo, name))):
+        if (drafter_of(arm) or task in TEXT_KINDS) and (tracked := judge.drafters.tracked_id(mid, name)):     # one name for all its files
             line["model"] = judge.drafters.tracked_models()[tracked]["name"]
         lines.append(line)
     plain = {_spot(line): line for line in lines if not line["own"] and not line["special"]}
@@ -326,7 +326,12 @@ def day_of(captured):
 
 
 def _column(line):
-    return tuple(line[k] for k in ("platform", "device", "processor", "runtime"))
+    return tuple(line[k] for k in ("platform", "device", "processor", "runtime")) + (_in_pairs(line),)
+
+
+def _in_pairs(line):
+    """Does the line stand in the tables with and without a helper model (build_pairs)?"""
+    return bool(drafter_of(line["arm"])) or line["task"] in TEXT_KINDS
 
 
 def mark_standing(lines):
@@ -341,7 +346,7 @@ def mark_standing(lines):
     runtimes, left = collections.defaultdict(list), set()
     for line in lines:
         if not line["own"]:
-            runtimes[line["platform"], line["device"], line["family"]] += [(_column(line), p) for p in line["every"]]
+            runtimes[line["platform"], line["device"], line["family"], _in_pairs(line)] += [(_column(line), p) for p in line["every"]]
     for found in runtimes.values():
         newer = [judge.newer_than_pin(p["rows"][0]) for _, p in found]
         if not any(newer):
@@ -369,7 +374,8 @@ def pinned_first(line, points):
 
 def mark_newest(lines, last):
     """line["newest"]: is the number that stands for it (mark_standing) of the version that the runtime has on that device and processor, with
-    any model and task: the newest one the last run has a number of there, or, where it has none, the newest one with a number? A build of
+    any model and task: the newest one the last run has a number of there, or, where it has none, the newest one with a number? The runs with
+    and without a helper model have a newest one of their own: they can run another program, as llama-server on a Mac. A build of
     one's own has no newer one: was it measured in the last run? line["old"]: is that number of an older version
     and more than STALE_WEEKS weeks older than the last run?"""
     end = max((p["captured"] for line in lines for p in line["every"] if p["sitting"] in last), default=None)
@@ -383,14 +389,15 @@ def mark_newest(lines, last):
         if shown["decode_tps"] and (column not in newest or order > newest[column][0]):
             newest[column] = order, shown["engine"]
         if shown["decode_tps"] and not line["own"]:
-            most[line["device"], line["family"]] = max(most[line["device"], line["family"]], order[1])
+            family = line["device"], line["family"], _in_pairs(line)
+            most[family] = max(most[family], order[1])
     for line in lines:
         column, order = place(line)
         found, shown = newest.get(column), line["stands"] or line
         line["newest"] = shown["newest"] = (shown["current"]["sitting"] in last if line["own"] else
                                             not found or order > found[0] or same_version(shown["current"]["engine"], found[1]))
         shown["fallback"] = shown is not line and not line["current"]["decode_tps"] and line["current"]["engine"] not in line["beside"]
-        line["outdated"] = shown["outdated"] = not line["own"] and (order[1] < most[line["device"], line["family"]] if order[1] else not line["newest"])
+        line["outdated"] = shown["outdated"] = not line["own"] and (order[1] < most[line["device"], line["family"], _in_pairs(line)] if order[1] else not line["newest"])
         line["old"] = shown["old"] = not line["newest"] and bool(end) and (day_of(end) - day_of(shown["current"]["captured"])).days > 7 * STALE_WEEKS
 
 
@@ -779,12 +786,25 @@ def order_with_words(row, runtime, metric):
 def build_pairs(lines, last, subject=None):
     """The rows of build_rows for the runs with and without a helper model (drafter=). They get tables of their own: beside the plain rows
     they would give every other model two empty columns."""
-    return _rows([line for line in lines if drafter_of(line["arm"]) or line["task"] in TEXT_KINDS], last, subject)
+    return _rows([line for line in lines if _in_pairs(line)], last, subject)
+
+
+def pair_cells(row):
+    """The runs of one row of build_pairs: {(program, model, file, an ordinary run of that question?): {half: {drafter_key: point}}}.
+    A fixed release can have just one half, so the pairs are looked for before a release is chosen (judge.drafter_pairs)."""
+    cells, current = collections.defaultdict(dict), now(row)
+    plain = [line for line in current["cells"].values() if not drafter_of(line["arm"])] if current else []
+    for line in (*(line for line in (*row["cells"].values(), *row["older"]) if drafter_of(line["arm"])), *plain):
+        half = drafter_of(line["arm"])
+        for point in line["every"] if half else [line["current"]]:
+            points = cells[judge.plain_arm(line["arm"]), point["model_id"], point["file"], half is None].setdefault(half, {})
+            points[judge.drafter_key(point["rows"][0]) if half else None] = dict(point, line=line)
+    return cells
 
 
 def build_rows(lines, last, subject=None):
     """Lines -> {(platform, device, processor, task): [row]}. Each model has one row. Other files go below it. Without the runs of build_pairs."""
-    return _rows([line for line in lines if not (drafter_of(line["arm"]) or line["task"] in TEXT_KINDS)], last, subject)
+    return _rows([line for line in lines if not _in_pairs(line)], last, subject)
 
 
 def file_title(line):
