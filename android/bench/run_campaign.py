@@ -458,11 +458,10 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
         LAUNCH_WALL.setdefault(cell_id(cell, True), []).append(elapsed)
     if rc:
         with open(os.path.join(out_dir, "FAILURES.txt"), "a") as fh:
-            # a side build's line names its arm (llama.cpp-npu …), every other line keeps
-            # the bare runtime it always had
+            # Name the measured arm. A bare runtime can also hold back a successful sibling backend.
             # a newer release's line says which of a model's files it means (scripts/beside_failures.py)
             identity = (cell_id(cell, True) if rnd is not None or cell["opts"].get("beside") or cell["opts"].get("set") else
-                        f"{arm_of(cell) if {'engine-build', 'drafter', 'native-prompt'} & set(cell['opts']) else cell['runtime']} "
+                        f"{arm_of(cell) if {'backend', 'engine-build', 'drafter', 'native-prompt'} & set(cell['opts']) else cell['runtime']} "
                         f"{cell['model_id']} {cell['task']}")
             fh.write(f"{identity} rc={rc}\n")
     if GUARD is not None and rnd is None:
