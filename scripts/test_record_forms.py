@@ -351,7 +351,8 @@ class SetTest(unittest.TestCase):
                     with self.subTest(column=column, platform=platform, runtime=runtime, half=half):
                         self.assertEqual(forms.kind_rule(rules, column, (platform, f"{runtime}-drafter-{half}", "chat")),
                                          forms.kind_rule(rules, column, (platform, runtime, "chat")))
-        self.assertEqual({forms.word_for(column, "mac", f"mlx-vlm-drafter-{half}", "text") for column in ("context_tokens", "model_sha256") for half in ("on", "off")}, {"none"})
+        self.assertEqual({(column, forms.word_for(column, "mac", f"mlx-vlm-drafter-{half}", "text")) for column in ("context_tokens", "model_sha256") for half in ("on", "off")},
+                         {("context_tokens", "none"), ("model_sha256", "wanted")})
 
     def test_a_set_that_cannot_be_read_is_said_and_does_not_end_the_check(self):
         self.write(self.rows)

@@ -812,6 +812,20 @@ class ListCheck(Fixture):
                 unittest.mock.patch.object(drafters.model_bits, "repo_json", side_effect=[target, draft]):
             return drafters.mlx_entry("owner/target", "maker/helper", "main", "mlx-vlm")
 
+    def test_a_helper_folder_has_the_key_of_the_files_that_a_run_fetches(self):
+        weights, commit = {"model.safetensors": {"size": 9, "sha256": "a" * 64}}, "b" * 40
+        for keys, expected in (({"sha256": "c" * 64}, "c"), ({"sha256": "c" * 64, "fetched_sha256": "d" * 64}, "d")):
+            with unittest.mock.patch.object(model_files, "identity", return_value=keys):
+                self.assertEqual(drafters.mlx_record("org/helper", commit, weights, weights)["sha256"], expected * 64)
+
+    def test_a_record_names_no_folder_of_this_computer(self):
+        file = Path(self.dir, "helper.gguf")
+        file.write_bytes(b"x")
+        named = run_cell.drafter_file_conditions("/data/helper.gguf", "org/repo", str(file), {"/data/helper.gguf": "a" * 64})
+        self.assertEqual(named, {"where": "beside", "file": "helper.gguf", "sha256": "a" * 64})
+        named = run_cell.drafter_file_conditions("/data/helper.gguf", "org/repo", "mtp-not-here.gguf", {})
+        self.assertEqual(named, {"where": "beside", "repo": "org/repo", "file": "mtp-not-here.gguf"})
+
     def test_mlx_vlm_dspark_reads_both_places_for_the_target_depth(self):
         # Pairing fields of MiniCPM5-2B and LFM2.5-2.6B, including the helper's own depth.
         for kind, depth, vocab, architecture, fields in (

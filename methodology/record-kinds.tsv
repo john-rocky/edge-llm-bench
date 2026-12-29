@@ -21,7 +21,7 @@ harness_stamp	*	litert*	*	needed	2026-10-08
 harness_stamp	*	llama.cpp*	*	needed	2026-10-08	
 harness_stamp	*	mlx-swift	*	needed	2026-10-08	
 harness_stamp	*	onnxruntime-genai-*	*	needed	2026-10-08	
-model_sha256	mac	mlx-*lm	*	none		the runner records a snapshot directory and its weights
+model_sha256	mac	mlx-*lm	*	wanted		only the Hub's cache tells the digest of a large weight file
 model_sha256	*	core-ai-ane	counted tokens	wanted		only a single opened export yields a digest
 model_sha256	ios	core-ai*	*	wanted		the app records the catalog entry and a digest needs one opened export
 model_sha256	mac	core-ai*	*	needed	2026-12-23	

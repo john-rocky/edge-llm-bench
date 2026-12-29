@@ -2992,7 +2992,7 @@ def check_drafter(tmp, ddp, plan_s, session):
             "executionEndTime": ex["endTime"], "resultType": "PASSED", "ddpSessionDir": f"ddp/{rel}"}
     block = ("BenchmarkInfo:\n  Speculative Decoding (MTP):\n    Acceptance rate:   55.6% (40 of 72 drafted tokens)\n"
              "    Tokens per round:  2.67 (64 emitted)\n")
-    did = {"guessedTokens": 72, "acceptedTokens": 40, "acceptedPct": 55.6, "tokensPerRound": 2.67}
+    did = {"where": "inside", "guessedTokens": 72, "acceptedTokens": 40, "acceptedPct": 55.6, "tokensPerRound": 2.67}
     for name, half, helped, want in (("on", "on", True, (True, did, [])), ("idle", "on", False, (True, None, ["drafter-did-not-run"])),
                                      ("off", "off", False, (False, None, [])), ("unasked", None, True, (False, did, ["drafter-ran-unasked"]))):
         copy_dir, out = os.path.join(tmp, f"drafter-{name}"), os.path.join(tmp, f"drafter-out-{name}")

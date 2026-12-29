@@ -625,14 +625,15 @@ def _above(path):
         yield path
 
 
-def folder_key(folder):
+def folder_key(folder, read=SMALL):
     """The content key of an MLX folder of the cache (model_bits.content_key over its weights and settings), from the
-    names of its blobs; small files are read. None when a file is missing or a big one's name does not tell its sha256."""
+    names of its blobs; without such a name a file of up to READ bytes is read, as our own downloads have none. None when
+    a file is missing or a bigger one's name does not tell its sha256."""
     import model_bits
     try:
         listed = os.listdir(folder)
         shas = {name: blob_sha256(os.path.join(folder, name)) or (
-                    sha256_of(os.path.join(folder, name)) if os.path.getsize(os.path.join(folder, name)) <= SMALL else None)
+                    sha256_of(os.path.join(folder, name)) if os.path.getsize(os.path.join(folder, name)) <= read else None)
                 for name in model_bits.mlx_shards(listed) + [n for n in model_bits.MLX_SIDE_FILES if n in listed]}
         whole = all(size_of(os.path.join(folder, name)) for name in shas)
     except (OSError, ValueError):

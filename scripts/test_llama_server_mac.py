@@ -227,7 +227,7 @@ class ServerTest(unittest.TestCase):
                 self.assertEqual((rec["model"]["sha256"], rec["modelRevision"]), (digest((NAME + ".gguf").encode()), "a" * 40))
                 self.assertEqual(cond["speculativeDecoding"], bool(start))
                 helper = cond["drafter"]
-                self.assertEqual((helper["repo"], helper["file"], helper["revision"]), (REPO, HELPER, "b" * 40))
+                self.assertEqual((helper["where"], helper["repo"], helper["file"], helper["revision"]), ("beside", REPO, HELPER, "b" * 40))
                 self.assertEqual([helper[k] for k in ("guessedTokens", "acceptedTokens", "acceptedPct", "tokensPerRound")],
                                  [55, 44, 80, 3.32 + index] if start else [0] * 4)
         self.assert_gone()

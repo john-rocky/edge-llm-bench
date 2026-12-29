@@ -414,6 +414,29 @@ def fill_in_order(records, sha_of, runs=None):
             record["provenance"]["runSource"] = "coldRun order"
 
 
+def name_helper(record):
+    """Says in conditions.drafter of a Mac run where its helper model is: "inside" the model's file (LiteRT-LM), or "beside" it, a
+    repository of its own (MLX). That one gets the sha256 of its content, read where the program looks, and its commit if
+    models/drafters.json has the same content."""
+    helper = (record.get("conditions") or {}).get("drafter")
+    if not isinstance(helper, dict) or "where" in helper:
+        return
+    repo = helper.get("repo")
+    helper["where"] = "beside" if repo or helper.get("file") else "inside"
+    if not repo or helper.get("sha256"):
+        return
+    import drafters
+    sha, how = here({**record, "model": {"hfRepoId": repo}, "modelRevision": helper.get("revision")})
+    if not sha or how != "host":        # only what this computer holds says what ran
+        return
+    helper["sha256"] = sha
+    known = drafters.load_table().get(family(record), {}).get(record["model"].get("hfRepoId"), {}).get(repo, {})
+    if sha == known.get("sha256") and known.get("revision"):
+        helper["revision"] = known["revision"]
+    elif helper.get("revision") == known.get("revision"):       # the folder was changed after the download
+        helper.pop("revision", None)
+
+
 def new_form(record):
     """Only call a runner older in the note when its form is absent or below RUNNER_FORM."""
     version = (record.get("provenance") or {}).get("runnerForm")
@@ -510,6 +533,8 @@ def fill_launch(output, offset=0, runs=None):
     if not records:
         return
     fill_in_order(list(records.values()), lambda record: here(record, output.parent), runs)
+    for record in records.values():
+        name_helper(record)
     for i, record in records.items():
         lines[i] = json.dumps(record, ensure_ascii=False).encode() + b"\n"
     mode = output.stat().st_mode & 0o777

@@ -248,7 +248,10 @@ def helper_folder(args):
     if not revision:
         raise NotStaged(f"no revision for {args.drafter_file} in models/drafters.json")
     folder, _ = model_folder(args.drafter_file, None, revision, tokenizer=False)
-    named = {"repo": args.drafter_file, "revision": revision}
+    sha = measured_files.folder_key(folder, math.inf)
+    if not sha or sha != entry.get("sha256", sha):
+        raise NotStaged(f"{folder} is not {args.drafter_file} at {revision}")
+    named = {"where": "beside", "repo": args.drafter_file, "revision": revision, "sha256": sha}
     if entry.get("blockSize"):
         named["blockSize"] = entry["blockSize"]
     return folder, named
@@ -443,7 +446,8 @@ def pass_record(args, ctx, index, res, text, wall, before, after, metrics, flags
                            "command": shlex.join([sys.executable] + sys.argv),
                            "definitions": ctx["definitions"],
                            "memoryBasis": ctx["memory_basis"], "modelFolder": str(ctx["folder"]),
-                           "modelWeights": ctx["weights"], "hostBefore": before, "hostAfter": after},
+                           "modelWeights": ctx["weights"], "hostBefore": before, "hostAfter": after,
+                           **({"modelShaSource": "host"} if model.get("sha256") else {})},
             "status": "ok" if not flags and metrics.get("decodeTokensPerSecond") else "failed"}
 
 
@@ -473,7 +477,7 @@ def without_home(value, homes=None):
         return [without_home(v, homes) for v in value]
     if isinstance(value, str):
         for home in homes:
-            value = re.sub(re.escape(home) + r"(?=[/\s\"'`,:;)\]}>]|\.(?:\s|$)|$)", "~", value)
+            value = re.sub(re.escape(home) + r"(?=[/\s\"'`,:;!?)\]}>]|\.(?:\s|$)|$)", "~", value)
     return value
 
 
@@ -606,6 +610,7 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights, plan,
     ctx = {"engineSettings": plan.record, "budget": budget, "engine_version": entry["engine_version"], "pinned_version": pinned_version,
            "engines": dict(versions, python=platform.python_version()), "libraries": libraries,
            "mlx_root": str(site_root()),
+           "model": {"sha256": sha} if (sha := measured_files.folder_key(folder)) else {},
            "folder": folder, "weights": [{"name": p.name, "bytes": p.stat().st_size} for p in weights],
            "quantization": quantization_label(config), "chat_template": chat_template,
            "prompt_version": prompt_version(args.task), "device": device_info(), "log": log_path,

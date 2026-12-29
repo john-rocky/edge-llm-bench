@@ -22,7 +22,9 @@ import unittest.mock
 SCRIPTS = Path(__file__).resolve().parent
 REPO = SCRIPTS.parent
 sys.path.insert(0, str(SCRIPTS))
+import answer_check  # noqa: E402
 import mac_footprint  # noqa: E402
+import measured_files  # noqa: E402
 import mlxlm_mac  # noqa: E402
 import public_files  # noqa: E402
 import validate_cells  # noqa: E402
@@ -353,6 +355,34 @@ class Registry(unittest.TestCase):
             mlxlm_mac.load_entry(REPO / "environment.lock.json", REPO / "ops" / "beside-pins.json", "9.9.9")
         self.assertEqual(validate_cells.mlxlm_versions(), ("0.32.5", {"0.33.0"}))
 
+    def test_a_helper_whose_content_nobody_can_tell_does_not_start(self):
+        args = unittest.mock.Mock(model_id="org/model", drafter_file="org/helper")
+        entry = {"where": "beside", "revision": "b" * 40, "sha256": "a" * 64}
+        with unittest.mock.patch.object(mlxlm_mac.drafters, "load_table", return_value={"mlx-vlm": {"org/model": {"org/helper": entry}}}), \
+                unittest.mock.patch.object(mlxlm_mac, "model_folder", return_value=(Path("/folder"), [])):
+            for key in (None, "c" * 64):
+                with unittest.mock.patch.object(measured_files, "folder_key", return_value=key), self.assertRaises(mlxlm_mac.NotStaged):
+                    mlxlm_mac.helper_folder(args)
+            with unittest.mock.patch.object(measured_files, "folder_key", return_value="a" * 64):
+                self.assertEqual(mlxlm_mac.helper_folder(args)[1], {"where": "beside", "repo": "org/helper", "revision": "b" * 40, "sha256": "a" * 64})
+
+    def test_a_helper_from_our_own_download_is_read(self):
+        """No name in the cache tells its sha256 then, and most helpers are bigger than the files that folder_key reads otherwise."""
+        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.dict(os.environ, HF_HUB_CACHE=tmp):
+            folder = Path(tmp) / "models--org--helper/snapshots" / ("b" * 40)
+            folder.mkdir(parents=True)
+            (folder / "config.json").write_text("{}")
+            weights = folder / "model.safetensors"
+            weights.touch()
+            os.truncate(weights, measured_files.SMALL + 1)
+            entry = {"where": "beside", "revision": "b" * 40, "sha256": answer_check.content_key(folder)}
+            args = unittest.mock.Mock(model_id="org/model", drafter_file="org/helper")
+            with unittest.mock.patch.object(mlxlm_mac.drafters, "load_table", return_value={"mlx-vlm": {"org/model": {"org/helper": entry}}}):
+                self.assertEqual(mlxlm_mac.helper_folder(args)[1]["sha256"], entry["sha256"])
+                os.truncate(weights, measured_files.SMALL + 2)
+                with self.assertRaises(mlxlm_mac.NotStaged):
+                    mlxlm_mac.helper_folder(args)
+
     def test_quantization_label(self):
         self.assertEqual(mlxlm_mac.quantization_label({"quantization": {"group_size": 64, "bits": 4}}), "mlx-affine-4bit-g64")
         self.assertEqual(mlxlm_mac.quantization_label({"quantization": {"group_size": 32, "bits": 8, "mode": "affine",
@@ -597,6 +627,7 @@ with FootprintSampler() as sampler:
                 self.assertEqual((rec["runtime"], rec["engineVersion"], rec["status"]), (f"mlx-vlm-drafter-{mode}", "0.8.6", "ok"))
                 self.assertEqual(rec["decodedText"], "A Library class can lend every book to one member and record its due date.")
                 self.assertEqual(rec["model"]["file"], CACHED)
+                self.assertEqual((rec["model"]["sha256"], rec["provenance"]["modelShaSource"]), (measured_files.folder_key(self.folder), "host"))
                 cond, met = rec["conditions"], rec["metrics"]
                 self.assertIn("mlx_vlm.stream_generate", cond["memoryBasis"])
                 self.assertIn("phys_footprint", cond["memoryBasis"])
@@ -605,7 +636,7 @@ with FootprintSampler() as sampler:
                 self.assertIs(cond["stopTokensIgnored"], False)
                 self.assertEqual(cond["engines"]["mlx"], "0.33.0")
                 self.assertEqual(cond["drafter"], dict(zip(("guessedTokens", "acceptedTokens", "acceptedPct", "tokensPerRound"), counts),
-                                                     repo=VLM_HELPER, revision=VLM_REV, blockSize=4))
+                                                     where="beside", repo=VLM_HELPER, revision=VLM_REV, sha256=measured_files.folder_key(self.helper), blockSize=4))
                 self.assertEqual((met["stopReason"], met["generatedTokenCount"], met["promptTokenCount"]), ("stop", 24, 42))
                 self.assertEqual((met["memoryPeakAllocatedMB"], met["decodeTokensPerSecond"], met["promptTokensPerSecond"]),
                                  (1500, 70 if mode == "on" else 50, 100))
@@ -621,8 +652,16 @@ with FootprintSampler() as sampler:
             cond = rec["conditions"]
             self.assertEqual(cond["engineSettings"]["draft_kind"], "dflash")
             self.assertNotIn("draft_block_size", cond["engineSettings"])
-            self.assertEqual(cond["drafter"], dict(repo=VLM_HELPER, revision=VLM_REV, guessedTokens=9,
+            self.assertEqual(cond["drafter"], dict(where="beside", repo=VLM_HELPER, revision=VLM_REV, sha256=measured_files.folder_key(self.helper), guessedTokens=9,
                                                    acceptedTokens=5, acceptedPct=55.6, tokensPerRound=3.5))
+
+    def test_vlm_refuses_a_helper_that_was_changed(self):
+        table = Path(self.tmp.name) / "other.json"
+        table.write_text(json.dumps({"mlx-vlm": {MODEL: {VLM_HELPER: {"where": "beside", "revision": VLM_REV, "sha256": "c" * 64}}}}))
+        run, out, _ = self.vlm("changed", BENCH_WEEK_MAC_DRAFTER_TABLE=str(table))
+        self.assertEqual(run.returncode, mlxlm_mac.EXIT_NOT_STAGED, run.stdout + run.stderr)
+        self.assertIn(f"is not {VLM_HELPER} at {VLM_REV}", run.stderr)
+        self.assertFalse(out.exists())
 
     def test_vlm_marks_a_reply_without_one_guess(self):
         import run_flags
@@ -773,7 +812,7 @@ with FootprintSampler() as sampler:
             self.assertEqual(mlxlm_mac.without_home([str(home / "model"), output, {"outputSample": output}]),
                              ["~/model", "~/bench/out", {"outputSample": output}])
             for text, seen in ((f"not in {account}.", "not in ~."), (f"{account}: no", "~: no"), (f"{account}+old/x", f"{account}+old/x"),
-                               (f"{account}.old/x", f"{account}.old/x")):
+                               (f"{account}.old/x", f"{account}.old/x"), (f"cannot use {account}!", "cannot use ~!")):
                 self.assertEqual(mlxlm_mac.without_home(text), seen)
         with unittest.mock.patch.dict(sys.modules, pwd=None):
             self.assertEqual(mlxlm_mac.without_home(str(Path.home())), "~")
@@ -1010,8 +1049,8 @@ with FootprintSampler() as sampler:
                 self.assertEqual(rec["metrics"]["memoryPeakAllocatedMB"], 1500.0)
                 self.assertEqual(rec["metrics"]["generatedTokenCount"], 256, "the stop token does not end the run")
                 self.assertEqual(rec["conditions"]["firstStopIndex"], 10)
-                self.assertEqual(rec["model"], {"id": MODEL, "quantization": "mlx-affine-4bit-g64",
-                                                "file": CACHED, "hfRepoId": MODEL, "hfRevision": REV})
+                self.assertEqual(rec["model"], {"id": MODEL, "quantization": "mlx-affine-4bit-g64", "file": CACHED, "hfRepoId": MODEL,
+                                                "hfRevision": REV, "sha256": measured_files.folder_key(self.folder)})
                 self.assertEqual(rec["status"], "ok", rec["conditions"].get("protocolFlags"))
                 self.assertEqual(rec["conditions"]["promptVersion"], "noref-2026-10-19")
                 self.assertEqual(rec["conditions"]["chatTemplate"], "jinja")

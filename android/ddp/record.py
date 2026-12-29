@@ -831,7 +831,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                                            else "warm" if warm else "cold-process")
             helper = next((p for p in job.get("push", []) if p.get("kind") == "drafter"), {}) if job.get("drafter") == "on" else {}
             if helper or any(drafts):
-                row["conditions"]["drafter"] = {**run_cell.drafter_file_conditions(helper.get("device"), helper.get("sha256")),
+                row["conditions"]["drafter"] = {**run_cell.drafter_file_conditions(helper.get("device"), job["modelId"], helper.get("name"), prov["sha"]),
                                                 **((drafts[iteration - 1] if iteration <= len(drafts) else None) or {})}
             if printed_texts is not None:
                 value = printed_texts[iteration - 1] if iteration <= len(printed_texts) else ""

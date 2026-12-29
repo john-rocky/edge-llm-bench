@@ -1700,9 +1700,15 @@ def arm_name(runtime, backend, ynnpack=None, drafter=None, native_prompt=None):
     return (f"{runtime}-{backend}" if backend else runtime) + half
 
 
-def drafter_file_conditions(path, sha256=None):
-    """The helper model's own file in a record's conditions.drafter; nothing where the model's file holds the helper."""
-    return {"file": os.path.basename(path), "sha256": sha256 or DEVICE_SHA.get(path)} if path else {}
+def drafter_file_conditions(path, repo=None, file=None, shas=None):
+    """Where the helper model is, in a record's conditions.drafter: a file beside the model's, with the sha256 that the phone read, or inside
+    the model's own."""
+    if not path:
+        return {"where": "inside"}
+    sha = (DEVICE_SHA if shas is None else shas).get(path)
+    if file and os.path.exists(os.path.expanduser(file)):       # a file of this computer: it has no repository, and a record names no folder
+        repo, file = None, os.path.basename(file)
+    return {"where": "beside", **({"repo": repo} if repo else {}), "file": file, **({"sha256": sha} if sha else {})}
 
 
 def litert_marker(model_dev, arm, side_build):
@@ -3959,7 +3965,7 @@ def main():
                 any_text_failure |= bool(verdict["flags"])
                 text_failed |= bool(verdict["flags"])
             if drafter_path(args) or any(drafts):
-                row["conditions"]["drafter"] = {**drafter_file_conditions(drafter_path(args)),
+                row["conditions"]["drafter"] = {**drafter_file_conditions(drafter_path(args), args.model_id, args.drafter_file),
                                                 **((drafts[iteration - 1] if iteration <= len(drafts) else None) or {})}
             row_cpu_flags = (pass_cpu_flags(passes[iteration - 1], cpu_flags) + passes[iteration - 1]["flags"]
                              if two_pass else cpu_flags)

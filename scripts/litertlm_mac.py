@@ -175,7 +175,7 @@ def record(args, ctx, index, res, text, first_stop, wall, before, after):
     if args.drafter in (None, "off") and guessed:
         flags.append("drafter-ran-unasked")
     if guessed is not None:
-        report = {"guessedTokens": guessed}
+        report = {"where": "inside", "guessedTokens": guessed}
         if (accepted := stats.get("mtp_num_accepted_tokens")) is not None:
             report["acceptedTokens"] = accepted
             if guessed:

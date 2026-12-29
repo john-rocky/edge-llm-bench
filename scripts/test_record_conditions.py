@@ -97,6 +97,37 @@ class New(Folders):
         self.assertEqual({(r["model"]["sha256"], r["provenance"]["modelShaSource"]) for r in new}, {(sha, "host")})
         self.assertEqual([rc.missing(r) for r in new], [[]] * 3)
 
+    def test_a_launch_says_where_its_helper_model_is(self):
+        folder = {n: self.cached(n, n.encode(), "org/helper") for n in ("config.json", "model.safetensors")}
+        sha, commit, output = rc.model_bits.content_key(folder), "b" * 40, self.home / "cell.jsonl"
+        staged = self.home / "models/mlx-swift/org__helper"
+        staged.parent.mkdir(parents=True)
+        staged.symlink_to(Path(measured_files.repo_dir("org/helper")) / "snapshots" / COMMIT)
+        did = {"guessedTokens": 90, "acceptedTokens": 45, "acceptedPct": 50.0, "tokensPerRound": 2.5}
+        table = self.home / "drafters.json"
+
+        def named(runtime, helper, registered=sha, **more):
+            entry = {"where": "beside", "revision": commit, "sha256": registered, **more}
+            table.write_text(json.dumps({"mlx-swift": {"org/model": {"org/helper": {k: v for k, v in entry.items() if v}}}}))
+            output.write_text(json.dumps(record(runtime, repo="org/model", drafter=helper)) + "\n")
+            with mock.patch.dict(os.environ, {"BENCH_WEEK_MAC_DRAFTER_TABLE": str(table)}):
+                self.assertEqual(rc.main(["launch", str(output)]), 0)
+            return json.loads(output.read_text())["conditions"].get("drafter")
+
+        beside = {**did, "repo": "org/helper", "where": "beside"}
+        self.assertEqual(named("litert-lm-drafter-on", did), {**did, "where": "inside"})
+        self.assertEqual(named("mlx-swift-drafter-on", {**did, "repo": "org/helper"}), {**beside, "sha256": sha, "revision": commit})
+        self.assertEqual(named("mlx-swift-drafter-on", {**did, "repo": "org/helper", "revision": "d" * 40}), {**beside, "sha256": sha, "revision": commit})
+        self.assertEqual(named("mlx-swift-drafter-on", {**did, "repo": "org/helper"}, "c" * 64), {**beside, "sha256": sha})
+        self.assertEqual(named("mlx-swift-drafter-on", {**did, "repo": "org/helper"}, revision=None), {**beside, "sha256": sha})
+        # the registered commit holds another content: the folder was changed after the download
+        self.assertEqual(named("mlx-swift-drafter-on", {**did, "repo": "org/helper", "revision": commit}, "c" * 64), {**beside, "sha256": sha})
+        self.assertEqual(named("llama.cpp-drafter-on", {**did, "file": "h.gguf"}), {**did, "file": "h.gguf", "where": "beside"})
+        with mock.patch.object(measured_files, "at_commit", return_value="e" * 64):      # what a commit holds does not say what ran here
+            self.assertEqual(named("mlx-swift-drafter-on", {**did, "repo": "org/not-here", "revision": "d" * 40}),
+                             {**beside, "repo": "org/not-here", "revision": "d" * 40})
+        self.assertIsNone(named("mlx-swift-drafter-off", None))
+
     def test_the_mac_runner_adds_them(self):
         """bench_matrix_mac.sh with a stand-in for the program: its records come out with every condition."""
         sha, program, cells = self.cached("model.litertlm", b"weights"), self.home / "yardstick", self.home / "test.cells"

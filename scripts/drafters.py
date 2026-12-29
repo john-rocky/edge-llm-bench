@@ -585,8 +585,9 @@ def check_vlm_layers(kind, config, draft, algorithm):
 
 def mlx_record(helper, commit, weights, files):
     import model_files
+    keys = model_files.identity(helper, commit, weights, files)
     return {"where": "beside", "revision": commit, "bytes": sum(f["size"] for f in weights.values()),
-            "shards": len(weights), "sha256": model_files.identity(helper, commit, weights, files)["sha256"]}
+            "shards": len(weights), "sha256": keys.get("fetched_sha256", keys["sha256"])}     # of the files a run fetches
 
 
 def row_target(program, files, table, helper, plain, fastest=None):

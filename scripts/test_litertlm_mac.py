@@ -235,7 +235,7 @@ class Rows(unittest.TestCase):
                 if flag:
                     self.assertIn(flag, c["protocolFlags"])
                 if guesses:
-                    self.assertEqual(c["drafter"], {"guessedTokens": guesses})
+                    self.assertEqual(c["drafter"], {"where": "inside", "guessedTokens": guesses})
 
     def test_stream_end(self):
         for reason, stop, flag in (("", "error", "stop-error"), ("max_tokens", "max_length", "context-budget-exceeded")):

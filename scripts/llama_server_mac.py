@@ -122,7 +122,6 @@ def record(args, ctx, index, res, text, first_stop, wall, before, after):
     rec = mac.pass_record(args, ctx, index, res, text, wall, before, after, metrics, flags, conditions,
                           "llama-server-mac-v1", mac.FOOTPRINT_BASIS)
     rec["modelRevision"] = ctx["model"]["hfRevision"]
-    rec["provenance"]["modelShaSource"] = "host"
     return rec
 
 
@@ -182,7 +181,7 @@ def run(args, tag, archive, program, files, model, draft, question):
                model=dict(hfRepoId=file["repo"], hfRevision=file["revision"], sha256=file["sha256"]),
                quantization=model_list.quant_label(file, known), chat_template="jinja", prompt_version=mac.prompt_version(args.task),
                thinking=file["thinking"] if file["thinking"] is not None else "template-default",
-               helper={k: helper[k] for k in ("repo", "file", "revision", "sha256")} if draft else {"where": "inside"})
+               helper={"where": "beside", **{k: helper[k] for k in ("repo", "file", "revision", "sha256")}} if draft else {"where": "inside"})
 
     def generate():
         return llama_server.request(address, body.endpoint, body.options, stream=True)

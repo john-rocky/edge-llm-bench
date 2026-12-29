@@ -1464,9 +1464,9 @@ def check_captures():
     pair = [f"android litert-lm fake/lit short-chat backend=gpu local=1 runs=1 file={litert_model} drafter=",
             f"android llama.cpp fake/gg short-chat local=1 runs=1 file={gguf_model} drafter-file={helper} drafter="]
     helper_dev = "fake_gg_mtp-fake.gguf"
-    lit_did = {"guessedTokens": 72, "acceptedTokens": 40, "acceptedPct": 55.6, "tokensPerRound": 2.67}
+    lit_did = {"where": "inside", "guessedTokens": 72, "acceptedTokens": 40, "acceptedPct": 55.6, "tokensPerRound": 2.67}
     lla_did = {"guessedTokens": 30, "acceptedTokens": 10, "acceptedPct": 33.3, "tokensPerRound": 1.77}
-    helper_file = {"file": helper_dev, "sha256": hashlib.sha256(open(helper, "rb").read()).hexdigest()}
+    helper_file = {"where": "beside", "file": "mtp-fake.gguf", "sha256": hashlib.sha256(open(helper, "rb").read()).hexdigest()}
     for name, idle in (("c7", False), ("c7-idle", True)):
         cells_c7 = os.path.join(tmp, f"{name}.cells")
         with open(cells_c7, "w") as fh:
