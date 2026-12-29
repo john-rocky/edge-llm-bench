@@ -4,7 +4,7 @@
     "SM-S942Q": {"threads": 8, "why": "in turns with 4 threads the 1K text took 23 % less time with Qwen3 0.6B and 4 % less with Gemma 4 E2B; its launches are in results/trials/2026-12-27-executorch-threads-s26-cpu"}
   },
   "llama.cpp on the GPU": {
-    "SM-S942Q": {"from": "b13642"}
+    "SM-S942Q": {"from": "b13642", "why": "in turns with and without it, four models and three tasks: nothing was slower, and the whole task took up to 50 % less time; its launches are in results/trials/2026-12-29-llama.cpp-fa-gmem-s26-gpu"}
   },
   "llama.cpp on the CPU": {
     "SM-S942Q": {"file": "snapdragon", "ubatch": null, "why": "in turns with the plain file on 2026-12-23 it read a 1K prompt of Qwen3 0.6B and Gemma 4 E2B faster; in some of these launches the reply was faster too, and how much is open; its logs are in results/trials/2026-12-23-llama.cpp-files-s26-cpu"},

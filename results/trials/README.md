@@ -12,3 +12,4 @@ files with their checksums, the order of the launches and the numbers; the logs 
 - MLX's Swift package 3.31.4 beside 3.33.0 on an iPhone 18 Pro, 28 December 2026. [Trial](2026-12-28-mlx-swift-lm-3.31.4-iphone18pro-gpu/)
 - ONNX Runtime GenAI 0.20.0 beside 0.17.1 on an M4 Max, 27 December 2026. [Trial](2026-12-27-onnxruntime-genai-0.20.0-m4max/)
 - Other work on the CPU of an M4 Max, read over the whole machine, 29 December 2026. [Trial](2026-12-29-other-work-whole-mac-cpu/)
+- llama.cpp b13642 with and without on-chip attention on the Galaxy S26's GPU, 27 and 29 December 2026. [Trial](2026-12-29-llama.cpp-fa-gmem-s26-gpu/)

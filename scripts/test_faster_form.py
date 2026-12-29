@@ -81,10 +81,14 @@ def row(platform, runtime, task, speed, minute=0, **extra):
 class OnChip(unittest.TestCase):
     @patch.object(forms, "TABLE", "methodology/fastest-forms.tsv")
     def test_form_uses_the_stamp(self):
-        for task, factor in ((LONG, 2.01), (NATIVE, 2.05)):
-            for mark, want in (("", factor), ("+onchip-attention", 1)):
+        """A number without the mark can still gain what the table's line says. One with the mark has it already."""
+        line = next(x for x in forms.table() if x["id"] == "android-gpu-llama.cpp-on-chip")
+        for task in (LONG, NATIVE):
+            for mark in ("", "+onchip-attention"):
                 run = row("android", "llama.cpp-gpu", task, 40, engine_version="b13642-snapdragon", harness_stamp="cli" + mark)
                 one = run["runtime"], board.arm_row([run])
+                want = 1 if mark else forms.factors(line, {**run, "model": "Qwen3 0.6B"})["decode_tps"]
+                self.assertTrue(mark or want > 1)
                 with self.subTest(task=task, mark=mark):
                     self.assertEqual(board.form_answer("android", task, one, "decode_tps").factor, want)
 

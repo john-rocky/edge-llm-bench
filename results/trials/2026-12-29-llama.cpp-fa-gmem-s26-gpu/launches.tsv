@@ -1,0 +1,92 @@
+run	launch	model	task	side	counted	prompt_tokens	reply_tokens	prompt_tok_s	reply_tok_s	first_token_ms	whole_task_s	lowest_clock_limit_ghz	battery_c_at_start
+27 December	1	Qwen3 0.6B	1K text	without	warm-up	1355	256	2528.07	40.1222	535.982	6.89157	3.6288 4.7424	24.5
+27 December	2	Qwen3 0.6B	1K text	with the setting	warm-up	1355	256	2605.02	79.4022	520.149	3.73165	3.6288 4.7424	26.7
+27 December	3	Qwen3 0.6B	1K text	without	yes	1355	256	2501.21	40.2552	541.737	6.87632	3.6288 4.7424	27.8
+27 December	4	Qwen3 0.6B	1K text	with the setting	yes	1355	256	2628.28	79.2404	515.546	3.7336	3.6288 4.7424	29.0
+27 December	5	Qwen3 0.6B	1K text	with the setting	yes	1355	256	2626.36	78.9718	515.923	3.74492	3.6288 4.7424	29.4
+27 December	6	Qwen3 0.6B	1K text	without	yes	1355	256	2531.3	40.1596	535.298	6.88496	3.3984 3.7632	29.8
+27 December	7	Qwen3 0.6B	1K text	without	yes	1355	256	2482.57	40.3796	545.806	6.86087	3.1872 3.1296	31.2
+27 December	8	Qwen3 0.6B	1K text	with the setting	yes	1355	256	2620.03	79.8554	517.169	3.71044	3.3024 3.6480	31.9
+27 December	9	Qwen3 1.7B	1K text	without	warm-up	1355	256	1191.52	27.133	1137.2	10.5354	2.2272 2.2272	32.0
+27 December	10	Qwen3 1.7B	1K text	with the setting	warm-up	1355	256	1223.52	39.9458	1107.46	7.49111	3.6288 4.7424	34.2
+27 December	11	Qwen3 1.7B	1K text	without	yes	1355	256	1196.01	27.2178	1132.93	10.5018	3.6288 4.6464	35.1
+27 December	12	Qwen3 1.7B	1K text	with the setting	yes	1355	256	1223.93	39.939	1107.09	7.49182	3.6288 4.3968	36.7
+27 December	13	Qwen3 1.7B	1K text	with the setting	yes	1355	256	1219.3	39.9684	1111.29	7.49133	3.5136 3.9744	37.6
+27 December	14	Qwen3 1.7B	1K text	without	yes	1355	256	1110.38	26.1888	1220.3	10.9573	3.3024 3.6480	38.2
+27 December	15	Qwen3 1.7B	1K text	without	yes	1355	256	1038.72	25.5228	1304.48	11.2955	3.1872 3.3984	39.0
+27 December	16	Qwen3 1.7B	1K text	with the setting	yes	1355	256	1058.25	38.918	1280.42	7.83265	3.1872 3.3984	39.2
+27 December	17	Gemma 4 E2B	1K text	without	warm-up	1130	256	1438.7	23.5228	785.433	11.626	2.8992 2.8800	39.4
+27 December	18	Gemma 4 E2B	1K text	with the setting	warm-up	1130	256	1613.35	27.9408	700.407	9.82685	2.8992 2.8800	40.0
+27 December	19	Gemma 4 E2B	1K text	without	yes	1130	256	984.948	19.0569	1147.27	14.5283	2.1120 2.1120	40.0
+27 December	20	Gemma 4 E2B	1K text	with the setting	yes	1130	256	1109.26	23.4426	1018.7	11.8963	2.1120 2.1120	39.9
+27 December	21	Gemma 4 E2B	1K text	with the setting	yes	1130	256	1109.89	24.6851	1018.12	11.3482	2.7456 2.6688	40.1
+27 December	22	Gemma 4 E2B	1K text	without	yes	1130	256	1432	22.8576	789.105	11.9451	2.7456 2.6688	39.9
+27 December	23	Gemma 4 E2B	1K text	without	yes	1130	256	1408.98	22.8166	801.996	11.9781	2.7456 2.6688	40.5
+27 December	24	Gemma 4 E2B	1K text	with the setting	yes	1130	256	1558.33	27.2558	725.133	10.0809	2.7456 2.6688	40.4
+27 December	25	Qwen3 4B	1K text	without	warm-up	1355	256	315.404	15.2728	4296.08	20.9925	2.2272 2.2272	40.7
+27 December	26	Qwen3 4B	1K text	with the setting	warm-up	1355	256	321.133	15.2725	4219.44	20.9161	1.5552 1.4976	41.4
+27 December	27	Qwen3 4B	1K text	without	yes	1355	256	313.572	14.119	4321.17	22.382	1.3248 1.3824	42.2
+27 December	28	Qwen3 4B	1K text	with the setting	yes	1355	256	284.178	14.3744	4768.14	22.5081	1.2288 1.2672	42.4
+27 December	29	Qwen3 4B	1K text	with the setting	yes	1355	256	293.133	14.3184	4622.47	22.4317	1.2288 1.2672	42.6
+27 December	30	Qwen3 4B	1K text	without	yes	1355	256	282.017	13.5414	4804.68	23.6358	1.2288 1.2672	42.8
+27 December	31	Qwen3 4B	1K text	without	yes	1355	256	287.65	13.5928	4710.59	23.4706	1.2288 1.2672	42.4
+27 December	32	Qwen3 4B	1K text	with the setting	yes	1355	256	285.862	14.3664	4740.05	22.4898	1.2288 1.2672	42.6
+29 December, first	1	Qwen3 0.6B	short chat	without	warm-up	19	128	518.715	82.9336	36.629	1.56797	3.6288 4.5120	34.2
+29 December, first	2	Qwen3 0.6B	short chat	with the setting	warm-up	19	128	534.94	93.5684	35.518	1.39281	3.6288 4.7424	34.3
+29 December, first	3	Qwen3 0.6B	short chat	without	yes	19	128	634.391	82.8664	29.95	1.56254	3.6288 4.5120	34.3
+29 December, first	4	Qwen3 0.6B	short chat	with the setting	yes	19	128	646.764	94.2294	29.377	1.37715	3.6288 4.6080	34.1
+29 December, first	5	Qwen3 0.6B	short chat	with the setting	yes	19	128	655.738	93.2815	28.975	1.39045	3.6288 4.6464	34.1
+29 December, first	6	Qwen3 0.6B	short chat	without	yes	19	128	587.163	82.9872	32.359	1.56272	3.6288 4.7424	34.1
+29 December, first	7	Qwen3 0.6B	short chat	without	yes	19	128	614.31	82.731	30.929	1.56603	3.6288 4.5120	33.9
+29 December, first	8	Qwen3 0.6B	short chat	with the setting	yes	19	128	521.276	92.771	36.449	1.40541	3.6288 4.7424	33.9
+29 December, first	9	Qwen3 1.7B	short chat	without	yes	19	128	407.778	40.8879	46.594	3.15265	3.3984 3.8592	33.7
+29 December, first	10	Qwen3 1.7B	short chat	with the setting	yes	19	128	365.209	44.7205	52.025	2.89189	3.5136 4.0704	34.2
+29 December, first	11	Qwen3 1.7B	short chat	with the setting	yes	19	128	348.068	44.8295	54.587	2.88754	3.5136 4.0704	34.5
+29 December, first	12	Qwen3 1.7B	short chat	without	yes	19	128	347.311	40.7817	54.706	3.16885	3.5136 3.9744	34.7
+29 December, first	13	Qwen3 1.7B	short chat	without	yes	19	128	346.779	40.7635	54.79	3.17032	3.5136 3.9744	34.9
+29 December, first	14	Qwen3 1.7B	short chat	with the setting	yes	19	128	392.23	44.5795	48.441	2.89728	3.3984 3.8592	34.9
+29 December, first	15	Gemma 4 E2B	short chat	without	yes	27	128	414.282	27.2001	65.173	4.73428	3.1872 3.1296	35.2
+29 December, first	16	Gemma 4 E2B	short chat	with the setting	yes	27	128	387.747	29.2685	69.633	4.40876	3.1872 3.3984	35.3
+29 December, first	17	Gemma 4 E2B	short chat	with the setting	yes	27	128	386.31	29.9292	69.892	4.31324	3.1872 3.1296	35.6
+29 December, first	18	Gemma 4 E2B	short chat	without	yes	27	128	487.004	29.9114	55.441	4.30132	2.8992 2.8800	35.9
+29 December, first	19	Gemma 4 E2B	short chat	without	yes	27	128	424.221	30.4316	63.646	4.23694	2.8992 2.8800	35.8
+29 December, first	20	Gemma 4 E2B	short chat	with the setting	yes	27	128	480.085	29.8215	56.24	4.31492	2.8992 2.8800	35.5
+29 December, first	21	Qwen3 4B	short chat	without	yes	19	128	199.595	17.8273	95.193	7.2191	2.1120 2.1120	35.8
+29 December, first	22	Qwen3 4B	short chat	with the setting	yes	19	128	136.481	17.9135	139.214	7.22885	2.1120 2.1120	35.7
+29 December, first	23	Qwen3 4B	short chat	with the setting	yes	19	128	137.849	18.0836	137.832	7.16079	1.9968 1.9776	35.7
+29 December, first	24	Qwen3 4B	short chat	without	yes	19	128	137.505	17.4739	138.177	7.40616	2.2272 2.2272	35.6
+29 December, first	25	Qwen3 4B	short chat	without	yes	19	128	135.448	17.5197	140.275	7.38924	2.1120 2.1120	35.8
+29 December, first	26	Qwen3 4B	short chat	with the setting	yes	19	128	202.196	17.8931	93.968	7.19169	2.1120 2.1120	35.8
+29 December, first	27	Qwen3 0.6B	1,024 / 256	without	yes	1024	256	2848.43	42.8172		6.3384	2.8992 2.8800	36.0
+29 December, first	28	Qwen3 0.6B	1,024 / 256	with the setting	yes	1024	256	2866.7	84.7111		3.37924	3.3984 3.7632	36.2
+29 December, first	29	Qwen3 0.6B	1,024 / 256	with the setting	yes	1024	256	2805.41	84.372		3.39919	3.3984 3.8592	36.4
+29 December, first	30	Qwen3 0.6B	1,024 / 256	without	yes	1024	256	2805	41.1927		6.57975	3.1872 3.3984	36.3
+29 December, first	31	Qwen3 0.6B	1,024 / 256	without	yes	1024	256	2806.98	41.3427		6.55696	3.1872 3.1296	36.2
+29 December, first	32	Qwen3 0.6B	1,024 / 256	with the setting	yes	1024	256	2835.56	85.7618		3.34614	3.5136 3.9744	36.0
+29 December, first	33	Qwen3 1.7B	1,024 / 256	without	yes	1024	256	1264.49	19.584		13.8817	1.9968 1.9776	36.4
+29 December, first	34	Qwen3 1.7B	1,024 / 256	with the setting	yes	1024	256	1277.07	42.0958		6.8832	3.5136 4.2624	37.6
+29 December, first	35	Qwen3 1.7B	1,024 / 256	with the setting	yes	1024	256	1267.85	41.6576		6.95301	3.3984 3.7632	39.0
+29 December, first	36	Qwen3 1.7B	1,024 / 256	without	yes	1024	256	1251.6	28.5309		9.79088	3.1872 3.3984	39.6
+29 December, first	37	Qwen3 1.7B	1,024 / 256	without	yes	1024	256	1252.69	17.846		15.1624	1.5552 1.4976	39.9
+29 December, first	38	Qwen3 1.7B	1,024 / 256	with the setting	yes	1024	256	1268.58	40.9393		7.06036	3.1872 3.1296	40.3
+29 December, first	39	Gemma 4 E2B	1,024 / 256	without	yes	1024	256	1978.13	26.1202		10.3185	2.8992 2.8800	40.8
+29 December, first	40	Gemma 4 E2B	1,024 / 256	with the setting	yes	1024	256	2145.25	29.5569		9.13858	2.8992 2.8800	41.1
+29 December, first	41	Gemma 4 E2B	1,024 / 256	with the setting	yes	1024	256	2142.88	26.2295		10.2379	2.1120 2.1120	41.2
+29 December, first	42	Gemma 4 E2B	1,024 / 256	without	yes	1024	256	1798.06	22.429		11.9833	2.4960 2.4384	41.6
+29 December, first	43	Gemma 4 E2B	1,024 / 256	without	yes	1024	256	1724.48	22.189		12.1311	2.7456 2.6688	41.0
+29 December, first	44	Gemma 4 E2B	1,024 / 256	with the setting	yes	1024	256	1851.15	25.1685		10.7246	2.7456 2.6688	40.8
+29 December, first	45	Qwen3 4B	1,024 / 256	without	no, stopped	1024	256	475.714	16.7457		17.4401	2.1120 2.1120	40.7
+29 December, first	46	Qwen3 4B	1,024 / 256	with the setting	no, stopped	1024	256	487.31	16.4083		17.7032	1.3248 1.3824	42.4
+29 December, first	47	Qwen3 4B	1,024 / 256	with the setting	no, stopped	1024	256	484.572	15.856		18.2586	1.3248 1.3824	43.0
+29 December, second	1	Qwen3 0.6B	short chat	without	warm-up	19	128	617.364	82.8873	30.776	1.56298	3.6288 4.3392	36.3
+29 December, second	2	Qwen3 0.6B	short chat	with the setting	warm-up	19	128	553.291	90.9944	34.34	1.43003	3.6288 4.6080	36.2
+29 December, second	3	Qwen3 4B	1,024 / 256	without	no, stopped	1024	256	510.742	19.1592		15.3667	2.7456 2.6688	36.1
+29 December, second	4	Qwen3 4B	1,024 / 256	with the setting	no, stopped	1024	256	491.065	18.0929		16.2345	1.9008 1.8624	39.1
+29 December, third	1	Qwen3 0.6B	short chat	without	warm-up	19	128	628.556	83.1522	30.228	1.55755	3.6288 4.7424	37.6
+29 December, third	2	Qwen3 0.6B	short chat	with the setting	warm-up	19	128	617.344	94.5765	30.777	1.3736	3.6288 4.3968	37.6
+29 December, third	3	Qwen3 4B	1,024 / 256	without	yes	1024	256	500.326	18.335		16.009	2.1120 2.1120	37.4
+29 December, third	4	Qwen3 4B	1,024 / 256	with the setting	yes	1024	256	500.464	19.5578		15.1355	2.2272 2.2272	36.6
+29 December, third	5	Qwen3 4B	1,024 / 256	with the setting	yes	1024	256	503.89	19.7481		14.9955	2.4960 2.4384	36.3
+29 December, third	6	Qwen3 4B	1,024 / 256	without	yes	1024	256	501.703	18.567		15.829	2.2272 2.2272	36.6
+29 December, third	7	Qwen3 4B	1,024 / 256	without	yes	1024	256	502.529	18.6684		15.7507	2.2272 2.2272	36.5
+29 December, third	8	Qwen3 4B	1,024 / 256	with the setting	yes	1024	256	503.763	19.5916		15.0995	2.4960 2.4384	36.4
