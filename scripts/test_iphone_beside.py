@@ -515,13 +515,49 @@ class Morning(Beside):
         with mock.patch.object(b, "due", lambda *args: args[-1].append(("20261224.3", "20261224.4", "litert-lm", 4, 1)) or []):
             self.assertIn("20261224.4 (litert-lm) does not run beside 20261224.3 again: 4 runs", self.morning()[0])
 
+    def test_the_phone_goes_free_between_tries(self):
+        job = Job(self.tmp)
+        now = [0]
+        room = b.rest_s(b.rows_of(self.cells, "litert-lm"), 0, True)
+        dev = dict(platform="iphone", udid=THIS, app="x", beside=dict(cells="list.cells", until="07:50", sittings=2))
+
+        def sleep(seconds):
+            job.calls.append(seconds)
+            now[0] += seconds
+
+        def ask():
+            now[0] = b.clock(dev["beside"]["until"]) - room - 185
+            with mock.patch.multiple(b.time, time=lambda: now[0], sleep=sleep):
+                return b.morning(job, {"devices": {"p": dev}}, "p")
+
+        def take(*args, **kw):
+            job.hold = next(answers)
+            return Job.hold_acquire(job, *args, **kw)
+
+        answers = iter([job.Busy("held"), job.NotReady("no reply"), "hold"])
+        job.hold_acquire = take
+        job.device_lock = mock.Mock(side_effect=[77, None, None, None])
+        self.assertIn(": every row has its pair", ask())
+        failed = ["hold", "release None", "unlock", 60]
+        self.assertEqual([x if not isinstance(x, tuple) else "run" for x in job.calls],
+                         [60, *failed, *failed, "hold", "run", "release hold", "unlock"])
+        job.device_lock = lambda key: 77
+        for warned in (False, True):
+            job.calls.clear()
+            self.assertEqual("by a person" in ask(), warned)
+            self.assertEqual(job.calls, [60, 60, 60])
+
     def test_when_nothing_is_begun(self):
+        room = b.rest_s(b.rows_of(self.cells, "litert-lm"), 0, True)
+        last = int(time.time() // 60) * 60 - room - 20
+        with mock.patch.object(b.time, "time", return_value=last):
+            self.assertEqual(self.morning(minutes=room / 60 + 1, locked=77), ("a sitting is running on the phone", []))
         self.assertIn("a morning with more time (20261224.4", self.morning(minutes=20)[0])
-        self.assertEqual(self.morning(locked=77), ("a sitting is running on the phone", []))
         said, calls = self.morning(hold=None)                                    # no hold, no swap
         self.assertIn("cannot be held", said)
         self.assertEqual(calls, ["hold", "release None", "unlock"])
-        said, calls = self.morning(hold=Job.Busy("somebody measures"))
+        with mock.patch.object(b.time, "time", return_value=last):
+            said, calls = self.morning(minutes=room / 60 + 1, hold=Job.Busy("somebody measures"))
         self.assertEqual((said, calls), ("somebody measures", ["hold", "release None", "unlock"]))
         job = Job(self.tmp)
         self.assertIsNone(b.morning(job, {"devices": {"p": {"platform": "iphone"}}}, "p"))

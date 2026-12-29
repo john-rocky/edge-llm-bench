@@ -789,20 +789,15 @@ def pairs_of_the_morning(job, schedule, key, root, cells, waiting, now, posts):
     said = dev["beside"]
     until = clock(said["until"])
     left = until - now
-    pick = next(((number, runtime) for number, runtime, rows in waiting if enough(rows, left)), None)
+    pick = next((entry for entry in waiting if enough(entry[2], left)), None)
     if not waiting:
         return None
     shelf = iphone_app.Shelf(key, root)
     if not pick:
         return (f"another version waits for a morning with more time ({', '.join(n for n, _, _ in waiting)}; {left / 60:.0f} min until {said['until']})"
                 + idle(shelf, waiting[0][0], False, WEEK))
-    if job.device_lock(key):
-        return "a sitting is running on the phone"
-    hold = None
-    try:
-        hold = job.hold_acquire(schedule, dev, until=datetime.datetime.fromtimestamp(until))
-        if hold is None:
-            return "the phone cannot be held on this computer: no app is changed on it" + idle(shelf, pick[0], False, TWICE)
+
+    def measure(hold):
         version = build_ios_apps.app_of(pick[0], root)[1]["beside"].split("=", 1)[1]
         day = time.strftime("%F", time.localtime(now))
         name = f"{day}-iphone-beside-{pick[1]}-{version}-{key}"
@@ -825,11 +820,36 @@ def pairs_of_the_morning(job, schedule, key, root, cells, waiting, now, posts):
         # a run that began has its folder, whatever the program gave back; one that broke before it has not begun
         begun = code == LOST or (root / "results/raw" / name).exists()
         return f"{name}: {word.get(code, f'ended with {code}')}" + idle(shelf, pick[0], begun, TWICE)
-    except (job.Busy, job.NotReady) as exc:
-        return str(exc)
-    finally:
-        job.hold_release(hold)
-        job._unlock(f".job.lock.{key}")
+
+    # A refused hold costs a minute. A hold lost during measurement ends the sitting.
+    why = "too little time left for the pair"
+    while enough(pick[2], until - time.time()):
+        if job.device_lock(key):
+            why = "a sitting is running on the phone"
+        else:
+            hold = None
+            try:
+                hold = job.hold_acquire(schedule, dev, until=datetime.datetime.fromtimestamp(until))
+                if hold is None:
+                    why = "the phone cannot be held on this computer: no app is changed on it"
+                    break
+                if not enough(pick[2], until - time.time()):
+                    why = "too little time left for the pair"
+                    break
+                return measure(hold)
+            except (job.Busy, job.NotReady) as exc:
+                if hold is not None:
+                    return str(exc)
+                why = str(exc)
+            finally:
+                try:
+                    job.hold_release(hold)
+                finally:
+                    job._unlock(f".job.lock.{key}")
+        if not enough(pick[2], until - time.time() - 60):
+            break
+        time.sleep(60)
+    return why + idle(shelf, pick[0], False, TWICE)
 
 
 def main(argv=None):
