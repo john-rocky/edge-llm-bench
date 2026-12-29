@@ -34,17 +34,57 @@ function Clear-PackageWeights([string]$JobDir, $Job) {
     }
 }
 
-function Initialize-PackageWeights([string]$JobDir, $Job, [double]$SpareGiB, [switch]$Resume) {
-    $need = ($Job.cpuWeights | Measure-Object -Property bytes -Sum).Sum
-    $free = (New-Object IO.DriveInfo([IO.Path]::GetPathRoot($JobDir))).AvailableFreeSpace
-    if ($free -lt $need + $SpareGiB * 1GB) { throw "CPU weight cache needs $need bytes with $SpareGiB GiB left free" }
+# What earlier jobs of the local LiteRT-LM build left beside this job's models. The job clears it before it asks for room.
+function Get-EngineCaches([string]$ModelDir, $Job) {
+    $models = @($Job.launches | Where-Object { $_.tool -eq 'litert' } | ForEach-Object {
+        if (($_.args -join ' ') -match '\{model:([^}]+)\}') { [regex]::Escape($Matches[1]) }
+    })
+    if (-not $models.Count) { return }
+    $rx = '^(' + ($models -join '|') + ')_.+(\.xnnpack_cache|_mldrift_(weight|program)_cache\.bin)$'
+    Get-ChildItem -LiteralPath $ModelDir -File | Where-Object { $_.Name -match $rx }
+}
+
+# The evening uses the same order and budget without creating folders.
+function Initialize-PackageWeights([string]$JobDir, $Job, [double]$SpareGiB, [switch]$Resume,
+        [switch]$Preview, [long]$Free = (New-Object IO.DriveInfo([IO.Path]::GetPathRoot($JobDir))).AvailableFreeSpace) {
+    $spare = [long]($SpareGiB * 1GB)
+    $left = $Free - $spare
+    $entries = @{}
+    $groups = [ordered]@{}
+    $out = @{ available = [math]::Max(0L, $left); wanted = 0L; refused = @{} }
     foreach ($entry in $Job.cpuWeights) {
         $path = Get-WeightPath $JobDir $entry
-        if (Test-Path -LiteralPath $path) {
-            if ($Resume) { continue }
-            throw "CPU weight cache folder already in use at $path"
+        if ((Test-Path -LiteralPath $path) -and -not $Resume) { throw "CPU weight cache folder already in use at $path" }
+        $entries["{job}\$($entry.folder)"] = $entry
+    }
+    foreach ($launch in $Job.launches) {
+        $i = [array]::IndexOf($launch.args, '--cache-dir')
+        if ($i -lt 0) { continue }
+        $key = $launch.args[$i + 1]
+        if (-not $entries[$key]) { throw "Unknown CPU weight cache $key" }
+        if (-not $groups.Contains($key)) { $groups[$key] = @() }
+        $groups[$key] += $launch.id
+    }
+    foreach ($key in $groups.Keys) {
+        $entry = $entries[$key]
+        $path = Join-Path $JobDir $entry.folder
+        if ($Resume -and (Test-Path -LiteralPath $path)) { continue }
+        $out.wanted += $entry.bytes
+        $why = ""
+        if ($Resume -and ($groups[$key] | Where-Object { Get-ChildItem -LiteralPath $LogDir -Filter "${_}_run*.json" -File })) {
+            $why = "$($entry.model): CPU weight cache missing after an earlier run"
+        } elseif ($left -lt $entry.bytes) {
+            $why = "$($entry.model): CPU weight cache needs $($entry.bytes) bytes, $Free bytes free, $spare stay, $left available"
         }
+        if ($why) {
+            if ($Preview) { $why = $entry.model } else { Say $why }
+            foreach ($id in $groups[$key]) { $out.refused[$id] = $why }
+            continue
+        }
+        $left -= $entry.bytes
+        if ($Preview) { continue }
         $null = [IO.Directory]::CreateDirectory($path)
         [IO.File]::WriteAllText((Join-Path $path '.bench-weights'), $entry.model)
     }
+    return $out
 }

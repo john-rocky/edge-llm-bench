@@ -12,7 +12,7 @@ FAILED <why>.
 week.json: label (this bench's name on a shared host), engineDir, modelDir, deviceModel, litertDir; startBy, stopAt (last start) and releaseAt (return the PC)
 (UTC, yyyy-MM-ddTHH:mm:ssZ); parts: tag, invocation, options (run_job.ps1's, for that list); engines (tool, dir, files:
 name -> sha256, zips: url, size, sha256) and models (name, bytes, sha256, url): what the lists need; filesOnly: these are
-read and fetched, not-ready.json says what cannot be had, and no list runs; nothing is timed, so the host counts as free
+read and fetched, not-ready.json reports missing files and space for CPU weights, and no list runs; nothing is timed, so the host counts as free
 when nobody else's mark is there, whatever computes on it. What tells whether
 the host is free: busyFile and activeDir (where whoever uses the host says so; "" = no such place), markMaxAgeMinutes
 (an older mark is nobody's), minFreeMemoryGiB (before the lists and, by the lists' options, before each run), minFreeCommitGiB (what Windows can still promise to a program: an engine
@@ -316,15 +316,20 @@ function Get-WrongFiles([string]$Dir, $Files) {
     }
 }
 
+function Get-DiskFree($Drive) { (New-Object IO.DriveInfo($Drive)).AvailableFreeSpace }
+
 function Test-FreeSpace([string]$To, [long]$Bytes) {
     $drive = [IO.Path]::GetPathRoot($To)
-    $free = (New-Object IO.DriveInfo($drive)).AvailableFreeSpace
+    $free = Get-DiskFree $drive
     $reserve = [double]$week.minFreeDiskGiB * 1GB
     if ($drive -eq [IO.Path]::GetPathRoot($WeekDir)) {
         # Lists run one at a time and release their weights between lists.
         $reserve += [int64]($week.parts | Measure-Object -Property weightBytes -Maximum).Maximum
     }
-    if ($free - $Bytes -lt $reserve) { throw "$(Split-Path $To -Leaf) not fetched: the disk has $free bytes free, $reserve stay" }
+    if ($free - $Bytes -lt $reserve) {
+        if ($week.filesOnly -and $drive -eq $disk.drive) { $pending[$To] = $Bytes }
+        throw "$(Split-Path $To -Leaf) not fetched: the disk has $free bytes free, $reserve stay"
+    }
 }
 
 # Curl keeps its own deadline even if the week ends. Stop only this download when stop.txt arrives.
@@ -534,6 +539,8 @@ function Get-NotReady {
          $rate -lt 0 -or [double]::IsNaN($rate) -or [double]::IsInfinity($rate))) {
         throw "maxDownloadMBps must be a number greater than or equal to zero"
     }
+    $pending = @{}
+    $disk = @{ drive = [IO.Path]::GetPathRoot($WeekDir); rows = @() }
     $out = [ordered]@{ tools = [ordered]@{}; models = [ordered]@{} }
     foreach ($e in @($week.engines | Where-Object { $_ })) { try { Install-Engine $e } catch { $out.tools[[string]$e.tool] = "$_"; Say "not ready: $_" } }
     $shas = [ordered]@{}
@@ -541,6 +548,42 @@ function Get-NotReady {
     foreach ($m in @($week.models | Where-Object { $_ })) { try { $shas[[string]$m.name] = Install-Model $m } catch { $out.models[[string]$m.name] = "$_"; Say "not ready: $_" } }
     Write-Utf8 (Join-Path $WeekDir "model-sha256.json") ($shas | ConvertTo-Json)
     Say "$($shas.Count) model files read and as registered, in $([int]$since.Elapsed.TotalSeconds) s"
+    if ($week.filesOnly) {
+        # Read after fetching so a completed download is counted only in the free space.
+        $disk.free = Get-DiskFree $disk.drive
+        # A failed transfer can leave a usable prefix even when space did not stop it.
+        foreach ($model in $week.models) {
+            if (-not $out.models.Contains($model.name) -or [IO.Path]::GetPathRoot($week.modelDir) -ne $disk.drive) { continue }
+            $path = Join-Path $week.modelDir $model.name
+            if ($pending.ContainsKey($path)) { continue }
+            $have = if (Test-Path -LiteralPath "$path.part") { (Get-Item -LiteralPath "$path.part").Length } else { 0 }
+            $pending[$path] = if ($have -gt $model.bytes) { $model.bytes } else { $model.bytes - $have }
+        }
+        $disk.fetch = [long]($pending.Values | Measure-Object -Sum).Sum
+        $disk.oldCaches = 0L
+        $lacks = @()
+        foreach ($part in $week.parts) {
+            $dir = Join-Path (Join-Path $WeekDir 'jobs') $part.invocation
+            . (Join-Path $dir 'package_cache.ps1')
+            $job = Get-Content -LiteralPath (Join-Path $dir 'job.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+            $available = $disk.free - $disk.fetch
+            if ([IO.Path]::GetPathRoot($week.modelDir) -eq $disk.drive) {
+                # The list clears these before it asks for room.
+                $old = [long](Get-EngineCaches $week.modelDir $job | Measure-Object -Property Length -Sum).Sum
+                $disk.oldCaches = [math]::Max($disk.oldCaches, $old)
+                $available += $old
+            }
+            $lack = [long]$part.weightBytes + $week.minFreeDiskGiB * 1GB - $available
+            $lacks += $lack
+            if (-not $part.weightBytes -or $lack -le 0) { continue }
+            $plan = Initialize-PackageWeights $dir $job $week.minFreeDiskGiB -Preview -Free $available
+            foreach ($id in $plan.refused.Keys | Sort-Object) {
+                $disk.rows += "$($part.tag)/$id ($($plan.refused[$id]))"
+            }
+        }
+        $disk.short = ($lacks | Measure-Object -Maximum).Maximum
+        $out.disk = $disk
+    }
     return $out
 }
 

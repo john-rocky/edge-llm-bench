@@ -253,8 +253,12 @@ including a repeat. The log and the files before and after each launch give `con
 A standalone job shares a private folder per model and wheel across tasks and leaves 5 GB free.
 The weekly job separates the two tasks even on a retry. Each CPU package row takes four launches.
 The cache writer stays in the host logs alone. The three remaining launches need evidence of a load.
-Each list reserves one model file's size per private folder above the weekly minimum of 45 GiB.
-The job removes its weights when the list ends.
+Before the first run, the job grants each private folder one model file's size in order of first use.
+It keeps the disk minimum free (45 GiB for the weekly job by default). A folder that does not fit costs only
+its CPU rows. A smaller folder later in the list can still fit. The weekly job records each reason in
+`SESSION.json` and retries those rows at the next slot. If every row lacks room, the list fails.
+A resumed job reuses marked folders. It can start a missing folder only if none of its rows has run,
+so a later launch cannot silently rebuild weights that an earlier launch used. The job drops its weights on exit.
 
 The weekly job reads model subfolders and revisions from `windows/model-files.json`. It checks the
 local files by SHA-256 and downloads missing content. For a missing package it downloads the pinned

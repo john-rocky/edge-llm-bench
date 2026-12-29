@@ -2193,6 +2193,119 @@ exit 28
         self.morning_ran(self.start("auto", "--only", KEY))
         self.assertEqual(len((self.pc / "ssh.log").read_text().splitlines()), 3)
 
+    def weight_list(self):
+        for name in ("package_cache.ps1", "run_week.ps1"):
+            native.fake_disk(self.repo / "windows" / name)
+        self.schedule["devices"][KEY].update(files_at="19:30", parts=[dict(tag="mixed", cells="matrices/a.cells")])
+        self.facts["week"]["minFreeDiskGiB"] = 2
+        self.write()
+        pin = self.pins["litert-lm-package"][self.pins["windows_pins"]["litert-lm-package"]]
+        folder = self.pc / "bench/engines" / pin["folder"]
+        (folder / "py").mkdir(parents=True)
+        for file in native.rwm.windows_package.files(pin):
+            path = folder / file.replace("\\", "/")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"fixture")
+        pin.update(size=7, sha256=sha(path), library_sha256=sha(path))
+        standin.script(folder / "py/python.exe", r"""#!/bin/bash
+if [[ $1 == -B ]]; then
+    echo '{"C:/cache/model.xnnpack_cache":[10,2,2,3]}'
+else
+    echo "XNNPack weight cache loaded from 'C:/cache/model.xnnpack_cache'."
+    cat "$STANDIN/consoles/${3##*/}-${4#*=}"
+fi
+""")
+        rows = []
+        for model, size in (("elm", 7), ("oak", 11), ("ash", 3), ("fir", 5)):
+            file = model + ".litertlm"
+            path = self.pc / "models" / file
+            path.write_bytes(b"x" * size)
+            self.files["files"].append(dict(repo="trees/" + model, file=file, bytes=size, revision="test", sha256=sha(path)))
+            pin["ynnpack_by_file"][file] = True
+            rows.append(f"windows litert-lm trees/{model} {native.TASK} backend=cpu regime=warm runs=2 file={file} context-tokens=2048 engine=package")
+            for backend in ("cpu", "gpu"):
+                args = ["--model", file, "--passes", "5", "--backend=" + backend]
+                (self.pc / "consoles" / f"{file}-{backend}").write_text(native.package_console(
+                    dict(args=args, tool=pin["folder"]), head={"wheel": [{"name": pin["artifact"], "sha256": pin["sha256"]}],
+                                                             "library": {"name": pin["library"], "sha256": pin["library_sha256"]}}))
+        self.files_path.write_text(json.dumps(self.files))
+        self.pins_path.write_text(json.dumps(self.pins))
+        gpu = rows[0].replace("backend=cpu", "backend=gpu")
+        other = f"windows llama.cpp trees/fir {native.TASK} runs=1 file=fir.litertlm"
+        (self.repo / "matrices/a.cells").write_text("\n".join(rows[:3] + [gpu, other]) + "\n")
+        return rows[:3]
+
+    def test_week_retries_only_rows_without_room(self):
+        rows = self.weight_list()
+        self.pc_env["TEST_FREE_BYTES"] = str(2 * 2**30 + 1)
+        self.fire()
+        session, = self.sessions().values()
+        self.assertTrue(session["admitted"])
+        self.assertEqual((session["cells_with_records"], session["cells_expected"]), (2, 5))
+        self.assertEqual([x["row"] for x in session["gate_deferred"]], rows)
+        for x in session["gate_deferred"]:
+            self.assertTrue(x["retry"])
+            self.assertIn(x["row"].split("file=")[1].split()[0], x["verdict"])
+            self.assertIn(f"left out: {x['cell']}: {x['verdict']}", self.said())
+        self.assertIn("3 rows without room for their CPU weights: 0.0 GiB wanted, 0.0 there", self.ledger()[-1]["reason"])
+        self.pc_env["TEST_FREE_BYTES"] = str(2 * 2**30 + 21)
+        self.fire()
+        retry, = [s for s in self.sessions().values() if s["carries"]]
+        self.assertEqual(retry["carries"], rows)
+        self.assertEqual((retry["cells_expected"], retry["cells_with_records"], retry["gate_deferred"]), (3, 3, []), self.said())
+
+    def test_evening_room(self):
+        self.weight_list()
+        self.schedule["devices"][KEY]["parts"].append(dict(tag="small", cells="matrices/b.cells"))
+        (self.repo / "matrices/b.cells").write_text((self.repo / "matrices/a.cells").read_text().splitlines()[0] + "\n")
+        self.write()
+        for room, missing in ((21, False), (10, False), (21, True)):
+            with self.subTest(room=room, missing=missing):
+                if missing:
+                    (self.pc / "models/fir.litertlm").unlink()
+                    self.files["files"][-1]["bytes"] = 2**30 + 2
+                    self.files_path.write_text(json.dumps(self.files))
+                    (self.pc / "models/fir.litertlm.part").write_bytes(b"xx")
+                self.pc_env["TEST_FREE_BYTES"] = str(2 * 2**30 + room)
+                short = room < 21 or missing
+                self.fire("auto", "--only", KEY, "--evening-send", rc=windows_week.dj.EXIT_DEVICE if short else 0)
+                words = self.ledger()[-1]["reason"]
+                latest = max(self.pc.glob("bench/week-*/not-ready.json"))
+                disk = windows_week.read_json(latest).get("disk", {})
+                self.assertEqual(disk.get("fetch"), 2**30 if missing else 0)
+                self.assertEqual(disk.get("free"), 2 * 2**30 + room)
+                if short:
+                    self.assertIn("on /", words)
+                    self.assertIn("1.0 GiB short" if missing else "<0.1 GiB short", words)
+                    self.assertIn("CPU weights", words)
+                    self.assertIn("oak", words)
+                    if not missing:
+                        self.assertNotIn("ash", words)
+                        self.assertNotIn("elm", words)
+                    self.assertIn(words, self.said())
+                else:
+                    self.assertNotIn("short", words)
+                    self.assertIn("as registered", words)
+        self.assertEqual(len((self.pc / "ssh.log").read_text().splitlines()), 9)
+
+    def test_evening_counts_the_caches_that_the_list_clears(self):
+        self.weight_list()
+        cache = self.repo / "windows/package_cache.ps1"      # the made-up list has no row of the local build: its package rows stand in
+        code = cache.read_text()
+        self.assertEqual(code.count("$_.tool -eq 'litert'"), 1)
+        cache.write_text(code.replace("$_.tool -eq 'litert'", "$_.tool"))
+        old = self.pc / "models/elm.litertlm_1_2.xnnpack_cache"
+        self.pc_env["TEST_FREE_BYTES"] = str(2 * 2**30 + 10)
+        for size, short in ((10, True), (11, False)):
+            with self.subTest(size=size):
+                old.write_bytes(b"x" * size)
+                self.fire("auto", "--only", KEY, "--evening-send", rc=windows_week.dj.EXIT_DEVICE if short else 0)
+                words = self.ledger()[-1]["reason"]
+                self.assertEqual("GiB short" in words, short, words)
+                disk = windows_week.read_json(max(self.pc.glob("bench/week-*/not-ready.json")))["disk"]
+                self.assertEqual(disk["oldCaches"], size)
+                self.assertTrue(old.exists())
+
     def test_evening_installs_a_wheel_and_reuses_the_download(self):
         self.schedule["devices"][KEY]["files_at"] = "19:30"
         self.write()

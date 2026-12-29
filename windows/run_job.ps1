@@ -1452,24 +1452,31 @@ try {
     $cpuLoad = [Diagnostics.Stopwatch]::StartNew()
     if ($null -eq (Read-CpuCounters)) { Say "Processor Information counters not read: $CpuReadError (each run's hostCpu carries the reason)" }
     else { Say "Processor Information counters loaded in $([int]$cpuLoad.Elapsed.TotalMilliseconds) ms (the job's first read)" }
+    if ($PurgeEngineCaches -or $job.cpuWeights) { . (Join-Path $JobDir 'package_cache.ps1') }
+    if ($PurgeEngineCaches) {
+        foreach ($file in @(Get-EngineCaches $ModelDir $job)) {
+            Say "purged $($file.Name) ($([int]($file.Length / 1MB)) MB)"
+            Remove-Item -LiteralPath $file.FullName
+        }
+    }
+    $leftOut = @{ runs = @() }
     if ($job.cpuWeights) {
-        . (Join-Path $JobDir 'package_cache.ps1')
         if ($PurgeEngineCaches) { Clear-PackageWeights $JobDir $job }
         $cleanWeights = $true
-        Initialize-PackageWeights $JobDir $job $MinFreeDiskGiB -Resume:(-not $PurgeEngineCaches)
-    }
-    if ($PurgeEngineCaches) {
-        # Only the local build writes caches beside its model.
-        $models = @($job.launches | Where-Object { $_.tool -eq 'litert' } | ForEach-Object {
-            if (($_.args -join ' ') -match '\{model:([^}]+)\}') { [regex]::Escape($Matches[1]) }
-        })
-        if ($models.Count) {
-            $rx = '^(' + ($models -join '|') + ')_.+(\.xnnpack_cache|_mldrift_(weight|program)_cache\.bin)$'
-            Get-ChildItem -LiteralPath $ModelDir -File | Where-Object { $_.Name -match $rx } | ForEach-Object {
-                Say "purged $($_.Name) ($([int]($_.Length / 1MB)) MB)"
-                Remove-Item -LiteralPath $_.FullName
+        $room = Initialize-PackageWeights $JobDir $job $MinFreeDiskGiB -Resume:(-not $PurgeEngineCaches)
+        $leftOut.weights = $room
+        foreach ($launch in $job.launches) {
+            $why = $room.refused[$launch.id]
+            if (-not $why) { continue }
+            $first = if ($launch.firstRun) { [int]$launch.firstRun } else { 1 }
+            for ($k = $first; $k -lt $first + $launch.runs; $k++) {
+                $leftOut.runs += @{ name = "$($launch.id)_run$k"; why = $why }
             }
         }
+        # A forced stop can prevent the final write. A resume replaces the earlier decisions here.
+        Write-Json (Join-Path $LogDir "left-out.json") $leftOut
+        $job.launches = @($job.launches | Where-Object { -not $room.refused[$_.id] })
+        if (-not $job.launches.Count) { throw "No launch has room for its CPU weights" }
     }
     $state = Join-Path $LogDir "gpu-caches.json"
     if (Test-Path $state) {
@@ -1526,8 +1533,8 @@ try {
     }
     if ($Undisturbed) {
         # an object, so that one run is a list too: PowerShell 5.1 writes a list of one as the item alone
-        Write-Json (Join-Path $LogDir "left-out.json") ([ordered]@{
-                runs = @($runs | Where-Object { $_.why } | ForEach-Object { [ordered]@{ name = $_.name; why = $_.why } }) })
+        $leftOut.runs += @($runs | Where-Object { $_.why } | ForEach-Object { [ordered]@{ name = $_.name; why = $_.why } })
+        Write-Json (Join-Path $LogDir "left-out.json") $leftOut
     }
 } catch {
     $failure = "$_"

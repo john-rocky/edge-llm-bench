@@ -1884,7 +1884,7 @@ class PackageRows(Case):
 
     @unittest.skipUnless(PWSH, "needs PowerShell 7")
     def test_interrupted_job_removes_only_its_cpu_weights(self):
-        plan = self.package_plan(self.CPU + " engine=package", self.CHAT, specs=[f"litert-lm:litert-community/Qwen3-0.6B={LITERT_FILE}:5"])
+        plan = self.package_plan(self.CPU + " engine=package", self.CHAT, self.GPU, specs=[f"litert-lm:litert-community/Qwen3-0.6B={LITERT_FILE}:5"])
         ex.write_job(plan, self.tmp)
         entry, = plan.job["cpuWeights"]
         cache = self.tmp / entry["folder"]
@@ -1905,14 +1905,17 @@ function Wait-Busy {}
 function Clear-Busy {}
 function Say {}
 function Get-HostFacts {}
-function Write-Json {}
 function Initialize-EngineQos {}
 function Read-CpuCounters {}
 function Get-GpuPreference {}
 function Get-StopReason {}
 function Get-ModelShas {}
 function Get-RunOrder { @{row=0;run=1} }
-function Invoke-Run {
+function Invoke-Run($Launch) {
+    if ($Launch.args -contains '--backend=gpu') {
+        Write-Utf8 (Join-Path $LogDir 'gpu.log') 'started'
+        return
+    }
     $entry = $job.cpuWeights[0]
     $path = Get-WeightPath $JobDir $entry
     $file = Join-Path $path ($entry.model + '_123_456.xnnpack_cache')
@@ -1929,7 +1932,12 @@ function Invoke-Run {
         def run(*options):
             subprocess.run([*args, *options], check=True, capture_output=True)
             return (self.tmp / "job.done").read_text().strip()
-        self.assertIn("CPU weight cache needs", run("-MinFreeDiskGiB", "10000000"))
+        fake_disk(self.tmp / "package_cache.ps1")
+        with patch.dict(os.environ, TEST_FREE_BYTES="0"):
+            self.assertEqual(run("-MinFreeDiskGiB", "0", "-BetweenRunsSeconds", "0"), "OK")
+        self.assertEqual((self.tmp / "gpu.log").read_text(), "started")
+        self.assertEqual(len(rwm.read_json(self.tmp / "left-out.json")["runs"]), 6)
+        os.environ["TEST_FREE_BYTES"] = "5"
         self.assertFalse(cache.exists())
         self.assertEqual(run("-MinFreeDiskGiB", "0", "-BetweenRunsSeconds", "0"), "OK")
         self.assertFalse(cache.exists())
@@ -2218,6 +2226,134 @@ Stop-Lists
             validate_cells.parse_line(self.CPU + " engine=ours")
         ours, theirs = (validate_cells.cell_key(*validate_cells.parse_line(self.CPU + more)) for more in ("", " engine=package"))
         self.assertNotEqual(ours, theirs)
+
+
+def fake_disk(path):
+    """Only the script in the test folder reads the test's byte count."""
+    code, n = re.subn(r"\(New-Object IO\.DriveInfo\(.*?\)\)\.AvailableFreeSpace", "[long]$env:TEST_FREE_BYTES", path.read_text())
+    assert n
+    path.write_text(code)
+
+
+@unittest.skipUnless(PackageRows.PWSH, "needs PowerShell 7")
+class WeightRoom(Case):
+    def setUp(self):
+        super().setUp()
+        self.weights = [dict(folder=f"weights-{i:020x}", model=model, bytes=size)
+                        for i, (model, size) in enumerate(zip("abc", (7, 11, 3)))]
+        self.paths = [self.tmp / w["folder"] for w in self.weights]
+        def launch(name, model=None):
+            args = [] if model is None else ["--cache-dir", "{job}\\" + self.weights[model]["folder"]]
+            return dict(id=name, args=args, tool="package" if model is not None else name, turn="pair", runs=2)
+        self.job = dict(models=[], cpuWeights=self.weights[::-1], launches=[
+            launch("a", 0), launch("gpu"), launch("b", 1), launch("other"), launch("c", 2), launch("more", 1)])
+        cache = self.tmp / "package_cache.ps1"
+        shutil.copy2(rwm.REPO / "windows/package_cache.ps1", cache)
+        fake_disk(cache)
+        source = (rwm.REPO / "windows/run_job.ps1").read_text()
+        start = source.index("New-Item -ItemType Directory -Force $LogDir")
+        script = self.tmp / "test.ps1"
+        script.write_text(source[:start] + r"""
+function Get-HostFacts {}
+function Initialize-EngineQos {}
+function Read-CpuCounters {}
+function Get-GpuPreference {}
+function Start-Sleep { Say "pause" }
+function Invoke-Run($Launch, $Row, $Run) {
+    if ($Launch.args -contains '--cache-dir' -and !(Test-Path (Join-Path $JobDir ($Launch.args[1].Split('\')[-1] + '/.bench-weights')))) {
+        throw 'missing marker'
+    }
+    Say "ran $($Launch.id) $Run"
+    Write-Json (Join-Path $LogDir "$($Launch.id)_run$Run.json") @{exitCode=0}
+}
+""" + source[start:])
+        self.args = [PackageRows.PWSH, "-NoProfile", "-File", str(script), "-JobDir", str(self.tmp),
+                     "-LogDir", str(self.tmp), "-EngineDir", str(self.tmp), "-ModelDir", str(self.tmp), "-MinFreeDiskGiB", "1"]
+
+    def fire(self, room, resume=False):
+        (self.tmp / "job.json").write_text(json.dumps(self.job))
+        (self.tmp / "job.log").unlink(missing_ok=True)
+        subprocess.run(self.args + ([] if resume else ["-PurgeEngineCaches"]), check=True,
+                       env={**os.environ, "TEST_FREE_BYTES": str(2**30 + room)})
+        self.log = (self.tmp / "job.log").read_text()
+        self.left = {x["name"]: x["why"] for x in rwm.read_json(self.tmp / "left-out.json").get("runs", [])}
+        return (self.tmp / "job.done").read_text().strip()
+
+    def check_room(self, room, expected, resume=False):
+        self.assertEqual(self.fire(room, resume), "OK", self.log)
+        self.assertIn("runs", rwm.read_json(self.tmp / "left-out.json"))
+        want = [(name, str(k)) for k in (1, 2) for name in expected.split()]
+        self.assertEqual(re.findall(r"ran (\w+) (\d)", self.log), want)
+        self.assertEqual(self.log.count("pause"), len(want))
+        missing = {x["id"] for x in self.job["launches"]} - set(expected.split())
+        self.assertEqual(set(self.left), {f"{name}_run{k}" for name in missing for k in (1, 2)})
+        self.assertFalse(any(path.exists() for path in self.paths))
+
+    def test_room(self):
+        for room, expected in [(40, "a gpu b other c more"), (21, "a gpu b other c more"),
+                               (20, "a gpu b other more"), (10, "a gpu other c"), (0, "gpu other")]:
+            with self.subTest(room=room):
+                self.check_room(room, expected)
+                if room == 10:
+                    why = self.left["more_run2"]
+                    self.assertEqual(self.log.count(why), 1)
+                    self.assertEqual(set(self.left.values()), {why})
+                    for word in ("b", "11 bytes", "1073741834 bytes free", "1073741824 stay"):
+                        self.assertIn(word, why)
+
+    def test_caches_of_earlier_jobs_make_room_first(self):
+        # The disk reads fuller by what lies beside the models, so the room depends on who is first.
+        cache = self.tmp / "package_cache.ps1"
+        beside = "(Get-ChildItem -LiteralPath $ModelDir -Filter 'm.litertlm*' -File | Measure-Object -Property Length -Sum).Sum"
+        code = cache.read_text()
+        self.assertEqual(code.count("[long]$env:TEST_FREE_BYTES"), 1)
+        cache.write_text(code.replace("[long]$env:TEST_FREE_BYTES", f"([long]$env:TEST_FREE_BYTES - {beside})"))
+        self.job["launches"][1].update(tool="litert", args=["{model:m.litertlm}"])
+        old = [self.tmp / f"m.litertlm_1_2{end}" for end in (".xnnpack_cache", "_mldrift_weight_cache.bin")]
+        for resume in (True, False):
+            with self.subTest(resume=resume):
+                for path in old:
+                    path.write_bytes(b"x" * 10)
+                self.assertEqual(self.fire(41 if resume else 21, resume), "OK", self.log)
+                self.assertEqual(self.left, {})
+                self.assertEqual([path.exists() for path in old], [resume] * 2)
+
+    def test_resume(self):
+        self.assertEqual(self.fire(0), "OK")
+        self.check_room(21, "a gpu b other c more", resume=True)
+
+    def test_resume_after_one_shared_row_ran(self):
+        (self.tmp / "more_run2.json").write_text("{}")
+        self.check_room(21, "a gpu other c", resume=True)
+        self.assertIn("earlier run", self.left["b_run1"])
+
+    def test_resume_keeps_existing_folder(self):
+        self.paths[1].mkdir()
+        (self.paths[1] / ".bench-weights").write_text("b")
+        self.check_room(3, "gpu b other c more", resume=True)
+
+    def test_only_cpu(self):
+        self.job["launches"] = [x for x in self.job["launches"] if x["args"]]
+        self.assertTrue(self.fire(0).startswith("FAILED"))
+        self.assertEqual(len(self.left), 8)
+        self.assertIn("11 bytes", self.left["b_run2"])
+
+    def test_unsafe_folder(self):
+        folder = self.paths[1]
+        folder.mkdir()
+        (folder / "other").touch()
+        mark = folder / ".bench-weights"
+        for marker, reason in [(None, "Unmarked"), ("a", "Wrong"), ("b", "already in use")]:
+            with self.subTest(marker=marker):
+                if marker:
+                    mark.write_text(marker)
+                self.assertIn(reason, self.fire(0, resume=marker != "b"))
+                self.assertNotIn("ran ", self.log)
+        if os.name != "nt":
+            target = folder.rename(self.tmp / "target")
+            folder.symlink_to(target, target_is_directory=True)
+            self.assertIn("Refusing a link", self.fire(0, resume=True))
+            self.assertNotIn("ran ", self.log)
 
 
 if __name__ == "__main__":

@@ -3155,9 +3155,16 @@ once. The PC does the rest:
   fetched or cannot be had, and how many rows that would cost. Nothing is timed
   then, so it waits only while somebody else's mark is on the PC, not for the
   programs that compute there.
-- For LiteRT-LM CPU rows with `engine=package`, allow one model file's size per distinct model in the largest list
-  above `minFreeDiskGiB` on the job disk. Only launches that load unchanged weights count, as in `./bench compare`.
-  Each list clears its private weights at both ends. The guard clears them after a stop.
+- The evening check also reads free space on the job drive. It allows for files still to fetch there,
+  `minFreeDiskGiB` and the largest single list's CPU weights, and counts the caches that the list clears
+  first as free. A shortage gives the same exit code as
+  a missing file. The log and ledger name the drive, the shortfall in GiB and the rows at risk.
+- LiteRT-LM CPU rows with `engine=package` need one model file's size per private folder. Before the
+  first run, each list clears the caches that earlier jobs of the local LiteRT-LM build left beside its
+  models, then grants space in order of first use while keeping `minFreeDiskGiB` free.
+  A folder that does not fit leaves only its own rows for retry. The other rows run in order.
+  Only launches that load unchanged weights count, as in `./bench compare`. Each list clears its
+  private weights at both ends. The guard clears them after a stop.
 - It runs each list with `run_job.ps1 -Undisturbed`. A run that an SSH
   connection fell into, during which adb.exe worked or the network moved much,
   or beside which Windows' search indexer was at work, is moved aside and made again, twice at most. A run that finds the indexer

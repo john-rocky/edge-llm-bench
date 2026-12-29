@@ -14,7 +14,7 @@ scripts/dashboard_job.py calls firing() for a device of platform windows: by its
 6. writes the records of each complete row, including successful earlier attempts, and SESSION.json, which names the other
    rows with the reason (gate_deferred: the week stays open for them), then the ledger line, then the post step.
 
-On the evening before a slot (files_at of schedule.json, `--evening-send`) only the files are looked at: evening(). On the
+On the evening before a slot (files_at of schedule.json, `--evening-send`) evening() checks the files and disk space. On the
 evening before a release morning the PC is not asked: the morning's hours are booked when a release waits for them.
 
 The PC goes on when this host goes away. The next firing, or the shared one that night (leftover), does the rest.
@@ -948,7 +948,8 @@ if (!(Test-WeekStarted)) {{
         # A list ended at release cannot write its own reasons for the launches still missing.
         cut = (done == "no job.done" and (got / "job.done").is_file()
                and (got / "job.done").read_text(encoding="utf-8-sig").strip() == "STOPPED the PC is due back")
-        out = {x["name"]: x["why"] for x in read_json(logs / "left-out.json").get("runs") or []}
+        left = read_json(logs / "left-out.json")
+        out = {x["name"]: x["why"] for x in left.get("runs") or []}
         candidates, reasons, moved = [], {}, 0
         for row in plan.rows:
             why = ""
@@ -1008,6 +1009,7 @@ if (!(Test-WeekStarted)) {{
                 "verdict": "COMPLETED" if whole else "DEVICE", "anchor": None, "runner_exit": 0,
                 "reason": f"{len(whole)} rows whole" if whole else f"no row is whole ({dj.one_line(done, 120)})",
                 "cells_expected": len(plan.rows) + len(run["refused"]), "cells_with_records": len(whole),
+                **({"cpu_weights": left["weights"]} if left.get("weights", {}).get("refused") else {}),
                 "gate_deferred": deferred, "carries": run["carries"], "repeated_runs": moved, "releases": run.get("releases"),
                 **({"low_clock_runs": low} if low else {}),
                 **({"release_morning": state["release_morning"]} if state.get("release_morning") else {}),
@@ -1157,7 +1159,15 @@ if (Test-Path -LiteralPath $done) {{ Get-Content -LiteralPath $done -Raw -Encodi
         words += f"{len(why)} cannot be had, {lost} of {count(len(rows), 'row')} would be left out: {'; '.join(why)}" if why else (
             f"{count(len({name for _, name in asked.values()}), 'model file')} and {count(len({tool for tool, _ in asked.values()}), 'engine')} "
             "on the PC as registered")
-        code = dj.EXIT_DEVICE if why else dj.EXIT_OK
+        disk = lacks.get("disk", {})
+        short = disk.get("short", 0) / 2**30
+        if short > 0:
+            size = f"{short:.1f}" if short >= 0.1 else "<0.1"
+            room = f"{size} GiB short on {disk['drive']}"
+            if disk["rows"]:
+                room += f", these rows would lack room for CPU weights: {', '.join(disk['rows'])}"
+            words = f"{room}; {words}"
+        code = dj.EXIT_DEVICE if why or short > 0 else dj.EXIT_OK
         self.line(code, words + (f"; fetched: {', '.join(fetched)}" if fetched else ""))
         return code
 
@@ -1177,8 +1187,16 @@ if (Test-Path -LiteralPath $done) {{ Get-Content -LiteralPath $done -Raw -Encodi
             if s.get("low_clock_runs"):
                 words += f", {count(s['low_clock_runs'], 'run')} on the processor at a low clock"
             if s["gate_deferred"]:
-                whys = sorted({d["verdict"] for d in s["gate_deferred"]})
-                words += f"; {len(s['gate_deferred'])} left out ({'; '.join(whys[:3])}): {self.next_words()}"
+                other = s["gate_deferred"]
+                if room := s.get("cpu_weights"):
+                    other = [d for d in other if d["verdict"] not in room["refused"].values()]
+                    n = len(s["gate_deferred"]) - len(other)
+                    words += (f"; {count(n, 'row')} without room for their CPU weights: "
+                              f"{room['wanted'] / 2**30:.1f} GiB wanted, {room['available'] / 2**30:.1f} there")
+                if other:
+                    whys = sorted({d["verdict"] for d in other})
+                    words += f"; {len(other)} left out ({'; '.join(whys[:3])})"
+                words += f": {self.next_words()}"
             if late:
                 words += f"; {', '.join(late)} did not start, the time was up: {self.next_words()}"
             self.line(dj.EXIT_OK if s["admitted"] else dj.EXIT_DEVICE, words + after, os.path.basename(run["campaign"]))
