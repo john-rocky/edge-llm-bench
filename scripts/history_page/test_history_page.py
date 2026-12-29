@@ -287,6 +287,12 @@ class HelperTableTest(unittest.TestCase):
             with self.subTest(mode=mode, report=report):
                 self.assertIn("<td>none used</td>", self.page(self.data(mode=mode, report=report)))
 
+    def test_a_page_without_a_pair_has_no_list_of_helpers(self):
+        data = dict(self.data(), pairs={})
+        shown = self.page(data)
+        self.assertIn("Gemma 4 E2B", shown)
+        self.assertNotIn("Which models have a helper model", shown)
+
     def test_helper_words_show_the_date_and_unchecked_program(self):
         shown = self.page(self.data())
         notes = shown.index("The words of the four questions were fixed on 2026-12-28")

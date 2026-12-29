@@ -6471,11 +6471,12 @@ def generate():
         lines[head:head] = [said, ""]
     long_rows = long_input_rows(device_rows)
     lines += long_input_lines(device_rows, prepared=long_rows)
-    lines += drafter_lines(device_rows)
+    pairs = drafter_lines(device_rows)
+    lines += pairs
     mac_models = {(model, slot[1], r.get("model_file") or "") for (plat, _), models in tree.items() if plat == "mac"
                   for model, arms in models.items() for slot, rows in arms.items() for r in rows}
     mac_models.update((r["model"], r["model_id"], r["number"][1]["model_file"]) for r in long_rows if r["platform"] == "mac")
-    lines += helper_availability_lines(mac_models)
+    lines += helper_availability_lines(mac_models) if pairs else []
     lines.append(END)
     return "\n".join(lines) + "\n"
 

@@ -1615,6 +1615,15 @@ class Apart(Fixture):
                       "published (2026-12-28) | not looked at yet |", table)
         self.assertEqual(sum(line.startswith("| Gemma 4 E2B |") for line in table.splitlines()), 1)
 
+    @unittest.mock.patch.object(drafters, "load_words", lambda: test_history_page.HELPER_WORDS)
+    def test_without_a_pair_no_table_names_a_helper(self):
+        folder = test_history_page.helper_example(os.path.join(self.dir, "helper"))
+        folder.rows = [r for r in folder.rows if r["task"] == "short-chat"]
+        markdown = self.helper_markdown(folder)
+        self.assertIn("Gemma 4 E2B", markdown)
+        self.assertNotIn("## With and without a helper model", markdown)
+        self.assertNotIn("## Which models have a helper model", markdown)
+
     def test_the_same_helper_notes_stand_under_both_tables(self):
         folder = test_history_page.helper_example(os.path.join(self.dir, "helper"))
         markdown, shown = self.helper_markdown(folder), page.render(news.compute(folder))

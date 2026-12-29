@@ -1936,6 +1936,9 @@ def drafter_table(data, rows):
 
 
 def helper_availability(data):
+    """Which models have a helper model, for a page with at least one pair."""
+    if not any(data["pairs"].values()):
+        return ""
     models = drafters.availability_rows(
         (row["model"], point["model_id"], point["file"])
         for (platform, _, _, _), rows in data["tables"].items() if platform == "mac"
@@ -2057,8 +2060,8 @@ def memory_words(rows):
         return text + (f", and what the {processor} holds is left out here." if platform == "android" and processor != "CPU" else ".")
     lines = [line for row in rows for line in row["cells"].values()]
     if platform in ("mac", "ios"):
-        for words, one, more in (("included", "keeps the weights in memory of its own, so what the GPU holds is in its number (phys_footprint)",
-                                  "keep the weights in memory of their own, so what the GPU holds is in their numbers (phys_footprint)"),
+        for words, one, more in (("included", "keeps the weights in memory of its own, so what the GPU holds is in its number",
+                                  "keep the weights in memory of their own, so what the GPU holds is in their numbers"),
                                  ("not included", "gives the GPU the weights in a mapped file, so the weights are not in its number",
                                   "give the GPU the weights in a mapped file, so the weights are not in their numbers")):
             names = list(dict.fromkeys(line["family"] for line in lines if gpu_words(rows[0], line) == f"GPU {words}"))
