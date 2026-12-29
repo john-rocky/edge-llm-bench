@@ -11,7 +11,7 @@ the engine differs in the records.
   iphone_beside.py close --campaign NAME                                                       # the pairs once more from what lies there
 
 NUMBER is an app of scripts/build_ios_apps.py; the pinned one is the week's app, or --old. FILE is an ordinary list of iPhone rows
-(matrices/README.md); the rows of the engine that differs run, in the order of the file, as many as end before --until with both
+(matrices/README.md). With --wanted N only rows short of N pairs run, fewest pairs first. As many run as end before --until with both
 installs, their waits and the way back. All four blocks or none: a row counts only when the last block is in.
 
 The campaign folder, results/raw/<NAME>:
@@ -25,7 +25,7 @@ In the weekly job (`morning`): after the day's list of the iPhone, when the phon
 "beside": {"cells": FILE, "until": "HH:MM", "sittings": N}, the newest app of each engine that was built beside the week's app gets one
 sitting, until each of its rows has N pairs.
 
-Exit 0: every row that ran has its pair; 1: not every one, and the week's app is on the phone; 3: the week's app is NOT on the phone,
+Exit 0: every row that ran has its pair and any --wanted target is met for the whole list; 1: not every one, and the week's app is on the phone; 3: the week's app is NOT on the phone,
 the next run brings it back first; 4: a program fault after the sitting began (see compare.json); 75: nothing was begun.
 """
 import argparse
@@ -587,7 +587,15 @@ def sit(args, sleep=time.sleep):
     except Exception as exc:
         return fault(exc)
     log(f"{counted} of {len(fit)} rows have their pair")
-    return code or (0 if counted == len(fit) else 1)
+    if code or counted != len(fit):
+        return code or 1
+    if getattr(args, "wanted", None) is None:
+        return 0
+    try:
+        have, _ = pairs_of(args.root, old["number"], new["number"])
+        return 1 if missing_rows(args.cells, runtime, have, args.wanted) else 0
+    except Exception as exc:
+        return fault(exc)
 
 
 def clock(text):
@@ -599,15 +607,21 @@ def clock(text):
     return (at + datetime.timedelta(days=days)).timestamp()
 
 
+def missing_rows(cells, runtime, have, wanted):
+    """The next morning starts with the rows that earlier mornings had the least time for."""
+    def count(row):
+        return have.get(row.slug, 0)
+    return sorted((r for r in rows_of(cells, runtime) if wanted is None or count(r) < wanted), key=count)
+
+
 def chosen(args, shelf):
     number = args.old or (shelf.weekly() or {}).get("number")
     if not number:
         raise Refused("no-number", "the week's app has no number: name the pinned app with --old")
     old, new = (build_ios_apps.app_of(n, args.root)[1] for n in (number, args.new))
     runtime, _ = pair_of(old, new)
-    # the rows with the fewest pairs so far come first: what one morning has no time for, the next one begins with
-    have = pairs_of(args.root, old["number"], new["number"])[0]
-    return old, new, runtime, sorted(rows_of(args.cells, runtime), key=lambda row: have.get(row.slug, 0))
+    have, _ = pairs_of(args.root, old["number"], new["number"])
+    return old, new, runtime, missing_rows(args.cells, runtime, have, getattr(args, "wanted", None))
 
 
 def plan(args):
@@ -693,7 +707,7 @@ def due(root, shelf, cells, wanted, gone=None):
     out = []
     for runtime, number in newest.items():
         have, sittings, empty = pair_history(root, weekly["number"], number)
-        rows = [row for row in rows_of(cells, runtime) if have.get(row.slug, 0) < wanted]
+        rows = missing_rows(cells, runtime, have, wanted)
         if rows and empty < 2 * wanted:
             out.append((sittings, number, runtime, rows))
         elif rows and gone is not None:
@@ -797,7 +811,8 @@ def pairs_of_the_morning(job, schedule, key, root, cells, waiting, now, posts):
             return None
         env = {**os.environ, **job.device_env(dev), **job.phone_gate_env(dev, SimpleNamespace(dry_run=False))}
         code = job.run_on_phone(hold, [sys.executable, str(Path(__file__).resolve()), "sit", "--new", pick[0], "--cells", str(cells), "--until", said["until"],
-                                       "--device", dev["udid"], "--app-id", dev["app"], "--phone", key, "--root", str(root), "--campaign", name],
+                                       "--wanted", str(said["sittings"]), "--device", dev["udid"], "--app-id", dev["app"],
+                                       "--phone", key, "--root", str(root), "--campaign", name],
                                 env=env, timeout=max(0, until - time.time()) + BACK_S)
         if (root / folder / "SESSION.json").is_file():
             posts.append(folder)
@@ -822,6 +837,7 @@ def main(argv=None):
     parser.add_argument("command", choices=("plan", "sit", "close"))
     parser.add_argument("--new")
     parser.add_argument("--old")
+    parser.add_argument("--wanted", type=int, help="pairs per row wanted by the weekly job")
     parser.add_argument("--cells", type=Path)
     parser.add_argument("--until", help="HH:MM: the week's app is back by then")
     parser.add_argument("--device")

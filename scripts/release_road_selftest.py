@@ -4053,7 +4053,8 @@ def iphone():
                     record["outputSample"] = ("On-device AI runs the model on the phone itself. It works offline and gives quick answers "
                                               "without sending your private data to a cloud server.")
                     path.write_text(json.dumps(record))
-            a = phone.args(root=root, cells=root / short, new=new["number"], campaign=cmd[-1], runner=phone.spoiled(earlier))
+            a = phone.args(root=root, cells=root / short, new=new["number"], campaign=cmd[-1], runner=phone.spoiled(earlier),
+                           wanted=int(cmd[cmd.index("--wanted") + 1]))
             return beside.sit(a, sleep=lambda s: None)
 
         def post(code, dirs, dry, extra, *, on_start):
@@ -4080,7 +4081,7 @@ def iphone():
             with mock.patch.object(beside, "stamp", return_value=now.isoformat(timespec="seconds")), \
                     mock.patch.object(beside, "clock", return_value=time.time() + 5400):
                 result = beside.morning(job, schedule, "p", now.timestamp(), args)
-            assert "every row has its pair" in result, result
+            assert (": not every row has its pair" if day else ": every row has its pair") in result, result
             if day:
                 assert job.owed_posts("p")[0]["tries"] == 1
                 job.take_owed("p", dev, args)

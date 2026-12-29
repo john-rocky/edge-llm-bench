@@ -471,10 +471,11 @@ class Morning(Beside):
 
     def test_a_sitting_under_the_hold(self):
         said, calls = self.morning()
-        self.assertIn("every row has its pair", said)
+        self.assertIn(": every row has its pair", said)
         self.assertEqual([c if isinstance(c, str) else "run" for c in calls], ["hold", "run", "release hold", "unlock"])
         hold, cmd, udid, tool, timeout = calls[1]
         self.assertEqual((hold, cmd[:3], udid, tool), ("hold", ["sit", "--new", "20261224.4"], THIS, "x"))
+        self.assertEqual(cmd[cmd.index("--wanted") + 1], "2")
         self.assertRegex(cmd[-1], r"^20\d\d-\d\d-\d\d-iphone-beside-litert-lm-v2-p$")
         self.assertAlmostEqual(timeout, 90 * 60 + b.BACK_S, delta=62)
 
@@ -581,6 +582,27 @@ class Morning(Beside):
             self.made(n, [True, True])
         self.assertEqual(self.order("short", "long", "half"), ["long", "half", "short"])         # it has its pairs: none waits
         self.assertEqual(self.order("short", "long", "half", may_wait=False), ["short", "long", "half"])
+
+    def test_only_the_missing_pairs_run_and_the_last_one_finishes_the_app(self):
+        self.made(1, [True, False])
+        files = self.now()["files"]
+
+        def run(day):
+            with mock.patch.object(b, "stamp", return_value=f"{day}T06:00:00"):
+                name = f"{day}-iphone-beside-litert-lm-v2-p"
+                return b.sit(self.args(campaign=name, wanted=2), sleep=lambda s: None)
+
+        self.assertEqual(run("2026-12-22"), 1)
+        self.assertEqual(self.now()["launches"], [n + m for n in ("20261224.3", "20261224.4", "20261224.4", "20261224.3")
+                                                 for m in (LARGE, SMALL)])
+        self.phone(files={p: n for p, n in files.items() if "LFM3" not in p}, launches=[])
+        self.assertEqual(run("2026-12-23"), b.WAITS)
+        self.assertIn(f"{LARGE} short-chat': 'its model is not on the phone", self.err.getvalue())
+        self.assertEqual(self.now()["launches"], [])
+        self.phone(files=files)
+        self.assertEqual(run("2026-12-24"), 0)
+        self.assertEqual(self.now()["launches"], [n + LARGE for n in ("20261224.3", "20261224.4", "20261224.4", "20261224.3")])
+        self.assertEqual(b.due(self.tmp, self.shelf, self.cells, 2), [])
 
     def test_the_rows_with_the_fewest_pairs_go_first(self):
         self.made(1, [True, False])
