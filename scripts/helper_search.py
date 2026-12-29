@@ -25,6 +25,17 @@ def mlx_target(drafters, program, kind):
     return kind in drafters.VLM_ROLLBACK or any(kind in targets for targets in drafters.VLM_MTP_TARGETS.values())
 
 
+def write_rows(path, columns, rows):
+    with atomic_write(path, encoding="utf-8") as fh:
+        for row in (columns, *rows):
+            print(*row, sep="\t", file=fh)
+
+
+def card_text(repo):
+    with model_bits.open_hub(f"{model_bits.HUB}/{repo}/raw/main/README.md") as answer:
+        return answer.read().decode("utf-8", "replace")
+
+
 def publish(drafters, sources):
     rows = {(row[0], row[1]): row for _, row in drafters.tsv_rows(drafters.WORDS_FILE, drafters.WORD_COLUMNS)}
     changed = False
@@ -33,9 +44,7 @@ def publish(drafters, sources):
             rows[pair] = [*pair, "published", date.today().isoformat(), address, ""]
             changed = True
     if changed:
-        with atomic_write(drafters.WORDS_FILE, encoding="utf-8") as fh:
-            for row in (drafters.WORD_COLUMNS, *rows.values()):
-                print(*row, sep="\t", file=fh)
+        write_rows(drafters.WORDS_FILE, drafters.WORD_COLUMNS, rows.values())
         drafters.load_words.cache_clear()
 
 
@@ -166,6 +175,28 @@ class Search:
         if isinstance(result, OSError):
             raise result
         return result
+
+    def update_languages(self, reread):
+        rules = self.drafters
+        rows = rules.language_rows()
+        updates = {}
+        for mid in sorted(rules.registered_models(self.table)):
+            if not reread and mid in rows:
+                continue
+            base = rules.tracked_models()[mid]["base"]
+            with self.checking({"repo": base}, "model card"):
+                card = self.read(model_bits.hub_json, f"models/{base}?expand=cardData")
+                if not isinstance(card, dict) or "error" in card:
+                    raise ValueError("No model card returned")
+                languages = (card.get("cardData") or {}).get("language")
+                # Some cards name the languages only in their text.
+                named = "ja" in (languages or ()) or "japanese" in self.read(card_text, base).casefold()
+                japanese = "yes" if named else "no" if languages else "no list"
+                updates[mid] = [mid, japanese, date.today().isoformat(), f"{model_bits.HUB}/{base}"]
+        if updates:
+            rows.update(updates)
+            write_rows(rules.LANGUAGES_FILE, rules.LANGUAGE_COLUMNS, rows.values())
+            rules.load_languages.cache_clear()
 
     def accounts_for(self):
         self.asked = self.accounts | {owner(m["base"]) for m in self.drafters.tracked_models().values()}
@@ -492,4 +523,5 @@ def find_helpers(args, drafters):
             drafters.save_table(search.table)
             drafters.inside_models.cache_clear()
             publish(drafters, search.sources)
+        search.update_languages(args.reread)
     return int(search.failed)

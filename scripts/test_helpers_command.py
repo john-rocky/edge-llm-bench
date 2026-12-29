@@ -165,6 +165,7 @@ class Mac(unittest.TestCase):
             for record in records:
                 values = re.findall(r"<td>(.*?)</td>", record)
                 program = re.search(r'<td class="left">(.+?)<small>', record)[1]
+                values[1] = re.sub(r" <small>(.*?)</small>", r" (\1)", values[1])
                 self.assertIn(" | ".join([program, *values[:4], *values[6:8]]), text)
                 self.assertEqual(values[6:8], ["yes", "100 / 100"])
         self.assertEqual(command(*args)[0], 0)

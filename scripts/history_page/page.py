@@ -24,7 +24,7 @@ import profile_next
 from record_conditions import prompt_words
 import render_leaderboard as judge
 import drafters
-from bench_common import (of_sessions_that_count, ADAPTIVE_WORDS, TEXT_KINDS, drafter_of, engine_of, plain_arm, KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, build_words, bandwidth_ceiling, share_of_rows, bandwidth_utilization,
+from bench_common import (of_sessions_that_count, TEXT_KINDS, drafter_of, engine_of, plain_arm, KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, build_words, bandwidth_ceiling, share_of_rows, bandwidth_utilization,
                           fmt_bw, logical_model)
 import standings as S
 import steps
@@ -1883,7 +1883,7 @@ def drafter_table(data, rows):
     def measure(point, metric):
         return speed(point, metric, *S.printed(point, metric), compact=metric == "ttft_ms") if point else "—"
 
-    details, programs, mac_server = [], set(), False
+    details, programs, models, mac_server = [], set(), set(), False
     for row in rows:
         cells = collections.defaultdict(dict)
         selected = {}
@@ -1898,6 +1898,8 @@ def drafter_table(data, rows):
                 points = cells[key].setdefault(half, {})
                 points[judge.drafter_key(point["rows"][0]) if half else None] = dict(point, line=line)
         for (arm, model, file, plain), halves in sorted(cells.items()):
+            mid = drafters.tracked_id(model, file, row["model"])
+            models.add((row["task"], mid))
             if arm == "llama.cpp" and not plain and row["platform"] == "mac":
                 mac_server = True
             for mode, off, on in judge.drafter_pairs(halves):
@@ -1912,14 +1914,13 @@ def drafter_table(data, rows):
                 helper, numbers, date = judge.drafter_numbers(off and off["a"], on and on["a"], speeds, first_tokens, peaks, on and on["rows"])
                 without, before = reply(off, speeds[0])
                 if plain:
-                    mid = drafters.tracked_id(model, file, row["model"])
                     after = drafters.helper_word(mid, engine_of(arm))
                     with_speed = esc(after)
                 else:
                     with_speed, after = reply(on, speeds[1])
-                if mode == "adaptive":
-                    with_speed += f" <small>{ADAPTIVE_WORDS}</small>"
-                    after += f" ({ADAPTIVE_WORDS})"
+                if words := judge.helper_mode(arm, mode):
+                    with_speed += f" <small>{words}</small>"
+                    after += f" ({words})"
                 artifact = judge.drafter_artifact(model, file, helper)
                 program = judge.MLX_VLM_NAME if arm == "mlx-vlm" else arm
                 if "helper_rows" in data:
@@ -1930,7 +1931,7 @@ def drafter_table(data, rows):
         if selected:
             details.append(run_fold(row, [run_block(data, line["runtime"], line) for line in selected.values()]))
     left_out = "".join(f"<li>{esc(line)}</li>" for line in judge.helper_left_out())
-    return ("".join(out) + "</tbody></table></div>" + notes.html() + "".join(f"<p>{esc(note)}</p>" for note in judge.helper_notes(programs, mac_server))
+    return ("".join(out) + "</tbody></table></div>" + notes.html() + "".join(f"<p>{esc(note)}</p>" for note in judge.helper_notes(programs, mac_server, models))
             + f"<details><summary>{judge.HELPER_LEFT_OUT}</summary><ul>{left_out}</ul></details>"
             + "".join(details))
 

@@ -13,7 +13,7 @@ The find command looks for compatible helpers and reports other accounts for rev
 The rows command writes a Mac list for the named models or for all models with a helper.
 The add command reads the header of a file on the Hub and writes its line into models/drafters.json. A file without a helper is refused.
 The list check (scripts/validate_cells.py) asks this table for every row with drafter=.
-The check command reads models/helper-words.tsv, the dated words that the two pages show.
+The check command reads models/helper-words.tsv and models/card-languages.tsv, the dated words that the two pages show.
 
     {runtime: {repository: {file: {"where": "inside" or "beside", "revision": commit, "sha256": of the file}}}}
 
@@ -40,6 +40,8 @@ import model_bits
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE = os.path.join(ROOT, "models", "drafters.json")
 WORDS_FILE = Path(ROOT, "models", "helper-words.tsv")
+LANGUAGES_FILE = Path(ROOT, "models", "card-languages.tsv")
+LANGUAGE_COLUMNS = ("model", "japanese", "day", "source")
 OMITTED_FILE = Path(ROOT, "models", "helper-tools-left-out.tsv")
 WORD_COLUMNS = ("model", "program", "word", "day", "source", "note")
 OWN_FILES = "mlboydaisuke/"      # files converted for this benchmark
@@ -130,6 +132,11 @@ def load_words():
     return {(mid, program): (word, day) for _, (mid, program, word, day, _, _) in tsv_rows(WORDS_FILE, WORD_COLUMNS)}
 
 
+@lru_cache(None)
+def load_languages():
+    return {mid: japanese for _, (mid, japanese, _, _) in tsv_rows(LANGUAGES_FILE, LANGUAGE_COLUMNS)}
+
+
 def helper_word(mid, program):
     """The dated word of a pair, "—" where the program has no listed file of this model (mlx-vlm opens the folders of mlx-swift)."""
     if entry := load_words().get((mid, program)):
@@ -178,21 +185,43 @@ def registrations(table):
                     yield tracked_id(repo, target), program, repo, key, entry
 
 
+def registered_models(table):
+    return {mid for mid, *_ in registrations(table) if mid}
+
+
+def dated_rows(path, columns):
+    day, source = columns.index("day"), columns.index("source")
+    for n, row in tsv_rows(path, columns):
+        if row[0] not in tracked_models():
+            raise ValueError(f"{path}:{n}: unknown model {row[0]!r}")
+        if not _is_day(row[day]):
+            raise ValueError(f"{path}:{n}: day must be a date in YYYY-MM-DD form")
+        if not _source_exists(row[source]):
+            raise ValueError(f"{path}:{n}: source must be a public address or a repository file")
+        yield n, row
+
+
+def language_rows():
+    rows = {}
+    for n, row in dated_rows(LANGUAGES_FILE, LANGUAGE_COLUMNS):
+        mid, japanese, _, _ = row
+        if japanese not in ("yes", "no", "no list"):
+            raise ValueError(f"{LANGUAGES_FILE}:{n}: unknown word {japanese!r}")
+        if mid in rows:
+            raise ValueError(f"{LANGUAGES_FILE}:{n}: duplicate model {mid}")
+        rows[mid] = row
+    return rows
+
+
 def check_words(path):
     registered = {(mid, program) for mid, program, *_ in registrations(load_table(TABLE))}
     seen = set()
-    for n, (mid, program, word, day, source, note) in tsv_rows(path, WORD_COLUMNS):
+    for n, (mid, program, word, _, _, note) in dated_rows(path, WORD_COLUMNS):
         pair = mid, program
-        if mid not in tracked_models():
-            why = f"unknown model {mid!r}"
-        elif program not in PROGRAMS:
+        if program not in PROGRAMS:
             why = f"unknown program {program!r}"
         elif word not in WORDS:
             why = f"unknown word {word!r}"
-        elif not _is_day(day):
-            why = "day must be a date in YYYY-MM-DD form"
-        elif not _source_exists(source):
-            why = "source must be a public address or a repository file"
         elif pair in seen:
             why = f"duplicate pair {mid} / {program}"
         elif word == "none found" and pair in registered:
@@ -535,8 +564,8 @@ def main(argv=None):
     commands = ap.add_subparsers(dest="command", required=True)
     find = commands.add_parser("find", help="look for Mac helpers on the Hub")
     find.add_argument("models", metavar="MODEL", nargs="*", help="tracked model id (default: all active models)")
-    find.add_argument("--write", action="store_true", help="save the helpers and their publication dates")
-    find.add_argument("--reread", action="store_true", help="read listed GGUF and LiteRT-LM headers again")
+    find.add_argument("--write", action="store_true", help="save the helpers, their publication dates and model card languages")
+    find.add_argument("--reread", action="store_true", help="read listed GGUF and LiteRT-LM headers and model cards again")
     rows = commands.add_parser("rows", help="write a Mac list with and without a helper model")
     rows.add_argument("models", metavar="MODEL", nargs="*", help="tracked model id (default: all models with a helper)")
     rows.add_argument("--plain", action="store_true", help="also run LiteRT-LM, MLX and llama.cpp where they have no registered helper")
@@ -564,6 +593,9 @@ def main(argv=None):
             if args.command == "rows":
                 return write_rows(args)
             count = check_words(args.path)
+            missing = registered_models(load_table(TABLE)) - language_rows().keys()
+            if missing:
+                raise ValueError(f"{LANGUAGES_FILE}: missing models: {', '.join(sorted(missing))}")
         except (OSError, ValueError) as exc:
             sys.exit(str(exc))
         print(f"OK {args.path}: {count} model and program pairs")

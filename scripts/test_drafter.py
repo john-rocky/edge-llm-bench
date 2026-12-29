@@ -839,6 +839,9 @@ class Find(Fixture):
         super().setUp()
         self.table = Path(self.dir, "drafters.json")
         self.table.write_text("{}")
+        self.languages = Path(self.dir, "card-languages.tsv")
+        self.languages.write_text("\t".join(drafters.LANGUAGE_COLUMNS) + "\n")
+        self.cards, self.card_reads = {}, []
         self.words = Path(self.dir, "helper-words.tsv")
         self.words.write_text("\t".join(drafters.WORD_COLUMNS) + "\n")
         self.bits = Path(self.dir, "file-bits.json")
@@ -849,12 +852,12 @@ class Find(Fixture):
         self.mb = drafters.model_bits
         self.stack = contextlib.ExitStack()
         self.addCleanup(self.stack.close)
-        for obj, key, value in [(drafters, "TABLE", self.table), (drafters, "WORDS_FILE", self.words),
+        for obj, key, value in [(drafters, "TABLE", self.table), (drafters, "WORDS_FILE", self.words), (drafters, "LANGUAGES_FILE", self.languages),
                                 (model_files, "BITS_FILE", self.bits), (drafters, "tracked_models", lambda: self.models),
                                 (self.mb, "hub_page", self.page), (self.mb, "HubFile", self.head),
                                 (self.mb, "open_hub", self.open)]:
             self.stack.enter_context(unittest.mock.patch.object(obj, key, value))
-        for cache in (drafters.model_index, drafters.inside_models, drafters.load_words):
+        for cache in (drafters.model_index, drafters.inside_models, drafters.load_words, drafters.load_languages):
             cache.cache_clear()
             self.addCleanup(cache.cache_clear)
 
@@ -869,6 +872,13 @@ class Find(Fixture):
     def page(self, url, patient=True):
         from urllib.parse import urlsplit, parse_qs
         query = parse_qs(urlsplit(url).query)
+        if "expand" in query:
+            base = urlsplit(url).path.split("/models/")[1]
+            self.card_reads.append(base)
+            card = self.cards.get(base)
+            if isinstance(card, Exception):
+                raise card
+            return {"cardData": card}, ""
         if "blobs" in query:
             repo = url.split("/models/")[1].split("/revision/")[0]
             self.reads.append(repo)
@@ -1205,6 +1215,45 @@ assert 'helper_search' in sys.modules
         self.heads["pack/B", key] = good
         self.assertTrue(self.find("--write").startswith("b llama.cpp"))
 
+    def test_one_card_per_registered_model_and_retry_only_the_missing_one(self):
+        for mid in ("a", "b", "c"):
+            self.listed("litert-lm", mid + ".litertlm", "pack/" + mid, mid, helper="inside")
+        self.listed("litert-lm", "other.litertlm", "pack/a", helper="inside")
+        self.listed("mlx-swift", "", "pack/d", "d", model_type="other")
+        self.cards = {"maker/A": {"language": ["en", "ja"]}, "maker/B": ConnectionError("offline")}
+        self.find()
+        self.assertFalse(self.card_reads)
+        self.find("--write", status=1)
+        self.assertCountEqual(self.card_reads, ["maker/A", "maker/B", "maker/C"])
+        self.assertIn("maker/B", self.err)
+        self.assertEqual(drafters.load_languages(), {"a": "yes", "c": "no list"})
+        with self.assertRaisesRegex(SystemExit, "missing models: b"):
+            drafters.main(["check"])
+        self.cards["maker/B"] = {"language": ["en"]}
+        self.card_reads.clear()
+        self.find("a", "--write")
+        self.find("--write")
+        self.assertEqual(self.card_reads, ["maker/B"])
+        self.assertEqual(drafters.language_rows(), {mid: [mid, word, str(datetime.date.today()), "https://huggingface.co/maker/" + mid.upper()]
+                                                    for mid, word in zip("abc", ["yes", "no", "no list"])})
+        self.cards["maker/B"] = {"language": []}
+        self.pages["maker/C", "README.md"] = "Languages: English, Japanese and Korean."
+        self.card_reads.clear()
+        self.find("d", "--write", "--reread")
+        self.assertCountEqual(self.card_reads, ["maker/A", "maker/B", "maker/C"])
+        self.assertEqual([drafters.load_languages()[mid] for mid in "bc"], ["no list", "yes"])
+
+    def test_card_languages_check(self):
+        self.listed()
+        header = self.languages.read_text()
+        line = "a\tno\t2026-12-29\thttps://huggingface.co/maker/A\n"
+        for bad, why in ((line * 2, "duplicate"), (line.replace("no", "maybe"), "unknown word"),
+                         (line.replace("2026", "yesterday"), "YYYY-MM-DD"), (line.replace("https:", "x:"), "source"),
+                         ("unknown" + line, "unknown model")):
+            self.languages.write_text(header + bad)
+            with self.assertRaisesRegex(SystemExit, why):
+                drafters.main(["check"])
+
     def test_a_missing_page_is_asked_again(self):
         self.listed("litert-lm", "a.litertlm", helper="inside")
         for error in (ConnectionError("offline"), http.client.IncompleteRead(b"MTP", 9)):
@@ -1407,7 +1456,7 @@ class Apart(Fixture):
         self.assertEqual(main.strip(), without.replace(judge.END, "").strip())
         lines = [[c.strip() for c in x.strip("|").split("|")] for x in own.splitlines() if "| litert-lm-gpu |" in x]
         self.assertEqual([(x[2], *x[4:11]) for x in lines],
-                         [(HELPER_QUESTIONS[task], "51.0", "80.0", "1.57", "50 %", "2.5", count, "—")
+                         [(HELPER_QUESTIONS[task], "51.0", "80.0 (with a helper model, set to on)", "1.57", "50 %", "2.5", count, "—")
                           for task, count in ((TEXT, "256 / 256"), (judge.HEADLINE_TASK, "100 / 100"))])
 
     @unittest.mock.patch.object(drafters, "load_words", lambda: test_history_page.HELPER_WORDS)
@@ -1510,7 +1559,9 @@ class Apart(Fixture):
             pin = {"pin": "v0.21.0", "half at the fixed release": "v0.20.0"}.get(case)
             with unittest.mock.patch.object(judge, "_pin", return_value=pin):
                 md = [line.split(" | ")[4:7] for line in judge.drafter_lines(folder.rows) if "| litert-lm-gpu |" in line]
-                html = page.render(news.compute(folder))
+                words = judge.helper_mode("litert-lm-gpu", "on")
+                md = [[word.removesuffix(f" ({words})") for word in cells] for cells in md]
+                html = page.render(news.compute(folder)).replace(f" <small>{words}</small>", "")
                 shown = re.findall(r'<td class="left">litert-lm-gpu<small>[^<]*</small></td><td>([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td>',
                                    re.sub(r"<sup>\d+</sup>", "", html))
                 expected = [("30.0", "—", "—"), ("—", "90.0", "—")] if case == "unpaired" else [("30.0", "60.0", "2.00")]
@@ -1529,7 +1580,7 @@ class Apart(Fixture):
         for campaign in ("flat", "raw"):
             rows = [dict(r, campaign=campaign) for r in self.rows if r["task"] == TEXT]
             with self.subTest(campaign=campaign):
-                self.assertNotIn("| 51.0 | 80.0 |", "\n".join(judge.drafter_lines(rows)))
+                self.assertNotIn("| 51.0 | 80.0 ", "\n".join(judge.drafter_lines(rows)))
 
     def test_the_revision_and_guesses_are_those_of_the_timed_passes(self):
         rows = [r for r in self.rows if r["task"] == TEXT and drafter_of(r["runtime"])]
@@ -1630,6 +1681,25 @@ class Apart(Fixture):
         self.assertIn("Gemma 4 E2B", markdown)
         self.assertNotIn("## With and without a helper model", markdown)
         self.assertNotIn("## Which models have a helper model", markdown)
+
+    @unittest.mock.patch.object(drafters, "load_languages", lambda: test_history_page.CARD_LANGUAGES)
+    def test_card_notes_name_each_model_once_only_under_a_japanese_table(self):
+        models = ("minicpm5-2b", "k2-horizon-7b", "gemma-4-e2b-it", "lfm3-1.7b", "qwen3-0.6b")
+        rows = [dict(r, model_id=drafters.tracked_models()[mid]["base"], model_file="")
+                for r in self.rows if drafter_of(r["runtime"]) == "off" and r["task"] == TEXT for mid in models]
+        self.assertFalse(any(line.startswith("The model card") for line in judge.drafter_lines(rows)))
+        lines = judge.drafter_lines([dict(r, task=JAPANESE_TASK) for r in rows])
+        self.assertEqual([line for line in lines if line.startswith("The model card")],
+                         ["The model cards for K2 Horizon 7B and MiniCPM5-2B list languages but not Japanese.",
+                          "The model card for Gemma 4 E2B does not name the languages it writes."])
+
+    def test_guides_explain_adaptive_mode_and_peak_memory(self):
+        for path in ("docs/cloud-week.md", "matrices/README.md"):
+            words = Path(ROOT, path).read_text()
+            self.assertIn("the program decides when to use the helper", words)
+            self.assertNotIn("the program uses the helper only while it helps", words)
+        section = Path(ROOT, "docs/helper-models.md").read_text().split("## Read one question at a time")[1].split("##")[0]
+        self.assertIn("The page also shows the peak memory of both runs in MB, first without the helper.", section)
 
     def test_the_same_helper_notes_stand_under_both_tables(self):
         folder = test_history_page.helper_example(os.path.join(self.dir, "helper"))

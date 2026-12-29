@@ -18,7 +18,7 @@ Plug in the Mac, turn off Low Power Mode and close busy programs. The run starts
 
 The [six prompts](../prompts/) ask for a short explanation in English, examples of on-device AI, answers from museum notes, Python code for library loans, arithmetic and an explanation in Japanese. A model that can think before it answers is told not to, where its chat template has a switch for that. Each program runs the same model file twice, once each way. The order changes between questions.
 
-Read the reply speeds in tokens per second, first without the helper and then with it. The ratio divides the second speed by the first. Above one the reply took less time per token with the helper, below one it took more. The percentage counts guesses the model accepted. “None used” means the helper made no guesses. A dash means the value is unavailable. The first token times are in milliseconds. Check “same text” before comparing speeds. Even when both runs choose the most likely token, the replies can differ.
+Read the reply speeds in tokens per second, first without the helper and then with it. The ratio divides the second speed by the first. Above one the reply took less time per token with the helper, below one it took more. The percentage counts guesses the model accepted. “None used” means the helper made no guesses. A dash means the value is unavailable. The first token times are in milliseconds. The page also shows the peak memory of both runs in MB, first without the helper. Check “same text” before comparing speeds. Even when both runs choose the most likely token, the replies can differ.
 
 ## Where the helper comes from
 

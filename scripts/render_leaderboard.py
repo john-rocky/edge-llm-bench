@@ -54,7 +54,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from device_probe import THERMAL_NAMES  # noqa: E402
 import version_pins  # noqa: E402
 from engine_settings import MLX_VARIABLE, mlx_variable  # noqa: E402,F401
-from bench_common import (_alone, ADAPTIVE_WORDS, HELPER_QUESTIONS, TEXT_KINDS, COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RISE_LIMIT, VERSION_NIGHT, in_cells, artifact_entry, atomic_write, engine_of,  # noqa: E402
+from bench_common import (_alone, ADAPTIVE_WORDS, JAPANESE_TASK, HELPER_QUESTIONS, TEXT_KINDS, COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RISE_LIMIT, VERSION_NIGHT, in_cells, artifact_entry, atomic_write, engine_of,  # noqa: E402
                           bandwidth_utilization, corrected_quant, drafter_of, file_is, fmt_bw, in_order, launch_rows, logical_model, other_pass, several_passes,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD, plain_arm, without_metal, without_short_launches,
                           cores_beside, load_read, LOAD_READ, engine_words, share_of_rows, SLOWED, slowed_down, TEXT_PROMPT, text_prompt)
@@ -5989,12 +5989,32 @@ def helper_settings(programs):
     return " ".join(["All questions ran with the same settings.", *(line for program, line in lines.items() if program in programs)])
 
 
-def helper_notes(programs, mac_server=False):
+def helper_mode(arm, mode):
+    if engine_of(arm) == "litert-lm":
+        return {"on": "with a helper model, set to on", "adaptive": ADAPTIVE_WORDS}.get(mode)
+
+
+def card_notes(models):
+    if not any(task == JAPANESE_TASK for task, _ in models):
+        return
+    cards = drafters.load_languages()
+    names = collections.defaultdict(set)
+    for _, mid in models:
+        if mid in cards:
+            names[cards[mid]].add(drafters.tracked_models()[mid]["name"])
+    for kind, one, more in (("no", "lists languages but not Japanese", "list languages but not Japanese"),
+                            ("no list", "does not name the languages it writes", "do not name the languages they write")):
+        if group := sorted(names[kind]):
+            yield f"The model card for {group[0]} {one}." if len(group) == 1 else f"The model cards for {_and(group)} {more}."
+
+
+def helper_notes(programs, mac_server=False, models=()):
     prompt_file = "prompts/text-kinds.md"
     prompt_notes = Path(ROOT, prompt_file).read_text(encoding="utf-8").splitlines()
     fixed = next(line for line in prompt_notes if line.startswith("The words of the four questions were fixed on "))
     return [
         HELPER_TEXT_NOTE,
+        *card_notes(models),
         HELPER_MEMORY,
         helper_settings(programs),
         *(["On a Mac these llama.cpp pairs run in llama-server, outside the app."] if mac_server else []),
@@ -6116,12 +6136,13 @@ def drafter_lines(device_rows):
     other table. A ratio stands there only for two halves of one campaign."""
     from render_dashboard import fmt as dashboard_fmt
 
-    cells = {}
+    cells, models = {}, set()
     for r in device_rows:
         half = drafter_of(r["runtime"])
         if (half or r["task"] in TEXT_KINDS) and r["model_id"] and r["device"]:
             mid, file = r["model_id"], os.path.basename(r.get("model_file") or "")
             tracked = drafters.tracked_id(mid, file)
+            models.add((r["task"], tracked))
             model = drafters.tracked_models()[tracked]["name"] if tracked else logical_model(mid)
             key = (r["device"], model, r["task"], plain_arm(r["runtime"]), mid, file, half is None, r.get("platform") or "?")
             points = cells.setdefault(key, {}).setdefault(half, {})
@@ -6148,8 +6169,8 @@ def drafter_lines(device_rows):
             right, after, enabled = measure(on)
             if plain:
                 enabled = drafters.helper_word(drafters.tracked_id(mid, file, model), engine_of(arm))
-            if mode == "adaptive":
-                enabled += f" ({ADAPTIVE_WORDS})"
+            if words := helper_mode(arm, mode):
+                enabled += f" ({words})"
             first_tokens = [marked_value(a, a["ttft"], fmt(a["ttft"])) + helper_clock_note(a) if a else "—" for a in (left, right)]
             peaks = [marked_value(a, a["mem_peak"], dashboard_fmt(a["mem_peak"], 0)) if a else "—" for a in (left, right)]
             helper, numbers, date = drafter_numbers(left, right, (before, after), first_tokens, peaks, on and on["rows"])
@@ -6159,7 +6180,7 @@ def drafter_lines(device_rows):
             out.append("| " + " | ".join(row) + " |")
     programs = {engine_of(key[3]) for key, halves in cells.items() if {"on", "adaptive"} & halves.keys()}
     mac_server = any(arm == "llama.cpp" and not plain and platform == "mac" for *_, arm, mid, file, plain, platform in cells)
-    return out + ["", *(line for note in helper_notes(programs, mac_server) for line in (note, "")), f"{HELPER_LEFT_OUT}:", "",
+    return out + ["", *(line for note in helper_notes(programs, mac_server, models) for line in (note, "")), f"{HELPER_LEFT_OUT}:", "",
                   *(f"- {line}" for line in helper_left_out()), "", *table_notes(details)]
 
 

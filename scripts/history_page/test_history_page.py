@@ -166,19 +166,19 @@ class Results:
             self.session(str(first + datetime.timedelta(days=7 * n)), [("litert-lm-gpu", version, decode, prompt)], run=f"{n + 1:04d}")
 
 
-# the words these tests look for; models/helper-words.tsv grows
+# The two lists change as more model cards are read.
+CARD_LANGUAGES = {"minicpm5-2b": "no", "k2-horizon-7b": "no", "gemma-4-e2b-it": "no list", "lfm3-1.7b": "yes", "gemma-4-12b-it": "no list"}
 HELPER_WORDS = {("gemma-4-e2b-it", "litert-lm"): ("published", "2026-12-28"),
                 ("gemma-4-e2b-it", "mlx-swift"): ("other tool only", "2026-12-28"),
                 ("gemma-4-e2b-it", "mlx-vlm"): ("published", "2026-12-28"),
                 ("qwen3-0.6b", "litert-lm"): ("none found", "2026-12-28")}
 
 
-def helper_example(base, *, mode="on", report=None, missing=False):
+def helper_example(base, *, mode="on", report=None, missing=False, task="short-chat-code-gen256"):
     """A Mac pair, plus the same model in a main table and another program on the same question."""
     results = Results(base)
     gemma = ("litert-community/gemma-4-E2B-it-litert-lm", "gemma-4-E2B-it.litertlm")
     mlx = ("mlx-community/gemma-4-e2b-it-4bit", "")
-    task = "short-chat-code-gen256"
     mac = {"modelIdentifier": "FixtureMac1,1", "systemName": "macOS", "systemVersion": "27.0", "ddp": None}
     if report is None:
         report = {"guessedTokens": 8, "acceptedTokens": 4, "tokensPerRound": 2.5}
@@ -240,6 +240,19 @@ class HelperTableTest(unittest.TestCase):
         self.assertIn('<th class="left">program</th>', table)
         self.assertEqual(table.count('<td class="left">'), 3)
 
+    @unittest.mock.patch.object(judge.drafters, "load_languages", lambda: CARD_LANGUAGES)
+    def test_only_the_japanese_table_names_the_cards(self):
+        note = "<p>The model card for Gemma 4 E2B does not name the languages it writes.</p>"
+        self.assertNotIn(note, self.page(self.data()))
+        shown = self.page(self.data(task=judge.JAPANESE_TASK))
+        self.assertEqual(shown.count("<p>The model card"), 1)
+        self.assertIn(note, shown.split(page_module.HELPER, 1)[1].split("</table>", 1)[1])
+
+    def test_litert_mode_stands_beside_the_speed(self):
+        for mode, words in (("on", "with a helper model, set to on"), ("adaptive", judge.ADAPTIVE_WORDS)):
+            shown = self.page(self.data(mode=mode))
+            self.assertEqual(shown.count(f"<td>80.0 <small>{words}</small></td>"), 1)
+
     def test_a_helper_inside_the_model_file_is_named(self):
         shown = self.page(self.data())
         self.assertIn('<td class="left">litert-lm<small>gemma-4-E2B-it.litertlm, helper inside</small></td>', shown)
@@ -256,7 +269,7 @@ class HelperTableTest(unittest.TestCase):
 
     def test_empty_helper_speed_has_the_reason_below_the_table(self):
         shown = self.page(self.data(report={"guessedTokens": 0}))
-        self.assertIn("<td>51.0</td><td>—<sup>1</sup></td>", shown)
+        self.assertIn("<td>51.0</td><td>—<sup>1</sup> <small>with a helper model, set to on</small></td>", shown)
         self.assertIn('</table></div><div class="notes"><ul><li><sup>1</sup> No helper model was at work (1 of 1\u00a0runs).</li>', shown)
         self.assertNotIn("helper inside", shown)
 
