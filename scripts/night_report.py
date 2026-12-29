@@ -992,14 +992,14 @@ def slot_times(schedule, only, since, until):
 def at_work_until(choice, now, rows, posts):
     """When the firing that made `choice` was last at work: its sitting's ledger line, then what follows on it within ten
     minutes (the retakes, the post, what it measured again (scripts/repeat_moved.py), the lab unit's sitting and post). Without
-    a line: the end of the device's log."""
+    a line: the end of the device's log. On an iPhone the pairs of another version (beside-<key>) stand before the post."""
     key, whose, near, posting = choice.chosen[0], {choice.chosen[0], choice.only or "auto"}, datetime.timedelta(minutes=10), datetime.timedelta(minutes=30)
     first = next((r for r in rows if r["device"] in whose and r["ended"] >= choice.at and r["started"] <= choice.at + near), None)
     if first is None:
         other = min((r["started"] for r in rows if r["device"] == key and r["started"] > choice.at), default=now)     # not the next sitting's lines
         return device_log_end(key, choice.at, min(now, other - datetime.timedelta(seconds=1))) or choice.at
     end = first["ended"]
-    spans = [(r["started"], r["ended"], near) for r in rows if r["device"] in {*whose, f"repeat-{key}"} or r["device"].endswith("-ddp")]
+    spans = [(r["started"], r["ended"], near) for r in rows if r["device"] in {*whose, f"repeat-{key}", f"beside-{key}"} or r["device"].endswith("-ddp")]
     spans += [(p["at"], when(p.get("ended")) or p["at"], posting if f"-{key}-" in (p.get("dirs") or "") else near) for p in posts]
     for a, b, gap in sorted(spans):
         if first["started"] <= a <= end + gap:

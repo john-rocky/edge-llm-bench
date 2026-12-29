@@ -723,6 +723,20 @@ class Posts(Beside):
 
     steps = ["build_summary", "render_leaderboard", "render_dashboard"]
 
+    def test_even_a_free_host_waits_for_the_pair(self):
+        with mock.patch.object(dashboard_job, "window_open", return_value=False):
+            self.assertEqual(self.fire(lambda: b.WAITS), 0)
+        self.assertEqual(self.did, ["pair", *self.steps, self.day])
+
+    def test_without_another_version_the_host_does_not_wait(self):
+        for waiting, first in (([], True), ([("n", "litert-lm", [1])], False)):
+            seen = []
+            with mock.patch.object(b, "due", return_value=waiting), mock.patch.object(dashboard_job, "take_owed", lambda *a: None), \
+                    mock.patch.object(dashboard_job, "newer_app", lambda *a: None), mock.patch.object(dashboard_job, "_AFTER", [("post", None, lambda: seen.append("post"))]), \
+                    mock.patch.object(dashboard_job, "own_sittings", lambda *a: dashboard_job.after_phone() or seen.append("sittings over") or 0):
+                self.assertEqual(dashboard_job.own_firing({"devices": {"p": self.dev}}, self.args_for_job), 0)
+            self.assertEqual(seen, ["post", "sittings over"] if first else ["sittings over", "post"])
+
     def test_pair_and_day_post_once(self):
         def ran():
             (self.tmp / self.pair).mkdir()

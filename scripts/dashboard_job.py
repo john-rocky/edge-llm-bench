@@ -4726,6 +4726,7 @@ def host_gate_env():
 SUMMARY_LATER = "BENCH_SUMMARY_LATER"
 # what the phones' sittings of this firing left to do on this host: [(step, its gate settings, what runs and says how it went)]
 _AFTER = []
+_PAIR_FIRST = [False]   # even a gap on this host belongs to the iPhone until its comparison is over
 
 
 def leave_summary(gate):
@@ -4748,6 +4749,8 @@ def after_phone(more=False):
     """Run what the sittings left (_AFTER), in order, with no phone held: these steps read and render all of results/raw,
     so each waits for this host's measurement window (host_stage). `more`: the firing goes on with the phone, which waits
     for none of it: what the window keeps from starting now is left for the next gap, or for the firing's end."""
+    if _PAIR_FIRST[0]:
+        return
     while _AFTER:
         step, gate, run = _AFTER[0]
         if more and window_open(gate):
@@ -11280,12 +11283,29 @@ def payload_dirs(dirs):
     return [d for d in dirs if not re.search(ANCHOR_CAMPAIGN_RE, d)]
 
 
+def pair_waits(dev, key):
+    """Whether another version of an engine waits for this iPhone's morning. Without one, what the sittings leave runs in the next gap, as on every phone."""
+    if dev.get("platform") != "iphone" or not dev.get("beside"):
+        return False
+    try:
+        import iphone_beside
+        return iphone_beside.waits(ROOT, dev, key)
+    except Exception as e:  # noqa: BLE001 — the pair itself tells what is wrong (newer_app)
+        log(f"WARN whether another version waits for this morning could not be read: {type(e).__name__}: {one_line(e)}")
+        return False
+
+
 def own_firing(schedule, args):
     """A phone's own firing (own_sittings), then what its sittings, and those of a firing that ended too early, left for this
     host -> its exit code."""
-    take_owed(args.only, schedule["devices"][args.only], args)
-    code = own_sittings(schedule, args)
-    newer_app(schedule, args.only, args)      # the pair has a deadline, so let it run before waiting for this host
+    dev = schedule["devices"][args.only]
+    take_owed(args.only, dev, args)
+    _PAIR_FIRST[0] = pair_waits(dev, args.only)
+    try:
+        code = own_sittings(schedule, args)
+        newer_app(schedule, args.only, args)
+    finally:
+        _PAIR_FIRST[0] = False
     after_phone()
     return code
 

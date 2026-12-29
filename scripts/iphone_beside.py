@@ -712,6 +712,12 @@ def left_out(shelf, gone):
                      f"by a person: read BESIDE.txt in results/raw/*-iphone-beside-{runtime}-*" for old, number, runtime, sittings, rows in new)
 
 
+def waits(root, dev, key):
+    """Whether an app is due on this phone."""
+    said, root = dev["beside"], Path(root)
+    return bool(due(root, iphone_app.Shelf(key, root), root / said["cells"], said["sittings"]))
+
+
 def week_order(dev, key, parts, begins, may_wait, root=ROOT):
     """`parts`, what is left of an iPhone's week in its order, with the shortest where it serves another version. The phone makes one
     part a morning, and only a short one leaves the time for another version behind it (morning). While one waits, that part goes
