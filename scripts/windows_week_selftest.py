@@ -40,8 +40,9 @@ CHAT_LIST = f"""
 windows litert-lm litert-community/gemma-4-E2B-it-litert-lm {native.TASK} backend=cpu regime=warm runs=2 file=gemma-4-E2B-it.litertlm context-tokens=2048
 windows llama.cpp unsloth/gemma-4-E2B-it-GGUF {native.TASK} runs=2 file=gemma-4-E2B-it-Q4_K_M.gguf
 """
-# how much slower than usual this host is: BENCH_TEST_SLOW=5 gives every wait of the tests five times as long
-SLOW = float(os.environ.get("BENCH_TEST_SLOW") or 1)
+# how much slower than usual this host is: BENCH_TEST_SLOW=5 gives every wait of the tests five times as long.
+# A GitHub runner has four cores for eight tests at once: twice as long there
+SLOW = float(os.environ.get("BENCH_TEST_SLOW") or (2 if os.environ.get("GITHUB_ACTIONS") else 1))
 # the waits of the scratch copy: what takes minutes on a real host takes seconds here
 FASTER = {
     "scripts/windows_week.py": [("ASK_AGAIN = 60 ", "ASK_AGAIN = 0.3 "), ("GRACE = 45 ", f"GRACE = {0.2 * SLOW} "), ("LAST_WORD = 5 ", f"LAST_WORD = {SLOW} "), ("LEAST = 20 ", "LEAST = 0.05 "),
@@ -2323,6 +2324,8 @@ exit 28
         self.fire(*words, rc=3)
         self.assertIn("taken: busy.txt: other-user", self.ledger()[-1]["reason"])
         self.mark.unlink()
+        self.schedule["devices"][KEY]["start_within_minutes"] = 3 * SLOW
+        self.write()
         self.fire(*words)
         self.no_trace()
         self.assertFalse((self.pc / "drops.log").exists(), "the file cache of the Linux stays")
