@@ -477,6 +477,27 @@ class GeneratedRows(Fixture):
                 self.assertEqual({(rt, opts["drafter-file"]) for _, rt, mid, _, opts in rows if mid == repo},
                                  {("mlx-vlm", wanted), ("mlx-swift", wanted)})
 
+    def test_the_bits_of_a_model_file_with_its_helper_inside(self):
+        bits = Path(self.dir) / "file-bits.json"
+        bits.write_text(json.dumps({"a" * 64: {"read_from": "org/known/m.gguf"}}))
+        inside = {name: dict(where="inside", revision="b" * 40, sha256=sha * 64) for name, sha in (("m.gguf", "a"), ("n.gguf", "c"))}
+        table = {"llama.cpp": {"org/m": inside, "org/other": {"h.gguf": dict(where="beside", revision="b" * 40, sha256="d" * 64)}}}
+        here = {"format": "gguf", "bpw": 4.5, "tied_head": True, "groups": {"body": {"weights": 9, "bpw": 4.5, "width": "4", "widths": {"4": 1.0}}}}
+        read = {**here, "files": {"n.gguf": {"size": 9, "sha256": "c" * 64}}}
+        for other in (here, {**here, "files": {"n.gguf": {"size": 9, "sha256": "e" * 64}}}, {**here, "files": {**read["files"], "o.gguf": {"size": 9, "sha256": "e" * 64}}}):
+            with unittest.mock.patch.object(model_files, "BITS_FILE", bits), \
+                    unittest.mock.patch.object(drafters.model_bits, "read_model", return_value=other), self.assertRaisesRegex(ValueError, "not the registered file"):
+                drafters.read_bits(table)
+        self.assertEqual(list(json.loads(bits.read_text())), ["a" * 64])
+        with unittest.mock.patch.object(model_files, "BITS_FILE", bits), \
+                unittest.mock.patch.object(drafters.model_bits, "read_model", return_value=read) as asked:
+            self.assertEqual([ref for ref, _ in drafters.without_bits(table)], ["org/m/n.gguf"])
+            drafters.read_bits(table)
+            asked.assert_called_once_with("org/m/n.gguf", "b" * 40)
+            self.assertEqual(drafters.without_bits(table), [])
+        self.assertEqual(json.loads(bits.read_text())["c" * 64]["read_from"], "org/m/n.gguf")
+        self.assertEqual(drafters.without_bits(drafters.load_table(drafters.TABLE)), [])
+
     def test_add_and_check_first_per_mlx_program(self):
         table = Path(self.dir, "drafters.json")
         table.write_text(json.dumps(drafters.load_table()))

@@ -705,6 +705,28 @@ def write_rows(args):
             sys.stdout.write(fh.read())
 
 
+def without_bits(table):
+    """The model files with a helper inside that models/file-bits.json does not know. Most of them stand in no model list."""
+    import model_files
+    known = json.loads(model_files.BITS_FILE.read_text(encoding="utf-8"))
+    return [(f"{repo}/{name}", entry) for repos in table.values() for repo, entries in sorted(repos.items())
+            for name, entry in sorted(entries.items()) if entry["where"] == "inside" and entry["sha256"] not in known]
+
+
+def read_bits(table):
+    import model_files
+    known = json.loads(model_files.BITS_FILE.read_text(encoding="utf-8"))
+    missing = without_bits(table)
+    for ref, entry in missing:
+        read = model_bits.read_model(ref, entry["revision"])
+        if [f["sha256"] for f in read.get("files", {}).values()] != [entry["sha256"]]:     # a folder of this name lies here, or the file has parts
+            raise ValueError(f"{ref}: what was read is not the registered file")
+        model_files.remember(known, entry["sha256"], ref, read)
+        print(f"{ref}: {model_files.describe(known[entry['sha256']])}")
+    if missing:
+        model_files.keep_bits(known)
+
+
 def save_table(table):
     check_revisions(table)
     with atomic_write(TABLE, encoding="utf-8") as fh:
@@ -742,11 +764,14 @@ def main(argv=None):
     add.add_argument("--spec-type", choices=SPEC_TYPES)
     add.add_argument("--draft-max", type=int)
     add.add_argument("--model", help="tracked model id for an unlisted GGUF with a helper inside")
+    commands.add_parser("bits", help="read the bits of the model files with a helper inside that models/file-bits.json does not know")
     check = commands.add_parser("check")
     check.add_argument("path", nargs="?", type=Path, default=WORDS_FILE)
     args = ap.parse_args(argv)
-    if args.command in ("rows", "check", "find"):
+    if args.command in ("rows", "check", "find", "bits"):
         try:
+            if args.command == "bits":
+                return read_bits(load_table(TABLE))
             if args.command == "find":
                 from helper_search import find_helpers
                 # Share the rules and table paths without importing this script a second time.
@@ -762,6 +787,8 @@ def main(argv=None):
             missing = registered_models(table) - language_rows().keys()
             if missing:
                 raise ValueError(f"{LANGUAGES_FILE}: missing models: {', '.join(sorted(missing))}")
+            if missing := without_bits(table):
+                raise ValueError(f"models/file-bits.json: run python3 scripts/drafters.py bits, missing: {', '.join(ref for ref, _ in missing)}")
         except (OSError, ValueError) as exc:
             sys.exit(str(exc))
         print(f"OK {args.path}: {count} model and program pairs")

@@ -2102,6 +2102,43 @@
    }
   }
  },
+ "14e6ef39302330c63c2c1a1ab548c7f6f1b7e36b3150ca8b42cab7193b0c3669": {
+  "read_from": "unsloth/Qwen3.5-4B-MTP-GGUF/Qwen3.5-4B-Q4_0.gguf",
+  "format": "gguf",
+  "bpw": 4.909,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3569090560,
+    "bpw": 4.614,
+    "width": "mixed",
+    "widths": {
+     "4": 0.9284,
+     "5": 0.0705,
+     "32": 0.0011
+    },
+    "forms": {
+     "Q4_0": 0.9019,
+     "Q5_K": 0.0705,
+     "Q4_1": 0.0264,
+     "F32": 0.0011
+    }
+   },
+   "embedding": {
+    "weights": 635699200,
+    "bpw": 6.562,
+    "width": "6",
+    "widths": {
+     "6": 1.0
+    },
+    "forms": {
+     "Q6_K": 1.0
+    }
+   }
+  },
+  "helper": "inside",
+  "embedding_length": 2560
+ },
  "14f9078195f62044ee70a269f612fba209dea8b586e46074399d5f45722c3c56": {
   "read_from": "mlboydaisuke/granite-4.2-8b-MLX-w8",
   "format": "mlx",
@@ -2594,6 +2631,54 @@
     }
    }
   }
+ },
+ "1b69b7e765387778195c044b5aa1db9c5232568f9dbdc4704b940f612b7d7498": {
+  "read_from": "unsloth/Qwen3.5-9B-MTP-GGUF/Qwen3.5-9B-Q4_0.gguf",
+  "format": "gguf",
+  "bpw": 4.81,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 6918504448,
+    "bpw": 4.598,
+    "width": "mixed",
+    "widths": {
+     "4": 0.9409,
+     "5": 0.0582,
+     "32": 0.0009
+    },
+    "forms": {
+     "Q4_0": 0.9118,
+     "Q5_K": 0.0582,
+     "Q4_1": 0.0291,
+     "F32": 0.0009
+    }
+   },
+   "embedding": {
+    "weights": 1017118720,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 1017118720,
+    "bpw": 6.562,
+    "width": "6",
+    "widths": {
+     "6": 1.0
+    },
+    "forms": {
+     "Q6_K": 1.0
+    }
+   }
+  },
+  "helper": "inside",
+  "embedding_length": 4096
  },
  "1bb7fdb37fbd542ba972b3eb83ae87752bb9063aff560402e0e2f64235c85226": {
   "read_from": "bartowski/google_gemma-4-26B-A4B-it-GGUF/google_gemma-4-26B-A4B-it-Q8_0.gguf",
@@ -8247,6 +8332,41 @@
   },
   "model_type": "gemma4"
  },
+ "5865aef7b9983e463901ad0683c7f11cde89c86420d239c7fb5f051ded7b070e": {
+  "read_from": "unsloth/Qwen3.5-2B-MTP-GGUF/Qwen3.5-2B-Q4_0.gguf",
+  "format": "gguf",
+  "bpw": 5.108,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1371537408,
+    "bpw": 4.569,
+    "width": "mixed",
+    "widths": {
+     "4": 0.945,
+     "5": 0.055
+    },
+    "forms": {
+     "Q4_0": 0.9174,
+     "Q5_K": 0.055,
+     "Q4_1": 0.0275
+    }
+   },
+   "embedding": {
+    "weights": 508559360,
+    "bpw": 6.562,
+    "width": "6",
+    "widths": {
+     "6": 1.0
+    },
+    "forms": {
+     "Q6_K": 1.0
+    }
+   }
+  },
+  "helper": "inside",
+  "embedding_length": 2048
+ },
  "587ec1661ae04834f0337e36ac904cea9fbdc951f10bdb2ca7ec7ec812354443": {
   "read_from": "openbmb/MiniCPM5-15B-A2.5B-MLX",
   "format": "mlx",
@@ -10867,6 +10987,51 @@
     }
    }
   }
+ },
+ "70c112196e0b7023803c9762752e46d29e612a92c83f995bc3ba1ceb07e8fab6": {
+  "read_from": "ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q4_K_M.gguf",
+  "format": "gguf",
+  "bpw": 5.016,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 6918504448,
+    "bpw": 4.865,
+    "width": "mixed",
+    "widths": {
+     "4": 0.823,
+     "6": 0.177
+    },
+    "forms": {
+     "Q4_K": 0.823,
+     "Q6_K": 0.177
+    }
+   },
+   "embedding": {
+    "weights": 1017118720,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_K": 1.0
+    }
+   },
+   "head": {
+    "weights": 1017118720,
+    "bpw": 6.562,
+    "width": "6",
+    "widths": {
+     "6": 1.0
+    },
+    "forms": {
+     "Q6_K": 1.0
+    }
+   }
+  },
+  "helper": "inside",
+  "embedding_length": 4096
  },
  "70c6e5b77435062a46bfa3f0b9fa21744a10161ed23eabe9fdc47b3fb6711ad3": {
   "read_from": "ggml-org/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q8_0.gguf",
