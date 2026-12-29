@@ -47,9 +47,20 @@ class MacFailure(unittest.TestCase):
                 ("gpu engine-build=v0.21.0-metal", {"litert-lm", "litert-lm-metal"}, {"litert-lm-metal"}),
                 ("gpu engine-build=v0.21.0-metal", {"litert-lm"}, {"litert-lm-metal"}),     # the build left no record: the released one goes out
                 ("cpu", {"litert-lm-cpu", "litert-lm-cpu-drafter-on"}, {"litert-lm-cpu", "litert-lm-cpu-drafter-on"}),
-                ("gpu", {"litert-lm", "litert-lm-cpu-drafter-on", "litert-lm-npu"}, {"litert-lm"})):
+                ("gpu", {"litert-lm", "litert-lm-cpu-drafter-on", "litert-lm-npu"}, {"litert-lm"}),
+                ("gpu", {"litert-lm", "litert-lm-drafter-on"}, {"litert-lm", "litert-lm-drafter-on"}),
+                ("cpu", {"litert-lm-cpu", "litert-lm", "litert-lm-drafter-on"}, {"litert-lm-cpu"})):
             with self.subTest(backend=backend, present=sorted(present)):
                 self.assertEqual(self.plan_of(line.format(backend), present), wanted)
+
+    def test_an_engine_that_writes_its_backend_in_every_arm(self):
+        for runtime, backend, present, wanted in (
+                ("onnxruntime-genai", "cpu", {"onnxruntime-genai-cpu", "onnxruntime-genai-webgpu"}, "onnxruntime-genai-cpu"),
+                ("onnxruntime-genai", "webgpu", {"onnxruntime-genai-cpu", "onnxruntime-genai-webgpu"}, "onnxruntime-genai-webgpu"),
+                ("executorch", "mlx", {"executorch-mlx", "executorch-xnnpack"}, "executorch-mlx"),
+                ("executorch", "xnnpack", {"executorch-mlx", "executorch-xnnpack"}, "executorch")):       # a kernel variant goes by the plain name
+            with self.subTest(runtime=runtime, backend=backend):
+                self.assertEqual(self.plan_of(f"FAIL {runtime} org/model short-chat backend={backend} round=1", present), {wanted})
 
     def test_older_records_are_counted_and_held(self):
         folder = next((p for p in sorted((Path(__file__).resolve().parents[1] / "results/raw").glob("*-mac"))
