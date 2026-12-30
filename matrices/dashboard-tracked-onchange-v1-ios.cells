@@ -328,17 +328,6 @@ ios litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios mlx-swift mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
-# --- Qwen3.5 4B w4 ---
-#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm revision 598393e9548d content f691016e145a
-#   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-pure.gguf revision 45b309d2f434 content a9492efce835
-#   mlx-community/Qwen3.5-4B-MLX-4bit revision 32f3e8ecf654 content a3b9a31463b5
-ios litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
-ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-pure.gguf long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
-ios mlx-swift mlx-community/Qwen3.5-4B-MLX-4bit long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
-ios litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
-ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
-ios mlx-swift mlx-community/Qwen3.5-4B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
-
 # --- Qwen3.5 4B w8: no rows, iphone18pro: the largest file is 5.1 GB, over this device's 5.0 GB
 
 # --- Qwen3.5 4B w4h8 ---

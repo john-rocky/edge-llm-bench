@@ -152,9 +152,9 @@
    "sha256": "d7b69642a443c602393ff1b62d7b9df453d5e3a211df0d7364685acee5a1539b",
    "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294"
   },
-  "Qwen3.5-4B/Qwen3.5-4B-Q4_0-pure.gguf": {
-   "bytes": 2380005696,
-   "sha256": "a9492efce835921a36fa496a6954f7d33df753ae20f6d9bd3a2ce7853f122a06",
+  "Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf": {
+   "bytes": 2765739264,
+   "sha256": "4b9aaa7d3179f77419e75e6ab5d47f698bd274c6db1687c1dd188a24bc8e8ff5",
    "revision": "45b309d2f434ade9397d65c4d84748e203b63fd6"
   },
   "LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf": {
@@ -318,6 +318,11 @@
   }
  },
  "litert-community/Qwen3.5-4B": {
+  "Qwen3.5-4B_mixed_int4.litertlm": {
+   "bytes": 2754166784,
+   "sha256": "878e5d1926ecc4930e24c62de43a7038edeeb0c57446231086b139892984a5fd",
+   "revision": "598393e9548d831df216fe6b528be305769f1119"
+  },
   "Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm": {
    "bytes": 2399256576,
    "sha256": "f691016e145a00610a0b640e2402c0cce7286aa5a46dacc47c260108e80a9845",

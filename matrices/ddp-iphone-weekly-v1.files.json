@@ -234,9 +234,9 @@
    "sha256": "d7b69642a443c602393ff1b62d7b9df453d5e3a211df0d7364685acee5a1539b",
    "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294"
   },
-  "Qwen3.5-4B/Qwen3.5-4B-Q4_0-pure.gguf": {
-   "bytes": 2380005696,
-   "sha256": "a9492efce835921a36fa496a6954f7d33df753ae20f6d9bd3a2ce7853f122a06",
+  "Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf": {
+   "bytes": 2765739264,
+   "sha256": "4b9aaa7d3179f77419e75e6ab5d47f698bd274c6db1687c1dd188a24bc8e8ff5",
    "revision": "45b309d2f434ade9397d65c4d84748e203b63fd6"
   },
   "LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf": {
@@ -730,62 +730,47 @@
   }
  },
  "litert-community/Qwen3.5-4B": {
-  "Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm": {
-   "bytes": 2399256576,
-   "sha256": "f691016e145a00610a0b640e2402c0cce7286aa5a46dacc47c260108e80a9845",
+  "Qwen3.5-4B_mixed_int4.litertlm": {
+   "bytes": 2754166784,
+   "sha256": "878e5d1926ecc4930e24c62de43a7038edeeb0c57446231086b139892984a5fd",
    "revision": "598393e9548d831df216fe6b528be305769f1119"
   }
  },
- "mlx-community/Qwen3.5-4B-MLX-4bit": {
+ "mlboydaisuke/Qwen3.5-4B-MLX-w4h8": {
+  "LICENSE": {
+   "bytes": 11544,
+   "sha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a",
+   "revision": "19dd6ffc65f2eb0f9263284f8dcaec795e148305"
+  },
   "chat_template.jinja": {
    "bytes": 7756,
    "sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
-   "revision": "32f3e8ecf65426fc3306969496342d504bfa13f3"
+   "revision": "19dd6ffc65f2eb0f9263284f8dcaec795e148305"
   },
   "config.json": {
-   "bytes": 3366,
-   "sha256": "f3efc81b2ea8d96a45301037d3ccccbcccdef44a961845c87f286aaddbc6eaaa",
-   "revision": "32f3e8ecf65426fc3306969496342d504bfa13f3"
+   "bytes": 64990,
+   "sha256": "1e109333140546f53472f1bec3e2cf6e85ac9e03a34dc949568198f0b4a7c100",
+   "revision": "19dd6ffc65f2eb0f9263284f8dcaec795e148305"
   },
   "model.safetensors": {
-   "bytes": 3034300695,
-   "sha256": "5fb9acd0246866381cf8c5c354c6db1019f6498eec4ccb4f5edcc71ffeacb2db",
-   "revision": "32f3e8ecf65426fc3306969496342d504bfa13f3"
+   "bytes": 2947888544,
+   "sha256": "3e7f8511e7025add4ce9b2f843362d563b9fb532ca767bde6964f1bd20b84a88",
+   "revision": "19dd6ffc65f2eb0f9263284f8dcaec795e148305"
   },
   "model.safetensors.index.json": {
-   "bytes": 101944,
-   "sha256": "52e534c41f7b97708329c85f762e5882bf48bd5955a422c6ae74eba321e6048a",
-   "revision": "32f3e8ecf65426fc3306969496342d504bfa13f3"
-  },
-  "preprocessor_config.json": {
-   "bytes": 390,
-   "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516",
-   "revision": "32f3e8ecf65426fc3306969496342d504bfa13f3"
-  },
-  "processor_config.json": {
-   "bytes": 1300,
-   "sha256": "14932921ca485d458a04dafd8069fbb0a4505622a48208d19ed247115801385b",
-   "revision": "32f3e8ecf65426fc3306969496342d504bfa13f3"
+   "bytes": 81008,
+   "sha256": "835b5a94968ac1dbcbee9a9047d508b324e9588231914e89f354108ddec977f9",
+   "revision": "19dd6ffc65f2eb0f9263284f8dcaec795e148305"
   },
   "tokenizer.json": {
-   "bytes": 19989343,
-   "sha256": "87a7830d63fcf43bf241c3c5242e96e62dd3fdc29224ca26fed8ea333db72de4",
-   "revision": "32f3e8ecf65426fc3306969496342d504bfa13f3"
+   "bytes": 19989339,
+   "sha256": "a5cd9732badce41de57e6efce8302930ded1c1188c5f81feb2bd6c24c4a1941f",
+   "revision": "19dd6ffc65f2eb0f9263284f8dcaec795e148305"
   },
   "tokenizer_config.json": {
-   "bytes": 1139,
-   "sha256": "e98f1901ac6f0adff67b1d540bfa0c36ac1a0cf59eb72ed78146ef89aafa1182",
-   "revision": "32f3e8ecf65426fc3306969496342d504bfa13f3"
-  },
-  "video_preprocessor_config.json": {
-   "bytes": 385,
-   "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13",
-   "revision": "32f3e8ecf65426fc3306969496342d504bfa13f3"
-  },
-  "vocab.json": {
-   "bytes": 6722759,
-   "sha256": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003",
-   "revision": "32f3e8ecf65426fc3306969496342d504bfa13f3"
+   "bytes": 1502,
+   "sha256": "4d2fc7899270dc76b57a7aa1d5ec3234e6a25934c6e2aea6166f989f1d453892",
+   "revision": "19dd6ffc65f2eb0f9263284f8dcaec795e148305"
   }
  },
  "litert-community/LFM2.5-1.2B-Thinking": {

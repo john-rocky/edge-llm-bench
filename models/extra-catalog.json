@@ -328,19 +328,6 @@
    "parameterCountB": 4.54
   },
   {
-   "id": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200",
-   "displayName": "Qwen3.5 4B (w4)",
-   "quantization": "body INT4 block 32; embedding INT4 block 32",
-   "hfRepoId": "litert-community/Qwen3.5-4B",
-   "hfFilePatterns": [
-    "Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm"
-   ],
-   "primaryFile": "Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
-   "onDiskSizeMB": 2399,
-   "parameterCountB": 4.66,
-   "chatTemplateThinking": false
-  },
-  {
    "id": "litert-community/Qwen3.5-4B/Qwen3.5-4B_int8_gpu_composite_v0200",
    "displayName": "Qwen3.5 4B (w8)",
    "quantization": "body INT8 per channel; embedding INT8 per channel",
@@ -350,6 +337,19 @@
    ],
    "primaryFile": "Qwen3.5-4B_int8_gpu_composite_v0200.litertlm",
    "onDiskSizeMB": 4355,
+   "parameterCountB": 4.66,
+   "chatTemplateThinking": false
+  },
+  {
+   "id": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200",
+   "displayName": "Qwen3.5 4B (w4)",
+   "quantization": "body INT4 block 32; embedding INT4 block 32",
+   "hfRepoId": "litert-community/Qwen3.5-4B",
+   "hfFilePatterns": [
+    "Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm"
+   ],
+   "primaryFile": "Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
+   "onDiskSizeMB": 2399,
    "parameterCountB": 4.66,
    "chatTemplateThinking": false
   },
@@ -1280,19 +1280,6 @@
    "parameterCountB": 4.54
   },
   {
-   "id": "mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-pure.gguf",
-   "displayName": "Qwen3.5 4B (w4)",
-   "quantization": "body Q4_0; embedding Q4_0",
-   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
-   "hfFilePatterns": [
-    "Qwen3.5-4B/Qwen3.5-4B-Q4_0-pure.gguf"
-   ],
-   "primaryFile": "Qwen3.5-4B/Qwen3.5-4B-Q4_0-pure.gguf",
-   "onDiskSizeMB": 2380,
-   "parameterCountB": 4.66,
-   "chatTemplateThinking": false
-  },
-  {
    "id": "ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0",
    "displayName": "Qwen3.5 4B (w8)",
    "quantization": "body Q8_0; embedding Q8_0",
@@ -1302,6 +1289,19 @@
    ],
    "primaryFile": "Qwen3.5-4B-Q8_0.gguf",
    "onDiskSizeMB": 4482,
+   "parameterCountB": 4.66,
+   "chatTemplateThinking": false
+  },
+  {
+   "id": "mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf",
+   "displayName": "Qwen3.5 4B (w4h8)",
+   "quantization": "body Q4_0; embedding Q8_0",
+   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+   "hfFilePatterns": [
+    "Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf"
+   ],
+   "primaryFile": "Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf",
+   "onDiskSizeMB": 2766,
    "parameterCountB": 4.66,
    "chatTemplateThinking": false
   },
@@ -1550,19 +1550,6 @@
    "primaryFile": "Falcon-H1R-7B-Q8_0.gguf",
    "onDiskSizeMB": 8069,
    "parameterCountB": 7
-  },
-  {
-   "id": "mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf",
-   "displayName": "Qwen3.5 4B (w4h8)",
-   "quantization": "body Q4_0; embedding Q8_0",
-   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
-   "hfFilePatterns": [
-    "Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf"
-   ],
-   "primaryFile": "Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf",
-   "onDiskSizeMB": 2766,
-   "parameterCountB": 4.66,
-   "chatTemplateThinking": false
   },
   {
    "id": "ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0",
@@ -2031,18 +2018,6 @@
    "parameterCountB": 4.54
   },
   {
-   "id": "mlx-community/Qwen3.5-4B-MLX-4bit",
-   "displayName": "Qwen3.5 4B (w4)",
-   "quantization": "body 4-bit group 64; embedding 4-bit group 64",
-   "hfRepoId": "mlx-community/Qwen3.5-4B-MLX-4bit",
-   "hfFilePatterns": [
-    "*"
-   ],
-   "primaryFile": "",
-   "onDiskSizeMB": 3034,
-   "parameterCountB": 4.66
-  },
-  {
    "id": "mlx-community/Qwen3.5-4B-MLX-8bit",
    "displayName": "Qwen3.5 4B (w8)",
    "quantization": "body 8-bit group 64; embedding 8-bit group 64",
@@ -2052,6 +2027,18 @@
    ],
    "primaryFile": "",
    "onDiskSizeMB": 5137,
+   "parameterCountB": 4.66
+  },
+  {
+   "id": "mlx-community/Qwen3.5-4B-MLX-4bit",
+   "displayName": "Qwen3.5 4B (w4)",
+   "quantization": "body 4-bit group 64; embedding 4-bit group 64",
+   "hfRepoId": "mlx-community/Qwen3.5-4B-MLX-4bit",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 3034,
    "parameterCountB": 4.66
   },
   {
