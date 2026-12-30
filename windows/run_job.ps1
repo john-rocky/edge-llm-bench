@@ -1269,7 +1269,8 @@ function Get-NotReady($Launch) {
     if (-not (Test-Path $path)) { return "" }
     $lacks = Get-Content $path -Raw -Encoding UTF8 | ConvertFrom-Json
     foreach ($p in $lacks.tools.PSObject.Properties) { if ($p.Name -eq $Launch.tool) { return [string]$p.Value } }
-    foreach ($p in $lacks.models.PSObject.Properties) { if ($p.Name -in @($Launch.args | ForEach-Object { [regex]::Match($_, '\{model:(?:@[^\\]+\\)?([^}]+)\}').Groups[1].Value })) { return [string]$p.Value } }
+    $files = @($Launch.args | ForEach-Object { [regex]::Match($_, '\{model:(?:@[^\\]+\\)?([^}]+)\}').Groups[1].Value }) + @($Launch.drafterFile)
+    foreach ($p in $lacks.models.PSObject.Properties) { if ($p.Name -in $files) { return [string]$p.Value } }
     return ""
 }
 

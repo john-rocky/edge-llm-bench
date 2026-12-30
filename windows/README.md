@@ -261,7 +261,8 @@ A resumed job reuses marked folders. It can start a missing folder only if none 
 so a later launch cannot silently rebuild weights that an earlier launch used. The job drops its weights on exit.
 
 The weekly job reads model subfolders and revisions from `windows/model-files.json`. It checks the
-local files by SHA-256 and downloads missing content. For a missing package it downloads the pinned
+local files by SHA-256 and downloads missing content. A row with `drafter-file=` needs an entry for that
+file too; without it, both halves of the pair are left out. For a missing package it downloads the pinned
 wheel, unpacks it, checks the library and links `py` to the host Python. The default installation is
 `C:\Program Files\Python313`. Set `BENCH_WINDOWS_PYTHON_HOME` on the sending host for another location.
 A release comparison requires a separate wheel entry, including its library hash and the CPU library

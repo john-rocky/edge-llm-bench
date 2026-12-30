@@ -158,6 +158,22 @@ def model_file(model_id, name):
     return next((f for f in model_files() if f["repo"].lower() == model_id.lower() and f["file"] == name), None)
 
 
+def files_of(row):
+    """{name: its entry in windows/model-files.json, None without one} of the files a row needs: its model's and, with
+    drafter-file=, its helper model's."""
+    _, _, mid, _, opts = rwm.validate_cells.parse_line(row)
+    need = {opts.get("file") or mid: model_file(mid, opts.get("file", ""))}
+    if opts.get("drafter-file"):
+        helper = rwm.validate_cells.windows_gguf(mid, opts)[2]
+        need[helper["file"]] = model_file(helper["repo"], helper["file"])
+    return need
+
+
+def planned_files(row):
+    """The entries of a planned row's files, its helper model's after its own."""
+    return [model_file(row.model_id, row.file_opt)] + ([model_file(row.drafter_repo, row.drafter_file)] if row.drafter_file else [])
+
+
 def lacks_release(row, llama_tag):
     """Why windows/engine-pins.json cannot serve this row's release, "" when it can: a beside= release it does not have, or a
     llama.cpp entry that does not name the llama-server a text row runs."""
@@ -690,8 +706,7 @@ class Week:
         rows = rwm.load_rows([cells])
         specs = []
         for row in rows:
-            f = model_file(row.model_id, row.file_opt)
-            specs.append(f"{row.runtime}:{row.model_id}={f['file']}:{f['bytes']}")
+            specs += [f"{row.runtime}:{row.model_id}={f['file']}:{f['bytes']}" for f in planned_files(row)]
         return rwm.plan_job([cells], state["id"], rwm.load_pins(), rwm.parse_model_specs(specs), run_timeout_s=RUN_TIMEOUT,
                             llama_tag=state["llama_tag"], package_label=state.get("package_label", ""), private_weights=True,
                             passes=state.get("text_passes", rwm.TEXT_PASSES))
@@ -710,7 +725,8 @@ class Week:
             for row in rows:
                 _, rt, mid, _, opts = rwm.validate_cells.parse_line(row)
                 release, lacks = opts.get("beside") or state["litert_label"], lacks_release(row, state["llama_tag"])
-                if model_file(mid, opts.get("file", "")) and not lacks:
+                missing = [name for name, entry in files_of(row).items() if not entry]
+                if not missing and not lacks:
                     if rt == "litert-lm" and opts.get("backend") == "npu" and not ex.openvino_dir(release):
                         run["refused"][row] = (f"the NPU row of LiteRT-LM {release} needs the OpenVINO runtime its dispatch library was "
                                                "built for, and windows/engine-pins.json names none (openvino_dir)")
@@ -720,7 +736,7 @@ class Week:
                 elif lacks:
                     run["refused"][row] = lacks
                 else:
-                    run["refused"][row] = f"windows/model-files.json has no entry for {opts.get('file') or mid}"
+                    run["refused"][row] = f"windows/model-files.json has no entry for {' and '.join(missing)}"
             run["releases"] = releases_of(keep)
             job_dir = folder / "jobs" / run["invocation"]
             job_dir.mkdir(parents=True)
@@ -739,11 +755,11 @@ class Week:
                     launch.update(seconds=round(got[0], 1), longest=round(got[1], 1))
             ex.write_job(plan, job_dir, state["litert_label"])
             for row in plan.rows:
-                f = model_file(row.model_id, row.file_opt)
-                org, repo, *path = f["repo"].split("/")
-                remote = "/".join([*path, f["file"]])
-                models[f["file"]] = {"name": f["file"], "bytes": f["bytes"], "sha256": f["sha256"],
-                                     "url": f"https://huggingface.co/{org}/{repo}/resolve/{f['revision']}/{remote}"}
+                for f in planned_files(row):
+                    org, repo, *path = f["repo"].split("/")
+                    remote = "/".join([*path, f["file"]])
+                    models[f["file"]] = {"name": f["file"], "bytes": f["bytes"], "sha256": f["sha256"],
+                                         "url": f"https://huggingface.co/{org}/{repo}/resolve/{f['revision']}/{remote}"}
                 if row.package:
                     pin = plan.packages[row.beside]
                     tool = pin["folder"] + ("\\pyreal" if row.adapter else "")
@@ -1152,15 +1168,15 @@ if (Test-Path -LiteralPath $done) {{ Get-Content -LiteralPath $done -Raw -Encodi
                 return row.tool
             pin = rwm.windows_package.pinned(row.beside or state.get("package_label", ""), pins_path=rwm.PINS_PATH)
             return pin["folder"] + ("\\pyreal" if row.adapter else "")
-        asked = {text: (tool(row), model_file(row.model_id, row.file_opt)["file"]) for text, row in rows if text not in refused}
-        lost = len(refused) + sum(tool in lacks["tools"] or name in lacks["models"] for tool, name in asked.values())
+        asked = {text: (tool(row), {f["file"] for f in planned_files(row)}) for text, row in rows if text not in refused}
+        lost = len(refused) + sum(tool in lacks["tools"] or not names.isdisjoint(lacks["models"]) for tool, names in asked.values())
         why = [f"{name} ({dj.one_line(text, 160)})" for part in ("tools", "models") for name, text in lacks[part].items()]
         why += sorted(set(refused.values()))
         log = (got / "job.log").read_text(encoding="utf-8", errors="replace") if (got / "job.log").is_file() else ""
         fetched = re.findall(r"^\[[^\]]*\] (\S+): fetched\s*$", log, re.MULTILINE)
         words = f"the files for {state['files']}: "
         words += f"{len(why)} cannot be had, {lost} of {count(len(rows), 'row')} would be left out: {'; '.join(why)}" if why else (
-            f"{count(len({name for _, name in asked.values()}), 'model file')} and {count(len({tool for tool, _ in asked.values()}), 'engine')} "
+            f"{count(len(set().union(*(names for _, names in asked.values()))), 'model file')} and {count(len({tool for tool, _ in asked.values()}), 'engine')} "
             "on the PC as registered")
         disk = lacks.get("disk", {})
         short = disk.get("short", 0) / 2**30
@@ -1355,7 +1371,7 @@ def show(week):
         runs = week.once_more(here, runs, week.day, (week.back_by(now) - now).total_seconds() / 60 - FETCH)
     for run in runs:
         rows, later = rows_sent(run)
-        lacks = [r for r in rows if not model_file(*(lambda c: (c[2], c[4].get("file", "")))(rwm.validate_cells.parse_line(r)))]
+        lacks = [r for r in rows if not all(files_of(r).values())]
         print(f"{run['tag'] or 'list'}: {count(len(rows), 'row')} of {run['cells']}" + (f", {len(later)} left to the weekday" if later else "")
               + (f"; not in windows/model-files.json: {len(lacks)}" if lacks else ""))
     if any(" threads=" in row for run in runs for row in windows_rows(ROOT / run["cells"])):

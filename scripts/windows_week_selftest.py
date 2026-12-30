@@ -915,6 +915,65 @@ try { "b:$(Invoke-Undisturbed @{ id = 'r00' } 0 1 60)" } catch { "b threw:$_" }
             for why in state["runs"][0]["refused"].values():
                 self.assertIn("the NPU row of LiteRT-LM v9.9.9 needs the OpenVINO runtime its dispatch library was built for", why)
 
+    PAIR = [f"windows llama.cpp ggml-org/gemma-4-E2B-it-GGUF short-chat backend=cuda file=gemma-4-E2B-it-Q4_0.gguf context-tokens=2048 runs=3 "
+            f"drafter={half} drafter-file=mtp-gemma-4-E2B-it-Q4_0.gguf" for half in ("off", "on")]
+
+    PAIR_FILES = [{"repo": "ggml-org/gemma-4-E2B-it-GGUF", "file": name, "bytes": len(name), "sha256": hashlib.sha256(name.encode()).hexdigest(),
+                   "revision": digit * 40} for name, digit in (("gemma-4-E2B-it-Q4_0.gguf", "a"), ("mtp-gemma-4-E2B-it-Q4_0.gguf", "b"))]
+
+    def test_a_pair_needs_the_helper_models_file_too(self):
+        """Both halves name the helper model's file: the PC gets it like the model's own, and without an entry neither half goes."""
+        plain = self.PAIR[0].split(" drafter=")[0]
+        own, helper = self.PAIR_FILES
+        cells = self.tmp / "pair.cells"
+        cells.write_text("\n".join([plain, *self.PAIR]) + "\n", encoding="utf-8")
+        pins = windows_week.read_json(native.rwm.PINS_PATH)["windows_pins"]
+        now = datetime.datetime.now()
+        for name, files, refused in (("all", [own, helper], []), ("no-helper", [own], self.PAIR), ("no-model", [helper], [plain, *self.PAIR])):
+            with self.subTest(files=name), mock.patch.object(windows_week, "model_files", lambda files=files: files), \
+                    mock.patch.dict(os.environ, {"BENCH_WINDOWS_ROOT": "C:\\b"}):
+                week = windows_week.Week({}, KEY, self.schedule["devices"][KEY], None)
+                week.log_dir, week.seconds_path = self.tmp, self.tmp / "seconds.json"
+                run = {"cells": str(cells), "tag": "test", "invocation": "one"}
+                state = dict(id=f"pair-{name}", runs=[run], llama_tag=pins["llama.cpp"], litert_label=pins["litert-lm"])
+                if name == "no-model":
+                    with self.assertRaisesRegex(windows_week.End, "no entry for any row"):
+                        week.compose(state, self.facts, now, now)
+                else:
+                    folder = week.compose(state, self.facts, now, now)
+                    doc = windows_week.read_json(folder / "week.json")
+                    self.assertEqual([(m["name"], m["bytes"], m["url"].split("/resolve/")[1]) for m in doc["models"]],
+                                     [(f["file"], f["bytes"], f"{f['revision']}/{f['file']}") for f in files])
+                    launches = windows_week.read_json(folder / "jobs/one/job.json")["launches"]
+                    self.assertEqual({x.get("drafterFile") for x in launches}, {None, helper["file"]} if name == "all" else {None})
+                self.assertEqual(list(run["refused"]), refused)
+                for row, why in run["refused"].items():
+                    lost = [f["file"] for f in (own, helper) if f not in files and (f is own or "drafter-file=" in row)]
+                    self.assertEqual(why, f"windows/model-files.json has no entry for {' and '.join(lost)}")
+
+    def test_a_pair_is_left_out_while_its_helper_model_cannot_be_had(self):
+        own, helper = self.PAIR_FILES
+        for f in self.PAIR_FILES:
+            (self.pc / "models" / f["file"]).write_text(f["file"], encoding="utf-8")
+        self.files["files"] += self.PAIR_FILES
+        self.files_path.write_text(json.dumps(self.files), encoding="utf-8")
+        other = windows_week.windows_rows(self.repo / "matrices" / "a.cells")[0]
+        (self.repo / "matrices" / "c.cells").write_text("\n".join([other, *self.PAIR]) + "\n", encoding="utf-8")
+        self.schedule["devices"][KEY].update(files_at="19:30", parts=[{"tag": "pair", "cells": "matrices/c.cells"}])
+        self.write()
+        self.fire("auto", "--only", KEY, "--evening-send")
+        self.assertRegex(self.ledger()[-1]["reason"], ": 3 model files and 2 engines on the PC as registered$")
+        (self.pc / "models" / helper["file"]).unlink()
+        self.fire("auto", "--only", KEY, "--evening-send", rc=windows_week.dj.EXIT_DEVICE)
+        self.assertRegex(self.ledger()[-1]["reason"], rf": 1 cannot be had, 2 of 3 rows would be left out: {re.escape(helper['file'])} \(\S+ gave nothing, ")
+        self.fire()
+        self.no_trace()
+        session, = self.sessions().values()
+        self.assertEqual([d["row"] for d in session["gate_deferred"]], self.PAIR, self.said())
+        for d in session["gate_deferred"]:
+            self.assertIn(f"{helper['file']} gave nothing", d["verdict"])
+        self.assertEqual({name.split("_")[0] for _, name in self.records()}, {"litert-lm-cpu"})
+
     def test_another_takes_it_at_the_same_moment(self):
         # Setting the marks asks whether Linux is running. Have the other user arrive on that call.
         note = self.share / "active" / "other.txt"
