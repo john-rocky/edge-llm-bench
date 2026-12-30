@@ -1,0 +1,10 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-31-dashboard-v1-m4max-k-gemma-4-26b-a4b-it-2-mac	litert-lm_litert-community_gemma-4-26B-A4B-it-litert-lm_gemma-4-26B-A4B-it-gpu_native-benchmark-1024x256_prompt-text_ctx2048.jsonl	1	2026-12-30T19:30:30Z	2026-12-30T19:30:39Z	3	10	10	0.57	1.23
+2026-12-31-dashboard-v1-m4max-k-gemma-4-26b-a4b-it-2-mac	litert-lm_litert-community_gemma-4-26B-A4B-it-litert-lm_gemma-4-26B-A4B-it-gpu_native-benchmark-1024x256_prompt-text_ctx2048.jsonl	2	2026-12-30T19:32:03Z	2026-12-30T19:32:12Z	3	10	10	0.27	1.22
+2026-12-31-dashboard-v1-m4max-k-gemma-4-26b-a4b-it-2-mac	litert-lm_litert-community_gemma-4-26B-A4B-it-litert-lm_native-benchmark-1024x256_prompt-text_ctx2048.jsonl	1	2026-12-30T19:25:19Z	2026-12-30T19:25:29Z	3	11	11	1.48	9.01
+2026-12-31-dashboard-v1-m4max-k-gemma-4-26b-a4b-it-2-mac	litert-lm_litert-community_gemma-4-26B-A4B-it-litert-lm_native-benchmark-1024x256_prompt-text_ctx2048.jsonl	2	2026-12-30T19:36:47Z	2026-12-30T19:36:57Z	3	11	11	1.22	7.52
+2026-12-31-dashboard-v1-m4max-k-gemma-4-26b-a4b-it-2-mac	llama_cpp_mlboydaisuke_edge-llm-bench-files_gemma-4-26B-A4B-it_gemma-4-26B-A4B-it-Q4_0-pure_gguf_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-30T19:27:00Z	2026-12-30T19:27:08Z	3	9	9	0.04	0.38
+2026-12-31-dashboard-v1-m4max-k-gemma-4-26b-a4b-it-2-mac	llama_cpp_mlboydaisuke_edge-llm-bench-files_gemma-4-26B-A4B-it_gemma-4-26B-A4B-it-Q4_0-pure_gguf_native-benchmark-1024x256_ctx2048.jsonl	2	2026-12-30T19:35:12Z	2026-12-30T19:35:21Z	3	10	10	1.99	4.24
+2026-12-31-dashboard-v1-m4max-k-gemma-4-26b-a4b-it-2-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-30T19:23:26Z	2026-12-30T19:23:27Z	2	2	3	0.00	0.00
+2026-12-31-dashboard-v1-m4max-k-gemma-4-26b-a4b-it-2-mac	mlx-swift_mlx-community_gemma-4-26b-a4b-it-4bit_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-30T19:28:34Z	2026-12-30T19:28:42Z	3	9	9	0.52	1.37
+2026-12-31-dashboard-v1-m4max-k-gemma-4-26b-a4b-it-2-mac	mlx-swift_mlx-community_gemma-4-26b-a4b-it-4bit_native-benchmark-1024x256_ctx2048.jsonl	2	2026-12-30T19:33:35Z	2026-12-30T19:33:43Z	3	9	9	1.29	1.87
