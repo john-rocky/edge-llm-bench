@@ -1,0 +1,14 @@
+NOTE mlx-swift beside=0.33.1: another build than the one ops/beside-pins.json names, from 751a6eb75
+NOTE mlx-swift beside=0.33.1: other programs used the CPU beside the launches (old new new old): nothing; WindowServer:20%; another app:33%; nothing
+PAIR mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit native-benchmark-1024x256 beside=0.33.1: decode 156.3 -> 154.5 tok/s (-1.1 %; widest between a release's own launches: +0.2 % and -0.9 %), old new new old, 6 and 6 warm runs
+PAIR mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 beside=0.33.1: decode 183.8 -> 159.3 tok/s (-13.3 %; widest between a release's own launches: -0.8 % and +2.7 %), old new new old, 6 and 6 warm runs
+NOTE llama.cpp beside=b13683: another build than the one ops/beside-pins.json names, from 751a6eb75
+NOTE llama.cpp beside=b13683: other programs used the CPU beside the launches (old new new old): another app:22%, mds:52%; another app:99%; nothing; launchd:27%
+PAIR llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL native-benchmark-1024x256 beside=b13683: decode 174.1 -> 175.7 tok/s (+0.9 %; widest between a release's own launches: -1.9 % and -2.4 %), old new new old, 6 and 6 warm runs
+NOTE mlx-swift beside=0.33.1: other programs used the CPU beside the launches (old new new old): nothing; nothing; another app:68%; nothing
+PAIR mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit native-benchmark-1024x256 beside=0.33.1: decode 93.7 -> 94.5 tok/s (+0.9 %; widest between a release's own launches: +0.2 % and +0.0 %), old new new old, 6 and 6 warm runs
+PAIR mlx-swift mlx-community/gemma-4-e4b-it-4bit native-benchmark-1024x256 beside=0.33.1: decode 112.8 -> 113.8 tok/s (+0.9 %; widest between a release's own launches: -0.2 % and +0.1 %), old new new old, 6 and 6 warm runs
+PAIR llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL native-benchmark-1024x256 beside=b13683: decode 108.5 -> 108.0 tok/s (-0.4 %; widest between a release's own launches: +0.8 % and +0.5 %), old new new old, 6 and 6 warm runs
+NOTE mlx-swift beside=0.33.1: other programs used the CPU beside the launches (old new new old): loginwindow:22%; another app:30%; nothing; nothing
+PAIR mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit native-benchmark-1024x256 beside=0.33.1: decode 312.6 -> 301.7 tok/s (-3.5 %; widest between a release's own launches: -0.1 % and -0.4 %), old new new old, 6 and 6 warm runs
+PAIR llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M native-benchmark-1024x256 beside=b13683: decode 252.5 -> 252.8 tok/s (+0.1 %; widest between a release's own launches: +2.2 % and +2.0 %), old new new old, 6 and 6 warm runs
