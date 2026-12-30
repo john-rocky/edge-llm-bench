@@ -19,9 +19,9 @@ device is measured once a week; a firing with nothing pending exits 0 and leaves
 no ledger line. A device whose weekly set is in parts (schedule.json "parts": the
 Mac since 2026-10-28, whose whole set outgrew one sitting's timeout) takes one
 firing per part: a sitting runs one part, the first in the week's order with no
-admitted session since Monday, and the week is done when every part has one (a
-session whose SESSION.json names another cells file — the whole set, a --cells
-file, a hand run — covers every part, as it covers a device without parts);
+admitted session since Monday, and the week is done when every part has one (the
+session of the whole set covers every part; a --cells file and a hand run with no
+SESSION.json cover none: nobody knows which of its rows that one ran);
 --part TAG runs a given part by hand. A device without parts is done for the week when every run
 of its weekly plan has an admitted session since Monday: the set (its file, or each of its storage
 halves) and each extra file; a session counts for the file its SESSION.json names, a hand run with
@@ -8631,9 +8631,10 @@ def rung_session_rows(session):
 def part_sessions(parts, sessions, session_cells, whole=None):
     """part tag -> [(ended, campaign)], newest first, of a device's admitted weekly sessions
     (device_sessions) that cover the part: a session whose SESSION.json names a part's cells file
-    covers that part; the whole set (schedule.json "cells", `whole`) or a hand run (no SESSION.json)
+    covers that part; the whole set (schedule.json "cells", `whole`)
     covers every part, as it covers a device without parts, but a part of another table ("own_set")
-    only by a session of its own cells file: the weekly set's rows are not its rows. A rung session
+    only by a session of its own cells file: the weekly set's rows are not its rows. A hand run (no
+    SESSION.json) covers no part, because nothing says what it ran. A rung session
     covers a current rung if it measured all its payload rows, even under a different name.
     Every rung must have coverage, at the oldest of their newest covering sessions.
     A set of runs of a whole part that left rows out for its old program does not cover it once a newer program is here (program_came).
@@ -8664,8 +8665,8 @@ def part_sessions(parts, sessions, session_cells, whole=None):
                         rung_seen[rung] = (t, camp)
             continue
         tag = by_file.get(f)
-        if whole and f and tag is None and f != whole:
-            continue   # another file's session: not the weekly set
+        if not f or whole and tag is None and f != whole:
+            continue   # a hand run, or another file's session: not the weekly set
         if program_came(session):
             continue
         for p in parts:

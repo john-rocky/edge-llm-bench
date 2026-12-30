@@ -3857,7 +3857,7 @@ def release_sitting_cases(tmp, dj):
 def parts_cases(tmp, dj):
     """A device whose weekly set is in parts (schedule.json "parts": the Mac since 2026-10-28, design §3
     "The Mac set in two parts"): the week is done when every part has an admitted session this week, and
-    a session of another cells file (the whole set, a hand run) covers every part; a sitting runs the
+    the whole set's session covers every part, a hand run (no SESSION.json) none; a sitting runs the
     first part pending in the week's order, under the campaign base <date>-dashboard-v1-<key>-<tag>;
     schedule.json's parts hold the set's rows, the session anchor row first in each."""
     release_sitting_cases(tmp, dj)
@@ -4008,9 +4008,10 @@ def parts_cases(tmp, dj):
        f"no part this week: a candidate, both parts pending ({seen[0][1]['detail']})")
     ok(seen[1][0] == "m" and seen[1][1]["detail"].endswith("; part a pending this week"),
        f"part b admitted this week: still a candidate for part a ({seen[1][1]['detail']})")
-    ok([s[1]["state"] for s in seen[2:5]] == ["done", "done", "done"],
-       "every part admitted this week, or the whole set, or a hand run (no SESSION.json): done "
-       f"({[s[1]['detail'] for s in seen[2:5]]})")
+    ok([s[1]["state"] for s in seen[2:4]] == ["done", "done"],
+       f"every part admitted this week, or the whole set: done ({[s[1]['detail'] for s in seen[2:4]]})")
+    ok(seen[4][0] == "m" and seen[4][1]["detail"].endswith("; parts b, a pending this week"),
+       f"a hand run (no SESSION.json) finishes no part: nobody knows what it ran ({seen[4][1]['detail']})")
     ok(seen[5][0] == "m" and seen[5][1]["detail"].endswith("; parts b, a pending this week"),
        f"part b's sitting refused (admitted false): both parts still pending ({seen[5][1]['detail']})")
 
@@ -4038,7 +4039,7 @@ def parts_cases(tmp, dj):
     newer_program_firing_case(tmp, dj)
 
     # another cells file's session (a model-updates retake, 2026-12-20 05:42) covers no part once the
-    # whole set is named; the whole set's own session and a hand run (no SESSION.json) still cover every part
+    # whole set is named, and neither does a hand run (no SESSION.json); the whole set's own session covers every part
     up = row("now-dashboard-v1-m-updates-mac", minutes=45)
     unames = dict(names, **{up["campaign"]: "/elsewhere/updates-retake.cells"})
     s_up = [(now - datetime.timedelta(minutes=45), up["campaign"])]
@@ -4046,8 +4047,10 @@ def parts_cases(tmp, dj):
     s_hand = [(now - datetime.timedelta(minutes=30), hand_now["campaign"])]
     parts0 = dj.device_parts(dev)
     got = [dj.part_sessions(parts0, s, unames, whole) for s in (s_up, s_whole, s_hand)]
-    ok(got[0] == {"b": [], "a": []} and got[1] == {"b": s_whole, "a": s_whole} and got[2] == {"b": s_hand, "a": s_hand},
-       f"another file's session covers no part; the whole set and a hand run cover every part ({got})")
+    ok(got == [{"b": [], "a": []}, {"b": s_whole, "a": s_whole}, {"b": [], "a": []}],
+       f"another file's session and a hand run cover no part; the whole set covers every part ({got})")
+    got = dj.part_sessions(parts0, s_hand, unames)
+    ok(got == {"b": [], "a": []}, f"nor does a hand run where the schedule names no whole set ({got})")
     # the whole set recorded as ./<path> or as an absolute path (the user part scrubbed) is still the whole set
     wrel = "matrices/dashboard-text-v1.cells"
     forms = [wrel, "./" + wrel, os.path.join(dj.ROOT, wrel), "/Users/USER/code/elsewhere-checkout/" + wrel]

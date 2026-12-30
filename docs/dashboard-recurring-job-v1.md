@@ -524,8 +524,8 @@ part, `<date>-dashboard-v1-m4max-<tag>` (anchor phase `<base>-anchor-mac`, paylo
 tag in `part`. No number is pooled across the two sessions: each is admitted on its own anchor.
 
 The week: a part is done when a session whose SESSION.json names its file was admitted since
-Monday; a session of any other file (the whole set, a `--cells` sitting, a hand run without
-SESSION.json) covers every part, as it covers a device without parts. The Mac is pending while a
+Monday; the whole set's session covers every part. A `--cells` sitting of another file and a hand
+run without SESSION.json cover none: nothing says which rows that one ran. The Mac is pending while a
 part is, and its line in the `auto` report names the pending parts. A sitting, chosen by `auto` or
 run by key, takes the first pending part in the list's order; when every part is done (a sitting
 by hand) the part whose newest session is the oldest; `python3 scripts/dashboard_job.py m4max
