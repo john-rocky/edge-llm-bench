@@ -1,0 +1,7 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-30 15:18:19
+cells: matrices/answers-gemma-e2b-ladder.cells
+BUSY_RETRY llama_cpp_unsloth_gemma-4-E2B-it-qat-GGUF_gemma-4-E2B-it-qat-UD-Q4_K_XL_long-context-15360-gen256_ctx16384.jsonl 33 s
+BUSY_RETRY litert-lm_litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it-gpu_long-context-7168-gen256_gpu_ctx8192.jsonl 53 s
