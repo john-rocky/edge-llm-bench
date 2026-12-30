@@ -1,0 +1,116 @@
+{
+ "campaign": "results/raw/2026-12-30-dashboard-v1-s26-gpu-thin3-android",
+ "phase": "payload",
+ "cells": "logs/dashboard-job/s26-thin3-1230.cells",
+ "device_key": "s26",
+ "device_display": "Galaxy S26",
+ "device_identifier": "SM-S942Q",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-30 10:38:03",
+ "ended": "2026-12-30 12:28:02",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 0.991 vs reference (b13368-snapdragon)",
+ "verdict": "COMPLETED",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 109.94519188898825,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b13368-snapdragon",
+    "reference": {
+     "campaign": "results/raw/2026-12-30-dashboard-v1-s26-gpu-thin3-anchor-android",
+     "median": 110.92332752514335,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-30-dashboard-v1-s26-gpu-thin3-anchor-android",
+     "median": 110.92332752514335,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-30-dashboard-v1-s26-gpu-thin3-anchor-android",
+     "median": 110.92332752514335,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "ratio": 0.9911818761843997
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-30-dashboard-v1-s26-gpu-thin3-anchor-android",
+     "median": 108.3,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-30-dashboard-v1-s26-gpu-thin3-anchor-android",
+     "median": 108.3,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-30-dashboard-v1-s26-gpu-thin3-anchor-android",
+     "median": 108.3,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-30-dashboard-v1-s26-gpu-thin3-anchor-android",
+ "runner_exit": 0,
+ "cells_expected": 7,
+ "cells_with_records": 7,
+ "release_by": "2026-12-30 12:45",
+ "thermal_gate": [
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-30T01-54-58.101686_run1: policy6 min 4339.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-30T01-57-01.393482_run2: policy6 min 4396.8/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-30T01-59-04.565671_run3: policy6 min 4262.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_LFM2-2.6B_native-benchmark-1024x256__warm_2026-12-30T02-17-14.900666_run1: policy0 min 3302.4/3628.8 MHz (cpus 0-5); policy6 min 3648/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp-gpu_LiquidAI_LFM2-2.6B-GGUF_native-benchmark-1024x256_2026-12-30T02-27-46.320674_run1: decode: policy0 min 3187.2/3628.8 MHz (cpus 0-5); decode: policy6 min 3129.6/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp-gpu_LiquidAI_LFM2-2.6B-GGUF_native-benchmark-1024x256_2026-12-30T02-38-17.170636_run1: decode: policy0 min 3187.2/3628.8 MHz (cpus 0-5); decode: policy6 min 3129.6/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_LFM2-2.6B_native-benchmark-1024x256__warm_2026-12-30T02-43-40.726152_run1: policy0 min 3302.4/3628.8 MHz (cpus 0-5); policy6 min 3648/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_LFM2-2.6B_native-benchmark-1024x256__warm_2026-12-30T03-17-24.173916_run1: policy6 min 4396.8/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp-gpu_LiquidAI_LFM2-2.6B-GGUF_native-benchmark-1024x256_2026-12-30T03-27-54.954427_run1: decode: policy0 min 3187.2/3628.8 MHz (cpus 0-5); decode: policy6 min 3129.6/4742.4 MHz (cpus 6-7)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1",
+ "pins": {
+  "commit": "bc17bc9c469726d445241ac7bdb309c073552590",
+  "on_main_at": "2026-12-29T20:30:01+09:00"
+ }
+}
