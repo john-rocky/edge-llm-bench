@@ -486,8 +486,8 @@ class GeneratedRows(Fixture):
     def test_gguf_pair_uses_the_closest_helper_on_both_rows(self):
         table = drafters.load_table()
         repo, key = "ggml-org/gemma-4-E2B-it-GGUF", "mtp-gemma-4-E2B-it-Q4_0.gguf"
-        entries = table["llama.cpp"][repo]
-        table["llama.cpp"][repo] = {key.replace("Q4", "Q8"): entries[key], **entries}
+        entry = table["llama.cpp"][repo][key]
+        table["llama.cpp"] = {repo: {key.replace("Q4", "Q8"): entry, key: entry}}
         with unittest.mock.patch.object(drafters, "load_table", return_value=table):
             rows = self.rows("gemma-4-e2b-it")
         self.assertEqual([opts["drafter-file"] for _, rt, _, _, opts in rows if rt == "llama.cpp"],
@@ -604,8 +604,8 @@ class GeneratedRows(Fixture):
             drafters.main(["check"])
 
     def test_litert_mode_comes_from_the_file(self):
-        table = drafters.load_table()
-        table["litert-lm"][LITERT.split()[1]]["gemma-4-E2B-it.litertlm"]["mode"] = "adaptive"
+        table, repo, name = drafters.load_table(), LITERT.split()[1], "gemma-4-E2B-it.litertlm"
+        table["litert-lm"] = {repo: {name: dict(table["litert-lm"][repo][name], mode="adaptive")}}
         with unittest.mock.patch.object(drafters, "load_table", return_value=table):
             rows = self.rows("gemma-4-e2b-it")
         self.assertCountEqual([opts["drafter"] for _, rt, _, _, opts in rows if rt == "litert-lm"],
@@ -831,7 +831,7 @@ class ListCheck(Fixture):
         gguf = LLAMA_ROW.replace(f" drafter-file={HELPER}", "")
         for row, why in (
                 (LITERT_ROW.replace("short-chat", "native-benchmark-1024x256") + "on", "needs a real text"),
-                (LITERT_ROW.replace("gemma-4-E2B-it.litertlm", "gemma-4-E2B-it-gpu.litertlm") + "on", "holds no helper model"),
+                (LITERT_ROW.replace("gemma-4-E2B-it.litertlm", "gemma-4-E2B-it-other.litertlm") + "on", "holds no helper model"),
                 (LITERT_ROW.replace(" runs=1", " runs=1 engine-build=v0.18.1") + "on", "older than the engine's words"),
                 (gguf + "on", f"name the one beside it: drafter-file={HELPER}"),
                 (LLAMA_ROW.replace(HELPER, "gemma-4-E2B-it-Q4_K_M.gguf") + "on", "not a helper model in models/drafters.json"),
@@ -1870,6 +1870,16 @@ class Apart(Fixture):
 
     raw = staticmethod(judge._raw_file.__wrapped__)      # without its cache: these files are written anew
 
+    def asked(self):
+        """What some helpers' pages ask for, apart from the register, which grows."""
+        def pair(count, where="beside", **more):
+            return {"helper.gguf": dict(where=where, draftMax=count, **more)}
+        table = {"llama.cpp": {**{f"unsloth/Qwen3.5-{size}-MTP-GGUF": pair(6, "inside", model=f"qwen3.5-{size.lower()}") for size in ("2B", "4B", "9B")},
+                               "openbmb/MiniCPM5-2B-GGUF": pair(7), "LiquidAI/LFM2.5-2.6B-GGUF": pair(10), "LiquidAI/LFM3-1.7B-GGUF": pair(15)}}
+        change = unittest.mock.patch.object(drafters, "load_table", return_value=table)
+        change.start()
+        self.addCleanup(change.stop)
+
     def helper_markdown(self, folder):
         with unittest.mock.patch.object(judge, "load", lambda name: folder.rows if name == "device-runs.csv" else []), \
                 unittest.mock.patch.object(judge, "_raw_file", self.raw):
@@ -2216,6 +2226,7 @@ class Apart(Fixture):
             self.assertFalse(build_summary.reply_counts_first_token(dict(rec, runtime="llama.cpp-drafter-" + half)))
 
     def test_mac_inside_is_named_once_on_both_pages_even_when_no_guess_ran(self):
+        self.asked()
         name = "unknown.gguf"
         mapping = {("other/weights", name): "qwen3.5-2b"}
         for guesses in (0, 10):
@@ -2234,9 +2245,19 @@ class Apart(Fixture):
                 self.assertIn(name + ", helper inside", words.replace("`", ""))
                 self.assertNotIn(name + " + ", words.replace("`", ""))
                 self.assertIn("6 for Qwen3.5 2B, Qwen3.5 4B, Qwen3.5 9B with the helper in the model file", words)
-                self.assertIn("7 for MiniCPM5 2B", words)
+                self.assertIn("7 for MiniCPM5-2B", words)
+
+    def test_a_shared_repository_names_the_models_of_its_files(self):
+        table = {"llama.cpp": {"org/files": {"a.gguf": dict(where="beside", draftMax=7, targets=["one.gguf"]),
+                                             "b.gguf": dict(where="beside", draftMax=10, targets=["two.gguf"])},
+                               "org/Maker_Two-GGUF": {"b.gguf": dict(where="beside", draftMax=10)}}}
+        known = {("org/files", "one.gguf"): "minicpm5-2b", ("org/files", "two.gguf"): "lfm2.5-2.6b", ("org/Maker_Two-GGUF", "b.gguf"): "lfm2.5-2.6b"}
+        with unittest.mock.patch.object(drafters, "load_table", return_value=table), \
+                unittest.mock.patch.object(drafters, "tracked_id", side_effect=lambda repo, file="": known[repo, file]):
+            self.assertIn("(7 for MiniCPM5-2B; 10 for LFM2.5-2.6B)", judge.helper_settings({"llama.cpp"}))
 
     def test_mac_llama_numbers_only_in_the_helper_table(self):
+        self.asked()
         results = test_history_page.Results(os.path.join(self.dir, "server"))
         mac = {"modelIdentifier": "Mac16,9", "systemName": "macOS", "systemVersion": "27.0", "ddp": None}
         helper = dict(guessedTokens=55, acceptedTokens=44, tokensPerRound=3.32, repo="org/model", file="mtp.gguf")
@@ -2262,8 +2283,8 @@ class Apart(Fixture):
             for number in ("53.0", "87.0"):
                 self.assertNotIn(number, other)
         for words in (pairs, page.render(data)):
-            for phrase in ("llama-server, outside the app", "at most 3 guesses", "7 for MiniCPM5 2B", "10 for LFM2.5 2.6B",
-                           "15 for LFM3 1.7B", "org/model/mtp.gguf"):
+            for phrase in ("llama-server, outside the app", "at most 3 guesses", "7 for MiniCPM5-2B", "10 for LFM2.5-2.6B",
+                           "15 for LFM3-1.7B", "org/model/mtp.gguf"):
                 self.assertIn(phrase, words)
         self.assertNotIn("outside the app", " ".join(judge.helper_notes({"llama.cpp"})))
 

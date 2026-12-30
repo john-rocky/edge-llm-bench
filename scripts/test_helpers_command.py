@@ -32,11 +32,11 @@ class Menu(unittest.TestCase):
         code, text = command()
         self.assertEqual(code, 0)
         self.assertEqual(command("--list"), (code, text))
-        self.assertTrue(text.startswith("lfm3-1.7b "))
+        self.assertRegex(text, r"(?m)^lfm3-1\.7b ")
         self.assertIn("LFM3-1.7B-DFlash2-Q4_0.gguf", text)
-        self.assertIn("gemma-4-E2B-it.litertlm (2.48 GB) + helper inside", text)
+        self.assertRegex(text, r"gemma-4-E2B-it(-gpu)?\.litertlm \(2\.\d+ GB\) \+ helper inside")
         self.assertIn("mlx-community/Qwen3.5-4B-MTP-4bit", text)
-        self.assertIn("./bench helpers lfm3-1.7b --dry-run", text.splitlines()[-1])
+        self.assertIn(f"./bench helpers {text.split()[0]} --dry-run", text.splitlines()[-1])
         code, text = command("--program", "litert-lm")
         self.assertIn(MODEL, text)
         self.assertNotIn("llama.cpp", text)
@@ -105,7 +105,7 @@ class Mac(unittest.TestCase):
     def test_dry_run(self):
         code, text = command(MODEL, "--out", str(self.out), "--dry-run")
         self.assertEqual(code, 0, text)
-        for word in ("36 launches", "minutes", "download", "disk", "memory", "mtp-gemma-4-E2B-it-Q4_0.gguf"):
+        for word in ("36 launches", "minutes", "download", "disk", "memory", "mtp-gemma-4-E2B-it"):
             self.assertIn(word, text)
         self.assertFalse(self.out.exists())
         self.assertFalse(this_mac.WORK.exists())

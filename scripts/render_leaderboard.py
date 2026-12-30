@@ -5969,14 +5969,13 @@ def helper_settings(programs, litert_modes=()):
 
     def limits(program, key, words):
         asked = collections.defaultdict(set)
-        for model, helpers in table.get(program, {}).items():
-            for entry in helpers.values():
-                if entry.get(key):
-                    named = drafters.tracked_models().get(entry.get("model"))
-                    name = (named["name"] if named else logical_model(model)).split(" (")[0]
-                    if "/" in name:
-                        name = name.split("/")[-1].removesuffix("-GGUF").replace("-", " ")
-                    asked[entry[key], entry.get("where") == "inside"].add(name)
+        for mid, _, repo, _, entry in drafters.registrations({program: table.get(program, {})}):
+            if entry.get(key):
+                named = drafters.tracked_models().get(entry.get("model") or mid)
+                name = (named["name"] if named else logical_model(repo)).split(" (")[0]
+                if "/" in name:
+                    name = name.split("/")[-1].removesuffix("-GGUF").replace("-", " ")
+                asked[entry[key], entry.get("where") == "inside"].add(name)
         def count(size):
             if key == "blockSize":
                 return f"{size - 1} {'guess' if size == 2 else 'guesses'} with --draft-block-size {size}"
