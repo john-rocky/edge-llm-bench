@@ -45,7 +45,7 @@ jobs:
         run: python scripts/model_list.py check
       - name: Mac rungs partition their measured part rows
         if: ${{ !cancelled() }}
-        run: python scripts/validate_cells.py --check-rungs b a c g k
+        run: python scripts/validate_cells.py --check-rungs b a c g k n
       - name: every list that runs names a build of the pinned releases, or says why not
         if: ${{ !cancelled() }}
         run: python scripts/validate_cells.py --check-builds

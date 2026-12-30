@@ -1,0 +1,35 @@
+# One rung of matrices/dashboard-native-v1-mac.cells (part n of ops/dashboard-v1/schedule.json): every runtime of each model in it,
+# with the session anchor first. A model's rows never part, so every comparison stays inside one session. Gemma 4 E2B and E4B, LFM3.
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+
+# --- Gemma-4-E2B ---
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+# beside twins (2026-12-27): each line with beside=0.33.1 runs the 0.33.1 release in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "A newer release beside the pinned row"); the pinned line stays on 0.33.0.
+mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=0.33.1
+mac mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=0.33.1
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 exclude=another-public-file-of-this-model-runs-here
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=b13683 exclude=another-public-file-of-this-model-runs-here
+# beside twins (2026-12-25): each line with beside=b13683 runs the b13683 release in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "A newer release beside the pinned row"); the pinned line stays on b13368.
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=b13683
+
+# --- Gemma-4-E4B ---
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced exclude=another-public-file-of-this-model-runs-here
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced
+mac mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced
+mac mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced beside=0.33.1
+mac mlx-swift mlx-community/gemma-4-e4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced
+mac mlx-swift mlx-community/gemma-4-e4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced beside=0.33.1
+mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced exclude=another-public-file-of-this-model-runs-here
+mac llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced
+mac llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced beside=b13683
+
+# --- LFM3-1.7B: LiteRT-LM and MLX with 4 bits in body and embedding; llama.cpp with the maker's own Q4_K_M ---
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=0.33.1
+mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 beside=b13683

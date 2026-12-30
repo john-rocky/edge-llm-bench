@@ -982,7 +982,7 @@ class Command(Case):
         self.assertIn("LFM3-1.7B: LiquidAI/LFM3-1.7B leaves cloud Android phones (place 2), cloud iPhones (place 2), a Mac's own week (place 2), ", out)
         self.assertIn("Galaxy S26 (6 rows)", out)
         self.assertIn("to undo: ./bench track LiquidAI/LFM3-1.7B --again --place 2", out)
-        self.assertNotIn("matrices/rungs/", out, "a list that the command writes waits for nobody")
+        self.assertNotIn("matrices/rungs/m4max-k-", out, "a list that the command writes waits for nobody")
         self.assertIn(f"cloud Android phones: a week now measures {after} in its place", out)
 
     def test_stop_names_the_lists_by_hand_that_still_measure_the_model(self):

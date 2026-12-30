@@ -645,7 +645,7 @@
           "cells": "matrices/dashboard-text-v1-mac-b.cells",
           "mem_gb": 16,
           "expected_hours": 2.3,
-          "rungs": ["matrices/rungs/m4max-b-gemma-e4b-chat.cells", "matrices/rungs/m4max-b-gemma-e4b-long.cells", "matrices/rungs/m4max-b-qwen3-4b-chat.cells", "matrices/rungs/m4max-b-qwen3-4b-long.cells"],
+          "rungs": ["matrices/rungs/m4max-b-gemma-e4b-chat.cells", "matrices/rungs/m4max-b-gemma-e4b-long.cells", "matrices/rungs/m4max-b-qwen3-4b-chat.cells", "matrices/rungs/m4max-b-qwen3-4b-long-gpu.cells", "matrices/rungs/m4max-b-qwen3-4b-long-cpu.cells"],
           "_rungs_doc": "Since 2026-12-20: the part split into one file per model and task (every arm, its own anchor), for short daytime sittings; the part counts done for the week once every rung has an admitted session (dashboard_job.part_sessions). A night sitting still runs the part whole."
         },
         {
@@ -661,7 +661,8 @@
           "cells": "matrices/dashboard-native-v1-mac.cells",
           "own_set": "matrices/dashboard-native-v1-mac.cells",
           "mem_gb": 48,
-          "expected_hours": 1.2,
+          "expected_hours": 1.35,
+          "rungs": ["matrices/rungs/m4max-n-1.cells", "matrices/rungs/m4max-n-2.cells"],
           "_doc": "The forced task for the GPU files of parts a, b and u, LFM3 and MiniCPM5. Allow two launches per Gemma 4 E4B row."
         },
         {
