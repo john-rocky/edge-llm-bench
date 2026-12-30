@@ -104,6 +104,5 @@
   "mac mlx-swift openbmb/MiniCPM5-2B-MLX native-benchmark-1024x256 context-tokens=2048 cooldown=300 runs=4"
  ],
  "schema": "dashboard-job-session.v1",
- "job": "dashboard-v1",
- "not_in_this_commit": 1
+ "job": "dashboard-v1"
 }

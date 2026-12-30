@@ -1,2 +1,0 @@
-# Measured in this run and not in this folder's data, one per line (runtime, model, task: why).
-mlx-swift openbmb/MiniCPM5-2B-MLX long-context-1024-gen256: another prompt length
