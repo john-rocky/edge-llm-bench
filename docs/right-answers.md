@@ -11,9 +11,12 @@ To ask just one program, add `--runtime litert-lm`, `--runtime llama.cpp` or
 Use the programs for [the four short questions](model-list.md#adding-a-model).
 On Linux the downloads from `./bench setup` work too. Otherwise put
 `llama-server` on your path or install `litert-lm-api` in the Python that runs
-the command. On a Mac, MLX folders take `mlx-lm`, the Python package.
+the command. MLX folders take `mlx-lm` on a Mac or on Linux.
+On Linux with an NVIDIA card, install `mlx[cuda12]` or `mlx[cuda13]` to match your CUDA version.
 MLX defaults to the GPU and the others to the CPU. To choose, add
 `--backend cpu` or `--backend gpu`.
+On Linux a GPU count names the NVIDIA card if `nvidia-smi`
+finds just one or `CUDA_VISIBLE_DEVICES` selects one by number or UUID.
 
 The number beside a speed is how many of the first 300 questions of the
 GSM8K test set the file answered with the right number. Add `--questions all`
@@ -159,7 +162,7 @@ On a Mac, run this once from the checkout.
 ```
 
 A waiting file needs the count of its MLX file too, so `--max-gb` has to fit both.
-MLX's file of Gemma 4 E4B has 5.15 GB. MLX files can only be counted on a Mac.
+MLX's file of Gemma 4 E4B has 5.15 GB.
 
 Both start at 01:00 local time. Cron misses a start during sleep. On a
 logged-in Mac the launch agent can start on waking, even in the daytime.

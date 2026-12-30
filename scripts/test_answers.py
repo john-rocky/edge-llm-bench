@@ -79,6 +79,36 @@ class Batch:
         self.running.clear()
 
 
+class Nvidia(unittest.TestCase):
+    @unittest.skipIf(os.name == "nt", "the stand-in is a shell script")
+    def test_nvidia_smi(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, PATH=folder):
+            os.environ.pop("CUDA_VISIBLE_DEVICES", None)
+            self.assertIsNone(maths.nvidia_card())
+            tool = Path(folder) / "nvidia-smi"
+            tool.write_text("""#!/bin/sh
+test "$2" = --format=csv,noheader || exit 1
+case "$1" in
+    --query-gpu=name) echo 'NVIDIA L4'; echo 'Tesla T4' ;;
+    --query-gpu=index,name) echo '0, NVIDIA L4'; echo '1, Tesla T4' ;;
+    --query-gpu=uuid,name) echo 'GPU-abcdef12-1234-1234-1234-123456789abc, NVIDIA L4'
+                           echo 'GPU-abcdef34-1234-1234-1234-123456789abc, Tesla T4' ;;
+    *) exit 1 ;;
+esac
+""")
+            tool.chmod(0o755)
+            self.assertIsNone(maths.nvidia_card())
+            for visible, name in (("1", "Tesla T4"), ("GPU-abcdef34-1234-1234-1234-123456789abc", "Tesla T4"),
+                                  ("GPU-abcdef1", "NVIDIA L4"), ("GPU-9999", None),
+                                  ("GPU-abcdef", None), ("2", None), ("0,1", None), ("", None), ("-1", None)):
+                with self.subTest(visible=visible), patch.dict(os.environ, CUDA_VISIBLE_DEVICES=visible):
+                    self.assertEqual(maths.nvidia_card(), name)
+            for script, name in (("echo 'NVIDIA L4'", "NVIDIA L4"), ("echo 'NVIDIA L4'; exit 1", None),
+                                 ("echo 'NVIDIA made up'", None), ("exit 0", None)):
+                tool.write_text(f"#!/bin/sh\n{script}\n")
+                self.assertEqual(maths.nvidia_card(), name)
+
+
 class Answers(unittest.TestCase):
     def setUp(self):
         stack = contextlib.ExitStack()
@@ -98,9 +128,13 @@ class Answers(unittest.TestCase):
         self.fewer, self.trained = 1, 40960
         self.files = [self.file(rt, "Small-1B", rt) for rt in check.ASK]
         self.lines = []
+        self.smi = MagicMock(return_value="")
+        stack.enter_context(patch.dict(os.environ))
+        os.environ.pop("CUDA_VISIBLE_DEVICES", None)
         for obj, name, value in (
             (maths, "RESULTS", self.results), (asked, "ROOT", str(self.root)),
             (maths, "computer", lambda: ("Linux x86_64", "Intel Xeon E5-2620 v3")), (maths, "room", lambda *a: 4096),
+            (maths.subprocess, "check_output", self.smi),
             (answers.model_bits, "hub_files", MagicMock(side_effect=ConnectionError("no network here"))),
             (answers, "kind", lambda runtime, path: self.kind), (answers, "installed", lambda rt: "program"), (compare, "this_computer", lambda: compare.DEVICE),
             (answers.model_list, "compiled_ids", lambda: {}), (compare, "memory_bytes", lambda: 10**10),
@@ -285,6 +319,34 @@ class Answers(unittest.TestCase):
         text = self.command("--missing", "--backend", "gpu", "--dry-run")
         self.assertIn("mlx-swift: 2 left out: no public download with a known size", text)
         self.assertEqual(text.count(folder["sha256"][:12]), 1)
+
+    def test_linux_lists_mlx_only_with_mlx_lm(self):
+        mlx = self.files[-1]
+        self.lines = [self.line(mlx)]
+        inventory = self.root / "inventory.json"
+        plan = self.root / "plan.json"
+        plan.write_text(json.dumps(mlx))
+        why = "it is measured on a Mac only"
+        with patch.object(compare, "this_computer", return_value="windows"):
+            self.assertIn(why, self.command("--missing", "--dry-run"))
+        with patch.object(compare, "this_computer", return_value="linux-cpu"):
+            with patch.object(answers, "installed", return_value=None):
+                self.assertIn("1 left out: " + why, self.command("--missing", "--dry-run"))
+                self.command("--missing", "--inventory", str(inventory))
+                self.assertEqual(json.loads(inventory.read_text()), [])
+                self.assertIn(why, self.command("--missing", "--file-plan", str(plan), "--dry-run", code=2))
+            self.assertIn(mlx["sha256"][:12], self.command("--missing", "--dry-run"))
+            self.command("--missing", "--inventory", str(inventory))
+            entry, = json.loads(inventory.read_text())
+            self.assertEqual(entry["sha256"], mlx["sha256"])
+            self.command("--missing", "--file-plan", str(plan), "--dry-run")
+            self.command("small", "--runtime", "mlx-swift", "--backend", "cpu", "--questions", "3")
+            self.smi.assert_not_called()
+            self.smi.return_value = "NVIDIA L4\n"
+            self.command("small", "--runtime", "mlx-swift")
+            path, = self.results.glob("*/*.jsonl")
+            record = maths.checked(path.read_bytes(), {mlx["sha256"]})
+            self.assertEqual((record["backend"], record["machine"]), ("gpu", "NVIDIA L4"))
 
     def test_short_mlx_check_sets_its_device_before_loading(self):
         core = sys.modules["mlx.core"]
@@ -950,6 +1012,44 @@ class Answers(unittest.TestCase):
             run(file)
             self.assertEqual(measure.call_count, 5)
 
+    def test_only_a_gpu_count_on_linux_asks_for_a_card(self):
+        args = SimpleNamespace(backend="cpu", engine="litert-lm 1.0")
+
+        def machine():
+            return maths.identity(self.files[0], args, 4096)["machine"]
+
+        self.smi.return_value = "Tesla T4\n"
+        self.assertEqual(machine(), "Intel Xeon E5-2620 v3")
+        args.backend = "gpu"
+        for where in (("macOS", "Apple M4 Max"), ("Windows", "Intel Core")):
+            with patch.object(maths, "computer", return_value=where):
+                self.assertEqual(machine(), where[1])
+        self.smi.assert_not_called()
+        self.assertEqual(machine(), "Tesla T4")
+        self.assertLessEqual(self.smi.call_args.kwargs["timeout"], 5)
+        self.smi.side_effect = check.subprocess.TimeoutExpired("nvidia-smi", 2)
+        self.assertEqual(machine(), "Intel Xeon E5-2620 v3")
+
+    def test_a_card_name_starts_the_count_again_and_is_checked(self):
+        args = "small", "--runtime", "litert-lm", "--backend", "gpu"
+        self.command(*args, "--questions", "3")
+        self.smi.return_value = "NVIDIA A100-SXM4-80GB\n"
+        self.assertIn("machine changed", self.command(*args))
+        self.assertEqual(len(self.prompts), 303)
+        path, = self.results.glob("*/*.jsonl")
+        known = {self.files[0]["sha256"]}
+        record = maths.checked(path.read_bytes(), known)
+        self.assertEqual(record["machine"], "NVIDIA A100-SXM4-80GB")
+        for name in ("NVIDIA L4", "NVIDIA GeForce RTX 4080 SUPER", "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+                     "Tesla T4", "NVIDIA GeForce RTX 5080 Laptop GPU", "NVIDIA H100 80GB HBM3"):
+            with self.subTest(name=name):
+                maths.checked(maths.line(dict(record, on="Windows", machine=name)).encode(), known)
+        for changes in (dict(backend="cpu"), dict(on="macOS"), dict(machine="NVIDIA"), dict(machine="NVIDIA RTX"),
+                        dict(machine="Intel NVIDIA L4"), dict(machine="NVIDIA L4 other"), dict(machine="Tesla T4\n"),
+                        dict(machine="NVIDIA L" + "4" * 180), dict(machine="NVIDIA RTX 6000 " + "PRO " * 12 + "Edition")):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                maths.checked(maths.line(dict(record, **changes)).encode(), known)
+
     def test_recount_rejects_bad_scores_extra_fields_and_unknown_files(self):
         self.command("small")
         record = json.loads(next(self.results.glob("*/*.jsonl")).read_text())
@@ -1179,8 +1279,9 @@ class Answers(unittest.TestCase):
         # The MLX file that it is held against comes to the top with it, and a cell that waits fills none.
         self.assertEqual(order(*self.lines, dict(self.line(mlx), waits=True)), ["large-mlx-swift", "held", "large-llama.cpp", "alone", "large-litert-lm"])
         self.assertEqual(order(*[dict(self.line(held), waits=True)] * 9, *self.lines), ["held", "large-mlx-swift", "large-llama.cpp", "alone", "large-litert-lm"])
-        # On Linux the MLX file keeps its place and its reason.
-        with patch.object(compare, "require_memory"), patch.object(compare, "this_computer", lambda: "linux-cpu"):
+        # On Linux without mlx-lm the MLX file keeps its place and its reason.
+        with patch.object(compare, "require_memory"), patch.object(compare, "this_computer", lambda: "linux-cpu"), \
+                patch.object(answers, "installed", lambda rt: rt != "mlx-swift"):
             text = self.command("--missing", "--dry-run")
         self.assertIn("1 left out: it is measured on a Mac only", text)
         self.assertEqual([x.split(",")[0] for x in text.splitlines() if ", about " in x], ["Huge-9B", "Large-2B", "Alone-0.5B", "Large-2B"])

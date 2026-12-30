@@ -302,7 +302,8 @@ def unavailable(file, args):
     rt = file["runtime"]
     if why := nowhere(file, args.missing):
         return why
-    if rt == "mlx-swift" and args.device != compare.DEVICE:
+    linux_mlx = rt == "mlx-swift" and args.device == "linux-cpu" and installed(rt)
+    if rt == "mlx-swift" and args.device != compare.DEVICE and not linux_mlx:
         return "it is measured on a Mac only"
     if file["bytes"] > args.max_gb * 1e9:
         return f"larger than --max-gb {args.max_gb:g}"
@@ -310,7 +311,7 @@ def unavailable(file, args):
         compare.require_memory([file])
     except ValueError as exc:
         return str(exc)
-    if installed(rt):
+    if linux_mlx or installed(rt):
         return None
     if args.device == "linux-cpu":
         import linux_engines
