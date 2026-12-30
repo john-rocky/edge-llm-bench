@@ -1,0 +1,98 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-30T04:43:21+00:00",
+ "written_by": "scripts/session_check.py 71840a52a",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/MiniCPM5-2B/int8_v0200 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "On-device AI means using artificial intelligence directly on your phone, laptop, or other device instead of sending data to a remote server. Think of it like h…",
+   "run_rules": {
+    "046875A3-A6B9-415B-A485-877A7C1E45B6": [],
+    "4543B1C9-F615-422C-8A59-81DB60512FBF": [],
+    "4579B544-6D99-4C9B-8985-A5905576C359": [],
+    "5525F625-6D70-42CF-A3F8-2A94B829C029": [],
+    "7E7BB409-D1E7-47F5-80DB-25B43B08E5EA": [],
+    "909F80E7-054F-49B0-80E6-3AE4B66A3DD5": [],
+    "B28D1F04-F156-4E9F-99DC-F09CE3E3E23F": [],
+    "C28826BB-01F5-495E-A806-971C97588192": [],
+    "C9317BCF-16E3-4A96-913B-38AC8DC5302E": [],
+    "D590C2FB-8594-48A6-A596-41BB2DA184AF": [],
+    "E7202136-C9D5-4ACE-A5C0-2546FE8A40CF": [],
+    "F5B30542-40C0-4678-89CD-D3DBDDBCCD67": []
+   }
+  },
+  "llama.cpp openbmb/MiniCPM5-2B-GGUF/Q8_0 short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "<think> Hmm, the user is asking about \"on-device AI\" in simple terms. This seems like a straightforward definition question. I should break it down into basic …",
+   "run_rules": {
+    "0D9D6F17-97B4-4A27-8393-186F25A799A9": [],
+    "110CA88F-0EE5-401B-98DC-AA271B75DF8F": [],
+    "4CEB68E6-E3F1-4CCB-8F97-810E5A0D0F75": [],
+    "4DC8D0D2-F7B5-4B26-86C4-940C008DB981": [],
+    "677DE3C0-2A13-4155-80F9-4E9EA4A5CAD0": [],
+    "6F1D5CFB-1C25-43D0-8BED-837EB38E8F42": [],
+    "AE006597-AA9B-480C-832B-0117992E4929": [],
+    "AFDD1BA4-ECA3-41DE-899C-16B2F5478B4E": [],
+    "B393E8F0-EF22-4BEF-8AF2-6FA2AC4FABE4": [],
+    "C805B4F1-CB6D-4E51-9E34-2B719E67B338": [],
+    "F51C8C1E-3D6B-469C-B529-FE9A806B58A6": [],
+    "F711FD9A-D0B0-4CAE-B727-14FA5D4F4238": []
+   }
+  },
+  "mlx-swift mlx-community/MiniCPM5-2B-8bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "<think> Hmm, the user is asking about \"on-device AI\" in simple terms. This seems like a straightforward definition question. I should break it down into core c…",
+   "run_rules": {
+    "00758F3B-A377-4DE8-8F82-A9E95B451FA3": [],
+    "08107365-85A4-4650-828D-8BF5CDE1B959": [],
+    "1BFA2C1B-D6E7-4B96-9B51-6A87C6FF7101": [],
+    "2B1241F4-A879-4112-AAE8-CC9DAD07DA60": [],
+    "43967D57-DDA5-404D-BF92-16113379974C": [],
+    "490E856E-39EE-4B55-AC3B-52359BAA69A4": [],
+    "5518D23E-B9C4-4E0D-96D9-11ACA1B1B860": [],
+    "652C3B5A-BDEB-4C5F-89AB-3AD76EC27934": [],
+    "8652692E-13FF-4100-B453-0B53C908ADE6": [],
+    "9CD722A2-1879-4492-9BE5-4B0AFDCA303F": [],
+    "B74A66F3-A5B7-4C1F-870E-C3C145EED571": [],
+    "F05CDAF4-7782-469B-B8DD-C2530AA4FDC8": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 9,
+   "runs_off": 0,
+   "detail": "9 of 9 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "1C206AC5-AD74-4F69-B400-6AE20FB1F746": [],
+    "1CBD3BC4-9FFF-4875-99E6-41A23285D8CD": [],
+    "4D267273-0D02-41B2-8A7F-0FA95AC22132": [],
+    "546DB3D8-F981-43DC-A7E7-950A14526BC8": [],
+    "90E8C5B2-665B-4EC0-A3D2-D6215E0B2C40": [],
+    "9EDC707A-9E98-4B67-8798-7D71786A1525": [],
+    "B8BDFBE0-AAA2-4C41-AD24-97B2A3ADC862": [],
+    "DCC813AE-54C0-4166-8FF7-090B90187DE8": [],
+    "E9833061-D784-42C8-A534-EC4DBE20EBEB": []
+   }
+  }
+ }
+}

@@ -1,0 +1,4 @@
+BUSY llama_cpp_openbmb_MiniCPM5-2B-GGUF_Q8_0_short-chat_ctx2048.jsonl 2026-12-30T04:26:11Z other programs used at least six cores or 10% of GPU time
+BUSY mlx-swift_mlx-community_MiniCPM5-2B-8bit_short-chat_ctx2048.jsonl 2026-12-30T04:30:34Z other programs used at least six cores or 10% of GPU time
+BUSY mlx-swift_mlx-community_MiniCPM5-2B-8bit_short-chat_ctx2048.jsonl 2026-12-30T04:32:33Z other programs used at least six cores or 10% of GPU time
+BUSY mlx-swift_mlx-community_MiniCPM5-2B-8bit_short-chat_ctx2048.jsonl 2026-12-30T04:41:07Z other programs used at least six cores or 10% of GPU time

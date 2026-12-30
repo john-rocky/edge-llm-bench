@@ -1,0 +1,8 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-30 13:22:59
+cells: matrices/thin-minicpm-w8.cells
+rounds: 3 alternate=1 runs-per-launch=4 gate=off
+BUSY_WAIT llama_cpp_openbmb_MiniCPM5-2B-GGUF_Q8_0_short-chat_ctx2048.jsonl 180 s
+BUSY_WAIT mlx-swift_mlx-community_MiniCPM5-2B-8bit_short-chat_ctx2048.jsonl 37 s

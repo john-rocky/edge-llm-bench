@@ -1,0 +1,21 @@
+== round 1 2026-12-30 13:22:59
+13:22  up 43 days, 15:18, 3 users, load averages: 9.90 11.75 11.01
+ %CPU   PID COMM
+ 49.0  53423 another app
+ 29.9  15714 remotepairingd
+ 25.6  29630 another app
+ 23.2   1067 WindowServer
+== round 2 2026-12-30 13:31:14
+13:31  up 43 days, 15:26, 3 users, load averages: 6.27 8.38 9.56
+ %CPU   PID COMM
+ 47.8   1067 WindowServer
+ 31.8  33669 another app
+ 20.2  30576 another app
+ 16.4  29630 another app
+== round 3 2026-12-30 13:36:13
+13:36  up 43 days, 15:31, 3 users, load averages: 8.33 7.73 8.85
+ %CPU   PID COMM
+ 44.9   1067 WindowServer
+ 30.8  24138 another app
+ 23.5  29630 another app
+  9.3  28614 another app
