@@ -28,7 +28,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4": {
   "read_from": "unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_K_M.gguf",
@@ -64,7 +65,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "01af83106fee8d2494c4821bd3df524348c5b7c5e056be3d0811157b9b7cd435": {
   "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_int8_gpu_composite_v0200.litertlm",
@@ -140,7 +142,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "0223231e1033d41f574b92faf39e34a3e07f09d697759cf9a1c10ed7f458df83": {
   "read_from": "litert-community/LFM2-700M/LFM2-700M_int8_v0200.litertlm",
@@ -213,7 +216,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 130560
  },
  "02a9799c379982a6a8fccda31009cd0874e4129447f46cf41b53836605c3bd7c": {
   "read_from": "mlx-community/LFM2.5-2.6B-4bit",
@@ -306,7 +311,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5376
  },
  "032169e7ae7a154b181c08736dc2f2b78505b43966c7d58cd515d34c24bde465": {
   "read_from": "litert-community/granite-4.2-3b/granite-4.2-3b_int8.litertlm",
@@ -441,7 +447,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "03e2b787357f34c165fb0e4e7fb2b1e1f0bf09dc21f9981065fdd10939b5c9ac": {
   "read_from": "litert-community/LFM2-2.6B/LFM2-2.6B_int4_gpu_composite_v0190.litertlm",
@@ -645,7 +652,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "06450adad456ebbc783de276217ffafe3f455777d5d3ed7b5a058fd2c462b880": {
   "read_from": "lmstudio-community/Olmo-3-7B-Think-GGUF/Olmo-3-7B-Think-Q8_0.gguf",
@@ -686,7 +694,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "0651ab6e0c15145ef115c1485ce76c461406c058c7ec8ee823b933544d72c7ef": {
   "read_from": "unsloth/Olmo-3-7B-Think-GGUF/Olmo-3-7B-Think-Q4_0.gguf",
@@ -728,7 +737,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "0689d67d5693af17c6701be70f5fd1bb9f03dbe99b22f2831d7f21c0282c6ea1": {
   "read_from": "lmstudio-community/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q8_0.gguf",
@@ -771,7 +781,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2304,
+  "vocab_size": 201024
  },
  "06ae3ca30bb4d7f98b4a34444cf67d31ce822d71af91de7ad5b3f808d4508e2a": {
   "read_from": "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu.litertlm",
@@ -814,7 +826,8 @@
      "INT2 per channel": 1.0
     }
    }
-  }
+  },
+  "helper": "inside"
  },
  "07f01c099cabdbc07d9af944d5dd51e3e6169345ebd7dcddb3fc0be54a9235cc": {
   "read_from": "mlx-community/NVIDIA-Nemotron-3-Nano-4B-4bit",
@@ -886,7 +899,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024
  },
  "0967d902ed270d07cb374a1972bb5da4338d2a303b565cf4eb7948b958e751ab": {
   "read_from": "LiquidAI/LFM2-700M-GGUF/LFM2-700M-Q8_0.gguf",
@@ -916,7 +930,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1536,
+  "vocab_size": 65536
  },
  "096a84703a334662086e4b46b6a4dd896bad10a46f67cd84a53cfe1420b24717": {
   "read_from": "lmstudio-community/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0.gguf",
@@ -957,7 +973,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "09abea2119bb36907ddb971814462468c1b6866b7006d2db393dace9230b2d98": {
   "read_from": "LiquidAI/LFM3-VL-2B-MLX-8bit",
@@ -1080,7 +1097,8 @@
      "Q4_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1536
  },
  "0ad885ffd4bb022fc4f0d33a3308fa108ef8613159d3b3a67e23abca056b7a6c": {
   "read_from": "unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0.gguf",
@@ -1110,7 +1128,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024
  },
  "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0": {
   "read_from": "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it.litertlm",
@@ -1235,7 +1254,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "0c0a29a1660ce33bb26e41c7967448682776121c6ab149bfc64398a6cb7a972e": {
   "read_from": "ggml-org/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF/NVIDIA-Nemotron-3.5-Bolt-E4B-Q8_0.gguf",
@@ -1278,7 +1298,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "0c14dd6142a1337b4e1589ae437e0f4893023b504f61d3861d406b8e5ca1096e": {
   "read_from": "litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4.litertlm",
@@ -1521,7 +1542,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "0dc7638539067268774c275a14a6ec9c7e01f7eeb2cff606c8590361fa527e4c": {
   "read_from": "openbmb/MiniCPM5-1B-GGUF/MiniCPM5-1B-Q8_0.gguf",
@@ -1562,7 +1584,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1536,
+  "vocab_size": 130560
  },
  "0df3f39c97bb40ec0a8388f5b30d087581dd1198c1628b790f4dbd3b1a309e7b": {
   "read_from": "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0.gguf",
@@ -1603,7 +1627,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "0e274ae407899818bdf08f0d62bd8408a41088e7cf8aaa2f89ffffe656de370b": {
   "read_from": "mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf",
@@ -1644,7 +1669,9 @@
      "Q4_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096,
+  "vocab_size": 100352
  },
  "0e27564db8608fd13fdf51e23d63746c1cef2cc47db5360664cab93c123b501d": {
   "read_from": "mlboydaisuke/granite-4.2-8b-MLX-w4e8",
@@ -1769,7 +1796,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5120
  },
  "0ea6afb49790861d3cee7e44dabc6cc0d28d2148a95283ab0fa64c375938e43c": {
   "read_from": "LiquidAI/LFM2.5-1.2B-JP-GGUF/LFM2.5-1.2B-JP-Q4_0.gguf",
@@ -1799,7 +1827,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "10a4a58fd90010bccee13cd1d8f2091760942e4f40109958e9f9179c12efae9e": {
   "read_from": "LiquidAI/LFM2.5-1.2B-Instruct-MLX-8bit",
@@ -1860,7 +1890,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "11252e0fae6ac0bdad7ad66417bd46fc361ffc9c8134dd66d5558c7e220cd063": {
   "read_from": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200.litertlm",
@@ -1945,7 +1976,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 6656
  },
  "11a1d763418ae0a9382678ee6137db2092579faf06ecfea7583b0aa9e681d9e7": {
   "read_from": "litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8_v0200.litertlm",
@@ -2018,7 +2050,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1536
  },
  "12d047faeace2e4f4f8869956196039ee234d8bc2c6372402038d3524ff221e9": {
   "read_from": "bartowski/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-Q8_0.gguf",
@@ -2059,7 +2092,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 6656
  },
  "13ec3c4372dd41720ecf62ba07557514d7d0fff92f5fb058295742b4b9c3786b": {
   "read_from": "litert-community/MiniCPM5-1B/MiniCPM5-1B_dynamic_wi8_afp32.litertlm",
@@ -2241,7 +2275,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 128000
  },
  "15d46638661333ed9b520b5947333c3ebf9022ac370d5e33ac2726b2d114c183": {
   "read_from": "unsloth/LFM2-700M-GGUF/LFM2-700M-Q4_0.gguf",
@@ -2271,7 +2307,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1536,
+  "vocab_size": 65536
  },
  "1614e0f497ec2300a1f36c326ca845a98e5da134f37c23e8ba39e4da69f754a8": {
   "read_from": "mlx-community/Qwen3.5-2B-4bit",
@@ -2381,7 +2419,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "177b57e1da0847ab7ec2d203842a74649b5745cb1903dd398b982ac6b117309d": {
   "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_gpu_composite_v0190.litertlm",
@@ -2600,7 +2639,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "1b19cef95f45262988c3a82319cc0018022ef4a930ee11182425023587cd2ca5": {
   "read_from": "ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0.gguf",
@@ -2630,7 +2670,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "1b69b7e765387778195c044b5aa1db9c5232568f9dbdc4704b940f612b7d7498": {
   "read_from": "unsloth/Qwen3.5-9B-MTP-GGUF/Qwen3.5-9B-Q4_0.gguf",
@@ -2710,7 +2751,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2816
  },
  "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529": {
   "read_from": "unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_M.gguf",
@@ -2762,7 +2804,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5120,
+  "helper": "inside"
  },
  "1c478f7e3a281a3a53d98f35af22a975ad2c326832ffb83a6c7703d7a92ca321": {
   "read_from": "mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf",
@@ -2792,7 +2836,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "1d218584fce6d80d40d5321d5527603f71204c23fb22d0117d68d5acc4097759": {
   "read_from": "lmstudio-community/LFM2.5-2.6B-GGUF/LFM2.5-2.6B-Q8_0.gguf",
@@ -2822,7 +2868,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 128000
  },
  "1d7a59af01abe14fbb378d4bbbffd9f2721d50a7648bcc75dffc70b0183ab92a": {
   "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_fast_prefill_gpu_composite_v0200.litertlm",
@@ -2914,7 +2962,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 128000
  },
  "1e8f4f1436196d410a0fc2bc267c76cd4ca0cec1911e7b2ae16808a4899ff14c": {
   "read_from": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048.litertlm",
@@ -3027,7 +3077,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5120,
+  "helper": "inside"
  },
  "205d91f525baf236c25adef4a1e3bfe23785a5e5dec72d906fe97e598548380b": {
   "read_from": "litert-community/G9v3-3B/G9v3-3B_int8.litertlm",
@@ -3109,7 +3161,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096,
+  "helper": "inside"
  },
  "229d569b1fe6d761967b11503afa11955e52f8abaa86ef005ccf242c8b8e2c63": {
   "read_from": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4_gpu_composite_v0200.litertlm",
@@ -3277,7 +3331,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "2517e337fbe6da0850a9bc1dfbe015690def3aedc362534429744735e9e110a3": {
   "read_from": "own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte",
@@ -3516,7 +3571,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3072,
+  "vocab_size": 131072
  },
  "29760e4a35be9dfeaa55d5ec42ea29efd74c0aa0e27b17215f819fecd9f741f6": {
   "read_from": "mlboydaisuke/Hy-MT3-1.8B-MLX-w8",
@@ -3582,7 +3639,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "29a9ca7269b37dd83ce6244d11f2f90a17a432a29ce096b51c4049fe0ca9adf4": {
   "read_from": "lmstudio-community/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q8_0.gguf",
@@ -3612,7 +3670,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3072,
+  "vocab_size": 131072
  },
  "29b48ba6cfbeae1f15485b6e8e76205647c2b334e305b5723bd91571c6ec6b59": {
   "read_from": "unsloth/Ministral-3-8B-Instruct-2512-GGUF/Ministral-3-8B-Instruct-2512-Q4_0.gguf",
@@ -3654,7 +3714,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096,
+  "vocab_size": 131072
  },
  "2a34894a724103a1b14fc2d28f294c94175b7fd764d89cf129eb3296be0e5a9c": {
   "read_from": "litert-community/G9v3-3B/G9v3-3B_int4.litertlm",
@@ -3915,7 +3977,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1536
  },
  "2e01bdbef438c1a57da21cfc9c040b271b563c0f77b8b7d1907a6154f962d0f1": {
   "read_from": "litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm",
@@ -4017,7 +4080,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "2faa985631539ea4007adfdfd73565bf99ee3c31b22f7b9fa9508ca1db993603": {
   "read_from": "lmstudio-community/gemma-4-12B-it-GGUF/gemma-4-12B-it-Q8_0.gguf",
@@ -4047,7 +4112,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3840
  },
  "2fad0aa11bb9e7aa491ff12f768954f9dd0a6e7d4ce4a897ca73ec420f3b90ae": {
   "read_from": "bartowski/MiMo-V2.6-Distill-Qwen-9B-GGUF/MiMo-V2.6-Distill-Qwen-9B-Q8_0.gguf",
@@ -4090,7 +4156,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3": {
   "read_from": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_ekv2048.litertlm",
@@ -4182,7 +4249,8 @@
      "Q4_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "30d5d309e77d48b44325fe8eee08f4201f99687752f9a4a77fa66498457b45f4": {
   "read_from": "lmstudio-community/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0.gguf",
@@ -4212,7 +4280,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "30fa7d96211e577e4868023c37ecd47af0c0ed16964a8d2a6b6eaac19c598bc0": {
   "read_from": "ornith-ai/Ornith-1.5-9B-MLX-8bit",
@@ -4299,7 +4368,8 @@
      "INT4 per channel": 1.0
     }
    }
-  }
+  },
+  "helper": "inside"
  },
  "31d3a3c630d4e71a7416498c42660dd3805066948acaec76a47e1ffac7010132": {
   "read_from": "unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0.gguf",
@@ -4345,7 +4415,8 @@
      "Q5_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1536
  },
  "326f483bb5cdc1099c2764dffc958d27cda2bd1b490e165d02155b0b91e1d6c3": {
   "read_from": "mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8",
@@ -4524,7 +4595,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 128000
  },
  "33adc1230e22c8b7acfc075e4fdb0f115ce3d396c1494f7b623dea4d672660d7": {
   "read_from": "ggml-org/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q8_0.gguf",
@@ -4565,7 +4638,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5120
  },
  "33bcc57074ec7b6eada5a90651ee546ec0c2b271002c22baf9f1b2dd1e8f75cb": {
   "read_from": "unsloth/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0.gguf",
@@ -4596,7 +4670,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024
  },
  "3419435aa7dcfec7ba4ddc153266a6b2c37b1ac2dab19d416939b992ab8b67ec": {
   "read_from": "mlboydaisuke/G9v3-3B-MLX-w4h8",
@@ -4723,7 +4798,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 154880
  },
  "35e3b25a3e2c32d4f8531379ba5e25783f4cde971fb53f9ca84ecdae7a5c9cf2": {
   "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_int8_gpu_composite_v0190.litertlm",
@@ -4831,7 +4908,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024
  },
  "3624c1b6039ceaf8bfaa92581401de40d25fab9bf914f31039a5940a0bc1ee15": {
   "read_from": "bartowski/gemma-4-12B-it-GGUF/gemma-4-12B-it-Q4_0.gguf",
@@ -4864,7 +4942,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3840
  },
  "368848420aa54cd01d3f1e46518c547336debaacec8ac44bb578cbbe775972e2": {
   "read_from": "mlx-community/MiniCPM5-2B-8bit",
@@ -4936,7 +5015,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "3712b9bd32cae83a22f67ee7a4466d8d7a4f21646ac8a07d19bf9418e8767a70": {
   "read_from": "ggml-org/gemma-4-12B-it-GGUF/gemma-4-12B-it-Q4_0.gguf",
@@ -4966,7 +5047,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3840
  },
  "3730903965b3e57bcad0a387110322ce66409559c356a1ae1b61701024e5ce60": {
   "read_from": "ggml-org/gemma-4-12B-it-GGUF/gemma-4-12B-it-Q8_0.gguf",
@@ -4996,7 +5078,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3840
  },
  "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4": {
   "read_from": "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q4_K_M.gguf",
@@ -5028,7 +5111,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "384bc877b6c37064982f96885bef69e4475919f5969218ed4e3b9399ae0340df": {
   "read_from": "LiquidAI/LFM2-2.6B-GGUF/LFM2-2.6B-Q4_K_M.gguf",
@@ -5162,7 +5246,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 130560
  },
  "39c71d0ca1a58a03abc1a1fe95f92c56bc94821c4bb14a21b4bc063ebd484675": {
   "read_from": "mlboydaisuke/edge-llm-bench-executorch/Qwen3-0.6B/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-g32-emb4g32-ctx2048.pte",
@@ -5291,7 +5377,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "3a63098e66eced123aa364348e17e5d5fbf51d5b85c3129805cceb846e2a820d": {
   "read_from": "litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int4_gpu.litertlm",
@@ -5629,7 +5716,8 @@
      "INT4 per channel": 1.0
     }
    }
-  }
+  },
+  "helper": "inside"
  },
  "3c3e71178cb56db6e355cacf38e5b2711e1acbd6eeff4b9870c6f2195d1652d3": {
   "read_from": "bartowski/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q8_0.gguf",
@@ -5672,7 +5760,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2304,
+  "vocab_size": 201024
  },
  "3e977de32dfb9377ff827f210091cce5d3c05c7b0f0b9b0c8005df7c0677a49b": {
   "read_from": "bartowski/Qwen_Qwen3.5-4B-GGUF/Qwen_Qwen3.5-4B-Q4_0.gguf",
@@ -5709,7 +5799,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560,
+  "helper": "inside"
  },
  "3eaddfbb49027f99d1b192abc3ddfb55ded6772a88fdde85c3042573e4dabdfa": {
   "read_from": "own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte",
@@ -5781,7 +5873,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024,
+  "vocab_size": 100352
  },
  "3ecb6a111c87cd1ebf51898b2f5472d2d4faeb639ca9dfa058d34fac19a3e77f": {
   "read_from": "unsloth/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-Q8_0.gguf",
@@ -5822,7 +5916,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 6656
  },
  "3f85ee21ad6b1b86991a5510ec4669098cea54763a9c46b6aad4d8936d265963": {
   "read_from": "litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8.litertlm",
@@ -5885,7 +5980,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "404b3f1227cf7fdfe13255871ba532d30da9491f4da45e598fca901820949e61": {
   "read_from": "litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8_ekv2048.litertlm",
@@ -5945,7 +6041,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "407c9dec5a813ebe4ed381e26b9b04f62b9041ea96f1a054ff9aa67c2fe46b36": {
   "read_from": "bartowski/Qwen_Qwen3.5-0.8B-GGUF/Qwen_Qwen3.5-0.8B-Q4_0.gguf",
@@ -5980,7 +6077,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024,
+  "helper": "inside"
  },
  "40d27b13e500963468f1fd1099863464a4a5e8f4682e934f9be8b54641b8c0c7": {
   "read_from": "ggml-org/LFM3-Omni-2B-GGUF/LFM3-Omni-2B-Q8_0.gguf",
@@ -6010,7 +6109,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "40ffba999ca45223c1713f130299e69b798b72fd561ea420300beb0adb49e191": {
   "read_from": "litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32_gpu_opt.litertlm",
@@ -6114,7 +6214,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
  },
  "41e6cfa4569045dc534096e6687e81b5ca5ab891010dcb2a9a1f05aadd907a86": {
   "read_from": "mlx-community/granite-4.0-350m-8bit",
@@ -6221,7 +6323,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3136,
+  "vocab_size": 131072
  },
  "4276ba7d3936355f2e856baee1e44d00ff456acc5b18a37c32624b5d72f6fb53": {
   "read_from": "litert-community/MiniTranslator-2B/MiniTranslator-2B_int8.litertlm",
@@ -6292,7 +6396,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024,
+  "vocab_size": 65536
  },
  "432aff5bd5d227bf61b7482a292eed0a69f8ae82c37bb72fbdc5d4158a83fd62": {
   "read_from": "Arki05/LFM3-1.7B-GGUF-shards/types/Q4_0.gguf",
@@ -6394,7 +6500,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "444406ddd926550c724ec18d5120a9d40ded44908a063b0e66e9a7e5464c652c": {
   "read_from": "unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_0.gguf",
@@ -6427,7 +6534,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024
  },
  "44d1e3d002b84f68fe22ebd5605499d5b4dcfa721f9db0160db1ec7d2519591e": {
   "read_from": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200.litertlm",
@@ -6531,7 +6639,8 @@
      "INT4 block 32": 1.0
     }
    }
-  }
+  },
+  "helper": "inside"
  },
  "4591e5ee10527739514d6db436b51169c882949e3858d30285aa997b0b253554": {
   "read_from": "bartowski/google_gemma-4-31B-it-GGUF/google_gemma-4-31B-it-Q4_0.gguf",
@@ -6564,7 +6673,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5376
  },
  "45e7c41ffad0a3bf992bd9c2788afb90401c489d92edee24fb620a1dfeb61439": {
   "read_from": "bartowski/LiquidAI_LFM2-2.6B-Exp-GGUF/LiquidAI_LFM2-2.6B-Exp-Q4_0.gguf",
@@ -6606,7 +6716,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "45e9e030cd4866852c84d8915efa3e6ea3fa4dcdebfe79990c90c57389113c21": {
   "read_from": "bartowski/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
@@ -6704,7 +6816,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4480,
+  "vocab_size": 131072
  },
  "46d813105b1ae677c28f2e83a79de0d2db1b84ec6a5e344a6fcfa8ce3eba90bf": {
   "read_from": "onnx-community/Qwen3-1.7B-ONNX/onnxruntime/webgpu/webgpu-int4-kld-block-32/model.onnx",
@@ -6928,7 +7042,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 128000
  },
  "49008e7cc7edadf154c8748904a89ee86eb6905d220aac568f6b7b92ca6aa0c6": {
   "read_from": "ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf",
@@ -6971,7 +7087,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30": {
   "read_from": "ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0.gguf",
@@ -7001,7 +7118,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024,
+  "helper": "inside"
  },
  "49dfe7e7c72abe7e90568b67cc4b803e465381d9e17da195a6f01b66cfa06a77": {
   "read_from": "HuggingFaceSwarms/SmolSwarm-9B-GGUF/SmolSwarm-9B-Q8_0.gguf",
@@ -7088,7 +7207,8 @@
      "Q5_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "4ad578ede8f4d8c92889512c68a382bcbb1c2bfcea4e1cad4cc1b3d73f19e160": {
   "read_from": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0200.litertlm",
@@ -7214,7 +7334,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024
  },
  "4b9aaa7d3179f77419e75e6ab5d47f698bd274c6db1687c1dd188a24bc8e8ff5": {
   "read_from": "mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf",
@@ -7244,7 +7365,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560,
+  "helper": "inside"
  },
  "4bf215d898a15780b611e9c497fdfbfc78228a6b86560a4e421a245632cb5586": {
   "read_from": "mlx-community/gemma-4-12B-it-4bit",
@@ -7316,7 +7439,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "4c96b2ff690766257852dfd51044996521ba0bacaf9939953e5aaabdfd50898a": {
   "read_from": "tiiuae/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q8_0.gguf",
@@ -7357,7 +7481,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3072,
+  "vocab_size": 130048
  },
  "4cb5a6b04aa2c370348f269d0648e439edd1ac815eb7a8e706aaea46c12d0b0e": {
   "read_from": "mlx-community/Qwen3.5-2B-8bit",
@@ -7502,7 +7628,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3136,
+  "vocab_size": 131072
  },
  "4f33e388582e62e8419bf78f77e25fab0bfd136914831d42cfd00195a5c02a6a": {
   "read_from": "litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8_gpu.litertlm",
@@ -7739,7 +7867,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "52113a3a591d0d6b80803eef467e3090f1edd0b59afbfab2acb772e7cbe1d02a": {
   "read_from": "own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-g64-bf16-ctx2048/Qwen3-0.6B-ET1.5.1-mlx-4w-g64-bf16-ctx2048.pte",
@@ -7936,7 +8065,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "helper": "inside"
  },
  "52a4385c1b26d67d59370e7f2b799b835a37f1d41bdb76dad1da975959819999": {
   "read_from": "unsloth/LFM2-2.6B-Exp-GGUF/LFM2-2.6B-Exp-Q4_0.gguf",
@@ -7966,7 +8097,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "52bfc2a5c49f1e41ebf84e92759cbaef25edcdcbd5737013f7ae66f5e0512ffd": {
   "read_from": "mlx-community/gemma-4-26b-a4b-it-8bit",
@@ -8288,7 +8421,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024
  },
  "5831829a287136979c3798c420c3e490ec367a13e3ac189c6f18a7002f978480": {
   "read_from": "mlx-community/gemma-4-e2b-it-4bit",
@@ -8450,7 +8584,8 @@
      "INT4 per channel": 1.0
     }
    }
-  }
+  },
+  "helper": "inside"
  },
  "5900744188c534bc20738ea31099b99caf7dc045f9671af2b5bf57baf4d5dfcb": {
   "read_from": "litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int4.litertlm",
@@ -8510,7 +8645,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "592acff23f60e19d7d6c2a820cc0801fd9d9ac590a6bf1744597f85f7c1d487b": {
   "read_from": "bartowski/nvidia_Nemotron-3-Nano-4B-GGUF/nvidia_Nemotron-3-Nano-4B-Q4_0.gguf",
@@ -8554,7 +8690,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3136,
+  "vocab_size": 131072
  },
  "59943d0f1e40212a1ffac9c172eb5eedff0f2bfcb02410389ddae3382ad66760": {
   "read_from": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8_ekv2048.litertlm",
@@ -8625,7 +8763,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 130560
  },
  "59a8853e055e69f820657b636bac0c173ea0413624d60acf2273c5d71234f2df": {
   "read_from": "mlx-community/LFM2.5-350M-8bit",
@@ -8760,7 +8900,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "5abcf699ce75520e56fc263846d3f3c5139ca2a59719f170e9acbcdebd537fe5": {
   "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int4.litertlm",
@@ -8905,7 +9046,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4480,
+  "vocab_size": 131072
  },
  "5c558b9b009e3ee69bde43e2b98a45d1f5afd316b9fbf447edd2ad4945a187bc": {
   "read_from": "unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q4_0.gguf",
@@ -8936,7 +9079,8 @@
      "Q4_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5376
  },
  "5c74c0ede371924357dff0cb6ba145bd67208b9b2389ded681adfff3f7608db7": {
   "read_from": "bartowski/Qwen_Qwen3.5-4B-GGUF/Qwen_Qwen3.5-4B-Q8_0.gguf",
@@ -8968,7 +9112,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560,
+  "helper": "inside"
  },
  "5cf23f750ab093fe6166dea139e9dc0efd6d9f5d75e8c870d5a66d766748c144": {
   "read_from": "bartowski/LiquidAI_LFM2-2.6B-Exp-GGUF/LiquidAI_LFM2-2.6B-Exp-Q8_0.gguf",
@@ -9009,7 +9155,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "5d849d5e277941db0b02bfedca84708260be747f58a84a34f1790a51b7b5b500": {
   "read_from": "LiquidAI/LFM2.5-1.2B-JP-MLX-4bit",
@@ -9176,7 +9324,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "5e9fb386cb1a14009b02b43b0e0f0043e248ad5a6d3c3521c9a516062509909a": {
   "read_from": "onnx-community/Qwen3-0.6B-ONNX/onnxruntime/webgpu/webgpu-int4-kld-block-32/model.onnx",
@@ -9256,7 +9406,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5120,
+  "helper": "inside"
  },
  "5ed8ab74ec36d2c78267c1e676eb32d888d826df469df78955e42cec46fb5b94": {
   "read_from": "litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm",
@@ -9417,7 +9569,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 130560
  },
  "5f7cbd0f4564e84342fc34321a09acb54b1a3da9215124e5bf444baa6dda152c": {
   "read_from": "unsloth/gemma-4-26B-A4B-it-GGUF/gemma-4-26B-A4B-it-Q8_0.gguf",
@@ -9449,7 +9603,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2816
  },
  "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d": {
   "read_from": "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it.litertlm",
@@ -9492,7 +9647,8 @@
      "INT2 per channel": 1.0
     }
    }
-  }
+  },
+  "helper": "inside"
  },
  "604e903d29d2e0bbcee3dad449adc3e022299bf8a2d1dc7bc0166470e88d2203": {
   "read_from": "bartowski/google_gemma-4-E4B-it-GGUF/google_gemma-4-E4B-it-Q4_0.gguf",
@@ -9538,7 +9694,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "60585553df37d8fa396368aef63ffeb236b2fe7c6b430652307a006e0f451e2c": {
   "read_from": "LiquidAI/LFM2.5-1.2B-JP-GGUF/LFM2.5-1.2B-JP-Q8_0.gguf",
@@ -9568,7 +9725,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "605d3c2647d7c58c1e4b5375ccb5702acf94c2611b4c8d4877812f8fdd32d053": {
   "read_from": "unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0.gguf",
@@ -9613,7 +9772,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1536
  },
  "61b70d0e2d66b7c03164c2a82e36f419f6266df713696b0c12d2cb5cc73e3af4": {
   "read_from": "bartowski/MiniCPM5-15B-A2.5B-GGUF/MiniCPM5-15B-A2.5B-Q4_0.gguf",
@@ -9663,7 +9823,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 130560
  },
  "61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35": {
   "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_mixed48_h1024.litertlm",
@@ -9812,7 +9974,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096,
+  "vocab_size": 100352
  },
  "62720411c566caf79b5e5fcc422d7f178418463a0bf3a33fbb9a96bcc3f23763": {
   "read_from": "litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4_gpu_composite_channels_last.litertlm",
@@ -9889,7 +10053,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2816
  },
  "62a9dc341c76d8714928775be3df072fd48aafb64527bc0d56ac86053efa3d28": {
   "read_from": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_v0200.litertlm",
@@ -10042,7 +10207,8 @@
      "INT4 block 32": 1.0
     }
    }
-  }
+  },
+  "helper": "inside"
  },
  "63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4": {
   "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
@@ -10135,7 +10301,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 128000
  },
  "653a2952162c2739a86dd78d59fd18a754666deb3d314bb106b9d093933240fc": {
   "read_from": "litert-community/Nanbeige4.2-3B/model_fp32act.litertlm",
@@ -10283,7 +10451,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 130560
  },
  "668ad28ae6c67a63ad8c40f431402d96ca3a711805208487fe03af24eac09bd5": {
   "read_from": "ggml-org/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
@@ -10384,7 +10554,8 @@
      "Q4_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "679317a593cb043b18926ebaca0b94ca5eb3bf53351e4015267aca05f801abf0": {
   "read_from": "LiquidAI/LFM3-1.7B-MLX-8bit",
@@ -10595,7 +10766,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 128000
  },
  "69ecf711c8b597570147bd3f4a9d9ba1f89ed096d33e4c90517cb806f00b0968": {
   "read_from": "mlx-community/Qwen3.5-0.8B-8bit",
@@ -10669,7 +10842,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "6d0bacd5913e925d5b91fcee9addfeb993b7b214f5224d73ed343ecc465e08a5": {
   "read_from": "bartowski/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf",
@@ -10713,7 +10887,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096,
+  "vocab_size": 100352
  },
  "6d2273a383b92dd7c5db0eb4c8dfeae13e805b485a6621c4b391ae179c2b5f28": {
   "read_from": "LiquidAI/LFM3-Omni-2B-GGUF/LFM3-Omni-2B-Q4_0.gguf",
@@ -10743,7 +10919,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "6e84c302241f4d1e44b6037e8e7f7832bab5a1b891a4a5f9e5b6827b0f9004ff": {
   "read_from": "bartowski/Nanbeige_Nanbeige4.2-3B-GGUF/Nanbeige_Nanbeige4.2-3B-Q4_0.gguf",
@@ -10787,7 +10964,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3072,
+  "vocab_size": 166144
  },
  "6f6904e2925d5389ed51390d6c731f752914025fd2d7ad7df9d45f9c24164397": {
   "read_from": "lmstudio-community/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf",
@@ -10830,7 +11009,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "6f969892ebf75c3cadcedffa55e32455eb962f65bb6202b9a3d827d20e890098": {
   "read_from": "LiquidAI/LFM2.5-350M-MLX-4bit",
@@ -11061,7 +11241,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3072,
+  "vocab_size": 131072
  },
  "71307ae4c3f01259a7ba73ced04dcca4932d9aa8c5e7ab479085c40f4eaff0b8": {
   "read_from": "unsloth/LFM2-2.6B-Exp-GGUF/LFM2-2.6B-Exp-Q8_0.gguf",
@@ -11091,7 +11273,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "7182e2362766bb9569209bbc24cf1a4cdfbb8ab161babdb2080c84fa62c08c2f": {
   "read_from": "bartowski/Qwen_Qwen3.5-0.8B-GGUF/Qwen_Qwen3.5-0.8B-Q8_0.gguf",
@@ -11121,7 +11305,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024,
+  "helper": "inside"
  },
  "71ea7128e8337e93de2476ff52978dd8d685b1d452ec18d271f752a80629e92c": {
   "read_from": "lmstudio-community/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0.gguf",
@@ -11151,7 +11337,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024,
+  "vocab_size": 65536
  },
  "7234c22920b42798d27a6d10521b150c6bbfd2a2ec727df65d69bdba0f9d9fcb": {
   "read_from": "mlboydaisuke/MiniCPM5-2B-LiteRT/MiniCPM5-2B_int4.litertlm",
@@ -11274,7 +11462,8 @@
      "Q5_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1536
  },
  "7453be098ba096654200229288b7d17e457ed21c1e1c90d0bb8f53234ed69420": {
   "read_from": "unsloth/LFM2.5-230M-GGUF/LFM2.5-230M-Q4_0.gguf",
@@ -11305,7 +11494,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024,
+  "vocab_size": 65536
  },
  "74bb7c53538ab2cc81b93f0c64da14a503159de68cff3c6770428d3850479db3": {
   "read_from": "bartowski/Qwen_Qwen3-1.7B-GGUF/Qwen_Qwen3-1.7B-Q8_0.gguf",
@@ -11346,7 +11537,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "74db78b4f550bf34464601b89cd1fc4f8d2cef4ce6f89347af03639d1276147d": {
   "read_from": "mlx-community/LFM2.5-1.2B-Thinking-8bit",
@@ -11407,7 +11599,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "75d4effc50f04b6684ebdb42b98d227dac2677503414aba8acffafafc0cfa69d": {
   "read_from": "LiquidAI/LFM2.5-2.6B-MLX-4bit",
@@ -11479,7 +11673,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3072,
+  "vocab_size": 130048
  },
  "76b68b2c2735f3808aff9f13bde07043fda24aad2be774aa1ff3d2ea750b553d": {
   "read_from": "own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte",
@@ -11565,7 +11761,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
  },
  "779a1718148d05ac971895136bf0eddfeba49ae3f3afbdb0bf4a693faba759e3": {
   "read_from": "lmstudio-community/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0.gguf",
@@ -11606,7 +11804,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024
  },
  "77ab58de5a76dfad05e13184c02fc18a9d9aba7149364e5689964fdccd558b9e": {
   "read_from": "lmstudio-community/granite-4.0-micro-GGUF/granite-4.0-micro-Q8_0.gguf",
@@ -11636,7 +11835,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
  },
  "79b179a017316d8c76d0ae2fcaa00ef093fc979cbd05bd11f7047bc9170f0a77": {
   "read_from": "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu.litertlm",
@@ -11759,7 +11960,8 @@
      "TQ2_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "7a1324a45ad578012305ede8910177606f058d400c0eb1f4bd339ede77d2c730": {
   "read_from": "mlboydaisuke/MiniTranslator-2B-MLX-w8",
@@ -12025,7 +12227,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "7bd9550b13190d53fb5e0d4d8857a7a08612ee72e7691b0b3c36b00837376a22": {
   "read_from": "unsloth/Qwen3.6-27B-GGUF/Qwen3.6-27B-Q4_0.gguf",
@@ -12071,7 +12275,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5120
  },
  "7c201d0bc9a6052e87ae5c50236301c545b2c05f19300022b4a1b114ebcbff9e": {
   "read_from": "mlx-community/Qwen3.6-27B-8bit",
@@ -12229,7 +12434,8 @@
      "Q4_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3840
  },
  "7cf17764e801dfc221476a585cf2fb2c3687b3ffabec201c76b1862439fdbc3b": {
   "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_gpu_composite_v0200.litertlm",
@@ -12365,7 +12571,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3072,
+  "vocab_size": 130048
  },
  "7f32184dba549025e054e51eaa64661bc1b60dadc555515557ef495f90304e7d": {
   "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int8_ekv2048.litertlm",
@@ -12436,7 +12644,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096,
+  "vocab_size": 131072
  },
  "7fd5dc3f31f6dcddf9ceaad02c0dee90195e65c431b45668e7d238fe10428879": {
   "read_from": "litert-community/LFM2-2.6B/LFM2-2.6B_int4.litertlm",
@@ -12613,7 +12823,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3072,
+  "vocab_size": 130048
  },
  "809626574d0cb43d4becfa56169980da2bb448f2299270f7be443cb89d0a6ae4": {
   "read_from": "unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0.gguf",
@@ -12654,7 +12866,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "81d4c5931c42f34789267445139dbdb196073760b99e11fbc7067fa2d2d7d629": {
   "read_from": "unsloth/NVIDIA-Nemotron-3-Nano-4B-GGUF/NVIDIA-Nemotron-3-Nano-4B-Q8_0.gguf",
@@ -12695,7 +12908,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3136,
+  "vocab_size": 131072
  },
  "82af51c80f8c2913430aa020f97bd3d4708c5fc49c5bfbff09ac012f3c2132d2": {
   "read_from": "ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf",
@@ -12736,7 +12951,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096,
+  "vocab_size": 100352
  },
  "82fb2908775746754020a79f8a2a6cf8f806fbb7757c5e1d2ccdb3cf729d99a6": {
   "read_from": "litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int4.litertlm",
@@ -12820,7 +13037,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3072,
+  "vocab_size": 166144
  },
  "83bbdbb27c8a2b8636e554f364dad63f76588d4dec4629c819093a0317f07da8": {
   "read_from": "bartowski/LiquidAI_LFM2.5-2.6B-GGUF/LiquidAI_LFM2.5-2.6B-Q8_0.gguf",
@@ -12850,7 +13069,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 128000
  },
  "84af091514b304c0ca3aee7ab4dbb69e1ea83cc52e805ccb82e4a1b3c66b127c": {
   "read_from": "lmstudio-community/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
@@ -12891,7 +13112,9 @@
      "Q4_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 6656,
+  "vocab_size": 202048
  },
  "855be85429300602eda72958547614703541b7d6dd965a8f8f6052b85a7aa935": {
   "read_from": "LiquidAI/LFM2.5-230M-GGUF/LFM2.5-230M-Q8_0.gguf",
@@ -12921,7 +13144,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024,
+  "vocab_size": 65536
  },
  "859e530e41a6f16e615fbbfb2cf448861b58122d9045bb44ea18d1e348095fe4": {
   "read_from": "mlx-community/Qwen3.5-9B-MLX-4bit",
@@ -13010,7 +13235,8 @@
      "Q5_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "85d94fbe158d173444ad2b95c4c90845784ec04a0c918190aa029e3c4fc2e42f": {
   "read_from": "bartowski/LiquidAI_LFM2.5-1.2B-Instruct-GGUF/LiquidAI_LFM2.5-1.2B-Instruct-Q8_0.gguf",
@@ -13040,7 +13266,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "85e32858daafad55b7bcd6b97a1343ee0661188e8036f9862d14d6b563142f50": {
   "read_from": "LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q4_0.gguf",
@@ -13070,7 +13298,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024,
+  "vocab_size": 65536
  },
  "865465c513cc1e87ded7bad233bb2846c3392968e8339db0ddaf76a4a5c66f1b": {
   "read_from": "litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int8.litertlm",
@@ -13143,7 +13373,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "86ec4d2d36b3a3b982fc90ff7a95b673f85444d6cfc70d926320d9e460b66d53": {
   "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200.litertlm",
@@ -13203,7 +13434,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "878e5d1926ecc4930e24c62de43a7038edeeb0c57446231086b139892984a5fd": {
   "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm",
@@ -13332,7 +13565,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
  },
  "886d04aabec7715438189ff64f62b489b033e072bcc0fbdfd9f484d57f52ae3e": {
   "read_from": "mlboydaisuke/granite-4.2-8b-LiteRT/granite-4.2-8b_int8.litertlm",
@@ -13518,7 +13753,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 154880
  },
  "8c2b72eb5861304fcfd5e82f1eddd6efa4115737f4239fd216a028a8852413ef": {
   "read_from": "mistralai/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q8_0.gguf",
@@ -13548,7 +13785,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3072,
+  "vocab_size": 131072
  },
  "8c2f07f26af9747e41988551106f149b03eb9b5cb6df636027b6bf6278473300": {
   "read_from": "Qwen/Qwen3-4B-GGUF/Qwen3-4B-Q8_0.gguf",
@@ -13578,7 +13817,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "8c66b4da86cedcce06d12243e692a0483a9fb3dbf3007e36cae3faa21d5d1a85": {
   "read_from": "bartowski/Qwen_Qwen3.6-27B-GGUF/Qwen_Qwen3.6-27B-Q4_0.gguf",
@@ -13626,7 +13866,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5120,
+  "helper": "inside"
  },
  "8cf86608d58658bfad9bbe5907f114f6d343250e4f91fe29034cfac9dc55ca22": {
   "read_from": "litert-community/Qwen3.6-35B-A3B/qwen36_35b_a3b_mixed_int8_cpu_ekv4096.litertlm",
@@ -13773,7 +14015,8 @@
      "Q4_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1536
  },
  "8e6d4533d76c2c3391378a06efb1ee836f3087cade7d6403908b37c0b00a9fe4": {
   "read_from": "mlx-community/LFM2.5-8B-A1B-MLX-8bit",
@@ -13920,7 +14163,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "8ff356115e7d4704e1798af5b0f94af1bfe2d788efae25369aac63e31086269e": {
   "read_from": "litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int8.litertlm",
@@ -14174,7 +14418,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "helper": "inside"
  },
  "91c6dd8437572206c6dbfb1e58af92f8cbb2d904583c587b646d37d0ee2f6d16": {
   "read_from": "bartowski/mistralai_Ministral-3-8B-Instruct-2512-GGUF/mistralai_Ministral-3-8B-Instruct-2512-Q8_0.gguf",
@@ -14215,7 +14461,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096,
+  "vocab_size": 131072
  },
  "91d0f30598e610bce3bf1ddce4558365c7000aef4a1dfe75dabf26dab2373e80": {
   "read_from": "openbmb/MiniCPM5-2B-MLX",
@@ -14328,7 +14576,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3072,
+  "vocab_size": 131072
  },
  "921388ae832dad358e3198a7db45f292095beb644cee8b719ee3aadd64565afc": {
   "read_from": "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0200.litertlm",
@@ -14401,7 +14651,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3840
  },
  "92d7d2e57b9d9bf9b3cba2cdcb2434578a0168721c06fa224dc75755701aad2a": {
   "read_from": "litert-community/MiniCPM-V-4.7-1B/MiniCPM-V-4.7-1B_int8.litertlm",
@@ -14475,7 +14726,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "930a5559fbf2ae0c7ff17c3628974c334770c86e392b9dd55bef224a14e8ee07": {
   "read_from": "mlboydaisuke/edge-llm-bench-executorch/Qwen3-4B/Qwen3-4B-ET1.5.1-xnnpack-8da4w-g32-emb4g32-ctx2048.pte",
@@ -14593,7 +14845,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024
  },
  "94867fc29ccf3e1fe422ddede11f6c858ec063af181ce59251fc602c3e99ded6": {
   "read_from": "litert-community/Qwen3.8-27B/Qwen3.8-27B_wi4b32_32k.litertlm",
@@ -14723,7 +14976,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096,
+  "vocab_size": 131072
  },
  "94ae3287c3fd09983dc549d16e81404fc0d8d47a37f4ccc3247b0b8e0a6959d0": {
   "read_from": "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4.litertlm",
@@ -14794,7 +15049,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1536,
+  "vocab_size": 65536
  },
  "9551fbaab0ced12f17f4070d2f7e36d0d9952750a8bde616137a91323f6afa9d": {
   "read_from": "LiquidAI/LFM2.5-1.2B-JP-202606-GGUF/LFM2.5-1.2B-JP-202606-Q4_0.gguf",
@@ -14824,7 +15081,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "9595dafb4ed15aa02512c8ea26188744192a6f09530eae0a2747bd3ada96cd36": {
   "read_from": "ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0.gguf",
@@ -14854,7 +15113,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024,
+  "vocab_size": 100352
  },
  "95b9322dc81f577be1d966f508bc2fa3ec2cda56a556347d3cdf71cfefaba591": {
   "read_from": "LiquidAI/LFM2-2.6B-Exp-GGUF/LFM2-2.6B-Exp-Q4_K_M.gguf",
@@ -14938,7 +15199,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096,
+  "helper": "inside"
  },
  "96a42f913739867535d7d8ee2037ac74f7d2d8d858f08da9afb511af79459af5": {
   "read_from": "ggml-org/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-Q8_0.gguf",
@@ -14979,7 +15242,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 6656
  },
  "97129cb622ef2f9c1c64f62501a6789f2b2b2757922da9dce57c141269f46db5": {
   "read_from": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8.litertlm",
@@ -15234,7 +15498,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "98b3e9bdb2ead54776c067ed4e53143380070ac33b1a2e7957a7d8d6bb7367b5": {
   "read_from": "litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8.litertlm",
@@ -15388,7 +15653,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 128000
  },
  "9a317c59b529dc536661452abfb670874a5baf8e3a1aaf5b40993c01bb12c013": {
   "read_from": "bartowski/zai-org_GLM-4.7-Flash-GGUF/zai-org_GLM-4.7-Flash-Q4_0.gguf",
@@ -15436,7 +15703,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 154880
  },
  "9a5cf7b6e7da83910a4e4deba0aa53a1c7361f3e68321242d625860a00c54f04": {
   "read_from": "mlx-community/gemma-4-e4b-it-8bit",
@@ -15723,7 +15992,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
  },
  "9f1f46ca2f659105e9fbbce630be190ffeaf4f4f746b2f9b716ddcf82e1802b4": {
   "read_from": "ggml-org/Ministral-3-8B-Instruct-2512-GGUF/Ministral-3-8B-Instruct-2512-Q8_0.gguf",
@@ -15764,7 +16035,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096,
+  "vocab_size": 131072
  },
  "9f2b18d2caa4a1b8f849dd8bcdcdd9bf8ad8f379fc77506704112621637783c4": {
   "read_from": "litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int8.litertlm",
@@ -15870,7 +16143,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
  },
  "a0705a4147322f9a24eda095caa614bab081aebf1e9a973c66cd70ffea729a04": {
   "read_from": "mlx-community/MiniCPM5-1B-8bit",
@@ -16211,7 +16486,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "a44b0e06af0c97cece312f6dca52b3639d038d1a74a2e194b22e159f9ccdbb21": {
   "read_from": "bartowski/Qwen_Qwen3.5-9B-GGUF/Qwen_Qwen3.5-9B-Q4_0.gguf",
@@ -16259,7 +16535,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096,
+  "helper": "inside"
  },
  "a461e78574278f178d348b8fb83a9e4a8cb978728ce25a9dfcefe87e096061c6": {
   "read_from": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0190.litertlm",
@@ -16345,7 +16623,8 @@
      "Q4_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "a55e574e997468e8544d791d755b0584ad373400372ceb1df997c0089b03596f": {
   "read_from": "mlx-community/gemma-4-e4b-it-4bit",
@@ -16478,7 +16757,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "a62c4b475bb5998391d520d29f2617dbdc197a46b9dcca9ca693a96bfdde5b51": {
   "read_from": "bartowski/MiniCPM5-2B-GGUF/MiniCPM5-2B-Q8_0.gguf",
@@ -16519,7 +16799,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 130560
  },
  "a653baff2603c85ab1ee78467a35993e056e20075ea50cffa9375c3920ad48de": {
   "read_from": "unsloth/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q4_0.gguf",
@@ -16549,7 +16831,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "a680f44a06920e5d689774823782006aa3acc8db95750323373b24139b67e348": {
   "read_from": "unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q8_0.gguf",
@@ -16590,7 +16874,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5120,
+  "helper": "inside"
  },
  "a6be80ed54a90d47e5c0ef6f1cf087c1162edc327781ff3ce9a2018b2d66f6ef": {
   "read_from": "bartowski/google_gemma-4-26B-A4B-it-GGUF/google_gemma-4-26B-A4B-it-Q4_0.gguf",
@@ -16627,7 +16913,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2816
  },
  "a713fb11a774da7302a23e15373cdcb15c973bd0dbb1eb7863cc4f1a91da5470": {
   "read_from": "mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf",
@@ -16668,7 +16955,8 @@
      "Q4_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "a72e976d3685f005a82b64ef79f1a7739a5a9e87fbf2e1cdf2093d4e96ae635e": {
   "read_from": "mlx-community/LFM2.5-1.2B-Thinking-4bit",
@@ -16742,7 +17030,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5120,
+  "helper": "inside"
  },
  "a84c192e0051fe45fbdfbc4be9645d2e1dc039ac5779b73a31b8310885e7f02a": {
   "read_from": "litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_v0200.litertlm",
@@ -16874,7 +17164,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "a9db4c0ab23bb3c676f5fea5521d7a9301c577834a1cabf3430ab826fb68195a": {
   "read_from": "ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q4_0.gguf",
@@ -16904,7 +17196,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024,
+  "vocab_size": 100352
  },
  "aa342804689b929a522befeee54b2a2597f9e283610a605bef60e4e924ff9fd3": {
   "read_from": "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_gpu.litertlm",
@@ -17067,7 +17361,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "ab211334af7a90d48f72c7e9b13dcc52a491f5236352797662e675433b19e079": {
   "read_from": "LiquidAI/LFM2.5-1.2B-Thinking-MLX-8bit",
@@ -17139,7 +17434,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 130560
  },
  "abcc434c5cb37d38cd1bedf3e8495fe2befa46be4e34fbd3a53ea325c1d7b2ef": {
   "read_from": "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0190.litertlm",
@@ -17257,7 +17554,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024
  },
  "aca14ee02bc555ce6703fd0e7d4518c92e731bc3b3d05b1af428fd015c28286f": {
   "read_from": "bartowski/Qwen_Qwen3.6-27B-GGUF/Qwen_Qwen3.6-27B-Q8_0.gguf",
@@ -17300,7 +17598,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5120,
+  "helper": "inside"
  },
  "ad15eac82bdbe2b61eba5803a289e6eef435a7efe5a9e11fd3a5020345872e49": {
   "read_from": "LiquidAI/LFM2.5-230M-MLX-4bit",
@@ -17374,7 +17674,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 154880
  },
  "ae42ea189a16962329a0d1573421f4f66fcd11d0ad71af8c8b111e752dacfa26": {
   "read_from": "litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8_gpu.litertlm",
@@ -17458,7 +17760,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "aedfa27316a66f6e312410e28ec75dfdddbafab5448ca3ea1d29acedabd2adb8": {
   "read_from": "litert-community/LFM2.5-230M/LFM2.5-230M_int8_ekv2048.litertlm",
@@ -17631,7 +17934,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096,
+  "vocab_size": 100352
  },
  "b07264600b21d45a96d5bbe4df0f51cf3640aacfbad340f54ab338e1f2397ae9": {
   "read_from": "LiquidAI/LFM3-VL-2B-MLX-4bit",
@@ -17755,7 +18060,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897": {
   "read_from": "unsloth/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q4_K_M.gguf",
@@ -17787,7 +18094,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "b2021742dad920260eea1a2fe3f7ebacc6f4963b4242ea3211f6bdb46e494a8e": {
   "read_from": "bartowski/google_gemma-4-31B-it-GGUF/google_gemma-4-31B-it-Q8_0.gguf",
@@ -17817,7 +18125,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5376
  },
  "b276bf560789c07ed96722bbcb0b47b89f109d2f2d9e07710300c40043ca45ed": {
   "read_from": "LiquidAI/LFM2.5-8B-A1B-MLX-8bit",
@@ -17880,7 +18189,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5376
  },
  "b36edc2604adcc4d29d27d521444de74bef4722c0cd9694158726b78fe6ac65e": {
   "read_from": "litert-community/Qwen3.6-35B-A3B/qwen36_35b_a3b_int8_gpu_afp32_ekv4096.litertlm",
@@ -18024,7 +18334,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2816
  },
  "b52506a168e28ee1f038437acf25d503330f84e9b7a865037763034d7a753a87": {
   "read_from": "mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf",
@@ -18065,7 +18376,9 @@
      "Q4_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5120,
+  "helper": "inside"
  },
  "b58fe056b5435070240de259f3f981aa38fee96825bbd78c088d5fd90e46f2b5": {
   "read_from": "bartowski/Qwen_Qwen3.5-9B-GGUF/Qwen_Qwen3.5-9B-Q8_0.gguf",
@@ -18108,7 +18421,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096,
+  "helper": "inside"
  },
  "b61cc1a2d529281934ce80cedbf7a3133baeb42953609e8e157ceb5800157c21": {
   "read_from": "ggml-org/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-Q4_K-00001-of-00003.gguf",
@@ -18196,7 +18511,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "b78c1171786072fe6a820df196392b7823822ab6206bb8df4113051642ecf7a0": {
   "read_from": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048.litertlm",
@@ -18339,7 +18656,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "b95b09c6f55c88763c0fbc2090a521d978bc4c11a6b9b0878acee1be32908437": {
   "read_from": "litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200.litertlm",
@@ -18509,7 +18828,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1536
  },
  "bb1dcd5b1f7616fc94b60965394352497f1941ae161f88ef662e3bd2c7620f3b": {
   "read_from": "litert-community/Inkling-2-Mini/Inkling-2-Mini_int8.litertlm",
@@ -18595,7 +18915,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "helper": "inside"
  },
  "bcaf3e1fc7ee93a7dc2eb4d973ea2fbdcabe8f3fb00b589b86d07ab46ab7245a": {
   "read_from": "onnx-community/Qwen3-4B-ONNX/onnxruntime/webgpu/webgpu-int4-kld-block-32/model.onnx",
@@ -18668,7 +18990,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096,
+  "vocab_size": 131072
  },
  "bd1eef40a7fdb1ba9728ec977bd4aab40fb76993d6ec37377fd6522703dc88a5": {
   "read_from": "unsloth/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q4_0.gguf",
@@ -18699,7 +19023,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3072,
+  "vocab_size": 131072
  },
  "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517": {
   "read_from": "unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_K_M.gguf",
@@ -18817,7 +19143,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024,
+  "vocab_size": 65536
  },
  "be647507ce6cde229b838924d47bfff9763171105563f7f908670dae57c4dbe2": {
   "read_from": "bartowski/Qwen_Qwen3.5-2B-GGUF/Qwen_Qwen3.5-2B-Q8_0.gguf",
@@ -18847,7 +19175,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "helper": "inside"
  },
  "becfe7371b47288861aeaa2dcf5681063beb09a6df0a21f13f1d6ed1c41b650a": {
   "read_from": "bartowski/HuggingFaceSwarms_SmolSwarm-9B-GGUF/HuggingFaceSwarms_SmolSwarm-9B-Q4_0.gguf",
@@ -18953,7 +19283,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1536,
+  "vocab_size": 65536
  },
  "c0027b0da1999903d89095ad4bacacf07c76ca99cedf3c0ff45eeb9174c95be5": {
   "read_from": "mlboydaisuke/Qwen3.8-27B-MLX-w4h8",
@@ -19068,7 +19400,8 @@
      "INT4 block 32": 1.0
     }
    }
-  }
+  },
+  "helper": "inside"
  },
  "c159d1518f16bc42533d9a09f034eb598b670341adc2b08b9a9751614aea71eb": {
   "read_from": "bartowski/Qwen_Qwen3-0.6B-GGUF/Qwen_Qwen3-0.6B-Q8_0.gguf",
@@ -19109,7 +19442,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024
  },
  "c1a8bb3307eba523c910e30a45677094dc07770e4103438f19d9d7b5368e1d7f": {
   "read_from": "LiquidAI/LFM2.5-1.2B-Thinking-MLX-4bit",
@@ -19183,7 +19517,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "c2438cb9c050220e667366b4beeca4daac56e693b226420674f53fc40f007c49": {
   "read_from": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8.litertlm",
@@ -19246,7 +19581,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3072,
+  "vocab_size": 131072
  },
  "c36d5e6be0d91124d8b995f5ad4e1ab0d307f6d95cdd08308820350dbd96ad15": {
   "read_from": "ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0.gguf",
@@ -19289,7 +19626,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1536
  },
  "c39d56c378e21f6c8cf664df8e82c89762725399bea710f007777b231f19315a": {
   "read_from": "mlx-community/GLM-4.7-Flash-8bit",
@@ -19406,7 +19744,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "c40c8a9239dbc2d8874c5508110b9b1f3d325376eecffdba7bce2dcb49a0207c": {
   "read_from": "lmstudio-community/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0.gguf",
@@ -19436,7 +19775,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "c470091d31c4ada174ee5c2547daa020e930593cbca5ca8ca385ce8ff59a2fdf": {
   "read_from": "bartowski/Qwen_Qwen3-1.7B-GGUF/Qwen_Qwen3-1.7B-Q4_0.gguf",
@@ -19478,7 +19819,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "c4763a66780871dc656a5b579cd23fe8a77efbe2d253b03a693efa713de2c371": {
   "read_from": "unsloth/granite-4.0-micro-GGUF/granite-4.0-micro-Q4_0.gguf",
@@ -19509,7 +19851,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
  },
  "c4e69ac5f475994aeeb121cdbb2fe851a1ecf9cbd1eea73d4b5de3842da7ddf2": {
   "read_from": "mlx-community/Qwen3-0.6B-8bit",
@@ -19624,7 +19968,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 130560
  },
  "c5906aebced63602be5e2681b7df34a44eee222c9143fd7d296a6aa75967cf7d": {
   "read_from": "litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it-gpu.litertlm",
@@ -19654,7 +20000,8 @@
      "INT4 per channel": 1.0
     }
    }
-  }
+  },
+  "helper": "inside"
  },
  "c5c39666d62fd87c9c2463254e38c11637d5f6e421bb634233e08c4d009b96f6": {
   "read_from": "mlx-community/Qwen4-35B-A3B-4bit",
@@ -19780,7 +20127,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "c6718c2d7472f1f8566eb992c95b995a6626e407e582192070c73f36dcfcd1a3": {
   "read_from": "litert-community/granite-4.2-3b/granite-4.2-3b_int4_mac_gpu_v0200.litertlm",
@@ -19927,7 +20276,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "c8b738f8fd857fbf0051abdcbd877de4f7eeba2ed0f0dd9b6e47212d28ad5f0d": {
   "read_from": "mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf",
@@ -19968,7 +20318,9 @@
      "Q4_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 130560
  },
  "c8c14f1a2f2af2865dc87ba4aadc952123e92f6f3c9a742a9d7e3634a65f9874": {
   "read_from": "own-export/coreai-models-1.0.0/qwen3_0_6b_mixed_4bit_8bit_static",
@@ -20186,7 +20538,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3136,
+  "vocab_size": 131072
  },
  "caae791080d5dcb98fef1fdec4fae50c63c868375674217e5da9453e81e8c16a": {
   "read_from": "mlx-community/gemma-4-e2b-it-8bit",
@@ -20261,7 +20615,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "cde1ef6d6c0e9e52c81c376b9cc4a6b04ff3f34cf95597b85db16992f86939c4": {
   "read_from": "litert-community/LFM2-700M/LFM2-700M_int4.litertlm",
@@ -20450,7 +20805,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024,
+  "vocab_size": 100352
  },
  "d095f0806c707bc6ae73b902f5bf265a11c91d1b69c6ef288fd2ea5a4df79804": {
   "read_from": "litert-community/Falcon-H1R-7B/Falcon-H1R-7B_int4.litertlm",
@@ -20543,7 +20900,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 154880
  },
  "d1724bceffe8ea9597c876e597b05b250337e6ffcd636b082d0b653b0e880776": {
   "read_from": "mlx-community/LFM2-700M-4bit",
@@ -20617,7 +20976,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "d208665ab1cd3a69f7a9a4bc59430e8448c8093d9b06334f566ac59d6d504a03": {
   "read_from": "ggml-org/gemma-4-26B-A4B-it-GGUF/gemma-4-26B-A4B-it-Q4_0.gguf",
@@ -20649,7 +21009,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2816
  },
  "d247513f435907304416d49da63075f94cefa6c6127a07076f125be1b1cb1cd4": {
   "read_from": "mlx-community/Qwen4-35B-A3B-8bit",
@@ -20778,7 +21139,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
  },
  "d3c27243da3958001d228c73d165daecd60ff5b022f07c17ac67769270e94803": {
   "read_from": "litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0190.litertlm",
@@ -21031,7 +21394,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2304,
+  "vocab_size": 201024
  },
  "d5808e5874e660a85ab45b2da00c9e3b4a003621249a333772232d1a703e4d67": {
   "read_from": "unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q8_0.gguf",
@@ -21061,7 +21426,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5376
  },
  "d5e0491428e225027d79c4790443e5cbb3551f6898fb8b03b965da0c0ff2329b": {
   "read_from": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4.litertlm",
@@ -21121,7 +21487,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "d6702088983b3a997db5299558a37d2fd924a94daf2b09bd42c4e618c6f694a4": {
   "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8.litertlm",
@@ -21296,7 +21664,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "d7b69642a443c602393ff1b62d7b9df453d5e3a211df0d7364685acee5a1539b": {
   "read_from": "mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf",
@@ -21337,7 +21706,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1536,
+  "vocab_size": 130560
  },
  "d7ba74ffa506a825250b5080b8f4bc47c9d4bbc43164c73c8c23f1f0f90d45f1": {
   "read_from": "mlx-community/MiniCPM5-1B-4bit",
@@ -21531,7 +21902,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "da2572f16c06133561ce56accaa822216f2391ef4d37fba427801cd6736417d4": {
   "read_from": "ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0.gguf",
@@ -21572,7 +21944,8 @@
      "Q4_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024
  },
  "da7e637cb41884232c6aa73393200491efae2b7033a840ca43cf662f105461e2": {
   "read_from": "bartowski/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0.gguf",
@@ -21602,7 +21975,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "db758a1df202c8190e7bc4dd527ff00e4f8478e662977fbe5b471f7e652028fb": {
   "read_from": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm",
@@ -21741,7 +22115,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91": {
   "read_from": "meta-models/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
@@ -21782,7 +22157,9 @@
      "Q4_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 6656,
+  "vocab_size": 202048
  },
  "df0fd4ee07072c607c29a0a1cb4f98918426cca12f45a2776bdd6ee6d09a4de3": {
   "read_from": "unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf",
@@ -21823,7 +22200,8 @@
      "Q4_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "df6050b608af02f7c2ea3e21d0519ee61f7b5a38a4e4f23e687ce5e201ae2681": {
   "read_from": "lmstudio-community/Ministral-3-8B-Instruct-2512-GGUF/Ministral-3-8B-Instruct-2512-Q8_0.gguf",
@@ -21864,7 +22242,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096,
+  "vocab_size": 131072
  },
  "df8f4559d7a5f12f2b26d50f777d10d8914efd428131e8755a9276a191279ec9": {
   "read_from": "mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf",
@@ -21905,7 +22285,9 @@
      "Q4_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
  },
  "dfbf080c8ffeb3caf48d7da7e8ceeb4f0fb1caf254975bfcf8e69afddc11d8d2": {
   "read_from": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv4096.litertlm",
@@ -22051,7 +22433,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "e13ee48e08d866f1b1e183d34110ccc820421cc9479086602f7fff9850e39438": {
   "read_from": "bartowski/allenai_Olmo-3-7B-Think-GGUF/allenai_Olmo-3-7B-Think-Q4_0.gguf",
@@ -22093,7 +22476,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "e146bbc25f099c13f9e149ea1b74b03a57583ad4e481e6bcd3067cfb44139b19": {
   "read_from": "mlboydaisuke/Qwen3.6-27B-LiteRT/Qwen3.6-27B_int8.litertlm",
@@ -22164,7 +22548,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024
  },
  "e19fcdad9951136060e81e53c8ee72860f0abe8ca4dc0adba76dee16bd296d58": {
   "read_from": "bartowski/granite-4.2-3b-GGUF/granite-4.2-3b-Q8_0.gguf",
@@ -22205,7 +22590,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
  },
  "e1a61bf937bc60726e18626e97f7ee9bfd2574d95744c2ed909de98b78006fbe": {
   "read_from": "LiquidAI/LFM2.5-2.6B-GGUF/LFM2.5-2.6B-Q4_0.gguf",
@@ -22235,7 +22622,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 128000
  },
  "e2a215d8238dc35790b80bfc698dbc13628394c5304b75dfb07f59dbe050c5b0": {
   "read_from": "litert-community/LFM2.5-230M/LFM2.5-230M_int8_v0200.litertlm",
@@ -22326,7 +22715,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461": {
   "read_from": "litert-community/Qwen3-1.7B/Qwen3_1.7B.litertlm",
@@ -22397,7 +22788,8 @@
      "Q4_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1536
  },
  "e56476632cf65ab1a32c135aead9eba4278f3bd3eb0499aa74304566d6e27d5b": {
   "read_from": "lmstudio-community/Qwen3.6-35B-A3B-GGUF/Qwen3.6-35B-A3B-Q8_0.gguf",
@@ -22440,7 +22832,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "e6e1117b59b41f911d85b476019d2275463f60c55192370b4015118d377ad7f9": {
   "read_from": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4.litertlm",
@@ -22597,7 +22990,9 @@
      "Q4_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096,
+  "vocab_size": 131072
  },
  "e7aed04386d9b874d80e3a1e17de17b37b12dd981eb378317742c16c66a6ab86": {
   "read_from": "bartowski/HuggingFaceSwarms_SmolSwarm-9B-GGUF/HuggingFaceSwarms_SmolSwarm-9B-Q8_0.gguf",
@@ -22668,7 +23063,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "e8a583198523fe1119120061ed68fc3ce14dd1052ef53815014c867b307b9e37": {
   "read_from": "bartowski/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q4_0.gguf",
@@ -22716,7 +23113,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2304,
+  "vocab_size": 201024
  },
  "e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64": {
   "read_from": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
@@ -22903,7 +23302,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "eaf8d22e42800e0f1def3faa47ccfa0a5b6671e72be5ad17a94076768064a700": {
   "read_from": "LiquidAI/LFM3-1.7B-MLX-8bit",
@@ -22977,7 +23377,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "ec11666b6129f0b4fe893760b66797f22e1c478a561b40e365f2b6930729b8d2": {
   "read_from": "unsloth/LFM2.5-8B-A1B-GGUF/LFM2.5-8B-A1B-Q8_0.gguf",
@@ -23009,7 +23410,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 128000
  },
  "ed0c92df29ea582624ab21680ee085acc462fe11b046a946c33cfdc5e0cabd2b": {
   "read_from": "litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int4_v0200.litertlm",
@@ -23205,7 +23608,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5120,
+  "helper": "inside"
  },
  "edf14464839660206b1604dbaa6ca500fc7c88c63e5a070f9ea248aa1458ffc0": {
   "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
@@ -23415,7 +23820,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "f0230fa27053b222f1398942799bc76279485fc12627a0a6a921869a22961cb5": {
   "read_from": "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_gpu.litertlm",
@@ -23576,7 +23982,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5120,
+  "helper": "inside"
  },
  "f11cb8596bccec49d280aa1eee3a35d51e0bc4dac4ad4a0480067976820f45a7": {
   "read_from": "mlx-community/Qwen3.6-35B-A3B-4bit",
@@ -23661,7 +24069,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5120
  },
  "f189cedbe18dc524dd74014b23431081262bc9fcc57c18fec7a7a25149246570": {
   "read_from": "ggml-org/Qwen3.6-35B-A3B-GGUF/Qwen3.6-35B-A3B-Q8_0.gguf",
@@ -23704,7 +24113,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048
  },
  "f1a30a5db4add40594d87581bd9b2738d765f48554e19ca6ac257c000abddb50": {
   "read_from": "mlx-community/Qwen3.8-27B-8bit",
@@ -23829,7 +24239,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3840
  },
  "f2834e91fa1dbf72af07c9431674fab8f038b1892ef944c281a05b3a0c838b4b": {
   "read_from": "litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0190.litertlm",
@@ -23908,7 +24319,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2816
  },
  "f31197d6f10129c343b9dc04140c9c671de0afc871ca258b52d43313e53a00a6": {
   "read_from": "litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int2_gpu.litertlm",
@@ -24065,7 +24477,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
  },
  "f4f40598fab918dee266dbc8ba24a8a05e30f48c9e916af29c2c8f3630388111": {
   "read_from": "litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8.litertlm",
@@ -24181,7 +24595,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
  },
  "f5a2fd2d73d43070c9c88c204ea7c196d8e9110092521320ddf7a80b7b673fe5": {
   "read_from": "bartowski/zai-org_GLM-4.7-Flash-GGUF/zai-org_GLM-4.7-Flash-Q8_0.gguf",
@@ -24224,7 +24640,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 154880
  },
  "f5acbb9c286217e70895e627d6aa87c715e3991543fde52f6f50ff627aac8e85": {
   "read_from": "mlx-community/LFM2-2.6B-Exp-4bit",
@@ -24362,7 +24780,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024,
+  "vocab_size": 65536
  },
  "f69ad02ee21c1087b50aa7de457630072f67f39d035bcd1414a4627868e1a6bb": {
   "read_from": "LiquidAI/LFM3-1.7B-MLX-4bit",
@@ -24423,7 +24843,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2048,
+  "vocab_size": 65536
  },
  "f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a": {
   "read_from": "unsloth/Qwen3-4B-GGUF/Qwen3-4B-Q4_K_M.gguf",
@@ -24455,7 +24877,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "f844c0060945c15ca505cebd2484477605f334a4516b8c86eef7b90cbae69a0e": {
   "read_from": "mlx-community/MiniCPM-V-4.7-1B-8bit",
@@ -24582,7 +25005,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 3136,
+  "vocab_size": 131072
  },
  "f8854aa4480df62585a279e7ca0a881554fc18a41c59c4f62642d16a2ae47012": {
   "read_from": "unsloth/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf",
@@ -24627,7 +25052,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560
  },
  "f93f517f38e696d35a1a7df2c0e3155a64f4c4dcd662107a146ae263f7fb14ce": {
   "read_from": "unsloth/Qwen3.6-27B-GGUF/Qwen3.6-27B-Q8_0.gguf",
@@ -24668,7 +25094,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5120
  },
  "f9749ae8cecc171b008fdaaf57e9cf3798073ffb4e54dc6cca70261f25c3f777": {
   "read_from": "own-export/gemma_4_e4b_it_4bit_palettized_static.aimodel",
@@ -24752,7 +25179,9 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 1024,
+  "helper": "inside"
  },
  "fb5c352a56155c7638f9a6d428eeb3dc12f3740a7487db2b0f20018815908078": {
   "read_from": "own-export/gemma_4_e2b_it_4bit_palettized_static.aimodel",
@@ -24841,7 +25270,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096,
+  "vocab_size": 100352
  },
  "fbe986738041418e26de9e123ba740cb654931f85bf572a71bd01f9e6b85e53d": {
   "read_from": "ibm-granite/granite-4.2-3b-GGUF/granite-4.2-3b-Q8_0.gguf",
@@ -24882,7 +25313,9 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2560,
+  "vocab_size": 100352
  },
  "fc1a6c38f4084d501f9a05f14c7576ef22378c0d3bf7b8ff72e9e67694cdd0b3": {
   "read_from": "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_ctx4096.litertlm",
@@ -24953,7 +25386,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 5376
  },
  "fd3e26a66c61f50dbb00013b612f0a3f12a006cdea056879bd66b5458e2f01b2": {
   "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0190.litertlm",
@@ -25060,7 +25494,8 @@
      "Q4_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 2816
  },
  "fe080106b5304a0fdcda2ec0b0f223e383ec6310a992d54994ae2ea5bb9c723b": {
   "read_from": "litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8_ekv2048.litertlm",

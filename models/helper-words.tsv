@@ -146,7 +146,7 @@ gemma-4-e4b-it	mlx-vlm	published	2026-12-28	https://huggingface.co/mlx-community
 gemma-4-e4b-it	llama.cpp	published	2026-12-28	https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF	assistant
 nvidia-nemotron-3.5-bolt-e4b-bf16	litert-lm	published	2026-12-28	https://huggingface.co/ppabis/Nemotron-3.5-Bolt-E4B-LiteRT-LM	MTP, in another file of the model
 nvidia-nemotron-3.5-bolt-e4b-bf16	mlx-swift	other tool only	2026-12-28	https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-DFlash-NVFP4	vLLM, llama.cpp
-nvidia-nemotron-3.5-bolt-e4b-bf16	mlx-vlm	other tool only	2026-12-28	https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-DFlash-NVFP4	vLLM, llama.cpp
+nvidia-nemotron-3.5-bolt-e4b-bf16	mlx-vlm	published	2026-12-30	https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-DFlash-NVFP4	
 nvidia-nemotron-3.5-bolt-e4b-bf16	llama.cpp	published	2026-12-28	https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB-DFlash	DFlash
 lfm2.5-8b-a1b	mlx-swift	published	2026-12-28	https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-DSpark	DSpark
 lfm2.5-8b-a1b	mlx-vlm	published	2026-12-28	https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-DSpark	DSpark
