@@ -13608,6 +13608,18 @@
       }
      },
      "model_type": "k2_horizon"
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "IFM/K2-Horizon-7B-GGUF",
+     "file": "K2-Horizon-7B-Q4_K_M.gguf",
+     "revision": "e8af51bf1a8cd34d52cd3c824301cfcb8565324b",
+     "sha256": "eb89c15a0ae9712be2ee462bf43802de14200f20f93b73da6eb68c2ebdd28e4e",
+     "shards": 1,
+     "bytes": 5592217984,
+     "set": null,
+     "answers": {},
+     "by_hand": "the search takes names ending in Q4_0, Q8_0 or Q4_K alone, and this is the only 4 bit file of the maker's repository"
     }
    ],
    "id": "k2-horizon-7b",
@@ -13637,7 +13649,8 @@
      "llama.cpp": {
       "missing": "no file with these bits in every group is in the model list",
       "other_files": [
-       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)"
+       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)",
+       "IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_K_M.gguf (body mixed, embedding 4, head 6)"
       ]
      },
      "mlx-swift": {
@@ -13669,7 +13682,8 @@
      "llama.cpp": {
       "missing": "no file with these bits in every group is in the model list",
       "other_files": [
-       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)"
+       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)",
+       "IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_K_M.gguf (body mixed, embedding 4, head 6)"
       ]
      },
      "mlx-swift": {
@@ -13689,7 +13703,8 @@
      "llama.cpp": {
       "missing": "no file with these bits in every group is in the model list",
       "other_files": [
-       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)"
+       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)",
+       "IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_K_M.gguf (body mixed, embedding 4, head 6)"
       ]
      },
      "mlx-swift": {

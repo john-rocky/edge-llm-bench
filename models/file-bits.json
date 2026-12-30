@@ -22343,6 +22343,49 @@
   },
   "model_type": "lfm3"
  },
+ "eb89c15a0ae9712be2ee462bf43802de14200f20f93b73da6eb68c2ebdd28e4e": {
+  "read_from": "IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_K_M.gguf",
+  "format": "gguf",
+  "bpw": 4.96,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 6945767424,
+    "bpw": 4.791,
+    "width": "mixed",
+    "widths": {
+     "4": 0.8587,
+     "6": 0.1413
+    },
+    "forms": {
+     "Q4_K": 0.8587,
+     "Q6_K": 0.1413
+    }
+   },
+   "embedding": {
+    "weights": 1026555904,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_K": 1.0
+    }
+   },
+   "head": {
+    "weights": 1026555904,
+    "bpw": 6.562,
+    "width": "6",
+    "widths": {
+     "6": 1.0
+    },
+    "forms": {
+     "Q6_K": 1.0
+    }
+   }
+  }
+ },
  "ec11666b6129f0b4fe893760b66797f22e1c478a561b40e365f2b6930729b8d2": {
   "read_from": "unsloth/LFM2.5-8B-A1B-GGUF/LFM2.5-8B-A1B-Q8_0.gguf",
   "format": "gguf",
