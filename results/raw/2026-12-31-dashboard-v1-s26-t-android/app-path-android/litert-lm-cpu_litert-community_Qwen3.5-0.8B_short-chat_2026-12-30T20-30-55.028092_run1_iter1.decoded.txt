@@ -1,0 +1,6 @@
+In simple terms, **on-device AI** (often called "Local AI" or "Edge AI") is about **doing the heavy lifting right before you use your phone or computer.**
+
+Here is the breakdown:
+
+*   **The Problem:** When a big model (like a smartphone's camera or a computer's AI engine) sends your data to a cloud server, it usually waits for the internet to be ready. If the internet is slow or has an outage, the model will fail, and you lose your picture, voice, or calculations.
+*   **The Solution:** Instead of sending the data over the internet, the

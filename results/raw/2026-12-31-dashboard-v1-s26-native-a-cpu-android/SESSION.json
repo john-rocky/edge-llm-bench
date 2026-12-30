@@ -1,0 +1,128 @@
+{
+ "campaign": "results/raw/2026-12-31-dashboard-v1-s26-native-a-cpu-android",
+ "phase": "payload",
+ "cells": "matrices/dashboard-native-v1-android-a-cpu.cells",
+ "device_key": "s26",
+ "device_display": "Galaxy S26",
+ "device_identifier": "SM-S942Q",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-31 02:00:18",
+ "ended": "2026-12-31 06:59:21",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 0.985 vs reference (b13368-snapdragon)",
+ "verdict": "COMPLETED",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 107.56686296913338,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b13368-snapdragon",
+    "reference": {
+     "campaign": "results/raw/2026-12-31-dashboard-v1-s26-t-android",
+     "median": 109.174434957826,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-31-dashboard-v1-s26-t-android",
+     "median": 109.174434957826,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-31-dashboard-v1-s26-t-android",
+     "median": 109.174434957826,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "ratio": 0.9852751975376505
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-31-dashboard-v1-s26-anchor-android",
+     "median": 107.71,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-31-dashboard-v1-s26-anchor-android",
+     "median": 107.71,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-31-dashboard-v1-s26-anchor-android",
+     "median": 107.71,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-31-dashboard-v1-s26-anchor-android",
+ "runner_exit": 0,
+ "cells_expected": 5,
+ "cells_with_records": 5,
+ "release_by": "2026-12-31 08:00",
+ "skipped": [
+  "CELL_SKIP llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 exclude-on=s26 reason=a-faster-public-file-runs-on-this-phone",
+  "CELL_SKIP llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 beside=b13683 exclude-on=s26 reason=new-release-not-measured-on-this-phone",
+  "CELL_SKIP llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 exclude-on=s26 reason=a-faster-public-file-runs-on-this-phone",
+  "CELL_SKIP llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 beside=b13683 exclude-on=s26 reason=new-release-not-measured-on-this-phone"
+ ],
+ "thermal_gate": [
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-30T21-14-32.986190_run1: policy6 min 4608/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-30T21-16-36.325948_run2: policy6 min 4185.6/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-30T21-18-39.005841_run3: policy6 min 3974.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3-0.6B_native-benchmark-1024x256__warm_2026-12-30T21-20-53.905422_run1: policy0 min 2745.6/3628.8 MHz (cpus 0-5); policy6 min 2668.8/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_ggml-org_Qwen3-0.6B-GGUF_native-benchmark-1024x256_2026-12-30T21-25-11.007491_run1: prefill: policy6 min 3859.2/4742.4 MHz (cpus 6-7); decode: policy0 min 3187.2/3628.8 MHz (cpus 0-5); decode: policy6 min 3129.6/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3-1.7B_native-benchmark-1024x256__warm_2026-12-30T21-27-39.083457_run1: policy0 min 1996.8/3628.8 MHz (cpus 0-5); policy6 min 1977.6/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_mlboydaisuke_edge-llm-bench-files_native-benchmark-1024x256_2026-12-30T21-32-11.167919_run1: prefill: policy0 min 3187.2/3628.8 MHz (cpus 0-5); prefill: policy6 min 3398.4/4742.4 MHz (cpus 6-7); decode: policy0 min 2227.2/3628.8 MHz (cpus 0-5); decode: policy6 min 2227.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_mlboydaisuke_edge-llm-bench-files_native-benchmark-1024x256_2026-12-30T21-36-42.650455_run1: prefill: policy0 min 2745.6/3628.8 MHz (cpus 0-5); prefill: policy6 min 2668.8/4742.4 MHz (cpus 6-7); decode: policy0 min 2227.2/3628.8 MHz (cpus 0-5); decode: policy6 min 2227.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3-1.7B_native-benchmark-1024x256__warm_2026-12-30T21-39-10.251366_run1: policy0 min 1996.8/3628.8 MHz (cpus 0-5); policy6 min 1977.6/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_ggml-org_Qwen3-0.6B-GGUF_native-benchmark-1024x256_2026-12-30T21-43-28.250305_run1: prefill: policy0 min 3513.6/3628.8 MHz (cpus 0-5); prefill: policy6 min 3859.2/4742.4 MHz (cpus 6-7); decode: policy0 min 2227.2/3628.8 MHz (cpus 0-5); decode: policy6 min 2227.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3-0.6B_native-benchmark-1024x256__warm_2026-12-30T21-45-43.173492_run1: policy0 min 2227.2/3628.8 MHz (cpus 0-5); policy6 min 2227.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3-0.6B_native-benchmark-1024x256__warm_2026-12-30T21-47-58.548966_run1: policy0 min 2227.2/3628.8 MHz (cpus 0-5); policy6 min 2227.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_ggml-org_Qwen3-0.6B-GGUF_native-benchmark-1024x256_2026-12-30T21-52-15.779616_run1: prefill: policy0 min 3513.6/3628.8 MHz (cpus 0-5); prefill: policy6 min 3859.2/4742.4 MHz (cpus 6-7); decode: policy0 min 2745.6/3628.8 MHz (cpus 0-5); decode: policy6 min 2668.8/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3-1.7B_native-benchmark-1024x256__warm_2026-12-30T21-54-43.238362_run1: policy0 min 1996.8/3628.8 MHz (cpus 0-5); policy6 min 1977.6/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_mlboydaisuke_edge-llm-bench-files_native-benchmark-1024x256_2026-12-30T21-59-14.820489_run1: prefill: policy0 min 2899.2/3628.8 MHz (cpus 0-5); prefill: policy6 min 2880/4742.4 MHz (cpus 6-7); decode: policy0 min 2227.2/3628.8 MHz (cpus 0-5); decode: policy6 min 2227.2/4742.4 MHz (cpus 6-7)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1",
+ "pins": {
+  "commit": "bc17bc9c469726d445241ac7bdb309c073552590",
+  "on_main_at": "2026-12-30T20:31:36+09:00"
+ }
+}

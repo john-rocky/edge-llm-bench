@@ -1,0 +1,3 @@
+cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-30T17-09-01.582463_run1: policy6 min 4185.6/4742.4 MHz (cpus 6-7)
+cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-30T17-13-05.580079_run2: policy6 min 4396.8/4742.4 MHz (cpus 6-7)
+cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-30T17-17-09.520872_run3: policy6 min 4512/4742.4 MHz (cpus 6-7)

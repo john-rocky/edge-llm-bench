@@ -1,0 +1,235 @@
+{
+  "schemaVersion": 1,
+  "id": "46e54d73-ea9b-46ed-8ef2-0c9e75eaf612",
+  "runtime": "litert-lm-cpu",
+  "engineVersion": "v0.21.0",
+  "engineArtifact": "310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d",
+  "model": {
+    "id": "litert-community/Qwen3.5-0.8B",
+    "quantization": "mixed int4 / int8, Hadamard 1024 (qwen3_5_mixed48_h1024 + dynamic_wi8_afp32): int4 channelwise on the embedding / lm_head, in_proj, gate_up and qkv weights; int8 channelwise on down_proj, out_proj, o_proj and the 1024 x 1024 Hadamard matrices",
+    "file": "litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_mixed48_h1024.litertlm",
+    "sha256": "61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35",
+    "bytes": 486539264
+  },
+  "task": "short-chat",
+  "timestamp": "2026-12-30T19:02:37Z",
+  "device": {
+    "modelIdentifier": "SM-S942Q",
+    "systemName": "Android",
+    "systemVersion": "16",
+    "securityPatch": "2026-08-05",
+    "systemBuild": "BP4A.251205.006/S942QOPS1AZH9",
+    "soc": "SM8850",
+    "product": "m1q",
+    "batteryLevel": 0.79,
+    "batteryState": "charging",
+    "serialSha256": "ba2ac4288e9e43851f4ac49a6236c1fe7332c6aed901e6c377db517eaf14bc55"
+  },
+  "conditions": {
+    "sampler": "engine-default",
+    "cpuAffinity": "none",
+    "cpuSetupForm": 1,
+    "engineCommand": "./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_mixed48_h1024.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --enable_thinking=false --sleep_between_iterations=120s --speculative_decoding=off",
+    "cpusAllowedList": "0-7",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 3628.8,
+        "start": 3628.8,
+        "hw": 3628.8,
+        "cpus": "0-5"
+      },
+      "policy6": {
+        "min": 4262.4,
+        "start": 4742.4,
+        "hw": 4742.4,
+        "cpus": "6-7"
+      }
+    },
+    "gpuState": {
+      "maxClockMHz": 1300,
+      "thermalLevel": 0,
+      "startTempC": 34.1,
+      "endTempC": 49.2,
+      "topClockMHz": 1300,
+      "msAtClockMHz": {
+        "422": 46,
+        "222": 22
+      },
+      "meanClockMHz": 358
+    },
+    "besideCores": 0.02,
+    "besideOver": [
+      0.0,
+      2.9
+    ],
+    "engineCores": 3.28,
+    "engineMajorFaults": 0,
+    "memoryParts": {
+      "atPeak": {
+        "residentMB": 1335.8,
+        "anonMB": 828.4,
+        "fileMB": 507.1,
+        "shmemMB": 0.3,
+        "atSeconds": 1.0
+      },
+      "steady": {
+        "residentMB": 1254.3,
+        "anonMB": 745.3,
+        "fileMB": 508.8,
+        "shmemMB": 0.3,
+        "atSeconds": 68.1
+      },
+      "peakSeconds": [
+        1.0,
+        1.6
+      ],
+      "peakDuring": [
+        "pass 1"
+      ]
+    },
+    "contextTokens": 2048,
+    "thinking": false,
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 0,
+    "batteryTemperatureInitialC": 30.7,
+    "batteryTemperatureFinalC": 30.4,
+    "clockWait": {
+      "waitedSeconds": 0.0,
+      "limitSeconds": 1200,
+      "timedOut": false
+    },
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "2",
+    "elapsedSeconds": 128.4,
+    "speculativeDecoding": false,
+    "exitCode": 0,
+    "ynnpackMode": "auto",
+    "ynnpackLines": {
+      "ops": 9,
+      "partitions": 39
+    },
+    "cpuKernels": "ynnpack",
+    "ynnpackRequested": "default",
+    "threads": 4,
+    "threadsChosenBy": "engine",
+    "roundPlace": {
+      "round": 1,
+      "place": 1,
+      "of": 12
+    },
+    "restBeforeLaunch": {
+      "seconds": 120,
+      "from": "own"
+    },
+    "roundIndex": null,
+    "launchIndex": null,
+    "launchID": "0f0d9fd7-a973-49b0-b303-be78581ecf08",
+    "elapsedScope": "whole-launch",
+    "stateAndMemoryScope": "whole-launch",
+    "batteryLevelFinal": 0.79,
+    "thermalGateTimedOut": false,
+    "thermalGateTimeoutNonNominal": false,
+    "initialThermalNonNominal": false,
+    "outputTokenBudget": 128,
+    "allocationWitnessTokens": [
+      2048
+    ],
+    "invalidDecodeCount": 0,
+    "protocolFlags": [
+      "cpu-capped"
+    ],
+    "engineSettings": {
+      "--backend": "cpu",
+      "--max_num_tokens": "2048",
+      "--max_output_tokens": "128",
+      "--num_iterations": "2",
+      "--async": "false",
+      "--benchmark": true,
+      "--benchmark_prefill_tokens": "0",
+      "--benchmark_decode_tokens": "0",
+      "--use_session": "false",
+      "--enable_thinking": "false",
+      "--sleep_between_iterations": "120s",
+      "--speculative_decoding": "off"
+    },
+    "countedPass": 2,
+    "restBeforeSecondPassSeconds": 120,
+    "loadSeconds": 0.555,
+    "passStartedAt": "2026-12-30T19:02:33.324Z",
+    "restBeforePassSeconds": 120.0,
+    "cpuMaxFreqPassMHz": {
+      "policy0": {
+        "min": 3628.8,
+        "start": 3628.8,
+        "hw": 3628.8,
+        "cpus": "0-5",
+        "mean": 3628.8
+      },
+      "policy6": {
+        "min": 4646.4,
+        "start": 4742.4,
+        "hw": 4742.4,
+        "cpus": "6-7",
+        "mean": 4741.2
+      }
+    },
+    "besideEngineCores": 0.01,
+    "coreBusyPercent": {
+      "0": 56,
+      "1": 35,
+      "2": 0,
+      "3": 0,
+      "4": 34,
+      "5": 35,
+      "6": 85,
+      "7": 84
+    },
+    "besideNames": [
+      "system_server:2%",
+      "bench sh:1%"
+    ],
+    "besideBenchPercent": 1,
+    "besideNamesSeconds": 128.3,
+    "besideOnEngineCores": {
+      "name": "system_server",
+      "percent": 2,
+      "bench": false,
+      "lastCore": 4
+    },
+    "launchFirstEver": false,
+    "iterationIndex": 2,
+    "regime": "warm",
+    "textCheck": {
+      "status": "PASS",
+      "alphanumericCount": 399,
+      "distinctWords": 65,
+      "taskTerms": true,
+      "flags": [],
+      "method": "r3-r4-response-boundary + lexical screen; full text retained"
+    },
+    "textOutputSHA256": "4035abf423980107725c4f9f1c6ce2b38d49ae9a74505f6c942738311a7fd518"
+  },
+  "metrics": {
+    "harnessStamp": "2026-08-android-cli-v1+two-pass",
+    "initialThermalState": "nominal",
+    "finalThermalState": "nominal",
+    "memoryMedianResidentMB": 1254.33203125,
+    "memoryPeakResidentMB": 1383.47265625,
+    "firstEver": false,
+    "firstTokenLatencyMS": 250.0,
+    "promptTokensPerSecond": 101.54,
+    "decodeTokensPerSecond": 47.89,
+    "promptTokenCount": 23,
+    "generatedTokenCount": 128,
+    "firstStepMS": 35.75,
+    "coldRun": false
+  },
+  "provenance": {
+    "rawLog": "litert-lm-cpu_litert-community_Qwen3.5-0.8B_short-chat_2026-12-30T19-02-37.050977_run1.log",
+    "harness": "android/bench/run_cell.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024",
+    "modelShaSource": "device",
+    "decodedText": "litert-lm-cpu_litert-community_Qwen3.5-0.8B_short-chat_2026-12-30T19-02-37.050977_run1_iter2.decoded.txt"
+  }
+}

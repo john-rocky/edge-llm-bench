@@ -1,0 +1,250 @@
+{
+  "schemaVersion": 1,
+  "id": "11dd9900-82c2-4d44-8c22-5c77c55afe52",
+  "runtime": "executorch-xnnpack",
+  "engineVersion": "v1.6.0",
+  "engineArtifact": "461f54c939533f90b39a7774d52cc8ea37de52ae4ecf86e30fbdb56683668ef2",
+  "model": {
+    "id": "own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048",
+    "quantization": "8da4w: int8 dynamic per-token asymmetric activations x int4 symmetric weights, group 128, HQQ scale-only (every Linear incl. lm_head); embedding int8 per-row (embedding_byte); fp32 compute and KV cache; own export, ExecuTorch 1.5.1",
+    "file": "Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte",
+    "sha256": "3eaddfbb49027f99d1b192abc3ddfb55ded6772a88fdde85c3042573e4dabdfa",
+    "bytes": 2469400832,
+    "hfRevision": "1cfa9a7208912126459214e8b04321603b3df60c"
+  },
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-30T17:29:51Z",
+  "device": {
+    "modelIdentifier": "SM-S942Q",
+    "systemName": "Android",
+    "systemVersion": "16",
+    "securityPatch": "2026-08-05",
+    "systemBuild": "BP4A.251205.006/S942QOPS1AZH9",
+    "soc": "SM8850",
+    "product": "m1q",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "serialSha256": "ba2ac4288e9e43851f4ac49a6236c1fe7332c6aed901e6c377db517eaf14bc55"
+  },
+  "conditions": {
+    "sampler": "greedy (--temperature 0: argmax)",
+    "cpuAffinity": "none",
+    "cpuSetupForm": 1,
+    "engineCommand": "sh -c 'exec ./executorch-v1.6.0/et_llama_passes --model_path=/data/local/tmp/llmbench/models/own-export_Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte --tokenizer_path=/data/local/tmp/llmbench/models/own-export_Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.tokenizer.json --prompt_file=/data/local/tmp/llmbench/models/own-export_Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.long-context-1024-gen256.prompt.txt --temperature=0 --max_new_tokens=256 --cpu_threads=8 --passes=2 --rest=120 2>/data/local/tmp/llmbench/run_err.txt'",
+    "cpusAllowedList": "0-7",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 1996.8,
+        "start": 3628.8,
+        "hw": 3628.8,
+        "cpus": "0-5"
+      },
+      "policy6": {
+        "min": 1977.6,
+        "start": 4742.4,
+        "hw": 4742.4,
+        "cpus": "6-7"
+      }
+    },
+    "gpuState": {
+      "maxClockMHz": 1300,
+      "thermalLevel": 0,
+      "startTempC": 29.8,
+      "endTempC": 55.8,
+      "topClockMHz": 1300,
+      "msAtClockMHz": {
+        "222": 35
+      },
+      "meanClockMHz": 222
+    },
+    "besideCores": 0.15,
+    "besideOver": [
+      0.0,
+      32.6
+    ],
+    "engineCores": 7.34,
+    "engineMajorFaults": 0,
+    "memoryParts": {
+      "atPeak": {
+        "residentMB": 3029.7,
+        "anonMB": 3020.1,
+        "fileMB": 9.3,
+        "shmemMB": 0.3,
+        "atSeconds": 3.1
+      },
+      "steady": {
+        "residentMB": 3032.6,
+        "anonMB": 3019.6,
+        "fileMB": 12.7,
+        "shmemMB": 0.3,
+        "atSeconds": 94.4
+      },
+      "peakSeconds": [
+        2.6,
+        3.1
+      ],
+      "peakDuring": [
+        "load",
+        "pass 1"
+      ]
+    },
+    "contextTokens": 2048,
+    "promptVersion": "noref-2026-10-19",
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 0,
+    "batteryTemperatureInitialC": 26.5,
+    "batteryTemperatureFinalC": 33.0,
+    "clockWait": {
+      "waitedSeconds": 0.0,
+      "limitSeconds": 1200,
+      "timedOut": false
+    },
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "2",
+    "elapsedSeconds": 187.0,
+    "exitCode": 0,
+    "executorchRunner": "llama_main",
+    "maxOutputTokens": 256,
+    "chatMode": "host chat template: HF apply_chat_template(add_generation_prompt=True), template defaults (transformers 5.0.0rc1, Qwen/Qwen3-4B@1cfa9a720891); llama_main --prompt_file, num_bos 0",
+    "thinkingPolicy": "model default: the chat template rendered without enable_thinking (Qwen 3: thinking on); reasoning tokens count against the same budget",
+    "cpuThreadsPolicy": "asked for: --cpu_threads=8",
+    "contextSource": "runner log (Metadata: get_max_context_len)",
+    "contextBudget": 2048,
+    "cpuThreads": 8,
+    "passProgram": "et_llama_passes",
+    "warm": true,
+    "threads": 8,
+    "threadsChosenBy": "bench",
+    "roundPlace": {
+      "round": 1,
+      "place": 1,
+      "of": 4,
+      "leftOut": 1
+    },
+    "restBeforeLaunch": {
+      "seconds": 300,
+      "from": "own"
+    },
+    "roundIndex": null,
+    "launchIndex": null,
+    "launchID": "17d65a09-52bb-4bfa-8267-5131e8e84771",
+    "elapsedScope": "whole-launch",
+    "stateAndMemoryScope": "whole-launch",
+    "batteryLevelFinal": 0.79,
+    "thermalGateTimedOut": false,
+    "thermalGateTimeoutNonNominal": false,
+    "initialThermalNonNominal": false,
+    "outputTokenBudget": 256,
+    "invalidDecodeCount": 0,
+    "protocolFlags": [
+      "cpu-capped"
+    ],
+    "engineSettings": {
+      "--temperature": "0",
+      "--max_new_tokens": "256",
+      "--cpu_threads": "8",
+      "--passes": "2",
+      "--rest": "120"
+    },
+    "countedPass": 2,
+    "restBeforeSecondPassSeconds": 120,
+    "loadSeconds": 2.757,
+    "passStartedAt": "2026-12-30T17:29:17.749Z",
+    "restBeforePassSeconds": 120.0,
+    "cpuMaxFreqPassMHz": {
+      "policy0": {
+        "min": 1996.8,
+        "start": 3628.8,
+        "hw": 3628.8,
+        "cpus": "0-5",
+        "mean": 2626.7
+      },
+      "policy6": {
+        "min": 1977.6,
+        "start": 4742.4,
+        "hw": 4742.4,
+        "cpus": "6-7",
+        "mean": 2800.0
+      }
+    },
+    "besideEngineCores": 0.15,
+    "coreBusyPercent": {
+      "0": 93,
+      "1": 93,
+      "2": 93,
+      "3": 93,
+      "4": 93,
+      "5": 93,
+      "6": 95,
+      "7": 96
+    },
+    "besideNames": [
+      "system_server:2%"
+    ],
+    "besideBenchPercent": 1,
+    "besideNamesSeconds": 186.8,
+    "besideOnEngineCores": {
+      "name": "system_server",
+      "percent": 2,
+      "bench": false,
+      "lastCore": 6
+    },
+    "launchFirstEver": false,
+    "iterationIndex": 2,
+    "regime": "warm",
+    "textCheck": {
+      "status": "PASS",
+      "alphanumericCount": 996,
+      "distinctWords": 104,
+      "taskTerms": true,
+      "flags": [],
+      "method": "r3-r4-response-boundary + lexical screen; full text retained"
+    },
+    "textOutputSHA256": "fada64f92703c11c00cd2cd46abbd7f241c1c3661097cae1df425b53d5872528"
+  },
+  "metrics": {
+    "harnessStamp": "2026-08-android-cli-v1+executorch-runner-stats+threads-8+two-pass",
+    "initialThermalState": "nominal",
+    "finalThermalState": "nominal",
+    "memoryMedianResidentMB": 3032.609375,
+    "memoryPeakResidentMB": 3114.71875,
+    "firstEver": false,
+    "promptTokenCount": 1355,
+    "generatedTokenCount": 255,
+    "promptTokensPerSecond": 184.75593127897463,
+    "decodeTokensPerSecond": 10.076661661266103,
+    "firstTokenLatencyMS": 7334,
+    "loadTimeSeconds": 2.757,
+    "questionToFirstTokenMS": 7334.0,
+    "memoryPeakEngineReportedMB": 3114.71875,
+    "coldRun": false
+  },
+  "provenance": {
+    "rawLog": "executorch-xnnpack_own-export_Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_long-context-1024-gen256__ctx2048_file89f21632b3d04797bd80fc8c414eef5e8e2569a70af8193a8e77bf7c938f553e_2026-12-30T17-29-51.293055_run1.log",
+    "harness": "android/bench/run_cell.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024; executorch: memoryPeakResidentMB = the larger of that and the runner's own peak (memoryPeakEngineReportedMB: getrusage ru_maxrss at the end of generation, its stderr line 'RSS after finishing text generation', MiB) \u2014 a launch can end between two 0.5 s reads above the last one",
+    "modelShaSource": "device",
+    "definitions": "prefill tok/s = prompt_tokens / (prompt_eval_end_ms - inference_start_ms) * 1000. The window opens before the runner tokenizes the prompt (TextLLMRunner::generate sets inference_start_ms, then encodes), so prefill includes tokenization.\nTTFT ms = first_token_ms - inference_start_ms = the same window (first_token_ms is taken when prefill returns, before the first token is decoded to text).\ndecode tok/s = generated_tokens / (inference_end_ms - prompt_eval_end_ms) * 1000, generated_tokens = tokens of the decode loop; the reply has one more token, the one prefill sampled.\ncold = pass 1 of an et_llama_passes process, the first after the model is loaded. warm = a later pass of that process: the whole prompt again on the loaded model, from an empty cache (android/executorch/passes.h). Every pass is measured.\nquestionToFirstTokenMS = from the generate call to the first token, the prompt's tokenization included.\nClock: integer milliseconds (extension/llm/runner/util.h time_in_ms).",
+    "recipe": "Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.recipe.json",
+    "recipeSha256": "937aeb90071174157a165d07a067e5e50febfef815f875479d75620a58487a47",
+    "recipeAlias": "et1.5.1-xnnpack-8da4w-g128-emb8",
+    "exporter": "extension/llm/export/export_llm (examples/models/qwen3/config/qwen3_xnnpack_q8da4w.yaml)",
+    "modelProvenance": "own export with the ExecuTorch tag's own exporter (recipe.json beside the .pte); not a published artifact",
+    "promptFile": "Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.prompts/long-context-1024-gen256.chat.txt",
+    "promptSha256": "e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9",
+    "tokenizer": "tokenizer.json",
+    "tokenizerSha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+    "textExtraction": "stdout minus the echoed prompt, cut before '\\nPyTorchObserver '",
+    "statsLine": "PyTorchObserver {\"prefill_token_per_sec\":184.756,\"decode_token_per_sec\":10.0767,\"prompt_tokens\":1355,\"generated_tokens\":255,\"model_load_start_ms\":1798651604371,\"model_load_end_ms\":1798651607128,\"inference_start_ms\":1798651757762,\"inference_end_ms\":1798651790402,\"model_execution_start_ms\":1798651790288,\"model_execution_end_ms\":1798651790402,\"prompt_eval_end_ms\":1798651765096,\"first_token_ms\":1798651765096,\"aggregate_sampling_time_ms\":62,\"aggregate_model_execution_time_ms\":32568,\"SCALING_FACTOR_UNITS_PER_SECOND\":1000}",
+    "promptRender": {
+      "call": "apply_chat_template([{'role': 'user', 'content': <file>}], tokenize=False, add_generation_prompt=True)",
+      "transformers": "5.0.0rc1",
+      "snapshot": "/Users/USER/.cache/huggingface/hub/models--Qwen--Qwen3-4B/snapshots/1cfa9a7208912126459214e8b04321603b3df60c",
+      "hostPromptTokens": 1355,
+      "renderedSha256": "e8cfb3f021c4ce7c00b3ea24d91950ad3f5dd8f64dceb58a5058be68539b0fd9"
+    },
+    "decodedText": "executorch-xnnpack_own-export_Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048_long-context-1024-gen256__ctx2048_file89f21632b3d04797bd80fc8c414eef5e8e2569a70af8193a8e77bf7c938f553e_2026-12-30T17-29-51.293055_run1_iter2.decoded.txt"
+  },
+  "outputSample": "<think>\nOkay, the user is asking for 25 distinct things that on-device AI can do on a phone that a cloud model cannot. Let me start by recalling what on-device AI means. It's AI that runs directly on "
+}

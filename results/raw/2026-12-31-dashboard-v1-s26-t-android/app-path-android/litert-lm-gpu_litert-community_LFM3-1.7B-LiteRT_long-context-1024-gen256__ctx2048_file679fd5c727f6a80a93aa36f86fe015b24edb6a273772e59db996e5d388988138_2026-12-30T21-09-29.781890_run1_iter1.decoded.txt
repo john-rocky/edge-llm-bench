@@ -1,0 +1,7 @@
+[thought] We need to answer the user's request. The user gave a block of text: "[0] Lorem ipsum ... [1] ... [2] ... etc." They say: "The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early."
+
+So we need to produce a list of 25 distinct capabilities that on-device AI (i.e., running on a phone) can do that a cloud model cannot. For each item, we need to number it (1., 2., ... 25.) and give two full sentences of explanation. So each item must have exactly two sentences? The instruction: "give each one two full sentences of explanation." So each item should have two sentences. We need to ensure we don't stop early; we need to list all 25.
+
+We need to think of distinct on-device AI tasks that can be performed locally on a phone, but would require cloud processing or cannot be done due to latency, privacy, or hardware constraints. For example:
+
+1. Real-time[/thought]

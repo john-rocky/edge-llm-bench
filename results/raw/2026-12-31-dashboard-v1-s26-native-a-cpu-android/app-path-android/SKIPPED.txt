@@ -1,0 +1,4 @@
+CELL_SKIP llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 exclude-on=s26 reason=a-faster-public-file-runs-on-this-phone
+CELL_SKIP llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 beside=b13683 exclude-on=s26 reason=new-release-not-measured-on-this-phone
+CELL_SKIP llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 exclude-on=s26 reason=a-faster-public-file-runs-on-this-phone
+CELL_SKIP llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 beside=b13683 exclude-on=s26 reason=new-release-not-measured-on-this-phone

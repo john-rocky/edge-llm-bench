@@ -1,0 +1,8 @@
+**On-device AI** (often called "local AI" or "privacy-preserving AI") is a technology where artificial intelligence models are trained and run entirely on the user's own computer, without ever leaving their home or office.
+
+Here is a simple breakdown of how it works and why it matters:
+
+### 1. The Core Concept
+Normally, AI models are trained on massive amounts of data from the internet (like images from Google or videos from YouTube). This data travels across the internet, often requiring a server to process it.
+
+On-device AI moves this data **inside** the user's device. The model runs locally

@@ -1,0 +1,726 @@
+GPUSTATE start max_clock_mhz 1300
+GPUSTATE start thermal_pwrlevel 0
+GPUSTATE start temp 35600
+GPUSTATE start freq_table_mhz 1300 1200 1100 1050 1000 902 826 726 646 578 500 461 422 382 342 282 222 191 160
+GPUSTATE start gpu_clock_stats 20441921484 1606959715 729014018 482879147 552439666 516858579 590109683 645641298 488265223 888677378 1777523891 1193191238 696258904 226813389 20837987 30021498 250425346 44835930 450593978
+BUSY 1798667129.393896 27357097 619104 17396085 3313350 290957 29658 - 732113 0 0:14815199 1:7464288 2:1736529 3:1540654 4:6042133 5:6281976 6:5592410 7:5533039
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+CPUTIME 1798667129.394711
+BESIDEOF 13870 litert_lm_advan
+VmHWM:	  772972 kB
+VmRSS:	  772972 kB
+RssAnon:	  683868 kB
+RssFile:	   88688 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4339200
+CPUTIME 1798667130.427959
+BUSY 1798667130.429812 27357448 619104 17396122 3313352 290957 29658 383 732113 240 0:14815290 1:7464341 2:1736532 3:1540656 4:6042179 5:6281996 6:5592496 7:5533132
+VmHWM:	  908832 kB
+VmRSS:	  894436 kB
+RssAnon:	  746604 kB
+RssFile:	  147416 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4185600
+CPUTIME 1798667130.938425
+BUSY 1798667130.940267 27357688 619104 17396137 3313354 290957 29658 636 732113 352 0:14815329 1:7464371 2:1736550 3:1540677 4:6042205 5:6282019 6:5592546 7:5533181
+VmHWM:	  979156 kB
+VmRSS:	  967872 kB
+RssAnon:	  746724 kB
+RssFile:	  220732 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+CPUTIME 1798667131.449532
+BUSY 1798667131.451799 27357941 619104 17396148 3313356 290957 29658 898 732113 489 0:14815364 1:7464406 2:1736576 3:1540703 4:6042227 5:6282044 6:5592594 7:5533229
+VmHWM:	 1048428 kB
+VmRSS:	 1037824 kB
+RssAnon:	  746576 kB
+RssFile:	  290832 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4185600
+CPUTIME 1798667131.961114
+BUSY 1798667131.962971 27358186 619104 17396164 3313360 290957 29658 1155 732113 621 0:14815402 1:7464443 2:1736602 3:1540728 4:6042249 5:6282068 6:5592642 7:5533277
+VmHWM:	 1167516 kB
+VmRSS:	 1115972 kB
+RssAnon:	  694856 kB
+RssFile:	  420700 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4262400
+CPUTIME 1798667132.473972
+BUSY 1798667132.475934 27358401 619105 17396180 3313363 290957 29658 1385 732113 699 0:14815438 1:7464473 2:1736623 3:1540752 4:6042271 5:6282092 6:5592681 7:5533316
+VmHWM:	 1167516 kB
+VmRSS:	 1115972 kB
+RssAnon:	  694856 kB
+RssFile:	  420700 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+CPUTIME 1798667132.987744
+BUSY 1798667132.989857 27358694 619105 17396190 3313365 290957 29658 1689 732113 699 0:14815478 1:7464510 2:1736652 3:1540781 4:6042306 5:6282124 6:5592732 7:5533367
+VmHWM:	 1167516 kB
+VmRSS:	 1115972 kB
+RssAnon:	  694856 kB
+RssFile:	  420700 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+BUSY 1798667133.505025 27358997 619105 17396197 3313367 290957 29658 1997 732113 699 0:14815518 1:7464536 2:1736683 3:1540816 4:6042341 5:6282166 6:5592784 7:5533418
+VmHWM:	 1167516 kB
+VmRSS:	 1115972 kB
+RssAnon:	  694856 kB
+RssFile:	  420700 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3859200
+CPUTIME 1798667134.018041
+BUSY 1798667134.020284 27359300 619105 17396206 3313369 290957 29658 2304 732113 699 0:14815556 1:7464563 2:1736718 3:1540842 4:6042383 5:6282210 6:5592836 7:5533469
+VmHWM:	 1167516 kB
+VmRSS:	 1115972 kB
+RssAnon:	  694856 kB
+RssFile:	  420700 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+BUSY 1798667134.536345 27359583 619105 17396222 3313371 290958 29658 2607 732113 699 0:14815596 1:7464596 2:1736757 3:1540869 4:6042412 5:6282238 6:5592887 7:5533522
+VmHWM:	 1167516 kB
+VmRSS:	 1115972 kB
+RssAnon:	  694856 kB
+RssFile:	  420700 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3648000
+CPUTIME 1798667135.049705
+BUSY 1798667135.052056 27359875 619105 17396232 3313374 290958 29658 2912 732113 699 0:14815632 1:7464645 2:1736792 3:1540895 4:6042438 5:6282268 6:5592939 7:5533572
+VmHWM:	 1167516 kB
+VmRSS:	 1115972 kB
+RssAnon:	  694856 kB
+RssFile:	  420700 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3859200
+CPUTIME 1798667135.566799
+BUSY 1798667135.569044 27360162 619105 17396239 3313375 290958 29658 3213 732113 699 0:14815684 1:7464679 2:1736817 3:1540921 4:6042468 5:6282296 6:5592989 7:5533623
+VmHWM:	 1167516 kB
+VmRSS:	 1115972 kB
+RssAnon:	  694856 kB
+RssFile:	  420700 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+CPUTIME 1798667136.082733
+BUSY 1798667136.085026 27360460 619105 17396255 3313378 290958 29658 3514 732113 699 0:14815730 1:7464710 2:1736850 3:1540955 4:6042501 5:6282336 6:5593039 7:5533673
+VmHWM:	 1167516 kB
+VmRSS:	 1118564 kB
+RssAnon:	  697316 kB
+RssFile:	  420832 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+BUSY 1798667136.598732 27360729 619106 17396267 3313379 290958 29658 3794 732113 699 0:14815771 1:7464748 2:1736878 3:1540982 4:6042527 5:6282359 6:5593090 7:5533724
+VmHWM:	 1167516 kB
+VmRSS:	 1102048 kB
+RssAnon:	  680800 kB
+RssFile:	  420832 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+BUSY 1798667137.111713 27360999 619106 17396277 3313380 290958 29658 4073 732113 699 0:14815809 1:7464787 2:1736915 3:1541011 4:6042553 5:6282371 6:5593139 7:5533774
+VmHWM:	 1167516 kB
+VmRSS:	 1118612 kB
+RssAnon:	  697364 kB
+RssFile:	  420832 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+BUSY 1798667137.624374 27361269 619106 17396291 3313382 290958 29658 4349 732113 699 0:14815847 1:7464821 2:1736952 3:1541044 4:6042578 5:6282389 6:5593188 7:5533824
+VmHWM:	 1167516 kB
+VmRSS:	 1101828 kB
+RssAnon:	  680580 kB
+RssFile:	  420832 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2496000 2438400
+CPUTIME 1798667138.137996
+BUSY 1798667138.140715 27361540 619106 17396307 3313384 290958 29658 4632 732113 699 0:14815889 1:7464861 2:1736985 3:1541069 4:6042598 5:6282416 6:5593239 7:5533875
+VmHWM:	 1167516 kB
+VmRSS:	 1101828 kB
+RssAnon:	  680580 kB
+RssFile:	  420832 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+BUSY 1798667138.659658 27361839 619106 17396320 3313386 290958 29658 4945 732113 699 0:14815940 1:7464893 2:1737012 3:1541105 4:6042632 5:6282451 6:5593289 7:5533925
+VmHWM:	 1167516 kB
+VmRSS:	 1101828 kB
+RssAnon:	  680580 kB
+RssFile:	  420832 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+BUSY 1798667139.178870 27362146 619106 17396328 3313388 290958 29658 5258 732113 699 0:14815985 1:7464930 2:1737046 3:1541135 4:6042668 5:6282482 6:5593341 7:5533977
+VmHWM:	 1167516 kB
+VmRSS:	 1101828 kB
+RssAnon:	  680580 kB
+RssFile:	  420832 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+BUSY 1798667139.697315 27362456 619106 17396339 3313390 290959 29658 5569 732113 699 0:14816031 1:7464972 2:1737075 3:1541172 4:6042706 5:6282508 6:5593394 7:5534029
+VmHWM:	 1167516 kB
+VmRSS:	 1101828 kB
+RssAnon:	  680580 kB
+RssFile:	  420832 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+CPUTIME 1798667140.213816
+BUSY 1798667140.216966 27362760 619107 17396352 3313391 290959 29658 5883 732113 699 0:14816082 1:7465013 2:1737099 3:1541202 4:6042743 5:6282542 6:5593446 7:5534082
+VmHWM:	 1167516 kB
+VmRSS:	 1101828 kB
+RssAnon:	  680580 kB
+RssFile:	  420832 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+BUSY 1798667140.737419 27363063 619107 17396361 3313393 290959 29658 6197 732113 699 0:14816128 1:7465054 2:1737129 3:1541237 4:6042773 5:6282569 6:5593497 7:5534133
+VmHWM:	 1167516 kB
+VmRSS:	 1101828 kB
+RssAnon:	  680580 kB
+RssFile:	  420832 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+BUSY 1798667141.256648 27363379 619107 17396371 3313395 290959 29658 6512 732113 699 0:14816174 1:7465094 2:1737155 3:1541271 4:6042812 5:6282606 6:5593549 7:5534185
+VmHWM:	 1167516 kB
+VmRSS:	 1101828 kB
+RssAnon:	  680580 kB
+RssFile:	  420832 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+BUSY 1798667141.776521 27363691 619107 17396380 3313397 290959 29658 6824 732113 699 0:14816227 1:7465132 2:1737186 3:1541306 4:6042839 5:6282643 6:5593601 7:5534236
+VmHWM:	 1167516 kB
+VmRSS:	 1101828 kB
+RssAnon:	  680580 kB
+RssFile:	  420832 kB
+RssShmem:	     416 kB
+Cpus_allowed_list:	0-7
+BUSY 1798667142.296101 27363994 619107 17396388 3313401 290959 29658 7132 732113 699 0:14816277 1:7465170 2:1737221 3:1541339 4:6042862 5:6282678 6:5593652 7:5534287
+GPUSTATE end max_clock_mhz 1300
+GPUSTATE end thermal_pwrlevel 0
+GPUSTATE end temp 58100
+GPUSTATE end freq_table_mhz 1300 1200 1100 1050 1000 902 826 726 646 578 500 461 422 382 342 282 222 191 160
+GPUSTATE end gpu_clock_stats 20441921484 1606959715 729014018 482879147 552439666 516858579 590109683 645641298 488265223 888677378 1777523891 1193191238 696258904 226813389 20837987 30021498 250426413 44835930 450593978
+BESIDE from 1798667129.332484 to 1798667142.812897
+BESIDE 19 1 - 3042 system_server
+BESIDE bench 10
+===ENGINE_OUTPUT===
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798667129.471630   13870 litert_lm_lib.cc:917] Choose backend: cpu
+I0000 00:00:1798667129.471741   13870 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+backend_config:
+kv_increment_size: 16
+prefill_chunk_size: -1
+number_of_threads: 4
+enable_ynnpack: auto
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: [1024]
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: OFF, lenience: Not set}
+
+I0000 00:00:1798667129.471780   13870 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1798667129.471783   13870 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1798667129.471786   13870 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1798667129.479821   13870 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798667129.479850   13870 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798667129.479857   13870 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798667129.479863   13870 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798667129.480111   13872 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798667129.480218   13872 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798667129.480247   13872 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+W0000 00:00:1798667129.541319   13870 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007acfa107c0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007acfa0fb80, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=510, num_signatures=3
+INFO: [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=934, num_inputs=60, num_outputs=57, num_ops=436
+INFO: [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=934, num_inputs=60, num_outputs=57, num_ops=436
+INFO: [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=900, num_inputs=60, num_outputs=57, num_ops=406
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=2048, signature_prefix=null
+INFO: [magic_number_utils.cc:850] 534 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 534 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 534 tensors of signature decode have been updated for magic numbers
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+VERBOSE: Replacing 2092 out of 2262 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 0 (prefill_128).
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+VERBOSE: Replacing 2092 out of 2262 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 1 (prefill_1024).
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+VERBOSE: Replacing 1921 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 2 (decode).
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: XNNPack weight cache loaded from '/data/local/tmp/llmbench/models/litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm_1793552421_343490560.xnnpack_cache'.
+VERBOSE: Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions for subgraph 2 (decode).
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007acfa4d370, name=LiteRT GPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007acfa5f5f0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007acfa60310, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798667130.325778   13870 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798667130.325802   13870 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798667130.325813   13870 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798667130.325825   13870 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1798667130.326049   13870 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798667130.326625   13870 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798667132.386072   13870 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+I0000 00:00:1798667136.160488   13870 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 845.90 ms
+    - Init LLM metadata: 0.11 ms
+    - Init Model assets: 7.87 ms
+    - Init Tokenizer: 291.87 ms
+    - Init Total: 854.24 ms
+--------------------------------------------------
+  Time to first token: 2.05 s
+  Init to first token: 2.91 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1024 tokens in 2.03719901s duration.
+      Prefill Speed: 502.65 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 3.794935884s duration.
+      Decode Speed: 67.46 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798667136.160948   13870 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798667136.162463   13870 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798667142.625008   13870 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 845.90 ms
+    - Init LLM metadata: 0.11 ms
+    - Init Model assets: 7.87 ms
+    - Init Tokenizer: 291.87 ms
+    - Init Total: 854.24 ms
+--------------------------------------------------
+  Time to first token: 1.94 s
+  Init to first token: 8.64 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1024 tokens in 1.926707239s duration.
+      Prefill Speed: 531.48 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 4.535348072s duration.
+      Decode Speed: 56.45 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798667142.625266   13870 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 845.90 ms
+    - Init LLM metadata: 0.11 ms
+    - Init Model assets: 7.87 ms
+    - Init Session: 0.01 ms
+    - Init Tokenizer: 291.87 ms
+    - Init Total: 854.24 ms
+--------------------------------------------------
+  Time to first token: 2.00 s
+  Init to first token: 5.77 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 517.06 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 61.95 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007acfa0fb80, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007acfa107c0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007acfa60310, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007acfa5f5f0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007acfa4d370, name=LiteRT GPU
+EXIT_CODE=0
