@@ -176,6 +176,10 @@ qwen3.5-9b	litert-lm	other tool only	2026-12-28	https://huggingface.co/Qwen/Qwen
 qwen3.5-9b	mlx-swift	published	2026-12-28	https://huggingface.co/mlx-community/Qwen3.5-9B-MTP-4bit	MTP
 qwen3.5-9b	mlx-vlm	published	2026-12-28	https://huggingface.co/mlx-community/Qwen3.5-9B-MTP-4bit	MTP
 qwen3.5-9b	llama.cpp	published	2026-12-28	https://huggingface.co/unsloth/Qwen3.5-9B-MTP-GGUF	MTP, in another GGUF of the model
+smolswarm-9b	litert-lm	published	2026-12-30	https://huggingface.co/litert-community/SmolSwarm-9B	inside the model file
+smolswarm-9b	mlx-swift	other tool only	2026-12-30	https://huggingface.co/prithivMLmods/SmolSwarm-9B-GGUF	litert-lm, llama.cpp
+smolswarm-9b	mlx-vlm	other tool only	2026-12-30	https://huggingface.co/prithivMLmods/SmolSwarm-9B-GGUF	litert-lm, llama.cpp
+smolswarm-9b	llama.cpp	published	2026-12-30	https://huggingface.co/prithivMLmods/SmolSwarm-9B-GGUF	MTP, in another GGUF of the model
 gemma-4-12b-it	litert-lm	published	2026-12-28	https://huggingface.co/litert-community/gemma-4-12B-it-litert-lm	inside the model file
 gemma-4-12b-it	mlx-swift	other tool only	2026-12-28	https://huggingface.co/google/gemma-4-12B-it-assistant	litert-lm, mlx-vlm, llama.cpp
 gemma-4-12b-it	mlx-vlm	published	2026-12-28	https://huggingface.co/mlx-community/gemma-4-12B-it-assistant-bf16	assistant

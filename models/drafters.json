@@ -1,5 +1,12 @@
 {
  "litert-lm": {
+  "litert-community/SmolSwarm-9B": {
+   "SmolSwarm-9B_int4_gpu_32k.litertlm": {
+    "revision": "ec90f4cbe7f341f1004b7d6076df423f620bdeff",
+    "sha256": "97d2d5ad74d2d1164c612472cf049a7ff5020ae38b748ff3b85d84b1d89ae703",
+    "where": "inside"
+   }
+  },
   "litert-community/gemma-4-12B-it-litert-lm": {
    "gemma-4-12B-it-gpu.litertlm": {
     "revision": "df3ff553432f708b7a32cf47246e275a5a7274a8",
@@ -778,6 +785,22 @@
     "bytes": 9786060384,
     "revision": "abdd624b12ebf020b767fff532ff44fe552b28c3",
     "sha256": "22086870b009dbe9815ee752c48a82de930118a7c5ce5599590892ae03b8b010",
+    "where": "inside"
+   }
+  },
+  "prithivMLmods/SmolSwarm-9B-GGUF": {
+   "SmolSwarm-9B.Q4_0.gguf": {
+    "bytes": 5450285440,
+    "model": "smolswarm-9b",
+    "revision": "a653ffa31117f6b64195f6d6bd5c49a89e239118",
+    "sha256": "4d1d496d25cda527ae260d895d6bdbb4e274a8a8c89c6009de4fc75ebf0e3e59",
+    "where": "inside"
+   },
+   "SmolSwarm-9B.Q8_0.gguf": {
+    "bytes": 9786057696,
+    "model": "smolswarm-9b",
+    "revision": "a653ffa31117f6b64195f6d6bd5c49a89e239118",
+    "sha256": "a65a19d7f75fde25eb2e3617540bbf67b45d594e4a14b7a168780f894cef4cb5",
     "where": "inside"
    }
   },

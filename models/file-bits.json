@@ -7161,7 +7161,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "4a403d2e4d80281063e4f517b1c061ded8476b4011a4fc2ba7dbff707075547e": {
   "read_from": "unsloth/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q4_0.gguf",
@@ -7557,6 +7558,49 @@
    }
   },
   "backend": "MLXBackend"
+ },
+ "4d1d496d25cda527ae260d895d6bdbb4e274a8a8c89c6009de4fc75ebf0e3e59": {
+  "read_from": "prithivMLmods/SmolSwarm-9B-GGUF/SmolSwarm-9B.Q4_0.gguf",
+  "format": "gguf",
+  "bpw": 4.734,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 6918504448,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 1017118720,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 1017118720,
+    "bpw": 6.562,
+    "width": "6",
+    "widths": {
+     "6": 1.0
+    },
+    "forms": {
+     "Q6_K": 1.0
+    }
+   }
+  },
+  "helper": "inside",
+  "embedding_length": 4096
  },
  "4dbdce3881b97161064094c74e538f2356ad0eda547d606e2cd505af321b1e84": {
   "read_from": "mlx-community/Qwen3.5-0.8B-4bit",
@@ -15426,7 +15470,8 @@
      "INT4 block 32": 1.0
     }
    }
-  }
+  },
+  "helper": "inside"
  },
  "97e45cc97da2e86895cf2980da5071289b12dc4f169c6c2fb45f825acb881a50": {
   "read_from": "mlx-community/gemma-4-12B-it-8bit",
@@ -16834,6 +16879,49 @@
   },
   "embedding_length": 2048,
   "vocab_size": 65536
+ },
+ "a65a19d7f75fde25eb2e3617540bbf67b45d594e4a14b7a168780f894cef4cb5": {
+  "read_from": "prithivMLmods/SmolSwarm-9B-GGUF/SmolSwarm-9B.Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 6918504448,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 1017118720,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 1017118720,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  },
+  "helper": "inside",
+  "embedding_length": 4096
  },
  "a680f44a06920e5d689774823782006aa3acc8db95750323373b24139b67e348": {
   "read_from": "unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q8_0.gguf",
@@ -19223,7 +19311,8 @@
      "Q6_K": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0": {
   "read_from": "litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
@@ -23033,7 +23122,8 @@
      "Q8_0": 1.0
     }
    }
-  }
+  },
+  "embedding_length": 4096
  },
  "e842afad2eebd724e714a867aaa9b48b3b71df26cd0eebf634b1b41dbb129516": {
   "read_from": "unsloth/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q8_0.gguf",

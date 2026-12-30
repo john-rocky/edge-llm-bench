@@ -23,3 +23,4 @@ qwen3.6-35b-a3b	no list	2026-12-30	https://huggingface.co/Qwen/Qwen3.6-35B-A3B
 qwen3.8-27b	no list	2026-12-30	https://huggingface.co/Qwen/Qwen3.8-27B
 minicpm-v-4.7-1b	no list	2026-12-30	https://huggingface.co/openbmb/MiniCPM-V-4.7-1B
 nvidia-nemotron-3.5-bolt-e4b-bf16	yes	2026-12-30	https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
+smolswarm-9b	no	2026-12-30	https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B
