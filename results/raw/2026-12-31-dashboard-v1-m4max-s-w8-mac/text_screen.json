@@ -1,0 +1,81 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T05:19:40+09:00",
+ "written_by": "scripts/session_check.py 71840a52a",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/MiniCPM5-2B/int8_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to respond with 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number each item and give two full sentences of explanation.…",
+   "run_rules": {
+    "19DD72A9-1572-41FC-9FF5-ECE10BA97641": [],
+    "4CCBB27D-E354-4044-A6BB-213541E5E443": [],
+    "E2FAD92E-9314-42D0-8C83-CC105C1239DA": [],
+    "EEF8D6B8-A8BB-4717-8974-D7765BB1289E": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "Okay, the user wants an explanation of on-device AI in simple terms. Let me start by understanding what on-device AI is. From what I remember, AI is a big topi…",
+   "run_rules": {
+    "188FCD30-5299-4C3D-A200-EFCA879E0D0E": [],
+    "8A4C8312-99E0-4AC7-9D38-B574511A8AF7": [],
+    "A108D037-6300-4670-9F14-DBD2A2AA9745": []
+   }
+  },
+  "llama.cpp openbmb/MiniCPM5-2B-GGUF/Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to respond with 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number them 1-25. For each, give two full sentences of expla…",
+   "run_rules": {
+    "03428466-B480-4A0F-A2B2-E39C93CC5EF0": [],
+    "207DA91F-C11C-4FE1-B651-0FBFF2CC9D00": [],
+    "72CBB859-CEDA-4FB8-B288-F40B716B2734": [],
+    "CE90E2B0-E204-46E9-8F57-58C468636D10": []
+   }
+  },
+  "mlx-swift mlx-community/MiniCPM5-2B-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to respond with 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number them 1-25. For each, give two full sentences of expla…",
+   "run_rules": {
+    "819279C5-4881-4BA4-A084-ED084E5DD53D": [],
+    "9566E9EF-A7BF-42D9-B5C0-F9B1DBC44707": [],
+    "CD09AF89-E7A9-4003-A9BA-0D409F8817C2": [],
+    "E723FF41-72C7-4695-B8E7-4029795CE78D": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "2708EDC5-F644-4419-B25E-A419777727AD": [],
+    "63F58BE8-0702-4E0A-9C09-F5BC24C41F8E": [],
+    "E0CA30F3-4088-4166-AABC-FF1F32155B19": []
+   }
+  }
+ }
+}

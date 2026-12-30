@@ -1,0 +1,9 @@
+campaign	file	launch	first_timestamp	last_timestamp	counted_passes	counted_seconds	covered_seconds	mean_cores	peak_cores
+2026-12-31-dashboard-v1-m4max-s-w8-mac	litert-lm_litert-community_MiniCPM5-2B_int8_v0200_long-context-1024-gen256_gpu_ctx2048.jsonl	1	2026-12-30T19:51:18Z	2026-12-30T19:51:27Z	3	10	10	0.40	1.93
+2026-12-31-dashboard-v1-m4max-s-w8-mac	litert-lm_litert-community_MiniCPM5-2B_int8_v0200_native-benchmark-1024x256_gpu_ctx2048.jsonl	1	2026-12-30T20:07:54Z	2026-12-30T20:08:01Z	3	8	8	0.17	0.96
+2026-12-31-dashboard-v1-m4max-s-w8-mac	litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_short-chat.jsonl	1	2026-12-30T19:45:51Z	2026-12-30T19:45:52Z	2	2	3	0.23	0.68
+2026-12-31-dashboard-v1-m4max-s-w8-mac	llama_cpp_openbmb_MiniCPM5-2B-GGUF_Q8_0_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-30T19:56:52Z	2026-12-30T19:57:00Z	3	9	9	1.35	1.65
+2026-12-31-dashboard-v1-m4max-s-w8-mac	llama_cpp_openbmb_MiniCPM5-2B-GGUF_Q8_0_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-30T20:13:27Z	2026-12-30T20:13:33Z	3	7	7	0.80	1.63
+2026-12-31-dashboard-v1-m4max-s-w8-mac	mlx-swift_mlx-community_MiniCPM5-2B-8bit_long-context-1024-gen256_ctx2048.jsonl	1	2026-12-30T20:02:21Z	2026-12-30T20:02:29Z	3	9	9	0.42	1.19
+2026-12-31-dashboard-v1-m4max-s-w8-mac	mlx-swift_mlx-community_MiniCPM5-2B-8bit_native-benchmark-1024x256_ctx2048.jsonl	1	2026-12-30T20:18:53Z	2026-12-30T20:19:00Z	3	8	8	0.39	1.11
+2026-12-31-dashboard-v1-m4max-s-w8-mac	mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl	1	2026-12-30T19:45:01Z	2026-12-30T19:45:02Z	2	2	3	0.12	0.35
