@@ -1,0 +1,6 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-30 21:52:16
+cells: matrices/held-7-12.cells
+rounds: 3 alternate=1 runs-per-launch=4 gate=off
