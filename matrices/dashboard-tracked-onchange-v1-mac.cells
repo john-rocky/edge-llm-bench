@@ -282,13 +282,13 @@ mac llama.cpp ibm-granite/granite-4.0-micro-GGUF/granite-4.0-micro-Q8_0 native-b
 mac mlx-swift mlx-community/granite-4.0-micro-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- Granite 4.2 3B w8 ---
-#   litert-community/granite-4.2-3b/granite-4.2-3b_int8.litertlm revision 12460ee05f64 content 032169e7ae7a
+#   litert-community/granite-4.2-3b/granite-4.2-3b_int8_mac_gpu_v0200.litertlm revision d4f6ab3a3dc1 content d0526bea21ff
 #   ibm-granite/granite-4.2-3b-GGUF/granite-4.2-3b-Q8_0.gguf revision c40945d71cd9 content fbe986738041
 #   mlboydaisuke/granite-4.2-3b-MLX-w8 revision 4fb002ca3a16 content 7ff149d09db4
-mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int8_mac_gpu_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp ibm-granite/granite-4.2-3b-GGUF/granite-4.2-3b-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int8_mac_gpu_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp ibm-granite/granite-4.2-3b-GGUF/granite-4.2-3b-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 

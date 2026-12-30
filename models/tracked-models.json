@@ -7004,6 +7004,26 @@
       }
      },
      "model_type": "llama"
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM5-2B",
+     "file": "MiniCPM5-2B_int4_mac_gpu_v0200.litertlm",
+     "revision": "27f850fd4f025081ac95180e94b2a734a52a3e3d",
+     "sha256": "0b61273982f9039290c757faa94a7d29374635d2d5e056f785eaa791e43cdbc1",
+     "shards": 1,
+     "bytes": 1538899968,
+     "set": "w4e8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-30",
+       "record": "results/answer-check/2026-12-30/litert-lm__litert-community_MiniCPM5-2B_MiniCPM5-2B_int4_mac_gpu_v0200.litertlm__cpu__2026-12-30T015008.344779.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -7045,7 +7065,8 @@
       "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4.litertlm",
       "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200.litertlm",
       "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_v0200.litertlm",
-      "mlboydaisuke/MiniCPM5-2B-LiteRT/MiniCPM5-2B_int4.litertlm"
+      "mlboydaisuke/MiniCPM5-2B-LiteRT/MiniCPM5-2B_int4.litertlm",
+      "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_mac_gpu_v0200.litertlm"
      ],
      "llama.cpp": [
       "mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf"
@@ -7125,7 +7146,10 @@
      "why": "its card names it for the GPU of an iPhone; the same bits"
     }
    ],
-   "week": 7
+   "week": 7,
+   "litert_repos": [
+    "litert-community/MiniCPM5-2B"
+   ]
   },
   {
    "id": "lfm2-2.6b",
@@ -8347,8 +8371,8 @@
      "runtime": "litert-lm",
      "repo": "litert-community/granite-4.0-micro",
      "file": "granite-4.0-micro_int4.litertlm",
-     "revision": "1a1befc78c22c31b2a467dcf916aaf59e535b169",
-     "sha256": "7ae099650ece657727346a4acba8a91f66a344786086b92af3aedb5c7051b26a",
+     "revision": "f8967794b2503cbb3d96c72e85350d5438e9cbd2",
+     "sha256": "511d1c8ac5b5ecbafc12993d9a515986c48ec18fcf6782e863feb19a58daf968",
      "shards": 1,
      "bytes": 2199732224,
      "set": "w4e8",
@@ -8358,8 +8382,8 @@
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-21",
-       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_granite-4.0-micro_granite-4.0-micro_int4.litertlm__cpu.json"
+       "date": "2026-12-30",
+       "record": "results/answer-check/2026-12-30/litert-lm__litert-community_granite-4.0-micro_granite-4.0-micro_int4.litertlm__cpu__2026-12-30T014650.160808.json"
       }
      }
     },
@@ -8586,7 +8610,10 @@
    "skip": {},
    "weekly_round": false,
    "unread": [],
-   "base_revision": "56111ae135df9c53a78c99028e7bc24035a9e979"
+   "base_revision": "56111ae135df9c53a78c99028e7bc24035a9e979",
+   "litert_repos": [
+    "litert-community/granite-4.0-micro"
+   ]
   },
   {
    "id": "granite-4.2-3b",
@@ -8813,6 +8840,26 @@
       }
      },
      "model_type": "granite"
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/granite-4.2-3b",
+     "file": "granite-4.2-3b_int8_mac_gpu_v0200.litertlm",
+     "revision": "d4f6ab3a3dc16ade7a67d6375cc0eae5c808cfd4",
+     "sha256": "d0526bea21ff9d1be924bdb2ece07610b13f525675a8f0d8ec21f74e7b10ad90",
+     "shards": 1,
+     "bytes": 3673423872,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-30",
+       "record": "results/answer-check/2026-12-30/litert-lm__litert-community_granite-4.2-3b_granite-4.2-3b_int8_mac_gpu_v0200.litertlm__cpu__2026-12-30T014505.398117.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -8833,7 +8880,8 @@
     },
     "w8": {
      "litert-lm": [
-      "litert-community/granite-4.2-3b/granite-4.2-3b_int8.litertlm"
+      "litert-community/granite-4.2-3b/granite-4.2-3b_int8.litertlm",
+      "litert-community/granite-4.2-3b/granite-4.2-3b_int8_mac_gpu_v0200.litertlm"
      ],
      "llama.cpp": [
       "ibm-granite/granite-4.2-3b-GGUF/granite-4.2-3b-Q8_0.gguf",
@@ -8875,7 +8923,10 @@
    "skip": {},
    "unread": [],
    "weekly_round": false,
-   "base_revision": "4e9c275e232f10211ec88644d106a1f6a1b60e06"
+   "base_revision": "4e9c275e232f10211ec88644d106a1f6a1b60e06",
+   "litert_repos": [
+    "litert-community/granite-4.2-3b"
+   ]
   },
   {
    "id": "ministral-3-3b-instruct-2512",

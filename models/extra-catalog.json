@@ -280,15 +280,15 @@
    "parameterCountB": 3.4
   },
   {
-   "id": "litert-community/granite-4.2-3b/granite-4.2-3b_int8",
+   "id": "litert-community/granite-4.2-3b/granite-4.2-3b_int8_mac_gpu_v0200",
    "displayName": "Granite 4.2 3B (w8)",
    "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel",
    "hfRepoId": "litert-community/granite-4.2-3b",
    "hfFilePatterns": [
-    "granite-4.2-3b_int8.litertlm"
+    "granite-4.2-3b_int8_mac_gpu_v0200.litertlm"
    ],
-   "primaryFile": "granite-4.2-3b_int8.litertlm",
-   "onDiskSizeMB": 3762,
+   "primaryFile": "granite-4.2-3b_int8_mac_gpu_v0200.litertlm",
+   "onDiskSizeMB": 3673,
    "parameterCountB": 3.66
   },
   {
@@ -776,6 +776,18 @@
    "primaryFile": "LFM2.5-2.6B_int8.litertlm",
    "onDiskSizeMB": 2868,
    "parameterCountB": 2.7
+  },
+  {
+   "id": "litert-community/granite-4.2-3b/granite-4.2-3b_int8",
+   "displayName": "Granite 4.2 3B (w8)",
+   "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel",
+   "hfRepoId": "litert-community/granite-4.2-3b",
+   "hfFilePatterns": [
+    "granite-4.2-3b_int8.litertlm"
+   ],
+   "primaryFile": "granite-4.2-3b_int8.litertlm",
+   "onDiskSizeMB": 3762,
+   "parameterCountB": 3.66
   },
   {
    "id": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384",
