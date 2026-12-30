@@ -1,0 +1,6 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-31 05:51:10
+cells: results/raw/2026-12-31-dashboard-v1-m4max-gemma-e2b-ladder-7168-mac/list.cells
+rounds: 2 alternate=1 runs-per-launch=4 gate=off

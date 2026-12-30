@@ -1,0 +1,41 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-30T20:57:17+00:00",
+ "written_by": "scripts/session_check.py 71840a52a",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu long-context-7168-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 2,
+   "runs_off": 0,
+   "detail": "2 of 2 replies pass the screen",
+   "sample": "Here are 25 distinct things an on-device AI on a phone can do that a cloud model generally cannot: 1. **Instantaneous Image Recognition for Local Files:** An o…",
+   "run_rules": {
+    "77547924-5A17-44D4-9D55-B39AA77FCC66": [],
+    "AE1EC096-9926-4D35-B42E-7CE8550823C4": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 6,
+   "runs_off": 0,
+   "detail": "6 of 6 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "254CB16C-6F51-40BA-800D-DC4BF4CDFA76": [],
+    "62275C35-0054-4624-8C73-68EBB4F70FBE": [],
+    "688AE15B-07F1-43AA-A948-9E02E81AD1B9": [],
+    "B14683F2-EE0A-4F12-8E74-AB71E6F8F666": [],
+    "E0F7A788-4C19-4C6C-9C5F-E6BF168BA6B5": [],
+    "F2F279A8-5BC6-421F-81D6-0CC38B5BE939": []
+   }
+  }
+ }
+}
