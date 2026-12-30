@@ -1,0 +1,21 @@
+== round 1 2026-12-30 13:45:09
+13:45  up 43 days, 15:40, 3 users, load averages: 8.76 8.24 8.43
+ %CPU   PID COMM
+100.0  67586 grep
+ 65.8  30576 another app
+ 58.5  33669 another app
+ 37.9  60687 bash
+== round 2 2026-12-30 13:59:38
+13:59  up 43 days, 15:55, 3 users, load averages: 6.84 6.64 7.40
+ %CPU   PID COMM
+ 45.7   1067 WindowServer
+ 32.7  24138 another app
+ 18.9  39530 another app
+ 18.3  29630 another app
+== round 3 2026-12-30 14:10:46
+14:10  up 43 days, 16:06, 3 users, load averages: 7.27 6.50 6.84
+ %CPU   PID COMM
+ 84.3  30576 another app
+ 50.1   1067 WindowServer
+ 18.7   1399 corespotlightd
+ 15.7  29630 another app

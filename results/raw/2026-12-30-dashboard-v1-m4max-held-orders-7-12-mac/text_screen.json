@@ -1,0 +1,164 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-30T05:25:04+00:00",
+ "written_by": "scripts/session_check.py 71840a52a",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3-1.7B/int8 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "Okay, the user wants me to list 25 distinct things that on-device AI can do that cloud models can't. They also need each item explained with two full sentences…",
+   "run_rules": {
+    "11275917-4F08-45AD-9E74-FD7A4ED58597": [],
+    "2DEB3166-5AFE-4784-B900-0EF1115CBD6E": [],
+    "3E415F49-5071-4A42-9B9C-F4EB370E01CF": [],
+    "72C14C4E-79C7-4863-842F-400BCEF9144A": [],
+    "823CB185-0C70-49DC-8EFF-000D4746FDD4": [],
+    "95750A18-5731-4F03-9A82-3BF5DAB9DAA2": [],
+    "A866FF54-508C-4AE5-95BA-1696A7BCF98F": [],
+    "B52B0E27-890C-489E-8663-D2B7C5B371F5": [],
+    "BCD8CE28-94B3-4E9C-917A-475C4D3B252F": [],
+    "CB21D164-5798-484F-850B-BF7A50349261": [],
+    "DBA6DA45-1B46-4512-B65B-73AABBD054B2": [],
+    "F0843928-A19B-43AE-8E3F-0353C8F2283A": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-8192-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. **Real-time Location and GPS Pinning** A cloud-based AI model can only infer your location based on data collected over a long period or by a third-party se…",
+   "run_rules": {
+    "14854F37-87BB-42E2-A840-A1F3068D85BD": [],
+    "173ECFFA-C9C7-40B4-864B-0555FD23BCFA": [],
+    "1944D110-4A8D-4CAF-865B-291F1F5C5B42": [],
+    "20C79BC4-7F89-442C-A6C6-D8C56B395141": [],
+    "2B401B14-522F-4616-8AA9-4E88DE48256F": [],
+    "4631DC2F-D161-40FA-A00C-AA2081E14D58": [],
+    "59F74395-D9D3-41EF-BDF0-7AB16108A658": [],
+    "90DBE3AF-67DD-45E0-B424-1CBDCC6A7CBB": [],
+    "BAFA15C5-AD42-45C2-A92A-59196280C261": [],
+    "DDDF29BA-9DC9-48A2-BE56-7BACD12A871A": [],
+    "E6426968-3F46-4E4D-AF38-E2B9EFB98674": [],
+    "EB224464-9BAE-4C25-9EBE-209DCE237F01": []
+   }
+  },
+  "llama.cpp Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do that cloud models can't. They also want each item numbered and explained wi…",
+   "run_rules": {
+    "019C841C-1891-4EC2-B08E-6509DC989324": [],
+    "081F9F47-63AF-4000-B0FD-766EA72C4EE7": [],
+    "2E224D85-1CD2-43D5-8494-A13065444719": [],
+    "3BCDF3B3-CE35-4929-8743-550D68E14830": [],
+    "42917CD1-E662-4F4F-99B9-FBE8EF59FF5B": [],
+    "441EE091-029C-4EBF-BD2E-6D5FBD2D99F9": [],
+    "4F893A75-1C46-47B9-BC4F-6CFFDC4391BC": [],
+    "6DAE39CA-F7EC-4D76-A3D6-93BD73B74993": [],
+    "6F16D061-17F1-46B2-9749-035D8218B0BD": [],
+    "8D91CDB2-CB7A-4860-9589-6C8514669DCC": [],
+    "97C392AF-CAF2-43C7-9C44-67768FA9F91B": [],
+    "EC337957-045D-4BA5-B292-4042E53A63BB": []
+   }
+  },
+  "llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-8192-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. **Real-time Translation** A cloud model requires a human to manually select a language or wait for a translation service to process the data, whereas a phon…",
+   "run_rules": {
+    "0574DC4D-3960-474F-9775-05F98DCB8543": [],
+    "113CEF64-8078-4D7D-8C15-2028DDA13786": [],
+    "13C59B7E-AA3A-4A86-9BE9-3E4E5CBCEF6F": [],
+    "16DA4A95-991E-4FEE-968C-83B6B233E33E": [],
+    "31AB4CDC-544B-496D-A540-A32BC833551E": [],
+    "337C7D0E-3856-4BBC-B8E1-CB56C1E57878": [],
+    "5D7400AA-6EBD-4AE8-8432-871115CB3D66": [],
+    "88D3626B-95A4-4EA5-84C2-49A5092E090B": [],
+    "977524D6-5D53-4B0A-82C3-9D5B35FE510B": [],
+    "D9B581F0-B9CE-4441-854E-63E65C576D7F": [],
+    "E471F66F-ABA4-4E4D-A197-C4F76ACA6297": [],
+    "F20AF306-C126-40E3-A9F0-325DA5F58D21": []
+   }
+  },
+  "mlx-swift Qwen/Qwen3-1.7B-MLX-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. They also want each item explained with two full …",
+   "run_rules": {
+    "0205D89E-F83D-45ED-BC04-D0F6A07160D4": [],
+    "27938215-183B-4991-81FC-13247DEEB5FF": [],
+    "359BB157-1363-455C-9C21-E819EC5226AF": [],
+    "4C66F83F-A512-459B-910A-9C6E12147C83": [],
+    "8438C9CF-1D43-4041-8551-D27F45A4E74B": [],
+    "911B7EDE-0225-4F3B-8CD1-11D96B04CA0F": [],
+    "98D71BB3-B392-4536-AA6D-08B2B196B9E9": [],
+    "A2957D4C-8F6C-41B8-AE76-056BA7A41A63": [],
+    "D5E509FA-E8D1-41B5-9B82-A931C35FFA59": [],
+    "E318F741-4CF6-4E0A-9894-7C7C85C7CF21": [],
+    "FBF8E804-ACB4-482D-BD84-7CA311564E45": [],
+    "FFE810BA-0603-4FD7-8C18-870F37C5B13D": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 9,
+   "runs_off": 0,
+   "detail": "9 of 9 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "10690E53-CFB3-4E6D-810F-6CED5644FD16": [],
+    "1240BEE0-63B1-4949-9109-EC6DF0C77E8A": [],
+    "3BC740D2-FF93-4130-B5EA-D458A246D7CD": [],
+    "411FCEF6-E3CC-460D-82AF-35A13808E4DA": [],
+    "99DF9F08-947A-4322-A6B5-B038C230397F": [],
+    "BE6E9184-21E6-41E4-A71A-85EB24214327": [],
+    "DE44E1B5-416C-4BAD-9AAC-06168D24AF3E": [],
+    "EC5D5703-345F-41C6-90ED-D3EC64384840": [],
+    "FD5935DF-E38D-4E40-BDAF-61FE94ACB734": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-8192-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. **Real-time Translation** A cloud model might translate a sentence once it is uploaded to a server, but a phone model can instantly translate a user's voice…",
+   "run_rules": {
+    "17EFE791-0A2C-43DD-B695-8B942CD3A5B7": [],
+    "56135C27-3666-48C5-98F2-FA59F830D117": [],
+    "7108EFC9-CB99-400D-BA60-B4849F56CB06": [],
+    "73486D53-9390-4E3A-BC7B-2D679A73596B": [],
+    "8027AE96-D6E3-4C87-8227-2DDA2C46F0D0": [],
+    "967F93E4-FEB4-4BFF-9F2C-576171F2ED31": [],
+    "9843E780-AB0C-45C9-88CE-AA29BD718B1A": [],
+    "ABB8305C-750D-4553-883B-D860E1D31AE9": [],
+    "B7582A78-F26A-42F4-87B1-D1908C333D22": [],
+    "D0422D37-6084-4319-97D1-CC8595096053": [],
+    "E08BEFA9-FECB-4329-AA38-98A45B3E61ED": [],
+    "F12CD73D-8234-4635-AF62-0DB98271E9BE": []
+   }
+  }
+ }
+}

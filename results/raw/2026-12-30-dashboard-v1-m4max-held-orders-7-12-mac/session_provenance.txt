@@ -1,0 +1,10 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-30 13:45:09
+cells: matrices/held-7-12.cells
+rounds: 3 alternate=1 runs-per-launch=4 gate=off
+BUSY_RETRY mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl 201 s
+BUSY_WAIT llama_cpp_ggml-org_Qwen3_5-0_8B-GGUF_Qwen3_5-0_8B-Q8_0_long-context-8192-gen256_ctx8192.jsonl 8 s
+BUSY_WAIT mlx-swift_Qwen_Qwen3-1_7B-MLX-8bit_long-context-1024-gen256_ctx2048.jsonl 5 s
+BUSY_WAIT mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl 37 s

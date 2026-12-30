@@ -1,0 +1,12 @@
+BUSY llama_cpp_ggml-org_Qwen3_5-0_8B-GGUF_Qwen3_5-0_8B-Q8_0_long-context-8192-gen256_ctx8192.jsonl 2026-12-30T04:50:12Z other programs used at least six cores or 10% of GPU time
+BUSY mlx-swift_Qwen_Qwen3-1_7B-MLX-8bit_long-context-1024-gen256_ctx2048.jsonl 2026-12-30T04:56:15Z other programs used at least six cores or 10% of GPU time
+BUSY litert-lm_litert-community_Qwen3-1_7B_int8_long-context-1024-gen256_ctx2048.jsonl 2026-12-30T04:59:31Z other programs used at least six cores or 10% of GPU time
+BUSY litert-lm_litert-community_Qwen3-1_7B_int8_long-context-1024-gen256_ctx2048.jsonl 2026-12-30T05:00:58Z other programs used at least six cores or 10% of GPU time
+BUSY mlx-swift_Qwen_Qwen3-1_7B-MLX-8bit_long-context-1024-gen256_ctx2048.jsonl 2026-12-30T05:03:54Z other programs used at least six cores or 10% of GPU time
+BUSY mlx-lm_Qwen_Qwen3-1_7B-MLX-8bit_long-context-1024-gen256_864efbbaf7d7.jsonl 2026-12-30T05:05:22Z other programs used at least six cores or 10% of GPU time
+BUSY mlx-swift_mlx-community_Qwen3_5-0_8B-8bit_long-context-8192-gen256_ctx8192.jsonl 2026-12-30T05:08:21Z other programs used at least six cores or 10% of GPU time
+BUSY mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl 2026-12-30T05:11:34Z other programs used at least six cores or 10% of GPU time
+BUSY llama_cpp_ggml-org_Qwen3_5-0_8B-GGUF_Qwen3_5-0_8B-Q8_0_long-context-8192-gen256_ctx8192.jsonl 2026-12-30T05:13:32Z other programs used at least six cores or 10% of GPU time
+BUSY mlx-swift_mlx-community_Qwen3_5-0_8B-8bit_long-context-8192-gen256_ctx8192.jsonl 2026-12-30T05:14:59Z other programs used at least six cores or 10% of GPU time
+BUSY mlx-lm_Qwen_Qwen3-1_7B-MLX-8bit_long-context-1024-gen256_864efbbaf7d7.jsonl 2026-12-30T05:17:54Z other programs used at least six cores or 10% of GPU time
+BUSY llama_cpp_Qwen_Qwen3-1_7B-GGUF_Qwen3-1_7B-Q8_0_long-context-1024-gen256_ctx2048.jsonl 2026-12-30T05:20:48Z other programs used at least six cores or 10% of GPU time
