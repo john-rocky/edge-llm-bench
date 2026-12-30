@@ -31,6 +31,12 @@ class Words(unittest.TestCase):
         old = run_cell.engine_command("litert-lm", "cpu", DEV + "litert-community_gemma-4-E2B-it.litertlm", "short-chat", prompt, 128, None, 2048)[0]
         self.assertNotIn("enable_thinking", old)
 
+    def test_the_mac_and_iphone_app_tells_minicpm5_what_the_table_says(self):
+        swift = (ROOT / "ios/BenchmarkApp/Sources/Models/BenchmarkResult.swift").read_text(encoding="utf-8")
+        body = swift.split("static func familyThinking", 1)[1].split("\n    }\n", 1)[0]
+        self.assertIn('if id.contains("minicpm5") { return true }', body)
+        self.assertIs(run_cell.thinking("MiniCPM5-2B-Q8_0.gguf"), True)
+
     def test_windows_quotes_both_words(self):
         for value in ("true", "false"):
             shell = run_cell.llama_thinking_flags(value == "true").split(" ", 1)[1]

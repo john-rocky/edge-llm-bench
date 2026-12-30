@@ -108,7 +108,8 @@ templates of all models here as jinja2 does.
 
 **Every runtime asks the same question (2026-12-23).** A model gets the text of its maker's own chat template, with nothing said
 about thinking. Where one runtime would then send something else, all runtimes of that model are told the way the model takes by
-itself. One table holds it, `THINKING` in `android/bench/run_cell.py`, and the runs on Android phones and on Windows go by it:
+itself. One table holds it, `THINKING` in `android/bench/run_cell.py`. The runs on Android phones and on Windows and the weekly runs on
+Linux go by it:
 
 | Model | By itself (maker's template, nothing said) | What we say | Why it is said |
 |---|---|---|---|
@@ -126,15 +127,16 @@ It reports different or missing prompt counts for the models, tasks and prompt v
 `models/question-tokens.tsv`. A different chat template can change the count. Check the
 text and the thinking setting before drawing a conclusion. This check changes no result.
 
-Not yet: our Mac and iPhone app and our runs on Linux do not read this table. The app sets thinking by the family of a model
-(`RunConditions.familyThinking`, or `ModelInfo.chatTemplateThinking` where an entry names it): every Qwen3.5 and Ornith 1.5 is
-told off there, and MiniCPM5 is told nothing. On Linux the setting comes from `models/tracked-models.json`, where most models
-have none and are told nothing.
+Not yet: our Mac and iPhone app and `scripts/run_linux_cpu.py` do not read this table. The app sets thinking by the family of a
+model (`RunConditions.familyThinking`, or `ModelInfo.chatTemplateThinking` where an entry names it) for LiteRT-LM, llama.cpp and
+MLX: every Qwen3.5 and Ornith 1.5 is told off there, and MiniCPM5 is told on. The app's other runtimes are told nothing.
+`scripts/run_linux_cpu.py` takes the setting from `models/tracked-models.json`, where most models, MiniCPM5 too, have none and
+are told nothing.
 
 Records from before this rule keep their setting (`conditions.thinking`) and their count: Qwen3.5 of every size ran with
 thinking off from 2026-12-19. Two were told nothing for some days more: MLX until 2026-12-23, and llama.cpp in eight runs on the
-iPhone 18 Pro on 2026-12-20. MiniCPM5 ran with nothing said. How an order reads a side that thinks first beside one that answers
-at once stands in §16.11.
+iPhone 18 Pro on 2026-12-20. MiniCPM5 ran with nothing said, in our Mac and iPhone app until 2026-12-30; its Core AI file still
+does. How an order reads a side that thinks first beside one that answers at once stands in §16.11.
 
 llama.cpp's own tools are not the reference for thinking: `llama-cli` (b11721) passes `enable_thinking = true` unless
 `--chat-template-kwargs '{"enable_thinking": false}'` says otherwise, and its Gemma 4 replies then open with a thinking block
