@@ -2289,8 +2289,8 @@ def beside_tags(cells, key):
 
 def beside_measured(rel_path):
     """The newer releases that a campaign has captures of (run_cell.capture_stem puts __beside<tag> into their names)."""
-    names = glob.glob(os.path.join(ROOT, rel_path, "app-path-android", "*__beside*.json"))
-    return {m.group(1) for m in (re.search(r"__beside([^_]+)_", os.path.basename(n)) for n in names) if m}
+    names = gone_runs.names(ROOT, rel_path, "app-path-android")
+    return {m.group(1) for m in (re.search(r"__beside([^_]+)_.*\.json$", n) for n in names) if m}
 
 
 def beside_gave_way(rel_path):
@@ -8461,13 +8461,22 @@ def last_counted(schedule, dev, sessions, session_cells):
     return last
 
 
+def with_zone(text):
+    """A time that SESSION.json gives by this computer's clock, "2026-01-05 12:00:00", with its zone for parse_ts; "" where it has none."""
+    try:
+        return datetime.datetime.strptime(str(text), "%Y-%m-%d %H:%M:%S").astimezone().isoformat()
+    except ValueError:
+        return ""
+
+
 def device_sessions(schedule, rows, admitted, skip=(), lost=None):
     """key -> [(ended, campaign)] of the device's admitted dashboard sessions,
     newest first. A session is a `-dashboard-v1-` campaign that is not the
     anchor probe, matched on the device's identifier and platform, whose
     SESSION.json does not say admitted:false (absent = admitted, as in
     render_dashboard) or says that its list is only for the spread by chance: that
-    list has run; its time is its last record's. Hand-run first passes
+    list has run; its time is its last record's, and for one that another checkout
+    posted, of which `rows` have none, the end that its SESSION.json says. Hand-run first passes
     count the same way as the job's own sittings; the autopilot's retake
     sittings and a machine's second release mornings (`skip`, regression_watch.retake_sitting_dirs) do not, and neither
     does a sitting that ended before its SESSION.json (cut_sitting). A run with
@@ -8476,10 +8485,14 @@ def device_sessions(schedule, rows, admitted, skip=(), lost=None):
     the desk runs left out, key -> [(ended, campaign)]."""
     out = {}
     in_no_table = functools.lru_cache(None)(lambda camp: bool(read_session_json(camp).get("spread_only")))
+    known = {r["campaign"] for r in rows}
+    elsewhere = [{"campaign": camp, "platform": CSV_PLATFORM.get(PLATFORM_TOKEN.get(d.get("platform"))), "device": d.get("device_identifier"),
+                  "timestamp": with_zone(d.get("ended"))} for camp in admitted if camp not in known and not gone_runs.is_here(ROOT, camp)
+                 for d in [gone_runs.session(ROOT, camp)]]
     for key, dev in schedule.get("devices", {}).items():
         plat = CSV_PLATFORM[PLATFORM_TOKEN[dev["platform"]]]
         ended = {}
-        for r in rows:
+        for r in [*rows, *elsewhere]:
             camp = r["campaign"]
             if (DASHBOARD_CAMPAIGN not in camp or re.search(ANCHOR_CAMPAIGN_RE, camp) or camp in skip
                     or plat == "ios" and "-beside-" in camp

@@ -1,10 +1,11 @@
-"""The runs whose folder is not in this checkout, and what the last commit says about them.
+"""The runs whose folder is not in this checkout, and what the last commit and origin/main say about them.
 
 The numbers of a run stand in results/summary too, its list only in its SESSION.json. When the folder is renamed, or a clone is made
 without results/raw, the numbers are there and the list is not, and a run without a list looks like one by hand, which covers the
 whole week. So whoever asks which list a run measured asks here as well:
 
-  of_commit   the runs whose folder is missing here, as the last commit has them: a finished week stays finished
+  of_commit   the runs whose folder is missing here, as the last commit has them: a finished week stays finished. And those that origin/main
+              has, as it was last fetched: another checkout posted them, and this one stays on its commit until the night is over
   nowhere     the runs that have no folder here and none in the commit: nobody knows what they measured, and they count for no list
   taken_away  those of the commit's folders that are gone from a checkout that should have them
 """
@@ -15,21 +16,24 @@ import subprocess
 import time
 
 RAW = "results/raw"
+MAIN = "refs/remotes/origin/main"
 _FOLDERS, _SESSIONS = {}, {}        # {top: {folder: its tree}}, {tree: its SESSION.json}: what a commit held once does not change
 LIMIT_S = 5         # per git request, separate from the morning report's probe budget
 SILENT_S = 600      # git did not answer in time: it is not asked again for so long
-_SILENT = {}        # {top: until when}
+_SILENT = {}        # {top: until when}, and for a commit that can be done without {(top, commit): until when}
 
 
-def git(top, *args, ask=None):
-    """What git prints, b"" when it fails or there is no repository: then the commit says nothing. A hook's own GIT_DIR is not this one's."""
-    if time.monotonic() < _SILENT.get(top, 0):
+def git(top, *args, ask=None, about=None):
+    """What git prints, b"" when it fails or there is no repository: then the commit says nothing. A hook's own GIT_DIR is not this one's.
+    about: the commit that this question alone is about, whose silence is not held against the others."""
+    silent = (top, about) if about else top
+    if time.monotonic() < max(_SILENT.get(top, 0), _SILENT.get(silent, 0)):
         return b""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     try:
         p = subprocess.run(["git", "-C", top, *args], input=ask, capture_output=True, timeout=LIMIT_S, env=env)
     except subprocess.TimeoutExpired:
-        _SILENT[top] = time.monotonic() + SILENT_S
+        _SILENT[silent] = time.monotonic() + SILENT_S
         return b""
     except (OSError, subprocess.SubprocessError):
         return b""
@@ -37,12 +41,14 @@ def git(top, *args, ask=None):
 
 
 def folders(top):
-    """{name: its tree} of the folders of results/raw in the last commit."""
+    """{name: its tree} of the folders of results/raw in the last commit, and of those that origin/main alone has."""
     out = {}
-    for line in git(top, "ls-tree", "-z", "-d", "HEAD", f"{RAW}/").decode("utf-8", "replace").split("\0"):
-        if "\t" in line:
-            words, path = line.split("\t", 1)
-            out[os.path.basename(path)] = words.split()[2]
+    for commit in ("HEAD", MAIN):
+        said = git(top, "ls-tree", "-z", "-d", commit, f"{RAW}/", about=commit if commit == MAIN else None)
+        for line in said.decode("utf-8", "replace").split("\0"):
+            if "\t" in line:
+                words, path = line.split("\t", 1)
+                out.setdefault(os.path.basename(path), words.split()[2])
     _FOLDERS[top] = out
     return out
 
@@ -111,6 +117,14 @@ def json_in(top, tree, path, missing=None):
         return json.loads(git(top, "show", f"{tree}:{path}"))
     except ValueError:
         return missing
+
+
+def names(top, campaign, folder):
+    """The names of the files in this folder of a run, here or, where the run is not here, in the last commit or on origin/main."""
+    if is_here(top, campaign):
+        return [os.path.basename(f) for f in glob.glob(os.path.join(top, campaign, folder, "*"))]
+    tree = tree_of(top, campaign)
+    return git(top, "ls-tree", "-z", "--name-only", f"{tree}:{folder}").decode("utf-8", "replace").split("\0") if tree else []
 
 
 def is_here(top, campaign):

@@ -63,12 +63,14 @@ class Gone(unittest.TestCase):
         subprocess.run(["git", "-C", self.top, "-c", "user.name=t", "-c", "user.email=t@example.com", *args], check=True, env=env,
                        capture_output=True)
 
-    def run_of(self, day, tag, commit=True, **words):
+    def run_of(self, day, tag, commit=True, files=(), **words):
         """A run of the phone on this day of the week, its row in the summary; `words`: its SESSION.json, none: by hand."""
         camp = campaign(day, tag)
         os.makedirs(os.path.join(self.top, camp))
-        with open(os.path.join(self.top, camp, "record.json"), "w") as fh:
-            fh.write("{}")
+        for name in ("record.json", *files):
+            path = Path(self.top, camp, name)
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("{}")
         if words:
             with open(os.path.join(self.top, camp, "SESSION.json"), "w") as fh:
                 json.dump({"device_key": "ph", **words}, fh)
@@ -159,6 +161,65 @@ class Gone(unittest.TestCase):
                 self.assertEqual(self.week(), here)
                 self.assertEqual(self.sheet(), [])
 
+    def only_on_main(self, day, tag, **words):
+        """A run that another checkout posted: origin/main has it, this checkout is behind, and its summary has no row of it."""
+        camp = self.run_of(day, tag, **{"platform": "android", "device_identifier": "PH", "ended": f"2026-01-{day:02} 12:00:00", **words})
+        self.rows.pop()
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("reset", "-q", "--hard", "HEAD~1")
+        self.assertFalse(os.path.exists(os.path.join(self.top, camp)))
+        return camp
+
+    def test_another_checkout_posted_it(self):
+        """Its list is done for this one too, which stays on its commit until the night is over. What it left out is known as well."""
+        self.run_of(5, "a", cells="a.cells")
+        self.run_of(6, "x", cells="x.cells")
+        self.assertEqual(self.week()[:2], (False, ["b.cells"]))
+        there = self.only_on_main(7, "b", cells="b.cells")
+        self.assertEqual(self.week(), (True, None, [], None, [there, campaign(6, "x"), campaign(5, "a")]))
+        self.assertEqual(dj.device_sessions(SCHEDULE, self.rows, dj.load_admission())["ph"][0], (datetime.datetime(2026, 1, 7, 12).astimezone(), there))
+        self.assertEqual(self.sheet(), [])      # nothing was taken away here
+        there = self.only_on_main(8, "b", cells="b.cells", not_run=[{"row": "r1", "again": dj.not_run.WEEK}])
+        self.assertEqual((dj.load_session_gate()[there]["deferred"], dj.read_session_json(there)["cells"]), (["r1"], "b.cells"))
+        self.assertEqual(self.week()[:4], (False, None, [], ["r1"]))
+
+    def test_a_list_for_the_spread_ran_there_too(self):
+        first = self.run_of(5, "a", cells="a.cells")
+        there = self.only_on_main(7, "spread", cells="b.cells", admitted=False, spread_only="spread")
+        self.assertEqual(self.week()[-1], [there, first])
+
+    def test_a_folder_that_is_here_speaks_for_itself(self):
+        """What main has under its name says nothing more: neither while the summary has no row of it, nor when the folder is gone and the last commit has it."""
+        camp = self.run_of(7, "b", cells="b.cells", platform="android", device_identifier="PH", ended="2026-01-07 12:00:00")
+        row = self.rows.pop()
+        self.assertEqual(self.week()[-1], [])
+        with open(os.path.join(self.top, camp, "SESSION.json"), "w") as fh:
+            json.dump({"device_key": "ph", "cells": "a.cells"}, fh)
+        self.git("commit", "-q", "-am", "x")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("reset", "-q", "--hard", "HEAD~1")
+        self.rows.append(row)
+        self.take_away(camp)
+        self.assertEqual(dj.load_session_cells()[camp], "b.cells")
+
+    def test_the_releases_that_were_measured_there(self):
+        """A list that runs once more for a newer release has had it when the run on main has captures of it."""
+        self.run_of(5, "a", cells="a.cells")
+        there = self.only_on_main(7, "b", files=("app-path-android/m__besidev9.9_short.json", "app-path-android/m_short.json"), cells="b.cells")
+        self.assertEqual(dj.beside_measured(there), {"v9.9"})
+        here = self.run_of(8, "b", files=("app-path-android/m__besidev9.8_short.json",), cells="b.cells")
+        self.assertEqual((dj.beside_measured(here), dj.beside_measured(campaign(6, "none"))), ({"v9.8"}, set()))
+
+    def test_what_main_has_and_does_not_count(self):
+        self.run_of(5, "a", cells="a.cells")
+        self.run_of(6, "x", cells="x.cells")
+        before = self.week()
+        for tag, words in (("b", {"admitted": False}), ("b", {"device_identifier": "OTHER"}), ("b", {"platform": "mac"}), ("b-retake", {"retake": ["r1"]}),
+                           ("b-anchor", {}), ("b", {"ended": ""})):
+            with self.subTest(tag, **words):
+                self.only_on_main(7, tag, **{"cells": "b.cells", **words})
+                self.assertEqual(self.week(), before)
+
     def test_a_run_by_hand(self):
         """It covers the week as before, also when only the commit still has it; without either it is no run by hand."""
         camp = self.run_of(6, "")
@@ -195,6 +256,22 @@ class Gone(unittest.TestCase):
             self.sheet()
         self.assertEqual(limits, [gone_runs.LIMIT_S])
         self.assertLessEqual(gone_runs.LIMIT_S, 5)
+
+    def test_main_does_not_answer(self):
+        """The last commit is still asked: a list that it has as done does not run again because nobody could read origin/main."""
+        self.take_away(self.run_of(6, "b", cells="b.cells"))
+        self.addCleanup(gone_runs._SILENT.clear)
+        before, run, asked = self.week(), subprocess.run, []
+
+        def hang(cmd, **k):
+            asked.append(cmd)
+            if gone_runs.MAIN in cmd:
+                raise subprocess.TimeoutExpired(cmd, 5)
+            return run(cmd, **k)
+        with mock.patch.object(gone_runs.subprocess, "run", hang), mock.patch.dict(gone_runs._FOLDERS, clear=True), mock.patch.dict(gone_runs._SESSIONS, clear=True):
+            self.assertEqual(self.week(), before)
+            self.assertEqual(self.week(), before)
+        self.assertEqual(sum(gone_runs.MAIN in cmd for cmd in asked), 1)
 
     def test_timeout_does_not_prove_the_commit_lacks_the_run(self):
         self.take_away(self.run_of(6, "b", cells="b.cells"))
