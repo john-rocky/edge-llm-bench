@@ -231,12 +231,12 @@ class HelperInTheGraph(unittest.TestCase):
     HELPER = [("draft.kv", 1500, I8), ("d0.qkv", 3000, I8)]
 
     def read(self, graphs):
-        """`graphs`: {signature: [(name, rows, type), ...]}; the table is looked up, everything else multiplied."""
+        """`graphs`: {signature: [(name, rows, type), ...]}; the table is looked up, everything else multiplied, a "both ..." too."""
         names = list(dict.fromkeys(w for weights in graphs.values() for w in weights))
         ids = {w: i + 1 for i, w in enumerate(names)}
         model = {1: [{3: 7}, {3: 9}], 4: [{0: []}], 8: [{0: "tflite_weights"}],
                  2: [{0: [{0: [w[1], 64], 1: w[2], 2: 0, 3: w[0], 4: {2: [0] * w[1]}, 10: ids[w]} for w in weights],
-                      3: [{0: int(w[0] != "table"), 1: [i]} for i, w in enumerate(weights)], 4: key} for key, weights in graphs.items()],
+                      3: [{0: k, 1: [i]} for i, w in enumerate(weights) for k in (0, 1) if k == (w[0] != "table") or w[0].startswith("both")], 4: key} for key, weights in graphs.items()],
                  7: [{2: key, 4: i} for i, key in enumerate(graphs)],
                  9: [{0: i, 1: 0, 2: 1_000_000 * i, 3: w[1] * 64} for w, i in ids.items()]}
         vtable, table = flat(model)
@@ -254,6 +254,12 @@ class HelperInTheGraph(unittest.TestCase):
         # The ordinary signatures fill the helper's own cache, so they read draft.kv too.
         with_helper = {"prefill_128": own + self.HELPER[:1], "decode": own + self.HELPER[:1], "verify": own + self.HELPER}
         self.assertEqual(self.read(with_helper), plain)
+
+    def test_a_head_that_the_helper_looks_up_too(self):
+        got = self.read({"decode": [self.TABLE, self.LAYER, ("both head", 2000, I4)]})
+        self.assertEqual({g: got[g]["weights"] for g in got}, {"body": 6000 * 64, "embedding": 2000 * 64, "head": 2000 * 64})
+        tied = self.read({"decode": [("both tables", 2000, I4), self.LAYER]})
+        self.assertEqual({g: tied[g]["weights"] for g in tied}, {"body": 6000 * 64, "embedding": 2000 * 64})
 
     def test_what_an_ordinary_reply_reads_is_counted(self):
         own = [self.TABLE, self.LAYER]

@@ -605,7 +605,7 @@ def read_mlx(config: dict, sources: list, index: dict | None = None) -> dict:
 TFL_TYPES = {0: ("FLOAT32", 32), 1: ("FLOAT16", 16), 3: ("UINT8", 8), 7: ("INT16", 16), 9: ("INT8", 8),
              17: ("INT4", 4), 18: ("BFLOAT16", 16), 19: ("INT2", 2), 20: ("UINT4", 4)}
 TFL_NOT_WEIGHTS = (2, 4, 6)  # INT32, INT64, BOOL: indices, masks and row sums
-OP_GATHER, OP_EMBEDDING_LOOKUP, OP_COMPOSITE = 36, 7, 206
+OP_GATHER, OP_EMBEDDING_LOOKUP, OP_FULLY_CONNECTED, OP_COMPOSITE = 36, 7, 9, 206
 # any other name, or none, is not guessed at
 DECODER_SECTIONS = ("tf_lite_prefill_decode", "tf_lite_embedder", "tf_lite_per_layer_embedder")
 SKIP_SECTIONS = ("vision", "audio", "mtp", "draft", "end_of", "aux")
@@ -906,10 +906,15 @@ def read_litertlm(src) -> dict:
                 raise ValueError(f"{w['name']}: two graphs read the same bytes as different weights")
             one["readers"] |= w["readers"]
             one["sections"].add(kind)
+    # a head whose rows a next-token drafter looks up as well: another table of its shape is looked up and never multiplied
+    tables = {tuple(w["shape"]) for w in stored.values() if w["readers"] & {OP_GATHER, OP_EMBEDDING_LOOKUP}
+              and OP_FULLY_CONNECTED not in w["readers"] and not any("per_layer" in x for x in w["sections"])}
     lookups, others = [], []
     for w in stored.values():  # one entry per stored table, however many graphs read it
         if any("per_layer" in x for x in w["sections"]):
             tally.add("ple", w["n"], w["width"], w["bits"], w["form"])
+        elif OP_FULLY_CONNECTED in w["readers"] and tuple(w["shape"]) in tables:
+            others.append(w)
         elif any("embedder" in x for x in w["sections"]) or w["readers"] & {OP_GATHER, OP_EMBEDDING_LOOKUP}:
             lookups.append(w)
         else:
