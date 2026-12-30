@@ -32,7 +32,7 @@ always-holds	python scripts/version_trigger_selftest.py	it writes the lines, and
 always-holds	python scripts/release_road_selftest.py	it puts the lines onto main and takes them out again
 always-holds	python scripts/release_road_2_selftest.py	the other half of these cases
 always-holds	python scripts/model_list.py check	it reads the weekly lists
-always-holds	python scripts/validate_cells.py --check-rungs b a c g k	it reads the weekly lists
+always-holds	python scripts/validate_cells.py --check-rungs b a c g k n	it reads the weekly lists
 always-holds	python scripts/model_list_selftest.py	it reads the weekly lists
 always-holds	python scripts/test_track.py	it reads the weekly lists
 always-holds	python scripts/test_long_inputs.py	it reads the weekly lists
