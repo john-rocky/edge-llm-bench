@@ -1,0 +1,63 @@
+{
+  "conditions": {
+    "instrument": "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass": "MLXLLM.LlamaModel",
+    "mlxPrefillSplit": "512+511+1",
+    "passState": "after a full pass",
+    "run": 4,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "2B8A29AA-7549-4131-B24D-AA115F75B0AD",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 1056,
+    "decodeTokensPerSecond": 69.84187023219907,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 549.5659112930298,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 1579.2532424926758,
+    "memoryMedianResidentMB": 1634.921875,
+    "memoryPeakDuringDecodeMB": 1986.4094924926758,
+    "memoryPeakResidentMB": 1634.921875,
+    "memoryPostTeardownFootprintMB": 1576.2532424926758,
+    "memorySampleCount": 41,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 1863.2887865819628,
+    "wallSeconds": 4.2204389572143555
+  },
+  "model": {
+    "displayName": "MiniCPM5-2B (4-bit, OpenBMB MLX)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "openbmb/MiniCPM5-2B-MLX",
+    "id": "openbmb/MiniCPM5-2B-MLX",
+    "onDiskSizeMB": 1416,
+    "parameterCountB": 2.52,
+    "primaryFile": "",
+    "quantization": "Q4 (4-bit, group 64, affine; vendor build)"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-25T02:01:59Z"
+}

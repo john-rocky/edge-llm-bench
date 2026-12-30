@@ -1,0 +1,63 @@
+{
+  "conditions": {
+    "instrument": "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass": "MLXLLM.LlamaModel",
+    "mlxPrefillSplit": "512+511+1",
+    "passState": "first pass",
+    "run": 1,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "38BBC921-8D18-4B56-83F1-9CDB8C12BCCF",
+  "metrics": {
+    "coldRun": true,
+    "contextTokensConfigured": 1056,
+    "decodeTokensPerSecond": 70.04029322367805,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 556.6939115524292,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0.450813889503479,
+    "memoryMedianMB": 1579.1282424926758,
+    "memoryMedianResidentMB": 1632.515625,
+    "memoryPeakDuringDecodeMB": 1935.6125717163086,
+    "memoryPeakResidentMB": 1632.6875,
+    "memoryPostTeardownFootprintMB": 1574.5188674926758,
+    "memorySampleCount": 41,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 1839.4309309839832,
+    "wallSeconds": 4.21696400642395
+  },
+  "model": {
+    "displayName": "MiniCPM5-2B (4-bit, OpenBMB MLX)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "openbmb/MiniCPM5-2B-MLX",
+    "id": "openbmb/MiniCPM5-2B-MLX",
+    "onDiskSizeMB": 1416,
+    "parameterCountB": 2.52,
+    "primaryFile": "",
+    "quantization": "Q4 (4-bit, group 64, affine; vendor build)"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-25T02:43:15Z"
+}

@@ -1,0 +1,63 @@
+{
+  "conditions": {
+    "instrument": "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass": "MLXLLM.LlamaModel",
+    "mlxPrefillSplit": "512+511+1",
+    "passState": "first pass",
+    "run": 1,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "C4BCA79F-CE11-4C39-8F61-740A983051B1",
+  "metrics": {
+    "coldRun": true,
+    "contextTokensConfigured": 1056,
+    "decodeTokensPerSecond": 64.02972647783373,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 563.8940334320068,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0.5285320281982422,
+    "memoryMedianMB": 1865.8003692626953,
+    "memoryMedianResidentMB": 1920.3125,
+    "memoryPeakDuringDecodeMB": 2220.2222442626953,
+    "memoryPeakResidentMB": 1920.421875,
+    "memoryPostTeardownFootprintMB": 1836.8628692626953,
+    "memorySampleCount": 44,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 1815.9440236805976,
+    "wallSeconds": 4.568150997161865
+  },
+  "model": {
+    "displayName": "MiniCPM5-2B (w4e8)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "mlboydaisuke/MiniCPM5-2B-MLX-w4e8",
+    "id": "mlboydaisuke/MiniCPM5-2B-MLX-w4e8",
+    "onDiskSizeMB": 1707,
+    "parameterCountB": 2.52,
+    "primaryFile": "",
+    "quantization": "body 4-bit group 32; embedding 8-bit group 32; head 4-bit group 32"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-25T02:37:47Z"
+}

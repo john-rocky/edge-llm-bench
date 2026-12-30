@@ -1,0 +1,63 @@
+{
+  "conditions": {
+    "contextTokensAllocated": 2048,
+    "instrument": "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "passState": "after a full pass",
+    "run": 4,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "7D1CB23A-4DD0-47A6-B5C2-BA4650F8BCA6",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 64.81889529571178,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 678.4070730209351,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 222.6594696044922,
+    "memoryMedianResidentMB": 1809.4375,
+    "memoryPeakDuringDecodeMB": 222.9094696044922,
+    "memoryPeakResidentMB": 1809.4375,
+    "memoryPostTeardownFootprintMB": 222.6282196044922,
+    "memorySampleCount": 45,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 1509.418225019597,
+    "wallSeconds": 4.614346027374268
+  },
+  "model": {
+    "displayName": "MiniCPM5-2B Q4_K_M (GGUF, OpenBMB)",
+    "hfFilePatterns": [
+      "MiniCPM5-2B-Q4_K_M.gguf"
+    ],
+    "hfRepoId": "openbmb/MiniCPM5-2B-GGUF",
+    "id": "openbmb/MiniCPM5-2B-GGUF/Q4_K_M",
+    "onDiskSizeMB": 1561,
+    "parameterCountB": 2.52,
+    "primaryFile": "MiniCPM5-2B-Q4_K_M.gguf",
+    "quantization": "Q4_K_M"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-25T02:27:06Z"
+}

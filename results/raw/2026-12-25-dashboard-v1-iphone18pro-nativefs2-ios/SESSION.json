@@ -1,0 +1,102 @@
+{
+ "campaign": "results/raw/2026-12-25-dashboard-v1-iphone18pro-nativefs2-ios",
+ "phase": "payload",
+ "cells": "logs/dashboard-job/iphone18pro-first-screen-iphone18pro-gpu-minicpm5-reverse-1225.cells",
+ "device_key": "iphone18pro",
+ "device_display": "iPhone 18 Pro",
+ "device_identifier": "iPhone19,2",
+ "platform": "iphone",
+ "attempt": 1,
+ "started": "2026-12-25 11:19:09",
+ "ended": "2026-12-25 11:49:15",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "anchor nominal, ratio 1.000 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 212.81972929394448,
+    "n": 6,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-iphone18pro-nativefs2-anchor-ios",
+     "median": 212.81972929394448,
+     "n": 6,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-iphone18pro-nativefs2-anchor-ios",
+     "median": 212.81972929394448,
+     "n": 6,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-iphone18pro-nativefs2-anchor-ios",
+     "median": 212.81972929394448,
+     "n": 6,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 1.0
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat",
+    "primary": false,
+    "median": 49.73804537217406,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "v0.21.0",
+    "reference": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-iphone18pro-nativefs2-anchor-ios",
+     "median": 49.7758879130117,
+     "n": 4,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-iphone18pro-nativefs2-anchor-ios",
+     "median": 49.7758879130117,
+     "n": 4,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-25-dashboard-v1-iphone18pro-nativefs2-anchor-ios",
+     "median": 49.7758879130117,
+     "n": 4,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": 0.9992397415209593
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-25-dashboard-v1-iphone18pro-nativefs2-anchor-ios",
+ "runner_exit": 0,
+ "cells_expected": 6,
+ "cells_with_records": 6,
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

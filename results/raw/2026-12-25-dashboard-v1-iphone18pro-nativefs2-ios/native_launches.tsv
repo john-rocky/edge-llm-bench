@@ -1,0 +1,10 @@
+2026-12-25T01:56:12Z	2026-12-25T01:56:33Z	litert-lm	litert-community/MiniCPM5-2B/int4_v0200	native-benchmark-1024x256	4	4	0	console_litert-lm_litert-community_MiniCPM5-2B_int4_v0200_native-benchmark-1024x256.txt
+2026-12-25T02:01:42Z	2026-12-25T02:02:00Z	mlx-swift	openbmb/MiniCPM5-2B-MLX	native-benchmark-1024x256	4	4	0	console_mlx-swift_openbmb_MiniCPM5-2B-MLX_native-benchmark-1024x256.txt
+2026-12-25T02:07:09Z	2026-12-25T02:07:29Z	mlx-swift	mlboydaisuke/MiniCPM5-2B-MLX-w4e8	native-benchmark-1024x256	4	4	0	console_mlx-swift_mlboydaisuke_MiniCPM5-2B-MLX-w4e8_native-benchmark-1024x256.txt
+2026-12-25T02:12:37Z	2026-12-25T02:12:56Z	llama.cpp	mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf	native-benchmark-1024x256	4	4	0	console_llama_cpp_mlboydaisuke_edge-llm-bench-files_MiniCPM5-2B_MiniCPM5-2B-Q4_0-emb-Q8_0_gguf_native-benchmark-1024x256.txt
+2026-12-25T02:18:04Z	2026-12-25T02:18:24Z	llama.cpp	openbmb/MiniCPM5-2B-GGUF/Q4_K_M	native-benchmark-1024x256	4	4	0	console_llama_cpp_openbmb_MiniCPM5-2B-GGUF_Q4_K_M_native-benchmark-1024x256.txt
+2026-12-25T02:26:47Z	2026-12-25T02:27:06Z	llama.cpp	openbmb/MiniCPM5-2B-GGUF/Q4_K_M	native-benchmark-1024x256	4	4	0	console_llama_cpp_openbmb_MiniCPM5-2B-GGUF_Q4_K_M_native-benchmark-1024x256.txt
+2026-12-25T02:32:15Z	2026-12-25T02:32:34Z	llama.cpp	mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf	native-benchmark-1024x256	4	4	0	console_llama_cpp_mlboydaisuke_edge-llm-bench-files_MiniCPM5-2B_MiniCPM5-2B-Q4_0-emb-Q8_0_gguf_native-benchmark-1024x256.txt
+2026-12-25T02:37:42Z	2026-12-25T02:38:02Z	mlx-swift	mlboydaisuke/MiniCPM5-2B-MLX-w4e8	native-benchmark-1024x256	4	4	0	console_mlx-swift_mlboydaisuke_MiniCPM5-2B-MLX-w4e8_native-benchmark-1024x256.txt
+2026-12-25T02:43:10Z	2026-12-25T02:43:28Z	mlx-swift	openbmb/MiniCPM5-2B-MLX	native-benchmark-1024x256	4	4	0	console_mlx-swift_openbmb_MiniCPM5-2B-MLX_native-benchmark-1024x256.txt
+2026-12-25T02:48:37Z	2026-12-25T02:48:56Z	litert-lm	litert-community/MiniCPM5-2B/int4_v0200	native-benchmark-1024x256	4	4	0	console_litert-lm_litert-community_MiniCPM5-2B_int4_v0200_native-benchmark-1024x256.txt
