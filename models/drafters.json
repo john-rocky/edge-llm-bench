@@ -1,6 +1,11 @@
 {
  "litert-lm": {
   "litert-community/gemma-4-12B-it-litert-lm": {
+   "gemma-4-12B-it-gpu.litertlm": {
+    "revision": "df3ff553432f708b7a32cf47246e275a5a7274a8",
+    "sha256": "c5906aebced63602be5e2681b7df34a44eee222c9143fd7d296a6aa75967cf7d",
+    "where": "inside"
+   },
    "gemma-4-12B-it.litertlm": {
     "revision": "605165c0f60f56592983fdf2a4a46af608ff37a0",
     "sha256": "58fd31b778ca2c21c80d634fb34fc5a89d11d563a38dfd3cbf1b40dbf252a8b6",
@@ -8,13 +13,33 @@
    }
   },
   "litert-community/gemma-4-26B-A4B-it-litert-lm": {
+   "gemma-4-26B-A4B-it-gpu.litertlm": {
+    "mode": "adaptive",
+    "revision": "788bd329d7d49457da2750fc83897fb99abce641",
+    "sha256": "c0d6500d13c161da70fb6c2e3e98219172ef7d19a90577a7a33fb6d4579f9ba8",
+    "where": "inside"
+   },
    "gemma-4-26B-A4B-it.litertlm": {
+    "mode": "adaptive",
     "revision": "788bd329d7d49457da2750fc83897fb99abce641",
     "sha256": "458a7fef09df6f761e8319d6114db2993f0d858b5adc536b93bf8b51a597bc7e",
     "where": "inside"
    }
   },
+  "litert-community/gemma-4-31B-it-litert-lm": {
+   "gemma-4-31B-it-gpu.litertlm": {
+    "mode": "adaptive",
+    "revision": "186f98b1433bff6a2e53acc57cd76a6531821d23",
+    "sha256": "637f04f465ed1d3210cedeabce124b8e12fb660c76e2755f53793430700e31d2",
+    "where": "inside"
+   }
+  },
   "litert-community/gemma-4-E2B-it-litert-lm": {
+   "gemma-4-E2B-it-gpu.litertlm": {
+    "revision": "c6a1202a829ddd234650c1adaebfa7215c935c8b",
+    "sha256": "3128b3d7ac7f261fce24d69fb25f1c6138be9abda54f54d6693c759564121396",
+    "where": "inside"
+   },
    "gemma-4-E2B-it.litertlm": {
     "revision": "c6a1202a829ddd234650c1adaebfa7215c935c8b",
     "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
@@ -22,6 +47,11 @@
    }
   },
   "litert-community/gemma-4-E4B-it-litert-lm": {
+   "gemma-4-E4B-it-gpu.litertlm": {
+    "revision": "b36a48015f01c40eb6f973fc4dd3b7e67d1f734e",
+    "sha256": "06ae3ca30bb4d7f98b4a34444cf67d31ce822d71af91de7ad5b3f808d4508e2a",
+    "where": "inside"
+   },
    "gemma-4-E4B-it.litertlm": {
     "revision": "b36a48015f01c40eb6f973fc4dd3b7e67d1f734e",
     "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d",

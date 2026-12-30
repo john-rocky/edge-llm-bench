@@ -280,8 +280,8 @@ def check_words(path):
             why = f"unknown word {word!r}"
         elif pair in seen:
             why = f"duplicate pair {mid} / {program}"
-        elif word == "none found" and pair in registered:
-            why = "none found conflicts with models/drafters.json"
+        elif word in ("none found", "other tool only") and pair in registered:
+            why = f"{word} conflicts with models/drafters.json"
         elif word == "published" and program in HELPER_PROGRAMS and pair not in registered and not note:
             why = "published needs a pair in models/drafters.json or a note explaining why it has none"
         elif word == "did not run here" and not note:

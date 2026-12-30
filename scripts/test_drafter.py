@@ -1567,6 +1567,7 @@ class HelperWords(Fixture):
                 (gemma, 4, "", "source must be"),
                 (gemma, 4, "models/missing.txt", "source must be"),
                 (gemma, 2, "none found", "conflicts"),
+                (gemma, 2, "other tool only", "conflicts"),
                 (mtp, 2, "none found", "conflicts"),
                 (plain, 2, "published", "needs a pair"),
                 (plain, 2, "did not run here", "needs a note")):
