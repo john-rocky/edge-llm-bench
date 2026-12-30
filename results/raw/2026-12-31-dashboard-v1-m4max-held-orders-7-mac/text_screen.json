@@ -1,0 +1,98 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-30T20:52:29+00:00",
+ "written_by": "scripts/session_check.py 71840a52a",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-8192-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. **Real-time Location and GPS Pinning** A cloud-based AI model can only infer your location based on data collected over a long period or by a third-party se…",
+   "run_rules": {
+    "24E05A56-317D-41DB-AB38-2638AD36B732": [],
+    "4B7B8333-2970-471B-9A43-FDA1BB76B83F": [],
+    "4EF12612-FB87-4DD8-818C-FDFB120BEF1A": [],
+    "6BA00112-4765-4D9D-AE20-A51C100DC288": [],
+    "7FA22099-A2B0-4ADD-AE82-BCBA25D98E00": [],
+    "977F26F7-4133-4C93-B255-142789FD87D0": [],
+    "9BF0DC61-697C-437C-98F0-6E5F986B446F": [],
+    "AA44FA6E-8EC6-45FB-8B76-E77E3C8BB633": [],
+    "AE127E7B-AE82-4D24-97DC-B7CBA7CFDE5E": [],
+    "B1D5F1D5-A69C-4360-BFFA-2BC6C6F2AFDE": [],
+    "B87C9B19-8811-4A91-8DD6-E9445DE094BB": [],
+    "F3932E47-B246-4230-94A1-5438BF0599BE": []
+   }
+  },
+  "llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-8192-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. **Real-time Translation** A cloud model requires a human to manually select a language or wait for a translation service to process the data, whereas a phon…",
+   "run_rules": {
+    "1B8B6511-6E30-44B6-86E4-731CA5FB7403": [],
+    "213983E0-5DC4-42F5-B1A1-F419B016EB21": [],
+    "3CE2BD74-76A3-4544-B881-6A24CF4071D6": [],
+    "4EB8C628-7D9B-45FF-B3F5-A63B5DD98C42": [],
+    "6A91BB06-24B5-4C64-B52E-3B6058FBD3FF": [],
+    "788BFA85-55D6-42D4-A8E5-F2BD90B61B67": [],
+    "7C38078A-D066-4928-8363-CCE305E9E24C": [],
+    "9C70E684-AB1F-4172-AD6B-BFD352FEAE12": [],
+    "CDC0225C-5A05-4D82-B6C4-0BE300869DE9": [],
+    "E6C1DDAF-9E37-47E5-944D-EE32BD31E502": [],
+    "EA60DED2-EB57-4B76-A39D-7BFB6040243A": [],
+    "F200DB9D-2D98-4809-9237-06335DA182EE": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 9,
+   "runs_off": 0,
+   "detail": "9 of 9 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "0BF17380-8621-4A1F-AB92-5D4DC9A4BA77": [],
+    "2DC29F78-D8CD-46C6-9A27-4D17B7440C6F": [],
+    "2E8D78AF-5753-4D5E-880F-3843354F6E53": [],
+    "58FE64F0-1987-4412-9F10-3FF60F09A3F9": [],
+    "77C19640-8ACE-4D95-819E-38E9088371D3": [],
+    "91050A27-1B4F-44D6-80D3-BC8B5D83CC71": [],
+    "AAD116DA-9343-498F-B4E7-379C887032B1": [],
+    "D772DDAF-4DA5-4F58-A802-BC3E78EEC79B": [],
+    "F7F0EA24-C1C5-48EA-BAA3-EC0EC809BD70": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-8192-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. **Real-time Translation** A cloud model might translate a sentence once it is uploaded to a server, but a phone model can instantly translate a user's voice…",
+   "run_rules": {
+    "1E51335C-3D56-4F97-B8E5-8F347FF30D10": [],
+    "2BC47C84-0BC9-4015-B8BF-AD4BA2E66922": [],
+    "3B364639-DF65-4D44-83CB-1AA49E073E71": [],
+    "524426EA-C507-48F0-AD4D-2309836051AA": [],
+    "63D4A239-6722-42E4-A86A-3057E4DD89A3": [],
+    "7A22DF84-D037-4955-8852-8CD043BCA8FB": [],
+    "7CF4CBC4-D01B-4D56-BA87-5E43AD21E9E5": [],
+    "9D9594DB-6634-4776-958C-3BCCE593F482": [],
+    "BF7EB320-30BC-45FF-813A-5C4544D1A8ED": [],
+    "DCBF5E6D-C93D-4B0C-864B-27AC9ED6B0E0": [],
+    "E7DC7D7C-449A-4CF4-BDB9-25A92F9418BC": [],
+    "F2F7BE42-87B5-4061-888B-411FA0A5F695": []
+   }
+  }
+ }
+}
