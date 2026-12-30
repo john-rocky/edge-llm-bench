@@ -6584,6 +6584,26 @@
       }
      },
      "model_type": "llama"
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniTranslator-2B",
+     "file": "MiniTranslator-2B_int8_mac_gpu_v0200.litertlm",
+     "revision": "469cc8da4f17b27f6ed7e709da313de1e5e658e7",
+     "sha256": "d6a8b29ca64a238d11d00fd973f53af8fa6c3a013c8edbbb4f880ecb00d1b90f",
+     "shards": 1,
+     "bytes": 2527674368,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-30",
+       "record": "results/answer-check/2026-12-30/litert-lm__litert-community_MiniTranslator-2B_MiniTranslator-2B_int8_mac_gpu_v0200.litertlm__cpu__2026-12-30T151423.898634.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -6601,7 +6621,8 @@
     "w8": {
      "litert-lm": [
       "litert-community/MiniTranslator-2B/MiniTranslator-2B_int8.litertlm",
-      "litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_v0200.litertlm"
+      "litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_v0200.litertlm",
+      "litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_mac_gpu_v0200.litertlm"
      ],
      "llama.cpp": [
       "Caldalis/MiniTranslator-2B-GGUF/MiniTranslator-2B-Q8_0.gguf"
@@ -6646,7 +6667,10 @@
      ]
     }
    ],
-   "base_revision": "727585bf1101c1dceebaa837f141b1130c5ac387"
+   "base_revision": "727585bf1101c1dceebaa837f141b1130c5ac387",
+   "litert_repos": [
+    "litert-community/MiniTranslator-2B"
+   ]
   },
   {
    "id": "minicpm5-2b",
@@ -8860,6 +8884,26 @@
        "record": "results/answer-check/2026-12-30/litert-lm__litert-community_granite-4.2-3b_granite-4.2-3b_int8_mac_gpu_v0200.litertlm__cpu__2026-12-30T014505.398117.json"
       }
      }
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/granite-4.2-3b",
+     "file": "granite-4.2-3b_int4_mac_gpu_v0200.litertlm",
+     "revision": "d4f6ab3a3dc16ade7a67d6375cc0eae5c808cfd4",
+     "sha256": "c6718c2d7472f1f8566eb992c95b995a6626e407e582192070c73f36dcfcd1a3",
+     "shards": 1,
+     "bytes": 2186723328,
+     "set": "w4e8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-30",
+       "record": "results/answer-check/2026-12-30/litert-lm__litert-community_granite-4.2-3b_granite-4.2-3b_int4_mac_gpu_v0200.litertlm__cpu__2026-12-30T151048.846663.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -8895,7 +8939,8 @@
     "w4e8": {
      "litert-lm": [
       "litert-community/granite-4.2-3b/granite-4.2-3b_int4.litertlm",
-      "litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200.litertlm"
+      "litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200.litertlm",
+      "litert-community/granite-4.2-3b/granite-4.2-3b_int4_mac_gpu_v0200.litertlm"
      ],
      "llama.cpp": [
       "mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf"
@@ -14221,6 +14266,26 @@
       }
      },
      "model_type": "qwen3_5"
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Ornith-1.5-9B",
+     "file": "Ornith-1.5-9B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
+     "revision": "d983fc297b2d0df6cecac9404071cc3ad0a15ffd",
+     "sha256": "55169d16d51b0b649c7b95e9b15a367be18c1378cec110a7545f3c4ee5d0647a",
+     "shards": 1,
+     "bytes": 6025592832,
+     "set": "w4h8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-30",
+       "record": "results/answer-check/2026-12-30/litert-lm__litert-community_Ornith-1.5-9B_Ornith-1.5-9B_mixed_int4_fp16_gpu_composite_v0200.litertlm__cpu__2026-12-30T152448.801723.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -14273,7 +14338,8 @@
      "litert-lm": [
       "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4.litertlm",
       "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4_gpu_composite_v0190.litertlm",
-      "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4_gpu_composite_v0200.litertlm"
+      "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4_gpu_composite_v0200.litertlm",
+      "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4_fp16_gpu_composite_v0200.litertlm"
      ],
      "llama.cpp": {
       "missing": "no file with these bits in every group is in the model list",
@@ -14300,6 +14366,9 @@
      "ref": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4_gpu_composite_v0200.litertlm",
      "why": "the row keeps this file until the one that computes in fp16 has been compared with it"
     }
+   ],
+   "litert_repos": [
+    "litert-community/Ornith-1.5-9B"
    ]
   },
   {
@@ -14652,6 +14721,26 @@
       }
      },
      "model_type": "qwen3_5"
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3.5-9B",
+     "file": "Qwen3.5-9B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
+     "revision": "aa524070d7d516ef52aea1099fff65a203851f02",
+     "sha256": "709c8175a93c8211b02c3b132b7271151463645b6f845d3d177175234b463007",
+     "shards": 1,
+     "bytes": 5988024320,
+     "set": "w4h8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-30",
+       "record": "results/answer-check/2026-12-30/litert-lm__litert-community_Qwen3.5-9B_Qwen3.5-9B_mixed_int4_fp16_gpu_composite_v0200.litertlm__cpu__2026-12-30T151745.070926.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -14706,7 +14795,8 @@
      "litert-lm": [
       "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4.litertlm",
       "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0190.litertlm",
-      "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0200.litertlm"
+      "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0200.litertlm",
+      "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_fp16_gpu_composite_v0200.litertlm"
      ],
      "llama.cpp": [
       "mlboydaisuke/edge-llm-bench-files/Qwen3.5-9B/Qwen3.5-9B-Q4_0-head-emb-Q8_0.gguf"
@@ -14732,6 +14822,9 @@
      "ref": "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0200.litertlm",
      "why": "the row keeps this file until the one that computes in fp16 has been compared with it"
     }
+   ],
+   "litert_repos": [
+    "litert-community/Qwen3.5-9B"
    ]
   },
   {

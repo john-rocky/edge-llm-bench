@@ -7996,6 +7996,49 @@
   },
   "model_type": "qwen3_5_moe"
  },
+ "55169d16d51b0b649c7b95e9b15a367be18c1378cec110a7545f3c4ee5d0647a": {
+  "read_from": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 5.317,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 6918701056,
+    "bpw": 4.526,
+    "width": "4",
+    "widths": {
+     "4": 0.9991,
+     "32": 0.0009
+    },
+    "forms": {
+     "INT4 block 32": 0.9991,
+     "FLOAT32": 0.0009
+    }
+   },
+   "embedding": {
+    "weights": 1017118720,
+    "bpw": 8.008,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 1017118720,
+    "bpw": 8.008,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "55d2d9a00e381ade19f58398067993b352b7ce148928e97aee39ba55bcbcd696": {
   "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int4_v0200.litertlm",
   "format": "litertlm",
@@ -10727,6 +10770,49 @@
    "head": {
     "weights": 267386880,
     "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
+ "709c8175a93c8211b02c3b132b7271151463645b6f845d3d177175234b463007": {
+  "read_from": "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 5.317,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 6918701056,
+    "bpw": 4.526,
+    "width": "4",
+    "widths": {
+     "4": 0.9991,
+     "32": 0.0009
+    },
+    "forms": {
+     "INT4 block 32": 0.9991,
+     "FLOAT32": 0.0009
+    }
+   },
+   "embedding": {
+    "weights": 1017118720,
+    "bpw": 8.008,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 1017118720,
+    "bpw": 8.008,
     "width": "8",
     "widths": {
      "8": 1.0
@@ -19475,6 +19561,47 @@
    }
   }
  },
+ "c6718c2d7472f1f8566eb992c95b995a6626e407e582192070c73f36dcfcd1a3": {
+  "read_from": "litert-community/granite-4.2-3b/granite-4.2-3b_int4_mac_gpu_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 4.747,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 8.012,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 256901120,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   }
+  }
+ },
  "c7a72e9c3632c9f5ef6600aacfc1b20b54b9a594c63365a92acf7e641d1e2b3e": {
   "read_from": "mlx-community/GLM-4.7-Flash-4bit",
   "format": "mlx",
@@ -20797,6 +20924,47 @@
    "embedding": {
     "weights": 254279680,
     "bpw": 8.031,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
+ "d6a8b29ca64a238d11d00fd973f53af8fa6c3a013c8edbbb4f880ecb00d1b90f": {
+  "read_from": "litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_mac_gpu_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 8.013,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 1981808640,
+    "bpw": 8.013,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 267386880,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 267386880,
+    "bpw": 8.016,
     "width": "8",
     "widths": {
      "8": 1.0
