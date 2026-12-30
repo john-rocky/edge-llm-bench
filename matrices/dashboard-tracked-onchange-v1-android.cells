@@ -223,6 +223,13 @@ android litert-lm litert-community/Qwen3.5-4B-3D-Coder long-context-1024-gen256 
 android litert-lm litert-community/Qwen3.5-4B-3D-Coder long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 cooldown=300 file=Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
+# --- Qwen3.5 4B w4 ---
+#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm revision 598393e9548d content f691016e145a
+#   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-pure.gguf revision 45b309d2f434 content a9492efce835
+android litert-lm litert-community/Qwen3.5-4B long-context-1024-gen256 backend=cpu cooldown=300 file=Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android litert-lm litert-community/Qwen3.5-4B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 cooldown=300 file=Qwen3.5-4B/Qwen3.5-4B-Q4_0-pure.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+
 # --- Qwen3.5 4B w8 ---
 #   litert-community/Qwen3.5-4B/Qwen3.5-4B_int8.litertlm revision 598393e9548d content f04cff86142c
 #   ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0.gguf revision 8d43d974efc4 content 1b19cef95f45
@@ -232,11 +239,9 @@ android llama.cpp ggml-org/Qwen3.5-4B-GGUF long-context-1024-gen256 cooldown=300
 
 # --- Qwen3.5 4B w4h8 ---
 #   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm revision 598393e9548d content 878e5d1926ec
-#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm revision 598393e9548d content f691016e145a
-#   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf revision eb0d257b244e content 4b9aaa7d3179
-#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm is chosen by hand: its card names it for a GPU; it computes in 16 bits where the others ask for 32, and on a Galaxy S26 it read a prompt 5 times as fast as the _mixed_int4_gpu_composite_v0200 file (the card, 25 December 2026)
+#   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf revision 45b309d2f434 content 4b9aaa7d3179
+#   LiteRT-LM on the GPU has no row here: Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm, the file for GPUs, runs among the rows of w4
 android litert-lm litert-community/Qwen3.5-4B long-context-1024-gen256 backend=cpu cooldown=300 file=Qwen3.5-4B_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel11pro,pixel8a:file-over-this-device-limit-models-tracked-models-json
-android litert-lm litert-community/Qwen3.5-4B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm context-tokens=2048 exclude-on=pixel11pro,pixel8a:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 cooldown=300 file=Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf context-tokens=2048 exclude-on=pixel11pro,pixel8a:file-over-this-device-limit-models-tracked-models-json
 
 # --- Olmo 3 7B Think w8: no rows, no file that passed the answer check: litert-lm; the answer check has not run yet: mlx-swift

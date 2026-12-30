@@ -10486,7 +10486,7 @@
      "runtime": "llama.cpp",
      "repo": "mlboydaisuke/edge-llm-bench-files",
      "file": "Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf",
-     "revision": "eb0d257b244e7e9f27cc3dc5523494c2e8415222",
+     "revision": "45b309d2f434ade9397d65c4d84748e203b63fd6",
      "sha256": "4b9aaa7d3179f77419e75e6ab5d47f698bd274c6db1687c1dd188a24bc8e8ff5",
      "shards": 1,
      "bytes": 2765739264,
@@ -10609,6 +10609,26 @@
     },
     {
      "runtime": "llama.cpp",
+     "repo": "mlboydaisuke/edge-llm-bench-files",
+     "file": "Qwen3.5-4B/Qwen3.5-4B-Q4_0-pure.gguf",
+     "revision": "45b309d2f434ade9397d65c4d84748e203b63fd6",
+     "sha256": "a9492efce835921a36fa496a6954f7d33df753ae20f6d9bd3a2ce7853f122a06",
+     "shards": 1,
+     "bytes": 2380005696,
+     "set": "w4",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-29",
+       "record": "results/answer-check/2026-12-30/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.5-4B_Qwen3.5-4B-Q4_0-pure.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
      "repo": "unsloth/Qwen3.5-4B-GGUF",
      "file": "Qwen3.5-4B-Q4_K_M.gguf",
      "revision": "720bb031aae5488eae5d6a78768e6d826662b2ae",
@@ -10624,13 +10644,9 @@
      "litert-lm": [
       "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm"
      ],
-     "llama.cpp": {
-      "missing": "no file with these bits in every group is in the model list",
-      "other_files": [
-       "unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_0.gguf (body mixed, embedding 6)",
-       "bartowski/Qwen_Qwen3.5-4B-GGUF/Qwen_Qwen3.5-4B-Q4_0.gguf (body mixed, embedding 6)"
-      ]
-     },
+     "llama.cpp": [
+      "mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-pure.gguf"
+     ],
      "mlx-swift": [
       "mlx-community/Qwen3.5-4B-MLX-4bit",
       "mlx-community/Qwen3.5-4B-4bit"

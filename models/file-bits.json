@@ -16393,6 +16393,36 @@
   },
   "model_type": "qwen3"
  },
+ "a9492efce835921a36fa496a6954f7d33df753ae20f6d9bd3a2ce7853f122a06": {
+  "read_from": "mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-pure.gguf",
+  "format": "gguf",
+  "bpw": 4.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3569090560,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 635699200,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   }
+  }
+ },
  "a9d6baac1726fbc7828926c22c55b3814af9f55e7115cff5e0c5dbbec032a220": {
   "read_from": "lmstudio-community/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q8_0.gguf",
   "format": "gguf",
