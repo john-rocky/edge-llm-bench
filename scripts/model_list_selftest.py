@@ -89,14 +89,15 @@ def litertlm_cases() -> None:
 
     def read(**sections):
         order = list(sections)
-        real = mb.litertlm_sections, mb.tflite_weights
+        real = mb.litertlm_sections, mb.tflite_weights, mb.program_weights
+        mb.program_weights = lambda src, begin, end: []      # none of these files has a Core AI program
         mb.litertlm_sections = lambda src: [{"begin": i, "end": 0, "kind": 3, "items": {"model_type": k}} for i, k in enumerate(order)]
         mb.tflite_weights = lambda src, begin, end: sections[order[begin]]
         src = type("Src", (), {"read": staticmethod(lambda pos, size: b"TFL3")})
         try:
             return mb.read_litertlm(src)
         finally:
-            mb.litertlm_sections, mb.tflite_weights = real
+            mb.litertlm_sections, mb.tflite_weights, mb.program_weights = real
 
     table, fc = [32000, 1024], 9
     body = [w([4096, 1024], 4, fc) for _ in range(400)]

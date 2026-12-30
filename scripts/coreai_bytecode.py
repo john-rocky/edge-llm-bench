@@ -251,11 +251,16 @@ class Bytecode:
         return {o.results[0]: self.constant(o, block.types) for o in block.ops if o.name == "primitive.constant_v1"}
 
 
-def read(path):
-    """([Graph], {resource: bytes})"""
+def read(source):
+    """([Graph], {resource: bytes}) of a path, or of a part of a file that is read like bytes. Where that part comes over a network, a
+    failure of the network stays one: it says nothing about the file."""
     try:
-        with path.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
-            code = Bytecode(data)
+        if not hasattr(source, "open"):
+            code = Bytecode(source)
             return [code.graph(op) for op in code.graphs], dict(code.resources)
+        with source.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            return read(data)
     except (IndexError, KeyError, UnicodeError, OSError, TypeError, RecursionError) as exc:
+        if isinstance(exc, OSError) and not hasattr(source, "open"):
+            raise
         raise ValueError(f"Core AI: malformed or unsupported bytecode ({exc})") from exc

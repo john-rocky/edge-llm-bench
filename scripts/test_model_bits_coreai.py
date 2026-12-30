@@ -6,6 +6,7 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import coreai_bytecode
@@ -401,6 +402,218 @@ class RealBundles(unittest.TestCase):
                 for group, n, width in zip(("body", "embedding"), self.WEIGHTS[model], {"w4": (4, 4), "w4h8": (4, 8), "w8": (8, 8)}[s]):
                     g = r["groups"][group]
                     self.assertEqual((g["weights"], g["bpw"]), (n, width + 0.5))  # blocks of 32 with an FP16 scale
+
+
+class Flat:
+    """A FlatBuffer of tables: {slot: whole number, text, bytes, or a list of tables}. Every field takes eight bytes."""
+    def __init__(self, root, mark):
+        self.data = bytearray(4) + mark
+        self.data[:4] = struct.pack("<I", self.table(root))
+
+    def table(self, fields):
+        place = {slot: 4 + 8 * i for i, slot in enumerate(fields)}
+        start = len(self.data)
+        self.data += struct.pack(f"<{3 + max(fields)}H", 6 + 2 * max(fields), 4 + 8 * len(fields), *(place.get(slot, 0) for slot in range(max(fields) + 1)))
+        at = len(self.data)
+        self.data += struct.pack("<i", at - start) + bytes(8 * len(fields))
+        for slot, value in fields.items():
+            here = at + place[slot]
+            self.data[here:here + 8] = struct.pack("<Q", value if isinstance(value, int) else self.vector(value) - here)
+        return at
+
+    def vector(self, value):
+        at = len(self.data)
+        if isinstance(value, (str, bytes)):
+            value = value.encode() if isinstance(value, str) else value
+            self.data += struct.pack("<I", len(value)) + value
+            return at
+        self.data += struct.pack("<I", len(value)) + bytes(4 * len(value))
+        for i, one in enumerate(value):
+            here = at + 4 + 4 * i
+            self.data[here:here + 4] = struct.pack("<I", self.table(one) - here)
+        return at
+
+
+def told(name, at, size, step=8):
+    """What an operator that hands a graph to a chip is told: where its program stands, and which part of it to run. A FlexBuffers map,
+    whose numbers take `step` bytes each."""
+    form, kind = {1: "B", 2: "H", 4: "I", 8: "Q"}[step], {1: 0, 2: 1, 4: 2, 8: 3}[step]
+    data, keys = bytearray(), []
+    for key in (b"bytecode_offset", b"bytecode_size", b"name"):
+        keys.append(len(data))
+        data += key + b"\0"
+    data += bytes([len(name)])
+    text = len(data)
+    data += name.encode() + b"\0"
+    data += struct.pack("<" + form, 3)
+    first = len(data)
+    for key in keys:
+        data += struct.pack("<" + form, len(data) - key)
+    data += struct.pack("<3" + form, len(data) - first, step, 3)
+    values = len(data)
+    data += struct.pack("<2" + form, at, size)
+    data += struct.pack("<" + form, len(data) - text) + bytes([8 + kind, 8 + kind, 20])
+    return bytes(data + bytes([len(data) - values, 36 + kind, 1]))
+
+
+class Bytes:
+    """A file in memory, read as model_bits reads one."""
+    def __init__(self, data):
+        self.data, self.size = data, len(data)
+
+    def read(self, pos, size):
+        if pos + size > self.size:
+            raise ValueError(f"short read at {pos}")
+        return self.data[pos:pos + size]
+
+    def prefetch(self, positions):
+        pass
+
+
+class PrefillFirst(Fixture):
+    """The graph that only fills the caches stands before the one that answers. It uses none of the matrices that it holds."""
+    def graph(self, main):
+        return super().graph(not main)
+
+
+class InsideLiteRtLm(unittest.TestCase):
+    """A decoder whose graphs hold no weight: one operator of each hands everything to a Core AI program that stands behind them."""
+    def section(self, program, names=("main", "prefill"), producer="coreai-core 1.0.0", mark=b"LCAI", tell=told, without=()):
+        """`tell`: what each operator is told. `without`: files that the program does not have."""
+        files = {"main.hash": bytes(32), "main.mlirb": program, "metadata.json": json.dumps({"producer": producer}).encode()}
+        files = {k: v for k, v in files.items() if k not in without}
+        data, places = b"".join(files.values()), []
+        for name, text in files.items():
+            places.append({0: name, 1: sum(p[2] for p in places), 2: len(text)})
+        size = len(Flat({0: 1, 1: 0, 2: places}, mark).data)
+        data = struct.pack("<I", size) + Flat({0: 1, 1: 4 + size, 2: places}, mark).data + data
+
+        def graphs(at):
+            return bytes(Flat({1: [{1: "DISPATCH_OP", 3: 32}, {1: "OF_ANOTHER", 3: 32}],
+                               2: [{3: [{0: 0, 5: tell(name, at, len(data))}, {0: 1, 5: told("third", at + 1, 1)}]} for name in names]}, b"TFL3").data)
+        return Bytes(graphs(len(graphs(0))) + data)
+
+    def weights(self, *args, **more):
+        source = self.section(*args, **more)
+        return mb.program_weights(source, 0, source.size)
+
+    def test_its_matrices(self):
+        """Each once, however many graphs read it, with its width and with the bytes of its scales."""
+        for group, form in ((32, "block 32"), (256, "per channel")):
+            found = self.weights(Fixture(group=group).bytes())
+            self.assertEqual([([256, 256], 4, "INT4 " + form)] * 4 + [([256, 256], 8, "INT8 " + form), ([512, 256], 4, "INT4 " + form)],
+                             sorted((w["shape"], w["width"], w["form"]) for w in found))
+            self.assertEqual(8 * (512 * 256 // 2 + 512 * 256 // group * 2) + 24, next(w["bits"] for w in found if w["shape"] == [512, 256]))
+        self.assertEqual(found, self.weights(PrefillFirst(group=256).bytes()))
+        self.assertEqual(found, self.weights(Fixture(group=256).bytes(), names=("main",)))
+        self.assertEqual([], mb.tflite_weights(self.section(Fixture().bytes()), 0, 2 ** 30))
+
+    def test_what_each_is_for(self):
+        """As in a graph of TFLite: a table is looked up, a matrix is multiplied, and the table of a tied model is both."""
+        both, multiplied = {mb.OP_GATHER, mb.OP_FULLY_CONNECTED}, {mb.OP_FULLY_CONNECTED}
+        for change, table in (("", both), ("no head", {mb.OP_GATHER})):
+            self.assertEqual([table] + [multiplied] * 5, [w["readers"] for w in self.weights(Fixture(change=change).bytes())])
+
+    def test_a_small_program(self):
+        """A matrix can be what a graph gives itself, and a program can have none."""
+        def op(name, operands, results=()):
+            return SimpleNamespace(name=name, operands=operands, results=results)
+
+        def weights(constants, *ops):
+            graph = SimpleNamespace(name="main", constants=constants, nested=[], ops=ops)
+            with patch.object(coreai_bytecode, "read", return_value=([graph], {c.key: c.bytes for c in constants.values()})):
+                return self.weights(b"", names=("main",))
+        stored = {0: SimpleNamespace(key="codes", shape=(256, 256), dtype=21, bytes=32768), 1: SimpleNamespace(key="scales", shape=(256, 8), dtype=7, bytes=4096)}
+        self.assertEqual([("codes", 4, {mb.OP_FULLY_CONNECTED})],
+                         [(w["name"], w["width"], w["readers"]) for w in weights(stored, op(QUANT, (0, 1), (2,)), op("dataflow.output_v1", (2,)))])
+        with self.assertRaisesRegex(ValueError, "a program without a matrix with stored scales"):
+            weights({}, op("dataflow.output_v1", ()))
+
+    def test_numbers_of_any_size(self):
+        for step in (1, 2, 4, 8):
+            self.assertEqual({"bytecode_offset": 90, "bytecode_size": 200, "name": "main"}, mb.flex_map(told("main", 90, 200, step)))
+        whole = told("main", 90, 200)
+        for at, kind in ((-4, 24), (-5, 16), (-2, 0x2b)):       # a number behind an address, a name, a list in place of the map
+            with self.subTest(at), self.assertRaisesRegex(ValueError, "kind|no FlexBuffers map"):
+                mb.flex_map(whole[:at] + bytes([kind]) + whole[at + 1:])
+
+    def test_a_part_of_a_file(self):
+        """It ends where it ends, before and behind."""
+        part = mb.Part(Bytes(b"0123456789"), 3, 4)
+        self.assertEqual((4, b"3456", b"56", 1, -1, ord("6")), (len(part), part[:], part[2:9], part.find(b"4", 0, 4), part.find(b"7", 0, 9), part[3]))
+        for at in (-1, 4):
+            with self.assertRaises(IndexError):
+                part[at]
+        with self.assertRaises(ValueError):
+            part[::2]
+
+    def test_the_whole_file(self):
+        """The table that looks up tokens stands in a section of its own, and tells which matrix is the head."""
+        decoder = self.section(Fixture().bytes())
+        table = dict(name="t", shape=[512, 256], n=512 * 256, width=2, bits=2 * 512 * 256, form="INT2", readers={mb.OP_GATHER}, key=("buf", 1), group="", helper=False)
+        sections = [dict(begin=0, end=decoder.size, kind=3, items={"model_type": kind}) for kind in ("tf_lite_embedder", "tf_lite_prefill_decode")]
+        with patch.object(mb, "litertlm_sections", return_value=sections), patch.object(mb, "tflite_weights", side_effect=[[table], []]), \
+                patch.object(mb, "program_weights", side_effect=[[], mb.program_weights(decoder, 0, decoder.size)]):
+            groups = mb.read_litertlm(decoder)["groups"]
+        self.assertEqual({"body": {"4": .8, "8": .2}, "embedding": {"2": 1}, "head": {"4": 1}}, {k: g["widths"] for k, g in groups.items()})
+        beside = dict(table, name="mask", shape=[256, 256], n=65536, width=32, bits=2 ** 21, form="FLOAT32", readers={9}, key=("buf", 2))
+        with patch.object(mb, "litertlm_sections", return_value=sections), patch.object(mb, "tflite_weights", side_effect=[[table], [beside]]), \
+                patch.object(mb, "program_weights", side_effect=[[], mb.program_weights(decoder, 0, decoder.size)]), \
+                self.assertRaisesRegex(ValueError, "section tf_lite_prefill_decode holds large weights beside a Core AI program"):
+            mb.read_litertlm(decoder)
+
+    def test_no_place_is_told(self):
+        """The places of the weights are asked to say whether two files hold the same ones."""
+        decoder = self.section(Fixture().bytes())
+        with self.assertRaisesRegex(ValueError, "their places are not told"):
+            mb.weight_places(decoder, [dict(begin=0, end=decoder.size, kind=3, items={"model_type": "tf_lite_prefill_decode"})])
+
+    def test_what_is_not_read(self):
+        """A number is given only where all of it is accounted for."""
+        self.assertEqual([], self.weights(b"", mark=b"QNNC"))       # compiled for a chip
+        for tell in (lambda *_: b"", lambda *_: b"for its maker", lambda name, at, size: told(name, 10 ** 9, size),
+                     lambda name, at, size: told(name, at, size).replace(b"name", b"mane")):
+            self.assertEqual([], self.weights(Fixture().bytes(), tell=tell))        # another maker's words, or a place outside the file
+        spare = Fixture()
+        spare.resource(mb.LEFT_OVER)
+        self.assertEqual(6, len(self.weights(spare.bytes())))
+        spare.resource(1)
+        odd = Fixture(group=85)     # three scales for 256 columns
+        for i, (shape, *_) in enumerate(odd.weights):
+            odd.resources[2 * i + 1] = 2 * shape[0] * 3
+        for said, program, more in (
+                ("exported by coreai-core 9", Fixture(), dict(producer="coreai-core 9")),
+                ("a program without its source", Fixture(), dict(without=("main.mlirb",))),
+                ("a program without its source", Fixture(), dict(without=("metadata.json",))),
+                ("the scales do not match their matrix", odd, {}),
+                ("more than one program in a section", Fixture(), dict(tell=lambda name, at, size: told(name, at, size - (name == "main")))),
+                ("runs a graph that the program does not have", Fixture(), dict(names=("main", "prefill", "third"))),
+                ("a stored constant of 256x256 that is no matrix in use with stored scales", Fixture(change="thrown away"), {}),
+                ("a stored constant of .* that is no matrix in use with stored scales", Fixture(change="computed scales"), {}),
+                ("stored constants that no graph reads", Fixture(change="own prefill weights"), dict(names=("main",))),
+                ("stored constants that no graph reads", spare, {})):
+            with self.subTest(said), self.assertRaisesRegex(ValueError, said):
+                self.weights(program.bytes(), **more)
+
+    def test_a_folder_of_the_newest_maker(self):
+        """Its form is known inside a LiteRT-LM file alone."""
+        with self.assertRaisesRegex(ValueError, "exported by coreai-core 1.0.0: only exports of .* 1.0.0b3 are read"):
+            mb._known("coreai-core 1.0.0")
+
+    def test_the_network_fails(self):
+        """That is no word on the file, which can be read a minute later."""
+        program = Fixture().bytes()
+        source = self.section(program)
+        first = source.data.index(program)
+
+        def read(pos, size):
+            if first <= pos < first + len(program):
+                raise ConnectionError("no answer")
+            return Bytes.read(source, pos, size)
+        with patch.object(source, "read", read), self.assertRaisesRegex(ConnectionError, "no answer"):
+            mb.program_weights(source, 0, source.size)
+        with self.assertRaisesRegex(ValueError, "malformed or unsupported"):
+            coreai_bytecode.read(Path("no such file"))
 
 
 if __name__ == "__main__":

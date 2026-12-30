@@ -152,7 +152,7 @@ class SharedTables(unittest.TestCase):
                 return b"TFL3" if pos < 3_000_000 else b"\0\0\0\0"  # the weights sections hold no graph
 
         with mock.patch.object(mb, "litertlm_sections", lambda src: sections), \
-                mock.patch.object(mb, "tflite_weights", lambda *a: list(weights(*a))):
+                mock.patch.object(mb, "tflite_weights", lambda *a: list(weights(*a))), mock.patch.object(mb, "program_weights", lambda *a: []):
             return mb.read_litertlm(Source())
 
     def body(self):

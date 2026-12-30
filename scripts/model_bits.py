@@ -746,6 +746,113 @@ def tflite_weights(src, begin: int, end: int) -> list[dict]:
     return list(found.values())
 
 
+class Part:
+    """A part of a file, read like bytes. Only what is asked for is fetched."""
+    def __init__(self, src, start: int, size: int):
+        self.src, self.start, self.size = src, start, size
+
+    def __len__(self) -> int:
+        return self.size
+
+    def __getitem__(self, at):
+        if isinstance(at, int):
+            if not 0 <= at < self.size:
+                raise IndexError(f"byte {at} of a part of {self.size}")
+            return self.src.read(self.start + at, 1)[0]
+        start, stop, step = at.indices(self.size)
+        if step != 1:
+            raise ValueError("a part of a file is read in one piece")
+        return self.src.read(self.start + start, max(0, stop - start))
+
+    def find(self, what: bytes, start: int, stop: int) -> int:
+        n = self[start:stop].find(what)
+        return n if n < 0 else start + n
+
+
+def flex_map(raw: bytes) -> dict:
+    """{name: whole number or text} of a small FlexBuffers map: what a TFLite operator of a maker's own is told. An offset in it points backwards."""
+    def num(at: int, width: int) -> int:
+        return int.from_bytes(raw[at:at + width], "little")
+    if raw[-2] >> 2 != 9:
+        raise ValueError("no FlexBuffers map")
+    end, step, out = len(raw) - 2 - raw[-1], 1 << (raw[-2] & 3), {}
+    values = end - num(end, raw[-1])
+    keys, width = values - 3 * step, num(values - 2 * step, step)
+    keys -= num(keys, step)
+    count = num(values - step, step)
+    for i in range(count):
+        key, at, kind = keys + i * width, values + i * step, raw[values + count * step + i]
+        key -= num(key, width)
+        if kind >> 2 == 5:      # a text, its length before it
+            at -= num(at, step)
+            value = raw[at:at + num(at - (1 << (kind & 3)), 1 << (kind & 3))].decode()
+        elif kind >> 2 in (1, 2):
+            value = num(at, step)
+        else:
+            raise ValueError(f"a value of kind {kind >> 2} in a FlexBuffers map")
+        out[raw[key:raw.index(0, key)].decode()] = value
+    return out
+
+
+def program_weights(src, begin: int, end: int) -> list[dict]:
+    """The stored matrices with scales, small ones too, of a TFLite section whose graphs hand everything to one Core AI program behind them, as
+    tflite_weights gives the large weights of its own. How each is used is told as in a graph of TFLite.
+    Empty where no such program stands there: what another maker compiled for a chip does not say its weights."""
+    fb = FlatBuffer(src, begin, end)
+    model = fb.root()
+    makers = [fb.string(c, 1) for c in fb.tables(model, 1)]
+    if "DISPATCH_OP" not in makers:
+        return []
+    said = []
+    for graph in fb.tables(model, 2):
+        for op in fb.tables(graph, 3):
+            if makers[fb.scalar(op, 0)] == "DISPATCH_OP" and 5 in op:
+                p = fb.deref(op[5])
+                with contextlib.suppress(IndexError, ValueError):       # what another maker tells its own operator
+                    said.append(flex_map(src.read(p + 4, fb.num(p))))
+    said = [s for s in said if {"bytecode_offset", "bytecode_size", "name"} <= s.keys()]
+    places = {(s["bytecode_offset"], s["bytecode_size"]) for s in said}
+    at = begin + min(places)[0] if places else 0
+    if not places or at + 12 > src.size or src.read(at + 8, 4) != b"LCAI":
+        return []
+    _require(len(places) == 1, "Core AI: more than one program in a section")
+    head = FlatBuffer(src, at + 4, at + 4 + struct.unpack("<I", src.read(at, 4))[0])      # the names of the files behind it
+    table = head.root()
+    behind = at + head.scalar(table, 1)
+    files = {head.string(f, 0): Part(src, behind + head.scalar(f, 1, "Q"), head.scalar(f, 2, "Q")) for f in head.tables(table, 2)}
+    _require({"main.mlirb", "metadata.json"} <= files.keys(), "Core AI: a program without its source: its weights are not told")
+    _known(json.loads(files["metadata.json"][:])["producer"], "coreai-core 1.0.0")
+    graphs, resources = _bytecode().read(files["main.mlirb"])
+    names = {s["name"] for s in said}
+    _require(names <= {g.name for g in graphs}, "Core AI: an operator runs a graph that the program does not have")
+    graphs = [g for g in graphs if g.name in names]
+    found, beside = {}, set()
+    for g in graphs:
+        live = [g.ops[i] for i in reaching([(op.results, op.operands) for op in g.ops[:-1]], g.ops[-1].operands)]
+        uses = {}       # of each value: a table is looked up, a matrix is multiplied, some are both
+        for op in [*live, g.ops[-1]]:
+            for v in op.operands:
+                uses.setdefault(v, set()).add(OP_GATHER if op.name == "primitive.gather_nd_v1" else OP_FULLY_CONNECTED)
+        for op in live:
+            if op.name == "primitive.blockwise_shift_scale_v2" and g.constants.keys() >= set(op.operands):
+                codes, scales, *offsets = (g.constants[v] for v in op.operands)
+                width, (n, cols) = _bytecode().DTYPES[codes.dtype], codes.shape
+                _require(codes.bytes * 8 == n * cols * width and scales.shape[0] == n and cols % scales.shape[1] == 0, "Core AI: the scales do not match their matrix")
+                beside.update(c.key for c in (codes, scales, *offsets))
+                group = cols // scales.shape[1]
+                one = found.setdefault(codes.key, {
+                    "name": codes.key, "shape": list(codes.shape), "n": n * cols, "width": width, "key": ("Core AI", codes.key), "helper": False,
+                    "bits": 8 * sum(c.bytes for c in (codes, scales, *offsets)), "readers": set(), "group": "",
+                    "form": f"INT{width} " + ("per channel" if group == cols else f"block {group}")})
+                one["readers"] |= uses[op.results[0]]
+    constants = [c for g in graphs for c in [*g.constants.values(), *g.nested]]     # one graph can hold what only another one uses
+    for c in constants:
+        _require(c.key in beside or numel(c.shape) < MIN_WEIGHTS, f"Core AI: a stored constant of {'x'.join(map(str, c.shape))} that is no matrix in use with stored scales")
+    _require(found, "Core AI: a program without a matrix with stored scales")
+    _require(sum(resources[name] for name in resources.keys() - {c.key for c in constants}) <= LEFT_OVER, "Core AI: stored constants that no graph reads")
+    return list(found.values())
+
+
 ARTISAN_SECTION = "tf_lite_artisan_text_decoder"
 # what stands beside the weights there, each FLOAT32 or, for the row sums, INT32
 ARTISAN_ASIDE = re.compile(r"\.(scale|(input|output)_activation_static_scale|[kv]_cache_static_quantized_scale|"
@@ -866,6 +973,7 @@ def weight_places(src, sections: list[dict]) -> list[tuple]:
             continue
         fb = FlatBuffer(src, s["begin"], s["end"])
         buffers = fb.tables(fb.root(), 4)
+        _require(not program_weights(src, s["begin"], s["end"]), "the weights stand in a Core AI program: their places are not told")
         for w in tflite_weights(src, s["begin"], s["end"]):
             if w["key"][0] == "ext":
                 begin, size = stored_at(w, s, sections)
@@ -893,7 +1001,9 @@ def read_litertlm(src) -> dict:
             for group, w in artisan_weights(artisan_tensors(src, s["begin"], s["end"])):
                 tally.add(group, w["n"], w["width"], w["bits"], w["form"])
             continue
-        weights = tflite_weights(src, s["begin"], s["end"])
+        weights, program = (read(src, s["begin"], s["end"]) for read in (tflite_weights, program_weights))
+        _require(not (weights and program), f"section {kind or 'without a model_type'} holds large weights beside a Core AI program: this form is not read")
+        weights = weights or program
         if weights and kind not in DECODER_SECTIONS:
             raise ValueError(f"section {kind or 'without a model_type'} holds large weights: its role is not known")
         for w in weights:
@@ -945,8 +1055,10 @@ def read_litertlm(src) -> dict:
 # maker and version are known here, and only when the count closes: the matrices whose product reaches the logits are the
 # ones the base model's config.json asks for, no more and no fewer, and every other stored constant is one of the
 # decoder's known vectors. What is then left (shapes, indices, scalars) is too little to hold a weight.
+# A Core AI program inside a LiteRT-LM file names no base model. There every large constant of a graph that the file runs has to be a matrix
+# in use with stored scales, and nothing that holds a weight may be left (program_weights).
 KNOWN_MAKERS = ("ExecuTorch 1.5.1", "coreai-core 1.0.0b2", "coreai-core 1.0.0b3")
-LEFT_OVER = 4096  # elements, in all
+LEFT_OVER = 4096  # elements, in all; bytes in program_weights
 
 
 def _require(ok, reason: str) -> None:
@@ -954,8 +1066,9 @@ def _require(ok, reason: str) -> None:
         raise ValueError(reason)
 
 
-def _known(maker: str) -> None:
-    _require(maker in KNOWN_MAKERS, f"exported by {maker}: only exports of {', '.join(KNOWN_MAKERS)} are read")
+def _known(maker: str, *also: str) -> None:
+    known = (*KNOWN_MAKERS, *also)
+    _require(maker in known, f"exported by {maker}: only exports of {', '.join(known)} are read")
 
 
 def repo_json(repo: str, name: str = "config.json", revision: str = "main") -> dict:
@@ -1605,6 +1718,15 @@ def read_onnx(src, config: dict, data_size: int | None = None) -> dict:
 
 
 # ---------------------------------------------------------------- Core AI source assets
+def _bytecode():
+    """The reader of a Core AI program, from the folder of this file."""
+    if __package__:
+        from . import coreai_bytecode
+    else:
+        import coreai_bytecode
+    return coreai_bytecode
+
+
 def _coreai_asset(path):
     """(the source asset, the base model its bundle names, the file with the per-layer embeddings or None)"""
     base = per_layer = None
@@ -1712,10 +1834,7 @@ def _coreai_static(graphs: list, stored: dict, config: dict, dtypes: dict, per_l
 def read_coreai(path: str | Path, config: dict | None = None) -> dict:
     """`config`: the base model's config.json; the bundle's manifest names the model. An output head stored on its own is refused:
     it is not told from the body's matrices, so only a model whose head is its embedding table is read."""
-    if __package__:
-        from . import coreai_bytecode
-    else:
-        import coreai_bytecode
+    coreai_bytecode = _bytecode()
     try:
         asset, base, per_layer = _coreai_asset(Path(path))
         _known(json.loads((asset / "metadata.json").read_text())["producer"])
