@@ -1,0 +1,115 @@
+{
+ "campaign": "results/raw/2026-12-30-dashboard-v1-s26-evening-nights-1230-gpu-e4b-chat-android",
+ "phase": "payload",
+ "cells": "matrices/nights-1230-s26-gpu-e4b-chat.cells",
+ "device_key": "s26",
+ "device_display": "Galaxy S26",
+ "device_identifier": "SM-S942Q",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-30 20:45:10",
+ "ended": "2026-12-30 21:52:52",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 0.996 vs reference (b13368-snapdragon)",
+ "verdict": "COMPLETED",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 109.8011820486307,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b13368-snapdragon",
+    "reference": {
+     "campaign": "results/raw/2026-12-30-dashboard-v1-s26-evening-nights-1230-gpu-e4b-chat-anchor-android",
+     "median": 110.28201803935939,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-30-dashboard-v1-s26-evening-nights-1230-gpu-e4b-chat-anchor-android",
+     "median": 110.28201803935939,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-30-dashboard-v1-s26-evening-nights-1230-gpu-e4b-chat-anchor-android",
+     "median": 110.28201803935939,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368-snapdragon"
+    },
+    "ratio": 0.9956399420388092
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-30-dashboard-v1-s26-evening-nights-1230-gpu-e4b-chat-anchor-android",
+     "median": 109.98,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-30-dashboard-v1-s26-evening-nights-1230-gpu-e4b-chat-anchor-android",
+     "median": 109.98,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-30-dashboard-v1-s26-evening-nights-1230-gpu-e4b-chat-anchor-android",
+     "median": 109.98,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-30-dashboard-v1-s26-evening-nights-1230-gpu-e4b-chat-anchor-android",
+ "runner_exit": 0,
+ "cells_expected": 3,
+ "cells_with_records": 3,
+ "release_by": "2026-12-31 01:30",
+ "thermal_gate": [
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-30T12-05-45.338185_run1: policy6 min 3974.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-30T12-07-48.722199_run2: policy6 min 4608/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-30T12-09-51.495048_run3: policy6 min 4070.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp-gpu_unsloth_gemma-4-E4B-it-qat-GGUF_short-chat_2026-12-30T12-25-57.159250_run1: policy0 min 3513.6/3628.8 MHz (cpus 0-5); policy6 min 3974.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp-gpu_unsloth_gemma-4-E4B-it-qat-GGUF_short-chat_2026-12-30T12-31-20.164191_run2: policy0 min 3187.2/3628.8 MHz (cpus 0-5); policy6 min 3129.6/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp-gpu_unsloth_gemma-4-E4B-it-qat-GGUF_short-chat_2026-12-30T12-36-44.384309_run1: policy0 min 3187.2/3628.8 MHz (cpus 0-5); policy6 min 3129.6/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_gemma-4-E4B-it-litert-lm_short-chat_2026-12-30T12-42-03.913502_run1: policy0 min 3513.6/3628.8 MHz (cpus 0-5); policy6 min 4070.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp-gpu_unsloth_gemma-4-E4B-it-qat-GGUF_short-chat_2026-12-30T12-52-45.268758_run1: policy0 min 3302.4/3628.8 MHz (cpus 0-5); policy6 min 3648/4742.4 MHz (cpus 6-7)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1",
+ "pins": {
+  "commit": "bc17bc9c469726d445241ac7bdb309c073552590",
+  "on_main_at": "2026-12-30T20:31:36+09:00"
+ }
+}
