@@ -13712,6 +13712,135 @@
    "base_revision": "5f69be4e0de6f98024536b997f19ec19b547d852"
   },
   {
+   "id": "smolswarm-9b",
+   "name": "SmolSwarm-9B",
+   "base": "HuggingFaceSwarms/SmolSwarm-9B",
+   "base_revision": "55ca9d12254c77e106da4db89efb69212258b451",
+   "released": "2026-12-15",
+   "params_b": 9.41,
+   "experts": 0,
+   "why": [
+    "named"
+   ],
+   "added": "2026-12-30",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": null,
+    "sha256": null,
+    "texts": {},
+    "read": "2026-12-30",
+    "declared": "2026-12-30",
+    "note": "no licence file; the README at revision 55ca9d12 says \"Apache 2.0.\" under \"License\" (read 2026-12-30)",
+    "history": []
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/SmolSwarm-9B",
+     "file": "SmolSwarm-9B_int4_gpu_32k.litertlm",
+     "revision": "ec90f4cbe7f341f1004b7d6076df423f620bdeff",
+     "sha256": "97d2d5ad74d2d1164c612472cf049a7ff5020ae38b748ff3b85d84b1d89ae703",
+     "shards": 1,
+     "bytes": 4888320496,
+     "set": "w4",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "HuggingFaceSwarms/SmolSwarm-9B-GGUF",
+     "file": "SmolSwarm-9B-Q8_0.gguf",
+     "revision": "610fb7db8056e97f54ee9ade9e97d038504cda4b",
+     "sha256": "49dfe7e7c72abe7e90568b67cc4b803e465381d9e17da195a6f01b66cfa06a77",
+     "shards": 1,
+     "bytes": 9527502048,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/HuggingFaceSwarms_SmolSwarm-9B-GGUF",
+     "file": "HuggingFaceSwarms_SmolSwarm-9B-Q4_0.gguf",
+     "revision": "582952a64c88ea277c27c14d08d08e928d4f2d1c",
+     "sha256": "becfe7371b47288861aeaa2dcf5681063beb09a6df0a21f13f1d6ed1c41b650a",
+     "shards": 1,
+     "bytes": 5461211296,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/HuggingFaceSwarms_SmolSwarm-9B-GGUF",
+     "file": "HuggingFaceSwarms_SmolSwarm-9B-Q8_0.gguf",
+     "revision": "582952a64c88ea277c27c14d08d08e928d4f2d1c",
+     "sha256": "e7aed04386d9b874d80e3a1e17de17b37b12dd981eb378317742c16c66a6ab86",
+     "shards": 1,
+     "bytes": 9527507104,
+     "set": "w8",
+     "answers": {}
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": [
+      "litert-community/SmolSwarm-9B/SmolSwarm-9B_int4_gpu_32k.litertlm"
+     ],
+     "llama.cpp": {
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "bartowski/HuggingFaceSwarms_SmolSwarm-9B-GGUF/HuggingFaceSwarms_SmolSwarm-9B-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no file of this runtime is in the model list"
+     }
+    },
+    "w8": {
+     "litert-lm": {
+      "missing": "no file with these bits in every group is in the model list"
+     },
+     "llama.cpp": [
+      "HuggingFaceSwarms/SmolSwarm-9B-GGUF/SmolSwarm-9B-Q8_0.gguf",
+      "bartowski/HuggingFaceSwarms_SmolSwarm-9B-GGUF/HuggingFaceSwarms_SmolSwarm-9B-Q8_0.gguf"
+     ],
+     "mlx-swift": {
+      "missing": "no file of this runtime is in the model list"
+     }
+    },
+    "w4e8": {
+     "litert-lm": {
+      "missing": "no file with these bits in every group is in the model list"
+     },
+     "llama.cpp": {
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "bartowski/HuggingFaceSwarms_SmolSwarm-9B-GGUF/HuggingFaceSwarms_SmolSwarm-9B-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no file of this runtime is in the model list"
+     }
+    },
+    "w4h8": {
+     "litert-lm": {
+      "missing": "no file with these bits in every group is in the model list"
+     },
+     "llama.cpp": {
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "bartowski/HuggingFaceSwarms_SmolSwarm-9B-GGUF/HuggingFaceSwarms_SmolSwarm-9B-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no file of this runtime is in the model list"
+     }
+    }
+   },
+   "skip": {},
+   "weekly_round": false,
+   "unread": []
+  },
+  {
    "id": "mimo-v2.6-distill-qwen-9b",
    "name": "MiMo-V2.6-Distill-Qwen-9B (Q4_K_M)",
    "base": "XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B",
