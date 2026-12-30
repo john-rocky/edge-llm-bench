@@ -1,0 +1,21 @@
+== round 1 2026-12-30 18:46:04
+18:46  up 43 days, 20:41, 3 users, load averages: 2.48 2.19 2.52
+ %CPU   PID COMM
+ 92.2  44606 another app
+ 91.8  44598 another app
+ 90.4  44601 another app
+ 89.9  44596 another app
+== round 2 2026-12-30 18:56:38
+18:56  up 43 days, 20:52, 3 users, load averages: 2.40 2.40 2.47
+ %CPU   PID COMM
+  6.6   1067 WindowServer
+  1.6   1237 coreaudiod
+  1.6   1044 another app
+  1.5  33010 another app
+== round 3 2026-12-30 19:07:30
+19:07  up 43 days, 21:02, 3 users, load averages: 2.47 2.41 2.38
+ %CPU   PID COMM
+ 10.8  45706 mdworker_shared
+ 10.0  45703 mdworker_shared
+  9.6  45707 mdworker_shared
+  9.3  45704 mdworker_shared
