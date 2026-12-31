@@ -28,6 +28,7 @@ DEVICE_DISPLAY = {
     "ipadprom4": "iPad Pro M4",
     # modelIdentifier keys (campaign-shaped records carry the identifier, not a label)
     "Mac16,9": "Mac Studio (M4 Max)",
+    "Mac17,14": "Mac Studio (M5 Max)",
     "iPhone17,1": "iPhone 16 Pro",
     "iPhone18,1": "iPhone 17 Pro",
     "iPhone19,2": "iPhone 18 Pro",

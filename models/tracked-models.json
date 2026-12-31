@@ -42,6 +42,7 @@
   }
  },
  "devices_without_rows": {
+  "m5max": "a Mac of its own: it runs the Mac's weekly list through `./bench cloud-week`",
   "iphone17pro": "measured by hand only",
   "linux-cpu": "the CPU rows of its own list (matrices/dashboard-linux-v1.cells)",
   "s26-ddp": "a rented phone with its own table",

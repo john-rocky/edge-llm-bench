@@ -749,6 +749,16 @@
       "env": {"BENCH_EXTRA_CATALOG": "models/extra-catalog.json", "ET_PAUSE": "0"},
       "quiet_lock": "~/code/coreai/_GPU_LOCK"
     },
+    "m5max": {
+      "platform": "mac",
+      "display": "Mac Studio (M5 Max)",
+      "identifier": "Mac17,14",
+      "auto": false,
+      "own_rounds": true,
+      "window": "a Mac of its own (auto: false): `./bench cloud-week` runs on it, and scripts/mac_week_import.py imports its finished folders",
+      "expected_hours": 3.5,
+      "timeout_hours": 5
+    },
     "s26": {
       "platform": "android",
       "display": "Galaxy S26",
