@@ -1,0 +1,8 @@
+[thought] We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical filler text "Lorem ipsum...". The user says: "The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early."
+
+Thus we need to produce 25 distinct things that on-device AI (i.e., running AI models locally on a phone) can do that a cloud model cannot. For each item, we need to number them (1., 2., ... 25.) and give each one two full sentences of explanation. So each bullet/item must have exactly two sentences? The instruction: "give each one two full sentences of explanation." So each item should consist of two sentences. We must not stop early, i.e., we need to provide all 25 items.
+
+We need to think of distinct capabilities of on-device AI on a phone that cloud models cannot provide. These could include:
+
+- Real-time inference without latency, low latency responses.
+- Privacy:[/thought]

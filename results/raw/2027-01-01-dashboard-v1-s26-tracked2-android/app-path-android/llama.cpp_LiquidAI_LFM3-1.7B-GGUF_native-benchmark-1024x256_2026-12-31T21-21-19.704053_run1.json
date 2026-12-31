@@ -1,0 +1,393 @@
+{
+  "schemaVersion": 1,
+  "id": "88de5d02-3552-40af-a12d-896a9d0c2f0f",
+  "runtime": "llama.cpp",
+  "engineVersion": "b13368-snapdragon",
+  "engineArtifact": "787d33794d04c602aaeeb2d13c2707fd2610012712b73d892a04cf34c49d8fa9",
+  "model": {
+    "id": "LiquidAI/LFM3-1.7B-GGUF",
+    "quantization": "Q8_0",
+    "file": "LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-Q8_0.gguf",
+    "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
+    "bytes": 1846238496
+  },
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-31T21:21:19Z",
+  "device": {
+    "modelIdentifier": "SM-S942Q",
+    "systemName": "Android",
+    "systemVersion": "16",
+    "securityPatch": "2026-08-05",
+    "systemBuild": "BP4A.251205.006/S942QOPS1AZH9",
+    "soc": "SM8850",
+    "product": "m1q",
+    "batteryLevel": 0.79,
+    "batteryState": "charging",
+    "serialSha256": "ba2ac4288e9e43851f4ac49a6236c1fe7332c6aed901e6c377db517eaf14bc55"
+  },
+  "unit": "ba2ac4288e",
+  "conditions": {
+    "sampler": "n/a (llama-bench)",
+    "cpuAffinity": "none",
+    "cpuSetupForm": 1,
+    "cpusAllowedList": "0-7",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 2227.2,
+        "start": 3628.8,
+        "hw": 3628.8,
+        "cpus": "0-5"
+      },
+      "policy6": {
+        "min": 2227.2,
+        "start": 4742.4,
+        "hw": 4742.4,
+        "cpus": "6-7"
+      }
+    },
+    "besideCores": 0.19,
+    "besideOver": "launch",
+    "engineCores": 3.41,
+    "engineMajorFaults": 109,
+    "besideEngineCores": 0.19,
+    "coreBusyPercent": {
+      "0": 18,
+      "1": 75,
+      "2": 4,
+      "3": 0,
+      "4": 45,
+      "5": 44,
+      "6": 90,
+      "7": 85
+    },
+    "besideNames": [
+      "system_server:10%",
+      "[kswapd0]:5%"
+    ],
+    "besideBenchPercent": 1,
+    "besideNamesSeconds": 9.3,
+    "besideOnEngineCores": {
+      "name": "system_server",
+      "percent": 10,
+      "bench": false,
+      "lastCore": 0
+    },
+    "memoryParts": {
+      "atPeak": {
+        "residentMB": 3662.8,
+        "anonMB": 1908.6,
+        "fileMB": 1753.9,
+        "shmemMB": 0.3,
+        "atSeconds": 1.0
+      },
+      "steady": {
+        "residentMB": 3678.4,
+        "anonMB": 1924.3,
+        "fileMB": 1753.9,
+        "shmemMB": 0.3,
+        "atSeconds": 12.4
+      },
+      "peakSeconds": [
+        0.0,
+        1.0
+      ]
+    },
+    "contextTokens": 1280,
+    "contextTokensBasis": "llama-bench n_prompt + n_gen + n_depth (largest test)",
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 0,
+    "batteryTemperatureInitialC": 32.7,
+    "batteryTemperatureFinalC": 33.6,
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "2",
+    "elapsedSeconds": 151.2,
+    "exitCode": 0,
+    "engineBuild": "b13368-snapdragon",
+    "engineCommand": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib /data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-Q8_0.gguf -t 4 -p 1024 -n 0 -r 1 -o json -ngl 0 --device none ; LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib /data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-Q8_0.gguf -t 4 -p 0 -n 256 -d 1024 -r 2 -o json -ngl 0 --device none",
+    "ggmlDevice": "none",
+    "nGpuLayers": 0,
+    "backendRegistered": [
+      "llama-bench json: {\"devices\": \"none\", \"backends\": \"OpenCL,HTP\", \"gpu_info\": \"QUALCOMM Adreno(TM) 840, Hexagon\", \"n_gpu_layers\": 0, \"flash_attn\": -1, \"n_ubatch\": 512}"
+    ],
+    "engineParts": [
+      "CPU /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-cpu.so"
+    ],
+    "launches": [
+      {
+        "phase": "prefill",
+        "engineCommand": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib /data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-Q8_0.gguf -t 4 -p 1024 -n 0 -r 1 -o json -ngl 0 --device none",
+        "startedAt": "2026-12-31T21:18:48Z",
+        "elapsedSeconds": 9.4,
+        "exitCode": 0,
+        "thermalRawStatus": 0,
+        "initialThermalState": "nominal",
+        "screen": "on-usb",
+        "screenSource": "measured",
+        "stayOnWhilePluggedIn": "2",
+        "batteryLevel": 0.79,
+        "batteryTemperatureInitialC": 32.7,
+        "clockWait": {
+          "waitedSeconds": 0.0,
+          "limitSeconds": 1200,
+          "timedOut": false
+        },
+        "cpuCappedAtStart": false,
+        "cpusAllowedList": "0-7",
+        "cpuMaxFreqMHz": {
+          "policy0": {
+            "min": 2899.2,
+            "start": 3628.8,
+            "hw": 3628.8,
+            "cpus": "0-5"
+          },
+          "policy6": {
+            "min": 2880,
+            "start": 4742.4,
+            "hw": 4742.4,
+            "cpus": "6-7"
+          }
+        },
+        "gpuState": {
+          "maxClockMHz": 1300,
+          "thermalLevel": 0,
+          "startTempC": 36.8,
+          "endTempC": 55.4,
+          "topClockMHz": 1300,
+          "msAtClockMHz": {
+            "222": 2
+          },
+          "meanClockMHz": 222
+        },
+        "besideCores": 0.19,
+        "besideOver": "launch",
+        "engineCores": 3.41,
+        "engineMajorFaults": 109,
+        "besideEngineCores": 0.19,
+        "coreBusyPercent": {
+          "0": 18,
+          "1": 75,
+          "2": 4,
+          "3": 0,
+          "4": 45,
+          "5": 44,
+          "6": 90,
+          "7": 85
+        },
+        "besideNames": [
+          "system_server:10%",
+          "[kswapd0]:5%"
+        ],
+        "besideBenchPercent": 1,
+        "besideNamesSeconds": 9.3,
+        "besideOnEngineCores": {
+          "name": "system_server",
+          "percent": 10,
+          "bench": false,
+          "lastCore": 0
+        },
+        "memoryParts": {
+          "atPeak": {
+            "residentMB": 3659.2,
+            "anonMB": 1904.9,
+            "fileMB": 1754.0,
+            "shmemMB": 0.3,
+            "atSeconds": 1.6
+          },
+          "steady": {
+            "residentMB": 3660.6,
+            "anonMB": 1906.3,
+            "fileMB": 1754.0,
+            "shmemMB": 0.3,
+            "atSeconds": 6.7
+          },
+          "peakSeconds": [
+            1.1,
+            1.6
+          ]
+        },
+        "cpuCapped": [
+          "policy0 min 2899.2/3628.8 MHz (cpus 0-5)",
+          "policy6 min 2880/4742.4 MHz (cpus 6-7)"
+        ],
+        "llamaBenchTests": [
+          {
+            "n_prompt": 1024,
+            "n_gen": 0,
+            "n_depth": 0,
+            "avg_ts": 268.457509,
+            "stddev_ts": 0.0,
+            "samples_ts": [
+              268.458
+            ]
+          }
+        ]
+      },
+      {
+        "phase": "decode",
+        "engineCommand": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib /data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-bench -m /data/local/tmp/llmbench/models/LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-Q8_0.gguf -t 4 -p 0 -n 256 -d 1024 -r 2 -o json -ngl 0 --device none",
+        "cooldownBeforeSeconds": 120,
+        "startedAt": "2026-12-31T21:20:58Z",
+        "elapsedSeconds": 21.5,
+        "exitCode": 0,
+        "thermalRawStatus": 0,
+        "initialThermalState": "nominal",
+        "screen": "on-usb",
+        "screenSource": "measured",
+        "stayOnWhilePluggedIn": "2",
+        "batteryLevel": 0.79,
+        "batteryTemperatureInitialC": 32.0,
+        "clockWait": {
+          "waitedSeconds": 0.1,
+          "limitSeconds": 1200,
+          "timedOut": false
+        },
+        "cpuCappedAtStart": false,
+        "cpusAllowedList": "0-7",
+        "cpuMaxFreqMHz": {
+          "policy0": {
+            "min": 2227.2,
+            "start": 3628.8,
+            "hw": 3628.8,
+            "cpus": "0-5"
+          },
+          "policy6": {
+            "min": 2227.2,
+            "start": 4742.4,
+            "hw": 4742.4,
+            "cpus": "6-7"
+          }
+        },
+        "gpuState": {
+          "maxClockMHz": 1300,
+          "thermalLevel": 0,
+          "startTempC": 36.0,
+          "endTempC": 54.3,
+          "topClockMHz": 1300,
+          "msAtClockMHz": {
+            "222": 4
+          },
+          "meanClockMHz": 222
+        },
+        "besideCores": 0.17,
+        "besideOver": "launch",
+        "engineCores": 3.84,
+        "engineMajorFaults": 32,
+        "besideEngineCores": 0.17,
+        "coreBusyPercent": {
+          "0": 86,
+          "1": 67,
+          "2": 1,
+          "3": 18,
+          "4": 5,
+          "5": 29,
+          "6": 97,
+          "7": 98
+        },
+        "besideNames": [
+          "system_server:2%",
+          "another app:2%"
+        ],
+        "besideBenchPercent": 1,
+        "besideNamesSeconds": 21.3,
+        "besideOnEngineCores": {
+          "name": "system_server",
+          "percent": 2,
+          "bench": false,
+          "lastCore": 4
+        },
+        "memoryParts": {
+          "atPeak": {
+            "residentMB": 3662.8,
+            "anonMB": 1908.6,
+            "fileMB": 1753.9,
+            "shmemMB": 0.3,
+            "atSeconds": 1.0
+          },
+          "steady": {
+            "residentMB": 3678.4,
+            "anonMB": 1924.3,
+            "fileMB": 1753.9,
+            "shmemMB": 0.3,
+            "atSeconds": 12.4
+          },
+          "peakSeconds": [
+            0.0,
+            1.0
+          ]
+        },
+        "cpuCapped": [
+          "policy0 min 2227.2/3628.8 MHz (cpus 0-5)",
+          "policy6 min 2227.2/4742.4 MHz (cpus 6-7)"
+        ],
+        "llamaBenchTests": [
+          {
+            "n_prompt": 0,
+            "n_gen": 256,
+            "n_depth": 1024,
+            "avg_ts": 31.287897,
+            "stddev_ts": 0.629806,
+            "samples_ts": [
+              31.7332,
+              30.8426
+            ]
+          }
+        ]
+      }
+    ],
+    "threads": 4,
+    "threadsChosenBy": "bench",
+    "roundPlace": {
+      "round": 3,
+      "place": 6,
+      "of": 7
+    },
+    "restBeforeLaunch": {
+      "seconds": 120,
+      "from": "own"
+    },
+    "engineSettings": {
+      "-t": "4",
+      "-p": [
+        "1024",
+        "0"
+      ],
+      "-n": [
+        "0",
+        "256"
+      ],
+      "-r": [
+        "1",
+        "2"
+      ],
+      "-ngl": "0",
+      "--device": "none",
+      "-d": [
+        null,
+        "1024"
+      ]
+    },
+    "protocolFlags": [
+      "cpu-capped"
+    ]
+  },
+  "metrics": {
+    "promptTokensPerSecond": 268.457509,
+    "promptTokenCount": 1024,
+    "decodeTokensPerSecond": 30.8426,
+    "generatedTokenCount": 256,
+    "coldRun": false,
+    "harnessStamp": "2026-08-android-cli-v1+llama-bench-d1024",
+    "initialThermalState": "nominal",
+    "finalThermalState": "nominal",
+    "memoryMedianResidentMB": 3678.4296875,
+    "memoryPeakResidentMB": 3678.4296875,
+    "firstEver": false
+  },
+  "provenance": {
+    "rawLog": "llama.cpp_LiquidAI_LFM3-1.7B-GGUF_native-benchmark-1024x256_2026-12-31T21-21-19.704053_run1.log",
+    "harness": "android/bench/run_cell.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024",
+    "modelShaSource": "device"
+  }
+}
