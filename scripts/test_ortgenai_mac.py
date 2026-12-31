@@ -106,6 +106,34 @@ class FirstTextTests(unittest.TestCase):
 
 
 class StagingTests(unittest.TestCase):
+    def test_resolve_folder_offline(self):
+        def snapshot_download(model_id, *, revision, allow_patterns, local_files_only):
+            calls.append((model_id, revision, allow_patterns, local_files_only))
+            if missing:
+                raise FileNotFoundError("no snapshot")
+            return snap
+
+        hub = types.SimpleNamespace(snapshot_download=snapshot_download)
+        calls, missing = [], False
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(sys.modules, huggingface_hub=hub), \
+                patch.dict(os.environ):
+            folder, _ = hf_like_folder(Path(tmp), external_data=False)
+            snap = folder.parents[1]
+            args = ("org/model", "onnxruntime/cpu", snap.name)
+            for flag in ("1", "TRUE", "yes", "On", "0", "false", ""):
+                os.environ["HF_HUB_OFFLINE"] = flag
+                self.assertEqual(ortgenai_mac.resolve_folder(*args), folder)
+                self.assertEqual(calls[-1], (args[0], args[2], [args[1] + "/*"], flag not in ("0", "false", "")))
+
+            os.environ["HF_HUB_OFFLINE"] = "1"
+            (folder / "model.onnx").unlink()
+            for missing in (False, True):  # incomplete folder, then no snapshot at all
+                with self.assertRaises(SystemExit) as exc:
+                    ortgenai_mac.resolve_folder(*args)
+                self.assertEqual(str(exc.exception), f"Offline: org/model@{snap.name}/onnxruntime/cpu missing or incomplete in HF cache")
+                self.assertIsNone(ortgenai_mac.resolve_folder(*args, local_only=True))
+                self.assertTrue(calls[-1][-1])
+
     def test_deep_merge_merges_dicts_and_replaces_everything_else(self):
         merged = ortgenai_mac.deep_merge(CONFIG, {
             "model": {"decoder": {"session_options": {"intra_op_num_threads": 12,

@@ -345,19 +345,25 @@ def model_identity(model_dir):
 def resolve_folder(model_id, folder, revision, local_only=False):
     """The GenAI folder `folder` of `model_id` at `revision` in the HF cache, downloading only
     that folder's files (snapshot_download allow_patterns). local_only: no network; None when
-    the folder is not in the cache."""
+    the folder is not in the cache. Offline measurements require a cached folder."""
     from huggingface_hub import snapshot_download
+    offline = os.environ.get("HF_HUB_OFFLINE", "").strip().lower() in {"1", "true", "yes", "on"}
+    missing = f"Offline: {model_id}@{revision}/{folder} missing or incomplete in HF cache"
     try:
         snap = snapshot_download(model_id, revision=revision, allow_patterns=[f"{folder}/*"],
-                                 local_files_only=local_only)
+                                 local_files_only=local_only or offline)
     except Exception:
         if local_only:
             return None
+        if offline:
+            raise SystemExit(missing) from None
         raise
     path = Path(snap) / folder
-    if not (path / "genai_config.json").exists() or not (path / "model.onnx").exists():
+    if not (path / "genai_config.json").is_file() or not (path / "model.onnx").is_file():
         if local_only:
             return None
+        if offline:
+            raise SystemExit(missing)
         raise SystemExit(f"{model_id}@{revision}: {folder} has no genai_config.json / model.onnx")
     return path
 
