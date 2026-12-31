@@ -479,7 +479,7 @@ mac litert-lm litert-community/gemma-4-12B-it-litert-lm native-benchmark-1024x25
 mac llama.cpp unsloth/gemma-4-12b-it-GGUF/gemma-4-12b-it-Q4_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/gemma-4-12B-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
-# --- MiniCPM5-15B-A2.5B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- MiniCPM5-15B-A2.5B: no complete set. w4 no file: llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- Inkling 2 Mini: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 

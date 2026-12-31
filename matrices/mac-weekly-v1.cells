@@ -567,7 +567,7 @@ mac llama.cpp bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/nvidia_NVIDIA-Nem
 # Not in this list yet:
 #   SmolSwarm-9B: the answer check of its LiteRT-LM files has not run yet
 #   MiniTranslator-2B: not chosen for the weekly run yet; give it a place with `week`
-#   MiniCPM5-15B-A2.5B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
+#   MiniCPM5-15B-A2.5B: not chosen for the weekly run yet; give it a place with `week`
 #   Hy-MT3-1.8B: not chosen for the weekly run yet; give it a place with `week`
 #   Qwen3.5-4B-3D-Coder: not chosen for the weekly run yet; give it a place with `week`
 #   LFM3-Omni-2B (text only): not chosen for the weekly run yet; give it a place with `week`

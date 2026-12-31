@@ -15315,13 +15315,54 @@
      "set": null,
      "answers": {},
      "model_type": "minicpm5_moe"
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "mlboydaisuke/MiniCPM5-15B-A2.5B-GPU-LiteRT",
+     "file": "MiniCPM5-15B-A2.5B_int4_gpu_8k.litertlm",
+     "revision": "1d58f5170b1e2cb8a922a45bdc91befc382caa72",
+     "sha256": "24e8c204faf48f8f3341de5215ea815427dc7931c0c40a722c1f7f65578463de",
+     "shards": 1,
+     "bytes": 7625146368,
+     "set": "w4",
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "note": "made for a GPU and asked on a CPU: this says nothing about the file, which waits for its answer check on a GPU",
+       "right": 0,
+       "usable": false,
+       "on": "Linux x86_64",
+       "date": "2026-12-31",
+       "record": "results/answer-check/2026-12-31/litert-lm__mlboydaisuke_MiniCPM5-15B-A2.5B-GPU-LiteRT_MiniCPM5-15B-A2.5B_int4_gpu_8k.litertlm__cpu__2026-12-31T062211.513601.json"
+      }
+     }
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "mlboydaisuke/MiniCPM5-15B-A2.5B-GPU-LiteRT",
+     "file": "MiniCPM5-15B-A2.5B_gpu_int4-fc.litertlm",
+     "revision": "1d58f5170b1e2cb8a922a45bdc91befc382caa72",
+     "sha256": "a7a0ecb644b2cb98eaf25c2f8497e267fcc198678ab0a9c3ca6d95f3ca161bc9",
+     "shards": 1,
+     "bytes": 8288837552,
+     "set": "w4e8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-31",
+       "record": "results/answer-check/2026-12-31/litert-lm__mlboydaisuke_MiniCPM5-15B-A2.5B-GPU-LiteRT_MiniCPM5-15B-A2.5B_gpu_int4-fc.litertlm__cpu__2026-12-31T062826.659207.json"
+      }
+     }
     }
    ],
    "sets": {
     "w4": {
-     "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
-     },
+     "litert-lm": [
+      "mlboydaisuke/MiniCPM5-15B-A2.5B-GPU-LiteRT/MiniCPM5-15B-A2.5B_int4_gpu_8k.litertlm"
+     ],
      "llama.cpp": {
       "missing": "no file with these bits in every group is in the model list",
       "other_files": [
@@ -15337,7 +15378,7 @@
     },
     "w8": {
      "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list"
      },
      "llama.cpp": [
       "openbmb/MiniCPM5-15B-A2.5B-GGUF/MiniCPM5-15B-A2.5B-Q8_0.gguf",
@@ -15351,9 +15392,9 @@
      }
     },
     "w4e8": {
-     "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
-     },
+     "litert-lm": [
+      "mlboydaisuke/MiniCPM5-15B-A2.5B-GPU-LiteRT/MiniCPM5-15B-A2.5B_gpu_int4-fc.litertlm"
+     ],
      "llama.cpp": {
       "missing": "no file with these bits in every group is in the model list",
       "other_files": [
@@ -15369,7 +15410,7 @@
     },
     "w4h8": {
      "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list"
      },
      "llama.cpp": {
       "missing": "no file with these bits in every group is in the model list",
@@ -15388,7 +15429,10 @@
    "skip": {},
    "weekly_round": false,
    "unread": [],
-   "base_revision": "060a32668a2363f99451509bac436c103e7c5268"
+   "base_revision": "060a32668a2363f99451509bac436c103e7c5268",
+   "litert_repos": [
+    "mlboydaisuke/MiniCPM5-15B-A2.5B-GPU-LiteRT"
+   ]
   },
   {
    "id": "gemma-4-26b-a4b-it",

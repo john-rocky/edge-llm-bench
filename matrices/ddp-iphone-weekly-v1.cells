@@ -188,7 +188,7 @@ ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf
 #   SmolSwarm-9B: the answer check of its LiteRT-LM files has not run yet; the smallest is 4.9 GB, over the 3.4 GB of this run
 #   Muse-Glimmer-1.5-30B: its files with the same bits are 19.5 GB; this run takes files of up to 3.4 GB
 #   MiniTranslator-2B: not chosen for the weekly run yet; give it a place with `week`
-#   MiniCPM5-15B-A2.5B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
+#   MiniCPM5-15B-A2.5B: its files with the same bits are 8.3 GB; this run takes files of up to 3.4 GB
 #   Hy-MT3-1.8B: not chosen for the weekly run yet; give it a place with `week`
 #   Inkling 2 Mini: its files with the same bits are 27.8 GB; this run takes files of up to 3.4 GB
 #   Qwen3.5-4B-3D-Coder: not chosen for the weekly run yet; give it a place with `week`

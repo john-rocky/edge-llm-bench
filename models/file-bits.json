@@ -3334,6 +3334,51 @@
   },
   "embedding_length": 2048
  },
+ "24e8c204faf48f8f3341de5215ea815427dc7931c0c40a722c1f7f65578463de": {
+  "read_from": "mlboydaisuke/MiniCPM5-15B-A2.5B-GPU-LiteRT/MiniCPM5-15B-A2.5B_int4_gpu_8k.litertlm",
+  "format": "litertlm",
+  "bpw": 4.063,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 14467661824,
+    "bpw": 4.047,
+    "width": "4",
+    "widths": {
+     "4": 0.9994,
+     "8": 0.0006
+    },
+    "forms": {
+     "INT4 block 2048": 0.6262,
+     "INT4 block 512": 0.3131,
+     "INT4 block 32": 0.0601,
+     "INT8 per channel": 0.0006
+    }
+   },
+   "embedding": {
+    "weights": 267386880,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "head": {
+    "weights": 267386880,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   }
+  }
+ },
  "2517e337fbe6da0850a9bc1dfbe015690def3aedc362534429744735e9e110a3": {
   "read_from": "own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte",
   "format": "pte",
@@ -17158,6 +17203,51 @@
    }
   },
   "model_type": "lfm2"
+ },
+ "a7a0ecb644b2cb98eaf25c2f8497e267fcc198678ab0a9c3ca6d95f3ca161bc9": {
+  "read_from": "mlboydaisuke/MiniCPM5-15B-A2.5B-GPU-LiteRT/MiniCPM5-15B-A2.5B_gpu_int4-fc.litertlm",
+  "format": "litertlm",
+  "bpw": 4.183,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 14467661824,
+    "bpw": 4.106,
+    "width": "4",
+    "widths": {
+     "4": 0.9867,
+     "8": 0.0133
+    },
+    "forms": {
+     "INT4 block 2048": 0.6262,
+     "INT4 block 512": 0.3131,
+     "INT4 block 32": 0.0474,
+     "INT8 per channel": 0.0133
+    }
+   },
+   "embedding": {
+    "weights": 267386880,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 267386880,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   }
+  }
  },
  "a830e736efa71ce29589ff20b8713333a427e0d46ab774723be23800ad54362d": {
   "read_from": "bartowski/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q8_0.gguf",

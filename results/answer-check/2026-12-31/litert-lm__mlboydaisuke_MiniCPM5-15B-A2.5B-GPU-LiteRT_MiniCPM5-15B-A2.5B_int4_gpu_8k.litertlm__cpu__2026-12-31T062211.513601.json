@@ -1,0 +1,19 @@
+{
+ "ref": "mlboydaisuke/MiniCPM5-15B-A2.5B-GPU-LiteRT/MiniCPM5-15B-A2.5B_int4_gpu_8k.litertlm",
+ "runtime": "litert-lm",
+ "sha256": "24e8c204faf48f8f3341de5215ea815427dc7931c0c40a722c1f7f65578463de",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-31",
+ "time": "062211.513601",
+ "token_limit": 1024,
+ "error": "LiteRtLmError: litert_lm_engine_create failed with status INVALID_ARGUMENT (3): INVALID_ARGUMENT: Main backend constraint mismatch. Model requires one of [gpu] but Main backend is CPU",
+ "conditions": {
+  "engineSettings": {
+   "backend": "cpu",
+   "max_num_tokens": 2048
+  }
+ },
+ "result": "fail",
+ "note": "made for a GPU and asked on a CPU: this says nothing about the file, which waits for its answer check on a GPU"
+}
