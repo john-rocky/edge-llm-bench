@@ -13784,7 +13784,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/SmolSwarm-9B",
      "file": "SmolSwarm-9B_int4_gpu_32k.litertlm",
-     "revision": "ec90f4cbe7f341f1004b7d6076df423f620bdeff",
+     "revision": "19dcd1fe6c05abfd6ea02fca3551e7a6cc031931",
      "sha256": "97d2d5ad74d2d1164c612472cf049a7ff5020ae38b748ff3b85d84b1d89ae703",
      "shards": 1,
      "bytes": 4888320496,
@@ -13823,12 +13823,45 @@
      "bytes": 9527507104,
      "set": "w8",
      "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/SmolSwarm-9B",
+     "file": "SmolSwarm-9B_int4_gpu_4k.litertlm",
+     "revision": "19dcd1fe6c05abfd6ea02fca3551e7a6cc031931",
+     "sha256": "3af39a5ddb39b42ba8a1f2fdea8277bff45713485a46ccbc5e128a776e30d791",
+     "shards": 1,
+     "bytes": 4884208112,
+     "set": "w4",
+     "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlboydaisuke/SmolSwarm-9B-MLX-w4",
+     "file": "",
+     "revision": "1131e7a045d3e9761a4d32059d5e37aff96a51f7",
+     "sha256": "d700daab9e09eb927711475cba72b30c529a135ae66bba3744d9b2a0a77dcaf4",
+     "shards": 1,
+     "bytes": 5597708160,
+     "set": "w4",
+     "model_type": "qwen3_5",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-30",
+       "record": "results/answer-check/2026-12-31/mlx-swift__mlboydaisuke_SmolSwarm-9B-MLX-w4__cpu__2026-12-30T172929.239332.json"
+      }
+     }
     }
    ],
    "sets": {
     "w4": {
      "litert-lm": [
-      "litert-community/SmolSwarm-9B/SmolSwarm-9B_int4_gpu_32k.litertlm"
+      "litert-community/SmolSwarm-9B/SmolSwarm-9B_int4_gpu_32k.litertlm",
+      "litert-community/SmolSwarm-9B/SmolSwarm-9B_int4_gpu_4k.litertlm"
      ],
      "llama.cpp": {
       "missing": "no file with these bits in every group is in the model list",
@@ -13836,9 +13869,9 @@
        "bartowski/HuggingFaceSwarms_SmolSwarm-9B-GGUF/HuggingFaceSwarms_SmolSwarm-9B-Q4_0.gguf (body mixed, embedding 4, head 6)"
       ]
      },
-     "mlx-swift": {
-      "missing": "no file of this runtime is in the model list"
-     }
+     "mlx-swift": [
+      "mlboydaisuke/SmolSwarm-9B-MLX-w4"
+     ]
     },
     "w8": {
      "litert-lm": {
@@ -13849,7 +13882,7 @@
       "bartowski/HuggingFaceSwarms_SmolSwarm-9B-GGUF/HuggingFaceSwarms_SmolSwarm-9B-Q8_0.gguf"
      ],
      "mlx-swift": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list"
      }
     },
     "w4e8": {
@@ -13863,7 +13896,7 @@
       ]
      },
      "mlx-swift": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list"
      }
     },
     "w4h8": {
@@ -13877,7 +13910,7 @@
       ]
      },
      "mlx-swift": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list"
      }
     }
    },

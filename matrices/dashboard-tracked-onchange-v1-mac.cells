@@ -430,7 +430,7 @@ mac mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 native-benchmar
 
 # --- K2 Horizon 7B w8: no rows, m4max: the pinned mlx-swift has no k2_horizon model, so the three runtimes cannot run side by side here
 
-# --- SmolSwarm-9B: no complete set. w4 no file: llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- SmolSwarm-9B: no complete set. w4 no file: llama.cpp; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- MiMo-V2.6-Distill-Qwen-9B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
