@@ -1,0 +1,30 @@
+[2026-12-31T08:30:15.2541593+09:00] week week-20261231-083007, pid 10524
+[2026-12-31T08:30:53.5563693+09:00] the host is free and quiet: started
+[2026-12-31T08:31:40.7614394+09:00] 14 model files read and as registered, in 36 s
+[2026-12-31T08:31:40.7745697+09:00] repeat: started (20261231-083007-1)
+[2026-12-31T08:41:41.0645671+09:00] repeat: 18 launches done
+[2026-12-31T08:51:41.3048526+09:00] repeat: 27 launches done
+[2026-12-31T09:01:41.5262717+09:00] repeat: 43 launches done
+[2026-12-31T09:11:41.8822437+09:00] repeat: 62 launches done
+[2026-12-31T09:21:42.2163343+09:00] repeat: 69 launches done
+[2026-12-31T09:31:42.3615961+09:00] repeat: 71 launches done
+[2026-12-31T09:41:42.8134560+09:00] repeat: 79 launches done
+[2026-12-31T09:51:43.0763225+09:00] repeat: 97 launches done
+[2026-12-31T10:01:43.5143484+09:00] repeat: 108 launches done
+[2026-12-31T10:11:44.3498770+09:00] repeat: 109 launches done
+[2026-12-31T10:21:44.7403578+09:00] repeat: 110 launches done
+[2026-12-31T10:31:45.1835198+09:00] repeat: 117 launches done
+[2026-12-31T10:41:45.4681595+09:00] repeat: 135 launches done
+[2026-12-31T10:51:45.8801624+09:00] repeat: 142 launches done
+[2026-12-31T11:01:46.6707290+09:00] repeat: 148 launches done
+[2026-12-31T11:11:46.8976027+09:00] repeat: 163 launches done
+[2026-12-31T11:21:47.1528371+09:00] repeat: 172 launches done
+[2026-12-31T11:31:47.9032876+09:00] repeat: 172 launches done
+[2026-12-31T11:41:48.4680137+09:00] repeat: 174 launches done
+[2026-12-31T11:51:48.8547553+09:00] repeat: 179 launches done
+[2026-12-31T12:01:49.0011144+09:00] repeat: 188 launches done
+[2026-12-31T12:11:49.4269781+09:00] repeat: 193 launches done
+[2026-12-31T12:21:49.8938926+09:00] repeat: 198 launches done
+[2026-12-31T12:26:46.6794006+09:00] repeat: OK
+[2026-12-31T12:26:46.6951646+09:00] mark removed: C:\Users\USER\pcup\busy.txt
+[2026-12-31T12:26:46.6951646+09:00] mark removed: C:\Users\USER\pcup\active\edge-bench-week.txt

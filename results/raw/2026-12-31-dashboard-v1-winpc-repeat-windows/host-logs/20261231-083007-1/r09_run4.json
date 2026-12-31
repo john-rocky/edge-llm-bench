@@ -1,0 +1,170 @@
+{
+    "runnerForm":  2,
+    "modelSha256":  {
+                        "gemma-4-E2B-it.litertlm":  "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"
+                    },
+    "exitCode":  0,
+    "timedOut":  false,
+    "start":  "2026-12-31T12:04:53.7793881+09:00",
+    "elapsedSeconds":  37.968,
+    "peakWorkingSetBytes":  1544843264,
+    "engineCpuSeconds":  106.625,
+    "command":  "python.exe C:\\Users\\USER\\bench\\engines\\google-0.21.0\\py\\..\\litertlm_package_windows.py --model C:\\Users\\USER\\models\\gemma-4-E2B-it.litertlm --backend=cpu --threads=default --cache-dir C:\\Users\\USER\\bench\\week-20261231-083007\\jobs\\20261231-083007-1\\weights-c066ea6885b2b82ee533 --context 2048 --passes 4 --prefill 1024 --decode 256",
+    "before":  {
+                   "quietGate":  "quiet",
+                   "processorTimePercent":  7,
+                   "idleTimePercent":  95,
+                   "cpuBusyPercent":  1,
+                   "topProcesses":  [
+                                        "System 0.12"
+                                    ],
+                   "gpu":  "NVIDIA GeForce RTX 5080 Laptop GPU, 591.74, P0, 48, 765 MHz, 14001 MHz, 18.10 W, 0 %, 0 MiB"
+               },
+    "after":  {
+                  "cpuBusyPercent":  0.7,
+                  "topProcesses":  [
+
+                                   ]
+              },
+    "gpuAfter":  "NVIDIA GeForce RTX 5080 Laptop GPU, 591.74, P0, 49, 0 MHz, 14001 MHz, 22.04 W, 0 %, 0 MiB",
+    "gpuSamples":  [
+
+                   ],
+    "gpuSampleSeconds":  0,
+    "gpuSampleWindows":  [
+
+                         ],
+    "engineStartSeconds":  0.064,
+    "gpuReadToStartSeconds":  0.089,
+    "engineQos":  {
+                      "mode":  "on",
+                      "state":  "high",
+                      "engineStartToSetSeconds":  0.337,
+                      "readBack":  {
+                                       "controlMask":  1,
+                                       "stateMask":  0
+                                   }
+                  },
+    "gpuPreference":  null,
+    "gpuPreferenceRemoved":  null,
+    "gpuPreferenceLeftover":  null,
+    "gpuCacheWrite":  null,
+    "gpuCachePurge":  [
+
+                      ],
+    "sshConnections":  {
+                           "accepted":  0,
+                           "atSeconds":  [
+
+                                         ]
+                       },
+    "othersBeside":  {
+                         "line":  0.5,
+                         "beforeCores":  0.12,
+                         "afterCores":  0,
+                         "insideLine":  0.6,
+                         "over":  false
+                     },
+    "otherWork":  {
+                      "adbCpuSeconds":  0,
+                      "networkMB":  0
+                  },
+    "othersInside":  {
+                         "cores":  0.07,
+                         "system":  0.02,
+                         "tools":  0,
+                         "other":  0
+                     },
+    "freeMemoryGiB":  {
+                          "start":  22.98,
+                          "lowest":  21.54,
+                          "reads":  74
+                      },
+    "repeated":  [
+                     {
+                         "why":  "1 SSH connection inside it",
+                         "start":  "2026-12-31T09:23:11.2800648+09:00",
+                         "exitCode":  0,
+                         "log":  "disturbed/r09_run4-1.log"
+                     },
+                     {
+                         "why":  "1 SSH connection inside it",
+                         "start":  "2026-12-31T09:24:13.6290260+09:00",
+                         "exitCode":  0,
+                         "log":  "disturbed/r09_run4-2.log"
+                     },
+                     {
+                         "why":  "1 SSH connection inside it",
+                         "start":  "2026-12-31T09:25:16.2888285+09:00",
+                         "exitCode":  0,
+                         "log":  "disturbed/r09_run4-3.log"
+                     }
+                 ],
+    "hostCpu":  {
+                    "seconds":  38.112,
+                    "busyPercent":  {
+                                        "0,0":  63,
+                                        "0,1":  60.4,
+                                        "0,2":  80.6,
+                                        "0,3":  61,
+                                        "0,4":  8.6,
+                                        "0,5":  0.1,
+                                        "0,6":  0,
+                                        "0,7":  0,
+                                        "0,8":  2.2,
+                                        "0,9":  8.5,
+                                        "0,10":  3.2,
+                                        "0,11":  0,
+                                        "0,12":  0.3,
+                                        "0,13":  3.4,
+                                        "0,14":  2,
+                                        "0,15":  0.3,
+                                        "_Total":  18.3
+                                    },
+                    "performancePercent":  {
+                                               "0,0":  215.9,
+                                               "0,1":  216.1,
+                                               "0,2":  218,
+                                               "0,3":  215.9,
+                                               "0,4":  217.4,
+                                               "0,5":  216.2,
+                                               "0,6":  210.6,
+                                               "0,7":  210.8,
+                                               "0,8":  221.6,
+                                               "0,9":  227.6,
+                                               "0,10":  226.3,
+                                               "0,11":  201.5,
+                                               "0,12":  117.2,
+                                               "0,13":  113.7,
+                                               "0,14":  113.6,
+                                               "0,15":  119,
+                                               "_Total":  215
+                                           },
+                    "performanceLimitPercent":  {
+                                                    "0,0":  100,
+                                                    "0,1":  100,
+                                                    "0,2":  100,
+                                                    "0,3":  100,
+                                                    "0,4":  100,
+                                                    "0,5":  100,
+                                                    "0,6":  100,
+                                                    "0,7":  100,
+                                                    "0,8":  100,
+                                                    "0,9":  100,
+                                                    "0,10":  100,
+                                                    "0,11":  100,
+                                                    "0,12":  100,
+                                                    "0,13":  100,
+                                                    "0,14":  100,
+                                                    "0,15":  100,
+                                                    "_Total":  100
+                                                },
+                    "performanceLimitFlags":  {
+
+                                              },
+                    "limitReads":  9
+                },
+    "server":  null,
+    "weightsBefore":  "{\"C:\\\\Users\\\\USER\\\\bench\\\\week-20261231-083007\\\\jobs\\\\20261231-083007-1\\\\weights-c066ea6885b2b82ee533\\\\gemma-4-E2B-it.litertlm_1797976656_2481831936.xnnpack_cache\": [788412736, 1798676206063333800, 1798676203193039400, 562949954565778]}",
+    "weightsAfter":  "{\"C:\\\\Users\\\\USER\\\\bench\\\\week-20261231-083007\\\\jobs\\\\20261231-083007-1\\\\weights-c066ea6885b2b82ee533\\\\gemma-4-E2B-it.litertlm_1797976656_2481831936.xnnpack_cache\": [788412736, 1798676206063333800, 1798676203193039400, 562949954565778]}"
+}

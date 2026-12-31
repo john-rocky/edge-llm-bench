@@ -1,0 +1,163 @@
+{
+    "runnerForm":  2,
+    "modelSha256":  {
+                        "gemma-4-E2B-it.litertlm":  "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"
+                    },
+    "exitCode":  0,
+    "timedOut":  false,
+    "start":  "2026-12-31T09:27:35.7955419+09:00",
+    "elapsedSeconds":  12.553,
+    "peakWorkingSetBytes":  893120512,
+    "engineCpuSeconds":  10.281,
+    "command":  "litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\\Users\\USER\\models\\gemma-4-E2B-it.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=5 --speculative_decoding=off --preferred_device_substr=NVIDIA",
+    "before":  {
+                   "quietGate":  "quiet",
+                   "processorTimePercent":  5,
+                   "idleTimePercent":  97,
+                   "cpuBusyPercent":  0.5,
+                   "topProcesses":  [
+                                        "System 0.28"
+                                    ],
+                   "gpu":  "NVIDIA GeForce RTX 5080 Laptop GPU, 591.74, P0, 51, 1215 MHz, 14001 MHz, 18.48 W, 0 %, 0 MiB"
+               },
+    "after":  {
+                  "cpuBusyPercent":  1.9,
+                  "topProcesses":  [
+                                       "svchost 0.34",
+                                       "powershell 0.08"
+                                   ]
+              },
+    "gpuAfter":  "NVIDIA GeForce RTX 5080 Laptop GPU, 591.74, P0, 55, 10035 MHz, 14001 MHz, 19.34 W, 0 %, 0 MiB",
+    "gpuSamples":  [
+
+                   ],
+    "gpuSampleSeconds":  0,
+    "gpuSampleWindows":  [
+
+                         ],
+    "engineStartSeconds":  0.054,
+    "gpuReadToStartSeconds":  2.036,
+    "engineQos":  {
+                      "mode":  "on",
+                      "state":  "high",
+                      "engineStartToSetSeconds":  0.33,
+                      "readBack":  {
+                                       "controlMask":  1,
+                                       "stateMask":  0
+                                   }
+                  },
+    "gpuPreference":  null,
+    "gpuPreferenceRemoved":  null,
+    "gpuPreferenceLeftover":  null,
+    "gpuCacheWrite":  false,
+    "gpuCachePurge":  [
+
+                      ],
+    "sshConnections":  {
+                           "accepted":  1,
+                           "atSeconds":  [
+                                             1.8
+                                         ]
+                       },
+    "othersBeside":  {
+                         "line":  1,
+                         "beforeCores":  0.28,
+                         "afterCores":  0.34,
+                         "insideLine":  2,
+                         "over":  false
+                     },
+    "otherWork":  {
+                      "adbCpuSeconds":  0,
+                      "networkMB":  0
+                  },
+    "othersInside":  {
+                         "cores":  0.33,
+                         "system":  0.25,
+                         "tools":  0,
+                         "other":  0
+                     },
+    "freeMemoryGiB":  {
+                          "start":  22.87,
+                          "lowest":  22.02,
+                          "reads":  24
+                      },
+    "repeated":  [
+                     {
+                         "why":  "1 SSH connection inside it",
+                         "start":  "2026-12-31T09:26:20.8115689+09:00",
+                         "exitCode":  0,
+                         "log":  "disturbed/r10_run1-1.log"
+                     },
+                     {
+                         "why":  "Windows\u0027 search indexer beside it",
+                         "start":  "2026-12-31T09:26:59.3388478+09:00",
+                         "exitCode":  0,
+                         "log":  "disturbed/r10_run1-2.log"
+                     }
+                 ],
+    "hostCpu":  {
+                    "seconds":  12.624,
+                    "busyPercent":  {
+                                        "0,0":  20.2,
+                                        "0,1":  14.5,
+                                        "0,2":  46.9,
+                                        "0,3":  16,
+                                        "0,4":  2.3,
+                                        "0,5":  1.8,
+                                        "0,6":  2.2,
+                                        "0,7":  2.6,
+                                        "0,8":  4.8,
+                                        "0,9":  1.5,
+                                        "0,10":  0,
+                                        "0,11":  0,
+                                        "0,12":  1.2,
+                                        "0,13":  2.5,
+                                        "0,14":  7.8,
+                                        "0,15":  12,
+                                        "_Total":  8.5
+                                    },
+                    "performancePercent":  {
+                                               "0,0":  135.7,
+                                               "0,1":  167.6,
+                                               "0,2":  199,
+                                               "0,3":  171.8,
+                                               "0,4":  164.8,
+                                               "0,5":  216.1,
+                                               "0,6":  170.2,
+                                               "0,7":  202,
+                                               "0,8":  191.5,
+                                               "0,9":  206.8,
+                                               "0,10":  196.2,
+                                               "0,11":  195,
+                                               "0,12":  117.7,
+                                               "0,13":  116.6,
+                                               "0,14":  113.3,
+                                               "0,15":  113.7,
+                                               "_Total":  166.3
+                                           },
+                    "performanceLimitPercent":  {
+                                                    "0,0":  100,
+                                                    "0,1":  100,
+                                                    "0,2":  100,
+                                                    "0,3":  100,
+                                                    "0,4":  100,
+                                                    "0,5":  100,
+                                                    "0,6":  100,
+                                                    "0,7":  100,
+                                                    "0,8":  100,
+                                                    "0,9":  100,
+                                                    "0,10":  100,
+                                                    "0,11":  100,
+                                                    "0,12":  100,
+                                                    "0,13":  100,
+                                                    "0,14":  100,
+                                                    "0,15":  100,
+                                                    "_Total":  100
+                                                },
+                    "performanceLimitFlags":  {
+
+                                              },
+                    "limitReads":  4
+                },
+    "server":  null
+}

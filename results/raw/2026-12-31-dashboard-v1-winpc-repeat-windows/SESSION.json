@@ -1,0 +1,207 @@
+{
+ "campaign": "results/raw/2026-12-31-dashboard-v1-winpc-repeat-windows",
+ "phase": "payload",
+ "cells": "logs/dashboard-job/repeat-2026-12-31-winpc.cells",
+ "device_key": "winpc",
+ "device_display": "Windows laptop",
+ "device_identifier": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+ "platform": "windows",
+ "attempt": 1,
+ "started": "2026-12-31 08:30:07",
+ "ended": "2026-12-31 12:26:53",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "anchor": null,
+ "runner_exit": 0,
+ "reason": "17 rows whole",
+ "cells_expected": 45,
+ "cells_with_records": 17,
+ "gate_deferred": [
+  {
+   "cell": "litert-lm-gpu_litert-community_Qwen3-0.6B_native-benchmark-1024x256__warm",
+   "verdict": "1 SSH connection inside it",
+   "row": "windows litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=gpu regime=warm runs=4 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048",
+   "retry": true
+  },
+  {
+   "cell": "litert-lm-cpu_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256__warm__package",
+   "verdict": "1 SSH connection inside it",
+   "row": "windows litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm runs=4 file=gemma-4-E2B-it.litertlm context-tokens=2048 engine=package passes=4",
+   "retry": true
+  },
+  {
+   "cell": "litert-lm-gpu_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256__warm",
+   "verdict": "1 SSH connection inside it",
+   "row": "windows litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu regime=warm runs=4 file=gemma-4-E2B-it.litertlm context-tokens=2048",
+   "retry": true
+  },
+  {
+   "cell": "litert-lm-gpu-igpu_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256__warm",
+   "verdict": "2 SSH connections inside it",
+   "row": "windows litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu adapter=igpu regime=warm runs=4 file=gemma-4-E2B-it.litertlm context-tokens=2048",
+   "retry": true
+  },
+  {
+   "cell": "litert-lm-cpu_litert-community_gemma-4-E4B-it-litert-lm_native-benchmark-1024x256__warm__package",
+   "verdict": "1 SSH connection inside it",
+   "row": "windows litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm runs=4 file=gemma-4-E4B-it.litertlm context-tokens=2048 engine=package passes=4",
+   "retry": true
+  },
+  {
+   "cell": "litert-lm-gpu_litert-community_gemma-4-E4B-it-litert-lm_native-benchmark-1024x256__warm",
+   "verdict": "1 SSH connection inside it",
+   "row": "windows litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=gpu regime=warm runs=4 file=gemma-4-E4B-it.litertlm context-tokens=2048",
+   "retry": true
+  },
+  {
+   "cell": "litert-lm-gpu-igpu_litert-community_gemma-4-E4B-it-litert-lm_native-benchmark-1024x256__warm",
+   "verdict": "not enough time left: it takes 8 min, 1 were left",
+   "row": "windows litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=gpu adapter=igpu regime=warm runs=4 file=gemma-4-E4B-it.litertlm context-tokens=2048",
+   "retry": true
+  },
+  {
+   "cell": "llama.cpp_unsloth_gemma-4-E4B-it-GGUF_native-benchmark-1024x256",
+   "verdict": "not enough time left: it takes 3 min, 1 were left",
+   "row": "windows llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 runs=3 file=gemma-4-E4B-it-Q4_K_M.gguf passes=4",
+   "retry": true
+  },
+  {
+   "cell": "llama.cpp-cuda_unsloth_gemma-4-E4B-it-qat-GGUF_native-benchmark-1024x256",
+   "verdict": "1 SSH connection inside it",
+   "row": "windows llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF native-benchmark-1024x256 backend=cuda runs=4 file=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf",
+   "retry": true
+  },
+  {
+   "cell": "llama.cpp-cuda_mlboydaisuke_edge-llm-bench-files_Qwen3-1.7B_native-benchmark-1024x256__besideb13683",
+   "verdict": "not enough time left: it takes 1 min, 0 were left",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B native-benchmark-1024x256 backend=cuda runs=4 file=Qwen3-1.7B-Q4_0-pure.gguf beside=b13683",
+   "retry": true
+  },
+  {
+   "cell": "litert-lm-cpu_litert-community_Qwen3-1.7B_native-benchmark-1024x256__warm__package",
+   "verdict": "not enough time left: it takes 2 min, 0 were left",
+   "row": "windows litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=cpu regime=warm runs=4 file=Qwen3_1.7B.litertlm context-tokens=2048 engine=package passes=4",
+   "retry": true
+  },
+  {
+   "cell": "litert-lm-gpu_litert-community_Qwen3-1.7B_native-benchmark-1024x256__warm",
+   "verdict": "not enough time left: it takes 1 min, 0 were left",
+   "row": "windows litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=gpu regime=warm runs=4 file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048",
+   "retry": true
+  },
+  {
+   "cell": "litert-lm-gpu-igpu_litert-community_Qwen3-1.7B_native-benchmark-1024x256__warm",
+   "verdict": "not enough time left: it takes 4 min, 0 were left",
+   "row": "windows litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=gpu adapter=igpu regime=warm runs=4 file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048",
+   "retry": true
+  },
+  {
+   "cell": "llama.cpp_unsloth_Qwen3-1.7B-GGUF_native-benchmark-1024x256",
+   "verdict": "not enough time left: it takes 1 min, 0 were left",
+   "row": "windows llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 runs=3 file=Qwen3-1.7B-Q4_K_M.gguf passes=4",
+   "retry": true
+  },
+  {
+   "cell": "llama.cpp-gpu_mlboydaisuke_edge-llm-bench-files_Qwen3-1.7B_native-benchmark-1024x256",
+   "verdict": "not enough time left: it takes 1 min, 0 were left",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B native-benchmark-1024x256 backend=gpu runs=4 file=Qwen3-1.7B-Q4_0-pure.gguf",
+   "retry": true
+  },
+  {
+   "cell": "llama.cpp-gpu_mlboydaisuke_edge-llm-bench-files_Qwen3-1.7B_native-benchmark-1024x256__besideb13683",
+   "verdict": "not enough time left: it takes 1 min, 0 were left",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B native-benchmark-1024x256 backend=gpu runs=4 file=Qwen3-1.7B-Q4_0-pure.gguf beside=b13683",
+   "retry": true
+  },
+  {
+   "cell": "llama.cpp_unsloth_gemma-4-E4B-it-GGUF_native-benchmark-1024x256__besideb13683",
+   "verdict": "not enough time left: it takes 3 min, 1 were left",
+   "row": "windows llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 runs=3 file=gemma-4-E4B-it-Q4_K_M.gguf passes=4 beside=b13683",
+   "retry": true
+  },
+  {
+   "cell": "llama.cpp-gpu_mlboydaisuke_edge-llm-bench-files_Qwen3-4B_native-benchmark-1024x256",
+   "verdict": "not enough time left: it takes 1 min, 0 were left",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B native-benchmark-1024x256 backend=gpu runs=4 file=Qwen3-4B-Q4_0-pure.gguf",
+   "retry": true
+  },
+  {
+   "cell": "llama.cpp-gpu_mlboydaisuke_edge-llm-bench-files_Qwen3-4B_native-benchmark-1024x256__besideb13683",
+   "verdict": "not enough time left: it takes 1 min, 0 were left",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B native-benchmark-1024x256 backend=gpu runs=4 file=Qwen3-4B-Q4_0-pure.gguf beside=b13683",
+   "retry": true
+  },
+  {
+   "cell": "litert-lm-cpu_litert-community_Qwen3-4B_native-benchmark-1024x256__warm__package",
+   "verdict": "not enough time left: it takes 16 min, 0 were left",
+   "row": "windows litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=cpu regime=warm runs=4 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 engine=package passes=4",
+   "retry": true
+  },
+  {
+   "cell": "litert-lm-gpu_litert-community_Qwen3-4B_native-benchmark-1024x256__warm",
+   "verdict": "not enough time left: it takes 2 min, 0 were left",
+   "row": "windows litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=gpu regime=warm runs=4 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048",
+   "retry": true
+  },
+  {
+   "cell": "litert-lm-gpu-igpu_litert-community_Qwen3-4B_native-benchmark-1024x256__warm",
+   "verdict": "not enough time left: it takes 7 min, 0 were left",
+   "row": "windows litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=gpu adapter=igpu regime=warm runs=4 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048",
+   "retry": true
+  },
+  {
+   "cell": "llama.cpp_unsloth_Qwen3-4B-GGUF_native-benchmark-1024x256",
+   "verdict": "not enough time left: it takes 2 min, 0 were left",
+   "row": "windows llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 runs=3 file=Qwen3-4B-Q4_K_M.gguf passes=4",
+   "retry": true
+  },
+  {
+   "cell": "llama.cpp-cuda_mlboydaisuke_edge-llm-bench-files_Qwen3-4B_native-benchmark-1024x256",
+   "verdict": "not enough time left: it takes 1 min, 0 were left",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B native-benchmark-1024x256 backend=cuda runs=4 file=Qwen3-4B-Q4_0-pure.gguf",
+   "retry": true
+  },
+  {
+   "cell": "llama.cpp-cuda_mlboydaisuke_edge-llm-bench-files_Qwen3-4B_native-benchmark-1024x256__besideb13683",
+   "verdict": "not enough time left: it takes 1 min, 0 were left",
+   "row": "windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B native-benchmark-1024x256 backend=cuda runs=4 file=Qwen3-4B-Q4_0-pure.gguf beside=b13683",
+   "retry": true
+  },
+  {
+   "cell": "llama.cpp_unsloth_Qwen3-1.7B-GGUF_native-benchmark-1024x256__besideb13683",
+   "verdict": "not enough time left: it takes 1 min, 0 were left",
+   "row": "windows llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 runs=3 file=Qwen3-1.7B-Q4_K_M.gguf passes=4 beside=b13683",
+   "retry": true
+  },
+  {
+   "cell": "llama.cpp_unsloth_Qwen3-4B-GGUF_native-benchmark-1024x256__besideb13683",
+   "verdict": "not enough time left: it takes 2 min, 0 were left",
+   "row": "windows llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 runs=3 file=Qwen3-4B-Q4_K_M.gguf passes=4 beside=b13683",
+   "retry": true
+  },
+  {
+   "cell": "llama.cpp_unsloth_gemma-4-E2B-it-qat-GGUF_native-benchmark-1024x256__besideb13683",
+   "verdict": "2 SSH connections inside it",
+   "row": "windows llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF native-benchmark-1024x256 runs=3 file=gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf passes=4 beside=b13683",
+   "retry": true
+  }
+ ],
+ "carries": [],
+ "repeated_runs": 23,
+ "releases": {
+  "llama.cpp": [
+   "b13368",
+   "b13683"
+  ],
+  "litert-lm": [
+   "v0.21.0"
+  ]
+ },
+ "release_again": {
+  "llama.cpp": [
+   "b13683"
+  ]
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

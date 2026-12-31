@@ -1,0 +1,327 @@
+{
+    "weights":  {
+                    "refused":  {
+
+                                },
+                    "wanted":  10339188736,
+                    "available":  18845626368
+                },
+    "runs":  [
+                 {
+                     "name":  "r03_run1",
+                     "why":  "1 SSH connection inside it"
+                 },
+                 {
+                     "name":  "r09_run1",
+                     "why":  "1 SSH connection inside it"
+                 },
+                 {
+                     "name":  "r09_run3",
+                     "why":  "1 SSH connection inside it"
+                 },
+                 {
+                     "name":  "r10_run2",
+                     "why":  "1 SSH connection inside it"
+                 },
+                 {
+                     "name":  "r11_run1",
+                     "why":  "2 SSH connections inside it"
+                 },
+                 {
+                     "name":  "r11_run2",
+                     "why":  "1 SSH connection inside it"
+                 },
+                 {
+                     "name":  "r11_run4",
+                     "why":  "1 SSH connection inside it"
+                 },
+                 {
+                     "name":  "r43-1-decode_run1",
+                     "why":  "2 SSH connections inside it"
+                 },
+                 {
+                     "name":  "r16_run1",
+                     "why":  "1 SSH connection inside it"
+                 },
+                 {
+                     "name":  "r16_run2",
+                     "why":  "2 SSH connections inside it"
+                 },
+                 {
+                     "name":  "r16_run3",
+                     "why":  "not enough time left: it takes 8 min, 5 were left"
+                 },
+                 {
+                     "name":  "r16_run4",
+                     "why":  "not enough time left: it takes 8 min, 5 were left"
+                 },
+                 {
+                     "name":  "r17_run1",
+                     "why":  "1 SSH connection inside it"
+                 },
+                 {
+                     "name":  "r17_run3",
+                     "why":  "1 SSH connection inside it"
+                 },
+                 {
+                     "name":  "r18_run1",
+                     "why":  "not enough time left: it takes 8 min, 1 were left"
+                 },
+                 {
+                     "name":  "r18_run2",
+                     "why":  "not enough time left: it takes 8 min, 1 were left"
+                 },
+                 {
+                     "name":  "r18_run3",
+                     "why":  "not enough time left: it takes 8 min, 1 were left"
+                 },
+                 {
+                     "name":  "r18_run4",
+                     "why":  "not enough time left: it takes 8 min, 1 were left"
+                 },
+                 {
+                     "name":  "r19-1-decode_run1",
+                     "why":  "not enough time left: it takes 3 min, 1 were left"
+                 },
+                 {
+                     "name":  "r29-1-prefill_run1",
+                     "why":  "not enough time left: it takes 3 min, 1 were left"
+                 },
+                 {
+                     "name":  "r29-1-decode_run1",
+                     "why":  "not enough time left: it takes 3 min, 1 were left"
+                 },
+                 {
+                     "name":  "r29-2-prefill_run1",
+                     "why":  "not enough time left: it takes 3 min, 1 were left"
+                 },
+                 {
+                     "name":  "r29-2-decode_run1",
+                     "why":  "not enough time left: it takes 3 min, 1 were left"
+                 },
+                 {
+                     "name":  "r19-2-prefill_run1",
+                     "why":  "not enough time left: it takes 3 min, 1 were left"
+                 },
+                 {
+                     "name":  "r19-2-decode_run1",
+                     "why":  "not enough time left: it takes 3 min, 1 were left"
+                 },
+                 {
+                     "name":  "r19-3-prefill_run1",
+                     "why":  "not enough time left: it takes 3 min, 1 were left"
+                 },
+                 {
+                     "name":  "r19-3-decode_run1",
+                     "why":  "not enough time left: it takes 3 min, 1 were left"
+                 },
+                 {
+                     "name":  "r29-3-prefill_run1",
+                     "why":  "not enough time left: it takes 3 min, 1 were left"
+                 },
+                 {
+                     "name":  "r29-3-decode_run1",
+                     "why":  "not enough time left: it takes 3 min, 1 were left"
+                 },
+                 {
+                     "name":  "r20-1-decode_run1",
+                     "why":  "1 SSH connection inside it"
+                 },
+                 {
+                     "name":  "r22-2-prefill_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r22-3-decode_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r23_run2",
+                     "why":  "not enough time left: it takes 2 min, 0 were left"
+                 },
+                 {
+                     "name":  "r23_run3",
+                     "why":  "not enough time left: it takes 2 min, 0 were left"
+                 },
+                 {
+                     "name":  "r23_run4",
+                     "why":  "not enough time left: it takes 2 min, 0 were left"
+                 },
+                 {
+                     "name":  "r24_run3",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r25_run1",
+                     "why":  "not enough time left: it takes 4 min, 0 were left"
+                 },
+                 {
+                     "name":  "r25_run2",
+                     "why":  "not enough time left: it takes 4 min, 0 were left"
+                 },
+                 {
+                     "name":  "r25_run3",
+                     "why":  "not enough time left: it takes 4 min, 0 were left"
+                 },
+                 {
+                     "name":  "r25_run4",
+                     "why":  "not enough time left: it takes 4 min, 0 were left"
+                 },
+                 {
+                     "name":  "r26-1-prefill_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r41-1-decode_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r26-2-prefill_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r26-3-decode_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r27-3-decode_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r28-3-prefill_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r28-4-prefill_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r28-4-decode_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r27-4-decode_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r31-1-decode_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r32-1-decode_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r32-2-decode_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r31-2-prefill_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r33_run1",
+                     "why":  "not enough time left: it takes 16 min, 0 were left"
+                 },
+                 {
+                     "name":  "r33_run2",
+                     "why":  "not enough time left: it takes 16 min, 0 were left"
+                 },
+                 {
+                     "name":  "r33_run3",
+                     "why":  "not enough time left: it takes 16 min, 0 were left"
+                 },
+                 {
+                     "name":  "r33_run4",
+                     "why":  "not enough time left: it takes 16 min, 0 were left"
+                 },
+                 {
+                     "name":  "r34_run1",
+                     "why":  "not enough time left: it takes 2 min, 0 were left"
+                 },
+                 {
+                     "name":  "r34_run4",
+                     "why":  "not enough time left: it takes 2 min, 0 were left"
+                 },
+                 {
+                     "name":  "r35_run1",
+                     "why":  "not enough time left: it takes 7 min, 0 were left"
+                 },
+                 {
+                     "name":  "r35_run2",
+                     "why":  "not enough time left: it takes 7 min, 0 were left"
+                 },
+                 {
+                     "name":  "r35_run3",
+                     "why":  "not enough time left: it takes 7 min, 0 were left"
+                 },
+                 {
+                     "name":  "r35_run4",
+                     "why":  "not enough time left: it takes 7 min, 0 were left"
+                 },
+                 {
+                     "name":  "r36-1-prefill_run1",
+                     "why":  "not enough time left: it takes 2 min, 0 were left"
+                 },
+                 {
+                     "name":  "r36-1-decode_run1",
+                     "why":  "not enough time left: it takes 2 min, 0 were left"
+                 },
+                 {
+                     "name":  "r42-1-prefill_run1",
+                     "why":  "not enough time left: it takes 2 min, 0 were left"
+                 },
+                 {
+                     "name":  "r42-1-decode_run1",
+                     "why":  "not enough time left: it takes 2 min, 0 were left"
+                 },
+                 {
+                     "name":  "r42-2-prefill_run1",
+                     "why":  "not enough time left: it takes 2 min, 0 were left"
+                 },
+                 {
+                     "name":  "r42-2-decode_run1",
+                     "why":  "not enough time left: it takes 2 min, 0 were left"
+                 },
+                 {
+                     "name":  "r36-2-decode_run1",
+                     "why":  "not enough time left: it takes 2 min, 0 were left"
+                 },
+                 {
+                     "name":  "r36-3-prefill_run1",
+                     "why":  "not enough time left: it takes 2 min, 0 were left"
+                 },
+                 {
+                     "name":  "r36-3-decode_run1",
+                     "why":  "not enough time left: it takes 2 min, 0 were left"
+                 },
+                 {
+                     "name":  "r42-3-prefill_run1",
+                     "why":  "not enough time left: it takes 2 min, 0 were left"
+                 },
+                 {
+                     "name":  "r42-3-decode_run1",
+                     "why":  "not enough time left: it takes 2 min, 0 were left"
+                 },
+                 {
+                     "name":  "r40-2-prefill_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r40-2-decode_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r37-2-prefill_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r37-3-prefill_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 },
+                 {
+                     "name":  "r40-3-prefill_run1",
+                     "why":  "not enough time left: it takes 1 min, 0 were left"
+                 }
+             ]
+}
