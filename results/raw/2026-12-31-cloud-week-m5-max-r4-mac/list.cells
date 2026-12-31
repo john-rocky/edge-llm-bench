@@ -1,0 +1,4 @@
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_fp16_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0200 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_fp16_gpu_composite_v0200 short-chat runs=4 cooldown=60 context-tokens=2048

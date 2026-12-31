@@ -1,0 +1,6 @@
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 native-prompt=text
+mac llama.cpp bartowski/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q4_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp bartowski/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q4_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp bartowski/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q4_0 short-chat runs=4 cooldown=60 context-tokens=2048

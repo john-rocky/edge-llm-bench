@@ -1,0 +1,48 @@
+mac litert-lm litert-community/Qwen3-1.7B long-context-3072-gen256 backend=gpu runs=4 context-tokens=4096
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-3072-gen256 runs=4 context-tokens=4096
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit long-context-3072-gen256 runs=4 context-tokens=4096
+mac litert-lm litert-community/Qwen3-1.7B native-benchmark-3072x256 backend=gpu runs=4 context-tokens=4096
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf native-benchmark-3072x256 runs=4 context-tokens=4096
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-3072x256 runs=4 context-tokens=4096
+mac litert-lm litert-community/Qwen3-1.7B long-context-8192-gen256 backend=gpu runs=4 context-tokens=8192
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-8192-gen256 runs=4 context-tokens=8192
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit long-context-8192-gen256 runs=4 context-tokens=8192
+mac litert-lm litert-community/Qwen3-1.7B native-benchmark-7168x256 backend=gpu runs=4 context-tokens=8192
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf native-benchmark-7168x256 runs=4 context-tokens=8192
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-7168x256 runs=4 context-tokens=8192
+mac litert-lm litert-community/Qwen3-1.7B long-context-16384-gen256 backend=gpu runs=4 context-tokens=16384
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-16384-gen256 runs=4 context-tokens=16384
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit long-context-16384-gen256 runs=4 context-tokens=16384
+mac litert-lm litert-community/Qwen3-1.7B native-benchmark-15360x256 backend=gpu runs=4 context-tokens=16384
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf native-benchmark-15360x256 runs=4 context-tokens=16384
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-15360x256 runs=4 context-tokens=16384
+mac litert-lm litert-community/Qwen3-1.7B long-context-32768-gen256 backend=gpu runs=4 context-tokens=32768
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-32768-gen256 runs=4 context-tokens=32768
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit long-context-32768-gen256 runs=4 context-tokens=32768
+mac litert-lm litert-community/Qwen3-1.7B native-benchmark-31744x256 backend=gpu runs=4 context-tokens=32768
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf native-benchmark-31744x256 runs=4 context-tokens=32768
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-31744x256 runs=4 context-tokens=32768
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-3072-gen256 backend=gpu runs=4 context-tokens=4096
+mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-3072-gen256 runs=4 context-tokens=4096
+mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-3072-gen256 runs=4 context-tokens=4096
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-3072x256 backend=gpu runs=4 context-tokens=4096
+mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-3072x256 runs=4 context-tokens=4096
+mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-3072x256 runs=4 context-tokens=4096
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-8192-gen256 backend=gpu runs=4 context-tokens=8192
+mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-8192-gen256 runs=4 context-tokens=8192
+mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-8192-gen256 runs=4 context-tokens=8192
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-7168x256 backend=gpu runs=4 context-tokens=8192
+mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-7168x256 runs=4 context-tokens=8192
+mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-7168x256 runs=4 context-tokens=8192
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-16384-gen256 backend=gpu runs=4 context-tokens=16384
+mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-16384-gen256 runs=4 context-tokens=16384
+mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-16384-gen256 runs=4 context-tokens=16384
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-15360x256 backend=gpu runs=4 context-tokens=16384
+mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-15360x256 runs=4 context-tokens=16384
+mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-15360x256 runs=4 context-tokens=16384
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-32768-gen256 backend=gpu runs=4 context-tokens=32768
+mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-32768-gen256 runs=4 context-tokens=32768
+mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-32768-gen256 runs=4 context-tokens=32768
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-31744x256 backend=gpu runs=4 context-tokens=32768
+mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-31744x256 runs=4 context-tokens=32768
+mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-31744x256 runs=4 context-tokens=32768

@@ -1,0 +1,10 @@
+FAIL mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 native-benchmark-1024x256 ctx=2048 round=1
+FAIL mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 long-context-1024-gen256 ctx=2048 round=1
+FAIL mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 short-chat ctx=2048 round=1
+FAIL mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 long-context-3072-gen256 ctx=4096 round=1
+FAIL mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 native-benchmark-3072x256 ctx=4096 round=1
+FAIL mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 native-benchmark-1024x256 ctx=2048 round=1
+FAIL mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 long-context-1024-gen256 ctx=2048 round=1
+FAIL mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 short-chat ctx=2048 round=1
+FAIL mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 long-context-3072-gen256 ctx=4096 round=1
+FAIL mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 native-benchmark-3072x256 ctx=4096 round=1

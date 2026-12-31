@@ -1,0 +1,150 @@
+{
+ "campaign": "results/raw/2026-12-31-cloud-week-m5-max-r10-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-31-cloud-week-m5-max-r10-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-31T03:53:21+00:00",
+ "ended": "2026-12-31T04:14:39+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 15,
+ "cells_with_records": 10,
+ "records": 43,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "partial",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "1a05125974b47e4d26e05468513f9108912267c5652119f69ee541407250002f"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "Ministral 3 8B",
+    "rows": [
+     "mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 short-chat runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200 short-chat runs=4 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200 long-context-3072-gen256 backend=gpu runs=4 context-tokens=4096",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf long-context-3072-gen256 runs=4 context-tokens=4096",
+     "mac mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 long-context-3072-gen256 runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200 native-benchmark-3072x256 backend=gpu runs=4 context-tokens=4096",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf native-benchmark-3072x256 runs=4 context-tokens=4096",
+     "mac mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 native-benchmark-3072x256 runs=4 context-tokens=4096"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200",
+      "repo": "litert-community/Ministral-3-8B-Instruct-2512",
+      "revision": "386cab555dd05a32ab12fbfb9b1c3ceae8e0bd82",
+      "file": "Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200.litertlm",
+      "sha256": "b95b09c6f55c88763c0fbc2090a521d978bc4c11a6b9b0878acee1be32908437",
+      "bytes": 5030920192
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf",
+      "repo": "mlboydaisuke/edge-llm-bench-files",
+      "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294",
+      "file": "Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf",
+      "sha256": "e72ae52ccdf84408836c36daef68e1b32c6fefa577d30352708bd1354664f7f6",
+      "bytes": 5052674560
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8",
+      "repo": "mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8",
+      "revision": "7df4777c4c0249cfc8ceaccf058f5c51979fe59e",
+      "file": "",
+      "sha256": "326f483bb5cdc1099c2764dffc958d27cda2bd1b490e165d02155b0b91e1d6c3",
+      "bytes": 5574897904
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/Qwen3-0.6B-4bit",
+      "repo": "mlx-community/Qwen3-0.6B-4bit",
+      "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+      "file": "",
+      "sha256": "ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00",
+      "bytes": 335450584
+     }
+    ]
+   }
+  ],
+  "rows_planned": 15,
+  "rows_without_number": [
+   {
+    "row": "mac mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 native-benchmark-1024x256 runs=4 context-tokens=2048",
+    "reason": "[MLX] load FAILED: Mismatched parameter model.embed_tokens.weight in Mistral3TextModel.Mistral3TextModelInner.QuantizedEmbedding shape. Actual [131072, 1024], expected [131072, 512]"
+   },
+   {
+    "row": "mac mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 long-context-1024-gen256 runs=4 context-tokens=2048",
+    "reason": "[MLX] load FAILED: Mismatched parameter model.embed_tokens.weight in Mistral3TextModel.Mistral3TextModelInner.QuantizedEmbedding shape. Actual [131072, 1024], expected [131072, 512]"
+   },
+   {
+    "row": "mac mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 short-chat runs=4 context-tokens=2048",
+    "reason": "[MLX] load FAILED: Mismatched parameter model.embed_tokens.weight in Mistral3TextModel.Mistral3TextModelInner.QuantizedEmbedding shape. Actual [131072, 1024], expected [131072, 512]"
+   },
+   {
+    "row": "mac mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 long-context-3072-gen256 runs=4 context-tokens=4096",
+    "reason": "[MLX] load FAILED: Mismatched parameter model.embed_tokens.weight in Mistral3TextModel.Mistral3TextModelInner.QuantizedEmbedding shape. Actual [131072, 1024], expected [131072, 512]"
+   },
+   {
+    "row": "mac mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 native-benchmark-3072x256 runs=4 context-tokens=4096",
+    "reason": "[MLX] load FAILED: Mismatched parameter model.embed_tokens.weight in Mistral3TextModel.Mistral3TextModelInner.QuantizedEmbedding shape. Actual [131072, 1024], expected [131072, 512]"
+   }
+  ],
+  "rows_with_note": [],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl",
+   "release": {
+    "mode": "pinned",
+    "tag": ""
+   }
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

@@ -1,0 +1,129 @@
+{
+ "campaign": "results/raw/2026-12-31-cloud-week-m5-max-r11-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-31-cloud-week-m5-max-r11-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-31T04:22:44+00:00",
+ "ended": "2026-12-31T04:39:46+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 15,
+ "cells_with_records": 15,
+ "records": 63,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "complete",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "b1208d26f7f3829bf5d69c9281672adbf1e2060f17e3a0be6487b4126cfd1c15"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "NVIDIA Nemotron 3 Nano 4B",
+    "rows": [
+     "mac litert-lm litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit short-chat runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8 short-chat runs=4 context-tokens=2048",
+     "mac llama.cpp ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0 short-chat runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8 long-context-3072-gen256 backend=gpu runs=4 context-tokens=4096",
+     "mac llama.cpp ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0 long-context-3072-gen256 runs=4 context-tokens=4096",
+     "mac mlx-swift mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit long-context-3072-gen256 runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8 native-benchmark-3072x256 backend=gpu runs=4 context-tokens=4096",
+     "mac llama.cpp ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0 native-benchmark-3072x256 runs=4 context-tokens=4096",
+     "mac mlx-swift mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit native-benchmark-3072x256 runs=4 context-tokens=4096"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8",
+      "repo": "litert-community/Nemotron-3-Nano-4B",
+      "revision": "4359b2b7aba6629b9c4ed5cf63587dcc2873d048",
+      "file": "Nemotron-3-Nano-4B_int8.litertlm",
+      "sha256": "5e1060248e9292544c2d737b06cdd2b7a244c500b09fe8755372e09c4be7494b",
+      "bytes": 4126734336
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0",
+      "repo": "ggml-org/Nemotron-3-Nano-4B-GGUF",
+      "revision": "12f6af4d6fcafbfe54f29c4c7e26ccb6f4bea0c2",
+      "file": "Nemotron-3-Nano-4B-Q8_0.gguf",
+      "sha256": "ca243f216a23f91731ab2a9ba218fcd666db3dbb48c90cfbc16a87706b3e5a2f",
+      "bytes": 4233681088
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit",
+      "repo": "mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit",
+      "revision": "0f1404e03ad62eb769874559e8066c33db6455ce",
+      "file": "",
+      "sha256": "e6ea1c916e1ba4d20f974417b441519ef0aa855971ea6b52e0e4599a63fa0a13",
+      "bytes": 4223195521
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/Qwen3-0.6B-4bit",
+      "repo": "mlx-community/Qwen3-0.6B-4bit",
+      "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+      "file": "",
+      "sha256": "ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00",
+      "bytes": 335450584
+     }
+    ]
+   }
+  ],
+  "rows_planned": 15,
+  "rows_without_number": [],
+  "rows_with_note": [],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl",
+   "release": {
+    "mode": "pinned",
+    "tag": ""
+   }
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

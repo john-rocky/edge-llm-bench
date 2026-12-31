@@ -1,0 +1,197 @@
+{
+ "campaign": "results/raw/2026-12-31-cloud-week-m5-max-r9-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-31-cloud-week-m5-max-r9-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-31T03:02:38+00:00",
+ "ended": "2026-12-31T03:53:09+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 48,
+ "cells_with_records": 48,
+ "records": 195,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "complete",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "c9fe00d51ea5e9dccf87d54812c13c02843e8fa9e012b279a6ccbd4da4f9f9fe"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "Qwen3-1.7B",
+    "rows": [
+     "mac litert-lm litert-community/Qwen3-1.7B long-context-3072-gen256 backend=gpu runs=4 context-tokens=4096",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-3072-gen256 runs=4 context-tokens=4096",
+     "mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit long-context-3072-gen256 runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/Qwen3-1.7B native-benchmark-3072x256 backend=gpu runs=4 context-tokens=4096",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf native-benchmark-3072x256 runs=4 context-tokens=4096",
+     "mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-3072x256 runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/Qwen3-1.7B long-context-8192-gen256 backend=gpu runs=4 context-tokens=8192",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-8192-gen256 runs=4 context-tokens=8192",
+     "mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit long-context-8192-gen256 runs=4 context-tokens=8192",
+     "mac litert-lm litert-community/Qwen3-1.7B native-benchmark-7168x256 backend=gpu runs=4 context-tokens=8192",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf native-benchmark-7168x256 runs=4 context-tokens=8192",
+     "mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-7168x256 runs=4 context-tokens=8192",
+     "mac litert-lm litert-community/Qwen3-1.7B long-context-16384-gen256 backend=gpu runs=4 context-tokens=16384",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-16384-gen256 runs=4 context-tokens=16384",
+     "mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit long-context-16384-gen256 runs=4 context-tokens=16384",
+     "mac litert-lm litert-community/Qwen3-1.7B native-benchmark-15360x256 backend=gpu runs=4 context-tokens=16384",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf native-benchmark-15360x256 runs=4 context-tokens=16384",
+     "mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-15360x256 runs=4 context-tokens=16384",
+     "mac litert-lm litert-community/Qwen3-1.7B long-context-32768-gen256 backend=gpu runs=4 context-tokens=32768",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-32768-gen256 runs=4 context-tokens=32768",
+     "mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit long-context-32768-gen256 runs=4 context-tokens=32768",
+     "mac litert-lm litert-community/Qwen3-1.7B native-benchmark-31744x256 backend=gpu runs=4 context-tokens=32768",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf native-benchmark-31744x256 runs=4 context-tokens=32768",
+     "mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-31744x256 runs=4 context-tokens=32768"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/Qwen3-1.7B",
+      "repo": "litert-community/Qwen3-1.7B",
+      "revision": "3e71fdc616e563401dead2e0992fbf39c79390f6",
+      "file": "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+      "sha256": "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8",
+      "bytes": 977184032
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf",
+      "repo": "mlboydaisuke/edge-llm-bench-files",
+      "revision": "94846b851b4ae1dd619f387cc07026d781a17f1c",
+      "file": "Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf",
+      "sha256": "a713fb11a774da7302a23e15373cdcb15c973bd0dbb1eb7863cc4f1a91da5470",
+      "bytes": 1149231488
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "Qwen/Qwen3-1.7B-MLX-4bit",
+      "repo": "Qwen/Qwen3-1.7B-MLX-4bit",
+      "revision": "21457c6f51ed54a7c16e988c0844db973815c137",
+      "file": "",
+      "sha256": "0ccf0cc583c845e9fd985757770f800d1b045edabd6403f8bdf28bcf5837fd40",
+      "bytes": 914316100
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/Qwen3-0.6B-4bit",
+      "repo": "mlx-community/Qwen3-0.6B-4bit",
+      "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+      "file": "",
+      "sha256": "ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00",
+      "bytes": 335450584
+     }
+    ]
+   },
+   {
+    "name": "Qwen3.5 0.8B",
+    "rows": [
+     "mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-3072-gen256 backend=gpu runs=4 context-tokens=4096",
+     "mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-3072-gen256 runs=4 context-tokens=4096",
+     "mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-3072-gen256 runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-3072x256 backend=gpu runs=4 context-tokens=4096",
+     "mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-3072x256 runs=4 context-tokens=4096",
+     "mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-3072x256 runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-8192-gen256 backend=gpu runs=4 context-tokens=8192",
+     "mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-8192-gen256 runs=4 context-tokens=8192",
+     "mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-8192-gen256 runs=4 context-tokens=8192",
+     "mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-7168x256 backend=gpu runs=4 context-tokens=8192",
+     "mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-7168x256 runs=4 context-tokens=8192",
+     "mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-7168x256 runs=4 context-tokens=8192",
+     "mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-16384-gen256 backend=gpu runs=4 context-tokens=16384",
+     "mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-16384-gen256 runs=4 context-tokens=16384",
+     "mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-16384-gen256 runs=4 context-tokens=16384",
+     "mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-15360x256 backend=gpu runs=4 context-tokens=16384",
+     "mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-15360x256 runs=4 context-tokens=16384",
+     "mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-15360x256 runs=4 context-tokens=16384",
+     "mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-32768-gen256 backend=gpu runs=4 context-tokens=32768",
+     "mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-32768-gen256 runs=4 context-tokens=32768",
+     "mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-32768-gen256 runs=4 context-tokens=32768",
+     "mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-31744x256 backend=gpu runs=4 context-tokens=32768",
+     "mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-31744x256 runs=4 context-tokens=32768",
+     "mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-31744x256 runs=4 context-tokens=32768"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32",
+      "repo": "litert-community/Qwen3.5-0.8B",
+      "revision": "29e0c6c28418dfc282f9672fbb772c77dfac2db0",
+      "file": "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
+      "sha256": "63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4",
+      "bytes": 790659072
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0",
+      "repo": "ggml-org/Qwen3.5-0.8B-GGUF",
+      "revision": "1c0b5292de5ccd62235595d1557c0d70d46c3d9d",
+      "file": "Qwen3.5-0.8B-Q8_0.gguf",
+      "sha256": "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30",
+      "bytes": 833590240
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/Qwen3.5-0.8B-8bit",
+      "repo": "mlx-community/Qwen3.5-0.8B-8bit",
+      "revision": "87e768fbfa03994095f3d14527c80c5ae70c5758",
+      "file": "",
+      "sha256": "69ecf711c8b597570147bd3f4a9d9ba1f89ed096d33e4c90517cb806f00b0968",
+      "bytes": 1001176958
+     }
+    ]
+   }
+  ],
+  "rows_planned": 48,
+  "rows_without_number": [],
+  "rows_with_note": [],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl",
+   "release": {
+    "mode": "pinned",
+    "tag": ""
+   }
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

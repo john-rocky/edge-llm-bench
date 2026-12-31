@@ -1,0 +1,54 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T08:16:01+00:00",
+ "written_by": "scripts/session_check.py 232c9069f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_fp16_gpu_composite_v0200 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "**On-device AI** simply means running artificial intelligence directly on your phone, laptop, or tablet, rather than sending your data to a remote computer (li…",
+   "run_rules": {
+    "166F6155-3889-4A1F-BDE1-5FF4A991D1DB": [],
+    "18F806E3-490F-409E-82AE-83FFE8D628C5": [],
+    "BAF8F14B-47D2-45D8-98CD-23FE807FBB79": [],
+    "CC3412D2-3433-45A6-BB75-F66645F70F3F": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0200 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "**On-device AI** simply means running artificial intelligence directly on your phone, laptop, or tablet, rather than sending your data to a remote computer (li…",
+   "run_rules": {
+    "2FC33645-0F59-47CD-B6D7-0C2917EBAE86": [],
+    "922BAC91-5ECC-49A2-89C1-87C0E6E36B68": [],
+    "94B182DF-42A5-4C19-B027-09B7517E200E": [],
+    "FB4655CB-6596-4532-A26B-27506A7A935E": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "2FBF2BBF-7E22-45F6-9A6F-8C4DD64C888D": [],
+    "4314ED58-6059-41C7-B08C-8885E40A2A3A": [],
+    "BC95EAC5-D976-4F56-86BD-59F902E75315": []
+   }
+  }
+ }
+}

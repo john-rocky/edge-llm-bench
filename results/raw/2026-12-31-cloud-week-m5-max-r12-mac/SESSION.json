@@ -1,0 +1,167 @@
+{
+ "campaign": "results/raw/2026-12-31-cloud-week-m5-max-r12-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-31-cloud-week-m5-max-r12-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-31T04:39:53+00:00",
+ "ended": "2026-12-31T04:55:27+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 18,
+ "cells_with_records": 18,
+ "records": 75,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "complete",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "bd77062c102c73760a8fd5a61523e715dcf15265f32c89a9ba18a71ad72d40ee"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "LFM2.5-1.2B-Instruct",
+    "rows": [
+     "mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8 short-chat runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200 short-chat runs=4 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200",
+      "repo": "litert-community/LFM2.5-1.2B-Instruct",
+      "revision": "c223e2e7893b9ff418d5bc01a6804379f2e4bc44",
+      "file": "LFM2.5-1.2B-Instruct_int4_v0200.litertlm",
+      "sha256": "44d1e3d002b84f68fe22ebd5605499d5b4dcfa721f9db0160db1ec7d2519591e",
+      "bytes": 737427456
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf",
+      "repo": "mlboydaisuke/edge-llm-bench-files",
+      "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294",
+      "file": "LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf",
+      "sha256": "1c478f7e3a281a3a53d98f35af22a975ad2c326832ffb83a6c7703d7a92ca321",
+      "bytes": 728261376
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8",
+      "repo": "mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8",
+      "revision": "7b5b01572838e5bd037043a5fa9d432d0fad3f5b",
+      "file": "",
+      "sha256": "2e1cb38605c7077b68a0f8026b71cc083c21d29b366b27ec0af4fe1988449447",
+      "bytes": 798787424
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/Qwen3-0.6B-4bit",
+      "repo": "mlx-community/Qwen3-0.6B-4bit",
+      "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+      "file": "",
+      "sha256": "ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00",
+      "bytes": 335450584
+     }
+    ]
+   },
+   {
+    "name": "LFM2.5-1.2B-Thinking",
+    "rows": [
+     "mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_v0200 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8 short-chat runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_v0200 short-chat runs=4 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_v0200",
+      "repo": "litert-community/LFM2.5-1.2B-Thinking",
+      "revision": "c8a3dfd7000dbf233b1a50abd7852b45814a9725",
+      "file": "LFM2.5-1.2B-Thinking_int4_v0200.litertlm",
+      "sha256": "8cf87a5596a01012dced29a32fce46f301802e7b92384aa30ad3955ac3d01da9",
+      "bytes": 737427456
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf",
+      "repo": "mlboydaisuke/edge-llm-bench-files",
+      "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294",
+      "file": "LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf",
+      "sha256": "7502b6dc906f10a2bc9c359c30bb05eb3aefc44448b660afdb768fe865c3310c",
+      "bytes": 728261376
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8",
+      "repo": "mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8",
+      "revision": "54bdbf6d383cf462a7a91ffa89291309bad986f3",
+      "file": "",
+      "sha256": "33993a717a5445a8cf4a449344e72338ac920820e5ed6376ca88d87aec5d28ff",
+      "bytes": 798787424
+     }
+    ]
+   }
+  ],
+  "rows_planned": 18,
+  "rows_without_number": [],
+  "rows_with_note": [],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl",
+   "release": {
+    "mode": "pinned",
+    "tag": ""
+   }
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

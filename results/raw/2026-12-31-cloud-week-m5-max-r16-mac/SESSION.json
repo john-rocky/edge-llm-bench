@@ -1,0 +1,123 @@
+{
+ "campaign": "results/raw/2026-12-31-cloud-week-m5-max-r16-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-31-cloud-week-m5-max-r16-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-31T07:37:16+00:00",
+ "ended": "2026-12-31T07:49:15+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 9,
+ "cells_with_records": 9,
+ "records": 39,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "complete",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "ffc0c1f0595ab90258a31af5cc47e3a64ccf145f6bd9d1bd01b28dd1068f6493"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "K2 Horizon 7B",
+    "rows": [
+     "mac litert-lm litert-community/K2-Horizon-7B/K2-Horizon-7B_int4_light native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_K_M native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_K_M long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac llama.cpp bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/K2-Horizon-7B/K2-Horizon-7B_int4_light long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/K2-Horizon-7B/K2-Horizon-7B_int4_light short-chat runs=4 context-tokens=2048",
+     "mac llama.cpp IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_K_M short-chat runs=4 context-tokens=2048",
+     "mac llama.cpp bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0 short-chat runs=4 context-tokens=2048"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/K2-Horizon-7B/K2-Horizon-7B_int4_light",
+      "repo": "litert-community/K2-Horizon-7B",
+      "revision": "dfcbe024b9530dac3886e46c4880bec0c3bac080",
+      "file": "K2-Horizon-7B_int4_light.litertlm",
+      "sha256": "d19d69593a26238e03fe18e65d0a3d91b38d307ecfd8a7f9c94f19d33ec7ff45",
+      "bytes": 4744445952
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_K_M",
+      "repo": "IFM/K2-Horizon-7B-GGUF",
+      "revision": "e8af51bf1a8cd34d52cd3c824301cfcb8565324b",
+      "file": "K2-Horizon-7B-Q4_K_M.gguf",
+      "sha256": "eb89c15a0ae9712be2ee462bf43802de14200f20f93b73da6eb68c2ebdd28e4e",
+      "bytes": 5592217984
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0",
+      "repo": "bartowski/K2-Horizon-7B-GGUF",
+      "revision": "0367e1981a5c01c45904b881c5a229694f626085",
+      "file": "K2-Horizon-7B-Q4_0.gguf",
+      "sha256": "01db6be9544924e3c949ad5389e45ba3ef24a76a78a7cc04f0d66c71fa3a6fa6",
+      "bytes": 5429632288
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/Qwen3-0.6B-4bit",
+      "repo": "mlx-community/Qwen3-0.6B-4bit",
+      "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+      "file": "",
+      "sha256": "ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00",
+      "bytes": 335450584
+     }
+    ]
+   }
+  ],
+  "rows_planned": 9,
+  "rows_without_number": [],
+  "rows_with_note": [],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl",
+   "release": {
+    "mode": "pinned",
+    "tag": ""
+   }
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

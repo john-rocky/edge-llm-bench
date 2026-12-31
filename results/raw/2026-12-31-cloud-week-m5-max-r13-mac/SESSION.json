@@ -1,0 +1,111 @@
+{
+ "campaign": "results/raw/2026-12-31-cloud-week-m5-max-r13-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-31-cloud-week-m5-max-r13-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-31T06:50:30+00:00",
+ "ended": "2026-12-31T07:07:27+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 6,
+ "cells_with_records": 6,
+ "records": 27,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "complete",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "a5ffadf41fbe07dc3fc868ce2474a28783ef3ac455080a8969df0492bb039130"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "Inkling 2 Mini",
+    "rows": [
+     "mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 native-prompt=text",
+     "mac llama.cpp bartowski/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q4_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac llama.cpp bartowski/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q4_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu short-chat runs=4 cooldown=60 context-tokens=2048",
+     "mac llama.cpp bartowski/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q4_0 short-chat runs=4 cooldown=60 context-tokens=2048"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu",
+      "repo": "litert-community/Inkling-2-Mini",
+      "revision": "c8fa508a323b8a022b5705c24989d5d8498fb0af",
+      "file": "Inkling-2-Mini_mixed_int4_moe_fused_gpu.litertlm",
+      "sha256": "79b179a017316d8c76d0ae2fcaa00ef093fc979cbd05bd11f7047bc9170f0a77",
+      "bytes": 19912884224
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "bartowski/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q4_0",
+      "repo": "bartowski/Inkling-2-Mini-GGUF",
+      "revision": "ad66863fd3b7f3236c0b7a0862412c9e00f78a6e",
+      "file": "Inkling-2-Mini-Q4_0.gguf",
+      "sha256": "e8a583198523fe1119120061ed68fc3ce14dd1052ef53815014c867b307b9e37",
+      "bytes": 15064977088
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/Qwen3-0.6B-4bit",
+      "repo": "mlx-community/Qwen3-0.6B-4bit",
+      "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+      "file": "",
+      "sha256": "ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00",
+      "bytes": 335450584
+     }
+    ]
+   }
+  ],
+  "rows_planned": 6,
+  "rows_without_number": [],
+  "rows_with_note": [],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl",
+   "release": {
+    "mode": "pinned",
+    "tag": ""
+   }
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

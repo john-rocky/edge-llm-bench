@@ -1,0 +1,155 @@
+{
+ "campaign": "results/raw/2026-12-31-cloud-week-m5-max-r6-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-31-cloud-week-m5-max-r6-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-31T01:56:30+00:00",
+ "ended": "2026-12-31T02:02:38+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 6,
+ "cells_with_records": 6,
+ "records": 27,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "complete",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "9b0bdac1d6e3aee9194ee05b05a3162a2db948399e1d5b7bb507d170c272f8e3"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "LFM2-700M",
+    "rows": [
+     "mac litert-lm litert-community/LFM2-700M/LFM2-700M_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp LiquidAI/LFM2-700M-GGUF/LFM2-700M-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlx-community/LFM2-700M-8bit native-benchmark-1024x256 runs=4 context-tokens=2048"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/LFM2-700M/LFM2-700M_int8_v0200",
+      "repo": "litert-community/LFM2-700M",
+      "revision": "d912a922fcfd3fa3cf2f2fd259f32eca611ad6c4",
+      "file": "LFM2-700M_int8_v0200.litertlm",
+      "sha256": "0223231e1033d41f574b92faf39e34a3e07f09d697759cf9a1c10ed7f458df83",
+      "bytes": 810123264
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "LiquidAI/LFM2-700M-GGUF/LFM2-700M-Q8_0",
+      "repo": "LiquidAI/LFM2-700M-GGUF",
+      "revision": "fd39e80d7a5ac61494ffff577e61bbbfddbd0d02",
+      "file": "LFM2-700M-Q8_0.gguf",
+      "sha256": "0967d902ed270d07cb374a1972bb5da4338d2a303b565cf4eb7948b958e751ab",
+      "bytes": 791565248
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/LFM2-700M-8bit",
+      "repo": "mlx-community/LFM2-700M-8bit",
+      "revision": "cc0f7efcc1c15649dc385f686f6cf142215d1daf",
+      "file": "",
+      "sha256": "ee06b282774d93fdc8751eb1078d14b209a490628c02d97c3d988f596cbac632",
+      "bytes": 789023476
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/Qwen3-0.6B-4bit",
+      "repo": "mlx-community/Qwen3-0.6B-4bit",
+      "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+      "file": "",
+      "sha256": "ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00",
+      "bytes": 335450584
+     }
+    ]
+   },
+   {
+    "name": "LFM2.5-1.2B-JP-202606",
+    "rows": [
+     "mac litert-lm litert-community/LFM2.5-1.2B-JP-202606/LFM2.5-1.2B-JP-202606_int8_ekv2048 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp LiquidAI/LFM2.5-1.2B-JP-202606-GGUF/LFM2.5-1.2B-JP-202606-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac mlx-swift LiquidAI/LFM2.5-1.2B-JP-202606-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/LFM2.5-1.2B-JP-202606/LFM2.5-1.2B-JP-202606_int8_ekv2048",
+      "repo": "litert-community/LFM2.5-1.2B-JP-202606",
+      "revision": "4597970f24e4312910fb6c04c875243c994018fe",
+      "file": "LFM2.5-1.2B-JP-202606_int8_ekv2048.litertlm",
+      "sha256": "d9dd8077bb4777bcd28e9ddeb5e68828eb5b88b13d479aa45ecc3da5324f6a82",
+      "bytes": 1214513152
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "LiquidAI/LFM2.5-1.2B-JP-202606-GGUF/LFM2.5-1.2B-JP-202606-Q8_0",
+      "repo": "LiquidAI/LFM2.5-1.2B-JP-202606-GGUF",
+      "revision": "448ba3f7d408c2f5c32cec8038612f7c1ed9f054",
+      "file": "LFM2.5-1.2B-JP-202606-Q8_0.gguf",
+      "sha256": "d61784727aeac0da2f413dbb481273f465c7adf01b0bd72c8fd2ca1040c62c5e",
+      "bytes": 1246253344
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "LiquidAI/LFM2.5-1.2B-JP-202606-MLX-8bit",
+      "repo": "LiquidAI/LFM2.5-1.2B-JP-202606-MLX-8bit",
+      "revision": "357233e568c97c1a6fcf7da1c2fdb3e67b679e78",
+      "file": "",
+      "sha256": "38977466df277b5648513ee191c5e3eb372d40c989515b31d3024072087b9c88",
+      "bytes": 1243645809
+     }
+    ]
+   }
+  ],
+  "rows_planned": 6,
+  "rows_without_number": [],
+  "rows_with_note": [],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl",
+   "release": {
+    "mode": "pinned",
+    "tag": ""
+   }
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

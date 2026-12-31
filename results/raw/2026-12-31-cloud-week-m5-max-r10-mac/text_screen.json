@@ -1,0 +1,110 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T08:15:47+00:00",
+ "written_by": "scripts/session_check.py 232c9069f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Here’s a numbered list of **25 distinct capabilities** that on-device AI (running locally on a smartphone) can perform better than or differently from cloud-ba…",
+   "run_rules": {
+    "1AA15E3F-7AE8-4E29-AD37-775FC4FFE0A4": [],
+    "88F161B2-C3AA-47EF-AC67-83B1A208B3B4": [],
+    "9E19DDB1-9C86-4B76-9AED-CE7200F8A18D": [],
+    "F5FDC947-C681-4E76-96FB-47A53FCFC1A3": []
+   }
+  },
+  "litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200 long-context-3072-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Here’s a numbered list of **25 distinct capabilities** that on-device AI (running locally on a smartphone) can perform better than or differently from cloud-ba…",
+   "run_rules": {
+    "163288A0-2B1B-4DA9-920A-47858C27CDA2": [],
+    "350A8855-336B-4690-94FD-9309D48518E2": [],
+    "7E70314A-7E95-4A46-BC3B-40E6396AB9E8": [],
+    "F26ECE83-F46A-43AD-9F85-8AE84FA41E8E": []
+   }
+  },
+  "litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4_mac_gpu_v0200 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "**On-device AI** means that artificial intelligence (AI) processing happens directly on your device—like a phone, tablet, or smartwatch—rather than relying on …",
+   "run_rules": {
+    "4C50CCFE-EA84-4C4B-ABA4-294C39F7401A": [],
+    "D713A3AF-02B1-41C3-834B-18A8EA56D201": [],
+    "ED514B66-6198-4B6F-8590-495468757766": [],
+    "F10C0531-D501-4A68-9A05-0AF0B9C4C1B2": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Here’s a numbered list of **25 distinct capabilities** that on-device AI (running locally on a smartphone) can perform, which cloud-based AI models often canno…",
+   "run_rules": {
+    "51B92F29-0986-4762-827C-B389F11AAA4F": [],
+    "6D73C229-3AA6-404E-8E2E-815F12F1B273": [],
+    "A9315B5B-9325-41D0-B029-3A107E06B794": [],
+    "EBC0EF7B-04B7-4FE5-9E78-38B2F6FEE431": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf long-context-3072-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Here’s a numbered list of **25 distinct capabilities** that on-device AI (running locally on a smartphone) can perform, which cloud-based AI models often canno…",
+   "run_rules": {
+    "4489452A-EBEC-462E-9B11-BAB1D0D3F174": [],
+    "4BD745EE-DE5F-444A-B88C-EC10D4CCF432": [],
+    "58051622-4B8F-4178-84ED-1A7EB540C1CC": [],
+    "F7C29EDF-0EFF-4BEE-9BA5-357442D5E1FA": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "**On-device AI** means running artificial intelligence (AI) tasks directly on your phone, tablet, or other device—**without needing an internet connection or s…",
+   "run_rules": {
+    "22B483E8-CD0A-4FAF-927A-4A3016F53881": [],
+    "324DB270-0C29-4299-B88D-6C1EAED9C9FF": [],
+    "760F81A5-699B-47B5-B594-E837461C10A3": [],
+    "7F4BCEAF-2B46-4833-B2B2-F8D367E2DD0C": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "1E892AF7-E97D-4755-B3C0-E71E68A00797": [],
+    "8D730610-BE75-423D-945B-7A8BD81DBAF6": [],
+    "D5F83C05-A8CC-46EA-A1F2-6E96EBC27C30": []
+   }
+  }
+ }
+}

@@ -1,0 +1,82 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T08:15:45+00:00",
+ "written_by": "scripts/session_check.py 232c9069f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<|message_model|>The user asks: list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Need answer based on own knowledge. Need be car…",
+   "run_rules": {
+    "08699756-E691-428D-B00A-2665482734E1": [],
+    "170B1B11-1910-406A-9CEC-99AB5EBEF45C": [],
+    "3E81F1C3-2314-4709-8456-1326CD1B7DB0": [],
+    "4F1ECCE9-C130-4533-B32A-D87474AB8EA8": []
+   }
+  },
+  "litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<|message_model|>The user asks for a simple explanation of on-device AI. Need answer concise, clear. Need ensure no hidden CoT in final. Explain: AI running di…",
+   "run_rules": {
+    "03C31D4A-5926-49DF-B048-F7C7D11F25B1": [],
+    "6E53CBC0-8C1B-4D92-87DE-C24C38606F3F": [],
+    "C182AA28-12D5-4B1B-AE29-3A7F85273795": [],
+    "C536A5A2-7702-452A-B1EA-FA0BA2364A42": []
+   }
+  },
+  "llama.cpp bartowski/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q4_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "The user asks: list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Need answer from own knowledge. Need be careful: on-device AI vs…",
+   "run_rules": {
+    "138EA75E-7BF1-4298-833A-8DB293E186FF": [],
+    "26251C7F-60E4-4E9F-B77C-B095661D043C": [],
+    "5E788EF1-B3C1-42DC-8CE0-913113699DF1": [],
+    "CB822F1A-498F-4C17-B47D-38114622F8B4": []
+   }
+  },
+  "llama.cpp bartowski/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q4_0 short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "The user asks for a simple explanation of on-device AI. Need answer concise, clear. Need ensure accuracy: on-device AI means running AI models/apps locally on …",
+   "run_rules": {
+    "25F442D0-5697-4ADD-8168-6F6127DD9FBB": [],
+    "420B7595-D6BA-402D-BF06-AF1B00438909": [],
+    "752E4158-46D5-449D-ABE6-306CB1AF9C6F": [],
+    "E3F62CE6-3727-4E59-B05D-A5732F04F939": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "12508808-3524-4E87-B56E-4D79F02732ED": [],
+    "40C163B0-6B4C-4339-9317-164332411A62": [],
+    "A4350237-3CDA-47A6-BB52-E36471599FDF": []
+   }
+  }
+ }
+}
