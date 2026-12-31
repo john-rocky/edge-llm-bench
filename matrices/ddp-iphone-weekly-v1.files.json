@@ -217,7 +217,7 @@
   "granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf": {
    "bytes": 2191337664,
    "sha256": "df8f4559d7a5f12f2b26d50f777d10d8914efd428131e8755a9276a191279ec9",
-   "revision": "cca7f1c6c40a98b68901b36242ce2264d7a7d847"
+   "revision": "45b309d2f434ade9397d65c4d84748e203b63fd6"
   },
   "LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf": {
    "bytes": 1657383296,
@@ -357,49 +357,49 @@
   "granite-4.2-3b_int4.litertlm": {
    "bytes": 2190819328,
    "sha256": "91fd94b7b837364511aca2e701a6adfc1b955c681a4cee9e9b22d9342d7990d0",
-   "revision": "12460ee05f6494f3b5f85f0082d8752a5d66219f"
+   "revision": "d4f6ab3a3dc16ade7a67d6375cc0eae5c808cfd4"
   }
  },
  "mlboydaisuke/granite-4.2-3b-MLX-w4e8": {
   "LICENSE": {
    "bytes": 11358,
    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-   "revision": "0205f3aad89a40bc191b9b87f4a8f4a35258c9ed"
+   "revision": "f82f108aad0817deef7ba373f87986a863e76037"
   },
   "chat_template.jinja": {
    "bytes": 9013,
    "sha256": "f0ba43f79b3cabca5e5a7584c77aec92f49feae45cdf7779c87d9fc54cd90258",
-   "revision": "0205f3aad89a40bc191b9b87f4a8f4a35258c9ed"
+   "revision": "f82f108aad0817deef7ba373f87986a863e76037"
   },
   "config.json": {
    "bytes": 61563,
    "sha256": "ca8ce98856f944ffc64c94bf310887943bd137974fc2e93c0da7c7fa9d13f7ab",
-   "revision": "0205f3aad89a40bc191b9b87f4a8f4a35258c9ed"
+   "revision": "f82f108aad0817deef7ba373f87986a863e76037"
   },
   "generation_config.json": {
    "bytes": 207,
    "sha256": "1b9baf0a7959d31d7fb58ff6b506c27d09a73d395cadccc7e6dd1d4b7e43fd9d",
-   "revision": "0205f3aad89a40bc191b9b87f4a8f4a35258c9ed"
+   "revision": "f82f108aad0817deef7ba373f87986a863e76037"
   },
   "model.safetensors": {
    "bytes": 2416177272,
    "sha256": "f7d9dc1e7661fbc5325577af8bf19f031da917bbf88ba0a256ddb09de4f9cc80",
-   "revision": "0205f3aad89a40bc191b9b87f4a8f4a35258c9ed"
+   "revision": "f82f108aad0817deef7ba373f87986a863e76037"
   },
   "model.safetensors.index.json": {
    "bytes": 65461,
    "sha256": "11402f6a776aea3ecb61d1753df6e22b59f57b556332b80986938cef4fa5a95e",
-   "revision": "0205f3aad89a40bc191b9b87f4a8f4a35258c9ed"
+   "revision": "f82f108aad0817deef7ba373f87986a863e76037"
   },
   "tokenizer.json": {
    "bytes": 7153414,
    "sha256": "883975314d58743726347caaf2c32ac89afd5ad57222cffbc4f052f2ab27b2d7",
-   "revision": "0205f3aad89a40bc191b9b87f4a8f4a35258c9ed"
+   "revision": "f82f108aad0817deef7ba373f87986a863e76037"
   },
   "tokenizer_config.json": {
    "bytes": 436,
    "sha256": "0b1cc678b9fbde8ce90c81e0f6483c4e1696dfa377330e42a88106416b96e659",
-   "revision": "0205f3aad89a40bc191b9b87f4a8f4a35258c9ed"
+   "revision": "f82f108aad0817deef7ba373f87986a863e76037"
   }
  },
  "litert-community/LFM2.5-2.6B": {

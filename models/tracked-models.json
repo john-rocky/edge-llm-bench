@@ -8666,7 +8666,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/granite-4.2-3b",
      "file": "granite-4.2-3b_int4.litertlm",
-     "revision": "12460ee05f6494f3b5f85f0082d8752a5d66219f",
+     "revision": "d4f6ab3a3dc16ade7a67d6375cc0eae5c808cfd4",
      "sha256": "91fd94b7b837364511aca2e701a6adfc1b955c681a4cee9e9b22d9342d7990d0",
      "shards": 1,
      "bytes": 2190819328,
@@ -8686,7 +8686,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/granite-4.2-3b",
      "file": "granite-4.2-3b_int4_gpu_composite_v0200.litertlm",
-     "revision": "12460ee05f6494f3b5f85f0082d8752a5d66219f",
+     "revision": "d4f6ab3a3dc16ade7a67d6375cc0eae5c808cfd4",
      "sha256": "62e42907b1b496a3e35a07e8d5a0c27cacda7816d280ae6a0f3baa68072f9dc5",
      "shards": 1,
      "bytes": 2203041792,
@@ -8706,7 +8706,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/granite-4.2-3b",
      "file": "granite-4.2-3b_int8.litertlm",
-     "revision": "12460ee05f6494f3b5f85f0082d8752a5d66219f",
+     "revision": "d4f6ab3a3dc16ade7a67d6375cc0eae5c808cfd4",
      "sha256": "032169e7ae7a154b181c08736dc2f2b78505b43966c7d58cd515d34c24bde465",
      "shards": 1,
      "bytes": 3761733632,
@@ -8808,7 +8808,7 @@
      "runtime": "llama.cpp",
      "repo": "mlboydaisuke/edge-llm-bench-files",
      "file": "granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf",
-     "revision": "cca7f1c6c40a98b68901b36242ce2264d7a7d847",
+     "revision": "45b309d2f434ade9397d65c4d84748e203b63fd6",
      "sha256": "df8f4559d7a5f12f2b26d50f777d10d8914efd428131e8755a9276a191279ec9",
      "shards": 1,
      "bytes": 2191337664,
@@ -8828,11 +8828,12 @@
      "runtime": "mlx-swift",
      "repo": "mlboydaisuke/granite-4.2-3b-MLX-w8",
      "file": "",
-     "revision": "4fb002ca3a1696326cc5012f679ff1f7c44dd49f",
+     "revision": "e184bfb54a6c11719dbd3091504df44d025eee3a",
      "sha256": "7ff149d09db49debd7ee72ede210b8b44e183e87687bdf65d6f8b5100059a056",
      "shards": 1,
      "bytes": 4117491960,
      "set": "w8",
+     "model_type": "granite",
      "answers": {
       "gpu": {
        "result": "pass",
@@ -8842,18 +8843,18 @@
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_granite-4.2-3b-MLX-w8__gpu.json"
       }
-     },
-     "model_type": "granite"
+     }
     },
     {
      "runtime": "mlx-swift",
      "repo": "mlboydaisuke/granite-4.2-3b-MLX-w4e8",
      "file": "",
-     "revision": "0205f3aad89a40bc191b9b87f4a8f4a35258c9ed",
+     "revision": "f82f108aad0817deef7ba373f87986a863e76037",
      "sha256": "b804f00e22f19691593a73f9c4ef8195d6d063335cac7d989a6c679575c95686",
      "shards": 1,
      "bytes": 2416177272,
      "set": "w4e8",
+     "model_type": "granite",
      "answers": {
       "gpu": {
        "result": "pass",
@@ -8863,8 +8864,7 @@
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_granite-4.2-3b-MLX-w4e8__gpu.json"
       }
-     },
-     "model_type": "granite"
+     }
     },
     {
      "runtime": "litert-lm",
@@ -8905,13 +8905,33 @@
        "record": "results/answer-check/2026-12-30/litert-lm__litert-community_granite-4.2-3b_granite-4.2-3b_int4_mac_gpu_v0200.litertlm__cpu__2026-12-30T151048.846663.json"
       }
      }
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/granite-4.2-3b",
+     "file": "granite-4.2-3b_int4_light_v0200.litertlm",
+     "revision": "d4f6ab3a3dc16ade7a67d6375cc0eae5c808cfd4",
+     "sha256": "481ee564c0249db7dc84f06db87fb435564e9f4b9ef52388615848c8fff4829e",
+     "shards": 1,
+     "bytes": 1871085568,
+     "set": "w4",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-31",
+       "record": "results/answer-check/2026-12-31/litert-lm__litert-community_granite-4.2-3b_granite-4.2-3b_int4_light_v0200.litertlm__cpu__2026-12-31T042112.632718.json"
+      }
+     }
     }
    ],
    "sets": {
     "w4": {
-     "litert-lm": {
-      "missing": "no file with these bits in every group is in the model list"
-     },
+     "litert-lm": [
+      "litert-community/granite-4.2-3b/granite-4.2-3b_int4_light_v0200.litertlm"
+     ],
      "llama.cpp": {
       "missing": "no file with these bits in every group is in the model list",
       "other_files": [
@@ -9342,7 +9362,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/Nemotron-3-Nano-4B",
      "file": "Nemotron-3-Nano-4B_int8.litertlm",
-     "revision": "4359b2b7aba6629b9c4ed5cf63587dcc2873d048",
+     "revision": "602b68bcee6efd1039df012b7fae4c89233e7ee3",
      "sha256": "5e1060248e9292544c2d737b06cdd2b7a244c500b09fe8755372e09c4be7494b",
      "shards": 1,
      "bytes": 4126734336,
@@ -9442,8 +9462,8 @@
      "shards": 1,
      "bytes": 2237078664,
      "set": "w4",
-     "answers": {},
-     "model_type": "nemotron_h"
+     "model_type": "nemotron_h",
+     "answers": {}
     },
     {
      "runtime": "mlx-swift",
@@ -9454,6 +9474,7 @@
      "shards": 1,
      "bytes": 4223195521,
      "set": "w8",
+     "model_type": "nemotron_h",
      "answers": {
       "cpu": {
        "result": "pass",
@@ -9463,8 +9484,38 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_NVIDIA-Nemotron-3-Nano-4B-8bit__cpu__2026-12-22T154209.553026.json"
       }
-     },
-     "model_type": "nemotron_h"
+     }
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Nemotron-3-Nano-4B",
+     "file": "Nemotron-3-Nano-4B_int4_fp16_gpu_composite_v0200.litertlm",
+     "revision": "602b68bcee6efd1039df012b7fae4c89233e7ee3",
+     "sha256": "d7aec47ef709687b4d7c4c35effad7b77e4c6a30e1f9613b6268ef9b273368ed",
+     "shards": 1,
+     "bytes": 2615868416,
+     "set": "w4h8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-31",
+       "record": "results/answer-check/2026-12-31/litert-lm__litert-community_Nemotron-3-Nano-4B_Nemotron-3-Nano-4B_int4_fp16_gpu_composite_v0200.litertlm__cpu__2026-12-31T042133.653438.json"
+      }
+     }
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Nemotron-3-Nano-4B",
+     "file": "Nemotron-3-Nano-4B_int4_gpu_composite_v0200.litertlm",
+     "revision": "602b68bcee6efd1039df012b7fae4c89233e7ee3",
+     "sha256": "2ab765bbe3be9bc4b3aabf7962be6a5b231f5352007f02885434da173026d85a",
+     "shards": 1,
+     "bytes": 2615852032,
+     "set": "w4h8",
+     "answers": {}
     }
    ],
    "sets": {
@@ -9513,9 +9564,10 @@
      }
     },
     "w4h8": {
-     "litert-lm": {
-      "missing": "no file with these bits in every group is in the model list"
-     },
+     "litert-lm": [
+      "litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int4_fp16_gpu_composite_v0200.litertlm",
+      "litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int4_gpu_composite_v0200.litertlm"
+     ],
      "llama.cpp": {
       "missing": "no file with these bits in every group is in the model list",
       "other_files": [
@@ -9534,7 +9586,12 @@
    "base_revision": "dfaf35de3e30f1867dd8dbc38a7fc9fb52d3914f",
    "litert_repos": [
     "litert-community/Nemotron-3-Nano-4B"
-   ]
+   ],
+   "week": {
+    "set": {
+     "ios": "w8"
+    }
+   }
   },
   {
    "id": "qwen3-4b",
@@ -13518,7 +13575,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/K2-Horizon-7B",
      "file": "K2-Horizon-7B.litertlm",
-     "revision": "9a8291f8976158bc3a86a1f8cecc11696bbaf201",
+     "revision": "dfcbe024b9530dac3886e46c4880bec0c3bac080",
      "sha256": "5f3d424d79a2f8f7107a1646aa6f911ab530d3f1aba4e42733765b4548e46d6a",
      "shards": 1,
      "bytes": 6659506176,
@@ -13538,7 +13595,7 @@
      "runtime": "litert-lm",
      "repo": "mlboydaisuke/K2-Horizon-7B-LiteRT",
      "file": "K2-Horizon-7B_int8.litertlm",
-     "revision": "a0b16b0380e0a970638ae39a74b80ac09240656f",
+     "revision": "eafae83a9130145bdea168ff46ab5c9e52df96f5",
      "sha256": "f09a238b612ad58a69eff00ac498ab97bf10f9b28eab61a760ce127c7dbab2d1",
      "shards": 1,
      "bytes": 9074130944,
@@ -13614,8 +13671,8 @@
      "shards": 1,
      "bytes": 7183832504,
      "set": null,
-     "answers": {},
-     "model_type": "k2_horizon"
+     "model_type": "k2_horizon",
+     "answers": {}
     },
     {
      "runtime": "mlx-swift",
@@ -13626,6 +13683,7 @@
      "shards": 1,
      "bytes": 9562002650,
      "set": "w8",
+     "model_type": "k2_horizon",
      "answers": {
       "cpu": {
        "result": "pass",
@@ -13636,8 +13694,28 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_K2-Horizon-7B-8bit__cpu__2026-12-22T042803.162475.json"
       }
-     },
-     "model_type": "k2_horizon"
+     }
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/K2-Horizon-7B",
+     "file": "K2-Horizon-7B_int4_light.litertlm",
+     "revision": "dfcbe024b9530dac3886e46c4880bec0c3bac080",
+     "sha256": "d19d69593a26238e03fe18e65d0a3d91b38d307ecfd8a7f9c94f19d33ec7ff45",
+     "shards": 1,
+     "bytes": 4744445952,
+     "set": "w4",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "thoughts": 4,
+       "on": "Linux x86_64",
+       "date": "2026-12-31",
+       "record": "results/answer-check/2026-12-31/litert-lm__litert-community_K2-Horizon-7B_K2-Horizon-7B_int4_light.litertlm__cpu__2026-12-31T042255.528487.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -13670,12 +13748,9 @@
    "released": "2026-09-01",
    "sets": {
     "w4": {
-     "litert-lm": {
-      "missing": "no file with these bits in every group is in the model list",
-      "other_files": [
-       "litert-community/K2-Horizon-7B/K2-Horizon-7B.litertlm (body mixed, embedding 8, head 8)"
-      ]
-     },
+     "litert-lm": [
+      "litert-community/K2-Horizon-7B/K2-Horizon-7B_int4_light.litertlm"
+     ],
      "llama.cpp": {
       "missing": "no file with these bits in every group is in the model list",
       "other_files": [

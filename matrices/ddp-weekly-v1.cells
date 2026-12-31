@@ -213,7 +213,7 @@ android llama.cpp bartowski/LFM3-1.7B-GGUF native-benchmark-1024x256 backend=gpu
 #   Xiaomi-OCR-0 (text only): not chosen for the weekly run yet; give it a place with `week`
 #   Bonsai 2 9B (Q2_0): none of its LiteRT-LM files belongs to a set this run compares (w4, w4e8, w4h8, w8), so an answer check alone does not bring it in
 #   MiMo-V2.6-Distill-Qwen-9B (Q4_K_M): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
-#   K2 Horizon 7B: its files with the same bits are 9.6 GB; this run takes files of up to 4.5 GB
+#   K2 Horizon 7B: its files with the same bits are 4.7 GB; this run takes files of up to 4.5 GB
 #   Ornith-1.5-9B (Q4_K_M): its files with the same bits are 6.1 GB; this run takes files of up to 4.5 GB
 #   Ling 3.0 Tiny: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   Granite 4.2 8B: its files with the same bits are 5.2 GB; this run takes files of up to 4.5 GB

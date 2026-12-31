@@ -252,7 +252,7 @@ mac mlx-swift prism-ml/Ternary-Bonsai-2-2B-gguf native-benchmark-1024x256 exclud
 
 # --- K2 Horizon 7B w8 ---
 # From a Mac with 16 GB, 18.6 GB of files:
-#   mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8.litertlm revision a0b16b0380e0
+#   mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8.litertlm revision eafae83a9130
 #   IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0.gguf revision e8af51bf1a8c
 #   Missing MLX: the pinned MLX has no code for k2_horizon which is the type of mlx-community/K2-Horizon-7B-8bit
 mac litert-lm mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
@@ -280,9 +280,9 @@ mac llama.cpp ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q8_0 short-chat runs=4 
 
 # --- Granite 4.2 3B w4e8 ---
 # From a Mac with 8 GB, 6.8 GB of files:
-#   litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200.litertlm revision 12460ee05f64
-#   mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf revision cca7f1c6c40a
-#   mlboydaisuke/granite-4.2-3b-MLX-w4e8 revision 0205f3aad89a
+#   litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200.litertlm revision d4f6ab3a3dc1
+#   mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf revision 45b309d2f434
+#   mlboydaisuke/granite-4.2-3b-MLX-w4e8 revision f82f108aad08
 mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4e8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
@@ -411,7 +411,7 @@ mac llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 short-chat runs=4 conte
 
 # --- NVIDIA Nemotron 3 Nano 4B w8 ---
 # From a Mac with 8 GB, 12.6 GB of files:
-#   litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8.litertlm revision 4359b2b7aba6
+#   litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8.litertlm revision 602b68bcee6e
 #   ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0.gguf revision 12f6af4d6fca
 #   mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit revision 0f1404e03ad6
 mac litert-lm litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048

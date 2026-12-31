@@ -135,7 +135,7 @@
   "granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf": {
    "bytes": 2191337664,
    "sha256": "df8f4559d7a5f12f2b26d50f777d10d8914efd428131e8755a9276a191279ec9",
-   "revision": "cca7f1c6c40a98b68901b36242ce2264d7a7d847"
+   "revision": "45b309d2f434ade9397d65c4d84748e203b63fd6"
   },
   "LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf": {
    "bytes": 1657383296,
@@ -232,7 +232,7 @@
   "granite-4.2-3b_int4.litertlm": {
    "bytes": 2190819328,
    "sha256": "91fd94b7b837364511aca2e701a6adfc1b955c681a4cee9e9b22d9342d7990d0",
-   "revision": "12460ee05f6494f3b5f85f0082d8752a5d66219f"
+   "revision": "d4f6ab3a3dc16ade7a67d6375cc0eae5c808cfd4"
   }
  },
  "litert-community/LFM2.5-2.6B": {
@@ -288,7 +288,7 @@
   "Nemotron-3-Nano-4B_int8.litertlm": {
    "bytes": 4126734336,
    "sha256": "5e1060248e9292544c2d737b06cdd2b7a244c500b09fe8755372e09c4be7494b",
-   "revision": "4359b2b7aba6629b9c4ed5cf63587dcc2873d048"
+   "revision": "602b68bcee6efd1039df012b7fae4c89233e7ee3"
   }
  },
  "ggml-org/Nemotron-3-Nano-4B-GGUF": {
