@@ -1,0 +1,2 @@
+CELL_SKIP llama.cpp Qwen/Qwen3-0.6B-GGUF native-benchmark-1024x256 beside=b13683 exclude-on=s26 reason=new-release-not-measured-on-this-phone
+CELL_SKIP llama.cpp ggml-org/Qwen3.5-0.8B-GGUF native-benchmark-1024x256 beside=b13683 exclude-on=s26 reason=new-release-not-measured-on-this-phone

@@ -1,0 +1,553 @@
+GPUSTATE start max_clock_mhz 1300
+GPUSTATE start thermal_pwrlevel 0
+GPUSTATE start temp 34900
+GPUSTATE start freq_table_mhz 1300 1200 1100 1050 1000 902 826 726 646 578 500 461 422 382 342 282 222 191 160
+GPUSTATE start gpu_clock_stats 21512743856 1663561865 748892174 482891301 552442546 516867503 590112780 648677884 488334535 889573322 1780119304 1193357068 700803859 226818628 20839349 30021498 264999349 44962299 453777320
+BUSY 1798744041.537757 28360811 650812 18099011 3481211 307284 31737 - 771244 0 0:15451115 1:7778249 2:1782950 3:1583933 4:6270050 5:6521871 6:5802103 7:5740575
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+CPUTIME 1798744041.538951
+BESIDEOF 8325 litert_lm_advan
+VmHWM:	  626200 kB
+VmRSS:	  309248 kB
+RssAnon:	  209976 kB
+RssFile:	   98844 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744042.605317 28360864 650812 18099061 3481213 307284 31737 83 771245 18 0:15451131 1:7778268 2:1782950 3:1583933 4:6270057 5:6521880 6:5802126 7:5740605
+VmHWM:	  827196 kB
+VmRSS:	  731696 kB
+RssAnon:	  130976 kB
+RssFile:	  600292 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744043.123625 28360891 650812 18099090 3481214 307284 31737 131 771247 18 0:15451138 1:7778268 2:1782950 3:1583933 4:6270058 5:6521883 6:5802172 7:5740605
+VmHWM:	  827196 kB
+VmRSS:	  732336 kB
+RssAnon:	  130976 kB
+RssFile:	  600932 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744043.642737 28360895 650812 18099103 3481216 307285 31737 137 771255 18 0:15451148 1:7778272 2:1782950 3:1583933 4:6270059 5:6521887 6:5802172 7:5740605
+VmHWM:	  827196 kB
+VmRSS:	  731740 kB
+RssAnon:	  130380 kB
+RssFile:	  600932 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744044.162881 28360899 650812 18099115 3481218 307285 31737 142 771264 18 0:15451157 1:7778275 2:1782950 3:1583933 4:6270061 5:6521891 6:5802172 7:5740605
+VmHWM:	  827196 kB
+VmRSS:	  731740 kB
+RssAnon:	  130380 kB
+RssFile:	  600932 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744044.685233 28360905 650812 18099134 3481222 307285 31737 148 771273 18 0:15451170 1:7778284 2:1782950 3:1583933 4:6270066 5:6521895 6:5802172 7:5740605
+VmHWM:	  827196 kB
+VmRSS:	  736748 kB
+RssAnon:	  134596 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744045.216032 28360928 650812 18099150 3481224 307285 31737 176 771281 18 0:15451184 1:7778286 2:1782950 3:1583933 4:6270070 5:6521898 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  736748 kB
+RssAnon:	  134596 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744045.746807 28360938 650812 18099213 3481232 307285 31737 198 771329 18 0:15451199 1:7778310 2:1782950 3:1583933 4:6270096 5:6521914 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  736160 kB
+RssAnon:	  134008 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744046.272053 28360947 650812 18099265 3481239 307285 31737 216 771374 18 0:15451211 1:7778323 2:1782950 3:1583933 4:6270120 5:6521934 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  736160 kB
+RssAnon:	  134008 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744046.802662 28360955 650813 18099318 3481247 307285 31737 235 771417 18 0:15451222 1:7778340 2:1782950 3:1583933 4:6270140 5:6521954 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  736160 kB
+RssAnon:	  134008 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744047.332048 28360965 650813 18099370 3481254 307285 31737 256 771463 18 0:15451233 1:7778357 2:1782950 3:1583933 4:6270166 5:6521971 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  736160 kB
+RssAnon:	  134008 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744047.858113 28360971 650813 18099426 3481262 307285 31737 274 771507 18 0:15451248 1:7778370 2:1782954 3:1583935 4:6270189 5:6521984 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  736160 kB
+RssAnon:	  134008 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744048.383231 28360983 650813 18099485 3481270 307286 31737 294 771554 18 0:15451260 1:7778392 2:1782954 3:1583935 4:6270214 5:6522004 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  736160 kB
+RssAnon:	  134008 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744048.905254 28360993 650814 18099539 3481278 307286 31737 314 771597 18 0:15451275 1:7778410 2:1782954 3:1583935 4:6270233 5:6522026 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  736160 kB
+RssAnon:	  134008 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744049.427951 28361000 650814 18099592 3481285 307286 31737 334 771641 18 0:15451287 1:7778425 2:1782954 3:1583935 4:6270251 5:6522050 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  736160 kB
+RssAnon:	  134008 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744049.948406 28361012 650814 18099649 3481293 307286 31737 352 771685 18 0:15451299 1:7778441 2:1782954 3:1583935 4:6270276 5:6522071 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  736160 kB
+RssAnon:	  134008 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744050.467553 28361022 650814 18099703 3481300 307287 31737 372 771729 18 0:15451313 1:7778456 2:1782954 3:1583935 4:6270299 5:6522091 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  736160 kB
+RssAnon:	  134008 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4396800
+CPUTIME 1798744050.984509
+BUSY 1798744050.988354 28361033 650814 18099755 3481308 307287 31737 391 771772 18 0:15451326 1:7778471 2:1782957 3:1583935 4:6270321 5:6522109 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  736160 kB
+RssAnon:	  134008 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744051.510993 28361042 650814 18099809 3481315 307287 31737 410 771816 18 0:15451339 1:7778500 2:1782957 3:1583935 4:6270338 5:6522121 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  736160 kB
+RssAnon:	  134008 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744052.034093 28361052 650814 18099863 3481323 307287 31737 429 771861 18 0:15451350 1:7778524 2:1782957 3:1583935 4:6270355 5:6522139 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  736160 kB
+RssAnon:	  134008 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744052.556509 28361062 650814 18099915 3481330 307287 31737 449 771905 18 0:15451364 1:7778548 2:1782957 3:1583935 4:6270370 5:6522158 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  736160 kB
+RssAnon:	  134008 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 4185600
+CPUTIME 1798744053.074901
+BUSY 1798744053.079138 28361073 650814 18099967 3481338 307287 31737 469 771949 18 0:15451376 1:7778566 2:1782957 3:1583935 4:6270387 5:6522181 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  736160 kB
+RssAnon:	  134008 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744053.606836 28361083 650814 18100024 3481346 307287 31737 490 771994 18 0:15451391 1:7778594 2:1782957 3:1583935 4:6270403 5:6522197 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  736160 kB
+RssAnon:	  134008 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744054.131885 28361097 650814 18100076 3481353 307287 31737 509 772038 18 0:15451407 1:7778613 2:1782957 3:1583935 4:6270422 5:6522218 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744054.653662 28361104 650814 18100102 3481358 307288 31737 522 772061 18 0:15451417 1:7778623 2:1782957 3:1583935 4:6270430 5:6522225 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3974400
+CPUTIME 1798744055.177694
+BUSY 1798744055.182069 28361107 650814 18100121 3481363 307288 31737 528 772070 18 0:15451431 1:7778625 2:1782957 3:1583935 4:6270433 5:6522233 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744055.712832 28361111 650814 18100133 3481365 307288 31737 534 772079 18 0:15451439 1:7778627 2:1782957 3:1583935 4:6270437 5:6522236 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744056.239409 28361114 650814 18100150 3481367 307288 31737 540 772090 18 0:15451450 1:7778632 2:1782957 3:1583935 4:6270441 5:6522240 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3302400 3648000
+CPUTIME 1798744056.761013
+BUSY 1798744056.764604 28361125 650814 18100196 3481374 307288 31737 556 772123 18 0:15451466 1:7778654 2:1782957 3:1583935 4:6270453 5:6522254 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744057.283287 28361136 650814 18100248 3481382 307288 31737 577 772168 18 0:15451481 1:7778669 2:1782957 3:1583935 4:6270471 5:6522276 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744057.803005 28361148 650814 18100298 3481389 307288 31737 596 772212 18 0:15451492 1:7778688 2:1782957 3:1583935 4:6270491 5:6522297 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+CPUTIME 1798744058.320521
+BUSY 1798744058.324600 28361158 650815 18100352 3481397 307288 31737 617 772257 18 0:15451503 1:7778700 2:1782957 3:1583935 4:6270512 5:6522323 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744058.844270 28361169 650815 18100399 3481405 307288 31737 637 772303 18 0:15451514 1:7778714 2:1782957 3:1583935 4:6270539 5:6522336 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744059.363515 28361179 650815 18100453 3481413 307288 31737 657 772347 18 0:15451528 1:7778728 2:1782957 3:1583935 4:6270563 5:6522358 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744059.885696 28361189 650815 18100509 3481420 307288 31737 677 772393 18 0:15451540 1:7778750 2:1782957 3:1583935 4:6270586 5:6522373 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744060.405569 28361199 650815 18100563 3481428 307288 31737 697 772436 18 0:15451556 1:7778762 2:1782957 3:1583935 4:6270606 5:6522397 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744060.923153 28361206 650815 18100622 3481436 307288 31737 717 772481 18 0:15451569 1:7778779 2:1782957 3:1583935 4:6270623 5:6522424 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744061.446523 28361217 650815 18100677 3481443 307288 31737 738 772526 18 0:15451583 1:7778797 2:1782957 3:1583935 4:6270646 5:6522442 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744061.976516 28361227 650815 18100728 3481451 307288 31737 758 772572 18 0:15451594 1:7778812 2:1782957 3:1583935 4:6270671 5:6522460 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744062.499851 28361239 650815 18100783 3481459 307288 31737 777 772617 18 0:15451606 1:7778827 2:1782957 3:1583935 4:6270697 5:6522480 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744063.021611 28361248 650815 18100838 3481467 307289 31737 797 772661 18 0:15451620 1:7778850 2:1782957 3:1583935 4:6270711 5:6522504 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744063.543720 28361255 650816 18100891 3481475 307289 31737 818 772705 18 0:15451632 1:7778877 2:1782957 3:1583935 4:6270723 5:6522521 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744064.069176 28361262 650816 18100950 3481482 307289 31737 839 772750 18 0:15451645 1:7778904 2:1782957 3:1583935 4:6270742 5:6522538 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744064.587700 28361270 650817 18101001 3481490 307289 31737 858 772793 18 0:15451657 1:7778919 2:1782957 3:1583937 4:6270753 5:6522563 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744065.109175 28361284 650817 18101057 3481500 307289 31737 877 772837 18 0:15451675 1:7778939 2:1782960 3:1583938 4:6270776 5:6522580 6:5802182 7:5740612
+VmHWM:	  827196 kB
+VmRSS:	  732140 kB
+RssAnon:	  129988 kB
+RssFile:	  601724 kB
+RssShmem:	     428 kB
+Cpus_allowed_list:	0-7
+BUSY 1798744065.640742 28361298 650817 18101107 3481507 307289 31737 893 772874 18 0:15451691 1:7778957 2:1782965 3:1583939 4:6270791 5:6522595 6:5802182 7:5740612
+GPUSTATE end max_clock_mhz 1300
+GPUSTATE end thermal_pwrlevel 0
+GPUSTATE end temp 56600
+GPUSTATE end freq_table_mhz 1300 1200 1100 1050 1000 902 826 726 646 578 500 461 422 382 342 282 222 191 160
+GPUSTATE end gpu_clock_stats 21535508604 1663561865 748892174 482891301 552442546 516867503 590112780 648677884 488334535 889573322 1780119304 1193357068 700803859 226818628 20839349 30021498 264999684 44962299 453777320
+BESIDE from 1798744041.469631 to 1798744066.152355
+BESIDE 40 4 - 3042 system_server
+BESIDE 27 6 bench 8316 sh
+BESIDE bench 27
+===ENGINE_OUTPUT===
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798744041.610306    8325 litert_lm_lib.cc:917] Choose backend: gpu
+I0000 00:00:1798744041.610917    8325 litert_lm_lib.cc:1243] executor_settings: backend: GPU
+backend_config:
+max_top_k: 64
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/engines/v0.21.0-pregpu/models/litert-community_Qwen3-0.6B_Qwen3-0.6B.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: OFF, lenience: Not set}
+
+I0000 00:00:1798744041.610940    8325 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1798744041.610943    8325 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1798744041.610947    8325 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1798744041.611062    8325 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798744041.611069    8325 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798744041.611073    8325 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798744041.611075    8325 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798744041.611305    8327 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798744041.611454    8327 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798744041.611516    8327 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075088100f0, name=LiteRT GPU
+INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000750880fa60, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000750880fec0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798744041.617965    8325 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+I0000 00:00:1798744041.631641    8325 delegate_opencl.cc:716] options->hint_waiting_for_completion: false
+I0000 00:00:1798744041.631678    8325 delegate_opencl.cc:718] options->kernel_batch_size: 0
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [gpu_environment.cc:297] Created OpenCL device from provided device id and platform id.
+INFO: [gpu_environment.cc:390] Reusing provided EGL environment.
+INFO: [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+VERBOSE: Replacing 1306 out of 1306 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 0 (decode).
+I0000 00:00:1798744042.569185    8325 delegate_kernel.cc:455] Total 113 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798744042.569335    8325 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+I0000 00:00:1798744042.632923    8325 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+VERBOSE: Replacing 1358 out of 1358 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 1 (prefill_128).
+I0000 00:00:1798744042.667966    8325 delegate_kernel.cc:455] Total 112 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798744042.667994    8325 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+I0000 00:00:1798744042.726138    8325 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+W0000 00:00:1798744042.745390    8325 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000750883c070, name=LiteRT GPU
+INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007508831560, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075088377d0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798744043.049979    8325 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798744043.049995    8325 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798744043.049998    8325 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798744043.050001    8325 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1798744043.056219    8325 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798744043.056562    8325 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798744045.158774    8325 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: true (can_handle_input=true, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+I0000 00:00:1798744045.158842    8325 llm_litert_compiled_model_executor.cc:2320] Sampler will handle decode input tensors.
+[thought] Okay, the user wants me to list 25 distinct things that a phone can do a cloud model can't, each with two full sentences. The numbered blocks are all filler text, so I can't summarize or evaluate them. Let me start by recalling what a phone can do, especially with AI.
+
+First, I need to think about common tasks. Like, for example, a phone can control smart devices, send messages, make phone calls, and do apps, whereas a cloud model can't do these if it's on the phone. So maybe list those. Then, other things like managing phone settings, location, camera, etc. But I need to make sure each point is a distinct thing the phone can do that the cloud can't.
+
+Wait, the user specified "a phone does that a cloud model cannot." So each point is a phone's capability that's not possible with a cloud. Let me think of 25 different things. Maybe start with basic functions: controlling smart devices, sending messages, making calls, using apps. Then things like managing phone settings, location, camera, etc. Also, maybe things like managing apps, using the phone's sensors, or accessing the phone's storage. I need to ensure each point is unique[/thought]
+I0000 00:00:1798744054.507225    8325 litert_lm_lib.cc:261] Captured model output: Okay, the user wants me to list 25 distinct things that a phone can do a cloud model can't, each with two full sentences. The numbered blocks are all filler text, so I can't summarize or evaluate them. Let me start by recalling what a phone can do, especially with AI.
+
+First, I need to think about common tasks. Like, for example, a phone can control smart devices, send messages, make phone calls, and do apps, whereas a cloud model can't do these if it's on the phone. So maybe list those. Then, other things like managing phone settings, location, camera, etc. But I need to make sure each point is a distinct thing the phone can do that the cloud can't.
+
+Wait, the user specified "a phone does that a cloud model cannot." So each point is a phone's capability that's not possible with a cloud. Let me think of 25 different things. Maybe start with basic functions: controlling smart devices, sending messages, making calls, using apps. Then things like managing phone settings, location, camera, etc. Also, maybe things like managing apps, using the phone's sensors, or accessing the phone's storage. I need to ensure each point is unique
+
+I0000 00:00:1798744054.507436    8325 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 1438.89 ms
+    - Init LLM metadata: 0.01 ms
+    - Init Model assets: 0.06 ms
+    - Init Tokenizer: 299.45 ms
+    - Init Total: 1445.26 ms
+--------------------------------------------------
+  Time to first token: 1.91 s
+  Init to first token: 3.60 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 1355 tokens in 1.874505468s duration.
+      Prefill Speed: 722.86 tokens/sec.
+    Prefill Turn 2: Processed 2 tokens in 195.994844ms duration.
+      Prefill Speed: 10.20 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 9.376150726s duration.
+      Decode Speed: 27.30 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798744054.508561    8325 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798744054.511055    8325 litert_lm_lib.cc:1612] Running single-turn conversation
+[thought] Okay, the user wants me to list 25 distinct things that a phone can do a cloud model can't, each with two full sentences. The numbered blocks are all filler text, so I can't summarize or evaluate them. Let me start by recalling what a phone can do, especially with AI.
+
+First, I need to think about common tasks. Like, for example, a phone can control smart devices, send messages, make phone calls, and do apps, whereas a cloud model can't do these if it's on the phone. So maybe list those. Then, other things like managing phone settings, location, camera, etc. But I need to make sure each point is a distinct thing the phone can do that the cloud can't.
+
+Wait, the user specified "a phone does that a cloud model cannot." So each point is a phone's capability that's not possible with a cloud. Let me think of 25 different things. Maybe start with basic functions: controlling smart devices, sending messages, making calls, using apps. Then things like managing phone settings, location, camera, etc. Also, maybe things like managing apps, using the phone's sensors, or accessing the phone's storage. I need to ensure each point is unique[/thought]
+I0000 00:00:1798744065.715434    8325 litert_lm_lib.cc:261] Captured model output: Okay, the user wants me to list 25 distinct things that a phone can do a cloud model can't, each with two full sentences. The numbered blocks are all filler text, so I can't summarize or evaluate them. Let me start by recalling what a phone can do, especially with AI.
+
+First, I need to think about common tasks. Like, for example, a phone can control smart devices, send messages, make phone calls, and do apps, whereas a cloud model can't do these if it's on the phone. So maybe list those. Then, other things like managing phone settings, location, camera, etc. But I need to make sure each point is a distinct thing the phone can do that the cloud can't.
+
+Wait, the user specified "a phone does that a cloud model cannot." So each point is a phone's capability that's not possible with a cloud. Let me think of 25 different things. Maybe start with basic functions: controlling smart devices, sending messages, making calls, using apps. Then things like managing phone settings, location, camera, etc. Also, maybe things like managing apps, using the phone's sensors, or accessing the phone's storage. I need to ensure each point is unique
+
+I0000 00:00:1798744065.715635    8325 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.08 ms
+    - Init Executor: 1438.89 ms
+    - Init LLM metadata: 0.01 ms
+    - Init Model assets: 0.06 ms
+    - Init Tokenizer: 299.45 ms
+    - Init Total: 1445.26 ms
+--------------------------------------------------
+  Time to first token: 1.90 s
+  Init to first token: 14.82 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 1355 tokens in 1.86312953s duration.
+      Prefill Speed: 727.27 tokens/sec.
+    Prefill Turn 2: Processed 2 tokens in 196.580885ms duration.
+      Prefill Speed: 10.17 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 9.133134268s duration.
+      Decode Speed: 28.03 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798744065.716223    8325 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.05 ms
+    - Init Executor: 1438.89 ms
+    - Init LLM metadata: 0.01 ms
+    - Init Model assets: 0.06 ms
+    - Init Session: 0.03 ms
+    - Init Tokenizer: 299.45 ms
+    - Init Total: 1445.26 ms
+--------------------------------------------------
+  Time to first token: 1.90 s
+  Init to first token: 9.21 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 725.06 tokens/sec.
+    Prefill Turn 2:
+      Prefill Speed: 10.19 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 27.67 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000750880fec0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000750880fa60, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075088100f0, name=LiteRT GPU
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075088377d0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007508831560, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000750883c070, name=LiteRT GPU
+EXIT_CODE=0
