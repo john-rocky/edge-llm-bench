@@ -47,6 +47,16 @@ def record(**x):
             "runtime": "llama.cpp", "engine_version": "b200", "model_id": "unsloth/Qwen3-0.6B-GGUF", "task": "short-chat", "decode_tps": "10", "device": "SM-1", **x}
 
 
+def measured_models(measured):
+    models = set()
+    for model_id in measured:
+        name = board.logical_model(model_id)
+        models.add(one_model(name.split(" (")[0]))
+        if name == model_id:    # Only a model without a short name goes by its repository too.
+            models.add(one_model("/".join(model_id.split("/")[:2])))
+    return models
+
+
 class Made(unittest.TestCase):
     def table(self, *lines):
         path = os.path.join(self.root, "table.tsv")
@@ -69,6 +79,12 @@ class Made(unittest.TestCase):
 
     def look(self, lines, records=(), pins=PINS, upstream=None):
         return forms.look(self.table(*lines), self.root, list(records), SCHEDULE, pins, LOCK, {}, {}, upstream)
+
+    def test_only_a_model_without_a_short_name_goes_by_its_repository(self):
+        models = measured_models(["org/Qwen3-0.6B/Qwen3-4B-Q4_K_M", "org/Other/Other-Q4_K_M"])
+        self.assertIn(one_model("Qwen 3 4B"), models)
+        self.assertNotIn(one_model("Qwen 3 0.6B"), models)
+        self.assertIn(one_model("org/Other"), models)
 
     def test_a_fastest_form_needs_an_answer_for_every_kind_of_trial(self):
         for column in forms.TRIED:
@@ -593,8 +609,7 @@ class TheTableOfThisRepository(unittest.TestCase):
             schedule = json.load(fh)
         with open(os.path.join(forms.ROOT, "results", "summary", "device-runs.csv"), encoding="utf-8", newline="") as fh:
             measured = {r["model_id"] for r in csv.DictReader(fh)}
-        # a model without a short name of its own is named by its repository, and its runs by the files in it
-        models = {one_model(board.logical_model(m).split(" (")[0]) for m in measured | {"/".join(m.split("/")[:2]) for m in measured}}
+        models = measured_models(measured)
         shown = {d["display"] for d in schedule["devices"].values()}
         for x in lines:
             self.assertLessEqual(set(x["devices"] or ()), shown, x["id"])

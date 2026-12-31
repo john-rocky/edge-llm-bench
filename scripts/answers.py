@@ -302,18 +302,17 @@ def unavailable(file, args):
     rt = file["runtime"]
     if why := nowhere(file, args.missing):
         return why
-    linux_mlx = rt == "mlx-swift" and args.device == "linux-cpu" and installed(rt)
-    if rt == "mlx-swift" and args.device != compare.DEVICE and not linux_mlx:
-        return "it is measured on a Mac only"
+    if rt == "mlx-swift" and args.device == "windows":
+        return "MLX is not supported on Windows"
     if file["bytes"] > args.max_gb * 1e9:
         return f"larger than --max-gb {args.max_gb:g}"
     try:
         compare.require_memory([file])
     except ValueError as exc:
         return str(exc)
-    if linux_mlx or installed(rt):
+    if installed(rt):
         return None
-    if args.device == "linux-cpu":
+    if args.device == "linux-cpu" and rt != "mlx-swift":
         import linux_engines
         asset = linux_engines.releases()[rt]
         if not linux_engines.missing([asset]) and (rt != "litert-lm" or sys.version_info >= linux_engines.LITERT_PYTHON):
@@ -321,6 +320,10 @@ def unavailable(file, args):
             return None
     package = {"llama.cpp": "llama-server", "litert-lm": "litert-lm-api", "mlx-swift": "mlx-lm"}[rt]
     return f"{package} is missing (docs/right-answers.md)"
+
+
+def backend_for(runtime, backend):
+    return backend or ("gpu" if runtime == "mlx-swift" else "cpu")
 
 
 def program(file, directory, backend, nightly=None):
@@ -333,7 +336,7 @@ def program(file, directory, backend, nightly=None):
             server = str(path)
         else:
             sys.path.insert(0, str(path))
-    return argparse.Namespace(engine=maths.engine(rt, server, nightly), nightly=nightly, backend=backend or ("gpu" if rt == "mlx-swift" else "cpu"),
+    return argparse.Namespace(engine=maths.engine(rt, server, nightly), nightly=nightly, backend=backend_for(rt, backend),
                               threads=min(8, max(4, (os.cpu_count() or 8) // 2)), llama_server=server, trust_remote_code=False)
 
 
@@ -376,12 +379,17 @@ def together(file, args):
 
 def saved_replies(file, args):
     """The replies that earlier calls saved, and how many questions were asked at a time."""
-    backend = args.backend or ("gpu" if file["runtime"] == "mlx-swift" else "cpu")
-    key = dict(sha256=file["sha256"], prompt=maths.PROMPT, backend=backend, token_limit=maths.LIMIT)
+    def saved(n):
+        path = maths.progress_path(file, args.out, n)
+        if not path.is_file():
+            return []
+        key = maths.reply_identity(file, backend_for(file["runtime"], args.backend), n)
+        return maths.previous(path, key, report=False)
+
     at_a_time = together(file, args)
     # The kind of a file that is not here yet is not known. Replies asked one by one then say how it goes on.
     ways = (at_a_time, 1) if at_a_time > 1 and not file.get("source_directory") else (at_a_time,)
-    return max(((maths.previous(maths.progress_path(file, args.out, n), key, report=False), n) for n in ways), key=lambda found: len(found[0]))
+    return max(((saved(n), n) for n in ways), key=lambda found: len(found[0]))
 
 
 def time_needed(file, args):

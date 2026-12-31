@@ -98,9 +98,13 @@ esac
 """)
             tool.chmod(0o755)
             self.assertIsNone(maths.nvidia_card())
-            for visible, name in (("1", "Tesla T4"), ("GPU-abcdef34-1234-1234-1234-123456789abc", "Tesla T4"),
+            for visible, name in (("1", None), ("GPU-abcdef34-1234-1234-1234-123456789abc", "Tesla T4"),
                                   ("GPU-abcdef1", "NVIDIA L4"), ("GPU-9999", None),
                                   ("GPU-abcdef", None), ("2", None), ("0,1", None), ("", None), ("-1", None)):
+                with self.subTest(visible=visible), patch.dict(os.environ, CUDA_VISIBLE_DEVICES=visible):
+                    self.assertEqual(maths.nvidia_card(), name)
+            tool.write_text("#!/bin/sh\necho '0, NVIDIA L4'\necho '1, NVIDIA L4'\n")
+            for visible, name in (("1", "NVIDIA L4"), ("2", None)):
                 with self.subTest(visible=visible), patch.dict(os.environ, CUDA_VISIBLE_DEVICES=visible):
                     self.assertEqual(maths.nvidia_card(), name)
             for script, name in (("echo 'NVIDIA L4'", "NVIDIA L4"), ("echo 'NVIDIA L4'; exit 1", None),
@@ -326,11 +330,11 @@ class Answers(unittest.TestCase):
         inventory = self.root / "inventory.json"
         plan = self.root / "plan.json"
         plan.write_text(json.dumps(mlx))
-        why = "it is measured on a Mac only"
         with patch.object(compare, "this_computer", return_value="windows"):
-            self.assertIn(why, self.command("--missing", "--dry-run"))
+            self.assertIn("MLX is not supported on Windows", self.command("--missing", "--dry-run"))
         with patch.object(compare, "this_computer", return_value="linux-cpu"):
             with patch.object(answers, "installed", return_value=None):
+                why = "mlx-lm is missing (docs/right-answers.md)"
                 self.assertIn("1 left out: " + why, self.command("--missing", "--dry-run"))
                 self.command("--missing", "--inventory", str(inventory))
                 self.assertEqual(json.loads(inventory.read_text()), [])
@@ -1030,6 +1034,15 @@ class Answers(unittest.TestCase):
         self.smi.side_effect = check.subprocess.TimeoutExpired("nvidia-smi", 2)
         self.assertEqual(machine(), "Intel Xeon E5-2620 v3")
 
+    def test_the_plan_counts_only_replies_from_the_same_card(self):
+        args = "small", "--runtime", "mlx-swift"
+        self.smi.return_value = "NVIDIA L4\n"
+        self.stop, self.cost = 20, 6
+        self.command(*args, code=130)
+        self.assertIn("about 28 min", self.command(*args, "--dry-run"))
+        self.smi.return_value = "Tesla T4\n"
+        self.assertIn("about 30 min", self.command(*args, "--dry-run"))
+
     def test_a_card_name_starts_the_count_again_and_is_checked(self):
         args = "small", "--runtime", "litert-lm", "--backend", "gpu"
         self.command(*args, "--questions", "3")
@@ -1041,11 +1054,13 @@ class Answers(unittest.TestCase):
         record = maths.checked(path.read_bytes(), known)
         self.assertEqual(record["machine"], "NVIDIA A100-SXM4-80GB")
         for name in ("NVIDIA L4", "NVIDIA GeForce RTX 4080 SUPER", "NVIDIA RTX PRO 6000 Blackwell Server Edition",
-                     "Tesla T4", "NVIDIA GeForce RTX 5080 Laptop GPU", "NVIDIA H100 80GB HBM3"):
+                     "Tesla T4", "NVIDIA GeForce RTX 5080 Laptop GPU", "NVIDIA H100 80GB HBM3", "NVIDIA A10G",
+                     "NVIDIA RTX 4000 SFF Ada Generation", "NVIDIA RTX 6000 Ada Generation", "NVIDIA GH200 480GB", "NVIDIA L40S"):
             with self.subTest(name=name):
                 maths.checked(maths.line(dict(record, on="Windows", machine=name)).encode(), known)
         for changes in (dict(backend="cpu"), dict(on="macOS"), dict(machine="NVIDIA"), dict(machine="NVIDIA RTX"),
                         dict(machine="Intel NVIDIA L4"), dict(machine="NVIDIA L4 other"), dict(machine="Tesla T4\n"),
+                        dict(machine="NVIDIA A10G other"), dict(machine="NVIDIA RTX 4000 SFF"),
                         dict(machine="NVIDIA L" + "4" * 180), dict(machine="NVIDIA RTX 6000 " + "PRO " * 12 + "Edition")):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 maths.checked(maths.line(dict(record, **changes)).encode(), known)
@@ -1283,7 +1298,7 @@ class Answers(unittest.TestCase):
         with patch.object(compare, "require_memory"), patch.object(compare, "this_computer", lambda: "linux-cpu"), \
                 patch.object(answers, "installed", lambda rt: rt != "mlx-swift"):
             text = self.command("--missing", "--dry-run")
-        self.assertIn("1 left out: it is measured on a Mac only", text)
+        self.assertIn("1 left out: mlx-lm is missing (docs/right-answers.md)", text)
         self.assertEqual([x.split(",")[0] for x in text.splitlines() if ", about " in x], ["Huge-9B", "Large-2B", "Alone-0.5B", "Large-2B"])
 
     def test_a_model_made_for_another_job_is_not_asked(self):

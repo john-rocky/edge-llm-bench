@@ -52,6 +52,7 @@ _CHIP = (r"(AMD|Apple|Intel(\(R\))?|Core(\((TM|tm)\))?|Xeon(\(R\))?|Atom(\(TM\))
 _VIRTUAL = r"( \((Haswell|Broadwell|Skylake|Cascadelake|Icelake|SapphireRapids)(, (no )?(IBRS|TSX))*\))?"
 _WINDOWS = r"(Intel64|AMD64|ARMv8 \(64-bit\)) Family \d{1,3} Model [0-9A-F]{1,4} +(Stepping|Revision) +[0-9A-F]{1,4}(, (GenuineIntel|AuthenticAMD|Qualcomm Technologies Inc))?"
 _CARD = (r"(NVIDIA|Tesla) [ABGHKLMPTV][0-9]{1,3}S?(-(SXM[2-6]?|PCIE)(-[0-9]{1,3}GB)?| (PCIe|NVL|[0-9]{1,3}GB( HBM[23]e?| PCIe)?))?|"
+         r"NVIDIA (A10G|GH200 480GB|RTX 4000 SFF Ada Generation)|"
          r"NVIDIA GeForce (GTX|RTX) [0-9]{3,4}( Ti)?( SUPER)?( Laptop GPU)?|"
          r"NVIDIA RTX (PRO )?A?[0-9]{4}(( Ada Generation| Blackwell)?( Laptop GPU)?| Blackwell( Server| Workstation| Max-Q Workstation) Edition)")
 WORDS = dict(ref=r"[A-Za-z0-9][\w.-]*(/[\w.()+ -]+){1,6}",
@@ -91,7 +92,7 @@ def computer():
 
 
 def nvidia_card():
-    """Name a card only when the driver or CUDA_VISIBLE_DEVICES singles one out."""
+    """Name the card only when its name is clear."""
     visible = os.environ.get("CUDA_VISIBLE_DEVICES")
     query = "name"
     if visible is not None:
@@ -107,15 +108,20 @@ def nvidia_card():
                                          stderr=subprocess.DEVNULL, timeout=2, encoding="utf-8")
     except (OSError, subprocess.SubprocessError, UnicodeError):
         return None
-    names = []
+    names, listed = [], set()
     for row in output.splitlines():
         if visible is None:
             names.append(row.strip())
             continue
         key, _, name = row.partition(",")
+        name = name.strip()
+        listed.add(name)
         # CUDA also accepts a unique prefix of a GPU UUID.
         if key == visible or (query == "uuid,name" and key.lower().startswith(visible.lower())):
-            names.append(name.strip())
+            names.append(name)
+    # CUDA and nvidia-smi can number the cards in different orders.
+    if query == "index,name" and len(listed) != 1:
+        return None
     if len(names) == 1 and re.fullmatch(_CARD, names[0]):
         return names[0]
     return None
@@ -132,13 +138,19 @@ def room(file, path):
     return 4096
 
 
-def identity(file, args, context):
+def reply_identity(file, backend, together):
+    """What the plan and the run both know about a count."""
     system, machine = computer()
-    if args.backend == "gpu" and system.startswith("Linux "):    # a Windows PC may have a second GPU, and the driver does not say which one answered
+    if backend == "gpu" and system.startswith("Linux "):    # a Windows PC may have a second GPU, and the driver does not say which one answered
         machine = nvidia_card() or machine
-    how = HOW if getattr(args, "together", 1) == 1 else HOW_TOGETHER
-    return dict(sha256=file["sha256"], runtime=file["runtime"], engine=args.engine, on=system, machine=machine,
-                backend=args.backend, prompt=PROMPT, how=how, token_limit=LIMIT, context=context, data=SHA)
+    how = HOW if together == 1 else HOW_TOGETHER
+    return dict(sha256=file["sha256"], runtime=file["runtime"], on=system, machine=machine,
+                backend=backend, prompt=PROMPT, how=how, token_limit=LIMIT, data=SHA)
+
+
+def identity(file, args, context):
+    key = reply_identity(file, args.backend, getattr(args, "together", 1))
+    return dict(key, engine=args.engine, context=context)
 
 
 def question_info(n):

@@ -11,12 +11,14 @@ To ask just one program, add `--runtime litert-lm`, `--runtime llama.cpp` or
 Use the programs for [the four short questions](model-list.md#adding-a-model).
 On Linux the downloads from `./bench setup` work too. Otherwise put
 `llama-server` on your path or install `litert-lm-api` in the Python that runs
-the command. MLX folders take `mlx-lm` on a Mac or on Linux.
+the command. MLX folders take `mlx-lm` on a Mac or on x86-64 Linux.
 On Linux with an NVIDIA card, install `mlx[cuda12]` or `mlx[cuda13]` to match your CUDA version.
 MLX defaults to the GPU and the others to the CPU. To choose, add
 `--backend cpu` or `--backend gpu`.
-On Linux a GPU count names the NVIDIA card if `nvidia-smi`
-finds just one or `CUDA_VISIBLE_DEVICES` selects one by number or UUID.
+On Linux a GPU count records a recognized NVIDIA card name if `nvidia-smi`
+lists just one card with `CUDA_VISIBLE_DEVICES` unset, or if `CUDA_VISIBLE_DEVICES`
+selects one card by UUID or unique UUID prefix, or by a listed index when all
+the cards have the same name.
 
 The number beside a speed is how many of the first 300 questions of the
 GSM8K test set the file answered with the right number. Add `--questions all`
