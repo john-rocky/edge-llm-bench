@@ -1,0 +1,89 @@
+{
+  "conditions": {
+    "chatTemplate": "jinja",
+    "contextTokensAllocated": 2048,
+    "flashAttn": "auto, set to enabled",
+    "passState": "after a full pass",
+    "promptVersion": "noref-2026-10-19",
+    "run": 2,
+    "thinking": false
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "1397F451-724C-4AE8-8218-B7D4BCE4B65B",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 68.44189611661709,
+    "decodeTokensPerSecondWallClock": 68.17658525509563,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 265,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+llama-swa-window",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 14.549970626831055,
+    "interTokenLatencyP95MS": 15.034079551696777,
+    "interTokenLatencyP99MS": 17.69399642944336,
+    "memoryAfterGenerationMB": 274.22281646728516,
+    "memoryAfterLoadMB": 273.98844146728516,
+    "memoryBaselineMB": 273.98844146728516,
+    "memoryFinalResidentMB": 2797.609375,
+    "memoryMedianMB": 275.22281646728516,
+    "memoryMedianResidentMB": 2797.609375,
+    "memoryPeakDuringDecodeMB": 278.22281646728516,
+    "memoryPeakResidentMB": 2797.609375,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1123,
+    "promptTokensPerSecond": 4315.795764472181,
+    "promptTokensPerSecondWallClock": 4235.019393483297,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 4.005461931228638
+  },
+  "model": {
+    "chatTemplateThinking": false,
+    "displayName": "Gemma 4 E2B (w4)",
+    "hfFilePatterns": [
+      "gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf"
+    ],
+    "hfRepoId": "unsloth/gemma-4-E2B-it-qat-GGUF",
+    "id": "unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL",
+    "onDiskSizeMB": 2620,
+    "parameterCountB": 5.12,
+    "primaryFile": "gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf",
+    "quantization": "body Q4_0; embedding Q4_0; ple Q4_0",
+    "sha256": "e531007218dfab990486a5de7676a6932d6ea8dea233d1f698d7c21cf8a16889"
+  },
+  "modelRevision": "66a399f68ddd113b06dff02fca9523e55465d11d",
+  "outputSample": "Here are 25 distinct things an on-device AI can do on a phone that a cloud model cannot:\n\n1. **Real-time, private voice transcription:** On-device AI can process spoken words directly from the microphone without sending audio data to the cloud. This ensures that highly sensitive conversations remain entirely local and private on the user's device.\n2. **Instantaneous offline language translation:** Certain on-device models can perform basic language translation without an internet connection. This allows users to communicate or understand text immediately in remote areas where connectivity is unavailable.\n3. **Biometric authentication for local security:** On-device AI can securely analyze facial scans or fingerprint data directly on the phone's secure enclave. This keeps highly personal authentication data strictly within the device and prevents external servers from accessing it.\n4. **Low-latency gesture recognition for control:** On-device processing enables near-instantaneous recognition of complex hand gestures for controlling applications. This speed is crucial for responsive, real-time interactions that would suffer significant delay with cloud processing.\n5. **Privacy-preserving on-device image tagging:** An AI can analyze photos taken by the camera to tag objects or scenes locally without uploading the raw images. This maintains user privacy by ensuring that",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-31T21:15:35Z",
+  "unit": "ce025995e6"
+}

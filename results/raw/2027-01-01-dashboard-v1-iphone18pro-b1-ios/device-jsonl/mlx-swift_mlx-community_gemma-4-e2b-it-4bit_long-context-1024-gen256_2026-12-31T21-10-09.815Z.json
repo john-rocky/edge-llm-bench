@@ -1,0 +1,83 @@
+{
+  "conditions": {
+    "passState": "after a full pass",
+    "promptVersion": "noref-2026-10-19",
+    "run": 2
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "44847771-EB5B-47FB-9947-73A0993B4D4D",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2554,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 66.34013114532081,
+    "decodeTokensPerSecondWallClock": 66.0820699135772,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 249,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 15.14291763305664,
+    "interTokenLatencyP95MS": 15.50602912902832,
+    "interTokenLatencyP99MS": 15.625,
+    "memoryAfterGenerationMB": 3035.707420349121,
+    "memoryAfterLoadMB": 3035.832420349121,
+    "memoryBaselineMB": 3035.816795349121,
+    "memoryFinalResidentMB": 3232.671875,
+    "memoryMedianMB": 3032.285545349121,
+    "memoryMedianResidentMB": 3232.671875,
+    "memoryPeakDuringDecodeMB": 3273.316795349121,
+    "memoryPeakResidentMB": 3232.875,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1124,
+    "promptTokensPerSecond": 4659.29685143493,
+    "promptTokensPerSecondWallClock": 4515.4881837612265,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 4.112810969352722
+  },
+  "model": {
+    "displayName": "Gemma 4 E2B (PTQ 4-bit)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "mlx-community/gemma-4-e2b-it-4bit",
+    "id": "mlx-community/gemma-4-e2b-it-4bit",
+    "onDiskSizeMB": 1330,
+    "parameterCountB": 2,
+    "primaryFile": "",
+    "quantization": "INT4 (PTQ)",
+    "sha256": "5831829a287136979c3798c420c3e490ec367a13e3ac189c6f18a7002f978480"
+  },
+  "modelRevision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+  "outputSample": "Here are 25 distinct things an on-device AI can do that a cloud model might not, with two full sentences of explanation for each:\n\n1. **Real-time, offline processing of highly sensitive local data.** On-device models can process data immediately without relying on an internet connection, which is crucial for privacy and operational continuity. This capability ensures that sensitive information remains on the user's device, minimizing exposure during transmission.\n\n2. **Instantaneous, low-latency sensor fusion for immediate feedback.** AI running locally can combine data from multiple sensors (like camera, microphone, and accelerometer) in real-time for immediate reactions. This speed is vital for applications requiring instant physical interaction, such as augmented reality navigation or gesture control.\n\n3. **Complete data sovereignty and compliance within a closed environment.** Processing data entirely on the device guarantees that data never leaves the user's control or the specified local network. This is essential for industries with strict regulatory requirements regarding data residency and security.\n\n4. **Predictive maintenance based on continuous local monitoring.** An AI can constantly monitor device performance or machinery health and predict failures before they occur. This continuous, granular monitoring requires immediate local inference to trigger preventative actions.\n\n5. **Highly personalized, context-aware",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-31T21:10:09Z",
+  "unit": "ce025995e6"
+}

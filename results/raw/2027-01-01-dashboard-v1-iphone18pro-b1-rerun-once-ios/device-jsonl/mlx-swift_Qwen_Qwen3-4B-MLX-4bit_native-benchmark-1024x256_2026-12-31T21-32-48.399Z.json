@@ -1,0 +1,65 @@
+{
+  "conditions": {
+    "instrument": "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass": "MLXLLM.Qwen3Model",
+    "mlxPrefillSplit": "512+511+1",
+    "passState": "after a full pass",
+    "run": 2,
+    "runs": 4
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "8A85AB6E-773C-439C-9F21-4164FA2ED2FB",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 41.9411952427405,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 928.3989667892456,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 2460.456916809082,
+    "memoryMedianResidentMB": 2342.15625,
+    "memoryPeakDuringDecodeMB": 2919.128791809082,
+    "memoryPeakResidentMB": 2342.15625,
+    "memoryPostTeardownFootprintMB": 2456.456916809082,
+    "memorySampleCount": 68,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 1102.9740840205573,
+    "wallSeconds": 7.04058301448822
+  },
+  "model": {
+    "displayName": "Qwen3-4B (w4)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "Qwen/Qwen3-4B-MLX-4bit",
+    "id": "Qwen/Qwen3-4B-MLX-4bit",
+    "onDiskSizeMB": 2137,
+    "parameterCountB": 4.02,
+    "primaryFile": "",
+    "quantization": "body 4-bit group 128; embedding 4-bit group 128"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-31T21:32:48Z",
+  "unit": "ce025995e6"
+}

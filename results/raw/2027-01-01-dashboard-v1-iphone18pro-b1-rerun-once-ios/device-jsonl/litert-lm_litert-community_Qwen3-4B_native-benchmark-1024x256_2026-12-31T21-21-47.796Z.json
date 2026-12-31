@@ -1,0 +1,70 @@
+{
+  "conditions": {
+    "enginePackage": "LiteRT-LM's Swift package with one method made public (Engine.initializeForBenchmark) and every turn's counters added to BenchmarkInfo; the engine is the released binary",
+    "instrument": "litert-lm forced benchmark on one engine via BenchmarkApp --task native-benchmark-1024x256",
+    "passState": "after a full pass",
+    "run": 4,
+    "runs": 4,
+    "sampler": "model file: top-k 20, top-p 0.95, temperature 0.6"
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "191457A2-3918-42AF-8255-50E8452A494E",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 41.824530614096226,
+    "finalThermalState": "nominal",
+    "firstStepAtMostMS": 24.71666629018521,
+    "firstTokenLatencyMS": 952.4361225,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-one-engine",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 892.8787460327148,
+    "memoryMedianResidentMB": 896.96875,
+    "memoryPeakDuringDecodeMB": 893.0193710327148,
+    "memoryPeakResidentMB": 896.96875,
+    "memoryPostTeardownFootprintMB": 892.8474960327148,
+    "memorySampleCount": 68,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 1102.8223421842354,
+    "wallSeconds": 7.051545023918152
+  },
+  "model": {
+    "displayName": "Qwen3 4B (.litertlm)",
+    "hfFilePatterns": [
+      "qwen3_4b_mixed_int4.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3-4B",
+    "id": "litert-community/Qwen3-4B",
+    "onDiskSizeMB": 2300,
+    "parameterCountB": 4,
+    "primaryFile": "qwen3_4b_mixed_int4.litertlm",
+    "quantization": "INT4 (mixed, blockwise gs32)",
+    "sha256": "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce"
+  },
+  "modelRevision": "69b011704fdc6859cee4413087e4b6487537afbc",
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-31T21:21:47Z",
+  "unit": "ce025995e6"
+}

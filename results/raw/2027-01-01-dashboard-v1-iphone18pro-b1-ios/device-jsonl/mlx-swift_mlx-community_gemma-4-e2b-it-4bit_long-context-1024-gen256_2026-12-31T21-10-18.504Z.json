@@ -1,0 +1,83 @@
+{
+  "conditions": {
+    "passState": "after a full pass",
+    "promptVersion": "noref-2026-10-19",
+    "run": 4
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "0BCF42C4-B30A-4A30-B657-224260A06733",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2554,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 66.20434098464038,
+    "decodeTokensPerSecondWallClock": 65.94687082590116,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 254,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 15.200018882751465,
+    "interTokenLatencyP95MS": 15.488028526306152,
+    "interTokenLatencyP99MS": 15.663981437683105,
+    "memoryAfterGenerationMB": 3036.894920349121,
+    "memoryAfterLoadMB": 3036.941795349121,
+    "memoryBaselineMB": 3036.941795349121,
+    "memoryFinalResidentMB": 3233.96875,
+    "memoryMedianMB": 3033.426170349121,
+    "memoryMedianResidentMB": 3233.96875,
+    "memoryPeakDuringDecodeMB": 3272.316795349121,
+    "memoryPeakResidentMB": 3233.96875,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1124,
+    "promptTokensPerSecond": 4573.901173649023,
+    "promptTokensPerSecondWallClock": 4426.8702592280115,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 4.125718951225281
+  },
+  "model": {
+    "displayName": "Gemma 4 E2B (PTQ 4-bit)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "mlx-community/gemma-4-e2b-it-4bit",
+    "id": "mlx-community/gemma-4-e2b-it-4bit",
+    "onDiskSizeMB": 1330,
+    "parameterCountB": 2,
+    "primaryFile": "",
+    "quantization": "INT4 (PTQ)",
+    "sha256": "5831829a287136979c3798c420c3e490ec367a13e3ac189c6f18a7002f978480"
+  },
+  "modelRevision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+  "outputSample": "Here are 25 distinct things an on-device AI can do that a cloud model might not, with two full sentences of explanation for each:\n\n1. **Real-time, offline processing of highly sensitive local data.** On-device models can process data immediately without relying on an internet connection, which is crucial for privacy and operational continuity. This capability ensures that sensitive information remains on the user's device, minimizing exposure during transmission.\n\n2. **Instantaneous, low-latency sensor fusion for immediate feedback.** AI running locally can combine data from multiple sensors (like camera, microphone, and accelerometer) in real-time for immediate reactions. This speed is vital for applications requiring instant physical interaction, such as augmented reality navigation or gesture control.\n\n3. **Complete data sovereignty and compliance within a closed environment.** Processing data entirely on the device guarantees that data never leaves the user's control or the specified local network. This is essential for industries with strict regulatory requirements regarding data residency and security.\n\n4. **Predictive maintenance based on continuous local monitoring.** An AI can constantly monitor device performance or machinery health and predict failures before they occur. This continuous, granular monitoring requires immediate local inference to trigger preventative actions.\n\n5. **Highly personalized, context-aware",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-31T21:10:18Z",
+  "unit": "ce025995e6"
+}

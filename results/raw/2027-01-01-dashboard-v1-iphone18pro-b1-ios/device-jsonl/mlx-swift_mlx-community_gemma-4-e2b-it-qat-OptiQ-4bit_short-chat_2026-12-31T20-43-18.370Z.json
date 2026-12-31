@@ -1,0 +1,82 @@
+{
+  "conditions": {
+    "passState": "first pass",
+    "run": 1
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "97E86AB8-761A-4FE9-966A-FA12B26C8402",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 54.1683854298016,
+    "decodeTokensPerSecondWallClock": 53.749126664465955,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 387,
+    "generatedTokenCount": 128,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 18.61405372619629,
+    "interTokenLatencyP95MS": 18.740057945251465,
+    "interTokenLatencyP99MS": 19.122958183288574,
+    "loadTimeSeconds": 1.864400029182434,
+    "memoryAfterGenerationMB": 4669.005325317383,
+    "memoryAfterLoadMB": 4643.630279541016,
+    "memoryBaselineMB": 67.42372131347656,
+    "memoryFinalResidentMB": 686.3125,
+    "memoryMedianMB": 4669.317825317383,
+    "memoryMedianResidentMB": 685.015625,
+    "memoryPeakDuringDecodeMB": 4684.989677429199,
+    "memoryPeakResidentMB": 686.3125,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 21,
+    "promptTokensPerSecond": 56.99072060789837,
+    "promptTokensPerSecondWallClock": 54.213288475848785,
+    "stopReason": "length",
+    "streamedChunkCount": 128,
+    "totalGenerationTimeSeconds": 2.75742506980896
+  },
+  "model": {
+    "displayName": "Gemma 4 E2B (QAT 4-bit)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit",
+    "id": "mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit",
+    "onDiskSizeMB": 1330,
+    "parameterCountB": 2,
+    "primaryFile": "",
+    "quantization": "INT4 (QAT, OptiQ)",
+    "sha256": "910f6199875c26c83c877e066d5f6eb48a9f961106043f60fe67f8414b2d5ea0"
+  },
+  "modelRevision": "6bf302fd09388a30f56fa96789166a9349fd0f51",
+  "outputSample": "Imagine you have a smart device, like your smartphone, a smart speaker, or even a smart camera.\n\n**On-device AI** simply means that the \"brain\" or the \"intelligence\" of the AI lives **right on that device itself**, instead of needing to constantly send your information to a powerful computer in the cloud (like a massive server somewhere else).\n\nHere’s a breakdown using simple analogies:\n\n---\n\n### 1. The Cloud AI (The \"Big Brain\" Analogy)\n\nThink of the **Cloud AI** like a **super-smart librarian** in a huge library.\n\n* **How",
+  "parameters": {
+    "maxTokens": 128,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "short-chat",
+  "timestamp": "2026-12-31T20:43:18Z",
+  "unit": "ce025995e6"
+}

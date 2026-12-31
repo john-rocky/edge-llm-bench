@@ -1,0 +1,138 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2027-01-01T07:12:57+09:00",
+ "written_by": "scripts/session_check.py 232c9069f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Here are 25 distinct things on-device AI lets a phone do that a cloud model cannot: 1. **Real-time, Privacy-Preserving Voice Commands:** On-device AI can proce…",
+   "run_rules": {
+    "871C0C2B-C9CE-4200-AA43-CE5E69E9AFD7": [],
+    "A7AA730D-1FA9-40A0-BC4C-BF59FB91D3C3": [],
+    "E8FDEEAE-3AB1-49EB-9D93-641D20E12826": [],
+    "EF60F601-F990-4135-B6F0-2882C8526AC4": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Imagine your phone, smart watch, or laptop isn't just a tool for calling or browsing the web anymore. It can now *think* or *understand* things right there on …",
+   "run_rules": {
+    "1641D538-9E53-436F-B8A2-24D0855A98D2": [],
+    "350FDBC0-9BAA-4A25-B36C-4FF1F80EDB3B": [],
+    "63EC7FAA-0CA5-4946-8C64-9E23F634E7E5": [],
+    "AD11A4A6-ED35-4CBE-A6AD-4177301B38B4": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Here are 25 distinct things an on-device AI can do on a phone that a cloud model cannot: 1. **Real-time, private voice transcription:** On-device AI can proces…",
+   "run_rules": {
+    "1397F451-724C-4AE8-8218-B7D4BCE4B65B": [],
+    "3FB5B3B6-ADBD-48DE-BA21-61F3A91652E9": [],
+    "4ADE7C9A-8CF4-4CAC-A5F8-D068FBAC7D65": [],
+    "A44E7588-9BA1-43C4-8F2E-17E883268F3F": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Imagine you have a smart device, like your smartphone, a smart speaker, or even a camera. **On-device AI simply means that the \"brain\" or the \"smart thinking\" …",
+   "run_rules": {
+    "28D9875A-5268-4698-B5B8-64860136D4E9": [],
+    "34948569-200F-4E51-9669-8159235B22C8": [],
+    "46F8310A-8E87-4BFA-B730-59C615E716AC": [],
+    "4E7DD8A7-3637-4DF5-8337-FB11A1AD9289": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "4A88E4B7-F923-4A66-B24F-CF185437CCAB": [],
+    "5494671B-1FEC-473B-A550-25B350F55BBA": [],
+    "7B286577-AC6F-4BE5-9B49-1DFEBDC19B5A": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Here are 25 distinct things an on-device AI can do that a cloud model might not, with two full sentences of explanation for each: 1. **Real-time, offline proce…",
+   "run_rules": {
+    "0BCF42C4-B30A-4A30-B657-224260A06733": [],
+    "36A7A0DA-2A2D-4F19-97D3-9CB7525DDFA3": [],
+    "44847771-EB5B-47FB-9947-73A0993B4D4D": [],
+    "91AEA4EE-97A7-4396-BB74-00974A1A87AB": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-e2b-it-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Imagine a computer program that can \"think\" or learn right there on your device, instead of needing to send all that information to a big, powerful computer in…",
+   "run_rules": {
+    "41B07D87-4473-4B1F-9391-606A386C30F6": [],
+    "7AE7D050-3475-466C-BD6B-970FB4D3D3AD": [],
+    "94EB8D6C-3E0C-4F18-B224-A3069F353762": [],
+    "B0A1EEC5-B3F3-4079-86C2-E6BDC2315DFE": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Here are 25 distinct things an on-device AI can do on a phone that a cloud model cannot: 1. **Real-time, private voice transcription:** An on-device AI can lis…",
+   "run_rules": {
+    "01D0BF52-8760-46D2-8021-6A9F0249F187": [],
+    "408AAE2C-DF44-4FFD-9C13-F315EDC8C7FA": [],
+    "BC97DA8D-CCDE-4451-9B34-E4036931DD8F": [],
+    "BFF0B7C8-F03F-4D78-BE47-16F9E8AA781F": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Imagine you have a smart device, like your smartphone, a smart speaker, or even a smart camera. **On-device AI** simply means that the \"brain\" or the \"intellig…",
+   "run_rules": {
+    "97E86AB8-761A-4FE9-966A-FA12B26C8402": [],
+    "9F7068DB-C69B-4D7D-B155-84E35DF0540C": [],
+    "B5A3A7E8-B7A6-40FF-8F5B-C6D846EE2DEE": [],
+    "C30E3CCB-9649-4B57-B1F6-257F76B58281": []
+   }
+  }
+ }
+}

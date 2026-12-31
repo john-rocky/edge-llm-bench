@@ -1,0 +1,65 @@
+{
+  "conditions": {
+    "contextTokensAllocated": 2048,
+    "instrument": "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "passState": "after a full pass",
+    "run": 3,
+    "runs": 4
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "8887EC3D-3E13-4373-84F1-EBA200D4CB45",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 40.97898291120151,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 1138.0599737167358,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 443.2538604736328,
+    "memoryMedianResidentMB": 2647.75,
+    "memoryPeakDuringDecodeMB": 443.2851104736328,
+    "memoryPeakResidentMB": 2647.75,
+    "memoryPostTeardownFootprintMB": 442.2538604736328,
+    "memorySampleCount": 72,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 899.7768339534579,
+    "wallSeconds": 7.365885019302368
+  },
+  "model": {
+    "displayName": "Qwen3-4B (w4)",
+    "hfFilePatterns": [
+      "Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf"
+    ],
+    "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+    "id": "mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf",
+    "onDiskSizeMB": 2269,
+    "parameterCountB": 4.02,
+    "primaryFile": "Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf",
+    "quantization": "body Q4_0; embedding Q4_0"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-31T21:27:18Z",
+  "unit": "ce025995e6"
+}

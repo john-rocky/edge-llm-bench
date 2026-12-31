@@ -1,0 +1,87 @@
+{
+  "conditions": {
+    "passState": "after a full pass",
+    "promptVersion": "noref-2026-10-19",
+    "run": 4,
+    "sampler": "model file: top-k 64, top-p 0.95, temperature 1"
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "871C0C2B-C9CE-4200-AA43-CE5E69E9AFD7",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 90.93921019510505,
+    "decodeTokensPerSecondWallClock": 91.30533293785098,
+    "finalThermalState": "nominal",
+    "firstTokenDecodedMS": 187.57554097101092,
+    "firstTokenDecodedSlackMS": 0.6362079157872236,
+    "firstTokenLatencyMS": 199,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 10.990023612976074,
+    "interTokenLatencyP95MS": 11.050939559936523,
+    "interTokenLatencyP99MS": 11.273980140686035,
+    "memoryAfterGenerationMB": 650.4878463745117,
+    "memoryAfterLoadMB": 650.3472213745117,
+    "memoryBaselineMB": 650.3472213745117,
+    "memoryFinalResidentMB": 791,
+    "memoryMedianMB": 650.3784713745117,
+    "memoryMedianResidentMB": 790.984375,
+    "memoryPeakDuringDecodeMB": 651.3784713745117,
+    "memoryPeakResidentMB": 791,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1123,
+    "promptTokensPerSecond": 6585.581638980854,
+    "promptTokensPerSecondWallClock": 5654.15630606271,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 2.991554021835327
+  },
+  "model": {
+    "displayName": "Gemma 4 E2B (.litertlm)",
+    "hfFilePatterns": [
+      "gemma-4-E2B-it.litertlm"
+    ],
+    "hfRepoId": "litert-community/gemma-4-E2B-it-litert-lm",
+    "id": "litert-community/gemma-4-E2B-it-litert-lm",
+    "onDiskSizeMB": 2650,
+    "parameterCountB": 2,
+    "primaryFile": "gemma-4-E2B-it.litertlm",
+    "quantization": "wNa8o8 (int2/int4/int8 + int8 activations, QAT)",
+    "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"
+  },
+  "modelRevision": "ee5aff3ceb300961612fa38b314dd4ff8dfabea0",
+  "outputSample": "Here are 25 distinct things on-device AI lets a phone do that a cloud model cannot:\n\n1. **Real-time, Privacy-Preserving Voice Commands:** On-device AI can process spoken commands instantly without sending audio data to the cloud. This is crucial for immediate security and privacy, allowing the phone to respond instantly based on local voice recognition.\n2. **Instantaneous Image/Video Processing:** Tasks like real-time background blur, object recognition within a frame, or simple image manipulation can occur directly on the device. This eliminates latency associated with uploading media for cloud processing.\n3. **Offline Functionality for Core Tasks:** Essential features like basic translation, text summarization of local documents, or quick language learning drills can operate without any internet connection. This ensures functionality even in remote or connectivity-poor areas.\n4. **Biometric Authentication and Access Control:** AI models running locally are perfectly suited for secure, fast authentication using facial scans or fingerprint recognition. This maintains the highest level of security by keeping sensitive user data entirely on the hardware.\n5. **Ultra-Low Latency Predictive Text and Autocorrect:** The prediction engine can analyze your specific vocabulary and context extremely quickly for instant word suggestions. This provides a smoother, more seamless",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-31T20:59:21Z",
+  "unit": "ce025995e6"
+}

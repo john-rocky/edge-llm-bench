@@ -1,0 +1,111 @@
+{
+ "campaign": "results/raw/2027-01-01-dashboard-v1-iphone18pro-b1-ios",
+ "phase": "payload",
+ "cells": "matrices/dashboard-text-v1-ios-b1.cells",
+ "device_key": "iphone18pro",
+ "device_display": "iPhone 18 Pro",
+ "device_identifier": "iPhone19,2",
+ "platform": "iphone",
+ "attempt": 1,
+ "started": "2027-01-01 05:30:19",
+ "ended": "2027-01-01 06:16:05",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 1.004 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "verdict": "COMPLETED",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 214.84539531434274,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2027-01-01-dashboard-v1-iphone18pro-b1-anchor-ios",
+     "median": 213.96403726002308,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2027-01-01-dashboard-v1-iphone18pro-b1-anchor-ios",
+     "median": 213.96403726002308,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2027-01-01-dashboard-v1-iphone18pro-b1-anchor-ios",
+     "median": 213.96403726002308,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 1.0041191878112141
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2027-01-01-dashboard-v1-iphone18pro-b1-anchor-ios",
+     "median": 49.825929068835684,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2027-01-01-dashboard-v1-iphone18pro-b1-anchor-ios",
+     "median": 49.825929068835684,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2027-01-01-dashboard-v1-iphone18pro-b1-anchor-ios",
+     "median": 49.825929068835684,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2027-01-01-dashboard-v1-iphone18pro-b1-anchor-ios",
+ "runner_exit": 0,
+ "cells_expected": 9,
+ "cells_with_records": 9,
+ "part": "b1",
+ "release_by": "2027-01-01 08:00",
+ "skipped": [
+  "CELL_SKIP llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat reason=another-public-file-of-this-model-runs-here",
+  "CELL_SKIP core-ai core-ai/gemma4-e2b-gpu short-chat reason=ple-bundle-needs-engine-patch",
+  "CELL_SKIP llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-1024-gen256 reason=another-public-file-of-this-model-runs-here"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1",
+ "pins": {
+  "commit": "232c9069fbd1d53e036ad68f9a76d9a9935ae3de",
+  "on_main_at": "2026-12-31T20:31:09+09:00"
+ }
+}
