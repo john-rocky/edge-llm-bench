@@ -1,0 +1,64 @@
+{
+  "conditions": {
+    "instrument": "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass": "MLXLLM.LlamaModel",
+    "mlxPrefillSplit": "512+511+1",
+    "passState": "first pass",
+    "run": 1,
+    "runs": 4
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "B46AB640-EE35-420E-B59A-C9C98737BC45",
+  "metrics": {
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 63.796918735386015,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 562.7671480178833,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0.5348260402679443,
+    "memoryMedianMB": 1882.4097213745117,
+    "memoryMedianResidentMB": 1939.53125,
+    "memoryPeakDuringDecodeMB": 2239.8315963745117,
+    "memoryPeakResidentMB": 1939.765625,
+    "memoryPostTeardownFootprintMB": 1852.0972213745117,
+    "memorySampleCount": 45,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 1819.5802715325876,
+    "wallSeconds": 4.5817729234695435
+  },
+  "model": {
+    "displayName": "MiniCPM5-2B (w4e8)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "mlboydaisuke/MiniCPM5-2B-MLX-w4e8",
+    "id": "mlboydaisuke/MiniCPM5-2B-MLX-w4e8",
+    "onDiskSizeMB": 1707,
+    "parameterCountB": 2.52,
+    "primaryFile": "",
+    "quantization": "body 4-bit group 32; embedding 8-bit group 32; head 4-bit group 32"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-31T01:34:30Z"
+}

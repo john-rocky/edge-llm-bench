@@ -1,0 +1,64 @@
+{
+  "conditions": {
+    "instrument": "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass": "MLXLLM.LlamaModel",
+    "mlxPrefillSplit": "512+511+1",
+    "passState": "after a full pass",
+    "run": 4,
+    "runs": 4
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "599EC2FE-1CCD-4492-A011-D89BE3966186",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 63.80447225366748,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 551.8951416015625,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 1859.753517150879,
+    "memoryMedianResidentMB": 1925.1875,
+    "memoryPeakDuringDecodeMB": 2267.862892150879,
+    "memoryPeakResidentMB": 1925.1875,
+    "memoryPostTeardownFootprintMB": 1856.753517150879,
+    "memorySampleCount": 44,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 1855.42492189444,
+    "wallSeconds": 4.571346998214722
+  },
+  "model": {
+    "displayName": "MiniCPM5-2B (w4e8)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "mlboydaisuke/MiniCPM5-2B-MLX-w4e8",
+    "id": "mlboydaisuke/MiniCPM5-2B-MLX-w4e8",
+    "onDiskSizeMB": 1707,
+    "parameterCountB": 2.52,
+    "primaryFile": "",
+    "quantization": "body 4-bit group 32; embedding 8-bit group 32; head 4-bit group 32"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-31T02:48:29Z"
+}

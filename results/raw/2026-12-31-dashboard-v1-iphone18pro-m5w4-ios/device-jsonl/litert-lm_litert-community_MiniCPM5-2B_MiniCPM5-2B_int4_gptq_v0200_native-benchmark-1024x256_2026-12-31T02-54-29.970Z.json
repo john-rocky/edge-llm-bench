@@ -1,0 +1,66 @@
+{
+  "conditions": {
+    "enginePackage": "LiteRT-LM's Swift package with one method made public (Engine.initializeForBenchmark) and every turn's counters added to BenchmarkInfo; the engine is the released binary",
+    "instrument": "litert-lm forced benchmark on one engine via BenchmarkApp --task native-benchmark-1024x256",
+    "passState": "after a full pass",
+    "run": 3,
+    "runs": 4,
+    "sampler": "model file: none, the engine's top-k 1"
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "4B836CD6-CB2C-47A5-B0B4-5AE74C71D3B7",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 71.73118486292671,
+    "finalThermalState": "nominal",
+    "firstStepAtMostMS": 14.894834059153371,
+    "firstTokenLatencyMS": 516.0400207499999,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-one-engine",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 542.0965576171875,
+    "memoryMedianResidentMB": 680.046875,
+    "memoryPeakDuringDecodeMB": 542.1590576171875,
+    "memoryPeakResidentMB": 680.046875,
+    "memoryPostTeardownFootprintMB": 542.0965576171875,
+    "memorySampleCount": 39,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 2039.438100308182,
+    "wallSeconds": 4.073583960533142
+  },
+  "model": {
+    "displayName": "MiniCPM5-2B (w4e8)",
+    "hfFilePatterns": [
+      "MiniCPM5-2B_int4_gptq_v0200.litertlm"
+    ],
+    "hfRepoId": "litert-community/MiniCPM5-2B",
+    "id": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200",
+    "onDiskSizeMB": 1545,
+    "parameterCountB": 2.52,
+    "primaryFile": "MiniCPM5-2B_int4_gptq_v0200.litertlm",
+    "quantization": "body INT4 block 32; embedding INT8 per channel; head INT4 block 32"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-31T02:54:29Z"
+}

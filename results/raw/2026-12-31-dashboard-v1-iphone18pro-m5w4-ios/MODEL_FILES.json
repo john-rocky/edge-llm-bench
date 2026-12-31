@@ -1,0 +1,87 @@
+{
+ "litert-lm litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200": {
+  "files": [
+   {
+    "bytes": 1545437184,
+    "file": "MiniCPM5-2B_int4_gptq_v0200.litertlm",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf": {
+  "files": [
+   {
+    "bytes": 1555111360,
+    "file": "MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8": {
+  "files": [
+   {
+    "bytes": 5435,
+    "file": "chat_template.jinja",
+    "sha256": null
+   },
+   {
+    "bytes": 64272,
+    "file": "config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 213,
+    "file": "generation_config.json",
+    "sha256": null
+   },
+   {
+    "bytes": 1707016272,
+    "file": "model.safetensors",
+    "sha256": null
+   },
+   {
+    "bytes": 68721,
+    "file": "model.safetensors.index.json",
+    "sha256": null
+   },
+   {
+    "bytes": 9894271,
+    "file": "tokenizer.json",
+    "sha256": null
+   },
+   {
+    "bytes": 469,
+    "file": "tokenizer_config.json",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "mlx-swift mlx-community/Qwen3-0.6B-4bit": {
+  "files": [
+   {
+    "bytes": 335450584,
+    "file": null,
+    "sha256": "392e8d466d56100ada00eb82031fb854297fc9e389b7d303eba3af114e87bce2"
+   },
+   {
+    "bytes": 11422654,
+    "file": null,
+    "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+   }
+  ],
+  "revision": "73e3e38d981303bc594367cd910ea6eb48349da8"
+ },
+ "mlx-swift openbmb/MiniCPM5-2B-MLX": {
+  "files": [
+   {
+    "bytes": 1416035216,
+    "file": null,
+    "sha256": "c207798696a4a454e7ac211b25227625466c693335941cee8904fb922f295cc1"
+   }
+  ],
+  "revision": "c8c072dbfbc5ce9c8faf3fbff9665b86fdc29c62"
+ }
+}
