@@ -1,0 +1,53 @@
+machine	platform	runtime	release	processor	file	task	asked	replies	build	before	has	lacks	environment	environment_lacks	record	archive	refused
+SM-S942Q	android-arm64	llama.cpp	b13368	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat			snapdragon		-t 4|--device none|-ngl 0|--rest 120	--no-warmup	LD_LIBRARY_PATH={folder}/lib	GGML_HEXAGON_DEVICES|GGML_OPENCL_FA_GMEM	threads=4|build=snapdragon|rest=120	llama-{release}-bin-android-arm64-snapdragon.tar.gz	
+SM-S942Q	android-arm64	llama.cpp	b13368	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat	build=plain		plain		-t 4|--rest 120	bin/llama-server|--no-warmup			threads=4|build=plain|rest=120	llama-{release}-bin-android-arm64.tar.gz	
+SM-S942Q	android-arm64	llama.cpp	b13368 b13642	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat			snapdragon		-t 4				build=snapdragon	llama-{release}-bin-android-arm64-snapdragon.tar.gz	
+SM-S942Q	android-arm64	llama.cpp	b13368	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat	ubatch=512										ubatch
+SM-S942Q	android-arm64	llama.cpp	b13368	gpu	qwen3-0.6b/gguf/Q4_K_M	short-chat			snapdragon		-t 4|-fa on|-ub 1024|--device GPUOpenCL	--no-warmup|--rest	LD_LIBRARY_PATH={folder}/lib	GGML_HEXAGON_DEVICES|GGML_OPENCL_FA_GMEM|GGML_HEXAGON_OPPOLL	threads=4|build=snapdragon	llama-{release}-bin-android-arm64-snapdragon.tar.gz	
+SM-S942Q	android-arm64	llama.cpp	b13642	gpu	qwen3-0.6b/gguf/Q4_K_M	short-chat			snapdragon		-t 4|--device GPUOpenCL	--rest	GGML_OPENCL_FA_GMEM=1	GGML_HEXAGON_DEVICES	threads=4|build=snapdragon|GGML_OPENCL_FA_GMEM=1	llama-{release}-bin-android-arm64-snapdragon.tar.gz	
+SM-S942Q	android-arm64	llama.cpp	b13642	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat			snapdragon		-t 4|--rest 120			GGML_OPENCL_FA_GMEM	threads=4|build=snapdragon|rest=120	llama-{release}-bin-android-arm64-snapdragon.tar.gz	
+SM-S942Q	android-arm64	llama.cpp	b13683	npu	qwen3-0.6b/gguf/Q4_K_M	short-chat			snapdragon		-t 4|--device HTP0	--rest	GGML_HEXAGON_DEVICES=HTP0	GGML_OPENCL_FA_GMEM|GGML_HEXAGON_OPPOLL	threads=4|build=snapdragon	llama-{release}-bin-android-arm64-snapdragon.tar.gz	
+SM-S942Q	android-arm64	llama.cpp	b13132	npu	qwen3-0.6b/gguf/Q4_K_M	short-chat			snapdragon		-t 6|--device HTP0	--rest	GGML_HEXAGON_DEVICES=HTP0	GGML_HEXAGON_OPPOLL	threads=6|build=snapdragon	llama-{release}-bin-android-arm64-snapdragon.tar.gz	
+SM-S942Q	android-arm64	llama.cpp	b11469	npu	qwen3-0.6b/gguf/Q4_K_M	short-chat			snapdragon		-t 6|--device HTP0	--rest	GGML_HEXAGON_DEVICES=HTP0|GGML_HEXAGON_OPPOLL=1		threads=6|build=snapdragon|GGML_HEXAGON_OPPOLL=1	llama-{release}-bin-android-arm64-snapdragon.tar.gz	
+SM-S942Q	android-arm64	executorch	v1.6.0	cpu	*	short-chat					--cpu_threads 8				threads=8		
+SM-S942Q	android-arm64	executorch	v1.6.0	cpu	*	short-chat	threads=6				--cpu_threads 6	--cpu_threads 8			threads=6		
+SM-S942Q	android-arm64	litert-lm	v0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat					--speculative_decoding=off|--sleep_between_iterations=120s	--num_cpu_threads			rest=120	litert-lm-{release}-android-arm64.tar.gz	
+SM-S942Q	android-arm64	litert-lm	v0.21.0	gpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat			opencl		--backend=gpu	--sleep_between_iterations|--num_cpu_threads	LD_LIBRARY_PATH={folder}		build=opencl	litert-lm-{release}-pregpu-android-arm64.tar.gz	
+SM-S942Q	android-arm64	litert-lm	v0.21.0	cpu	qwen3.5-2b/litertlm/*	short-chat					--enable_thinking=false|--sleep_between_iterations=120s				rest=120	litert-lm-{release}-android-arm64.tar.gz	
+SM-S942Q	android-arm64	litert-lm	v0.20.1	cpu	qwen3.5-2b/litertlm/*	short-chat					--speculative_decoding=off	--enable_thinking|--sleep_between_iterations				litert-lm-{release}-android-arm64.tar.gz	
+SM-S942U1	android-arm64	llama.cpp	b13642	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat			snapdragon		-t 4|--rest 120			GGML_OPENCL_FA_GMEM	threads=4|build=snapdragon|rest=120	llama-{release}-bin-android-arm64-snapdragon.tar.gz	
+SM-S942U1	android-arm64	llama.cpp	b13642	gpu	qwen3-0.6b/gguf/Q4_K_M	short-chat			snapdragon		-t 4	--rest		GGML_OPENCL_FA_GMEM	threads=4|build=snapdragon	llama-{release}-bin-android-arm64-snapdragon.tar.gz	
+Pixel 11 Pro	android-arm64	llama.cpp	b13368	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat			snapdragon		-t 4|--rest 120	taskset	LD_LIBRARY_PATH={folder}/lib:/vendor/lib64	GGML_HEXAGON_DEVICES	threads=4|build=snapdragon|LD_LIBRARY_PATH={folder}/lib:/vendor/lib64|rest=120	llama-{release}-bin-android-arm64-snapdragon.tar.gz	
+Pixel 11 Pro	android-arm64	executorch	v1.6.0	cpu	*	short-chat					--cpu_threads 4	taskset			threads=4		
+Pixel 11 Pro	android-arm64	litert-lm	v0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat					--sleep_between_iterations	taskset|--num_cpu_threads			rest=120	litert-lm-{release}-android-arm64.tar.gz	
+Pixel 8a	android-arm64	llama.cpp	b13368	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat			snapdragon	taskset f0	-t 4|--rest 120		LD_LIBRARY_PATH={folder}/lib:/vendor/lib64		threads=4|build=snapdragon|before=taskset f0|LD_LIBRARY_PATH={folder}/lib:/vendor/lib64|rest=120	llama-{release}-bin-android-arm64-snapdragon.tar.gz	
+Pixel 8a	android-arm64	executorch	v1.6.0	cpu	*	short-chat				taskset f0	--cpu_threads 4				threads=4|before=taskset f0		
+Pixel 8a	android-arm64	litert-lm	v0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat					--sleep_between_iterations	taskset|--num_cpu_threads			rest=120	litert-lm-{release}-android-arm64.tar.gz	
+Another phone	android-arm64	llama.cpp	b13368	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat			plain		-t 4|--rest 120	taskset|bin/llama-server|--no-warmup		GGML_HEXAGON_DEVICES	threads=4|build=plain|rest=120	llama-{release}-bin-android-arm64.tar.gz	
+Another phone	android-arm64	executorch	v1.6.0	cpu	*	short-chat					--cpu_threads 4	taskset			threads=4		
+Mac16,9	mac-arm64	executorch	v1.6.0	cpu	*	short-chat					--cpu_threads 8				threads=8		
+Mac16,9	mac-arm64	mlx	0.32.2	gpu	gemma-4-e2b-it/mlx/*	short-chat						--max-kv-size	MLX_SDPA_D512_MIN_KL=1000000		MLX_SDPA_D512_MIN_KL=1000000		
+Mac16,9	mac-arm64	mlx	0.32.2	gpu	gemma-4-26b-a4b-it/mlx/*	short-chat						--max-kv-size	MLX_SDPA_D512_MIN_KL=1000000		MLX_SDPA_D512_MIN_KL=1000000		
+Mac16,9	mac-arm64	mlx	0.32.2	gpu	gemma-4-e4b-it/mlx/*	short-chat						--max-kv-size		MLX_SDPA_D512_MIN_KL			
+Mac16,9	mac-arm64	mlx	0.32.2	gpu	qwen3-0.6b/mlx/*	short-chat						--max-kv-size		MLX_SDPA_D512_MIN_KL			
+Mac16,9	mac-arm64	litert-lm	0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat						--threads					
+AMD Ryzen 7 5800X 8-Core Processor	linux-x64	llama.cpp	b13368	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat					--no-warmup|-t 8	-fa			threads=8		
+Another computer	linux-x64	llama.cpp	b13368	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat					--no-warmup|-t 8	-fa			threads=8		
+AMD Ryzen 7 5800X 8-Core Processor	linux-x64	litert-lm	0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat					--threads 8				threads=8		
+AMD Ryzen 7 5800X 8-Core Processor	linux-x64	litert-lm	0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat	threads=6				--threads 6				threads=6		
+Another computer	linux-x64	litert-lm	0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat					--threads 8				threads=8		
+AMD Ryzen 7 5800X 8-Core Processor	linux-x64	litert-lm	0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat	threads=4				--threads 4				threads=4		
+Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	windows-x64	llama.cpp	b13368	gpu	qwen3-0.6b/gguf/Q4_K_M	short-chat			*		-ngl 99|-fa on	--no-warmup					
+Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)	windows-x64	llama.cpp	b13368	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat			cpu			-fa|-t|--no-warmup			build=cpu		
+Another computer	windows-x64	litert-lm	0.21.0	gpu	qwen3-0.6b/litertlm/*	short-chat											litert-lm: .*two GPUs.*Try --processor cpu
+Pixel 11 Pro	android-arm64	llama.cpp	b13368	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat	build=plain		plain		-t 4|--rest 120	taskset	LD_LIBRARY_PATH={folder}	GGML_HEXAGON_DEVICES	threads=4|build=plain|rest=120	llama-{release}-bin-android-arm64.tar.gz	
+Pixel 8a	android-arm64	llama.cpp	b13368	cpu	qwen3-0.6b/gguf/Q4_K_M	short-chat	build=plain		plain	taskset f0	-t 4|--rest 120		LD_LIBRARY_PATH={folder}		threads=4|build=plain|rest=120	llama-{release}-bin-android-arm64.tar.gz	
+SM-S942Q	android-arm64	litert-lm	v0.20.2	cpu	qwen3.5-2b/litertlm/*	short-chat					--speculative_decoding=off	--sleep_between_iterations|--enable_thinking|--num_cpu_threads				litert-lm-{release}-android-arm64.tar.gz	
+SM-S942Q	android-arm64	litert-lm	v0.18.0	cpu	qwen3.5-2b/litertlm/*	short-chat					--backend=cpu	--speculative_decoding|--sleep_between_iterations|--enable_thinking				litert-lm-{release}-android-arm64.tar.gz	
+SM-S942Q	android-arm64	litert-lm	v0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat		2			--num_iterations=2|--sleep_between_iterations=120s	--num_cpu_threads			rest=120	litert-lm-{release}-android-arm64.tar.gz	
+SM-S942Q	android-arm64	litert-lm	v0.20.2	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat		2			--num_iterations=2	--sleep_between_iterations			rest=0	litert-lm-{release}-android-arm64.tar.gz	
+SM-S942Q	android-arm64	litert-lm	v0.21.0	gpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat		2	opencl		--num_iterations=2	--sleep_between_iterations	LD_LIBRARY_PATH={folder}		build=opencl|rest=0	litert-lm-{release}-pregpu-android-arm64.tar.gz	
+SM-S942Q	android-arm64	litert-lm	v0.21.0	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat	rest=0	2			--num_iterations=2	--sleep_between_iterations			rest=0	litert-lm-{release}-android-arm64.tar.gz	
+SM-S942Q	android-arm64	llama.cpp	b13642	gpu	qwen3-0.6b/gguf/Q4_K_M	short-chat		2	snapdragon		--replies 2	--rest	GGML_OPENCL_FA_GMEM=1	GGML_HEXAGON_DEVICES	threads=4|build=snapdragon|rest=0	llama-{release}-bin-android-arm64-snapdragon.tar.gz	
+Mac16,9	mac-arm64	mlx	0.32.2	gpu	gemma-4-e2b-it/mlx/*	short-chat	rest=0	2			--replies 2	--rest	MLX_SDPA_D512_MIN_KL=1000000		rest=0		
+SM-S942Q	android-arm64	litert-lm	v0.20.2	cpu	qwen3-0.6b/litertlm/Qwen3-0.6B_dynamic_wi4b32_afp32	short-chat	rest=120	2									litert-lm v0.20.2 has no setting for rest. Remove --fact rest=120

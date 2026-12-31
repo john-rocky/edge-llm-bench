@@ -1,0 +1,155 @@
+{"mark":"name:litert-community/Llama-3.2-3B/llama3_2_3b_mixed_int4_gpu.litertlm","bits":"4","told_by":"results/raw/2026-10-20-dashboard-v1-iphone17pro-0180-aa-i7-ios/app-path-native/native_litert-lm_litert-community_Llama-3_2-3B_native-benchmark-1024x256_1.json"}
+{"mark":"name:litert-community/Qwen3-0.6B/qwen3_0_6b_mixed_int4.litertlm","bits":"4","make_up":"4 bit in each of the 2 files that stood under this name"}
+{"mark":"name:litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm","bits":"4","make_up":"2 bit 0.60, 4 bit 0.37, 8 bit 0.02 in each of the 3 files that stood under this name"}
+{"mark":"name:litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it.litertlm","bits":"4","make_up":"4 bit in each of the 3 files that stood under this name"}
+{"mark":"rev:litert-community/LFM3-1.7B-LiteRT@19480fe6a578396991728c48981cbf39407f6bf8/LFM3-1.7B_int4_gpu_ekv2048.litertlm","bits":"4","make_up":"4 bit 1.00; 4.5 bits per weight","content":"sha256:b78c1171786072fe6a820df196392b7823822ab6206bb8df4113051642ecf7a0","bytes":989282304}
+{"mark":"rev:litert-community/MiniCPM5-2B@72a33a326fc70f29cc54d19ac83e841926fbd888/MiniCPM5-2B_int8_v0200.litertlm","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","content":"sha256:b7e9f597d5f649159cbd62c67b3fcf59972313e5c58359d991770ab83369efcb","bytes":2563817472}
+{"mark":"rev:litert-community/MiniCPM5-2B@b7fedfdcdca19e451ba5160b4154e23b9ec84321/MiniCPM5-2B_int4_gptq_v0200.litertlm","bits":"4","make_up":"4 bit 1.00; 4.9 bits per weight","content":"sha256:11252e0fae6ac0bdad7ad66417bd46fc361ffc9c8134dd66d5558c7e220cd063","bytes":1545437184}
+{"mark":"rev:litert-community/MiniCPM5-2B@b7fedfdcdca19e451ba5160b4154e23b9ec84321/MiniCPM5-2B_int8_v0200.litertlm","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","content":"sha256:b7e9f597d5f649159cbd62c67b3fcf59972313e5c58359d991770ab83369efcb","bytes":2563817472}
+{"mark":"rev:mlboydaisuke/edge-llm-bench-files@a2a222b01f95f29f009feb9fb39791aa6e18764a/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf","bits":"4","make_up":"4 bit 1.00; 4.5 bits per weight","content":"sha256:30c0bdbc1ccb8bac35b958281dc0fab1b8f975fb0fc1391096f5d6d2f953731b","bytes":2269269408}
+{"mark":"rev:mlboydaisuke/edge-llm-bench-files@eb0d257b244e7e9f27cc3dc5523494c2e8415222/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf","bits":"4","make_up":"4 bit 1.00; 4.5 bits per weight","content":"sha256:a713fb11a774da7302a23e15373cdcb15c973bd0dbb1eb7863cc4f1a91da5470","bytes":1149231488}
+{"mark":"rev:mlboydaisuke/edge-llm-bench-files@eb0d257b244e7e9f27cc3dc5523494c2e8415222/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf","bits":"4","make_up":"4 bit 1.00; 4.5 bits per weight","content":"sha256:30c0bdbc1ccb8bac35b958281dc0fab1b8f975fb0fc1391096f5d6d2f953731b","bytes":2269269408}
+{"mark":"rev:mlboydaisuke/edge-llm-bench-files@eb0d257b244e7e9f27cc3dc5523494c2e8415222/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf","bits":"4","make_up":"4 bit 1.00; 4.5 bits per weight","content":"sha256:b52506a168e28ee1f038437acf25d503330f84e9b7a865037763034d7a753a87","bytes":15388066016}
+{"mark":"rev:mlboydaisuke/edge-llm-bench-files@eb0d257b244e7e9f27cc3dc5523494c2e8415222/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf","bits":"4","make_up":"4 bit 1.00, 32 bit 0.00; 4.5 bits per weight","content":"sha256:fd92d3dd3b149f816dac246527ef8848cfd4bba286f8625509ea2344e505b137","bytes":14249047136}
+{"mark":"rev:mlboydaisuke/edge-llm-bench-files@f7718c1d5b3662babdb934177db3fa30dca1264b/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf","bits":"4","make_up":"4 bit 1.00; 4.9 bits per weight","content":"sha256:c8b738f8fd857fbf0051abdcbd877de4f7eeba2ed0f0dd9b6e47212d28ad5f0d","bytes":1555111360}
+{"mark":"rev:mlboydaisuke/edge-llm-bench-files@f7718c1d5b3662babdb934177db3fa30dca1264b/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf","bits":"4","make_up":"4 bit 1.00; 4.5 bits per weight","content":"sha256:a713fb11a774da7302a23e15373cdcb15c973bd0dbb1eb7863cc4f1a91da5470","bytes":1149231488}
+{"mark":"rev:mlx-community/DeepSeek-R1-Distill-Qwen-1.5B-4bit@1a8712c8cf8c3892775996a31ba79eff70277762","bits":"4","make_up":"4 bit 1.00; 4.5 bits per weight","content":"sha256:0d03912244de302704c017c4f082ff3e3565aee8e55196d3e553ca295dde78f1","bytes":999901724}
+{"mark":"rev:mlx-community/DeepSeek-R1-Distill-Qwen-1.5B-4bit@933185be1b8f81d9a21dcfa15ff73470d3545240","bits":"4","make_up":"4 bit 1.00; 4.5 bits per weight","content":"sha256:dd7665f85dc652fa59dcf8a735c2360b6d176cc210b54e33a0692dd2d92b14ca","bytes":999901724}
+{"mark":"rev:mlx-community/LFM2.5-1.2B-Instruct-4bit@125e006d991147f3b432249d1bdf0821987f12b0","bits":"4","make_up":"4 bit 1.00; 4.5 bits per weight","content":"sha256:ba0c0d1bffb37070785ed1dcd91c18ba41696506b2db1e201bd68cdf12c9d56a","bytes":658540250}
+{"mark":"rev:mlx-community/Qwen3.5-9B-MLX-8bit@fd3aa6916781bf21adfa105078789171b6be5043","bits":"8","make_up":"8 bit 1.00; 8.5 bits per weight","content":"sha256:3288a4280db4e097ab577687582b7956eff08c5aa7bc38fe71ce5ee3436181dc","bytes":10426592423}
+{"mark":"rev:onnx-community/Qwen3-0.6B-ONNX@da1453100cf3ff33ef56d17983fc7a8648706db6/onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128","bits":"4","content":"sha256:04133e708864050b6f69c8bd2f71d1b907c97b118b4506235a2ad4872c191429"}
+{"mark":"rev:onnx-community/Qwen3-1.7B-ONNX@cc6a06a21d614e9b8e92a6adfab1074d4e7d2438/onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128","bits":"4","content":"sha256:786ae96616448ae05b9f463f3feb48f320eb3f2f924aa92c4b8651903995b376"}
+{"mark":"rev:onnx-community/Qwen3-4B-ONNX@98ddba15d05dede4435afb63f13280abcdbc2a48/onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128","bits":"4","content":"sha256:86a1e432a7bedfd89f0dd2371c13673ff62f283c946de0e9e446cfb19d15bdc7"}
+{"mark":"sha256:01c77fbd925f593014636573b024c162c6b910c4c1372cea010d54955e6942f8","bits":"4","make_up":"4 bit 1.00; 4.7 bits per weight","bytes":1529581168}
+{"mark":"sha256:03e7da1eb1108b50dffaa9bb52cc7bcbad2eb0c66ca990267f480c1e545d2856","bits":"4","make_up":"4 bit 1.00; 4.5 bits per weight","bytes":344671744}
+{"mark":"sha256:10151185d84874c45a1ef42f0db414132e5069bbac87fb759483ea161e1681ce","bits":"4","make_up":"4 bit 1.00; 5.2 bits per weight","bytes":247816192}
+{"mark":"sha256:13c47bcbaf305e4337f280b27c991168b0c624a6d60e00df10f0f23ebd28ad83","bits":"4","make_up":"4 bit 1.00; 4.9 bits per weight","bytes":2342866928}
+{"mark":"sha256:1741e5b2d062b07acf048bf0d2c514dadf2a48f94e2b4aa0cfe069af3838ee2f","bits":"4","make_up":"4 bit 0.85, 6 bit 0.15; 5.0 bits per weight","bytes":1117320800}
+{"mark":"sha256:18fb9fd6b6ac2bc2f5996ecf00c8ef2d57106556c10390ab114e2efc8144378a","bits":"4","make_up":"4 bit 1.00; 4.9 bits per weight","bytes":2579277808}
+{"mark":"sha256:1a8013766b4fd464041c06da612290bd4138c3e73e46b6104c8e9db2fbf7edb1","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":320045056}
+{"mark":"sha256:1d3401ca1b81dc40de154b88a13b654d8ac1838281fd47303aa161f0b825f877","bits":"4","make_up":"4 bit 1.00; 4.7 bits per weight","bytes":1529581168}
+{"mark":"sha256:2366c6c032eafdf6aee60102f2b842a45c082ff61ef4176bcc921d5a48332fa9","bits":"4","make_up":"4 bit 1.00; 5.0 bits per weight","bytes":480854016}
+{"mark":"sha256:25447e2550082aed6145bbc755ec4da5d535f98f6a0c386865fdae2ccb88aed1","bits":"8","make_up":"8 bit 1.00, 32 bit 0.00; 8.0 bits per weight","bytes":964566992}
+{"mark":"sha256:272b0a1ca55f8b39fe636927deffe4049feb93b5eda7c05a5dbbb3141d6d53f8","bits":"4","make_up":"4 bit 1.00; 5.2 bits per weight","bytes":247747696}
+{"mark":"sha256:2abaaca65ecd4cf13cd0acd594cec53d48cae1ef975e30bfa898a7d2f6e7dbc0","bits":"4","make_up":"4 bit 1.00; 4.7 bits per weight","bytes":2190708656}
+{"mark":"sha256:2c2bce5acabc62225108c09bb9ed32d2921895cdcf96f289535243affcca15ca","bits":"4","make_up":"4 bit 1.00; 5.0 bits per weight","bytes":480858112}
+{"mark":"sha256:2eeffef7b51bc3e1225ea69fe7aa5f417397934b56a5b6c20cc068d6fd2c918b","bits":"4","make_up":"4 bit 1.00; 4.5 bits per weight","bytes":977184032}
+{"mark":"sha256:346f9b2e76b95ed904351d4000e68036ab02db4dfad94d34980d021279ce754f","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":614230168}
+{"mark":"sha256:362ec1c906a49bbe1e68b118fdb789b70a713063b00ac914043cbda03bcf3d9a","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":2056729520}
+{"mark":"sha256:36f7f0221bcc42c75291da1d7e3422901024a5b06b9bfa3c02d7feface04f70a","bits":"4","make_up":"4 bit 1.00; 4.9 bits per weight","bytes":736220768}
+{"mark":"sha256:3fd0342054d6039763563946c954a6c192aae4a6d08e27021d5df39f88fc1e9f","bits":"4","make_up":"4 bit 1.00; 4.7 bits per weight","bytes":1529692160}
+{"mark":"sha256:43de8f1dae0fb06f3ce62a1513b8c16c85f1f21b2493f3539ce2dad54a2d38ab","bits":"4","make_up":"4 bit 0.69, 8 bit 0.31; 7.4 bits per weight","content":"sha256:ea57987986ac633232dcb1924128d87ed2e4a92221cbc282656b461acba3a20b","bytes":5222073830}
+{"mark":"sha256:43f41a837c58408192d703a7cf7bb27a3f8b4f8cc1d34c7f79e54f058f966ccc","bits":"4","make_up":"4 bit 1.00; 5.8 bits per weight","bytes":792625152}
+{"mark":"sha256:4c9c30b24a5e9187c36d1a45773dbb2c7f32a8ee8cb5788df97b8d14453bb140","bits":"8","make_up":"8 bit 1.00, 32 bit 0.00; 8.0 bits per weight","bytes":2210907248}
+{"mark":"sha256:4e15a7cc735ae36e9888d341d44bd53c0579153d7a3379aaf958620eea4816e3","bits":"4","make_up":"4 bit 1.00; 5.8 bits per weight","bytes":793034752}
+{"mark":"sha256:4ecfc71299a304e97e8f0ef5134085ecc4b5d414755b8c1709f6b552d20250b9","bits":"4","make_up":"4 bit 1.00; 5.0 bits per weight","bytes":480794160}
+{"mark":"sha256:515e306d390ed0cc9c9ea753d8b2e04f61a279e9052cbb6bcb05761316f4acd6","bits":"4","make_up":"4 bit 1.00; 4.7 bits per weight","bytes":1530216448}
+{"mark":"sha256:51a8e1388f85d6bb26fe81d296642b0c827547df0311c9476881ada648cb5fb9","bits":"4","make_up":"4 bit 1.00; 5.2 bits per weight","bytes":248061952}
+{"mark":"sha256:55169d16d51b0b649c7b95e9b15a367be18c1378cec110a7545f3c4ee5d0647a","bits":"4","make_up":"4 bit 1.00, 32 bit 0.00; 5.3 bits per weight","bytes":6025592832}
+{"mark":"sha256:555579ff2f4fd13379abe69c1c3ab5200f7338bc92471557f1d6614a6e5ab0b4","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":614236160}
+{"mark":"sha256:569fe029f51e55b6377f98ebd7f6d26431bc73e1d632034f5389f2fd720da701","bits":"4","make_up":"4 bit 1.00; 4.8 bits per weight","bytes":2659053760}
+{"mark":"sha256:57e418871e08fc6b2e1408ab56c54a2a18247b03889c99f1af04a6f397d3dfcf","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":808337408}
+{"mark":"sha256:5865aef7b9983e463901ad0683c7f11cde89c86420d239c7fb5f051ded7b070e","bits":"4","make_up":"4 bit 0.94, 5 bit 0.06; 5.1 bits per weight","bytes":1256787360}
+{"mark":"sha256:58da116a6eb563185eb5e8d0b1f1e1116b632a516cadc0285b6da35b9f886a86","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":2603278256}
+{"mark":"sha256:5e7619502ab1d4824ae4c8899d2bf5a87b7b8fff6fc99acf3a9c3bcbe760e5ec","bits":"4","told_by":"results/raw/2026-09-14-catalog-int4-vs-int8-s26-dtypeonly-android/app-path-android/litert-lm-gpu_litert-local_Qwen3-1.7B-wi4b32-gpuflags-norope_native-benchmark-128x256_2026-09-14T03-40-13.864957_run1.json"}
+{"mark":"sha256:6080fa067acd68a8ff32afa915bdbb7ddfa9fa863579d80b640505bf9e0c8e7b","bits":"8","told_by":"results/raw/2026-09-14-catalog-int4-vs-int8-s26-dtypeonly-android/app-path-android/litert-lm-gpu_litert-local_Qwen3-1.7B-wi8-gpuflags-norope_native-benchmark-128x256_2026-09-14T03-35-27.551495_run1.json"}
+{"mark":"sha256:6245f0b2a7baa4648af499924e2f91c1b8444e9f14c0acf203382807c9c680a1","bits":"4","make_up":"4 bit 1.00; 4.9 bits per weight","bytes":4637704192}
+{"mark":"sha256:64ed396fcdae75e5158945c77a08142b1322ce1bbf1be4d2198783119a1169e8","bits":"8","make_up":"8 bit 1.00, 32 bit 0.00; 8.0 bits per weight","bytes":963184864}
+{"mark":"sha256:66064a4e9269cb693e124c4e3040bcb8a446b10bca42663896329495add3861c","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":2056729520}
+{"mark":"sha256:684d4d34adf7176eb47f6026ff65c33d42584737254e5524a8d1ad62edc21b98","bits":"8","make_up":"8 bit 1.00, 32 bit 0.00; 8.0 bits per weight","bytes":963184864}
+{"mark":"sha256:6854cd9677a34e680070b60076793e49aeb3224de7cb4101076b261cb9bf6033","bits":"4","make_up":"4 bit 1.00; 5.6 bits per weight","bytes":406817104,"from":"hf:litert-community/LFM2.5-VL-450M/LFM2.5-VL-450M_int4_fixB.litertlm","revision":"f798d9f253a8d1f10453b1012560062789100c9f"}
+{"mark":"sha256:691ad7b8f585d4cbbcc840e7eedb0824efe867324957fd85f4c3d5593dda65d7","bits":"4","make_up":"4 bit 1.00; 4.5 bits per weight","bytes":343466928}
+{"mark":"sha256:69b35f01759eed765641ab4af589bbe98131fd2825662a086d9037409b8c1295","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":1833451520}
+{"mark":"sha256:6a68623f3e461508c92c436b48a38d5d13b27d177eeb79aebb93b24823a3026d","bits":"4","make_up":"4 bit 1.00; 5.0 bits per weight","bytes":905641984}
+{"mark":"sha256:6c9e9fa5ee8a4e44ae5121bd90520f6e3fa20ab349e6a280486717abd0c4af3c","bits":"4","make_up":"4 bit 1.00; 4.7 bits per weight","bytes":1530216448}
+{"mark":"sha256:70709b132ecc82d756fca386b92e43ab9380451f416a14049ec6f4d89cb5bd37","bits":"8","told_by":"results/raw/2026-11-05-composites-s2-qwen35-gpu-b2-main-s26-android/app-path-android/litert-lm-gpu_litert-local_Qwen3.5-0.8B-int8-composites-b2_native-benchmark-1024x256_2026-11-04T23-34-59.467637_run1.json"}
+{"mark":"sha256:709c8175a93c8211b02c3b132b7271151463645b6f845d3d177175234b463007","bits":"4","make_up":"4 bit 1.00, 32 bit 0.00; 5.3 bits per weight","bytes":5988024320}
+{"mark":"sha256:7243c33c9c6192150ab6da7ac13a9efdc24ff1a653eabc93b2757de4b44b012a","bits":"4","make_up":"4 bit 1.00, 32 bit 0.00; 5.0 bits per weight","bytes":2754070624}
+{"mark":"sha256:7900eb4e7362d88c58782c6f9999bb7a129e03544aa98b8f338ea0cc5d8c22c1","bits":"4","make_up":"4 bit 1.00; 5.2 bits per weight","bytes":497516544}
+{"mark":"sha256:79ca9db8af91e40486a5dfcaf26549180fd6c811ad85f826e3aef20ad0bd565c","bits":"4","make_up":"4 bit 1.00; 5.2 bits per weight","bytes":1298139472,"from":"hf:litert-community/LFM2.5-VL-1.6B/LFM2.5-VL-1.6B_int4_fixB.litertlm","revision":"46fbcd99f8bab9755e567c5e7e916b7905ff30b7"}
+{"mark":"sha256:7a1bb5bc538cd5b81521708ed98c316b99236dece838e4f90dfd8cce22b96466","bits":"4","make_up":"4 bit 0.71, 8 bit 0.29; 7.0 bits per weight","content":"sha256:0ccbb0751f3704ecb5cd6ab50782144c1ea626038e52af092f50670bc002cd8f","bytes":7478790516}
+{"mark":"sha256:7cf87c35cf364d04bd2e6f957e3a0366830ad0b46eca3dd81e0000891fd1284a","bits":"4","make_up":"4 bit 1.00; 5.3 bits per weight","bytes":737314160}
+{"mark":"sha256:81020b48fa6384b867e08e9ff0d101b1dfbb9943ebe98e95854b6bd525c317be","bits":"8","make_up":"8 bit 0.96, 32 bit 0.04; 8.8 bits per weight","bytes":481218880}
+{"mark":"sha256:81b64d05a23b17b34c475f42b3e72fbde62d4b92cc34541f7a8031d0752deafa","bits":"4","make_up":"4 bit 0.87, 6 bit 0.13; 5.1 bits per weight","bytes":688065920}
+{"mark":"sha256:84cdd6fb38730d7ac05c51bca44d4c92a32208e5f8bc7dfc13401b8aeb34b511","bits":"4","make_up":"4 bit 1.00; 5.3 bits per weight","bytes":2191376384}
+{"mark":"sha256:868a11d5cf85629305a8e310e5acbd1bf8024d7a8c963770e97cfbf442cca246","bits":"8","told_by":"results/raw/2026-11-09-npu-native1024-litert-s26-r2-android/app-path-android/litert-lm-npu_Qwen_Qwen3-0.6B_native-benchmark-1024x256_2026-11-09T00-27-42.935099_run1.json"}
+{"mark":"sha256:89b441f8526cae115a3df25929ccb29bd290229160554e116ff5347411adc7f0","bits":"8","told_by":"results/raw/2026-12-25-npu-native1024-litert-s26-android/app-path-android/litert-lm-npu_Qwen_Qwen3-0.6B_native-benchmark-1024x256_2026-12-24T23-07-14.752421_run1.json"}
+{"mark":"sha256:8b4fabb4b90aff05b50722e09ae6fbea71a0d7e8fd9fa15085488125d05d5759","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":2723921920}
+{"mark":"sha256:8e870123f47b20448189dfb6442e24082d05869998097607f0b99102346b285e","bits":"8","make_up":"8 bit 1.00, 32 bit 0.00; 8.0 bits per weight","bytes":1931411456}
+{"mark":"sha256:8ec21a8a36911999f1dbeadbc2d9a84fc4a4c0ba3ff6db44d7bb7e0c7ff9ea81","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":978249216}
+{"mark":"sha256:964f4315c95a9a6036b7e9b7db1566e5cf498061906e8b2227c49aa337c65485","bits":"4","make_up":"4 bit 1.00; 5.2 bits per weight","bytes":1308311552}
+{"mark":"sha256:971bc50080a6ff04e21cd33cd28a319919b3d47b7a05922fbb1e3a4902c5358b","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":2723921920}
+{"mark":"sha256:97e6a9700208f59fce2ceb993cd6c18ea77ada8c2a940f68332004f38a404671","bits":"4","make_up":"4 bit 1.00; 4.9 bits per weight","bytes":736220768}
+{"mark":"sha256:9858563beafbc6d5e0d25fcee3827541515296a9302ed3d088b16a58d4fbe7b8","bits":"4","make_up":"4 bit 1.00; 4.9 bits per weight","bytes":1553670064}
+{"mark":"sha256:9859901f6050df5c4616e31462643b76d0aa2bd395a8863cb6162495c1ef517d","bits":"4","make_up":"4 bit 1.00; 4.7 bits per weight","bytes":2190708656}
+{"mark":"sha256:9937e371bdc57fc57086de63f4d4cce93473a4d2991f095a6badeeb5fda5d8ca","bits":"4","make_up":"4 bit 1.00; 4.7 bits per weight","bytes":1529692160}
+{"mark":"sha256:9eba819938efccfd6044f8af84e3bbfddc639a2bcf32ebc36420e6a649191919","bits":"8","make_up":"8 bit 1.00; 8.5 bits per weight","bytes":97817664}
+{"mark":"sha256:a28b5c59ac204e2e51c1f98d2d6db6982f0e12da59a268fe498edcb33237e906","bits":"4","make_up":"4 bit 1.00; 4.9 bits per weight","bytes":736015744}
+{"mark":"sha256:a38b9af8d8fe150ded7b03387fa1eafa2591eb44e04120fec6fbb6b30396ef59","bits":"8","make_up":"8 bit 0.99, 32 bit 0.01; 8.2 bits per weight","bytes":1683129664}
+{"mark":"sha256:a6b191d201e96b876d14eefb9bc34b7da05cc3951e28d06c3ad252481b36c121","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":403472384}
+{"mark":"sha256:a7c5bc715f5ff8e99a3e8901ce7d2b42b402c669bf24f7c5250747633d0f5891","bits":"4","make_up":"4 bit 1.00, 32 bit 0.00; 4.5 bits per weight","bytes":14249047104}
+{"mark":"sha256:a9367581f4add81dfc3e95e46ad407a0f0050119f37ffb0321de62142cd92451","bits":"4","make_up":"4 bit 1.00; 5.6 bits per weight","bytes":416989184}
+{"mark":"sha256:aabc6fe2f18191cee15304418b2645233bf5f33f22bc8e902e75d255d6f1d703","bits":"4","make_up":"4 bit 1.00; 5.5 bits per weight","bytes":176816128}
+{"mark":"sha256:ab7838cdfc8f77e54d8ca45eadceb20452d9f01e4bfade03e5dce27911b27e42","bits":"4","make_up":"2 bit 0.60, 4 bit 0.37, 8 bit 0.02; 3.3 bits per weight","bytes":2583085056}
+{"mark":"sha256:ac01f9054f5d0d93e795f47b4deb22c8888096d84bd7c800f61b352ca4ac47cd","bits":"4","make_up":"4 bit 1.00; 5.0 bits per weight","bytes":481103872}
+{"mark":"sha256:b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5","bits":"4","make_up":"4 bit 0.87, 6 bit 0.13; 5.0 bits per weight","bytes":730895168}
+{"mark":"sha256:b1baab462f6be49d70eada79d715c2c52cd9ece0cad00bddf6a2c097d23498e9","bits":"4","make_up":"4 bit 1.00; 5.2 bits per weight","bytes":497664000}
+{"mark":"sha256:b21b4d2b7a0c9ef593c4eb00d2e874352189b60bd7ffaac3877a515adab832c2","bits":"8","make_up":"8 bit 1.00, 32 bit 0.00; 8.0 bits per weight","bytes":964861904}
+{"mark":"sha256:b2fd0e7f8e1c13ff99b4046b1d6184595e8ad607c71ad8dba1b46f08c858293e","bits":"4","make_up":"4 bit 0.98, 8 bit 0.02; 3.9 bits per weight","bytes":3193123456}
+{"mark":"sha256:b3f55b45ffc6f561eb373d77b5bf6dd7bc9fc6ead666360c56b8730d85620b89","bits":"4","make_up":"4 bit 1.00; 4.7 bits per weight","bytes":2198585344}
+{"mark":"sha256:b6a723115efa510d3b3215db1e26790dae84cd08c2134a764f3d194f1f0c3376","bits":"8","make_up":"8 bit 1.00; 8.5 bits per weight","bytes":98653248}
+{"mark":"sha256:b808b328d845a600a33c5295f93d9217487317bd334dbc91b2a8d50e26e60ad0","bits":"4","make_up":"4 bit 1.00; 4.9 bits per weight","bytes":360822960,"from":"hf:litert-community/SmolVLM2-500M/SmolVLM2-500M.litertlm","revision":"fb4a60507747543d408de0c0ccec13e5a23c9c17"}
+{"mark":"sha256:b931889ac060fb563f5ae20b3f4ebc772297f15f77cdb9b0f55b1b25a160b325","bits":"4","make_up":"4 bit 1.00; 4.7 bits per weight","bytes":2198475104}
+{"mark":"sha256:c29a41cdf4148ec9f4b6e57f8e598728a05a189fdc7ca0764b013b78f9dfd52f","bits":"4","make_up":"4 bit 1.00; 5.2 bits per weight","bytes":247808000}
+{"mark":"sha256:c3b948cf44754111c574c9d6970a9311f1c07dc021323cf2d7076f76389313be","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":1105464896}
+{"mark":"sha256:c3f38ea08cd6cec3af2f823dc5ac42f99d51c406bab5da601369f73747d53afe","bits":"4","make_up":"4 bit 1.00; 5.1 bits per weight","bytes":2371600384}
+{"mark":"sha256:c4a9b7289365ab80fe599b844b77ad253eb3c53fb0e5d963d699146a6f01255e","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":1597922856}
+{"mark":"sha256:c6718c2d7472f1f8566eb992c95b995a6626e407e582192070c73f36dcfcd1a3","bits":"4","make_up":"4 bit 1.00; 4.7 bits per weight","bytes":2186723328}
+{"mark":"sha256:c7459b50c026179b0728211c87a1ca347fe42c6dced45dd61dd3aa546ea835f5","bits":"8","told_by":"results/raw/2026-11-05-composites-s1-qwen35-gpu-b6-flat-s26-android/app-path-android/litert-lm-gpu_litert-local_Qwen3.5-0.8B-int8-composites-b6_native-benchmark-1024x256_2026-11-04T23-04-24.082643_run1.json"}
+{"mark":"sha256:c9065e28358a1f2f61a9c0d86172d6d16254d0f9097a519e82fc1346c17f9c62","bits":"4","make_up":"4 bit 1.00; 5.5 bits per weight","bytes":176756720}
+{"mark":"sha256:cf481776bcb16fe539a38c924a67fc213bb5ee55e6fa600729f060e64849066b","bits":"4","make_up":"4 bit 1.00; 5.0 bits per weight","bytes":1783424544}
+{"mark":"sha256:d0526bea21ff9d1be924bdb2ece07610b13f525675a8f0d8ec21f74e7b10ad90","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":3673423872}
+{"mark":"sha256:d1bc816351be3862c16b443bcabf6ba81efcba7507d45429e5571bd2861a966c","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":978249216}
+{"mark":"sha256:d4444d51f0c08142f57e16097673150f3ea02900a00b29a58a41f6e7578db251","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":959627232}
+{"mark":"sha256:e3e290109da4388d65a17510a0c66af91c8039f52d2c465868dbc43c09a776cf","bits":"4","make_up":"4 bit 1.00; 4.5 bits per weight","bytes":344437808}
+{"mark":"sha256:e63de494245079dd461cb39d03c4be22b9df7844aa68b57f3110668da8e1453b","bits":"4","make_up":"4 bit 1.00, 32 bit 0.00; 4.7 bits per weight","bytes":4300967936}
+{"mark":"sha256:e82a21570b9f0c90d9d598b3e325b3e02f167e32bd436668f5671eabfa071e2e","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":613903408}
+{"mark":"sha256:ea2c773ec678d44ffca43c0fca21a46622fd812fb9b53706f82d966d02e3c468","bits":"4","make_up":"4 bit 1.00; 4.8 bits per weight","bytes":1834436960}
+{"mark":"sha256:ec2d5801640099e97d8d7e8003ad4d81f336e757811f03a26173dddf386602fd","bits":"4","make_up":"4 bit 0.86, 6 bit 0.14; 4.9 bits per weight","bytes":1561318368}
+{"mark":"sha256:f0794bc77efeaaf4f7af815f04c483b19b8f2ae4a102cef1b7b760a25848a18e","bits":"4","make_up":"4 bit 1.00; 4.8 bits per weight","bytes":2659057664}
+{"mark":"sha256:f2bc23da169708bfe5b6186f10156cffc764e700d491187eac2b442abc5ac0dd","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":2168207360}
+{"mark":"sha256:f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc","bits":"4","make_up":"4 bit 0.98, 8 bit 0.02; 3.1 bits per weight","bytes":3654467584}
+{"mark":"sha256:f40c1c2bfededabc1cc7af72fa025c3d8855c3e9cc3125df11188dc6954b9418","bits":"4","make_up":"4 bit 1.00; 5.1 bits per weight","bytes":2088452096}
+{"mark":"sha256:f4d0be6c412e1310d43335d804ba4e4ed6aaad320f575ee31d0a9951b479b529","bits":"4","make_up":"4 bit 1.00, 32 bit 0.00; 5.0 bits per weight","bytes":2754070624}
+{"mark":"sha256:f85136cfd308676e8da5182ca4f29a5d4d63d9bb3d230d9c6e837d5b39a05086","bits":"8","make_up":"8 bit 0.96, 32 bit 0.04; 8.8 bits per weight","bytes":481218880}
+{"mark":"sha256:f8909326639011c6123126c06c4f7d205857b1915c8b49de6844522fe5d211f2","bits":"8","told_by":"results/raw/2026-10-08-dashboard-npu-litert-v1-s26-android/app-path-android/litert-lm-npu_Qwen_Qwen3-0.6B_short-chat_2026-10-08T01-40-33.745114_run1.json"}
+{"mark":"sha256:fa4ac3259404567c7f82533746549eed94e2e1c8222095706c63cce17653c68a","bits":"8","make_up":"8 bit 1.00, 32 bit 0.00; 8.0 bits per weight","bytes":2119744416}
+{"mark":"sha256:faa60663b333290c1496c499828b21d3e3254a788cacd8cce917ce0f761a2dc9","bits":"8","make_up":"8 bit 1.00; 8.0 bits per weight","bytes":1597931520}
+{"mark":"sha256:fbc610e784b34999366b7c253602a3fc327d4fea6060e3a6dac79a335a247b12","bits":"4","make_up":"4 bit 1.00; 5.1 bits per weight","bytes":2119565312}
+{"mark":"sha256:fe9e66116cf730440c0a7b7689240de5191e9d5548b9c255e1bba287292c0e37","bits":"8","make_up":"8 bit 0.96, 32 bit 0.04; 8.8 bits per weight","bytes":481312768}
+{"mark":"sha256:9378bc471710229ef165709b62e34bfb62231420ddaf6d729e727305b5b8672d","bits":"4","make_up":"4 bit 0.84, 6 bit 0.14, 16 bit 0.01, 32 bit 0.01; 5.3 bits per weight","bytes":3106736256}
+{"mark":"sha256:ac0069ebccd39925d836f24a88c0f0c858d20578c29b21ab7cedce66ee576845","bits":"4","make_up":"4 bit 0.84, 6 bit 0.14, 16 bit 0.01, 32 bit 0.01; 5.3 bits per weight","bytes":3106735776}
+{"mark":"sha256:a67d147c4b461fd5ad394acffa954ecc8686970671d2de8562d6db8888181011","bits":"4","make_up":"4 bit 0.84, 6 bit 0.14, 16 bit 0.01, 32 bit 0.01; 5.3 bits per weight","bytes":3106731392}
+{"mark":"sha256:f3504b387ee0962b2b041cf3691b1520118822642d67c5294f85ea62c68614b3","bits":"4","make_up":"4 bit 0.84, 6 bit 0.14, 16 bit 0.01, 32 bit 0.01; 5.3 bits per weight","bytes":3106731392}
+{"mark":"sha256:c8a189e581b1bf2d521792f3a1976358d737937e876c86bcdef1a979766947d6","bits":"4","make_up":"4 bit 0.84, 6 bit 0.14, 16 bit 0.01, 32 bit 0.01; 5.3 bits per weight","bytes":3106731136}
+{"mark":"sha256:519b9793ed6ce0ff530f1b7c96e848e08e49e7af4d57bb97f76215963a54146d","bits":"4","make_up":"4 bit 0.84, 6 bit 0.14, 16 bit 0.01, 32 bit 0.01; 5.3 bits per weight","bytes":4977169568}
+{"mark":"sha256:dff0ffba4c90b4082d70214d53ce9504a28d4d8d998276dcb3b8881a656c742a","bits":"4","make_up":"4 bit 0.84, 6 bit 0.14, 16 bit 0.01, 32 bit 0.01; 5.3 bits per weight","bytes":4977169088}
+{"mark":"sha256:da4f2efe4ce09d272fd6f85ce3c5ecdbf282ff841e7b2d01b69106e7d5a1d98c","bits":"4","make_up":"4 bit 0.84, 6 bit 0.14, 16 bit 0.01, 32 bit 0.01; 5.3 bits per weight","bytes":4977164672}
+{"mark":"sha256:e1bc442709fe780aa4b2ec9b22c16a7fcdff542f17f01ed0e3203114d28f9f34","bits":"4","make_up":"4 bit 0.84, 6 bit 0.14, 16 bit 0.01, 32 bit 0.01; 5.3 bits per weight","bytes":4977164672}
+{"mark":"sha256:ced37f54b80068fe65e95c6dd79ac88cddc227e179fd1040b8f751b1e5bdf849","bits":"4","make_up":"4 bit 0.84, 6 bit 0.14, 16 bit 0.01, 32 bit 0.01; 5.3 bits per weight","bytes":4977164416}
+{"mark":"sha256:ec691a95ea176bfd9a7839f3347bb5fece084a4665813f6db199ea58ffb53945","bits":"4","make_up":"4 bit 0.87, 6 bit 0.13; 5.2 bits per weight","bytes":396705472}
+{"mark":"sha256:381f105b617ecf6bea892353cb15865d3feabcb0763642ec1429d48b86768ec1","bits":"4","make_up":"4 bit 0.87, 6 bit 0.13; 5.2 bits per weight","bytes":396705344}
+{"mark":"sha256:7621203e9155a99417a545bdda33cb0e9786d5f7e80894772791c38e319d0281","bits":"4","make_up":"4 bit 0.87, 6 bit 0.13; 5.2 bits per weight","bytes":396705248}
+{"mark":"sha256:e773ccf7adfa50fcabfa5ea0e30312e11f0e83bf4ae00e6a38503e49358d1952","bits":"4","make_up":"4 bit 0.87, 6 bit 0.13; 5.2 bits per weight","bytes":396705152}
+{"mark":"sha256:e772613570fbc80ac0bb0653e453c5eaa8c6e6fe7a441e4a2290ae348a36a328","bits":"4","make_up":"4 bit 0.87, 6 bit 0.13; 5.2 bits per weight","bytes":396704704}
+{"mark":"sha256:e99034f004445b16ff9bbd91bdd7f025d1dd4cf2c26d372c27f6177105475527","bits":"4","make_up":"4 bit 0.87, 6 bit 0.13; 5.2 bits per weight","bytes":396704672}
+{"mark":"sha256:dd4750858c52f1c040e9ff4f54ba9365e11e8e81021abffd9b9c02646cf334d7","bits":"4","make_up":"4 bit 0.87, 6 bit 0.13; 5.2 bits per weight","bytes":396704672}
+{"mark":"sha256:ba491cf470c3cadc624e4c8d6c9a27c998809e8ba8eb938d1689ae87e024b6b7","bits":"4","make_up":"4 bit 0.85, 6 bit 0.15; 5.1 bits per weight","bytes":1107409376}
+{"mark":"sha256:8f6da508f16926c49196d1bf8faecb47aef679227bc69a1d0bc9081c37b15e99","bits":"4","make_up":"4 bit 0.85, 6 bit 0.15; 5.1 bits per weight","bytes":1107409280}
+{"mark":"sha256:dbc27452971c440c0b94483fe6c101cf950ea50af6bcafe1282353c3886e6366","bits":"4","make_up":"4 bit 0.85, 6 bit 0.15; 5.1 bits per weight","bytes":1107409120}
+{"mark":"sha256:921e18a0c65e97f7a8a98fc41f7a00c78b352ec5d0592a78a6e6fd923274f6a0","bits":"4","make_up":"4 bit 0.86, 6 bit 0.14; 5.0 bits per weight","bytes":2497281152}
+{"mark":"sha256:96fd39fa356d936f2d1c6ddd513c699b5a7ad662c9812728d5f4b98907f1a45d","bits":"4","make_up":"4 bit 0.86, 6 bit 0.14; 5.0 bits per weight","bytes":2497281088}
+{"mark":"sha256:3c129e72a7576bfff7c5f6b59be49990396cffd527baaee825b12f942705a297","bits":"4","make_up":"4 bit 0.86, 6 bit 0.14; 5.0 bits per weight","bytes":2497280800}
+{"mark":"name:mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf","bits":"4","content":"sha256:c8b738f8fd857fbf0051abdcbd877de4f7eeba2ed0f0dd9b6e47212d28ad5f0d"}
+{"mark":"name:mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B-Q4_0-pure.gguf","bits":"4","content":"sha256:a713fb11a774da7302a23e15373cdcb15c973bd0dbb1eb7863cc4f1a91da5470"}
+{"mark":"name:mlboydaisuke/edge-llm-bench-files/Qwen3-4B-Q4_0-pure.gguf","bits":"4","content":"sha256:30c0bdbc1ccb8bac35b958281dc0fab1b8f975fb0fc1391096f5d6d2f953731b"}

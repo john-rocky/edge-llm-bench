@@ -1,0 +1,1 @@
+{"id": "speed", "label": "Decode and prompt speed", "measures": ["decode_tps", "prefill_tps"]}

@@ -1,0 +1,48 @@
+{"id": "measured beside another release", "label": "measured beside another release", "views": [], "compare": true, "when": {"guest": true}}
+{"id": "set refused by its own check", "label": "set refused by its own check", "views": ["*"], "compare": false, "when": {"refused": true}}
+{"id": "clock ceiling fell", "label": "clock ceiling fell", "views": ["*"], "compare": true}
+{"id": "phone held back from the start", "label": "phone held back from the start", "views": ["*"], "compare": true}
+{"id": "other programs kept the machine busy", "label": "other programs kept the machine busy", "views": ["*"], "compare": false, "when": [{"state.before.others": true}, {"state.after.others": true}]}
+{"id": "the phone was warm when it started", "label": "the phone was warm when it started", "views": [], "compare": true, "when": [{"kind": "Android", "state.before.warm": {"any": true}}, {"kind": "iPhone", "state.before.warm": {"any": true}}], "order": [{}]}
+{"id": "the clock of the processor was held down when it started", "label": "the clock of the processor was held down when it started", "views": [], "compare": true, "when": [{"kind": "Android", "processor": "cpu", "state.before.clock_limit": {"below": 0.95}}, {"kind": "Android", "processor": "gpu", "state.before.clock_limit": {"below": 1}}, {"kind": "Android", "processor": "npu", "state.before.clock_limit": {"below": 1}}], "order": [{}]}
+{"id": "another program used the GPU", "label": "another program used the GPU", "views": [], "compare": true, "when": {"kind": "Mac", "processor": "gpu", "state.gpu_others": {"above": 0.99}}, "order": [{}]}
+{"id": "measured to test a helper model", "label": "measured to test a helper model", "views": [], "compare": false, "when": [{"task": "short-chat-from-text-gen256"}, {"task": "short-chat-code-gen256"}, {"task": "short-chat-sums-gen256"}, {"task": "short-chat-japanese-gen256"}]}
+{"id": "older way of measuring", "label": "older way of measuring", "views": ["*"], "compare": true}
+{"id": "comparison set", "label": "comparison set", "views": ["*"], "compare": true}
+{"id": "trial setting", "label": "trial setting", "views": ["newest", "day"], "compare": true}
+{"id": "not the published package", "label": "not the published package", "views": ["*"], "compare": true}
+{"id": "cache switched off", "label": "cache switched off", "views": ["newest", "day"], "compare": true}
+{"id": "filled prompt", "label": "filled prompt", "views": ["*"], "compare": true}
+{"id": "reply speed fell", "label": "reply speed fell", "views": [], "compare": true}
+{"id": "two clocks disagree", "label": "two clocks disagree", "views": [], "compare": true}
+{"id": "own build", "label": "own build", "views": [], "compare": true}
+{"id": "other programs ran beside it", "label": "other programs ran beside it", "views": [], "compare": true}
+{"id": "answer at this length not checked", "label": "answer at this length not checked", "views": [], "compare": true}
+{"id": "the reply repeats itself", "label": "the reply repeats itself", "views": [], "compare": true}
+{"id": "the reply never mentions what was asked", "label": "the reply never mentions what was asked", "views": [], "compare": true}
+{"id": "the reply does not answer the question", "label": "the reply does not answer the question", "views": [], "compare": true}
+{"id": "the reply uses almost no word of the question", "label": "the reply uses almost no word of the question", "views": [], "compare": true}
+{"id": "the reply is in Chinese, to an English question", "label": "the reply is in Chinese, to an English question", "views": [], "compare": true}
+{"id": "the reply is in Portuguese, to an English question", "label": "the reply is in Portuguese, to an English question", "views": [], "compare": true}
+{"id": "the model itself repeats this word", "label": "the model itself repeats this word", "views": [], "compare": true}
+{"id": "only the first 200 characters of the reply are kept, so it cannot be judged", "label": "only the first 200 characters of the reply are kept, so it cannot be judged", "views": [], "compare": true}
+{"id": "each of these launches also built the engine's file cache", "label": "each of these launches also built the engine's file cache", "views": ["*"], "compare": false}
+{"id": "llama.cpp's clock in the test app was wrong until 5 December 2026", "label": "llama.cpp's clock in the test app was wrong until 5 December 2026", "views": [], "compare": false, "wrong": true, "measures": ["prefill_tps"]}
+{"id": "one repeated token", "label": "one repeated token", "views": [], "compare": false, "wrong": true, "measures": ["prefill_tps", "ttft_ms"]}
+{"id": "too few prompt tokens for a speed", "label": "too few prompt tokens for a speed", "views": [], "compare": true, "measures": ["prefill_tps"], "when": {"passes.prompt_tokens": {"below": 100}}, "order": [{}]}
+{"id": "still rising: pass 5 over the middle of passes 2 to 4, reply *", "label": "still rising", "views": [], "compare": true, "measures": ["decode_tps"]}
+{"id": "still rising: pass 5 over the middle of passes 2 to 4, *", "label": "still rising", "views": [], "compare": true, "measures": ["prefill_tps", "ttft_ms"]}
+{"id": "slowed down during its runs, reply: *", "label": "slowed down during its runs", "views": [], "compare": true, "measures": ["decode_tps"]}
+{"id": "slowed down during its runs, prompt: *", "label": "slowed down during its runs", "views": [], "compare": true, "measures": ["prefill_tps"]}
+{"id": "slowed down during its runs, first token: *", "label": "slowed down during its runs", "views": [], "compare": true, "measures": ["ttft_ms"]}
+{"id": "did not hold its speed during its runs, reply: *", "label": "did not hold its speed during its runs", "views": [], "compare": true, "measures": ["decode_tps"]}
+{"id": "did not hold its speed during its runs, prompt: *", "label": "did not hold its speed during its runs", "views": [], "compare": true, "measures": ["prefill_tps"]}
+{"id": "did not hold its speed during its runs, first token: *", "label": "did not hold its speed during its runs", "views": [], "compare": true, "measures": ["ttft_ms"]}
+{"id": "a run started with less than 20 % of the battery", "label": "a run started with less than 20 % of the battery", "views": [], "compare": true}
+{"id": "a launch did not start at the heat state nominal (*)", "label": "a launch did not start at the heat state nominal", "views": [], "compare": true}
+{"id": "the phone was already hot when a counted run began (*)", "label": "the phone was already hot when a counted run began", "views": [], "compare": true}
+{"id": "a release that reads a long prompt too slowly on *", "label": "a release that reads a long prompt too slowly", "views": [], "compare": true}
+{"id": "more threads than cores (*)", "label": "more threads than cores", "views": [], "compare": true}
+{"id": "ran with the file made for the *", "label": "ran with a file made for another processor", "views": [], "compare": true}
+{"id": "* counted runs left out: no peak or no steady value", "label": "counted runs left out: no peak or no steady value", "views": [], "compare": true, "measures": ["memory_mb", "memory_steady_mb"]}
+{"id": "its own page calls it a test file", "label": "its own page calls it a test file", "views": [], "compare": false, "wrong": true}

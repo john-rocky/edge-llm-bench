@@ -1,0 +1,10 @@
+# add.py model example-2b --label "Example 2B" and these options	what stands in the line of the model (- = no field), or what the refusal says
+-	-
+--thinks on	{"itself": true}
+--thinks off --say off	{"itself": false, "say": false}
+--say on	{"say": true}
+--say llama.cpp=off	{"say": {"llama.cpp": false}}
+--thinks off --say llama.cpp=off --say mlx=on	{"itself": false, "say": {"llama.cpp": false, "mlx": true}}
+--say maybe	refused: on, off or RUNTIME=on
+--say on --say llama.cpp=off	refused: once for every runtime, or by name
+--say lama.cpp=off	refused: No runtime lama.cpp

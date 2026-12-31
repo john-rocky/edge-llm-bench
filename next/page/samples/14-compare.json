@@ -1,0 +1,101 @@
+{
+  "contract": 2,
+  "title": "Engine comparisons",
+  "legend": "Green marks a result selected for this comparison.",
+  "made": {"at": "2026-12-29T12:00:00Z", "source": "Example lab, run 28", "link": "https://example.org/lab"},
+  "measures": [
+    {
+      "id": "decode_tps",
+      "label": "Decode",
+      "unit": "tokens/s",
+      "better": "high",
+      "about": "Output tokens per second.",
+      "digits": [[99.95, 0], [9.995, 1], [0, 2]]
+    }
+  ],
+  "views": [{"id": "newest", "label": "Newest", "about": "Last measurement."}],
+  "machines": [{"id": "studio", "label": "Studio workstation", "kind": "Desktop"}],
+  "processors": [{"id": "gpu", "label": "GPU"}],
+  "tasks": [{"id": "text-1k", "label": "Text, 1K in, 256 out"}],
+  "models": [
+    {"id": "qwen3-4b", "label": "Qwen3-4B", "link": "https://example.org/models/4b"},
+    {"id": "reed-1b", "label": "Reed 1B"},
+    {"id": "lark-2b", "label": "Lark_2.0B"}
+  ],
+  "conditions": [{"id": "4bit", "label": "4 bit"}],
+  "runtimes": [
+    {"id": "mlx", "label": "MLX", "link": "https://example.org/engines/mlx"},
+    {"id": "llama-cpp", "label": "llama.cpp"},
+    {"id": "quartz-next", "label": "Quartz Next", "about": "An experimental engine."}
+  ],
+  "rows": [
+    {
+      "id": "r1",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {
+        "mlx": {
+          "all": [1],
+          "show": {"newest": {"decode_tps": 1}},
+          "best": {"newest": []},
+          "best_in": {"mlx~llama-cpp": {"newest": ["decode_tps"]}}
+        },
+        "llama-cpp": {"all": [2], "show": {"newest": {"decode_tps": 2}}}
+      }
+    },
+    {
+      "id": "r2",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {
+        "mlx": {"all": [3], "show": {"newest": {"decode_tps": 3}}},
+        "quartz-next": {
+          "all": [4],
+          "show": {"newest": {"decode_tps": 4}},
+          "best": {"newest": ["decode_tps"]},
+          "best_in": {"mlx~quartz-next": {"newest": ["decode_tps"]}}
+        }
+      }
+    },
+    {
+      "id": "r3",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "lark-2b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "open": {"newest": ["MLX and llama.cpp had too few runs to compare."]},
+      "cells": {
+        "mlx": {"all": [5], "show": {"newest": {"decode_tps": 5}}, "best_in": {}},
+        "llama-cpp": {"all": [6], "show": {"newest": {"decode_tps": 6}}, "best_in": {}}
+      }
+    }
+  ],
+  "numbers": {
+    "1": {"runtime": "mlx", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 40}}},
+    "2": {"runtime": "llama-cpp", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 30}}},
+    "3": {"runtime": "mlx", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 55}}},
+    "4": {"runtime": "quartz-next", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 70}}},
+    "5": {"runtime": "mlx", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 60}}},
+    "6": {"runtime": "llama-cpp", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 65}}}
+  },
+  "compares": [
+    {"id": "all", "label": "All runtimes"},
+    {"id": "mlx~llama-cpp", "label": "MLX and llama.cpp", "runtimes": ["mlx", "llama-cpp"]},
+    {"id": "mlx~quartz-next", "label": "MLX and Quartz Next", "runtimes": ["mlx", "quartz-next"]},
+    {
+      "id": "llama-cpp~quartz-next",
+      "label": "llama.cpp and Quartz Next",
+      "runtimes": ["llama-cpp", "quartz-next"]
+    }
+  ]
+}

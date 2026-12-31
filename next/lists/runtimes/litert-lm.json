@@ -1,0 +1,240 @@
+{
+  "id": "litert-lm",
+  "label": "LiteRT-LM",
+  "kinds": [
+    "litertlm"
+  ],
+  "releases": "pypi:litert-lm",
+  "programs": {
+    "mac-arm64": {
+      "python": "litert-lm",
+      "program": "python",
+      "version": {
+        "run": [
+          "{program}",
+          "-c",
+          "from importlib.metadata import version; print(version('litert-lm'))"
+        ],
+        "read": "^(\\S+)\\s*$"
+      }
+    },
+    "linux-x64": {
+      "python": "litert-lm",
+      "program": "python",
+      "version": {
+        "run": [
+          "{program}",
+          "-c",
+          "from importlib.metadata import version; print(version('litert-lm'))"
+        ],
+        "read": "^(\\S+)\\s*$"
+      }
+    },
+    "windows-x64": {
+      "python": "litert-lm",
+      "program": "python",
+      "version": {
+        "run": [
+          "{program}",
+          "-c",
+          "from importlib.metadata import version; print(version('litert-lm'))"
+        ],
+        "read": "^(\\S+)\\s*$"
+      }
+    },
+    "android-arm64": {
+      "archive": "litert-lm-{release}-android-arm64.tar.gz",
+      "program": "litert_lm_advanced_main",
+      "environment": {
+        "LD_LIBRARY_PATH": "{folder}"
+      },
+      "releases": {
+        "from": "github:john-rocky/edge-llm-bench",
+        "names": "android-litert-lm-(v[0-9.]+)(?:-pregpu)?"
+      },
+      "run": [
+        "{program}",
+        "--model_path={file}",
+        "--input_prompt_file={prompt_file}",
+        "--max_output_tokens={tokens}",
+        "--num_iterations=1",
+        "--async=false",
+        "--benchmark",
+        "--benchmark_prefill_tokens=0",
+        "--benchmark_decode_tokens=0",
+        "--use_session=false"
+      ],
+      "replies": {
+        "add": [
+          "--num_iterations={value}"
+        ],
+        "each": "litert_lm_lib\\.cc:\\d+\\] Creating conversation",
+        "anew": "Each question is the first message of a new conversation of the same engine (--num_iterations)."
+      },
+      "processors": {
+        "cpu": {
+          "add": [
+            "--backend=cpu"
+          ],
+          "proof": "\\A(?![\\s\\S]*with delegate \\((?!TfLiteXNNPackDelegate|YNNPackDelegate)\\w+\\) node.*\\((?:prefill|decode)(?:_\\d+)?\\))[\\s\\S]*with delegate \\((?:TfLiteXNNPackDelegate|YNNPackDelegate)\\) node.*\\(decode\\)",
+          "prepare": true
+        }
+      },
+      "settings": {
+        "threads": [
+          "--num_cpu_threads={value}"
+        ],
+        "context": [
+          "--max_num_tokens={value}"
+        ],
+        "draft": {
+          "on": [
+            "--speculative_decoding=on"
+          ],
+          "off": [
+            "--speculative_decoding=off"
+          ]
+        },
+        "thinking": [
+          "--enable_thinking={value}"
+        ],
+        "rest": [
+          "--sleep_between_iterations={value}s"
+        ]
+      },
+      "reads": {
+        "prefill_tps": "Prefill Turn 1: Processed .*\\s+Prefill Speed: ([\\w.,+-]+)",
+        "decode_tps": "Decode Turn 1: Processed .*\\s+Decode Speed: ([\\w.,+-]+)",
+        "prompt_tokens": "Prefill Turn 1: Processed (\\d+)",
+        "reply_tokens": "Decode Turn 1: Processed (\\d+)",
+        "first_token": {
+          "began": "^[IWEF]\\d{4} \\d\\d:\\d\\d:(\\d{6,}\\.\\d+) .*\\] Creating engine",
+          "asked": "^[IWEF]\\d{4} \\d\\d:\\d\\d:(\\d{6,}\\.\\d+) .*\\] Creating conversation",
+          "first": "Init to first token: ([\\d.]+) s.*\\n(?:.*\\n){1,5}\\s*Prefill Turn 1: Processed",
+          "ended": "^[IWEF]\\d{4} \\d\\d:\\d\\d:(\\d{6,}\\.\\d+) .*\\] BenchmarkInfo:",
+          "again": "Prefill Turn (?:[2-9]|\\d\\d+): Processed (\\d+) .*\\s+Prefill Speed: ([\\d.]+)"
+        },
+        "reply": "\\] Captured model output: (.*?)\\s*\\n[IWEF]\\d{4} [^\\n]*\\] BenchmarkInfo:"
+      },
+      "builds": {
+        "opencl": {
+          "archive": "litert-lm-{release}-pregpu-android-arm64.tar.gz",
+          "processors": {
+            "gpu": {
+              "add": [
+                "--backend=gpu"
+              ],
+              "proof": "\\A(?![\\s\\S]*with delegate \\((?!LITERT_CL)\\w+\\) node.*\\((?:prefill|decode)(?:_\\d+)?\\))[\\s\\S]*with delegate \\((?:LITERT_CL)\\) node.*\\(decode\\)",
+              "prepare": true
+            }
+          }
+        }
+      },
+      "defaults": [
+        {"when": {"through": "v0.18"}, "set": {"draft": null}},
+        {"when": {"through": "v0.20"}, "set": {"thinking": null, "rest": null}},
+        {"when": {"processor": "cpu", "from": "v0.21.0"}, "set": {"rest": 120}}
+      ]
+    }
+  },
+  "run": [
+    "{program}",
+    "{programs}/litert_lm_replies.py",
+    "{file}",
+    "--prompt-file",
+    "{prompt_file}",
+    "--tokens",
+    "{tokens}"
+  ],
+  "replies": {
+    "add": [
+      "--replies",
+      "{value}"
+    ],
+    "each": "^<<< reply \\d+ >>>$",
+    "anew": "Each question is the first message of a new conversation, and nothing is kept on the disk (cache_dir \":nocache\")."
+  },
+  "processors": {
+    "cpu": {
+      "add": [
+        "--backend",
+        "cpu"
+      ],
+      "proof": "\\A(?![\\s\\S]*with delegate \\((?!TfLiteXNNPackDelegate|YNNPackDelegate)\\w+\\) node.*\\((?:prefill|decode)(?:_\\d+)?\\))[\\s\\S]*with delegate \\((?:TfLiteXNNPackDelegate|YNNPackDelegate)\\) node.*\\(decode\\)"
+    },
+    "gpu": {
+      "add": [
+        "--backend",
+        "gpu"
+      ],
+      "proof": "\\A(?![\\s\\S]*with delegate \\((?!LITERT_(?:WEBGPU|METAL|CL))\\w+\\) node.*\\((?:prefill|decode)(?:_\\d+)?\\))[\\s\\S]*with delegate \\((?:LITERT_(?:WEBGPU|METAL|CL))\\) node.*\\(decode\\)",
+      "held": {
+        "windows-x64": "a Windows computer can have two GPUs, and this program does not say which one ran"
+      }
+    }
+  },
+  "settings": {
+    "threads": [
+      "--threads",
+      "{value}"
+    ],
+    "context": [
+      "--context",
+      "{value}"
+    ],
+    "draft": {
+      "on": [
+        "--draft",
+        "on"
+      ],
+      "off": [
+        "--draft",
+        "off"
+      ]
+    },
+    "thinking": [
+      "--thinking",
+      "{value}"
+    ]
+  },
+  "reads": {
+    "prefill_tps": {
+      "json": "prefill_tps"
+    },
+    "decode_tps": {
+      "json": "decode_tps"
+    },
+    "prompt_tokens": {
+      "json": "prompt_tokens"
+    },
+    "reply_tokens": {
+      "json": "reply_tokens"
+    },
+    "outside": {
+      "json": "outside"
+    },
+    "first_token": {
+      "first": {
+        "json": "first_s"
+      },
+      "ended": {
+        "json": "ended_s"
+      }
+    },
+    "reply": "\\A\\s*(.*)\\n\\{\"prompt_tokens\": "
+  },
+  "also": {
+    "litert-lm": "gpu",
+    "litert-lm-cpu": "cpu",
+    "litert-lm-cpu-threads16": "cpu",
+    "litert-lm-cpu-threads8": "cpu",
+    "litert-lm-cpu-xnnpack": "cpu",
+    "litert-lm-cpu-ynnpack": "cpu",
+    "litert-lm-gpu": "gpu",
+    "litert-lm-gpu-igpu": "igpu",
+    "litert-lm-npu": "npu"
+  },
+  "fixed": {
+    "sampler": "as the file or the engine sets it"
+  }
+}

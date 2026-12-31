@@ -1,0 +1,6 @@
+=== Gemma 4 Performance Report ===
+  Model load:        4.05 s
+  Prefill:           4.24 s (1106 tokens, 261 tok/s)
+  Generation:        38.55 s (256 tokens, 7 tok/s)
+  TTFT:              4.24 s
+  Total:             42.79 s

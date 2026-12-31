@@ -1,0 +1,4 @@
+load_tensors:  MTL0_Mapped model buffer size =   372.65 MiB
+0.02.670.085 I load_tensors:      Vulkan0 model buffer size =  1407.73 MiB
+0.01.534.748 I load_tensors:        CUDA0 model buffer size =  1407.73 MiB
+0.00.269.265 I load_tensors:       OpenCL model buffer size =   372.75 MiB

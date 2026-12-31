@@ -1,0 +1,77 @@
+{
+  "contract": 3,
+  "made": {"at": "2026-12-29T12:00:00Z", "source": "Example lab, run 28"},
+  "measures": [
+    {"id": "decode_tps", "label": "Decode", "unit": "tokens/s", "better": "high", "digits": [[99.95, 0], [9.995, 1], [0, 2]]},
+    {"id": "prefill_tps", "label": "Prompt", "unit": "tokens/s", "better": "high", "digits": [[99.95, 0], [9.995, 1], [0, 2]]},
+    {"id": "ttft_ms", "label": "First token", "unit": "ms", "better": "low", "digits": [[99.95, 0], [9.995, 1], [0, 2]]},
+    {"id": "energy_j", "label": "Energy", "unit": "J", "better": "low", "digits": [[99.95, 0], [9.995, 1], [0, 2]]},
+    {"id": "load_ms", "label": "Load", "unit": "ms", "better": "low", "digits": [[99.95, 0], [9.995, 1], [0, 2]]},
+    {"id": "peak_mb", "label": "Peak memory", "unit": "MB", "better": "low", "digits": [[99.95, 0], [9.995, 1], [0, 2]]},
+    {"id": "cache_mb", "label": "Cache", "unit": "MB", "better": "low", "digits": [[99.95, 0], [9.995, 1], [0, 2]]},
+    {"id": "setup_ms", "label": "Setup", "unit": "ms", "better": "low", "digits": [[99.95, 0], [9.995, 1], [0, 2]]},
+    {"id": "idle_w", "label": "Idle power", "unit": "W", "better": "low", "digits": [[99.95, 0], [9.995, 1], [0, 2]]},
+    {"id": "mean_w", "label": "Mean power", "unit": "W", "better": "low", "digits": [[99.95, 0], [9.995, 1], [0, 2]]},
+    {"id": "output_ms", "label": "Output time", "unit": "ms", "better": "low", "digits": [[99.95, 0], [9.995, 1], [0, 2]]},
+    {"id": "total_ms", "label": "Total time", "unit": "ms", "better": "low", "digits": [[99.95, 0], [9.995, 1], [0, 2]]}
+  ],
+  "together": [
+    {"id": "speed", "label": "Decode and prompt speed", "measures": ["decode_tps", "prefill_tps"]},
+    {"id": "start", "label": "Load and first token", "measures": ["load_ms", "ttft_ms"]}
+  ],
+  "views": [{"id": "newest", "label": "Newest"}],
+  "machines": [{"id": "studio", "label": "Studio workstation", "kind": "Desktop"}],
+  "processors": [{"id": "gpu", "label": "GPU"}],
+  "tasks": [{"id": "text-1k", "label": "Text, 1K in, 256 out"}, {"id": "chat", "label": "Chat, 128 in, 64 out"}],
+  "models": [{"id": "qwen3-4b", "label": "Qwen3-4B"}],
+  "conditions": [{"id": "4bit", "label": "4 bit"}],
+  "runtimes": [{"id": "mlx", "label": "MLX"}, {"id": "llama-cpp", "label": "llama.cpp"}],
+  "rows": [
+    {
+      "id": "r1",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "cells": {
+        "mlx": {
+          "all": [1],
+          "show": {"newest": {"decode_tps": 1, "prefill_tps": 1}},
+          "why": {"*": "Only throughput was recorded."}
+        },
+        "llama-cpp": {
+          "all": [2],
+          "show": {"newest": {"decode_tps": 2, "ttft_ms": 2}},
+          "why": {"*": "The run recorded only decode and first token."}
+        }
+      }
+    },
+    {
+      "id": "r2",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "chat",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "cells": {
+        "mlx": {"all": [3], "show": {"newest": {"energy_j": 3}}, "why": {"*": "The chat run measured energy only."}}
+      }
+    }
+  ],
+  "numbers": {
+    "1": {
+      "runtime": "mlx",
+      "release": "2.6",
+      "day": "2026-12-27",
+      "values": {"decode_tps": {"v": 37.0}, "prefill_tps": {"v": 290}}
+    },
+    "2": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-27",
+      "values": {"decode_tps": {"v": 39.0}, "ttft_ms": {"v": 392}}
+    },
+    "3": {"runtime": "mlx", "release": "2.6", "day": "2026-12-27", "values": {"energy_j": {"v": 0.75}}}
+  }
+}

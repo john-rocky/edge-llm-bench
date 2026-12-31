@@ -1,0 +1,49 @@
+{
+ "files": {
+  "01.jsonl": "b7f750b8dacd201143a6e9117292a04da74e4d310b535fe52ea27379323efd90",
+  "5.jsonl": "96f00da9e346b4dada61962baf93858e9e08d8bcdf6edfd00798a4c661bf5cd1",
+  "6.jsonl": "81c562b138dcbb7f1079ce05287c285ebae36611f2044e358ca56cf9b46564b7"
+ },
+ "form": 1,
+ "launches": 7,
+ "left_out": [
+  {
+   "pass": 1,
+   "source": "01.json",
+   "why": "warm-up"
+  },
+  {
+   "pass": null,
+   "source": "2.json",
+   "why": "stopped early"
+  },
+  {
+   "pass": null,
+   "source": "3.json",
+   "why": "this form has no place for: draft"
+  },
+  {
+   "pass": 1,
+   "source": "4.json",
+   "why": "no timed speed"
+  },
+  {
+   "pass": null,
+   "source": "10.json",
+   "why": "draft failed"
+  }
+ ],
+ "passes": 8,
+ "set": "demo",
+ "under_next": [
+  "conditions",
+  "form",
+  "model",
+  "set",
+  "settings",
+  "unit",
+  "values.memory_mb",
+  "values.ttft_ms"
+ ],
+ "written": 4
+}

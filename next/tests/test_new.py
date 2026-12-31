@@ -1,0 +1,313 @@
+"""Exercise the public API directly, with no runner or external data."""
+import copy
+import json
+from pathlib import Path
+import random
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from next.tests import support
+from next.read.new import is_new, launches
+
+# This example follows the runner’s record format and uses placeholder values.
+EXAMPLE = r'''{"form": 1, "id": "2026-12-29-example/0007", "set": "2026-12-29-example", "launch": "r2.1", "start": "2026-12-29T20:15:00+09:00",
+ "machine": "...", "unit": "10 digits of a hash", "system": "...", "processor": "cpu", "asked_processor": "cpu",
+ "model": "qwen3-0.6b", "task": "short-chat", "prompt_mark": "sha256:...",
+ "runtime": "example-engine", "program": "example", "program_mark": "sha256:...", "release": "v2.1", "order": [2, 1], "release_day": "2026-12-20", "own_build": false,
+ "file": {"id": "qwen3-0.6b/gguf/Q8_0", "mark": "sha256:...", "name": "...", "repository": "...", "revision": "...", "path": "...", "bytes": 639446688, "public": true, "bits": "8 bit 1.00; 8.5 bits per weight"},
+ "draft": null,
+ "conditions": {"bits": "8", "draft": false, "context": "usual", "reply": "first"}, "context": null, "settings": {"threads": 4},
+ "passes": [{"n": 1, "role": "first", "counts": true, "prompt_tokens": 19, "reply_tokens": 128, "values": {"decode_tps": {"v": 41.2, "how": "timed"}}}],
+ "broken": null, "notes": [], "purpose": "cell", "state": {"before": {}, "after": {}}, "command": ["..."], "exit": 0, "reply": "the first 2,000 letters"}'''
+
+def record(**changes):
+    data = json.loads(EXAMPLE)
+    data.update(changes)
+    return data
+
+
+def one(data, lists=None):
+    row, = launches([('single', 'single.json', data)], lists or {})
+    return row
+
+
+def timed(v):
+    return {'v': v, 'how': 'timed'}
+
+
+def estimate(v, low, high):
+    return {'v': v, 'how': 'estimate', 'low': low, 'high': high}
+
+
+def ten():
+    # Pair the two runtimes five times, reversing their order in every even pair.
+    turns = ['alpha', 'unlisted', 'unlisted', 'alpha'] * 2 + ['alpha', 'unlisted']
+    data = [record(id=f'set/{i:02}', launch=f'r{1 + (rt != "alpha")}.{1+i//2}',
+                   start=f'2026-12-30T11:{50+i}:00+09:00', runtime=rt,
+                   machine='desk', system='NewOS 1', context=1024, file={'mark': 'rev:R@x'})
+            for i, rt in enumerate(turns)]
+    # This date sorts earlier as text but is later in absolute time.
+    data[-1]['start'] = '2026-12-29T23:59:00-04:00'
+    data[0]['passes'][0].update(counts=False, why='The reply was empty')
+    data[1]['conditions']['stream_shape'] = 'ring'
+    data[1]['settings']['tiles'] = 7
+    data[1]['unexpected'] = {'a': 'value'}
+    data[2]['draft'] = dict(mark='name:helper', mode='adaptive', most=3)
+    data[2]['conditions']['draft'] = True
+    data[3]['conditions']['reply'] = 'later'
+    first = data[3]['passes'][0]
+    first.update(counts=False, why='Only the later replies count')
+    for n in (2, 3):
+        data[3]['passes'].append(dict(n=n, role='later', counts=True, values={'speed': timed(n)}))
+    del data[4]['start']
+    data[5]['passes'][0].update(reply_tokens=3, values={'ttft_ms': estimate(100, 80, None),
+                                                      'decode_tps': estimate(20, 10, 40)})
+    data[6].update(release='v5.9-beta', order=[5, 9])
+    data[7]['state']['after'] = {'ceiling': 30, 'plugged': True}
+    data[8].update(way={'mode': 'steady'}, builds=['z','a'], out={'*':'too short'},
+                   guest=True, refused=True, lab=True, details={'comment':'read'}, prompt='p1')
+    data[9]['context'] = 8192
+    return [(d['id'], d['id']+'.json', d) for d in data]
+
+
+TABLES = {
+    'runtimes': {'alpha': {'id': 'alpha'}},
+    'machines': {'desk': {'id':'desk', 'kind':'workstation'}},
+    'releases': {('unlisted','v5.9-beta'): dict(runtime='unlisted', release='v5.9-beta',
+                                               order=None, day='2026-11-01', label='snapshot')},
+    'usuals': {('context','*','*'): dict(fact='context',runtime='*',machine='*',usual=8192),
+               ('context','unlisted','desk'): dict(fact='context',runtime='unlisted',machine='desk',
+                                                   usual=[1024,2048])},
+    'files': {'f': dict(id='f',mark='sha256:abc',also=['rev:R@x'],facts={'bits':'4'},
+                        bytes=500, public=False, make_up='4 bit 0.75, 8 bit 0.25'),
+              'd': dict(id='d',mark='name:helper',bytes=15,make_up='small')},
+    'asides': {'slow': dict(id='slow',when={'state.after.ceiling':{'below':31},
+                                           'state.after.plugged':True, 'context': {'above':512}}),
+               'manual': dict(id='manual'), 'edge': dict(id='edge',when={'state.after.ceiling':{'above':30}}),
+               'missing': dict(id='missing',when={'state.after.unknown':True})}
+}
+
+
+class NewRecords(unittest.TestCase):
+    def test_example(self):
+        d = record()
+        self.assertTrue(is_new(d))
+        for obj in [[], None, 1, 'form', {}, {'form':'1'}, {'form':True}, {'form':2}]:
+            self.assertIs(is_new(obj), False)
+        row, = launches([(d['id'], d['id']+'.json', d)], {})
+        for k in ('id set start machine unit system processor model task runtime program release '
+                  'order release_day draft conditions context settings passes broken notes purpose').split():
+            self.assertEqual(row[k], d[k], k)
+        self.assertEqual(dict(row['file'], id=row['details']['file.id']), d['file'])
+        self.assertEqual(row['source'], [d['id']+'.json'])
+        self.assertEqual(row['day'], '2026-12-29')
+        self.assertEqual(row['command'], ['...'])
+        self.assertEqual(row['asides'], [])
+        for k in 'launch asked_processor program_mark prompt_mark exit own_build reply'.split():
+            self.assertEqual(row['details'][k], d[k])
+        self.assertNotIn('form', row)
+
+    def test_rounds(self):
+        data = ten()
+        snapshot = copy.deepcopy((data,TABLES))
+        result = launches(data,TABLES)
+        self.assertEqual((data,TABLES),snapshot)
+        self.assertEqual(len(result), 11)
+        self.assertEqual([r['broken'] for r in result if r['broken']], ['No pass of it counts: The reply was empty'])
+        self.assertEqual({r['day'] for r in result}, {'2026-12-29'})
+        self.assertEqual([r['id'] for r in result], sorted([i for i,_,_ in data] + ['set/03#first']))
+        for r in result:
+            self.assertEqual(r['kind'],'workstation')
+            self.assertEqual(r['file'],dict(mark='rev:R@x',bytes=500,public=False,bits='4 bit 0.75, 8 bit 0.25'))
+            self.assertEqual(r['conditions']['bits'],'4')
+            self.assertTrue(any('8' in n and '4' in n for n in r['notes']))
+            for k in ['kind','context','bits','file.bytes','file.bits','file.public']:
+                self.assertEqual(r['known'][k],'list')
+        a,b,c,d,first,e,f,g,h,i,j = result
+        self.assertEqual(b['runtime'],'unlisted')
+        self.assertEqual(b['conditions']['stream_shape'],'ring')
+        self.assertEqual(b['settings']['tiles'],7)
+        self.assertEqual(b['details']['unexpected.a'],'value')
+        self.assertEqual(c['draft'],dict(mark='name:helper',mode='adaptive',most=3,bytes=15,bits='small'))
+        self.assertTrue(c['conditions']['draft'])
+        self.assertEqual(c['known']['draft.bytes'],'list')
+        self.assertEqual(d['source'],first['source'])
+        self.assertEqual(d['conditions']['reply'],'later')
+        self.assertEqual(first['conditions']['reply'],'first')
+        self.assertEqual([p['counts'] for p in d['passes']],[False,True,True])
+        self.assertEqual([p['counts'] for p in first['passes']],[True,False,False])
+        self.assertTrue(all(p.get('why') for p in first['passes'] if not p['counts']))
+        self.assertNotIn('why',first['passes'][0])
+        self.assertIsNone(e['start'])
+        self.assertIn('The record does not say when it ran',e['notes'])
+        self.assertEqual(f['passes'][0]['values']['total_ms'],estimate(200,130,None))
+        self.assertEqual((g['release'],g['order'],g['release_day']),('v5.9-beta',None,'2026-11-01'))
+        self.assertEqual((g['known']['order'],g['known']['release_day']),('list','list'))
+        self.assertEqual([r['asides'] for r in result if r['asides']],[['slow']])
+        self.assertEqual(h['known']['asides'],'list')
+        self.assertEqual(h['details']['state.after.ceiling'],30)
+        for k in ['way','out','guest','refused','lab','prompt']:
+            self.assertEqual(i[k],data[8][2][k])
+        self.assertEqual(i['details']['comment'],'read')
+        self.assertEqual(i['builds'],['a','z'])
+        self.assertEqual([x['conditions']['context'] for x in (a,b,j)],[1024,'usual',8192])
+
+    def test_bytes(self):
+        data = ten()
+        def render():
+            return json.dumps(launches(data,TABLES),allow_nan=False).encode()
+        expected = render()
+        data.reverse()
+        rng = random.Random(17)
+        for _ in range(50):
+            self.assertEqual(render(),expected)
+            rng.shuffle(data)
+
+    def test_bad_and_good_together(self):
+        items = [None, [], 'text', record(passes={}), record(passes='bad'), record(passes=[None]), record()]
+        rows = launches([(str(i),'file',d) for i,d in enumerate(items)], {})
+        self.assertEqual(len(rows),len(items))
+        for r in rows[:-1]:
+            self.assertTrue(r['broken'])
+        self.assertIsNone(rows[-1]['broken'])
+        for k in 'machine processor model task runtime file passes'.split():
+            d = record()
+            del d[k]
+            for obj in (d,dict(d,**{k:None})):
+                self.assertEqual(one(obj)['broken'],'The record does not say its '+k)
+        self.assertEqual(one(record(start=None,set='unknown'))['broken'],'The record does not say its day')
+        self.assertEqual(one(record(broken='Wrong processor'))['broken'],'Wrong processor')
+
+    def test_clocks(self):
+        a = one(record(start=None))
+        self.assertEqual((a['day'],a['known']['day']),('2026-12-29','name'))
+        self.assertEqual(one(record(start='2025-01-01T11:59:59Z'))['day'],'2024-12-31')
+        self.assertEqual(one(record(start='2025-01-01T12:00:00Z'))['day'],'2025-01-01')
+        self.assertTrue(one(record(set='2025-02-29-invalid',start=None))['broken'])
+        # The first instant has a different *local noon date* than either UTC or text order would give.
+        a,b,c = launches([('a','a',record(start='2025-01-02T13:00:00+14:00',kind='first')),
+                          ('b','b',record(start='2025-01-01T20:00:00-06:00',kind='last')),
+                          ('c','c',record(start=None,kind=None,system=None))],{})
+        for r in [a,b,c]:
+            self.assertEqual((r['day'],r['kind']),('2025-01-02','last'))
+
+    def test_unusable_start_cannot_stop_the_set(self):
+        stamps = ['2025-01-02T01:00:00', '2025-01-01', 'bad', 123, {}, '2025-05-06T11:59:59.1Z']
+        rows = launches([(str(i),'one.jsonl',record(start=t)) for i,t in enumerate(stamps)],{})
+        self.assertEqual(len(rows),len(stamps))
+        self.assertEqual({r['day'] for r in rows},{'2025-05-05'})
+        self.assertEqual([r['start'] for r in rows],[None]*5+[stamps[-1]])
+        self.assertTrue(all(not r['broken'] for r in rows))
+
+    def test_reply_classes_and_pass_details(self):
+        d = record(conditions={}, passes=[dict(n=1,role='after start-up run',counts=True,reply='sample',
+                                               values={'novel':timed(2)})])
+        row = one(d)
+        self.assertEqual(row['conditions']['reply'],'after start-up')
+        self.assertEqual(row['details']['passes.0.reply'],'sample')
+        d['passes'][0].update(role='first',counts=False,why='No reply',reply_tokens=0)
+        d['passes'].append(dict(n=2,role='later',counts=True,values={'novel':timed(5)}))
+        self.assertEqual(one(d)['conditions']['reply'],'later')
+        d['passes'][0].update(reply_tokens=12,counts=True)
+        del d['passes'][0]['why']
+        rows = launches([('x','file',d)],{})
+        self.assertEqual([[p['counts'] for p in r['passes']] for r in rows],[[False,True],[True,False]])
+
+    def test_value_filter_and_total(self):
+        def values(n, **vals):
+            row = one(record(passes=[dict(role='first',n=1,counts=True,reply_tokens=n,values=vals)]))
+            return row['passes'][0]['values']
+        bad = [None, True, False, 0, -2, '2', [], {}, float('nan'), float('inf'), -float('inf')]
+        v = values(3,**{str(k):timed(x) for k,x in enumerate(bad)}, energy=timed(3.5))
+        # A measure that the record names and nobody can use stays, without a value.
+        self.assertEqual(v,{'energy':timed(3.5),**{str(k):timed(None) for k in range(len(bad))}})
+        self.assertEqual(values(3,ttft_ms=timed(100),decode_tps=timed(20),total_ms=timed(0))['total_ms'],timed(200))
+        self.assertEqual(values(3,ttft_ms=timed(100),decode_tps=timed(20),total_ms=timed(77))['total_ms'],timed(77))
+        self.assertEqual(values(1,ttft_ms=estimate(10,None,20))['total_ms'],estimate(10,None,20))
+        self.assertEqual(values(3,ttft_ms=timed(100),decode_tps=estimate(20,None,40))['total_ms'],estimate(200,150,None))
+        self.assertEqual(values(3,ttft_ms=estimate(100,80,200),decode_tps=estimate(20,10,40))['total_ms'],
+                         estimate(200,130,400))
+        self.assertNotIn('total_ms',values(None,ttft_ms=timed(100),decode_tps=timed(50)))
+        self.assertIn('No pass of it counts',one(record(passes=[dict(counts=True,values={'bad':timed(0)})]))['broken'])
+
+    def test_lists_and_name_fallback(self):
+        d = record(release='b13642-x',command=['prog','two words'])
+        del d['order'], d['release_day']
+        r = one(d)
+        self.assertEqual((r['order'],r['known']['order'],r['command']),([13642],'name',['prog','two words']))
+        self.assertIsNone(r['release_day'])
+        d['release'] = 'v0.21.0-20261212'
+        r = one(d)
+        self.assertEqual((r['order'],r['release_day'],r['known']['release_day']),([0,21,0],'2026-12-12','name'))
+        d['release'] = 'e908bb2'
+        r = one(d)
+        self.assertIsNone(r['order'])
+        d['order'] = [3]
+        r = one(d, {'releases':[dict(runtime=d['runtime'],release=d['release'],day='2026-01-01')]})
+        self.assertEqual((r['order'],r['release_day']),([3],'2026-01-01'))
+
+    def test_what_a_line_of_asides_may_ask(self):
+        """Test alternative aside conditions, presence checks and fields of counted passes."""
+        def words(when, **more): return one(record(**more), {'asides': [dict(id='w', label='the word', when=when)]})['asides']
+        for when, holds in ([{'exit': 1}, {'exit': 0}], True), ([{'exit': 1}, {'exit': 2}], False), ({'state.before.warm': {'any': True}}, False), ({'release': None}, False), ({'passes.prompt_tokens': {'below': 100}}, True):
+            with self.subTest(when=when): self.assertEqual(words(when), ['w'] if holds else [])
+        warm = dict(state={'before': {'warm': 'Battery is at 41 C.', 'busy': 0}})
+        self.assertEqual([words({'state.before.' + k: {'any': True}}, **warm) for k in ('warm', 'busy', 'none')], [['w'], ['w'], []])
+        short = record()['passes']
+        self.assertEqual([words({'passes.prompt_tokens': {'below': 100}}, passes=[dict(p, prompt_tokens=n, counts=c) for p in short]) for n, c in ((99, True), (100, True), (99, False))], [['w'], [], []])
+
+    def test_what_a_word_holds_against_an_order(self):
+        line = dict(id='w', label='the word', when={'exit': 0}, order=[{'as': 'behind', 'percent': 10}, {'measures': ['ttft_ms']}])
+        every = ['decode_tps', 'prefill_tps', 'ttft_ms']
+        self.assertEqual(one(record(), {'asides': [line]})['for_order'], [{'says': 'the word', 'measures': every, 'as': 'behind', 'percent': 10}, {'says': 'the word', 'measures': ['ttft_ms']}])
+        self.assertEqual(one(record(), {'asides': [dict(line, measures=['decode_tps'], order=[{}])]})['for_order'], [{'says': 'the word', 'measures': ['decode_tps']}])
+
+    def test_who_may_download_the_file(self):
+        """Prefer the file list's access setting when present. Match warnings against the resolved value."""
+        d = record(); d['file'].pop('public', None)
+        asides = [dict(id='nobody knows', label='', when={'file.public': None}), dict(id='not public', label='', when={'file.public': False})]
+        said = lambda **line: one(d, {'asides': asides, 'files': [dict(mark=d['file']['mark'], **line)]})['asides']
+        self.assertEqual([said(), said(public=False), said(public=True), said(**{'from': 'hf:somebody/a-model'})], [['nobody knows'], ['not public'], [], []])
+
+    def test_asides_match_raw_fields(self):
+        d = record(asides=['original'], custom=None, known={'task':'list'})
+        tables = {'asides': [dict(id='raw',when={'conditions.bits':'8','custom':None}),
+                             dict(id='rewritten',when={'conditions.bits':'4'}),
+                             dict(id='no',when={'conditions.draft':0}),
+                             dict(id='missing',when={'custom.sub':None}),
+                             dict(id='original',when={'exit':0})],
+                  'files': [dict(mark=d['file']['mark'],facts={'bits':'4'})]}
+        row = one(d,tables)
+        self.assertEqual(row['asides'],['original','raw','missing'])       # null: also a field that is not there
+        self.assertEqual(row['conditions']['bits'],'4')
+        self.assertEqual(row['known']['task'],'list')
+        self.assertEqual(row['details']['id'],d['id'])
+
+    def test_list_context_and_release_precedence(self):
+        d = record(runtime='alpha',machine='desk',context=1200)
+        tables = {'usuals': [dict(fact='context',machine='desk',runtime='*',usual=512),
+                             dict(fact='context',machine='*',runtime='alpha',usual=1200)],
+                  'releases': [dict(runtime='alpha',release='v2.1',order=[9])]}
+        r = one(d,tables)
+        self.assertEqual((r['conditions']['context'],r['context']),('usual',1200))
+        self.assertEqual((r['order'],r['release_day']),([9],d['release_day']))
+        self.assertEqual(r['known']['order'],'list')
+        self.assertNotIn('release_day',r['known'])
+        self.assertEqual(one(dict(d, context=2048))['conditions']['context'],'usual')
+
+    def test_widths(self):
+        for label, width in [('4-bit','4'), ('int8','8'), ('Q8_0','8'), ('4','4'), ('fp16',None), ('2 bit',None),
+                             ('mixed int4/int8',None), ('',None)]:
+            d = record(conditions={},file={'mark':'name:q','name':'Q8_0','bits':label})
+            r = one(d, {'files':[dict(mark='name:q',public=True)]})
+            self.assertEqual(r['conditions'].get('bits'),width)
+            self.assertNotIn('bits',r['known'])
+            self.assertEqual(r.get('bits_label'), label or None)
+            self.assertEqual(r['conditions']['reply'],'first')
+        self.assertEqual(one(record(conditions={'bits':'4'}), {'files':[dict(mark='sha256:...', facts={})]})
+                         ['conditions']['bits'],'4')
+
+
+if __name__ == "__main__":
+    unittest.main()

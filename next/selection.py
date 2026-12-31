@@ -1,0 +1,298 @@
+"""Stable ordering, variant representatives and selection within one scope."""
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from importlib import import_module
+from functools import lru_cache
+import json
+import re
+from statistics import median_low
+
+prefix = __package__ + "." if __package__ else ""
+F = import_module(prefix + "fields")
+output = import_module(prefix + "output")
+key = json.JSONEncoder(sort_keys=True, ensure_ascii=False).encode
+
+def clock(x):
+    return timestamp(x.get("start") or "")
+
+@lru_cache(maxsize=4096)
+def timestamp(start):
+    try:
+        stamp = start.replace("Z", "+00:00")
+        t = datetime.fromisoformat(re.sub(r"(?<=\.)\d+", lambda m: m[0][:6].ljust(6, "0"), stamp))
+        return t.astimezone(timezone.utc).replace(tzinfo=None) if t.tzinfo else t
+    except (ValueError, OverflowError):
+        return datetime.min
+
+def release(n):
+    return (1, n["order"]) if n["order"] is not None else (0, n["release_day"] or n["day"])
+
+def later_release(a, b):
+    """Is a of a newer release than b? Two programs that count their releases each by itself have no older and no newer one between them."""
+    return a["counted_by"] == b["counted_by"] and release(a) > release(b)
+
+def by_program(ns):
+    """All numbers of a cell: by the program that counts the releases, those without one last, and the newest release first."""
+    return sorted(sorted(ns, key=release, reverse=True), key=lambda n: (n["counted_by"] is None, n["counted_by"] or ""))
+
+def newer_set(a, b):
+    left, right = (a["day"], clock(a)), (b["day"], clock(b))
+    return left > right or (left == right and (a["session"] or "") < (b["session"] or ""))
+
+
+def newest_first(ns):
+    def tie(n):
+        return (n["session"] or "", n["file"]["mark"], n["release"] or "", n["program"] or "",
+                key(n["settings"]), n["first_id"])
+    return sorted(sorted(ns, key=tie), key=lambda n: (n["day"], clock(n)), reverse=True)
+
+def same_variant(n, other):
+    a, b = n["settings"] or {}, other["settings"] or {}
+    return (n["program"] == other["program"] and n["file"]["mark"] == other["file"]["mark"]
+            and key(F.draft_key(n)) == key(F.draft_key(other))
+            and all(key(a[k]) == key(b[k]) for k in a.keys() & b.keys()))
+
+
+ROUND = timedelta(hours=36)     # Allow a gap of up to 36 hours when preferring sets with alternating runtimes.
+NEWEST = dict(id="newest", pick="newest")
+
+
+def one_round(a, b):
+    """Is the gap between the last start in one set and the first start in the next at most 36 hours?"""
+    spans = [[timestamp(s) for s in n["told"]["starts"]] for n in (a, b)]
+    if not all(all(s) for s in (n["told"]["starts"] for n in (a, b))):
+        return False
+    first, second = sorted([min(s), max(s)] for s in spans)
+    return second[0] - first[1] <= ROUND
+
+
+def same_way(n, o):
+    """Two sets of one release and variant that were run in the same way: one of them can stand for the other."""
+    return n["release"] == o["release"] and same_variant(n, o) and n["told"]["ways"] == o["told"]["ways"]
+
+
+def fuller(n, others):
+    """Choose among equivalent sets, newest first. Prefer the sets that completed the most planned work.
+    Within 36 hours of the newest such set, prefer one that alternated runtimes. Break ties by recency."""
+    alike = [n, *others]
+    most = max(o["told"]["grade"] for o in alike)
+    best = [o for o in alike if o["told"]["grade"] == most]
+    of_one_round = [best[0], *(o for o in best[1:] if one_round(o, best[0]))]
+    return best[0] if len(of_one_round) == 1 else next((o for o in of_one_round if o["told"]["in_company"]), best[0])
+
+
+def representatives(ns, behind, view):
+    # Missing settings make compatibility non-transitive. Only accepted numbers suppress later ones.
+    groups, kept = defaultdict(list), set()
+    for n in sorted(ns, key=lambda n: (not n["complete"], not n["told"]["whole"], behind(n, view))):
+        group = groups[n["release"], n["file"]["mark"], n["program"]]
+        if not any(same_variant(n, old) for old in group):
+            n = fuller(n, [o for o in ns if o is not n and o["complete"] and o["told"]["whole"] and n["complete"] and same_way(n, o) and behind(o, view) == behind(n, view)])
+            group.append(n)
+            kept.add(n["id"])
+    return [n for n in ns if n["id"] in kept]
+
+
+def ranking(reps, measures, tokens):
+    lengths = [n["reply_tokens"] for n in reps if n["reply_tokens"]]
+    size = tokens or (median_low(lengths) if lengths else None)
+    def score(n, m):
+        v = n["values"][m]["v"]
+        return v if measures[m]["better"] == "low" else -v
+    def time(n):
+        vs, own = n["values"], n["reply_tokens"]
+        if size and own and F.TOTAL in vs and (size == own or F.SPEED in vs):       # the first token on record is the one in the whole time
+            return 0, vs[F.TOTAL]["v"] + ((size - own) / vs[F.SPEED]["v"] * 1000 if size != own else 0)
+        can_scale = size and F.FIRST in vs and (size == 1 or F.SPEED in vs)
+        if can_scale:
+            return 0, vs[F.FIRST]["v"] + ((size - 1) / vs[F.SPEED]["v"] * 1000 if size > 1 else 0)
+        return (1, tuple((0, score(n, m)) if m in vs else (1,) for m in measures))
+    return score, time
+
+
+def printed_total(n):
+    if F.TOTAL in n["values"]:
+        return output.rounded(n["values"][F.TOTAL]["v"])
+
+
+def fastest_time(n, time, task):
+    values = n["values"]
+    if F.TOTAL in values or F.FIRST in values:
+        return time(n)
+    # Only task lengths are common to every runtime. Keep estimates after
+    # both kinds of timed entries, including those we cannot rescale.
+    prompt, reply = task.get("prompt_tokens"), task.get("tokens")
+    if prompt and reply and F.PROMPT_SPEED in values and F.SPEED in values:
+        return 2, prompt / values[F.PROMPT_SPEED]["v"] + reply / values[F.SPEED]["v"]
+    return 3, time(n)[1]
+
+
+def eligible(ns):
+    return [n for n in ns if n["checked"] is not False] or ns
+
+
+def that_stand(pool, shown, behind):
+    """Group eligible rivals by measure. A warning that demotes a result in the fastest view usually removes it from consideration.
+    Keep demoted results only where shown for that measure. A view may have to show one when all candidates are demoted."""
+    kept = {m: [n for n in ns if not behind(n, "fastest") or any(pick.get(m) == n["id"] for pick in shown)] for m, ns in pool.items()}
+    return {m: ns for m, ns in kept.items() if ns}
+
+
+class Choice:
+    """Candidates for one runtime, either in the row or within one group."""
+    def __init__(self, ns, table):
+        self.ns = eligible(ns)
+        self.behind, self.wrong, self.barred = table.behind, table.wrong, table.barred
+        self.measures = table.catalog["measure"]
+        self.task = table.catalog["task"][ns[0]["task"]]
+        self.split = table.options.get("fastest_by") == "measure"
+        self.pools = {}
+        programs = {n["counted_by"] for n in self.ns} - {None}
+        self.programs = sorted(programs) if len(programs) > 1 else []       # those that count their releases apart
+
+    def pool(self, v):
+        if v not in self.pools:
+            reps = representatives(self.ns, self.behind, v)
+            def tier(n):
+                return n["order"] is not None, n["complete"], n["file"].get("public") is not False
+            top = max(map(tier, reps))
+            self.pools[v] = ([n for n in reps if tier(n) == top], *ranking(reps, self.measures, self.task.get("tokens")))
+            if v == "newest":
+                self.history = reps
+        return self.pools[v]
+
+    def newest(self, v, by=None):
+        pool, _, time = self.pool(v)
+        latest = (n for n in pool if by in (None, n["counted_by"]) and not any(later_release(o, n) for o in pool))
+        return min(latest, key=lambda n: (n["checked"] is not True, self.behind(n, v), time(n)), default=None)
+
+    def candidates(self, v, by=None, m=None):
+        """Return candidates for the whole cell or for measure m from program by."""
+        newest = self.newest("newest") if by is None else self.select(NEWEST).get(m)
+        shown = [newest] if newest and by in (None, newest["counted_by"]) else []
+        # What the newest view shows alone may stand here without a check, and it takes part whatever its words are.
+        pool = [n for n in self.pool(v)[0] if by in (None, n["counted_by"]) and n["checked"] is True]
+        pool = newest_first(pool + [n for n in shown if n["checked"] is None])
+        front = [n for n in pool if not self.behind(n, v)] or pool
+        return newest_first(front + [n for n in shown if n["checked"] is not False and n not in front])
+
+    def strongest(self, v, pool=None, last=None):
+        pool = self.candidates(v) if pool is None else pool
+        _, score, _ = self.pool(v)
+        return {m: min((n for n in pool if m in n["values"]), key=lambda n: ((last or self.wrong)(n, m), score(n, m)))
+                for m in self.measures if any(m in n["values"] for n in pool)}
+
+    def opponents(self):
+        """The best numbers that the marks of the other runtimes have to stand against, shown or not. A file that nobody checked, a build without a release number and a
+        variant that has no complete set take part here, and what the newest view shows does so with its words."""
+        v = "fastest"
+        pool, (top, *_) = self.candidates(v), self.pool(v)
+        pool += [n for i, n in {n["id"]: n for n in self.select(NEWEST).values()}.items() if n not in pool and n["checked"] is not False]
+        def tier(n):
+            return n["complete"], n["file"].get("public") is not False
+        least = tier(top[0])
+        ids = {n["id"] for n in pool}
+        more = [n for n in representatives(self.ns, self.behind, v) if n["id"] not in ids and (tier(n) >= least or tier(n)[1] >= least[1])
+                and n["checked"] is not False and not self.behind(n, v)]
+        return self.rivals(v, newest_first(pool + more))
+
+    def rivals(self, v, pool):
+        """{a measure: the numbers of the pool that can take a mark, the best one first}"""
+        _, score, _ = self.pool(v)
+        found = {m: sorted((n for n in pool if m in n["values"] and not self.barred(n, m)), key=lambda n: score(n, m)) for m in self.measures}
+        return {m: ns for m, ns in found.items() if ns}
+
+    def passed_over(self, shown, spec, ns, others=()):
+        """The words of a number that a rule holds back and that is newer or faster than the shown one. others: what the same view shows beside it by other measures."""
+        _, _, time = self.pool(spec["id"])
+        fast = spec["pick"] == "fastest"
+        def blocked(n):
+            if n["checked"] is False or (n["order"] is None and shown["order"] is not None):
+                return True
+            if not n["complete"] and shown["complete"]:
+                return True
+            if n["file"].get("public") is False and shown["file"].get("public") is not False:
+                return True
+            if not fast and (n["counted_by"] != shown["counted_by"] or release(n) < release(shown)):
+                return False
+            if not n["checked"] and shown["checked"]:
+                return True
+            return self.behind(n, spec["id"]) and not self.behind(shown, spec["id"])
+        def newer(n):
+            if n["counted_by"] != shown["counted_by"]:
+                return False
+            if n["order"] is None or shown["order"] is None:
+                return (n["release_day"] or n["day"]) > (shown["release_day"] or shown["day"])
+            if release(n) > release(shown):     # failed and incomplete ones have a sentence of their own
+                return n["complete"] and n["checked"] is not False
+            return release(n) == release(shown) and newer_set(n, shown)
+        candidates = [n for n in ns if n is not shown and not any(n is o for o in others) and blocked(n)
+                      and any(w not in shown["words"] for w in n["words"])]
+        if fast:
+            other = min((n for n in candidates if time(n)[0] == 0 and time(n) < time(shown)), key=time, default=None)
+        else:
+            other = next(iter(newest_first([n for n in candidates if newer(n)])), None)
+        if other:
+            words = [w for w in other["words"] if w not in shown["words"]]
+            return ("a faster" if fast else "a newer") + " one is not shown: " + ", ".join(words)
+
+    def newer_one(self, shown, v, ns):
+        """What is said of the newest set that ran the same way and does not give this number, and why it does not."""
+        alike = [n for n in ns if n is not shown and n["complete"] and same_way(n, shown) and newer_set(n, shown) and self.behind(n, v) == self.behind(shown, v)]
+        if alike and shown["complete"]:
+            n = newest_first(alike)[0]
+            why = "it has fewer launches or passes" if n["told"]["grade"] < shown["told"]["grade"] else "it was run in another way or not in turns with another runtime"
+            return f"a newer set of runs, of {n.get('began') or n['day']}, does not give this number: {why}"
+
+    def pick(self, v, fast, by=None, m=None):
+        if not fast:
+            return self.newest(v, by)
+        pool = self.candidates(v, by, m)
+        # Only the cell's own pick supplies a printed whole time. A program
+        # supplying a speed independently need not supply that time too.
+        if by is None:
+            newest = self.newest("newest")
+            limit = printed_total(newest) if newest["checked"] is not False else None
+            if limit is not None:
+                pool = [n for n in pool if (ms := printed_total(n)) is None or ms <= limit]
+        time = self.pool(v)[2]
+        return min(pool, key=lambda n: fastest_time(n, time, self.task), default=None)
+
+    def select(self, spec):
+        """Map each measure to its selected result. A split fastest view chooses by measure.
+        In other views, compare independent programs' picks for each speed and first-token latency within the cell's best class.
+        Keep total time and memory with the cell's own result so the total represents a single program."""
+        v, fast = spec["id"], spec["pick"] == "fastest"
+        if fast and self.split:
+            return self.strongest(v)
+        own, (_, score, _) = self.pick(v, fast), self.pool(v)
+        shown = {m: own for m in self.measures if own and m in own["values"]}
+        for m in F.BY_PROGRAM if self.programs else ():
+            picks = [n for by in self.programs if (n := self.pick(v, fast, by, m)) and m in n["values"]]
+            if picks:           # of two alike the newer one
+                shown[m] = min(newest_first(picks), key=lambda n: (n["checked"] is not True, self.behind(n, v), self.wrong(n, m), score(n, m)))
+        return {m: shown[m] for m in self.measures if m in shown}
+
+
+def by_runtime(ns):
+    pools = defaultdict(list)
+    for n in ns:
+        pools[n["runtime"]].append(n)
+    return pools
+
+
+def shared_day(ns, apart, listed):
+    # Filtering representatives first would lose an earlier shared measurement.
+    groups = defaultdict(list)
+    for n in ns:
+        groups[n["day"], key([F.fact(n, f) for f in apart])].append(n)
+    positions = {n["id"]: i for i, n in enumerate(ns)}
+
+    def priority(g):
+        cells = by_runtime(n for n in g if n["runtime"] in listed)
+        newest = min(positions[n["id"]] for pool in cells.values() for n in eligible(pool))
+        return g[0]["day"], len(cells), -newest
+
+    candidates = (g for g in groups.values() if len({n["runtime"] for n in g} & listed.keys()) >= 2)
+    group = max(candidates, key=priority, default=[])
+    return group[0]["day"] if group else None, group

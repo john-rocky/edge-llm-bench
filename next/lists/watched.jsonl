@@ -1,0 +1,1 @@
+{"id":"every runtime","machines":"*","processors":"*","tasks":"*","models":"*","runtimes":"*","measures":["decode_tps","prefill_tps","memory_mb"]}

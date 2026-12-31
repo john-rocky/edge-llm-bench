@@ -1,0 +1,668 @@
+"""Translate raw records into launches and an input ledger."""
+import re
+import importlib
+from collections import defaultdict
+from . import logs
+from pathlib import Path
+from .fields import *
+from .tables import say_made_for
+from .identity import (Files, label_facts, tables as lists_api, engine, hardware, mapping, annotate, release_order,
+                       system_name, word, build_day, program_digest, release_and_build)
+from .records import command, flat, details, records, time_of, date_of, put_away, HELPED, HELPER, SPEED_TASK, NOT_TAKEN
+from .group import comparisons, join, selected, repeated
+from .checks import check
+from . import wrong
+from .measure import Public, measurements, integer, total, keep_named, named_by, UNUSABLE, BUILT_MARK
+from .numbers import bring_back, without_cache
+
+def one(path, d, entry, campaign, session, files, root):
+    c, m = mapping(d.get('conditions')), mapping(d.get('metrics'))
+    dev = mapping(d.get('device')) or {'modelIdentifier': word(d.get('device'))}
+    model = mapping(d.get('model')) or {'id': word(d.get('model'))}
+    mid, task = word(model.get('id')), word(d.get('task'))
+    machine, unit, plat = hardware(d, dev, mapping(d.get('provenance')))
+    family, arm, processor = engine(d, c, dev, plat,files.tables["arms"])
+    release = word(d.get('engineVersion') or d.get('release') or d.get('runtime_version'))
+    notes = [x for x in d.get('notes', []) if isinstance(x, str)] if isinstance(d.get('notes'), list) else []
+    known = {}
+    file, body, label = files.identify(d, model, c, mid, campaign, session, known, notes)
+    facts, settings, extra = details(d, c, body, known, notes)
+    release, variant = release_and_build(files.tables['engines'].get(family), arm, release, known, notes)
+    if not variant:         # a runner can write the release alone and the whole name of the build beside it
+        same, other = release_and_build(files.tables['engines'].get(family), '', word(c.get('engineBuild')), {}, [])
+        if other and same == release: variant, known['settings.build'] = other, 'name'
+    if variant: settings['build'] = variant
+    purpose = word(d.get(PURPOSE) or c.get(PURPOSE) or session.get(PURPOSE)) or (TRIAL if c.get('settings') else CELL)
+    if family != d.get(RUNTIME): known[RUNTIME]='name'
+    if not d.get(PROGRAM): known[PROGRAM]='name'
+    if dev.get('modelIdentifier')=='m4max': known[MACHINE]='name'
+    if '-igpu' in arm or not (c.get(PROCESSOR) or d.get(PROCESSOR) or dev.get(PROCESSOR) or c.get('backend') or d.get('accelerator')):
+        known[PROCESSOR]='name'
+    info = mapping(file)
+    entry_file = files.tables['find'](info.get(MARK)) or {}
+    repo = info.get('repository') or mid
+    mid_out = entry_file.get(MODEL) or next((result for name in (mid,repo+'/'+(info.get('path') or ''),repo)
+                    if name and (result:=files.tables['model_of'](name))),None)
+    if mid_out: known[MODEL]='list'
+    elif repo:
+        mid_out=repo
+        notes.append('No model in the list names '+repo)
+    machine_line = files.tables['devices'].get(machine)
+    if machine_line:
+        machine = machine_line['id']
+        known[MACHINE]='list'
+    kind = {'mac':'Mac','ios':'iPhone','linux':'Linux','android':'Android','windows':'Windows'}.get(
+             plat,word(dev.get('systemName') or d.get('kind') or d.get('platform')))
+    build = files.program.build_of(dev, path)
+    if build and build not in (str(dev.get('systemBuild')), *re.findall(r'[\w.]+', word(dev.get('systemVersion')))): known[SYSTEM]='list'
+    if purpose == CELL and path.parent.name in ('profiles', 'diag', 'diagnostics', 'probe-records', 'probes'):
+        purpose = TRIAL
+    if purpose == CELL and path.parent.name == 'beside': purpose = COMPARISON
+    length = integer(m.get('contextTokensConfigured')) or integer(c.get('contextTokens') or c.get('context'))
+    if m.get('contextTokensConfigured') and c.get('contextTokens') and length!=integer(c['contextTokens']): extra['asked.context']=c['contextTokens']
+    start = word(d.get('timestamp') or d.get('start') or c.get('launchTime') or d.get('date'))
+    date, naive, sort_time = time_of(start)
+    if plat == 'mac' and family == 'litert-lm' and release == 'v0.18.0' and campaign in (
+            '2026-10-12-dashboard-v1-m4max-mac', '2026-10-12-dashboard-v1-m4max-anchor-mac'):
+        release = 'v0.16.0'
+        known[RELEASE] = 'list'
+        notes.append('The runner stamped v0.18.0, but the campaign used v0.16.0.')
+    if naive and start: notes.append('The time has no UTC offset.')
+    if start and not date: notes.append('The time could not be read.')
+    if not date:
+        start=''
+        notes.append('The record does not say when it ran')
+    if campaign: known[SET]='name'
+    else: campaign = ' '.join(filter(None, (machine, start[:10])))
+    key, source = entry[RECORD], entry[SOURCE]
+    sid = re.sub(r'\.(?:ndjson|jsonl?)(?=\.[^.\/]+$|$)', '', source)
+    if key: sid += '#' + key
+    raw = next((obj[k] for obj,k in ((c,'launchPasses'),(d,'passes'),(m,'passes'),(d,'iterations'))
+                if obj.get(k) is not None),None)
+    warmup = mapping(c.get('warmupIteration')) if raw is None else {}
+    if warmup: raw = [dict(warmup, counted=False), {}]
+    embedded, last = isinstance(raw, list) and bool(raw), integer(c.get('countedPass'))
+    passes = []
+    for i, sub in enumerate(raw if embedded else [{}] if m and raw!=[] else [], 1):
+        if not isinstance(sub, dict): continue
+        p = measurements({} if warmup and i == 1 else m, sub, embedded and not warmup)
+        if isinstance(d.get('iterations'), list):
+            p[PROMPT] = integer(c.get('prefill_tokens'))
+            p[REPLY] = integer(c.get('decode_tokens'))
+        if sub.get('failed') or sub.get('exitCode') or sub.get('status') in ('failed','error'):
+            p['_failure']='The run failed.'
+        if sub.get('why'):
+            p[WHY]=word(sub['why'])
+            if re.search('fail|too short|error|empty|abort|wrong|incomplete',p[WHY],re.I): p['_failure']=p[WHY]
+        n = integer(sub.get('pass', sub.get('n', sub.get('passNumber', i)))) if embedded else integer(
+            c.get('passNumber') or c.get('pass') or
+            (c.get('iterationIndex') if last or c.get('launchID') and not task.startswith('native-') else c.get('run')))
+        role = word(sub.get('role') or c.get('passRole') or c.get('role') or d.get('passRole'))
+        counted = sub.get('counts', sub.get('counted', c.get('counted')))
+        p.update({N: n, ROLE: role, COUNTS: counted if isinstance(counted, bool) else None})
+        if isinstance(d.get('iterations'),list) and 'warmup_iterations' in c:
+            p[COUNTS] = i > (integer(c.get('warmup_iterations')) or 0)
+        passes.append(p)
+    if embedded and passes:
+        passes.sort(key=lambda p: p[N] or 0)
+        last = last or max(x[N] or 0 for x in passes)
+    cold = m.get('coldRun')
+    if not isinstance(cold, bool): cold = None
+    if cold is None and c.get('ddp'): cold = not last or integer(c.get('iterationIndex')) == 1
+    state = word(c.get('passState'))
+    if state == 'after a start-up run' or not state and cold and (arm == 'litert-lm-npu' and plat!='mac' or
+            family == 'llama.cpp' and plat in ('android', 'windows')):
+        state = STARTUP
+    reason = None
+    if c.get('profiling'): reason = 'The profiler was on.'
+    elif c.get('exitCode') or m.get('exitCode'): reason = 'The engine ended with an error.'
+    elif mapping(c.get('textCheck')).get('status') == 'FAIL':
+        text, flags = c['textCheck'], c['textCheck'].get('flags')
+        if not flags or not text.get('alphanumericCount') and 'text-empty-or-degenerate' in flags:
+            reason = 'The reply failed its check.'
+        else: notes.append('The text screen flagged the reply.')
+    aside = path.suffix.startswith(('.quarantine-', '.overlapped', '.gate-fail', '.warmup', '.busy'))
+    if aside: reason = 'The runner set this record aside (' + re.sub(r'-\d+$','',path.suffix[1:]) + ').'
+    if session.get('spread'): reason = 'This set measured only the spread between runs.'
+    reason = put_away(source) or reason
+    if (path.suffix.startswith('.attempt') or path.parent.name=='device-jsonl-flagged') and not files.program.made_again(path):
+        reason = 'The runner set aside this retry or flagged attempt.'
+    if '-not-in-table.' in source: reason = 'A later session replaced this attempt.'
+    for k in ('warmup','flagged','quarantine','busyHost','overlap','archived'):
+        if c.get(k) is True: reason = 'The runner set this record aside ('+k+').'
+    not_taken = files.program.outside(path) or (None if SPEED_TASK.match(task) else NOT_TAKEN)
+    reason = not_taken or reason
+    named = re.search('-drafter-(on|adaptive)', word(d.get(RUNTIME)))
+    spec = c.get('speculativeDecoding',c.get(DRAFT,named[1] if named else False))
+    if '-drafter-' in word(d.get(RUNTIME)) and 'speculativeDecoding' not in c: known[DRAFT]='name'
+    helper = mapping(c.get('drafter') or c.get('draftModel') or c.get(DRAFT) or spec)
+    config=mapping(spec)
+    mode = (word(helper.get('mode') or c.get('draftMode') or mapping(spec).get('mode') or spec) or named and named[1] or '').lower()
+    if isinstance(spec,dict): spec=spec.get('enabled',spec.get('asked',mode in ('adaptive','on')))
+    asked = str(spec).lower() not in ('off','false','0','none','')
+    guessed = bool(integer(helper.get('guessedTokens') or config.get('guessedTokens') or m.get('guessedTokens') or c.get('guessedTokens')))
+    adaptive = mode=='adaptive'
+    facts[DRAFT] = asked and (guessed or adaptive)
+    broken = None
+    if asked and not adaptive:
+        if not guessed: broken='A draft model was asked for and did not run'
+        elif any(gave_up(x) for x in (helper,config,c,m)): broken='The draft model was given up during the reply'
+    if guessed and not asked: broken='A draft model ran that was not asked for'
+    broken = not_taken or broken
+    draft = None
+    if asked:
+        name = word(helper.get('file') or helper.get(NAME) or c.get('draftModel') or helper.get('id')) or word(helper.get('repo')).rstrip('/').rpartition('/')[2]
+        if word(helper.get('where')).lower()=='inside': draft = {'where':'inside', MARK:mapping(file).get(MARK)}
+        else: draft = files.identify({}, dict(helper,file=name), {}, word(helper.get('id')),campaign,{}, {}, notes)[0] or {}
+        most = integer(helper.get('most') or helper.get('maxDraftTokens') or config.get('most') or config.get('maxDraftTokens') or c.get('maxDraftTokens'))
+        if most is not None or 'where' not in draft: draft['most'] = most
+        draft['mode'] = 'adaptive' if adaptive else 'on'
+        if not draft.get(NAME): draft.pop(NAME, None)
+    program = re.sub(r'-(?:threads\d+|[xy]nnpack)$','',arm)
+    exe = re.match(r'([^ /\\]+\.exe|litert_lm_advanced_main|asr_runner|llama_main)\b', word(d.get('engineArtifact')))
+    if exe or '.whl' in word(d.get('engineArtifact')): program += ' ' + (exe[1] if exe else 'package')
+    elif '-pregpu' in word(c.get('engineBuild')): program += ' pregpu'
+    elif c.get('enginePackage'): program += ' package'
+    package = re.fullmatch(r'([\w.-]+):v?(\d+(?:\.\d+)+)',release)
+    if package:
+        program,release=package[1],'v'+package[2]
+        known[PROGRAM]=known[RELEASE]='name'
+    if processor=='cpu' and (proof:=logs.helped(root,path,d)):
+        facts['gpu_help']=True
+        extra['gpu_help']=proof
+    marks = [c.get('launchFirstEver'), m.get('firstEver')]
+    cache = BUILT_MARK if any(marks) or c.get('weightCacheBuilt') else None
+    row = {'kind':kind,'asides':[HELPER] * (task in HELPED),'known':known, 'details':extra, 'prompt':c.get('promptVersion'), 'command':command(d,c),
+           DRAFT:draft, CONTEXT:length,'release_day':d.get('release_day') or build_day(release), ID: sid, SOURCE: [source], SET: campaign, START: start or None, DAY: date,
+           MACHINE: machine or None, UNIT: unit, SYSTEM: system_name(dev, build) or word(d.get('os')) or None,
+           PROCESSOR: processor, MODEL: mid_out, TASK: task or None,
+           RUNTIME: family or None, PROGRAM: word(d.get('program')) or program or None,
+           RELEASE: release or None, ORDER: d.get(ORDER,release_order(release)), FILE: file, CONDITIONS: facts,
+           SETTINGS: settings, PASSES: passes, NOTES: notes, PURPOSE: purpose, BROKEN: broken}
+    label_facts(row, label)
+    row['_'] = dict(aside=aside, warmup=bool(warmup), entry=entry, time=sort_time, plat=plat, arm=arm, mid=mid, last=last, state=state,
+                    cold=cold, reason=reason, cache=cache, marked=True if any(marks) else False if False in marks else None, embedded=embedded,
+                    index=integer(c.get('launchIndex')), launch=c.get('launchID') or c.get('launchId'), stamp=word(m.get('harnessStamp')))
+    if row[ORDER] and ORDER not in d: known[ORDER]='name'
+    if row['release_day'] and not d.get('release_day'): known['release_day']='name'
+    # Use the folder as evidence only for formats without a summary row.
+    row['_']['session'] = session
+    for key in ('guest','refused','lab'):
+        if d.get(key) is True or c.get(key) is True: row[key]=True
+        facts.pop(key,None)
+    row['_']['forced']=task.startswith('native-benchmark-')
+    row['_']['reason']=reason
+    common(row,d)
+    check(row, d, session)
+    if reason: row['_']['reason']=reason
+    return row
+
+def gave_up(told):
+    """A program also gives a reason when it lost only the state for a next turn, after the last token: that reply was drafted to its end."""
+    reason=str(told.get('passthroughReason') or '')
+    return bool(reason) and not reason.endswith('continuation discarded')
+
+
+BLOCK = re.compile(r'(^|[._-])(args?|argv|arguments|command|launch|pass|exit|state|check|checks|status|'
+                   r'seed|timestamp|start|port|path|mark|reply|log|result|digest|pid|uuid|time|run)($|[._-])'
+                   r'|checkresult|resultof|sha256|argumentlist|passedcheck|exitcode|logfile|args$|arguments$|commandline|textcheck|portnumber|checkpassed',re.I)
+
+
+def common(row,d):
+    c,extra = mapping(d.get(CONDITIONS)),row['details']
+    asked=word(d.get('asked_processor') or c.get('asked_processor') or c.get('askedProcessor')).lower()
+    actual=word(d.get('actual_processor') or c.get('actualProcessor') or c.get('observedProcessor')).lower()
+    if not actual and asked: actual=word(d.get(PROCESSOR) or c.get(PROCESSOR)).lower()
+    if not actual and not d.get('form'):
+        observed=word(c.get('backend') or c.get('executionProvider')).lower()
+        actual={'cpu':'cpu','gpu':'gpu','npu':'npu','cpuexecutionprovider':'cpu',
+                'webgpuexecutionprovider':'gpu'}.get(observed)
+    if not actual and isinstance(c.get('backendRegistered'),list):
+        for line in c['backendRegistered']:
+            chosen=re.search(r'Choose backend: (cpu|gpu|npu)\b',word(line),re.I)
+            if chosen:
+                actual=chosen[1].lower()
+                break
+    if not asked: asked=row.get(PROCESSOR)
+    if not actual:
+        actual={'none':'cpu','CUDA0':'gpu','Vulkan0':'gpu','GPUOpenCL':'gpu','HTP0':'npu'}.get(word(c.get('ggmlDevice')))
+    if actual=='gpu' and asked=='igpu': actual=asked      # the program does not say which GPU it means
+    if actual:
+        row[PROCESSOR]=actual
+        if asked and actual!=asked: row[BROKEN]=f'ran on {actual}, asked for {asked}'
+    else:
+        row[PROCESSOR]=asked
+        if asked and c.get('backendRegistered') is not True: extra['processor']='processor not proven'
+    mark = word(d.get('program_mark') or d.get('engineSha256') or c.get('engineSha256'))
+    if not mark:
+        mark=program_digest(word(d.get('engineArtifact')))
+    if re.fullmatch('[0-9a-fA-F]{64}',mark): mark='sha256:'+mark.lower()
+    if mark: row['program_mark']=mark
+    for k in ('actualProcessor','observedProcessor','askedProcessor','asked_processor','observedSettings',
+              'passthroughReason','draftMode','maxDraftTokens','engineSha256'):
+        for key in list(row[CONDITIONS]):
+            if key.split('.')[0]==k: extra['conditions.'+key]=row[CONDITIONS].pop(key)
+    settings=row[SETTINGS]=mapping(row.get(SETTINGS))
+    for k,v in mapping(d.get('observed_settings') or c.get('observedSettings')).items():
+        if k in settings and settings[k]!=v: extra['asked.'+k]=settings[k]
+        settings[k]=v
+    for k,v in list(settings.items()):
+        label=re.sub(r'([a-z])([A-Z])',r'\1_\2',k)
+        if len(k)>80 or BLOCK.search(label) or BLOCK.search(k) or isinstance(v,(list,dict)) or len(str(v))>80 or str(v).startswith(('[','{','/')):
+            extra['settings.'+k]=settings.pop(k)
+
+
+def module(name):
+    try: return importlib.import_module('.'+name,__package__)
+    except ModuleNotFoundError as e:
+        if e.name!=__package__+'.'+name: raise
+
+
+def attach(a,keys,asides,way):
+    words=set(a.get('asides') or [])
+    for k in keys:
+        info=asides.get(k,{})
+        words.update(info.get('asides',[]))
+        a[CONDITIONS].update(info.get(CONDITIONS,{}))
+    parts=[way[k] for k in keys if k in way]
+    if parts:
+        facts=defaultdict(set)
+        for piece in parts:
+            for k,v in piece.get('way',{}).items(): facts[k].add(str(v))
+            for k,v in piece.get('out',{}).items(): a.setdefault('out',{}).setdefault(k,v)
+        a['way']={k:' and '.join(sorted(v)) for k,v in facts.items()}
+        a['builds']=sorted({b for x in parts for b in x['builds']}) if all('builds' in x for x in parts) else []
+        if any(x.get('false_stamp') for x in parts): a['false_stamp']=True
+    if not isinstance(a.get('builds'),list): a['builds']=[]
+    if a.get('guest') and not a.get('apart'): words.add('measured beside another release')
+    if a.get('refused'): words.add('set refused by its own check')
+    if a[CONDITIONS].get('own_build'): words.add('own build')
+    a['asides']=sorted(words)
+
+
+def validate(a):
+    ps=a.get(PASSES) or []
+    missing=next((MISSING.format(k) for k in REQUIRED if not a.get(k)),None)
+    if a.get(BROKEN) and not a[BROKEN].startswith('No pass of it counts:'): return
+    if missing: a[BROKEN]=missing
+    elif not ps: a[BROKEN]='No pass on record'
+    elif not any(p.get(COUNTS) for p in ps):
+        a[BROKEN]='No pass of it counts: '+(ps[0].get(WHY) or 'No positive measurement')
+    elif not any(p.get(COUNTS) and any(v[V] for v in (p.get(VALUES) or {}).values()) for p in ps):
+        a[BROKEN]='No pass of it has a usable value'
+    else: a[BROKEN]=None
+
+
+def finish(group,tables,asides,way):
+    a=group[0]
+    meta=a['_']
+    a['records']=[{SOURCE:r['_']['entry'][SOURCE], RECORD:r['_']['entry'][RECORD]} for r in group]
+    a[SOURCE]=sorted({r[SOURCE][0] for r in group})
+    a[NOTES]=list(dict.fromkeys(n for r in group for n in r[NOTES]))
+    a[NOTES].extend(dict.fromkeys(r['_']['cache'] for r in group if r['_']['cache']))
+    keys=[r[ID] for r in group for p in r[PASSES]]
+    for r in group:
+        if r[ID] not in way:
+            if 'beside' in r[SOURCE][0].split('/')[:-1]: a['guest'],a['apart'] = True,KEPT_BESIDE
+            if r['_']['session'].get('rejected'): a['refused']=True
+        else:
+            for field in ('guest','refused','lab'):
+                if way[r[ID]].get(field):
+                    a[field] = True
+            if way[r[ID]].get('apart'): a['apart'] = KEPT_BESIDE
+    own=[r[PASSES] for r in group]
+    ps=a[PASSES]=list(selected(group))
+    lists_api.complete(tables,a)
+    for r in group[1:]:
+        a['details'].update({k:v for k,v in r['details'].items() if k.startswith('passes.')})
+    for p in ps:
+        a['details'].update({f'passes.{p[N]}.{k}':v for k,v in p.pop('_clocks',{}).items()})
+        total(p)
+        first=p[VALUES].get(TTFT,{})
+        if '_sure' in first: first[V]=first.pop('_sure')
+        if p.get(REPLY) and p[REPLY]<SHORT_REPLY: p[VALUES].pop(DECODE,None)      # after the total time, which stays
+    cold=next((p for p in ps if p[ROLE] in (FIRST,STARTUP) and p.get('_valid') and
+               p.get(REPLY)!=0 and p[VALUES] and (p.get(REPLY) or DECODE in p[VALUES])),None)
+    later=[p for p in ps if p[ROLE]==LATER and p.get('_valid') and
+           p.get(REPLY)!=0 and p[VALUES] and 2<=p[N]<=4]
+    if cold and not any(p[COUNTS] for p in ps) and not any(p[ROLE]==LATER for p in ps):
+        cold[COUNTS]=True
+    if cold and cold[COUNTS] and later and not any(p[COUNTS] for p in later):
+        a['details']['later promoted']=cold[ROLE]
+        for p in later:
+            p[COUNTS]=True
+            p.pop(WHY,None)
+    # Retain a valid opener even when the required later pass failed.
+    split=cold and any(p[ROLE]==LATER and (p[COUNTS] and p[VALUES] or not cold[COUNTS] and not p['_valid']) for p in ps)
+    # A record of failed passes alone belongs to the later replies. It is no part of the first one.
+    sound=[e for e,mine in zip(a['records'],own) if not mine or any(p.get('_valid') for p in mine)]
+    for p in ps:
+        p.pop('_valid',None)
+        if p[COUNTS]: p.pop(WHY,None)
+    launches=[a]
+    if split:
+        first=dict(a,details=dict(a['details']),id=a[ID]+'#first',conditions=dict(a[CONDITIONS],reply=cold[ROLE]),
+                   passes=[dict(p) for p in ps],records=sound,source=sorted({e[SOURCE] for e in sound}))
+        launches.append(first)
+        for p,q in zip(ps,first[PASSES]):
+            if p is cold:
+                why = next((t[WHY] for t in ps if t[ROLE]==LATER and t.get(WHY)), None)
+                p.update(counts=False,why='The later replies count here' if later else why or 'No later reply')
+                q[COUNTS]=True
+                q.pop(WHY,None)
+            elif q[COUNTS]: q.update(counts=False,why='The first reply counts here')
+    if split and not any(p[COUNTS] for p in ps):        # the later replies failed: their own records alone are this launch
+        a['records']=[e for e,mine in zip(a['records'],own) if any(p is not cold for p in mine)]
+        a[SOURCE]=sorted({e[SOURCE] for e in a['records']})
+    a[CONDITIONS]['reply']=LATER if split else next((p[ROLE] for p in ps if p[COUNTS]),ps[0][ROLE] if ps else FIRST)
+    for x in launches:
+        x.pop('_',None)
+        counted = [key for key,p in zip(keys,x[PASSES]) if p[COUNTS]]
+        for p in x[PASSES]:
+            readings = p.pop('_observed', {})
+            if p[COUNTS] or not counted:
+                x['details'].update(readings)
+        attach(x, list(dict.fromkeys(counted)), asides, way)
+        validate(x)
+        keep_named(x)
+    return launches
+
+
+def whose(record,tables):
+    """(the machine as the list calls it, the set): two machines can run sets of one name, and each has days of its own"""
+    machine=word(record.get(MACHINE))
+    return tables['devices'].get(machine,{}).get(ID,machine),word(record.get(SET))
+
+
+def calendar(rows,tables,fresh):
+    """Fix naive timestamps before comparing the instants of a machine's set."""
+    offsets, days={},{}
+    def dated(name,stamp,day,began):
+        for key in (name,name[1]):       # a record without a time has the day of its own machine, else the one of the set
+            if key not in days or stamp<days[key][0]: days[key]=stamp,day,began
+    def heard(name,s):
+        if offset:=re.search(r'(Z|z|[+-]\d\d(?::?\d\d)?)$',s):
+            for key in (name,name[1]): offsets.setdefault(key,offset[1])       # a machine that names none has the one of the set
+    for *_,record,_ in fresh:
+        name,s=whose(record,tables),word(record.get(START))
+        day,naive,stamp=time_of(s)
+        if name[1] and day and not naive:
+            heard(name,s)
+            dated(name,stamp,day,date_of(s))
+    for row in rows:
+        if row[START] and not time_of(row[START])[1]: heard(whose(row,tables),row[START])
+    for row in rows:
+        s,name=row[START],whose(row,tables)
+        if s and time_of(s)[1]:
+            if len(s)==10: s+='T00:00:00'
+            row[START]=s+(offsets.get(name) or offsets.get(name[1],'+00:00'))
+        day,_,stamp=time_of(row[START])
+        row['_']['time']=stamp
+        if stamp: dated(name,stamp,day,date_of(row[START]))
+    for row in rows:
+        name=whose(row,tables)
+        _,row[DAY],began=days.get(name) or days.get(name[1]) or (None,None,None)
+        if began: row[BEGAN]=began
+        if not row[DAY] and time_of(row[SET][:10])[0]:
+            row[DAY]=row[SET][:10]
+            row['known'][DAY]='name'
+    return {name:(day,began) for name,(_,day,began) in days.items()}
+
+
+def distinct(stream, originals, copies):
+    """Exclude records already read from other folders before calculating local dates, groups and summaries."""
+    from .identity import digest
+    from .records import compact
+    for args in stream:
+        _, data, entry, _, _ = args
+        try:
+            key = digest(compact(data))
+        except (ValueError, RecursionError):
+            yield args
+            continue
+        original = originals.setdefault(key, entry)
+        if original is entry:
+            yield args
+        else:
+            # records() gives local copies the same destination list. Redirect
+            # the entire family together once local launch ids are final.
+            copies[id(entry[TO])] = original
+
+
+def qualify(launches, inputs, prefix, scope, copies):
+    """Only now are we done looking up files and sets by their local names."""
+    for launch in launches:
+        launch[ID] = scope + launch[ID]
+        launch[SOURCE] = [prefix + path for path in launch[SOURCE]]
+        # First and later replies can share record objects.
+        launch['records'] = [dict(r, source=prefix + r[SOURCE]) for r in launch['records']]
+        if scope:
+            launch[SET] = scope + (launch.get(SET) or '')
+    for entry in inputs:
+        if scope and SET in entry:
+            entry[SET] = scope + (entry[SET] or '')
+        entry[SOURCE] = prefix + entry[SOURCE]
+        original = copies.get(id(entry[TO]))
+        if original is not None:
+            entry.update(went=DUPLICATE, why='Duplicate of ' + original[SOURCE], to=original[TO])
+        else:
+            entry[TO] = [scope + key for key in entry[TO]]
+            if entry[WENT] == DUPLICATE:
+                entry[WHY] = 'Duplicate of ' + prefix + entry[WHY].removeprefix('Duplicate of ')
+
+
+def read(folder,lists=None, *, originals=None, prefix='', scope='', tree=None):
+    """Read a checkout or its raw tree. The ledger contains launch ids until went().
+    The tree prefix identifies launches relative to results/raw for list lookups via known_as. Use an empty prefix at the root and None for external records."""
+    root=Path(folder).resolve()
+    if (root/'results/raw').is_dir(): root=root/'results/raw'
+    public = Public(root)
+    from .summary import reading
+    with reading():
+        copies = {}
+        launches, inputs = _read(root, lists, public, originals, copies)
+        if tree is not None:
+            for x in launches: x[KNOWN_AS] = tree + x[ID]
+        if originals is not None:
+            qualify(launches, inputs, prefix, scope, copies)
+        return launches, inputs
+
+
+class Ids:
+    """The id of a start: its file without .json or .jsonl at the end, then #2, #3 for the later starts of one file."""
+    def __init__(self): self.taken, self.starts = set(), defaultdict(int)
+
+    def of(self, source):
+        self.starts[source] += 1
+        name = re.sub(r'\.jsonl?$', '', source) + (f'#{self.starts[source]}' if self.starts[source] > 1 else '')
+        while name in self.taken: name += '#'
+        self.taken.add(name)
+        return name
+
+
+def _read(root, lists, public, originals, copies):
+    tables=lists_api.index(lists)
+    files=Files(tables)
+    files.program=public
+    logs.evidence.cache_clear()
+    inputs,rows,fresh=[],[],[]
+    sessions,keys,ledger,names={},set(),{},Ids()
+    new,asides,way,told=map(module,('new','asides','way','told'))
+    for name,plugin in [('new',new),('asides',asides),('way',way),('told',told)]:
+        if not plugin:
+            notice='Missing next/read/'+name+'.py'
+            if notice not in tables['_notes']: tables['_notes'].append(notice)
+    stream = records(root, inputs, public.outside)
+    if originals is not None:
+        stream = distinct(stream, originals, copies)
+    for args in stream:
+        path,d,e,campaign,session=args
+        try:
+            current=new.is_new(d) if new and hasattr(new,'is_new') else type(d.get('form')) is int and d['form']==1
+            if current:
+                if not new: e[WHY]='Missing next/read/new.py'; continue
+                key=names.of(e[SOURCE])
+                out,said,no_launch=wrong.mended(d)
+                if said: wrong.lost(d,out)
+                if not word(out.get(SET)):       # as a record of the older tools: without a name of its set it is one of its machine and date
+                    out=dict(out,**{SET:' '.join(filter(None,(word(out.get(MACHINE)),word(out.get(START))[:10])))})
+                fresh.append((key,e,out,(list(said.values()),no_launch)))
+            else:
+                d,said,no_launch=wrong.mended(d)
+                row=one(path,d,*args[2:],files,root)
+                row[NOTES].extend(said.values())
+                if no_launch: row[BROKEN]=no_launch
+                for p in row[PASSES]:
+                    if said and not p[VALUES]: p['_failure']=next(iter(said.values()))
+                key=row[ID]                # of one record, until its start has a name
+                while key in keys: key+='#'
+                keys.add(key)
+                ledger[key]=e
+                row[ID]=key
+                public.add(row,path,d)
+                sessions[row[SET]]=session
+                rows.append(row)
+        except BAD as err:
+            e.update({WHY:'Invalid record data ('+type(err).__name__+')',CONTENT:[d]})
+    words,facts=public.finish(asides,way)
+    lost=sorted((words.keys()|facts.keys())-keys)
+    if lost: raise LookupError(f'{len(lost)} records of the summary have no launch here, the first is {lost[0]}')
+    set_days=calendar(rows,tables,fresh)
+    # Different repository names can refer to one measured file. Resolve
+    # unknown spellings only from a unique listed model for the same digest.
+    models = defaultdict(set)
+    for r in rows:
+        mark = mapping(r[FILE]).get(MARK, '')
+        if mark.startswith('sha256:') and r['known'].get(MODEL)=='list':
+            models[mark].add(r[MODEL])
+    for r in rows:
+        choices = models.get(mapping(r[FILE]).get(MARK))
+        if choices and len(choices)==1 and MODEL not in r['known']:
+            r[MODEL] = next(iter(choices))
+            r['known'][MODEL] = 'list'
+            r[NOTES] = [s for s in r[NOTES] if not s.startswith('No model in the list names ')]
+    repeated(rows)
+    launches,groups,again,mine=[],list(join(rows)),{},defaultdict(list)
+    order={id(r):n for n,r in enumerate(rows)}
+    first=[min((r[SOURCE][0],order[id(r)]) for r in group) for group in groups]
+    called={n:names.of(first[n][0]) for n in sorted(range(len(groups)),key=first.__getitem__)}
+    def named(group,n):
+        batch=finish(group,tables,words,facts)
+        for x in batch: x[ID]=called[n]+('#first' if x[ID].endswith('#first') else '')
+        return batch
+    for n,group in enumerate(groups):
+        for r in group: mine[called[n]].append(ledger[r[ID]])
+        spare=without_cache(group)
+        batch=named(group,n)
+        launches.extend(batch)
+        if spare and len(batch)==1 and batch[0][BROKEN]: again[called[n]]=named(spare,n)
+    back=bring_back(launches,again)
+    launches=[y for x in launches for y in back.get(x[ID],(x,))]
+    for x in launches:
+        for e in mine[x[ID].removesuffix('#first')]:
+            if {SOURCE:e[SOURCE],RECORD:e[RECORD]} in x['records']: e[TO].append(x[ID])
+    comparisons(launches,sessions,tables['sets'],inputs)
+    old,originals=len(launches),{k:(e,d) for k,e,d,_ in fresh}
+    if fresh:
+        for x in new.launches([(k,e[SOURCE],d,said) for k,e,d,said in fresh],tables):
+            e,d=originals[x[ID] if x[ID] in originals else x[ID].removesuffix('#first')]
+            x['records']=[{k:e[k] for k in (SOURCE,RECORD)}]
+            e[TO].append(x[ID])
+            if isinstance(x.get(MACHINE),str):
+                x[MACHINE]=tables['devices'].get(x[MACHINE],{}).get(ID,x[MACHINE])
+            if (not isinstance(x.get('known'),dict) or not isinstance(x.get(CONDITIONS),dict)
+                    or not isinstance(x.get('asides'),list) or not all(isinstance(v,str) for v in x['asides'])
+                    or x.get(BROKEN) is not None and not isinstance(x[BROKEN],str)):
+                x.update(broken='The record has invalid fields',known={},passes=[])
+            if x.get(BROKEN)!='The record has invalid fields':
+                for k in (FILE,DRAFT):
+                    f=mapping(x.get(k))
+                    if not f: continue
+                    mark=word(f.get(MARK))
+                    line=tables['find'](mark) or {}
+                    if line.get(MARK,'').startswith('sha256:') and not mark.startswith('sha256:'):
+                        f[MARK]=line[MARK]
+                        x['known'][k+'.mark']='list'
+                    more=tables['extra_files'].get(mark) or tables['extra_files'].get(line.get(MARK)) or {}
+                    if k==FILE and (width:=more.get('facts',{}).get(BITS)):
+                        x[CONDITIONS][BITS]=str(width)
+                        x['known'][BITS]='list'
+                    for field in ('link','mix'):
+                        if word(mapping(d.get(k)).get(field)): f[field]=d[k][field]
+                    annotate(f,line,x[CONDITIONS].get(BITS) if k==FILE else None)
+                    if line and f.get('mix'): x['known'][k+'.mix']='list'
+                if x.get('bits_label'): label_facts(x,x['bits_label'])
+                if (name:=(x.get(MACHINE),x.get(SET))) in set_days:
+                    x[DAY],x[BEGAN]=set_days[name]
+                    x['known'].pop(DAY,None)
+                    if x.get(BROKEN)==MISSING.format(DAY): x[BROKEN]=None
+                x['details']=flat(mapping(x.get('details')))
+                x[SETTINGS]=flat(mapping(x.get(SETTINGS)))
+                if x.get(UNIT) and not re.fullmatch('[a-fA-F0-9]{10}',word(x[UNIT])):
+                    x[UNIT]=hardware(x,{}, {})[1]
+                if d.get('own_build'): x[CONDITIONS]['own_build']=True
+                if x.get(MACHINE) != d.get(MACHINE): x['known'][MACHINE]='list'
+                common(x,d)
+                if x.get(PROCESSOR) and x.get(BROKEN)=='The record does not say its processor': x[BROKEN]=None
+                lists_api.complete(tables,x)
+                attach(x,[],{}, {})
+                validate(x)
+            launches.append(x)
+    public.check_numbers(launches)
+    for n,x in enumerate(launches):      # one that gives no number still stands in the order in which its set ran
+        if x.get(BROKEN) and x.get(START) and (public.in_sequence(x) if n<old else not put_away(x[SOURCE][0])): x['in_sequence']=True
+    kinds={}
+    byid={x[ID]:x for x in launches}
+    for x in sorted(launches,key=lambda a:time_of(a.get(START))[2]):
+        if x.get('kind') and isinstance(x.get(MACHINE),str): kinds[x[MACHINE]]=x['kind']
+    for x in launches:
+        name=word(x.get(MACHINE))
+        kind=tables['devices'].get(name,{}).get('kind')
+        if kind: x['known']['kind']='list'
+        x['kind']=kind or kinds.get(name)
+        if not x.get(RELEASE):
+            x[RELEASE] = 'not told'
+    for x in launches[:old]: say_made_for(x, tables['find'](mapping(x.get(FILE)).get(MARK)), tables)       # new.py already checks the target processor for new launches.
+    if told: told.say([(x,originals[x[ID] if x[ID] in originals else x[ID].removesuffix('#first')][1]) for x in launches[old:]])
+    for e in inputs:
+        content=e.pop(CONTENT,())
+        if not e[TO]: e.update(receipt(e,content,root,files))
+        elif e[WENT]!=DUPLICATE:
+            reason=byid[e[TO][0]].get(BROKEN) if all(byid[k].get(BROKEN) for k in e[TO]) else None
+            e.update(went=LEFT if reason else NUMBER,why=reason)
+    return sorted(launches,key=lambda x:x[ID]),inputs
+
+
+TOLD = (MACHINE,PROCESSOR,MODEL,TASK,RUNTIME)
+BAD = (TypeError,AttributeError,ValueError,LookupError,ArithmeticError,RecursionError)
+
+
+def receipt(e,content,root,files):
+    """What a file without a launch says of itself: its set, and each of TOLD on which all that it says agrees. A machine only from the device that the file names."""
+    said=defaultdict(set)
+    for d in content:
+        try: row=d if d.get('form') else one(root/e[SOURCE],d,e,'',{},files,root)
+        except BAD: continue
+        for k in TOLD:
+            if word(row.get(k)) and (k!=MACHINE or d.get('form') or mapping(d.get('device')).get('modelIdentifier')): said[k].add(row[k])
+    return {SET:e[SOURCE].split('/')[0] if '/' in e[SOURCE] else None, **{k:min(v) for k,v in said.items() if len(v)==1}}
+
+
+def went(records,where):
+    """Replace launch ids with number ids without modifying the reader's ledger."""
+    result=[]
+    for e in records:
+        dest=[]
+        reason=e[WHY]
+        for key in e[TO]:
+            item=where.get(key)
+            if isinstance(item,(tuple,list)): dest.extend(item)
+            elif isinstance(item,int): dest.append(item)
+            elif item in ('Not a machine of this table','Not part of this table'): reason='Not part of this table'
+            elif item and not reason: reason=item
+        state=e[WENT]
+        if state not in (DUPLICATE,UNREADABLE):
+            state=NUMBER if dest else LEFT
+            reason=None if dest else reason or 'Not part of this table'
+        result.append({SOURCE:e[SOURCE],RECORD:e[RECORD] or None,WENT:state,TO:sorted(set(dest)),WHY:reason})
+    return result

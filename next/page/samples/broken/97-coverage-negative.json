@@ -1,0 +1,26 @@
+{
+  "contract": 3,
+  "made": {"at": "2026-12-29T12:00:00Z", "source": "Example lab, run 28"},
+  "measures": [{"id": "decode_tps", "label": "Decode", "unit": "tokens/s", "better": "high", "digits": [[99.95, 0], [9.995, 1], [0, 2]]}],
+  "views": [{"id": "newest", "label": "Newest", "one_day": true}],
+  "machines": [{"id": "studio", "label": "Studio workstation"}],
+  "processors": [{"id": "gpu", "label": "GPU"}],
+  "tasks": [{"id": "text-1k", "label": "Text, 1K in, 256 out"}],
+  "models": [{"id": "qwen3-4b", "label": "Qwen3-4B"}],
+  "conditions": [{"id": "4bit", "label": "4 bit"}],
+  "runtimes": [{"id": "mlx", "label": "MLX"}],
+  "rows": [
+    {
+      "id": "r1",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "cells": {"mlx": {"all": [1], "show": {"newest": {"decode_tps": 1}}}},
+      "coverage": {"newest": [-1, 1]},
+      "day": {"newest": "2026-12-27"}
+    }
+  ],
+  "numbers": {"1": {"runtime": "mlx", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 30}}}}
+}

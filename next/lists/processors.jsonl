@@ -1,0 +1,4 @@
+{"id": "gpu", "label": "GPU"}
+{"id": "cpu", "label": "CPU"}
+{"id": "npu", "label": "NPU"}
+{"id": "igpu", "label": "integrated GPU"}

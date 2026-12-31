@@ -1,0 +1,6 @@
+Explain what on-device AI means in simple terms. What is the difference between on-device AI and off-device AI?
+
+On-device AI refers to the use of artificial intelligence (AI) in a way that the AI is only trained on a single device, such as a smartphone or tablet, rather than being used across multiple devices. This means that the AI model is only trained on one device, and not on multiple devices. On the other hand, off-device AI refers to the use of AI in a way that the AI is trained on multiple devices, such as a smartphone and a tablet, rather than being used across multiple devices.
+
+On-device AI is also known as "device-specific AI"
+PyTorchObserver {"prefill_token_per_sec":250,"decode_token_per_sec":102.008,"prompt_tokens":11,"generated_tokens":127,"model_load_start_ms":1798580646671,"model_load_end_ms":1798580647082,"inference_start_ms":1798580647082,"inference_end_ms":1798580648371,"model_execution_start_ms":1798580648361,"model_execution_end_ms":1798580648371,"prompt_eval_end_ms":1798580647126,"first_token_ms":1798580647126,"aggregate_sampling_time_ms":25,"aggregate_model_execution_time_ms":1263,"SCALING_FACTOR_UNITS_PER_SECOND":1000}

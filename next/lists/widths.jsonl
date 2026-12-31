@@ -1,0 +1,236 @@
+{"machine": "*", "processor": "*", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "*", "processor": "*", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "*", "processor": "*", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "*", "processor": "*", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "kind:Mac", "processor": "*", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Mac", "processor": "*", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Mac", "processor": "*", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:Mac", "processor": "*", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "kind:iPhone", "processor": "*", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:iPhone", "processor": "*", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:iPhone", "processor": "*", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:iPhone", "processor": "*", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "kind:Android", "processor": "*", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Android", "processor": "*", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Android", "processor": "*", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:Android", "processor": "*", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "kind:Windows", "processor": "*", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Windows", "processor": "*", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Windows", "processor": "*", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:Windows", "processor": "*", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "kind:Linux", "processor": "*", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Linux", "processor": "*", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Linux", "processor": "*", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:Linux", "processor": "*", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "kind:Mac", "processor": "cpu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Mac", "processor": "cpu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Mac", "processor": "cpu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:Mac", "processor": "cpu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "Mac16,9", "processor": "cpu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "Mac16,9", "processor": "cpu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "Mac16,9", "processor": "cpu", "measure": "prefill_tps", "task": "short-chat", "percent": 10.0}
+{"machine": "Mac16,9", "processor": "cpu", "measure": "prefill_tps", "task": "native-benchmark-20x128", "percent": 10.0}
+{"machine": "Mac16,9", "processor": "cpu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "Mac16,9", "processor": "cpu", "measure": "ttft_ms", "task": "short-chat", "percent": 10.0, "least": 10}
+{"machine": "Mac16,9", "processor": "cpu", "measure": "ttft_ms", "task": "native-benchmark-20x128", "percent": 10.0, "least": 10}
+{"machine": "Mac16,9", "processor": "cpu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "Mac16,9", "processor": "cpu", "measure": "total_ms", "task": "short-chat", "percent": 10.0}
+{"machine": "Mac16,9", "processor": "cpu", "measure": "total_ms", "task": "native-benchmark-20x128", "percent": 10.0}
+{"machine": "kind:Mac", "processor": "gpu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Mac", "processor": "gpu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Mac", "processor": "gpu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:Mac", "processor": "gpu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "Mac16,9", "processor": "gpu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "Mac16,9", "processor": "gpu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "Mac16,9", "processor": "gpu", "measure": "prefill_tps", "task": "short-chat", "percent": 25.0}
+{"machine": "Mac16,9", "processor": "gpu", "measure": "prefill_tps", "task": "native-benchmark-20x128", "percent": 25.0}
+{"machine": "Mac16,9", "processor": "gpu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "Mac16,9", "processor": "gpu", "measure": "ttft_ms", "task": "short-chat", "percent": 20.0, "least": 10}
+{"machine": "Mac16,9", "processor": "gpu", "measure": "ttft_ms", "task": "native-benchmark-20x128", "percent": 20.0, "least": 10}
+{"machine": "Mac16,9", "processor": "gpu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "Mac16,9", "processor": "gpu", "measure": "total_ms", "task": "short-chat", "percent": 20.0}
+{"machine": "Mac16,9", "processor": "gpu", "measure": "total_ms", "task": "native-benchmark-20x128", "percent": 20.0}
+{"machine": "Mac17,14", "processor": "gpu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "Mac17,14", "processor": "gpu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "Mac17,14", "processor": "gpu", "measure": "prefill_tps", "task": "short-chat", "percent": 25.0}
+{"machine": "Mac17,14", "processor": "gpu", "measure": "prefill_tps", "task": "native-benchmark-20x128", "percent": 25.0}
+{"machine": "Mac17,14", "processor": "gpu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "Mac17,14", "processor": "gpu", "measure": "ttft_ms", "task": "short-chat", "percent": 20.0, "least": 10}
+{"machine": "Mac17,14", "processor": "gpu", "measure": "ttft_ms", "task": "native-benchmark-20x128", "percent": 20.0, "least": 10}
+{"machine": "Mac17,14", "processor": "gpu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "Mac17,14", "processor": "gpu", "measure": "total_ms", "task": "short-chat", "percent": 20.0}
+{"machine": "Mac17,14", "processor": "gpu", "measure": "total_ms", "task": "native-benchmark-20x128", "percent": 20.0}
+{"machine": "kind:Mac", "processor": "igpu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Mac", "processor": "igpu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Mac", "processor": "igpu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:Mac", "processor": "igpu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "Mac16,9", "processor": "igpu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "Mac16,9", "processor": "igpu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "Mac16,9", "processor": "igpu", "measure": "prefill_tps", "task": "short-chat", "percent": 25.0}
+{"machine": "Mac16,9", "processor": "igpu", "measure": "prefill_tps", "task": "native-benchmark-20x128", "percent": 25.0}
+{"machine": "Mac16,9", "processor": "igpu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "Mac16,9", "processor": "igpu", "measure": "ttft_ms", "task": "short-chat", "percent": 20.0, "least": 10}
+{"machine": "Mac16,9", "processor": "igpu", "measure": "ttft_ms", "task": "native-benchmark-20x128", "percent": 20.0, "least": 10}
+{"machine": "Mac16,9", "processor": "igpu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "Mac16,9", "processor": "igpu", "measure": "total_ms", "task": "short-chat", "percent": 20.0}
+{"machine": "Mac16,9", "processor": "igpu", "measure": "total_ms", "task": "native-benchmark-20x128", "percent": 20.0}
+{"machine": "Mac17,14", "processor": "igpu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "Mac17,14", "processor": "igpu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "Mac17,14", "processor": "igpu", "measure": "prefill_tps", "task": "short-chat", "percent": 25.0}
+{"machine": "Mac17,14", "processor": "igpu", "measure": "prefill_tps", "task": "native-benchmark-20x128", "percent": 25.0}
+{"machine": "Mac17,14", "processor": "igpu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "Mac17,14", "processor": "igpu", "measure": "ttft_ms", "task": "short-chat", "percent": 20.0, "least": 10}
+{"machine": "Mac17,14", "processor": "igpu", "measure": "ttft_ms", "task": "native-benchmark-20x128", "percent": 20.0, "least": 10}
+{"machine": "Mac17,14", "processor": "igpu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "Mac17,14", "processor": "igpu", "measure": "total_ms", "task": "short-chat", "percent": 20.0}
+{"machine": "Mac17,14", "processor": "igpu", "measure": "total_ms", "task": "native-benchmark-20x128", "percent": 20.0}
+{"machine": "kind:Mac", "processor": "npu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Mac", "processor": "npu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Mac", "processor": "npu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:Mac", "processor": "npu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "kind:iPhone", "processor": "cpu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:iPhone", "processor": "cpu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:iPhone", "processor": "cpu", "measure": "prefill_tps", "task": "short-chat", "percent": 15.0}
+{"machine": "kind:iPhone", "processor": "cpu", "measure": "prefill_tps", "task": "native-benchmark-20x128", "percent": 15.0}
+{"machine": "kind:iPhone", "processor": "cpu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:iPhone", "processor": "cpu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "kind:iPhone", "processor": "gpu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:iPhone", "processor": "gpu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:iPhone", "processor": "gpu", "measure": "prefill_tps", "task": "short-chat", "percent": 25.0}
+{"machine": "kind:iPhone", "processor": "gpu", "measure": "prefill_tps", "task": "native-benchmark-20x128", "percent": 25.0}
+{"machine": "kind:iPhone", "processor": "gpu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:iPhone", "processor": "gpu", "measure": "ttft_ms", "task": "short-chat", "percent": 20.0, "least": 10}
+{"machine": "kind:iPhone", "processor": "gpu", "measure": "ttft_ms", "task": "native-benchmark-20x128", "percent": 20.0, "least": 10}
+{"machine": "kind:iPhone", "processor": "gpu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "kind:iPhone", "processor": "gpu", "measure": "total_ms", "task": "short-chat", "percent": 20.0}
+{"machine": "kind:iPhone", "processor": "gpu", "measure": "total_ms", "task": "native-benchmark-20x128", "percent": 20.0}
+{"machine": "kind:iPhone", "processor": "igpu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:iPhone", "processor": "igpu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:iPhone", "processor": "igpu", "measure": "prefill_tps", "task": "short-chat", "percent": 25.0}
+{"machine": "kind:iPhone", "processor": "igpu", "measure": "prefill_tps", "task": "native-benchmark-20x128", "percent": 25.0}
+{"machine": "kind:iPhone", "processor": "igpu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:iPhone", "processor": "igpu", "measure": "ttft_ms", "task": "short-chat", "percent": 20.0, "least": 10}
+{"machine": "kind:iPhone", "processor": "igpu", "measure": "ttft_ms", "task": "native-benchmark-20x128", "percent": 20.0, "least": 10}
+{"machine": "kind:iPhone", "processor": "igpu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "kind:iPhone", "processor": "igpu", "measure": "total_ms", "task": "short-chat", "percent": 20.0}
+{"machine": "kind:iPhone", "processor": "igpu", "measure": "total_ms", "task": "native-benchmark-20x128", "percent": 20.0}
+{"machine": "kind:iPhone", "processor": "npu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:iPhone", "processor": "npu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:iPhone", "processor": "npu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:iPhone", "processor": "npu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "kind:Android", "processor": "cpu", "measure": "decode_tps", "task": "*", "percent": 10.0}
+{"machine": "kind:Android", "processor": "cpu", "measure": "decode_tps", "task": "short-chat", "percent": 5.0}
+{"machine": "kind:Android", "processor": "cpu", "measure": "decode_tps", "task": "native-benchmark-20x128", "percent": 5.0}
+{"machine": "kind:Android", "processor": "cpu", "measure": "prefill_tps", "task": "*", "percent": 10.0}
+{"machine": "kind:Android", "processor": "cpu", "measure": "prefill_tps", "task": "short-chat", "percent": 80.0}
+{"machine": "kind:Android", "processor": "cpu", "measure": "prefill_tps", "task": "native-benchmark-20x128", "percent": 80.0}
+{"machine": "kind:Android", "processor": "cpu", "measure": "ttft_ms", "task": "*", "percent": 10.0, "least": 10}
+{"machine": "kind:Android", "processor": "cpu", "measure": "ttft_ms", "task": "short-chat", "percent": 35.0, "least": 10}
+{"machine": "kind:Android", "processor": "cpu", "measure": "ttft_ms", "task": "native-benchmark-20x128", "percent": 35.0, "least": 10}
+{"machine": "kind:Android", "processor": "cpu", "measure": "total_ms", "task": "*", "percent": 10.0}
+{"machine": "kind:Android", "processor": "cpu", "measure": "total_ms", "task": "short-chat", "percent": 35.0}
+{"machine": "kind:Android", "processor": "cpu", "measure": "total_ms", "task": "native-benchmark-20x128", "percent": 35.0}
+{"machine": "kind:Android", "processor": "gpu", "measure": "decode_tps", "task": "*", "percent": 20.0}
+{"machine": "kind:Android", "processor": "gpu", "measure": "decode_tps", "task": "short-chat", "percent": 5.0}
+{"machine": "kind:Android", "processor": "gpu", "measure": "decode_tps", "task": "native-benchmark-20x128", "percent": 5.0}
+{"machine": "kind:Android", "processor": "gpu", "measure": "prefill_tps", "task": "*", "percent": 30.0}
+{"machine": "kind:Android", "processor": "gpu", "measure": "prefill_tps", "task": "short-chat", "percent": 5.0}
+{"machine": "kind:Android", "processor": "gpu", "measure": "prefill_tps", "task": "native-benchmark-20x128", "percent": 5.0}
+{"machine": "kind:Android", "processor": "gpu", "measure": "ttft_ms", "task": "*", "percent": 30.0, "least": 10}
+{"machine": "kind:Android", "processor": "gpu", "measure": "ttft_ms", "task": "short-chat", "percent": 5.0, "least": 10}
+{"machine": "kind:Android", "processor": "gpu", "measure": "ttft_ms", "task": "native-benchmark-20x128", "percent": 5.0, "least": 10}
+{"machine": "kind:Android", "processor": "gpu", "measure": "total_ms", "task": "*", "percent": 30.0}
+{"machine": "kind:Android", "processor": "gpu", "measure": "total_ms", "task": "short-chat", "percent": 5.0}
+{"machine": "kind:Android", "processor": "gpu", "measure": "total_ms", "task": "native-benchmark-20x128", "percent": 5.0}
+{"machine": "kind:Android", "processor": "igpu", "measure": "decode_tps", "task": "*", "percent": 20.0}
+{"machine": "kind:Android", "processor": "igpu", "measure": "decode_tps", "task": "short-chat", "percent": 5.0}
+{"machine": "kind:Android", "processor": "igpu", "measure": "decode_tps", "task": "native-benchmark-20x128", "percent": 5.0}
+{"machine": "kind:Android", "processor": "igpu", "measure": "prefill_tps", "task": "*", "percent": 30.0}
+{"machine": "kind:Android", "processor": "igpu", "measure": "prefill_tps", "task": "short-chat", "percent": 5.0}
+{"machine": "kind:Android", "processor": "igpu", "measure": "prefill_tps", "task": "native-benchmark-20x128", "percent": 5.0}
+{"machine": "kind:Android", "processor": "igpu", "measure": "ttft_ms", "task": "*", "percent": 30.0, "least": 10}
+{"machine": "kind:Android", "processor": "igpu", "measure": "ttft_ms", "task": "short-chat", "percent": 5.0, "least": 10}
+{"machine": "kind:Android", "processor": "igpu", "measure": "ttft_ms", "task": "native-benchmark-20x128", "percent": 5.0, "least": 10}
+{"machine": "kind:Android", "processor": "igpu", "measure": "total_ms", "task": "*", "percent": 30.0}
+{"machine": "kind:Android", "processor": "igpu", "measure": "total_ms", "task": "short-chat", "percent": 5.0}
+{"machine": "kind:Android", "processor": "igpu", "measure": "total_ms", "task": "native-benchmark-20x128", "percent": 5.0}
+{"machine": "kind:Android", "processor": "npu", "measure": "decode_tps", "task": "*", "percent": 20.0}
+{"machine": "kind:Android", "processor": "npu", "measure": "decode_tps", "task": "short-chat", "percent": 30.0}
+{"machine": "kind:Android", "processor": "npu", "measure": "decode_tps", "task": "native-benchmark-20x128", "percent": 30.0}
+{"machine": "kind:Android", "processor": "npu", "measure": "prefill_tps", "task": "*", "percent": 30.0}
+{"machine": "kind:Android", "processor": "npu", "measure": "prefill_tps", "task": "short-chat", "percent": 25.0}
+{"machine": "kind:Android", "processor": "npu", "measure": "prefill_tps", "task": "native-benchmark-20x128", "percent": 25.0}
+{"machine": "kind:Android", "processor": "npu", "measure": "ttft_ms", "task": "*", "percent": 30.0, "least": 10}
+{"machine": "kind:Android", "processor": "npu", "measure": "ttft_ms", "task": "short-chat", "percent": 35.0, "least": 10}
+{"machine": "kind:Android", "processor": "npu", "measure": "ttft_ms", "task": "native-benchmark-20x128", "percent": 35.0, "least": 10}
+{"machine": "kind:Android", "processor": "npu", "measure": "total_ms", "task": "*", "percent": 30.0}
+{"machine": "kind:Android", "processor": "npu", "measure": "total_ms", "task": "short-chat", "percent": 35.0}
+{"machine": "kind:Android", "processor": "npu", "measure": "total_ms", "task": "native-benchmark-20x128", "percent": 35.0}
+{"machine": "kind:Windows", "processor": "cpu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Windows", "processor": "cpu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Windows", "processor": "cpu", "measure": "prefill_tps", "task": "short-chat", "percent": 10.0}
+{"machine": "kind:Windows", "processor": "cpu", "measure": "prefill_tps", "task": "native-benchmark-20x128", "percent": 10.0}
+{"machine": "kind:Windows", "processor": "cpu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:Windows", "processor": "cpu", "measure": "ttft_ms", "task": "short-chat", "percent": 10.0, "least": 10}
+{"machine": "kind:Windows", "processor": "cpu", "measure": "ttft_ms", "task": "native-benchmark-20x128", "percent": 10.0, "least": 10}
+{"machine": "kind:Windows", "processor": "cpu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "kind:Windows", "processor": "cpu", "measure": "total_ms", "task": "short-chat", "percent": 10.0}
+{"machine": "kind:Windows", "processor": "cpu", "measure": "total_ms", "task": "native-benchmark-20x128", "percent": 10.0}
+{"machine": "kind:Windows", "processor": "gpu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Windows", "processor": "gpu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Windows", "processor": "gpu", "measure": "prefill_tps", "task": "short-chat", "percent": 15.0}
+{"machine": "kind:Windows", "processor": "gpu", "measure": "prefill_tps", "task": "native-benchmark-20x128", "percent": 15.0}
+{"machine": "kind:Windows", "processor": "gpu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:Windows", "processor": "gpu", "measure": "ttft_ms", "task": "short-chat", "percent": 15.0, "least": 10}
+{"machine": "kind:Windows", "processor": "gpu", "measure": "ttft_ms", "task": "native-benchmark-20x128", "percent": 15.0, "least": 10}
+{"machine": "kind:Windows", "processor": "gpu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "kind:Windows", "processor": "gpu", "measure": "total_ms", "task": "short-chat", "percent": 15.0}
+{"machine": "kind:Windows", "processor": "gpu", "measure": "total_ms", "task": "native-benchmark-20x128", "percent": 15.0}
+{"machine": "kind:Windows", "processor": "igpu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Windows", "processor": "igpu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Windows", "processor": "igpu", "measure": "prefill_tps", "task": "short-chat", "percent": 15.0}
+{"machine": "kind:Windows", "processor": "igpu", "measure": "prefill_tps", "task": "native-benchmark-20x128", "percent": 15.0}
+{"machine": "kind:Windows", "processor": "igpu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:Windows", "processor": "igpu", "measure": "ttft_ms", "task": "short-chat", "percent": 15.0, "least": 10}
+{"machine": "kind:Windows", "processor": "igpu", "measure": "ttft_ms", "task": "native-benchmark-20x128", "percent": 15.0, "least": 10}
+{"machine": "kind:Windows", "processor": "igpu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "kind:Windows", "processor": "igpu", "measure": "total_ms", "task": "short-chat", "percent": 15.0}
+{"machine": "kind:Windows", "processor": "igpu", "measure": "total_ms", "task": "native-benchmark-20x128", "percent": 15.0}
+{"machine": "kind:Windows", "processor": "npu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Windows", "processor": "npu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Windows", "processor": "npu", "measure": "prefill_tps", "task": "short-chat", "percent": 15.0}
+{"machine": "kind:Windows", "processor": "npu", "measure": "prefill_tps", "task": "native-benchmark-20x128", "percent": 15.0}
+{"machine": "kind:Windows", "processor": "npu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:Windows", "processor": "npu", "measure": "ttft_ms", "task": "short-chat", "percent": 15.0, "least": 10}
+{"machine": "kind:Windows", "processor": "npu", "measure": "ttft_ms", "task": "native-benchmark-20x128", "percent": 15.0, "least": 10}
+{"machine": "kind:Windows", "processor": "npu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "kind:Windows", "processor": "npu", "measure": "total_ms", "task": "short-chat", "percent": 15.0}
+{"machine": "kind:Windows", "processor": "npu", "measure": "total_ms", "task": "native-benchmark-20x128", "percent": 15.0}
+{"machine": "kind:Linux", "processor": "cpu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Linux", "processor": "cpu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Linux", "processor": "cpu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:Linux", "processor": "cpu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "kind:Linux", "processor": "gpu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Linux", "processor": "gpu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Linux", "processor": "gpu", "measure": "prefill_tps", "task": "short-chat", "percent": 25.0}
+{"machine": "kind:Linux", "processor": "gpu", "measure": "prefill_tps", "task": "native-benchmark-20x128", "percent": 25.0}
+{"machine": "kind:Linux", "processor": "gpu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:Linux", "processor": "gpu", "measure": "ttft_ms", "task": "short-chat", "percent": 20.0, "least": 10}
+{"machine": "kind:Linux", "processor": "gpu", "measure": "ttft_ms", "task": "native-benchmark-20x128", "percent": 20.0, "least": 10}
+{"machine": "kind:Linux", "processor": "gpu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "kind:Linux", "processor": "gpu", "measure": "total_ms", "task": "short-chat", "percent": 20.0}
+{"machine": "kind:Linux", "processor": "gpu", "measure": "total_ms", "task": "native-benchmark-20x128", "percent": 20.0}
+{"machine": "kind:Linux", "processor": "igpu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Linux", "processor": "igpu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Linux", "processor": "igpu", "measure": "prefill_tps", "task": "short-chat", "percent": 25.0}
+{"machine": "kind:Linux", "processor": "igpu", "measure": "prefill_tps", "task": "native-benchmark-20x128", "percent": 25.0}
+{"machine": "kind:Linux", "processor": "igpu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:Linux", "processor": "igpu", "measure": "ttft_ms", "task": "short-chat", "percent": 20.0, "least": 10}
+{"machine": "kind:Linux", "processor": "igpu", "measure": "ttft_ms", "task": "native-benchmark-20x128", "percent": 20.0, "least": 10}
+{"machine": "kind:Linux", "processor": "igpu", "measure": "total_ms", "task": "*", "percent": 5.0}
+{"machine": "kind:Linux", "processor": "igpu", "measure": "total_ms", "task": "short-chat", "percent": 20.0}
+{"machine": "kind:Linux", "processor": "igpu", "measure": "total_ms", "task": "native-benchmark-20x128", "percent": 20.0}
+{"machine": "kind:Linux", "processor": "npu", "measure": "decode_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Linux", "processor": "npu", "measure": "prefill_tps", "task": "*", "percent": 5.0}
+{"machine": "kind:Linux", "processor": "npu", "measure": "ttft_ms", "task": "*", "percent": 5.0, "least": 10}
+{"machine": "kind:Linux", "processor": "npu", "measure": "total_ms", "task": "*", "percent": 5.0}

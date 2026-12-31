@@ -1,0 +1,305 @@
+# Bench lists
+
+Use one UTF-8 JSON object per line. Blank lines and lines starting with `#` are fine.
+Order is display order, and the page sets the first runtime beside each other one. Run `python3 next/read_lists.py check` to see which lines need attention.
+
+Put personal entries in `mine/lists` at the repository root or set `BENCH_MINE` to another folder.
+The same key replaces a whole entry in place. Use `{"id":"example-engine","out":true}` to hide it.
+For a key with several fields, include them all. The table in `read_lists.py` gives the fields in key order.
+
+A missing list has no key in the result of `read()`. A bad field leaves out the whole entry, or only itself where the entry can stand without it, and
+puts a message in `.faults`. Invalid JSON, a value outside an object, a repeated key or a second line
+for the same mark in a shared list with different models or matching facts and companions, or a column with an unknown fact raises `BrokenList` with all the locations.
+A field without a meaning here is kept and named once in `.notes`. For repairs, `read(broken="keep")`
+includes these errors in `.faults` and keeps the first entry for a repeated key.
+`add_line` and `remove_line` can edit a good entry while another line is broken.
+
+## Models and files
+
+`{"id":"qwen3-0.6b","label":"Qwen3-0.6B","base":"Qwen/Qwen3-0.6B"}`
+
+`{"id":"example-file","model":"qwen3-0.6b","kind":"gguf","from":"./model.gguf"}`
+
+A model has a display label and may give its original repository in `base`.
+`also` lists names used by older records. With `lists = read_lists.read()`, call `lists.model_of(name)` to look up a repository, an alias or a path within that repository.
+
+For a program that needs a formatted question, use `{chat_file}` for a UTF-8 file or `{chat}` for its text.
+Give the model a `chat` field such as `"chat":"User\n{prompt}\nAssistant\n"`.
+Each text must contain `{prompt}` exactly once. For a model with a thinking switch, give an object
+with `plain`, `thinking` or both. A single text takes no thinking setting.
+
+A model is told nothing about thinking, unless its line says so: `"thinking":{"itself":true,"say":false}`.
+`itself` = whether it thinks first when nobody says anything. `say` = what every runtime is told, or some of them by name:
+`"say":{"llama.cpp":false}`. `add.py model example --label "Example 2B" --thinks on --say llama.cpp=off` writes it.
+A runtime that has no words for it runs all the same, and its record says so. `--fact thinking=true` asks for it in one run,
+and a runtime without words refuses that. A bare text gets the form of what the model is told, else of what it does by itself.
+If the requested form is missing, the runner skips that combination before fetching or starting it.
+Use `{prompt_file}` or `{prompt}` to send the original question, including when it already contains turn markers.
+
+Run `python3 next/tools/chat_forms.py qwen3-0.6b` to write the form from the repository in `base` into the shared `models.jsonl`, and `itself` where nobody has yet.
+Only this tool needs `jinja2`. Add `--check` to compare without writing, or `--from FOLDER` to read
+`tokenizer_config.json` and any `chat_template.jinja` locally. For several models use a subfolder per
+repository, such as `Qwen_Qwen3-0.6B`. The plan keeps the forms for later launches.
+The record keeps the original `prompt_mark` and adds `way.chat_mark` for the text sent in chat form.
+
+Each file belongs to one model, and `lists.model_of("ORG/REPO")` gives the model of a repository or of an older name. Any runtime that reads its `kind` can use it.
+The order is the order of preference: a run without `--file` takes the first file of each kind and width.
+`add.py file ... --first` puts one before the others of its model and kind. Shared files stay before your own: name yours with `--file`.
+Where another file goes first on some machines only, its line names them: `"first_on":[{"machine":"kind:Mac","processor":"gpu"}]`.
+Either may be left out, and `machine` may be an id. Every file that names the place is measured there, and none of the others of its
+kind and width. `add.py file ... --first-on kind:Mac/gpu` writes it, `next/tools/first_on.py` for all the tracked models at once.
+That list tracks Macs, iPhones and Android phones. Linux and Windows take the file that all of these take on the same processor.
+Where the page of a file names it for some places only, its line says so in the same form: `"made_for":[{"processor":"gpu"}]`, or
+`add.py file ... --made-for "*/gpu"`. A run without `--file` or `--all-files` does not take it on another processor there, and a number that was measured
+so says `ran with the file made for the GPU`. The page decides, never the name of the file, and new content gets the words of its own time.
+Give a local path, HTTPS URL or `hf:ORG/REPO/PATH` in `from`. End a folder with `/`.
+Use `with` for additional sources by role, such as a tokenizer.
+
+Use `sha256:` and the full digest as the file's `mark`. For several files use
+`scripts/model_bits.py`'s `content_key` on a map of relative paths to full SHA-256 digests.
+A single member gives its own digest. For several, sort by path, put one space between
+each path and digest, join the lines with a newline and hash the UTF-8 bytes.
+
+Include all shards of a split GGUF.
+For MLX use top-level `*.safetensors` and any files in `model_bits.MLX_SIDE_FILES`.
+For Core AI and ONNX include every file below the folder, with `/` between path components.
+Older records name an ONNX folder by the digest of its `model.onnx`, which stands in `also`.
+`bytes` counts the weights alone, without the JSON and text files beside them.
+
+Without a digest use `rev:ORG/REPO@REVISION/PATH`. Omit `/PATH` only for a model at
+the repository root. Without a revision use `name:ORG/REPO/PATH`.
+Put other known marks in `also`. A primary mark takes priority over an alias.
+The same file may stand twice, alone and with a companion in `with`. Its mark then leads to the first entry.
+In your own list, `add.py file` creates or updates the given id, adding `+draft` for a draft companion. Without an id it matches path, then content, with the same companions.
+The generated lists omit aliases shared by different contents. Where every content that stood under such a name was read
+and all have the same width, a line of its own has the name as its `mark`.
+`told_by` names the record or document that tells a width nobody read. Such a line has no `facts.bits`, so it is
+compared with nothing unless its record gives a width, and `make_up` says what was told.
+
+Record the mixture and bits per weight in `make_up`. For `facts.bits`, take the smallest
+width holding at least 10% of the body weights. Write 1–4 as `"4"`, 5–8 as `"8"`,
+and higher widths as their own number in quotes. Omit bits until the content is known.
+If the file width is unknown but the record specifies one, the page uses that width and marks it as coming from the label.
+
+## Runtimes
+
+`{"id":"example-engine","label":"Example engine","kinds":["gguf"],"programs":{"linux-x64":{"program":"/opt/example-engine"}},"run":["{program}","{file}","{prompt_file}"],"reads":{"reply":"stdout","decode_tps":"([0-9.]+) tokens per second"}}`
+
+Give a command and output patterns, or use `"runner":"matrix"` for an engine that `./bench matrix` measures. `next/run.py` cannot start that one.
+A runtime may occupy one line of `runtimes.jsonl` or one JSON object in `runtimes/<id>.json`.
+To put a separate file in display order, write just `{"id":"example-engine"}` in
+`runtimes.jsonl` and give the full entry in `runtimes/example-engine.json`.
+Files without an order line follow in name order.
+`also` maps the names that older records use for this runtime to the processor they stand for.
+`release_texts` takes a text apart that holds a release and a build, as older records write it: the first line whose `names`
+fits the whole text gives the release (its one group) and the build. `read_lists.release_of` asks it, for every reader.
+`add_line` uses a separate file for entries longer than 300 characters in compact JSON.
+
+A release can hold several programs. `"build":"cpu"` names the platform's own, and `builds` holds the others with what differs:
+
+`"builds":{"cuda":{"archive":["example-{release}-cuda.zip","cuda-libraries.zip"],"processors":{"gpu":["--gpu"]}}}`
+
+The first archive holds the program, the files of the others are put beside it. Unless a default selects one build, the runner measures every build
+that names the processor. Use `--fact build=cuda` to take one. The record has the name in `settings`.
+
+`"processors":{"gpu":{"add":["--gpu"],"prepare":true}}` is for a program whose first start with a file builds something
+that later starts find. The runner then starts it once for each file, asking for one reply of one token before it measures.
+
+### The first token
+
+`prefill_tps` counts the question up to the first token of the reply, and `decode_tps` the tokens after that one over their own time.
+`"reply_tokens":{"find":"([0-9]+) steps","plus":1}` is for a program that does not count the
+first token. Of a list of rules the first that finds something counts.
+
+Some engines read the end of the question in the first step of the reply and stop the question's clock before that step.
+Their own two speeds then show the question too fast and the reply too slow beside other engines. For such a program give the
+two speeds and the two counts as it prints them, and in `reads` add
+
+`"first_token":{"first":"first token after ([0-9.]+) s","ended":"reply ended after ([0-9.]+) s"}`
+
+Both are seconds from the question. The runner works out `prefill_tps`, `ttft_ms` and `decode_tps` from them. In a log whose clock
+starts earlier add `began` and `asked`, each with the time of its line: `first` then counts from `began`, and `ended` is the time of its
+line too. `again` finds what the engine reads once more behind the reply, with two groups for tokens and tokens per second.
+Where the clocks are missing, the three numbers are estimates and keep the ends that are sure.
+
+A program that can answer the same question several times in one start can declare `replies`.
+Put it in the runtime, platform or build entry. An example is
+
+`"replies":{"add":["--replies","{value}"],"each":"^<<< reply [0-9]+ >>>$","anew":"Each question starts a new conversation."}`
+
+All three fields are required. For more than one reply the runner adds the words in `add`,
+replacing `{value}` with the count. Print a line matching `each` before each answer on standard output.
+Print the same lines on standard error if it carries readings for individual replies.
+A program may also run its replies together on standard output and tell them apart only among its messages.
+Then `each` is the message that begins a reply, and `reads.reply` finds the text in that part of the messages.
+The runner applies `reads` separately to each part. Include `reply_tokens` for every answer.
+Processor proof and reserved context apply to the whole launch. In `anew` say how the program
+keeps earlier questions from helping the next one. This sentence goes in `way.replies`.
+
+In `reads`, use `"outside":{"json":"outside"}` to save the wrapper’s timings for each pass.
+`first_text_ms`, `last_text_ms` and `end_ms` measure milliseconds from sending the question to the first text, last text and end of the stream, respectively.
+`texts` counts all chunks from the first through the last chunk containing text, including any empty chunks between them.
+
+Use `["{python}","{programs}/ask.py","{program}"]` for a script in `next/programs`, or
+`["{program}","{programs}/ask.py"]` for a package's own Python. On a phone `{programs}`
+points to the folder copied there. The record names the script and keeps the engine's digest.
+Keep switches such as `"thinking":["--thinking","{value}"]` in `settings`.
+
+## Machines
+
+`{"id":"desk","label":"Desk","launches":3,"replies":5}`
+
+`launches` sets starts per row (default 3). `replies` sets answers per start (default 5 on a
+computer and 2 on a phone). `rest` sets the seconds between two launches (default 120 on a phone, 30 on a
+Mac or Windows computer, 0 on Linux). The corresponding command options override these numbers.
+An engine without `replies` always answers once. Use `--fact reply=later` or `--fact reply=first`
+to select engines. Each selected program still gives all its replies.
+
+`"processors":{"npu":{"add":["--npu"],"chip":"^SM[0-9]"}}` is for a processor that only some chips have. The expression is looked for
+in the name of the chip, which an Android phone gives itself and which a line of `machines.jsonl` can say: `"chip":"SM8850"`.
+On another chip there is no run and one sentence why. Where nobody says the chip, it is tried.
+`"held":{"windows-x64":"nobody can tell which GPU ran"}` in the same place keeps a processor from being measured there, for that reason.
+
+The order of the lines is the order of the machines on the page. When a newer machine takes the place of one that you measured
+until now, put its line first and add `"behind":"desk-2"` with its id to the line of the earlier one. The tables of the earlier
+machine then stand folded behind those of the newer one, as soon as the newer one has results that are shown. Nothing is compared
+between the two. `"public":false` keeps a machine off the page until you take it away; a line `{"id":"inside","value":true}` in
+`options.jsonl` of your own lists shows it to you alone.
+
+## Launch defaults
+
+A runtime or machine can give a list of rules. A platform or build can replace the whole runtime list, even with `[]`.
+For example, the following rules on a machine select a CPU build and set a GPU variable.
+
+```json
+"defaults": [
+  {"when": {"runtime": "llama.cpp", "processor": "cpu"}, "set": {"build": "snapdragon"}},
+  {"when": {"runtime": "llama.cpp", "processor": "gpu", "from": "b13642"}, "set": {"environment": {"GGML_OPENCL_FA_GMEM": "1"}}}
+]
+```
+
+All fields in `when` must match. Leave it out to apply the rule every time.
+For `processor`, `build`, `model` and (on a machine) `runtime`, give a name or a list of alternatives.
+Both `from` and `through` include the named release. Numbers in `b13368`, `v0.21.0` or `0.21.0` compare in order,
+and `"through":"v0.20"` holds for every `v0.20.x`.
+Unnumbered builds such as `main-1a2b3c` follow all numbered releases.
+
+In `set`, use a key from the runtime’s `settings`, or specify `build`, `before` or `environment`. A null runtime setting omits its command-line arguments.
+In a rule with `from` or `through`, null marks a setting as unsupported for those releases. A `--fact` override cannot enable it.
+For example, `"before":["taskset","f0"]` starts the command with those two words.
+The last matching rule wins for each name, including each environment variable.
+The runner applies runtime rules, then the machine's `threads`, then machine rules, then `--fact`.
+On Linux, CPU runs normally use one hardware thread per core on a single processor, subject to the process’s CPU quota.
+If the engine accepts `threads` and no rule sets it, the runner uses the available thread count, respecting CPU affinity set by `before`.
+The setting `rest` of an engine is the seconds between two replies of one launch.
+Use a capitalized variable name such as `--fact GGML_OPENCL_FA_GMEM=1` to set a variable directly.
+
+A processor's own `environment` overrides the program's values before these choices.
+The plan and record keep the chosen settings, including prefixes as text and variables by name.
+Constant program and processor variables stay out. A path such as `{folder}/lib` expands only at launch.
+Runs from a saved plan use its settings even if the rules have changed.
+
+## Tasks
+
+`{"id":"question","label":"My question","prompt":"./question.txt","tokens":128,"says":"phone|cloud"}`
+
+`prompt` is a UTF-8 file with the question, `tokens` the longest reply. `prompt_tokens` is the length of the question as the
+records tell it: the room to reserve is chosen by it. `family` puts tasks of one kind together.
+`says` is an expression that every right reply holds somewhere, in capitals or not. A launch whose reply lacks it counts, and the
+runner says so on the screen. That can show a program that lost the question, and never says that an answer is right.
+`"answer":false` is for a task whose reply nobody reads: its launches are whole without one.
+`numbers` names the measures that a launch of the task has to give before it is whole. Without it that is the reply speed.
+
+## Facts, defaults and columns
+
+`{"id":"draft","label":"Draft model","words":"with a draft model","usual":false,"apart":true}`
+
+`{"fact":"context","runtime":"example-engine","machine":"*","usual":[2048,4096]}`
+
+`{"id":"4bit+draft","label":"4 bit, with a draft model","when":{"bits":"4","draft":"*"}}`
+
+Facts with `apart` set to false stay beside the result. A usual value makes no column.
+In `usuals.jsonl` an exact runtime and machine win, followed by runtime alone,
+machine alone, both wildcards, then the fact's own default.
+A list of usual values accepts any of them. A missing fact takes its usual value,
+and the word `usual` always means it.
+A missing separating fact without a default shows as “not told” and never matches `"*"`.
+The usual reply is `later`. Set `reply` to `first` for the first reply after the program starts, and to
+`after start-up` when the program made a short run of its own before it.
+In `columns.jsonl`, list exactly the remaining facts. An exact value wins over `"*"`,
+which accepts any reported unusual value and gives each value a line of its own. Extra conditions get their own heading.
+`words` of a fact is how a value reads in a heading that the program makes itself: one text with `{value}`, or an object with a
+text for each value and `"*"` for the others: `{"first":"first reply","*":"{value} reply"}`.
+`under` names the column below which this one is folded when the same model has numbers there. No number is left out.
+A number or a truth value equals its text.
+Try `python3 next/read_lists.py column bits=4 kv_cache=8bit`.
+
+## What the comparison reads
+
+`{"machine":"*","processor":"cpu","measure":"decode_tps","task":"*","percent":5,"least":0}`
+
+`{"runtime":"example-engine","release":"v1.2-test","order":null,"label":"test build"}`
+
+A line of `widths` says how far two numbers must be apart before one is called faster. Each of its four
+key fields takes an id or `*`, and `machine` also `kind:Android`.
+A line of `releases` gives a release its day, its place in the order or a label. `"order":null` says that it is no release.
+A line of `asides` names a reason why a number stands behind others.
+Its `id` is the word itself. One `*` in it stands for any text. `measures` keeps the word to some measures, and `"wrong":true`
+says that the value itself is wrong there: it is shown with its word and compared with nothing.
+
+A line of `cautions` is a sentence for two compared numbers that differ in one thing, its `fact`. With `percent` no order is
+stated while the lead is not larger than that, with `"percent":null` never, and without it the sentence stands beside the order.
+`unknown` is the sentence where one side did not say. The places are written as in `widths`, and may be left out.
+`reply` is `first`, `later` or `after start-up`, and `bytes` the size from which on it holds. For the fact `set`, `wide` stands for `percent` where one side was
+measured before a repair of the bench, and `null` stands for both where a line of `repairs` says that this one `moved` the numbers.
+For the processor of a phone the percents of the fact `set` were counted between sets of runs. `null` stands for them where one of the two sets was left out of that count.
+A line of `bounds` says what the number of one `launch` could be at in one `measure`: `low` and `high` (null = open on that side)
+and why, in `because`. With `takes` = `mark` it can take the mark of another runtime's number, with `weak mark` only one that would
+not hold either with all other lines read together. Without it the sentence stands alone. `"estimated":true` = worked out with the
+ratio of another run.
+In a line of `runtimes`, `counted_apart` names the programs whose releases have an order of their own. All others share one.
+`"between":false` in a line of `measures` keeps a measure on the page and out of every comparison of two runtimes.
+
+A line of `forms` tells of another public form of a runtime that was measured to be faster than the one of a number: the
+`runtime`, `machine`, `processor`, `model`, `task`, `release`, `file` and `measure` (each an id or `*`, `file` the mark of its content),
+how many `times` as fast (null where nobody says it), and in `says` the rest of the sentence "another public form of <the runtime> ...".
+
+The options are `across`, `bounds_asked`, `fastest_by`, `inside`, `links`, `title`, `legend` and `source_base`. Each takes one kind of value.
+Another name or another kind breaks the list: a wrong `inside` could show what is not public.
+`bounds_asked` lists the measures checked for uncertainty bounds, including checks that produced no new entry in `bounds`.
+
+## What the page says
+
+`{"title":"Phones","text":"A phone slows down as it gets warm.","link":"https://example.org/","table":{"kind":["Android"],"one_day":false}}`
+
+A line of `notes` is an explanation of the page. Its title leads to `link`. With `table` it stands once under the heading of every
+table of a machine of these kinds, while the page's switch for one day has that value.
+`words` holds the short words beside the numbers: `{"text":"own build","place":"details"}`. `place` says where a word stands on the page: in the `details` of a number, or in the `head` of the table, once.
+Use `"letter":true` only with `"place":"head"`. It marks affected results with a letter and prints the explanation below the table even when the comparison is conclusive.
+`{"runtime":"example-engine","release":"nightly-*","label":"nightly"}` in `short_names` is the name of a release in a heading,
+`*` stands for any text. Add `program` to limit the name to one program and give it its own key.
+Without `program` the name applies to every program of the runtime.
+A column that no line names has the id `fact=value`, joined by `+` in the order of the facts: `bits=4+kv_cache=8bit`.
+
+## Files of the tracked models
+
+`models/tracked-models.json` names the files that this repository measures again and again. `python3 next/tools/first_on.py --dry-run`
+lays it beside `files`. It names each line that it would change, each file that has no line here, with the command that adds it, and each place where a run would still take
+another file than that list does. It ends with 0 when no such file and no such place is left, even if lines would change. Without `--dry-run` it writes the places (`first_on`) into the lines.
+
+## Edit from a program
+
+`next/add.py` asks nothing back. With `--shared` it edits these lists instead of `mine/lists`:
+
+```sh
+python3 next/add.py model ORG/NAME --shared
+python3 next/add.py file hf:ORG/REPO/PATH --model ID --shared --first
+python3 next/add.py remove files ID --shared
+python3 next/add.py remove models ID --shared
+```
+
+For `model` and `file`, exit 0 means every requested entry is complete. Shared lists refuse unread files and exit 2 without writing.
+Personal lists may save incomplete entries. Exit 3 names what was missed and gives a retry command.
+A dry run of `model` or `file` reports the same status. One of `line` does not check the fields of the entry. If you set `BENCH_MINE`, create that folder first or use an add command to create it.
+`check` ends with 1 when a list has a fault.
+Remove the files of a model first. Keep lines that results name, since their numbers need the name and the width.

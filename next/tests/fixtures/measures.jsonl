@@ -1,0 +1,5 @@
+{"id":"prefill_tps","label":"Prompt","unit":"tokens/s","better":"high","digits":2}
+{"id":"decode_tps","label":"Reply","unit":"tokens/s","better":"high","digits":2}
+{"id":"ttft_ms","label":"First token","unit":"ms","better":"low","digits":0}
+{"id":"total_ms","label":"Total time","unit":"ms","better":"low","digits":0}
+{"id":"memory_mb","label":"Memory","unit":"MB","better":"low","digits":0}

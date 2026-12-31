@@ -1,0 +1,22 @@
+# model	itself (the public table: methodology/fairness-rules.md 1)	say (same table and thinking() in android/bench/run_cell.py). A dash means the field is absent. Models omitted here have no thinking entry.
+qwen3-0.6b	true	-
+qwen3.5-0.8b	false	false
+minicpm5-1b	true	true
+lfm3-1.7b	true	-
+lfm3-vl-2b	true	-
+qwen3-1.7b	true	-
+lfm3-omni-2b	true	-
+qwen3.5-2b	false	false
+minicpm5-2b	true	true
+qwen3-4b	true	-
+qwen3.5-4b-3d-coder	true	false
+qwen3.5-4b	true	true
+gemma-4-e2b-it	false	{"llama.cpp": false}
+gemma-4-e4b-it	false	{"llama.cpp": false}
+ornith-1.5-9b	true	true
+qwen3.5-9b	true	true
+gemma-4-12b-it	false	{"llama.cpp": false}
+minicpm5-15b-a2.5b	-	true
+gemma-4-26b-a4b-it	false	{"llama.cpp": false}
+qwen3.8-27b	true	-
+gemma-4-31b-it	false	{"llama.cpp": false}

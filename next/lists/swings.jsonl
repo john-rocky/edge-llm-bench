@@ -1,0 +1,106 @@
+{"id":"* cpu decode_tps","machine":"*","processor":"cpu","measure":"decode_tps","percent":531}
+{"id":"* cpu memory_mb","machine":"*","processor":"cpu","measure":"memory_mb","percent":15}
+{"id":"* cpu prefill_tps","machine":"*","processor":"cpu","measure":"prefill_tps","percent":63}
+{"id":"* gpu decode_tps","machine":"*","processor":"gpu","measure":"decode_tps","percent":31}
+{"id":"* gpu memory_mb","machine":"*","processor":"gpu","measure":"memory_mb","percent":48}
+{"id":"* gpu prefill_tps","machine":"*","processor":"gpu","measure":"prefill_tps","percent":102}
+{"id":"kind:Android cpu decode_tps","machine":"kind:Android","processor":"cpu","measure":"decode_tps","percent":531}
+{"id":"kind:Android cpu memory_mb","machine":"kind:Android","processor":"cpu","measure":"memory_mb","percent":15}
+{"id":"kind:Android cpu prefill_tps","machine":"kind:Android","processor":"cpu","measure":"prefill_tps","percent":63}
+{"id":"kind:Android gpu decode_tps","machine":"kind:Android","processor":"gpu","measure":"decode_tps","percent":31}
+{"id":"kind:Android gpu memory_mb","machine":"kind:Android","processor":"gpu","measure":"memory_mb","percent":15}
+{"id":"kind:Android gpu prefill_tps","machine":"kind:Android","processor":"gpu","measure":"prefill_tps","percent":38}
+{"id":"kind:Mac gpu decode_tps","machine":"kind:Mac","processor":"gpu","measure":"decode_tps","percent":30}
+{"id":"kind:Mac gpu memory_mb","machine":"kind:Mac","processor":"gpu","measure":"memory_mb","percent":48}
+{"id":"kind:Mac gpu prefill_tps","machine":"kind:Mac","processor":"gpu","measure":"prefill_tps","percent":102}
+{"id":"kind:iPhone cpu decode_tps","machine":"kind:iPhone","processor":"cpu","measure":"decode_tps","percent":531}
+{"id":"kind:iPhone cpu memory_mb","machine":"kind:iPhone","processor":"cpu","measure":"memory_mb","percent":15}
+{"id":"kind:iPhone cpu prefill_tps","machine":"kind:iPhone","processor":"cpu","measure":"prefill_tps","percent":63}
+{"id":"kind:iPhone gpu decode_tps","machine":"kind:iPhone","processor":"gpu","measure":"decode_tps","percent":31}
+{"id":"kind:iPhone gpu memory_mb","machine":"kind:iPhone","processor":"gpu","measure":"memory_mb","percent":15}
+{"id":"kind:iPhone gpu prefill_tps","machine":"kind:iPhone","processor":"gpu","measure":"prefill_tps","percent":38}
+{"id":"place AMD Ryzen 7 5800X 8-Core Processor cpu long * decode_tps","use":"place","machine":"AMD Ryzen 7 5800X 8-Core Processor","processor":"cpu","task":"long","runtime":"*","measure":"decode_tps","percent":3.0}
+{"id":"place AMD Ryzen 7 5800X 8-Core Processor cpu long * prefill_tps","use":"place","machine":"AMD Ryzen 7 5800X 8-Core Processor","processor":"cpu","task":"long","runtime":"*","measure":"prefill_tps","percent":0.5}
+{"id":"place AMD Ryzen 7 5800X 8-Core Processor cpu short * decode_tps","use":"place","machine":"AMD Ryzen 7 5800X 8-Core Processor","processor":"cpu","task":"short","runtime":"*","measure":"decode_tps","percent":1.1}
+{"id":"place AMD Ryzen 7 5800X 8-Core Processor cpu short * prefill_tps","use":"place","machine":"AMD Ryzen 7 5800X 8-Core Processor","processor":"cpu","task":"short","runtime":"*","measure":"prefill_tps","percent":3.4}
+{"id":"place AMD Ryzen 7 5800X 8-Core Processor cpu long llama.cpp decode_tps","use":"place","machine":"AMD Ryzen 7 5800X 8-Core Processor","processor":"cpu","task":"long","runtime":"llama.cpp","measure":"decode_tps","percent":4.2}
+{"id":"place AMD Ryzen 7 5800X 8-Core Processor cpu long llama.cpp prefill_tps","use":"place","machine":"AMD Ryzen 7 5800X 8-Core Processor","processor":"cpu","task":"long","runtime":"llama.cpp","measure":"prefill_tps","percent":1.3}
+{"id":"place Mac16,9 cpu long executorch decode_tps","use":"place","machine":"Mac16,9","processor":"cpu","task":"long","runtime":"executorch","measure":"decode_tps","percent":12.4}
+{"id":"place Mac16,9 cpu long executorch prefill_tps","use":"place","machine":"Mac16,9","processor":"cpu","task":"long","runtime":"executorch","measure":"prefill_tps","percent":14.2}
+{"id":"place Mac16,9 cpu short executorch decode_tps","use":"place","machine":"Mac16,9","processor":"cpu","task":"short","runtime":"executorch","measure":"decode_tps","percent":5.2}
+{"id":"place Mac16,9 cpu short executorch prefill_tps","use":"place","machine":"Mac16,9","processor":"cpu","task":"short","runtime":"executorch","measure":"prefill_tps","percent":5.3}
+{"id":"place Mac16,9 cpu long * decode_tps","use":"place","machine":"Mac16,9","processor":"cpu","task":"long","runtime":"*","measure":"decode_tps","percent":7.4}
+{"id":"place Mac16,9 cpu long * prefill_tps","use":"place","machine":"Mac16,9","processor":"cpu","task":"long","runtime":"*","measure":"prefill_tps","percent":11.4}
+{"id":"place Mac16,9 cpu short * decode_tps","use":"place","machine":"Mac16,9","processor":"cpu","task":"short","runtime":"*","measure":"decode_tps","percent":6.1}
+{"id":"place Mac16,9 cpu short * prefill_tps","use":"place","machine":"Mac16,9","processor":"cpu","task":"short","runtime":"*","measure":"prefill_tps","percent":5.3}
+{"id":"place Mac16,9 cpu long onnxruntime-genai decode_tps","use":"place","machine":"Mac16,9","processor":"cpu","task":"long","runtime":"onnxruntime-genai","measure":"decode_tps","percent":8.2}
+{"id":"place Mac16,9 cpu long onnxruntime-genai prefill_tps","use":"place","machine":"Mac16,9","processor":"cpu","task":"long","runtime":"onnxruntime-genai","measure":"prefill_tps","percent":11.4}
+{"id":"place Mac16,9 cpu short onnxruntime-genai decode_tps","use":"place","machine":"Mac16,9","processor":"cpu","task":"short","runtime":"onnxruntime-genai","measure":"decode_tps","percent":6.2}
+{"id":"place Mac16,9 cpu short onnxruntime-genai prefill_tps","use":"place","machine":"Mac16,9","processor":"cpu","task":"short","runtime":"onnxruntime-genai","measure":"prefill_tps","percent":6.8}
+{"id":"place Mac16,9 gpu short core-ai decode_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"short","runtime":"core-ai","measure":"decode_tps","percent":4.9}
+{"id":"place Mac16,9 gpu short core-ai prefill_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"short","runtime":"core-ai","measure":"prefill_tps","percent":82.3}
+{"id":"place Mac16,9 gpu long executorch decode_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"long","runtime":"executorch","measure":"decode_tps","percent":2.7}
+{"id":"place Mac16,9 gpu long executorch prefill_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"long","runtime":"executorch","measure":"prefill_tps","percent":1.1}
+{"id":"place Mac16,9 gpu short executorch decode_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"short","runtime":"executorch","measure":"decode_tps","percent":2.1}
+{"id":"place Mac16,9 gpu short executorch prefill_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"short","runtime":"executorch","measure":"prefill_tps","percent":0.0}
+{"id":"place Mac16,9 gpu long litert-lm decode_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"long","runtime":"litert-lm","measure":"decode_tps","percent":2.2}
+{"id":"place Mac16,9 gpu long litert-lm prefill_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"long","runtime":"litert-lm","measure":"prefill_tps","percent":5.2}
+{"id":"place Mac16,9 gpu short litert-lm decode_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"short","runtime":"litert-lm","measure":"decode_tps","percent":4.5}
+{"id":"place Mac16,9 gpu short litert-lm prefill_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"short","runtime":"litert-lm","measure":"prefill_tps","percent":24.0}
+{"id":"place Mac16,9 gpu long mlx decode_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"long","runtime":"mlx","measure":"decode_tps","percent":3.4}
+{"id":"place Mac16,9 gpu long mlx prefill_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"long","runtime":"mlx","measure":"prefill_tps","percent":1.9}
+{"id":"place Mac16,9 gpu short mlx decode_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"short","runtime":"mlx","measure":"decode_tps","percent":0.5}
+{"id":"place Mac16,9 gpu short mlx prefill_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"short","runtime":"mlx","measure":"prefill_tps","percent":59.5}
+{"id":"place Mac16,9 gpu long * decode_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"long","runtime":"*","measure":"decode_tps","percent":3.5}
+{"id":"place Mac16,9 gpu long * prefill_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"long","runtime":"*","measure":"prefill_tps","percent":1.9}
+{"id":"place Mac16,9 gpu short * decode_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"short","runtime":"*","measure":"decode_tps","percent":1.7}
+{"id":"place Mac16,9 gpu short * prefill_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"short","runtime":"*","measure":"prefill_tps","percent":55.2}
+{"id":"place Mac16,9 gpu long onnxruntime-genai decode_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"long","runtime":"onnxruntime-genai","measure":"decode_tps","percent":1.4}
+{"id":"place Mac16,9 gpu long onnxruntime-genai prefill_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"long","runtime":"onnxruntime-genai","measure":"prefill_tps","percent":2.0}
+{"id":"place Mac16,9 gpu short onnxruntime-genai decode_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"short","runtime":"onnxruntime-genai","measure":"decode_tps","percent":2.0}
+{"id":"place Mac16,9 gpu short onnxruntime-genai prefill_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"short","runtime":"onnxruntime-genai","measure":"prefill_tps","percent":16.0}
+{"id":"place Mac16,9 gpu long llama.cpp decode_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"long","runtime":"llama.cpp","measure":"decode_tps","percent":4.0}
+{"id":"place Mac16,9 gpu long llama.cpp prefill_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"long","runtime":"llama.cpp","measure":"prefill_tps","percent":1.5}
+{"id":"place Mac16,9 gpu short llama.cpp decode_tps","use":"place","machine":"Mac16,9","processor":"gpu","task":"short","runtime":"llama.cpp","measure":"decode_tps","percent":11.1}
+{"id":"place SM-S942Q cpu long litert-lm decode_tps","use":"place","machine":"SM-S942Q","processor":"cpu","task":"long","runtime":"litert-lm","measure":"decode_tps","percent":10.1}
+{"id":"place SM-S942Q cpu long litert-lm prefill_tps","use":"place","machine":"SM-S942Q","processor":"cpu","task":"long","runtime":"litert-lm","measure":"prefill_tps","percent":6.2}
+{"id":"place SM-S942Q cpu short litert-lm decode_tps","use":"place","machine":"SM-S942Q","processor":"cpu","task":"short","runtime":"litert-lm","measure":"decode_tps","percent":9.5}
+{"id":"place SM-S942Q cpu short litert-lm prefill_tps","use":"place","machine":"SM-S942Q","processor":"cpu","task":"short","runtime":"litert-lm","measure":"prefill_tps","percent":35.7}
+{"id":"place SM-S942Q cpu long * decode_tps","use":"place","machine":"SM-S942Q","processor":"cpu","task":"long","runtime":"*","measure":"decode_tps","percent":14.3}
+{"id":"place SM-S942Q cpu long * prefill_tps","use":"place","machine":"SM-S942Q","processor":"cpu","task":"long","runtime":"*","measure":"prefill_tps","percent":27.9}
+{"id":"place SM-S942Q cpu short * decode_tps","use":"place","machine":"SM-S942Q","processor":"cpu","task":"short","runtime":"*","measure":"decode_tps","percent":3.4}
+{"id":"place SM-S942Q cpu short * prefill_tps","use":"place","machine":"SM-S942Q","processor":"cpu","task":"short","runtime":"*","measure":"prefill_tps","percent":16.2}
+{"id":"place SM-S942Q cpu long llama.cpp decode_tps","use":"place","machine":"SM-S942Q","processor":"cpu","task":"long","runtime":"llama.cpp","measure":"decode_tps","percent":15.7}
+{"id":"place SM-S942Q cpu long llama.cpp prefill_tps","use":"place","machine":"SM-S942Q","processor":"cpu","task":"long","runtime":"llama.cpp","measure":"prefill_tps","percent":33.9}
+{"id":"place SM-S942Q cpu short llama.cpp decode_tps","use":"place","machine":"SM-S942Q","processor":"cpu","task":"short","runtime":"llama.cpp","measure":"decode_tps","percent":3.4}
+{"id":"place SM-S942Q cpu short llama.cpp prefill_tps","use":"place","machine":"SM-S942Q","processor":"cpu","task":"short","runtime":"llama.cpp","measure":"prefill_tps","percent":16.2}
+{"id":"place SM-S942Q gpu long litert-lm decode_tps","use":"place","machine":"SM-S942Q","processor":"gpu","task":"long","runtime":"litert-lm","measure":"decode_tps","percent":3.6}
+{"id":"place SM-S942Q gpu long litert-lm prefill_tps","use":"place","machine":"SM-S942Q","processor":"gpu","task":"long","runtime":"litert-lm","measure":"prefill_tps","percent":1.5}
+{"id":"place SM-S942Q gpu short litert-lm decode_tps","use":"place","machine":"SM-S942Q","processor":"gpu","task":"short","runtime":"litert-lm","measure":"decode_tps","percent":1.4}
+{"id":"place SM-S942Q gpu short litert-lm prefill_tps","use":"place","machine":"SM-S942Q","processor":"gpu","task":"short","runtime":"litert-lm","measure":"prefill_tps","percent":2.4}
+{"id":"place SM-S942Q gpu long * decode_tps","use":"place","machine":"SM-S942Q","processor":"gpu","task":"long","runtime":"*","measure":"decode_tps","percent":3.6}
+{"id":"place SM-S942Q gpu long * prefill_tps","use":"place","machine":"SM-S942Q","processor":"gpu","task":"long","runtime":"*","measure":"prefill_tps","percent":1.5}
+{"id":"place SM-S942Q gpu short * decode_tps","use":"place","machine":"SM-S942Q","processor":"gpu","task":"short","runtime":"*","measure":"decode_tps","percent":1.4}
+{"id":"place SM-S942Q gpu short * prefill_tps","use":"place","machine":"SM-S942Q","processor":"gpu","task":"short","runtime":"*","measure":"prefill_tps","percent":2.4}
+{"id":"place Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop) cpu short * decode_tps","use":"place","machine":"Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)","processor":"cpu","task":"short","runtime":"*","measure":"decode_tps","percent":3.1}
+{"id":"place Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop) cpu short * prefill_tps","use":"place","machine":"Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)","processor":"cpu","task":"short","runtime":"*","measure":"prefill_tps","percent":24.0}
+{"id":"place Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop) cpu short llama.cpp decode_tps","use":"place","machine":"Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)","processor":"cpu","task":"short","runtime":"llama.cpp","measure":"decode_tps","percent":3.1}
+{"id":"place Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop) cpu short llama.cpp prefill_tps","use":"place","machine":"Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)","processor":"cpu","task":"short","runtime":"llama.cpp","measure":"prefill_tps","percent":24.0}
+{"id":"place Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop) gpu short * decode_tps","use":"place","machine":"Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)","processor":"gpu","task":"short","runtime":"*","measure":"decode_tps","percent":0.7}
+{"id":"place Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop) gpu short * prefill_tps","use":"place","machine":"Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)","processor":"gpu","task":"short","runtime":"*","measure":"prefill_tps","percent":0.0}
+{"id":"place iPhone18,1 gpu short mlx decode_tps","use":"place","machine":"iPhone18,1","processor":"gpu","task":"short","runtime":"mlx","measure":"decode_tps","percent":3.1}
+{"id":"place iPhone18,1 gpu short mlx prefill_tps","use":"place","machine":"iPhone18,1","processor":"gpu","task":"short","runtime":"mlx","measure":"prefill_tps","percent":8.0}
+{"id":"place iPhone18,1 gpu short * decode_tps","use":"place","machine":"iPhone18,1","processor":"gpu","task":"short","runtime":"*","measure":"decode_tps","percent":2.9}
+{"id":"place iPhone18,1 gpu short * prefill_tps","use":"place","machine":"iPhone18,1","processor":"gpu","task":"short","runtime":"*","measure":"prefill_tps","percent":2.2}
+{"id":"place iPhone19,2 gpu long litert-lm decode_tps","use":"place","machine":"iPhone19,2","processor":"gpu","task":"long","runtime":"litert-lm","measure":"decode_tps","percent":0.8}
+{"id":"place iPhone19,2 gpu long litert-lm prefill_tps","use":"place","machine":"iPhone19,2","processor":"gpu","task":"long","runtime":"litert-lm","measure":"prefill_tps","percent":0.5}
+{"id":"place iPhone19,2 gpu long mlx decode_tps","use":"place","machine":"iPhone19,2","processor":"gpu","task":"long","runtime":"mlx","measure":"decode_tps","percent":0.6}
+{"id":"place iPhone19,2 gpu long mlx prefill_tps","use":"place","machine":"iPhone19,2","processor":"gpu","task":"long","runtime":"mlx","measure":"prefill_tps","percent":0.2}
+{"id":"place iPhone19,2 gpu short mlx decode_tps","use":"place","machine":"iPhone19,2","processor":"gpu","task":"short","runtime":"mlx","measure":"decode_tps","percent":1.4}
+{"id":"place iPhone19,2 gpu short mlx prefill_tps","use":"place","machine":"iPhone19,2","processor":"gpu","task":"short","runtime":"mlx","measure":"prefill_tps","percent":3.3}
+{"id":"place iPhone19,2 gpu long * decode_tps","use":"place","machine":"iPhone19,2","processor":"gpu","task":"long","runtime":"*","measure":"decode_tps","percent":1.3}
+{"id":"place iPhone19,2 gpu long * prefill_tps","use":"place","machine":"iPhone19,2","processor":"gpu","task":"long","runtime":"*","measure":"prefill_tps","percent":2.0}
+{"id":"place iPhone19,2 gpu short * decode_tps","use":"place","machine":"iPhone19,2","processor":"gpu","task":"short","runtime":"*","measure":"decode_tps","percent":1.5}
+{"id":"place iPhone19,2 gpu short * prefill_tps","use":"place","machine":"iPhone19,2","processor":"gpu","task":"short","runtime":"*","measure":"prefill_tps","percent":3.3}
+{"id":"place iPhone19,2 gpu long llama.cpp decode_tps","use":"place","machine":"iPhone19,2","processor":"gpu","task":"long","runtime":"llama.cpp","measure":"decode_tps","percent":0.9}
+{"id":"place iPhone19,2 gpu long llama.cpp prefill_tps","use":"place","machine":"iPhone19,2","processor":"gpu","task":"long","runtime":"llama.cpp","measure":"prefill_tps","percent":1.4}

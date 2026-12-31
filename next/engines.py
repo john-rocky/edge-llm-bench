@@ -1,0 +1,766 @@
+"""Check engine entries, build one launch and read its output."""
+
+import argparse
+from dataclasses import dataclass, field
+from difflib import get_close_matches
+import json
+import math
+import os
+from pathlib import Path, PurePosixPath, PureWindowsPath
+import re
+import shlex
+from subprocess import list2cmdline
+import sys
+
+HERE = Path(__file__).resolve().parent
+PLATFORMS = "mac-arm64 mac-x64 linux-x64 linux-arm64 windows-x64 windows-arm64 android-arm64".split()
+OVERRIDES = "run processors settings fixed reads replies version releases warm_up defaults".split()
+FIELDS = "id label kinds programs runner also release_texts counted_apart".split() + OVERRIDES    # also, release_texts: what old records write
+PROGRAM = "archive python program environment".split()
+OF_A_BUILD = PROGRAM + [k for k in OVERRIDES if k != "releases"]    # the builds of one release come from one place
+PLACES = "program python programs folder file prompt_file prompt chat_file chat tokens threads release draft tokenizer".split()
+SLOT = re.compile(r"\{([\w.-]+)\}")
+
+
+@dataclass
+class Engines:
+    entries: dict = field(default_factory=dict)
+    faults: list = field(default_factory=list)
+    notes: list = field(default_factory=list)
+
+
+def string(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def on(entry, platform, build=None):
+    """The entry as it is on this platform, with the program of one build of the release: None = the platform's own.
+    Whole fields are replaced, so another platform's switches and reads cannot leak in."""
+    spec = entry.get("programs", {}).get(platform)
+    if spec is None:
+        return entry
+    if build not in (None, spec.get("build")):
+        own = spec.get("builds", {}).get(build)
+        if own is None:
+            others = [name for name in (spec.get("build"), *spec.get("builds", {})) if name]
+            raise ValueError(f"{entry['id']} has no build {build} for {platform}. It has: {', '.join(others) or 'one program without a name'}")
+        # A path of this computer is no part of the archive that the other builds come in.
+        here = "archive" not in own and "python" not in own and Path(own.get("program", "")).expanduser().is_absolute()
+        spec = {**{k: v for k, v in spec.items() if k != "builds" and not (here and k in ("archive", "python"))}, **own, "build": build}
+    overrides = {key: spec[key] for key in OVERRIDES if key in spec}
+    return {**entry, **overrides, "programs": {platform: spec}}
+
+
+def processors_of(entry):
+    """What an engine computes on. One that another program measures has no words for it, and says it beside its names in that program's records."""
+    also = entry.get("also") if entry.get("runner") else None
+    elsewhere = dict.fromkeys(p for p in also.values() if isinstance(p, str)) if isinstance(also, dict) else ()
+    return list(entry.get("processors") or elsewhere or ["cpu"])
+
+
+def ways(entry, platform, build=None):
+    """[(processor, build)]: what the platform's own program computes on, then each other build; one alone when it is named."""
+    spec = entry.get("programs", {}).get(platform, {})
+    names = [spec.get("build"), *spec.get("builds", {})] if build is None else [build]
+    return [(processor, name) for name in names for processor in processors_of(on(entry, platform, name))]
+
+
+def release_number(tag):
+    """Local builds follow every numbered release, even when their names contain digits."""
+    return tuple(map(int, re.findall(r"\d+", tag))) if string(tag) and re.fullmatch(r"[bv]?\d+(?:\.\d+)*", tag) else (math.inf,)
+
+
+def not_after(tag, last):
+    """Whether a release is the last one or an earlier one. The last one stands for all that begin like it: v0.20 for v0.20.2."""
+    last = release_number(last)
+    return release_number(tag)[:len(last)] <= last
+
+
+def choices(value):
+    return value if isinstance(value, list) else [value]
+
+
+def default_error(row, runtimes=None, inherited=None):
+    known = row.get("settings", inherited or {})
+    for field in ("programs", "builds"):
+        for spec in row[field].values() if isinstance(row.get(field), dict) else ():
+            if isinstance(spec, dict) and (why := default_error(spec, inherited=known)):
+                return why
+    rules = row.get("defaults", [])
+    names = {"processor", "model", "build"} | ({"runtime"} if runtimes is not None else set())
+    for rule in rules if isinstance(rules, list) else [None]:
+        if not isinstance(rule, dict) or rule.keys() - {"when", "set"}:
+            return f"Each defaults rule requires set and optionally accepts when. Received {rule!r}."
+        when, put = rule.get("when", {}), rule.get("set")
+        if not isinstance(when, dict) or not isinstance(put, dict) or not put:
+            return "defaults needs an object for when and a nonempty set."
+        for key, value in when.items():
+            if key in ("from", "through"):
+                if release_number(value) == (math.inf,):
+                    return f"defaults needs a numbered release for {key}."
+            elif key not in names or not choices(value) or not all(map(string, choices(value))):
+                return f"defaults has an invalid condition {key}={value!r}."
+        targets = [known] if runtimes is None else [r.get("settings", {}) for k, r in runtimes.items() if k in choices(when.get("runtime", k))]
+        for key, value in put.items():
+            if key == "environment":
+                valid = isinstance(value, dict) and value and all(k.isidentifier() and k.isupper() and (v is None or string(v)) for k, v in value.items())
+            elif key == "before":
+                valid = value is None or isinstance(value, list) and value and all(map(string, value))
+            elif key == "build":
+                valid = value is None or string(value)
+            else:
+                valid = not isinstance(value, (list, dict)) and all(isinstance(t, dict) and t.get(key) for t in targets)
+            if not valid:
+                return f"defaults cannot set {key} to {value!r}."
+
+
+def defaults(entry, machine, processor, build, model, tag):
+    """Resolve launch defaults. When tag is Ellipsis, defer settings that depend on the release."""
+    here = dict(runtime=entry["id"], processor=processor, build=build, model=model)
+    result = {}
+    for line in (entry, machine):
+        if line is machine and "threads" in machine:
+            result["threads"] = machine["threads"]
+        for rule in line.get("defaults", []):
+            when, put = rule.get("when", {}), rule["set"]
+            if any(here[k] not in choices(when[k]) for k in here.keys() & when.keys()):
+                continue
+            if tag is ... and ("through" in when or "from" in when):
+                for key in put:
+                    result.pop(key, None)
+            elif release_number(when.get("from", "0")) <= release_number(tag) and not_after(tag, when.get("through")):
+                result.update(put)
+                result.update(result.pop("environment", {}))
+    if result.get("before"):
+        result["before"] = shlex.join(result["before"])
+    return result
+
+
+def windows(words):
+    def quoted(word):
+        text = list2cmdline([word])
+        if text.startswith('"') or not re.search(r"[&|<>^()]", text):
+            return text
+        return '"' + text + text[len(text.rstrip("\\")):] + '"'
+    return " ".join(map(quoted, words))
+
+
+# one line that a person can paste into the shell of this system
+join = windows if os.name == "nt" else shlex.join
+
+
+def words_of(text):
+    """The words that shlex.join put into one line. A backslash stands for itself, as in the paths of Windows."""
+    line = shlex.shlex(text or "", posix=True)
+    line.whitespace_split, line.escape, line.commenters = True, "", ""
+    try:
+        return list(line)
+    except ValueError:
+        raise ValueError(f"{text} has an open quote. Put the whole word between quotes of the other kind") from None
+
+
+def faults_of(entry, place, source=""):
+    """The source, when available, puts each message on its field's line."""
+    faults = []
+
+    def fault(path, message):
+        offset = 0
+        for key in path.split("."):
+            match = re.search(re.escape(json.dumps(key)) + r"\s*:", source[offset:])
+            if match:
+                offset += match.end()
+        line = source.count("\n", 0, offset) + 1
+        where = place if re.search(r":\d+$", str(place)) else f"{place}:{line}"
+        faults.append(f"{where}: {path or 'entry'}: {message}")
+
+    def names(obj, allowed, prefix=""):
+        for key in obj:
+            if key not in allowed:
+                near = get_close_matches(key, allowed, n=1)
+                fault(prefix + key, f"did you mean {near[0]}?" if near else f"unknown field. Remove {key}.")
+
+    def template(path, word, allowed=PLACES):
+        if not string(word):
+            fault(path, 'expected text, for example "{file}".')
+            return
+        for name in SLOT.findall(word):
+            if name not in allowed:
+                near = get_close_matches(name, allowed, 1) or allowed
+                tip = f"Try {{{near[0]}}}." if near else "Write a plain path without the archive's top folder."
+                fault(path, f"nothing fills {{{name}}}. {tip}")
+
+    def arguments(path, words, allowed=PLACES, required=False):
+        if not isinstance(words, list) or (required and not words):
+            issue = "missing command" if required and words is None else "expected arguments"
+            fault(path, issue + '. Try ["{program}", "{file}"].')
+        else:
+            for word in words:
+                template(path, word, allowed)
+
+    def platform_of(platform, spec):
+        path = "programs." + platform
+        if platform not in PLATFORMS:
+            fault(path, 'unknown platform. Try "linux-x64".')
+        program(path, spec, PROGRAM + ["build", "builds"] + OVERRIDES)
+        if isinstance(spec, dict):
+            if "build" in spec and not string(spec["build"]):
+                fault(path + ".build", 'expected a name like "cpu".')
+            for build, own in items(spec, "builds", path + "."):
+                if build in ("", spec.get("build")):
+                    fault(f"{path}.builds.{build}", "this name is empty or the platform's own program has it. Take another one.")
+                program(f"{path}.builds.{build}", own, OF_A_BUILD, spec.get("program"))     # a build says only what differs
+
+    def program(path, spec, allowed, inherited=None):
+        if not isinstance(spec, dict):
+            fault(path, 'use {"program": "/bin/example-engine"}.')
+            return
+        fields(spec, path + ".")
+        names(spec, allowed, path + ".")
+        if not string(spec.get("program", inherited)):
+            fault(path + ".program", 'missing program. Try "bin/example-engine".')
+        elif "program" in spec:
+            template(path + ".program", spec["program"], [])
+        for kind in ("archive", "python"):
+            if kind == "archive" and spec.get(kind) == []:
+                fault(path + ".archive", 'expected a name like "example-{release}.zip".')
+            for word in spec[kind] if kind == "archive" and isinstance(spec.get(kind), list) else [spec[kind]] if kind in spec else []:
+                template(path + "." + kind, word, ["release"])
+        for var, word in items(spec, "environment", path + "."):
+            template(path + ".environment." + var, word)
+
+    def expression(path, pattern):
+        if isinstance(pattern, list):       # the first that finds something
+            for n, one in enumerate(pattern):
+                expression(f"{path}.{n}", one)
+            if not pattern:
+                fault(path, 'use a rule like "rate=([0-9.]+)", or a list of rules of which the first that finds something counts.')
+            return
+        if isinstance(pattern, dict):
+            if "json" in pattern:
+                names(pattern, ["json"], path + ".")
+                if not string(pattern["json"]) or not all(pattern["json"].split(".")):
+                    fault(path + ".json", 'use a field path like "timings.first_ms".')
+                return
+            names(pattern, ["find", "times", "plus"], path + ".")
+            factor = pattern.get("times", 1)
+            if type(factor) not in (int, float) or not 0 < factor < math.inf:
+                fault(path + ".times", "use a positive factor like 1000.")
+            if type(pattern.get("plus", 0)) not in (int, float) or not math.isfinite(pattern.get("plus", 0)):
+                fault(path + ".plus", "use a number to add, like 1 for a program that does not count the first token.")
+            pattern = pattern.get("find")
+            path += ".find"
+        regex(path, pattern, capture=True)
+
+    def regex(path, pattern, capture=0, tip='Try "b[0-9]+".'):
+        example = [tip, 'Use one group like "rate=([0-9.]+)".', 'Use two groups like "([0-9]+) tokens at ([0-9.]+)/s".'][capture]
+        if not string(pattern):
+            fault(path, "missing expression. " + example)
+            return
+        try:
+            groups = re.compile(pattern).groups
+        except (re.error, OverflowError, RecursionError) as exc:
+            fault(path, f"invalid expression ({exc}). {example}")
+        else:
+            if capture and groups != capture:
+                fault(path, f"expected exactly {('one group', 'two groups')[capture - 1]}, found {groups}. {example}")
+
+    def fields(row, prefix=""):
+        if "releases" in row:
+            path, spec = prefix + "releases", row["releases"]
+            if isinstance(spec, dict):
+                names(spec, ["from", "names", "early"], path + ".")
+                if "names" in spec:
+                    regex(path + ".names", spec["names"])
+                if type(spec.get("early", False)) is not bool:
+                    fault(path + ".early", "use true or false.")
+                path, spec = path + ".from", spec.get("from")
+            if not string(spec) or not re.fullmatch(r"github:[^/\s]+/[^/\s]+|pypi:[\w.-]+", spec):
+                fault(path, 'use "github:ORG/example-engine" or "pypi:example-engine".')
+        for n, line in enumerate(row.get("release_texts", []) if isinstance(row.get("release_texts", []), list) else [None]):
+            path = f"{prefix}release_texts.{n}"
+            if not isinstance(line, dict) or not string(line.get("build")):
+                fault(path, 'use {"names": "(b[0-9]+)-win-cuda.*", "build": "cuda"}.')
+            else:
+                names(line, ["names", "build"], path + ".")
+                regex(path + ".names", line.get("names"), capture=True)
+        if type(row.get("warm_up", False)) is not bool:
+            fault(prefix + "warm_up", "use true or false.")
+        if "replies" in row:
+            path, spec = prefix + "replies", row["replies"]
+            if not isinstance(spec, dict):
+                fault(path, "use an object with add, each and anew.")
+            else:
+                names(spec, ["add", "each", "anew"], path + ".")
+                words = spec.get("add")
+                if not isinstance(words, list) or not any(string(w) and "{value}" in w for w in words):
+                    fault(path + ".add", 'use arguments with {value}, like ["--replies", "{value}"].')
+                else:
+                    arguments(path + ".add", words, PLACES + ["value"])
+                regex(path + ".each", spec.get("each"), tip='Try "^<<< reply [0-9]+ >>>$".')
+                if not string(spec.get("anew")):
+                    fault(path + ".anew", 'say how each question starts afresh, for example "a new conversation each time".')
+        if "version" in row:
+            path, version = prefix + "version", row["version"]
+            if not isinstance(version, dict):
+                fault(path, 'use {"run": ["{program}", "--version"], "read": "version ([0-9.]+)"}.')
+            else:
+                names(version, ["run", "read"], path + ".")
+                arguments(path + ".run", version.get("run"), required=True)
+                regex(path + ".read", version.get("read"), capture=True)
+        if not prefix or "run" in row:
+            arguments(prefix + "run", row.get("run"), required=True)
+        for name, rule in items(row, "reads", prefix):
+            if name in ("start_to_reply_ms", "start_to_end_ms"):
+                fault(prefix + "reads." + name, 'the clock outside the program gives this. Use "ttft_ms" for its own first token, "total_ms" for its own whole time.')
+            if name == "first_token":
+                path = prefix + "reads.first_token"
+                if not isinstance(rule, dict) or not {"first", "ended"} <= rule.keys():
+                    fault(path, 'use {"first": ..., "ended": ...}, the seconds from the question to the first token and to the end of the reply.')
+                    continue
+                names(rule, ["began", "asked", "first", "ended", "again"], path + ".")
+                if "began" in rule and "asked" not in rule:
+                    fault(path + ".asked", "a clock that began earlier needs the time of the question on it.")
+                for part, one in rule.items():
+                    regex(path + ".again", one, capture=2) if part == "again" else expression(f"{path}.{part}", one)
+            elif name == "outside" and (not isinstance(rule, dict) or "json" not in rule):
+                fault(prefix + "reads.outside", 'use a JSON field like {"json": "outside"} for the clock around the engine.')
+            elif name == "reply" and isinstance(rule, list):
+                fault(prefix + "reads.reply", 'use one rule, or "stdout". The clock follows the place of the reply.')
+            elif name != "reply" or rule != "stdout":
+                expression(prefix + "reads." + name, rule)
+        for name, words in items(row, "settings", prefix):
+            path = prefix + "settings." + name
+            if isinstance(words, dict):
+                # A switch says both ways, else its default would be believed.
+                both = ("on", "off") if "on" in words or "off" in words or not words else ()
+                for value in {**dict.fromkeys(both), **words}:
+                    arguments(f"{path}.{value}", words.get(value), PLACES + ["value"])
+            else:
+                arguments(path, words, PLACES + ["value"], required=True)
+        if not isinstance(row.get("fixed", {}), dict):
+            fault(prefix + "fixed", 'expected an object like {"sampler": "greedy"}.')
+        for name, spec in items(row, "processors", prefix):
+            path = prefix + "processors." + name
+            if isinstance(spec, dict):
+                names(spec, ["add", "proof", "prepare", "chip", "environment", "held"], path + ".")
+                for where, why in items(spec, "held", path + "."):
+                    if not string(why):
+                        fault(f"{path}.held.{where}", "say in words why it is not measured there.")
+                for var, word in items(spec, "environment", path + "."):
+                    template(path + ".environment." + var, word)
+                if type(spec.get("prepare", False)) is not bool:
+                    fault(path + ".prepare", "use true or false.")
+                if "proof" in spec:
+                    regex(path + ".proof", spec["proof"], tip="Use words the program prints.")
+                if "chip" in spec:
+                    regex(path + ".chip", spec["chip"], tip='Try "^SM[0-9]", or leave it out for every chip.')
+                path, spec = path + ".add", spec.get("add", [])
+            arguments(path, spec)
+
+    def items(row, key, prefix=""):
+        if key not in row and (prefix or key in ("processors", "settings")):
+            return ()
+        obj = row.get(key)
+        if isinstance(obj, dict) and (obj or key in ("settings", "environment")):
+            return obj.items()
+        example = {"programs": '{"linux-x64": {"program": "/bin/example-engine"}}',
+                   "environment": '{"LD_LIBRARY_PATH": "{folder}"}', "settings": '{"threads": ["-t", "{value}"]}',
+                   "reads": '{"reply": "stdout"}',
+                   "builds": '{"cuda": {"archive": "example-{release}-cuda.zip"}}'}.get(key, '{"cpu": []}')
+        fault(prefix + key, ("missing. Use " if key not in row else "expected an object like ") + example + ".")
+        return ()
+
+    if not isinstance(entry, dict):
+        fault("", 'expected an object starting with {"id": "example-engine"}.')
+        return faults
+    if why := default_error(entry):
+        fault("defaults", why)
+    names(entry, FIELDS)
+    for key, example in (("id", "example-engine"), ("label", "Example engine")):
+        if not string(entry.get(key)):
+            fault(key, f'missing or empty. Try "{key}": "{example}".')
+    kinds = entry.get("kinds")
+    if not isinstance(kinds, list) or not kinds or not all(map(string, kinds)):
+        fault("kinds", 'expected a nonempty list like ["gguf"].')
+    apart = entry.get("counted_apart", [])
+    if not isinstance(apart, list) or not all(map(string, apart)):
+        fault("counted_apart", 'expected the names of programs that count their releases by themselves, like ["mlx-lm", "mlx-swift"].')
+    if entry.get("runner") == "matrix":
+        return faults
+    if "runner" in entry:
+        fault("runner", 'use "matrix" or remove runner.')
+    fields(entry)
+    for platform, spec in items(entry, "programs"):
+        platform_of(platform, spec)
+    return faults
+
+
+def load(*folders):
+    if not folders:
+        mine = Path(os.environ.get("BENCH_MINE", HERE.parent / "mine" / "lists"))
+        folders = HERE / "lists" / "runtimes", mine / "runtimes"
+    result, origins = Engines(), {}
+    for folder in map(Path, folders):
+        paths = [folder] if folder.is_file() else sorted(folder.glob("*.json"))
+        for path in paths:
+            try:
+                source = path.read_text(encoding="utf-8")
+                entry = json.loads(source)
+            except (OSError, ValueError) as exc:
+                result.faults.append(f"{path}:{getattr(exc, 'lineno', 1)}: {exc}. Use one UTF-8 JSON object.")
+                continue
+            faults = faults_of(entry, path, source)
+            if faults:
+                result.faults.extend(faults)
+                continue
+            key = entry["id"]
+            if key in origins:
+                result.notes.append(f"{path}:1: {key} replaces {origins[key]}.")
+            result.entries[key] = entry
+            origins[key] = path
+    return result
+
+
+def json_fields(rules):
+    """The outermost field of every rule that reads a JSON object."""
+    if isinstance(rules, dict) and "json" in rules:
+        return {rules["json"].split(".")[0]}
+    some = rules.values() if isinstance(rules, dict) else rules if isinstance(rules, list) else ()
+    return set().union(*map(json_fields, some))
+
+
+def last_object(text, wanted):
+    """The last JSON object in it that has one of these fields. Some programs put a log prefix before an object, others pretty-print it."""
+    decoder, found = json.JSONDecoder(), {}
+    start = text.find("{")
+    while start >= 0:
+        try:
+            one, end = decoder.raw_decode(text, start)
+            if not wanted.isdisjoint(one): found = one
+        except ValueError:
+            end = start + 1
+        start = text.find("{", end)
+    return found
+
+
+def told(find, question, chat=None):
+    """In the rule of a reply {prompt} stands for the question, whose lines some programs break anew when they print it again,
+    and {chat} for the whole text of its chat form, letter by letter."""
+    def echo(match):
+        if match[1] == "chat":
+            return re.escape(chat) if chat is not None else match[0]
+        return r"\s*" + r"\s+".join(map(re.escape, question.split()))
+    return re.sub(r"\{(prompt|chat)\}", echo, find)
+
+
+def parts(entry, out, err, question="", chat=None):
+    """Each reply's byte offset in stdout for the clock, its output and its matching messages."""
+    if "replies" not in entry:
+        return [(0, out, err)]
+    marker = re.compile(entry["replies"]["each"])
+
+    def split(data):
+        """(the line of the mark, where it begins, where the reply begins, where it ends)"""
+        at, mark = 0, None
+        for line in data.splitlines(keepends=True):
+            name = line.rstrip(b"\r\n")
+            if marker.search(name.decode("utf-8", "replace")):
+                if mark:
+                    yield (*mark, at)
+                mark = name, at, at + len(line)
+            at += len(line)
+        if mark:
+            yield (*mark, at)
+
+    messages = {}
+    for key, mark, _, end in split(err):        # with the line of the mark: it can hold a time
+        messages.setdefault(key, []).append(err[mark:end])
+    if found := [(at, out[at:end], messages[key].pop(0) if messages.get(key) else b"") for key, _, at, end in split(out)]:
+        return found
+    # Some programs print one reply after the other without a mark, and tell them apart among their messages, with each reply once more.
+    # Then only the first one has a place in the output that is known.
+    rule = entry["reads"].get("reply", "stdout")
+    if isinstance(rule, str):
+        rule = told(rule, question, chat)
+    held = [err[mark:end] for _, mark, _, end in split(err) if isinstance(rule, str) and rule != "stdout"
+            and re.search(rule, err[mark:end].decode("utf-8", "replace"), re.MULTILINE | re.DOTALL)]
+    return [(len(out), b"", part) if k else (0, out, part) for k, part in enumerate(held)]
+
+
+def at_first_token(prompt, reply, read_tps, write_tps, clock):
+    """What the list `measures` means by the question's speed, the first token and the reply's speed: up to the first token, and behind it.
+    For an engine that reads the end of the question in the first step of its reply and parts its two clocks before that step.
+    clock: seconds from the question to the first token and to the end of the reply, None where the engine does not say them. A number that
+    the clocks do not settle is an estimate with a middling step, between the two ends that are sure (None: nobody knows)."""
+    read, write = prompt / read_tps, reply / write_tps
+    middling, most, sure = write / reply, None, 0
+    if clock and not read < clock[0] <= clock[1]:
+        clock = None        # no first token comes before the question was read or behind the end
+    if clock:
+        first, ended = clock
+        most = max(first - read, 0)     # the step, and what the engine does between its two clocks
+        sure = min(max(first - (ended - write), 0), most)       # so much of it lies in the reply's clock, which began no later than this
+    step = sure if sure >= middling / 2 else None
+    if step is None and most is not None:
+        most = max(most, middling)
+
+    def number(value, least, greatest):
+        """A value for each length of the step: the settled one, or the middling one between two ends."""
+        if step is not None:
+            return value(step)
+        ends = [None if length is None else value(length) for length in (least, greatest)]
+        return {"v": value(middling), "low": ends[0], "high": ends[1]}
+
+    found = {"prefill_tps": number(lambda length: prompt / (read + length), most, sure),
+             "ttft_ms": first * 1000 if clock else {"v": (read + middling) * 1000, "low": read * 1000, "high": None}}
+    if reply > 1:
+        found["decode_tps"] = number(lambda length: (reply - 1) / (write - length) if length < write else None, sure, most)
+    return found
+
+
+def outside_clock(value):
+    if not isinstance(value, dict):
+        return None
+    first, last, end = (value.get(k) for k in ("first_text_ms", "last_text_ms", "end_ms"))
+    texts = value.get("texts")
+    if type(texts) is int and texts > 0 and all(type(t) in (int, float) for t in (first, last, end)) and 0 <= first <= last <= end < math.inf and (texts > 1 or first == last):
+        return dict(first_text_ms=first, last_text_ms=last, texts=texts, end_ms=end)
+
+
+def reads(entry, out, err, question="", chat=None, log=b""):
+    """What the entry finds in the output and the messages of one reply: measures, pass fields (counts and outside), the reply and notes.
+    A measure is a number, or an estimate as {"v", "low", "high"}. log: the messages of the whole launch, for a clock that began before its first reply."""
+    stdout = out.decode("utf-8", "replace")
+    text = stdout + "\n" + err.decode("utf-8", "replace")
+    measures, fields, reply = {}, {}, ""
+    notes = [] if "reply" in entry["reads"] else ["the program does not show its reply"]
+    result = None
+
+    def found(rule, key, missing=None):
+        """The last match and the rule that found it. Of several rules the first that finds something."""
+        nonlocal result
+        if isinstance(rule, list):
+            return next((some for some in (found(one, key) for one in rule) if some[0] is not None), (None, {}))
+        spec, value = rule if isinstance(rule, dict) else {"find": rule}, None
+        if "json" in spec:
+            # All JSON lookups use the last object with any requested field. Never merge objects.
+            value = result = last_object(text, json_fields(entry["reads"])) if result is None else result
+            for part in spec["json"].split("."):
+                if isinstance(value, list) and part.isdigit():      # a place in a list, from 0
+                    value = value[int(part)] if int(part) < len(value) else missing
+                else:
+                    value = value.get(part, missing) if isinstance(value, dict) else missing
+        else:
+            flags = re.MULTILINE | (re.DOTALL if key == "reply" else 0)
+            within = log.decode("utf-8", "replace") if key == "began" else text
+            for match in re.finditer(told(spec["find"], question, chat) if key == "reply" else spec["find"], within, flags):
+                value = match[1]
+        return value, spec
+
+    def number(rule, key):
+        value, spec = found(rule, key)
+        if value is None:
+            return None
+        try:
+            result = float(str(value).replace(",", "")) * spec.get("times", 1) + spec.get("plus", 0)
+            if not math.isfinite(result) or result <= 0:
+                raise ValueError
+            return result
+        except (ValueError, OverflowError):
+            notes.append(f"{key}: ignored {value!r}. Expected a finite number above zero, like 1.5.")
+
+    for key, rule in entry["reads"].items():
+        if key == "reply":
+            value = stdout if rule == "stdout" else found(rule, key)[0]
+            reply = "" if value is None else str(value)
+        elif key == "outside":
+            value, _ = found(rule, key, missing=...)
+            if value is ...:
+                continue
+            if clock := outside_clock(value):
+                fields[key] = clock
+            else:
+                notes.append("outside: ignored an invalid clock. Expected a positive count of texts and finite times in order from zero.")
+        elif key != "first_token" and (value := number(rule, key)) is not None:
+            target = fields if key.endswith("_tokens") else measures
+            target[key] = int(value) if target is fields and value.is_integer() else value
+    if rule := entry["reads"].get("first_token"):
+        # The engine's own two speeds do not part at the first token, so they never stand for themselves.
+        own = [fields.get("prompt_tokens"), fields.get("reply_tokens"), measures.pop("prefill_tps", None), measures.pop("decode_tps", None)]
+        times = {key: number(one, key) for key, one in rule.items() if key != "again"}
+        if all(own):
+            asked = times.get("asked", 0)
+            clock = None
+            if None not in times.values():
+                again = sum(int(count) / float(speed) for count, speed in re.findall(rule["again"], text, re.MULTILINE) if float(speed)) if "again" in rule else 0
+                clock = times.get("began", 0) + times["first"] - asked, times["ended"] - asked - again
+            measures.update(at_first_token(*own, clock))
+        elif any(own):
+            notes.append("The program does not say enough to tell the speeds up to the first token and behind it.")
+    return measures, fields, reply, notes
+
+
+def where(entry, out, err, question="", chat=None):
+    """(begin, end) of the reply's bytes in standard output, from its first letter to its last. Else why there are none."""
+    rule = entry["reads"].get("reply")
+    if rule is None:
+        return "the program does not show its reply"
+    # Bytes that are no text keep their number, so a place in the text leads back to the bytes.
+    stdout = out.decode("utf-8", "surrogateescape")
+    begin, end = 0, len(stdout)
+    if rule != "stdout":
+        if isinstance(rule, dict) and "json" in rule:
+            return "the reply stands in an object that is printed when all is over"
+        found = None
+        find = told(rule if isinstance(rule, str) else rule["find"], question, chat)
+        for found in re.finditer(find, stdout + "\n" + err.decode("utf-8", "replace"), re.MULTILINE | re.DOTALL):
+            pass
+        if found is None or found[1] is None:
+            return "the program does not show its reply here"
+        begin, end = found.span(1)
+        if begin > len(stdout):     # among the messages, which have no times. The output may hold the same words
+            words = found[1].strip()
+            begin = stdout.find(words) if words else -1
+            if begin < 0:
+                return "the reply is not in the output but among the messages, which have no times"
+            end = begin + len(words)
+    text = stdout[begin:end]
+    if not text.strip():
+        return "the reply is empty"
+    begin += len(text) - len(text.lstrip())
+    size = lambda part: len(part.encode("utf-8", "surrogateescape"))
+    return size(stdout[:begin]), size(stdout[:begin] + text.strip())
+
+
+def ran_on(entry, processor, out, err):
+    """True or False when the entry has a proof for this processor, else None."""
+    spec = entry.get("processors", {}).get(processor)
+    if isinstance(spec, dict) and "proof" in spec:
+        return bool(re.search(spec["proof"], (out + b"\n" + err).decode("utf-8", "replace"), re.MULTILINE))
+    return None
+
+
+def chips(entry, processor):
+    """The expression that the name of a chip fits when it has this processor, else None: every chip has it."""
+    spec = entry.get("processors", {}).get(processor) if isinstance(entry.get("processors"), dict) else None
+    return spec.get("chip") if isinstance(spec, dict) else None
+
+
+def held(entry, platform, processor):
+    """Return the reason this processor is disabled on this platform, or None if it is allowed."""
+    spec = entry.get("processors", {}).get(processor) if isinstance(entry.get("processors"), dict) else None
+    return spec.get("held", {}).get(platform) if isinstance(spec, dict) else None
+
+
+def prepares(entry, processor):
+    """Whether the program's first start with a file builds something for this processor that later starts find."""
+    spec = entry.get("processors", {}).get(processor)
+    return isinstance(spec, dict) and spec.get("prepare", False)
+
+
+def words_for(entry, key, value):
+    """The words that tell the program this value of a setting, [] where it is told by saying nothing. None: it has no words for it."""
+    words = entry.get("settings", {}).get(key)
+    if isinstance(words, dict):     # words for each value; "on" stands for every other one, "off" for false
+        said = str(value).lower() if isinstance(value, bool) else str(value)
+        if said in words:
+            return words[said]
+        # A switch that has no words for "off" says nothing when it is off. Values that have a name each have no "off".
+        return words.get("off", [] if "on" in words else None) if said == "false" else words.get("on")
+    return [] if words and str(value).lower() == "false" and not any("{value}" in word for word in words) else words
+
+
+def arguments_for(entry, processor):
+    added = entry.get("processors", {"cpu": []})[processor]
+    return entry["run"] + (added.get("add", []) if isinstance(added, dict) else added)
+
+
+def environment(entry, program, processor, settings):
+    spec = entry.get("processors", {}).get(processor)
+    own = spec.get("environment", {}) if isinstance(spec, dict) else {}
+    return {**program.get("environment", {}), **own, **{k: v for k, v in settings.items() if k.isupper()}}
+
+
+def chat_places(entry, processor, settings, replies):
+    """Only the words used for this launch count, including switches and the platform's environment."""
+    words = arguments_for(entry, processor)
+    words.extend(v for v in environment(entry, next(iter(entry["programs"].values())), processor, settings).values() if v is not None)
+    for key, value in settings.items():
+        words.extend(words_for(entry, key, value) or [])
+    if replies > 1 and "replies" in entry:
+        words.extend(entry["replies"]["add"])
+    return {name for word in words for name in SLOT.findall(word) if name in ("chat", "chat_file")}
+
+
+def command(entry, folder, values, settings, processor):
+    """values supplies platform, resolved program, prompt inputs and companion paths."""
+    places = {"programs": HERE / "programs", **values, "python": sys.executable, "folder": str(folder)}
+    origin = f"{entry['id']}.json:1"
+    programs = entry["programs"]
+    platform = values.get("platform", next(iter(programs)) if len(programs) == 1 else None)
+    if platform not in programs:
+        raise ValueError(f"{origin}: unsupported platform {platform}. Set platform to {next(iter(programs))}.")
+    program = programs[platform]
+
+    def fill(word):
+        def replace(match):
+            key = match[1]
+            if places.get(key) is None:
+                raise ValueError(f"{origin}: nothing fills {match[0]}. Supply values[{key!r}].")
+            value = places[key]
+            return str(value).lower() if isinstance(value, bool) else str(value)
+        return SLOT.sub(replace, word)
+
+    if "program" not in places:
+        path = PureWindowsPath if platform.startswith("windows-") else PurePosixPath
+        places["program"] = path(folder) / program["program"]
+    processors = entry.get("processors", {"cpu": []})
+    if processor not in processors:
+        raise ValueError(f"{origin}: unsupported processor {processor}. Try {next(iter(processors))}.")
+    argv = [fill(word) for word in arguments_for(entry, processor)]
+    env = {key: fill(word) for key, word in environment(entry, program, processor, settings).items() if word is not None}
+    supported = {k: words for k, words in entry.get("settings", {}).items() if words}
+    for key, value in settings.items():
+        if key.isupper() or value in (None, "usual"):
+            continue
+        if key not in supported:
+            advice = "Use " + ", ".join(supported) if supported else "Remove it"
+            raise ValueError(f"{origin}: unsupported setting {key}. {advice}.")
+        words = words_for(entry, key, value)
+        if words is None:
+            raise ValueError(f"{origin}: {entry['id']} has no words for {key}={value}. It knows: {', '.join(supported[key])}")
+        places["value"] = value
+        argv.extend(map(fill, words))
+    if "replies" in entry and values.get("replies", 1) > 1:
+        places["value"] = values["replies"]
+        argv.extend(map(fill, entry["replies"]["add"]))
+    return argv, env
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["check"])
+    parser.add_argument("file", nargs="?", type=Path)
+    args = parser.parse_args()
+    if args.file and not args.file.is_file():
+        parser.error(f"{args.file}:1: no such file. Try check without a file.")
+    if args.file and args.file.suffix == ".json":
+        result = load(args.file)
+        notes, faults = result.notes, result.faults
+    else:       # the lists as every command reads them, the entries of a jsonl file among them
+        import read_lists
+        lists = read_lists.read(broken="keep")
+        notes, faults = [n for n in lists.notes if "runtimes" in n], [f for f in lists.faults if "runtimes" in f]
+        for key, row in lists.get("runtimes", {}).items():
+            path, _, line = lists.where("runtimes", key).rpartition(":")
+            if args.file and args.file.resolve() != Path(path).resolve():
+                continue
+            own = path.endswith(".json")
+            faults += faults_of(row, path if own else f"{path}:{line}", Path(path).read_text(encoding="utf-8") if own else "")
+    for line in notes + faults:
+        print(line)
+    return int(bool(faults))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

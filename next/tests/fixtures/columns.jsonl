@@ -1,0 +1,5 @@
+{"id":"four","label":"Four bit","when":{"bits":"4"}}
+{"id":"eight","label":"Eight bit","when":{"bits":"8"}}
+{"id":"guess","label":"Guessing","when":{"bits":"4","draft":"*"}}
+{"id":"opening","label":"Opening turn","when":{"bits":"4","reply":"first"}}
+{"id":"started","label":"After start-up","when":{"bits":"4","reply":"after start-up"}}

@@ -1,0 +1,86 @@
+{
+  "contract": 3,
+  "made": {"at": "2026-12-29T12:00:00Z", "source": "Example lab, run 28"},
+  "measures": [{"id": "decode_tps", "label": "Decode", "unit": "tokens/s", "better": "high", "digits": [[99.95, 0], [9.995, 1], [0, 2]]}],
+  "views": [{"id": "newest", "label": "Newest"}, {"id": "fastest", "label": "Fastest"}],
+  "machines": [
+    {"id": "studio", "label": "Studio workstation", "kind": "Desktop"},
+    {"id": "pocket", "label": "Pocket P5", "kind": "Phone"}
+  ],
+  "processors": [{"id": "gpu", "label": "GPU"}],
+  "tasks": [{"id": "text-1k", "label": "Text, 1K in, 256 out"}],
+  "models": [
+    {"id": "qwen3-4b", "label": "Qwen3-4B"},
+    {"id": "reed-1b", "label": "Reed 1B"},
+    {"id": "lark-2b", "label": "Lark_2.0B"}
+  ],
+  "conditions": [
+    {"id": "4bit", "label": "4 bit"},
+    {
+      "id": "4bit+trial",
+      "label": "4 bit, with experimental kernels for long prompts, a fixed cache and a separate draft model for the last token of each output run.",
+      "listed": false
+    }
+  ],
+  "runtimes": [{"id": "mlx", "label": "MLX"}, {"id": "llama-cpp", "label": "llama.cpp"}],
+  "rows": [
+    {
+      "id": "r1",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "cells": {"mlx": {"all": [1], "show": {"newest": {"decode_tps": 1}, "fastest": {"decode_tps": 1}}}}
+    },
+    {
+      "id": "r2",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "4bit+trial",
+      "cells": {
+        "mlx": {"all": [2], "show": {"newest": {"decode_tps": 2}, "fastest": {"decode_tps": 2}}},
+        "llama-cpp": {"all": [3], "show": {"newest": {"decode_tps": 3}, "fastest": {"decode_tps": 3}}}
+      }
+    },
+    {
+      "id": "r3",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "lark-2b",
+      "condition": "4bit",
+      "cells": {
+        "mlx": {"all": [4], "show": {"fastest": {"decode_tps": 4}}, "why": {"newest": "The latest build did not finish."}}
+      }
+    },
+    {
+      "id": "r4",
+      "machine": "pocket",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "4bit+trial",
+      "cells": {"llama-cpp": {"all": [5], "show": {"newest": {"decode_tps": 5}, "fastest": {"decode_tps": 5}}}}
+    }
+  ],
+  "numbers": {
+    "1": {"runtime": "mlx", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 33.6}}},
+    "2": {"runtime": "mlx", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 45.0}}},
+    "3": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-27",
+      "values": {"decode_tps": {"v": 49.8}}
+    },
+    "4": {"runtime": "mlx", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 40.1}}},
+    "5": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-27",
+      "values": {"decode_tps": {"v": 18}}
+    }
+  }
+}

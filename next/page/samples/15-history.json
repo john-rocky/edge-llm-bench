@@ -1,0 +1,137 @@
+{
+  "contract": 2,
+  "made": {"at": "2026-12-29T12:00:00Z", "source": "Example lab, run 28", "link": "https://example.org/lab"},
+  "measures": [
+    {
+      "id": "decode_tps",
+      "label": "Decode",
+      "unit": "tokens/s",
+      "better": "high",
+      "about": "Output tokens per second.",
+      "digits": [[99.95, 0], [9.995, 1], [0, 2]]
+    },
+    {"id": "ttft_ms", "label": "First token", "unit": "ms", "better": "low", "digits": 0}
+  ],
+  "views": [
+    {"id": "fastest", "label": "Fastest", "about": "Best result on record for this measure."},
+    {"id": "newest", "label": "Newest", "about": "Last measurement."},
+    {"id": "day", "label": "Same day", "about": "Measured on the row date.", "one_day": true}
+  ],
+  "machines": [{"id": "studio", "label": "Studio workstation", "kind": "Desktop"}],
+  "processors": [{"id": "gpu", "label": "GPU"}],
+  "tasks": [{"id": "text-1k", "label": "Text, 1K in, 256 out"}],
+  "models": [
+    {"id": "qwen3-4b", "label": "Qwen3-4B", "link": "https://example.org/models/4b"},
+    {"id": "reed-1b", "label": "Reed 1B"}
+  ],
+  "conditions": [{"id": "4bit", "label": "4 bit"}],
+  "runtimes": [
+    {"id": "mlx", "label": "MLX", "link": "https://example.org/engines/mlx"},
+    {"id": "quartz-next", "label": "Quartz Next", "about": "An experimental engine."}
+  ],
+  "rows": [
+    {
+      "id": "r1",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {
+        "mlx": {
+          "all": [1, 2, 3, 4, 5, 6],
+          "show": {
+            "fastest": {"decode_tps": 2, "ttft_ms": 2},
+            "newest": {"decode_tps": 1, "ttft_ms": 1},
+            "day": {"decode_tps": 1, "ttft_ms": 1}
+          },
+          "beside": {"fastest": ["older release"]},
+          "history": [1, 2, 3, 4, 5, 6]
+        },
+        "quartz-next": {
+          "all": [7, 8],
+          "show": {
+            "fastest": {"decode_tps": 7, "ttft_ms": 7},
+            "newest": {"decode_tps": 7, "ttft_ms": 7},
+            "day": {"decode_tps": 7, "ttft_ms": 7}
+          },
+          "history": [7, 8]
+        }
+      }
+    },
+    {
+      "id": "r2",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "4bit",
+      "day": null,
+      "cells": {
+        "mlx": {
+          "all": [9],
+          "show": {"fastest": {"decode_tps": 9, "ttft_ms": 9}, "newest": {"decode_tps": 9, "ttft_ms": 9}},
+          "why": {"day": "There was no shared day."},
+          "history": [9]
+        }
+      }
+    }
+  ],
+  "numbers": {
+    "1": {
+      "runtime": "mlx",
+      "release": "2.6.0-release-candidate-6+extended-context-build-400",
+      "day": "2026-12-27",
+      "values": {"decode_tps": {"v": 32}, "ttft_ms": {"v": 420}}
+    },
+    "2": {
+      "runtime": "mlx",
+      "release": "2.6.0-release-candidate-5+extended-context-build-399",
+      "day": "2026-12-26",
+      "values": {"decode_tps": {"v": 41}, "ttft_ms": {"v": 400}}
+    },
+    "3": {
+      "runtime": "mlx",
+      "release": "2.6.0-release-candidate-4+extended-context-build-398",
+      "day": "2026-12-25",
+      "values": {"decode_tps": {"v": 29}}
+    },
+    "4": {
+      "runtime": "mlx",
+      "release": "2.6.0-release-candidate-3+extended-context-build-397",
+      "day": "2026-12-24",
+      "values": {"decode_tps": {"v": 37}, "ttft_ms": {"v": 430}}
+    },
+    "5": {
+      "runtime": "mlx",
+      "release": "2.6.0-release-candidate-2+extended-context-build-396",
+      "day": "2026-12-23",
+      "values": {"decode_tps": {"v": 26}, "ttft_ms": {"v": 450}}
+    },
+    "6": {
+      "runtime": "mlx",
+      "release": "2.6.0-release-candidate-1+extended-context-build-395",
+      "day": "2026-12-22",
+      "values": {"decode_tps": {"v": 21}, "ttft_ms": {"v": 470}}
+    },
+    "7": {
+      "runtime": "quartz-next",
+      "release": "2.6",
+      "day": "2026-12-27",
+      "values": {"decode_tps": {"v": 45}, "ttft_ms": {"v": 380}}
+    },
+    "8": {
+      "runtime": "quartz-next",
+      "release": "2.5",
+      "day": "2026-12-26",
+      "values": {"decode_tps": {"v": 39}, "ttft_ms": {"v": 400}}
+    },
+    "9": {
+      "runtime": "mlx",
+      "release": "2.6",
+      "day": "2026-12-27",
+      "values": {"decode_tps": {"v": 52}, "ttft_ms": {"v": 330}}
+    }
+  }
+}

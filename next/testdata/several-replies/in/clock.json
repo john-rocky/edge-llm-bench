@@ -1,0 +1,30 @@
+{
+ "start": "2026-12-29T23:14:41.924423+00:00",
+ "start_to_reply_ms": 1596.5,
+ "whole_ms": 14488.6,
+ "exit": 0,
+ "command": [
+  "python3",
+  "next/programs/llama_server_replies.py",
+  "llama-server",
+  "--prompt-file",
+  "prompts/text/short-chat.txt",
+  "--tokens",
+  "128",
+  "-m",
+  "Qwen3-0.6B-Q4_0.gguf",
+  "-t",
+  "8",
+  "--no-warmup",
+  "--device",
+  "none",
+  "-ngl",
+  "0",
+  "-c",
+  "672",
+  "--thinking",
+  "false",
+  "--replies",
+  "5"
+ ]
+}

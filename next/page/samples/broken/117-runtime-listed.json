@@ -1,0 +1,133 @@
+{
+  "contract": 3,
+  "made": {
+    "at": "2026-12-29T12:00:00Z",
+    "source": "Example lab, run 28"
+  },
+  "measures": [
+    {
+      "id": "decode_tps",
+      "label": "Decode",
+      "unit": "tokens/s",
+      "better": "high",
+      "digits": [[99.95, 0], [9.995, 1], [0, 2]]
+    }
+  ],
+  "views": [
+    {
+      "id": "day",
+      "label": "Same day",
+      "one_day": true
+    }
+  ],
+  "machines": [
+    {
+      "id": "studio",
+      "label": "Studio workstation"
+    }
+  ],
+  "processors": [
+    {
+      "id": "gpu",
+      "label": "GPU"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "text-1k",
+      "label": "Text, 1K in, 256 out"
+    }
+  ],
+  "models": [
+    {
+      "id": "qwen3-4b",
+      "label": "Qwen3-4B"
+    }
+  ],
+  "conditions": [
+    {
+      "id": "4bit",
+      "label": "4 bit"
+    }
+  ],
+  "runtimes": [
+    {
+      "id": "mlx",
+      "label": "MLX"
+    },
+    {
+      "id": "new-engine",
+      "label": "new-engine",
+      "listed": "no"
+    }
+  ],
+  "rows": [
+    {
+      "id": "r1",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "cells": {
+        "mlx": {
+          "all": [
+            1
+          ],
+          "show": {
+            "day": {
+              "decode_tps": 1
+            }
+          }
+        },
+        "new-engine": {
+          "all": [
+            2
+          ],
+          "show": {
+            "day": {
+              "decode_tps": 2
+            }
+          }
+        }
+      },
+      "day": {
+        "day": "2026-12-27"
+      }
+    }
+  ],
+  "numbers": {
+    "1": {
+      "runtime": "mlx",
+      "release": "2.6",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 30
+        }
+      }
+    },
+    "2": {
+      "runtime": "new-engine",
+      "release": "0.1",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 41
+        }
+      }
+    }
+  },
+  "notes": [
+    {
+      "title": "All records",
+      "text": "Every file of every run.",
+      "link": "https://example.com/records"
+    },
+    {
+      "title": "How it was measured",
+      "text": "In turn, three times.",
+      "link": "http://example.com/how"
+    }
+  ]
+}

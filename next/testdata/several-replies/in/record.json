@@ -1,0 +1,138 @@
+{
+ "passes": [
+  {
+   "prompt_tokens": 23,
+   "reply_tokens": 99,
+   "n": 1,
+   "role": "first",
+   "counts": true,
+   "values": {
+    "prefill_tps": {
+     "v": 24.72,
+     "how": "timed"
+    },
+    "decode_tps": {
+     "v": 7.16,
+     "how": "timed"
+    },
+    "start_to_end_ms": {
+     "v": 16429.516747011803,
+     "how": "timed"
+    },
+    "start_to_reply_ms": {
+     "v": 2633.5437149973586,
+     "how": "timed"
+    }
+   }
+  }
+ ],
+ "reply": "On-device AI (On-Device AI) is a type of artificial intelligence that works directly on a device, like a smartphone or tablet, rather than relying on cloud-based or server-based systems. This means that the AI model is trained and optimized on the device itself, allowing for real-time performance and personalization. It doesn't require external servers or internet connections, which makes it ideal for applications that need to be on-device, such as voice assistants, facial recognition, or personalized recommendations.",
+ "broken": null,
+ "notes": [
+  "Other work uses 74% of the processor."
+ ],
+ "exit": 0,
+ "processor": "cpu",
+ "asked_processor": "cpu",
+ "asked_tokens": 128,
+ "context": 768,
+ "start": "2026-12-29T22:02:27.922928+00:00",
+ "state": {
+  "before": {
+   "busy": 0.74,
+   "free_mb": 138614,
+   "others": true,
+   "clock_limit": 1.0
+  },
+  "after": {
+   "busy": 0.71,
+   "free_mb": 138842,
+   "others": true,
+   "clock_limit": 1.0
+  }
+ },
+ "command": [
+  "cache/releases/id-llama.cpp/linux-x64/tag-b13806/program/llama-cli",
+  "--no-warmup",
+  "-lv",
+  "4",
+  "-m",
+  "Qwen3-0.6B-Q4_0.gguf",
+  "-f",
+  "prompts/text/short-chat.txt",
+  "-n",
+  "128",
+  "--temp",
+  "0",
+  "--top-p",
+  "1",
+  "-st",
+  "--device",
+  "none",
+  "-ngl",
+  "0",
+  "--spec-type",
+  "none",
+  "--chat-template-kwargs",
+  "{\"enable_thinking\":false}",
+  "-c",
+  "672"
+ ],
+ "model": "qwen3-0.6b",
+ "task": "short-chat",
+ "prompt": "original",
+ "prompt_mark": "sha256:870aafb98e570e8fa1343ec051180237f4587233f49c0cc1391724e086d42d50",
+ "runtime": "llama.cpp",
+ "program": "llama-cli",
+ "program_mark": "sha256:2f6730c722e91615953a7fda4a0229620e74439d7dc3c0b044cf0a6ead460f62",
+ "builds": [
+  "sha256:2f6730c722e91615953a7fda4a0229620e74439d7dc3c0b044cf0a6ead460f62"
+ ],
+ "program_from": "release",
+ "release": "b13806",
+ "order": [
+  13806
+ ],
+ "release_day": "2026-12-29",
+ "file": {
+  "id": "qwen3-0.6b/gguf/Q4_0",
+  "name": "Qwen3-0.6B-Q4_0.gguf",
+  "mark": "sha256:da2572f16c06133561ce56accaa822216f2391ef4d37fba427801cd6736417d4",
+  "bytes": 428970080,
+  "repository": "ggml-org/Qwen3-0.6B-GGUF",
+  "revision": "afe8ad3577aa22500b3cd1c880f153b3b0e1cae8",
+  "path": "Qwen3-0.6B-Q4_0.gguf",
+  "bits": "4 bit 1.0000; 4.5 bits per weight",
+  "public": true
+ },
+ "draft": null,
+ "conditions": {
+  "context": "usual",
+  "bits": "4",
+  "draft": false,
+  "reply": "first",
+  "thinking": false
+ },
+ "settings": {
+  "sampler": "greedy"
+ },
+ "way": {
+  "runner": "next/run.py",
+  "program": "llama-cli",
+  "release file": "llama-{release}-bin-ubuntu-x64.tar.gz",
+  "prompt version": "original",
+  "sampler": "greedy",
+  "system": "Linux 6.8.0-146-generic (#146-Ubuntu)"
+ },
+ "asked_context": 672,
+ "form": 1,
+ "id": "2026-12-29-qwen3-0.6b/0001",
+ "set": "2026-12-29-qwen3-0.6b",
+ "launch": "r1.1",
+ "machine": "Example Server",
+ "maker_name": "Example Server",
+ "unit": "0123456789",
+ "system": "Linux 6.8.0-146-generic (#146-Ubuntu)",
+ "kind": "Linux",
+ "purpose": "cell"
+}

@@ -1,0 +1,39 @@
+{"fact": "context", "runtime": "litert-lm", "machine": "AMD Ryzen 7 5800X 8-Core Processor", "usual": [2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "llama.cpp", "machine": "AMD Ryzen 7 5800X 8-Core Processor", "usual": [2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "core-ai", "machine": "Mac16,9", "usual": [672, 2048, 2554, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "executorch", "machine": "Mac16,9", "usual": [2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "litert", "machine": "Mac16,9", "usual": []}
+{"fact": "context", "runtime": "litert-lm", "machine": "Mac16,9", "usual": [672, 1024, 2048, 2304, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "llama.cpp", "machine": "Mac16,9", "usual": [672, 2048, 2304, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "mlx", "machine": "Mac16,9", "usual": [672, 1056, 2048, 2304, 2554, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "onnxruntime-genai", "machine": "Mac16,9", "usual": [2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "litert-lm", "machine": "SM-S938U1 (DDP pa3q-35)", "usual": [2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "executorch", "machine": "SM-S942Q", "usual": [2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "litert", "machine": "SM-S942Q", "usual": []}
+{"fact": "context", "runtime": "litert-lm", "machine": "SM-S942Q", "usual": [2048, 2304, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "llama.cpp", "machine": "SM-S942Q", "usual": [1280, 2048, 2304, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "onnxruntime-genai", "machine": "SM-S942Q", "usual": [2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "litert-lm", "machine": "SM-S942U1", "usual": [2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "litert-lm", "machine": "SM-S942U1 (DDP m1q-36)", "usual": [2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "llama.cpp", "machine": "SM-S942U1 (DDP m1q-36)", "usual": [20, 1024, 2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "litert-lm", "machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)", "usual": [2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "llama.cpp", "machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)", "usual": [1280, 2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "litert-lm", "machine": "iPhone17,1 (DDP iphone16pro-18-3)", "usual": [672, 2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "llama.cpp", "machine": "iPhone17,1 (DDP iphone16pro-18-3)", "usual": [2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "mlx", "machine": "iPhone17,1 (DDP iphone16pro-18-3)", "usual": [2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "core-ai", "machine": "iPhone18,1", "usual": [672, 2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "litert-lm", "machine": "iPhone18,1", "usual": [672, 2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "llama.cpp", "machine": "iPhone18,1", "usual": [672, 2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "mlx", "machine": "iPhone18,1", "usual": [672, 2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "core-ai", "machine": "iPhone19,2", "usual": [672, 2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "executorch", "machine": "iPhone19,2", "usual": [2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "litert-lm", "machine": "iPhone19,2", "usual": [672, 2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "llama.cpp", "machine": "iPhone19,2", "usual": [672, 2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "mlx", "machine": "iPhone19,2", "usual": [672, 1056, 2048, 2554, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "onnxruntime-genai", "machine": "iPhone19,2", "usual": [2048, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "core-ai", "machine": "*", "usual": [672, 2048, 2554, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "litert", "machine": "*", "usual": []}
+{"fact": "context", "runtime": "litert-lm", "machine": "*", "usual": [672, 2048, 2304, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "llama.cpp", "machine": "*", "usual": [672, 1024, 1280, 2048, 2304, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "mlx", "machine": "*", "usual": [672, 1056, 2048, 2304, 2554, 4096, 8192, 16384, 32768]}
+{"fact": "context", "runtime": "*", "machine": "*", "usual": [2048, 4096, 8192, 16384, 32768]}

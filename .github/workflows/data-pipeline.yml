@@ -1072,3 +1072,304 @@ jobs:
   # NOTE: no Xcode build job — the app/tool require the iOS 27 / macOS 27 SDK
   # (Xcode 27 beta), which GitHub-hosted runners do not ship. Builds are
   # verified on owner hardware (docs/OPERATIONS.md).
+
+  new-table-selftest-1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: The order of two replies accounts for time measured outside the engine.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_clocks.py
+      - name: Numbers and comparisons use the precision chosen for each measurement.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_digits.py
+      - name: The checker detects file and model details that disagree with the original launches.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_launch_facts.py
+      - name: Labels repeat the runtime name only when readers need it to identify a run.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_named_words.py
+      - name: The evidence for a speed ranking includes prompt time, reply length and timing gaps.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_order_evidence.py
+      - name: Replaying recorded examples catches changed comparisons, allowances and warnings.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_pairs.py
+      - name: Prompt speeds use a consistent clock across all launches.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_prompt.py
+      - name: Variation between sessions can affect the ranking even when the displayed values tie.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_session_width.py
+      - name: A repeated row must have enough launches in each repetition to count as complete.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_set_blocks.py
+      - name: The new table agrees with an independent renderer on rankings and missing results.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_today.py
+      - name: The strongest available opponent must support the claimed winner.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_v16.py
+      - name: The checker verifies hidden opponents and the dates used to compare results.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_v18.py
+      - name: The checker recomputes pass medians, estimates and winners from the original launches.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_v5.py
+      - name: Each view uses the same tolerance for marking the best result on a machine.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_widths.py
+      - name: The page checker catches missing or misplaced labels and explanations.
+        if: ${{ !cancelled() }}
+        run: python next/page/test_check_words.py
+      - name: Page data must name valid machines, programs and releases without duplicate entries.
+        if: ${{ !cancelled() }}
+        run: python next/page/test_contract.py
+      - name: The interactive page displays the right values after sorting, filtering and changing views.
+        if: ${{ !cancelled() }}
+        run: python next/page/test_page.py
+      - name: The run planner resumes unfinished work and accepts only records matching the request.
+        if: ${{ !cancelled() }}
+        run: python next/plan/test_plan.py
+      - name: The simulated engine and phone respond to commands with the expected timings and replies.
+        if: ${{ !cancelled() }}
+        run: python next/standin/test_standin.py
+      - name: Engine definitions expand commands and interpret replies and timing logs correctly.
+        if: ${{ !cancelled() }}
+        run: python next/test_engines.py
+      - name: Downloads handle cached files, incomplete responses and invalid requests offline.
+        if: ${{ !cancelled() }}
+        run: python next/test_fetch.py
+      - name: Each runner preserves the recorded fields when a measurement is read back.
+        if: ${{ !cancelled() }}
+        run: python next/test_keeps_fields.py
+      - name: The bundled benchmark programs report each counted reply and its timing.
+        if: ${{ !cancelled() }}
+        run: python next/test_programs.py
+      - name: Release selection handles missing builds and chooses compatible packages.
+        if: ${{ !cancelled() }}
+        run: python next/test_releases.py
+      - name: The runner checks model parts, starts engines and stops overdue processes.
+        if: ${{ !cancelled() }}
+        run: python next/test_run.py
+      - name: Each launch records the settings actually passed to the engine.
+        if: ${{ !cancelled() }}
+        run: python next/test_settings.py
+      - name: The weekly job handles upgrades, skipped runs, deadlines and interrupted work.
+        if: ${{ !cancelled() }}
+        run: python next/test_week.py
+      - name: Sample launches exercise the effects of changing selection rules and dropping weak file identifiers.
+        if: ${{ !cancelled() }}
+        run: python next/tests/effects.py
+      - name: The page builder runs its checks and reports failures even when other checks succeed.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_checks_called.py
+      - name: The comparison accounts for whether engines took turns in the same set of runs.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_company.py
+      - name: The record reader handles older formats, memory readings and estimated timings.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_contract.py
+      - name: Changing day selection and reply allowances affects the expected comparisons.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_effects.py
+      - name: The chooser and independent checker agree on which result is fastest.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_fastest.py
+      - name: The reader joins shared rows and long answers to the right source records.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_join.py
+      - name: The reader accepts new records and reports malformed entries without losing valid ones.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_new.py
+      - name: The reader resolves files, releases and duplicate records and reports missing information.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_read.py
+      - name: The chooser handles ties, partial times and warnings in the newest results.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_reading.py
+      - name: Unaccounted time in an engine call is included in the comparison where appropriate.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_seconds.py
+      - name: The reader distinguishes repeated starts and identifies the recorded system and build.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_starts.py
+      - name: The published page keeps the evidence and context for two different Macs separate.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_two_macs.py
+      - name: Two programs running on the same machine receive separate measurements.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_two_programs.py
+      - name: Reply length, missing clocks and build dates affect which speed claims are justified.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_v20.py
+      - name: The reader groups comparable runs using system, build and launch information.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_way.py
+      - name: Chat templates render correctly and identify missing files or dependencies.
+        if: ${{ !cancelled() }}
+        run: python next/tools/test_chat_forms.py
+      - name: Android launch settings reproduce the commands used by the phone benchmark.
+        if: ${{ !cancelled() }}
+        run: python next/tools/test_settings_as_today.py
+      - name: A first reply kept inside the record of the second one is timed like one with a record of its own.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_first_inside.py
+      # end of the tests
+
+  new-table-selftest-2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: The date beside a run comes from its first start even when runs share a comparison day.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_began.py
+      - name: Launch warnings can change a ranking while leaving printed values intact.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_own.py
+      - name: The checker detects missing, repeated and misplaced notes beside table cells.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_placed.py
+      - name: Comparisons keep the correct program, context and measurement attached to each result.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_programs.py
+      - name: The checker reports broken runs, missing reasons and incorrect choices of newer results.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_reading.py
+      - name: A slower candidate can regain its place only if it actually appears in the table.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_rivals.py
+      - name: Complete sets of launches take precedence over incomplete sets in the table.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_sets.py
+      - name: The checker catches planted errors in arithmetic, row order and eligibility.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_table.py
+      - name: The table reports the right source links, refusals and answer checks.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_table_fields.py
+      - name: Rows explain both incomparable results and comparisons with no clear winner.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_undecided.py
+      - name: The checker rejects ineligible representatives and incorrect speed limits.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_v10.py
+      - name: Aliases, draft settings and release dates must match the evidence for each comparison.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_v20.py
+      - name: Rendered cells and controls agree with the selected measurements and page state.
+        if: ${{ !cancelled() }}
+        run: python next/page/test_drawn.py
+      - name: Adding a model handles duplicate files, moved files and personal lists.
+        if: ${{ !cancelled() }}
+        run: python next/test_add.py
+      - name: Runs wait for a quiet machine and record interruptions and background work.
+        if: ${{ !cancelled() }}
+        run: python next/test_calm.py
+      - name: The runner formats the question for the model and the requested chat settings.
+        if: ${{ !cancelled() }}
+        run: python next/test_chat_form.py
+      - name: The runner selects only processors supported on the current chip.
+        if: ${{ !cancelled() }}
+        run: python next/test_chip.py
+      - name: The exported records reproduce the benchmark summary and processor information.
+        if: ${{ !cancelled() }}
+        run: python next/test_export.py
+      - name: Model file discovery finds compatible weights and their required companion files.
+        if: ${{ !cancelled() }}
+        run: python next/test_find_files.py
+      - name: The getting started guides work for a new user adding a model and running it.
+        if: ${{ !cancelled() }}
+        run: python next/test_first_user.py
+      - name: The simulated phone checks device state, model transfer and memory limits.
+        if: ${{ !cancelled() }}
+        run: python next/test_phone.py
+      - name: The runner interprets operating system memory and graphics card counters.
+        if: ${{ !cancelled() }}
+        run: python next/test_places.py
+      - name: The list reader validates measurements, defaults and references across files.
+        if: ${{ !cancelled() }}
+        run: python next/test_read_lists.py
+      - name: Several replies from one launch keep their own times, rest periods and memory readings.
+        if: ${{ !cancelled() }}
+        run: python next/test_several_replies.py
+      - name: The model settings determine whether the engine is asked to use thinking mode.
+        if: ${{ !cancelled() }}
+        run: python next/test_thinking.py
+      - name: The change report compares eligible sessions and accounts for build and run order.
+        if: ${{ !cancelled() }}
+        run: python next/test_watch.py
+      - name: Comparisons with outside measurements handle spreadsheet input and allowed differences.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_agree.py
+      - name: The notes beside public measurements reflect timing limits and trial conditions.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_asides.py
+      - name: Failed launches and missing settings do not give a result an undeserved lead.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_changes.py
+      - name: The chooser selects the right measurements across runtimes, releases and days.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_choose.py
+      - name: Each machine takes its comparison date from the first launch of its set.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_days.py
+      - name: Moving records with their logs preserves the measurements read from them.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_elsewhere.py
+      - name: Combining folders gives the same table regardless of input order or duplicate records.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_folders.py
+      - name: Page preparation adds the correct links, commands, labels and number precision.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_for_page.py
+      - name: Warnings, answer checks and shared settings work together when choosing results.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_interactions.py
+      - name: The build command validates output paths and recovers from interrupted or failed stages.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_make.py
+      - name: Invalid numbers cannot become speeds, limits or other measurements.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_not_a_number.py
+      - name: Older records retain processor limits, rest times and competing programs.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_numbers.py
+      - name: Discarded launches do not contribute answers or other evidence.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_put_away.py
+      - name: Launch order survives cache preparation and changes to the record format.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_sequence.py
+      - name: Run descriptions match the recorded speed changes and launch conditions.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_told.py
+      - name: A hidden rival can affect a ranking only under the applicable comparison rules.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_v17.py
+      - name: File aliases and shared settings affect which results can compete for first place.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_v18.py
+      - name: The new reader and the existing benchmark agree on reply times and missing replies.
+        if: ${{ !cancelled() }}
+        run: python next/tools/test_beside_today.py
+      - name: The model file list covers the tracked machines and their supported formats.
+        if: ${{ !cancelled() }}
+        run: python next/tools/test_first_on.py
+      - name: The allowed speed variation for each machine agrees with the benchmark digest.
+        if: ${{ !cancelled() }}
+        run: python next/tools/test_first_swings.py
+      - name: The tool that lays the cautions for other sets of runs beside the public tables names each line that differs.
+        if: ${{ !cancelled() }}
+        run: python next/tools/test_set_lines.py
+      # end of the tests

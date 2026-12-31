@@ -1,0 +1,1344 @@
+"""Measure the programs described in the lists."""
+import argparse, contextlib, difflib, itertools, json, math, os, re, shlex, signal, sys, threading, time
+from datetime import datetime
+from hashlib import sha256
+from pathlib import Path
+from statistics import median
+from tempfile import TemporaryDirectory
+
+import add, engines, fetch, places, read_lists, releases
+from places import Here, hold, no_places, outside, put_program, ready, save_record, with_home
+from plan import plan
+from replies import problem, remark
+
+ROOT = Path(__file__).resolve().parents[1]
+KINDS = {"mac": "Mac", "linux": "Linux", "windows": "Windows", "android": "Android", "ios": "iPhone"}
+BY_HAND = {"own_build", "cooled"}       # facts that no program is told; only the one who measures knows them
+WAIT, DOWNLOAD = 5, 100         # minutes and GB, where the command says nothing
+CHANGED = "The file changed while it was measured."
+MINUTE = 60
+
+def say(message):
+    print(message, file=sys.stderr, flush=True)
+
+def now():
+    return datetime.now().astimezone().isoformat()
+
+def told(answer):
+    """The plan answers with an error instead of raising one."""
+    if "error" in answer:
+        raise ValueError(f"plan.json:1: {answer['error']}")
+    return answer
+
+def of_this_computer(place):
+    return isinstance(place, str) and not place.startswith(("hf:", "https:"))
+
+def programs_of(entry):
+    """The programs of an engine's entry, and those of its builds."""
+    for spec in entry.get("programs", {}).values():
+        yield from (part for part in (spec, *spec.get("builds", {}).values()) if "program" in part)
+
+def handed_over(lines):
+    """The files, folders, programs and questions that the lists give as paths. Each stands in a set by its name alone."""
+    files = [p for f in lines["files"].values() for p in (f["from"], *f.get("with", {}).values()) if of_this_computer(p)]
+    programs = [s["program"] for e in lines["runtimes"].values() for s in programs_of(e)]
+    prompts = [t["prompt"] for t in lines["tasks"].values() if t.get("prompt")]
+    # A folder inside this program's own can tell as much as one outside.
+    return [*files, *(p for p in programs if Path(p).expanduser().is_absolute()), *prompts, *(str(ROOT / Path(p).expanduser()) for p in prompts)]
+
+def for_others(doc):
+    """The questions and their chat forms must keep every letter, even when they look like paths."""
+    paths = handed_over(doc["lines"])
+    lines = {k: v if k == "models" else no_places(v, paths) for k, v in doc["lines"].items()}
+    return dict(doc, lines=dict(lines, tasks={k: dict(t, text=doc["lines"]["tasks"][k]["text"]) for k, t in lines["tasks"].items()}))
+
+def whole(saved, now, paths):
+    """Restore local paths from the current lists when their shortened forms match the saved plan."""
+    if isinstance(saved, dict) and isinstance(now, dict):
+        return {k: whole(v, now[k], paths) if k in now else v for k, v in saved.items()}
+    if isinstance(saved, list) and isinstance(now, list) and len(saved) == len(now):
+        return [whole(*pair, paths) for pair in zip(saved, now)]
+    # The place may have lost its folder for the sake of a file that no list names any more.
+    if isinstance(now, str) and saved in (no_places(now, paths), no_places(now, [now] if Path(now).is_absolute() else paths)):
+        return now
+    return saved
+
+def find_again(doc, book):
+    """A saved plan holds no places of this computer, so its files and programs are looked up in the lists. Gives what these do not know."""
+    lines, lost = doc["lines"], {}
+    now = {t: {k: book[t][k] for k in lines[t] if k in book.get(t, {})} for t in ("files", "runtimes", "tasks")}
+    now["runtimes"] = {k: engines.on(e, doc["platform"]) for k, e in now["runtimes"].items()}
+    paths = handed_over(now)
+    lines.update({t: with_home(whole(lines[t], now[t], paths)) for t in ("files", "runtimes")},
+                 machine=with_home(whole(lines["machine"], book.get("machines", {}).get(doc["machine"], {}), paths)))
+    def gone(place):
+        return of_this_computer(place) and Path(place).name == place and not Path(place).exists()
+    for key, f in lines["files"].items():
+        if place := next(filter(gone, (f["from"], *f.get("with", {}).values())), None):
+            lost[key] = (f"{key} was measured from {place}, a file of this computer, and no line of the lists names it now. "
+                         f"Add it again: {add.ADD} file {add.join(['FOLDER/' + place, '--id', key, '--model', f['model']])}")
+    for key, entry in lines["runtimes"].items():
+        spec = entry.get("programs", {}).get(doc["platform"], {})
+        if not ("archive" in spec or "python" in spec) and gone(spec.get("program")):
+            lost[key] = (f"{key} was measured with {spec['program']}, a program of this computer, and no line of the lists names it now. "
+                         f"Add it again: {add.ADD} runtime ENGINE.json")
+    return lost
+
+def explain(entry, done, values):
+    print("Exit code:", done.exit)
+    text = done.out.rstrip(b"\r\n") + b"\n" + done.err
+    lines = text.rstrip().splitlines()
+    sources = {}
+    for line in lines:
+        numbers, fields, reply, _ = engines.reads(entry, line, b"")
+        for key, value in dict(numbers, **fields, reply=reply).items():
+            if value and values.get(key) == value:
+                sources[key] = line.decode("utf-8", "replace")
+    keys = [key for key in entry["reads"] if key not in ("first_token", "outside")]
+    laid = ["prefill_tps", "ttft_ms", "decode_tps"] if "first_token" in entry["reads"] else []
+    for key in dict.fromkeys(keys + laid):
+        value = values.get(key)
+        source = sources.get(key) or (value if key == "reply" else "the program's clocks around the first token" if key in laid else text.decode("utf-8", "replace"))
+        if isinstance(value, dict):
+            low, high = (f"{value[end]:g}" if value[end] is not None else "nobody knows" for end in ("low", "high"))
+            value = f"{value['v']:g}, an estimate between {low} and {high},"
+        print(key, f"{value} in {source}" if value else "not found")
+    if any(not values.get(k) for k in keys):
+        print(*(line.decode("utf-8", "replace") for line in lines[-15:]), sep="\n")
+    for key, clock in (("total_ms", "start_to_end_ms"), ("ttft_ms", "start_to_reply_ms")):
+        own = values.get(key)
+        own = own["v"] if isinstance(own, dict) else own
+        if own and clock in values and 500 < values[clock] / own < 2000:
+            print(f"The engine says {own:g} ms, the clock outside {values[clock]:,.0f} ms. "
+                  "Is this number in seconds?")
+
+def reply_roles(entry, replies):
+    first = "after start-up" if entry.get("warm_up") else "first"
+    return (first, "later") if replies > 1 and "replies" in entry else (first,)
+
+def roles_in(entry, q):
+    """The replies that a launch of this row gives."""
+    return reply_roles(entry, q["replies"]) if q.get("replies", 1) > 1 else [q["conditions"].get("reply")]
+
+def read_pass(entry, done, part, texts, n, replies, notes, trial):
+    offset, out, err = part
+    numbers, fields, text, extra = engines.reads(entry, out, err, *texts, log=done.out + b"\n" + done.err)
+    notes.extend(note for note in extra if note not in notes)
+    span = engines.where(entry, out, err, *texts)
+    if not isinstance(span, str):
+        # The clock follows the entire byte stream, including the banner and markers.
+        span = tuple(offset + at for at in span)
+    clock, missing = outside(done, numbers, fields.get("reply_tokens"), entry["reads"], span)
+    if replies > 1:
+        numbers.pop("start_to_end_ms")
+    if n > 1:
+        numbers.pop("start_to_reply_ms", None)
+    elif missing and missing not in notes:
+        notes.append("start_to_reply_ms: " + missing)
+    if "decode_tps" not in entry["reads"] and "decode_tps" not in numbers:
+        note = "decode_tps: no clock out here can tell the speed. Read the program's own with reads.decode_tps."
+        if note not in notes:
+            notes.append(note)
+    if trial:
+        explain(entry, done, dict(numbers, **fields, reply=text))
+    values = {k: dict(v, how="estimate") if isinstance(v, dict) else dict(v=v, how="outside" if k in clock else "timed") for k, v in numbers.items()}
+    return dict(fields, values=values, reply=text if "reply" in entry["reads"] else None)
+
+def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", answer=True, replies=1, chat=None, rests=0):
+    notes = list(notes)
+    proof = engines.ran_on(entry, cpu, done.out, done.err)
+    broken = None
+    if proof is None:
+        notes.append(f"processor not proven: the entry of {entry.get('id', 'the engine')} has no proof for {cpu}")
+    if proof is False:
+        broken = f"Asked for {cpu}; the program does not say that it ran there."
+    elif done.ended - done.started < rests:
+        broken = f"it did not rest: told to rest {rests:g} seconds in all between its replies, it ended after {done.ended - done.started:.3g} seconds"
+    if done.exit:
+        broken = f"The program exited with code {done.exit}."
+    if done.killed:
+        broken = f"The program was stopped after {done.ended - done.started:.3g} seconds, its time limit."
+    if changed:
+        broken = CHANGED
+
+    texts = (question,) if chat is None else (question, chat)
+    parts = engines.parts(entry, done.out, done.err, *texts)
+    if replies == 1 and not parts:       # no marker when the program was given no count
+        parts = [(0, done.out, done.err)]
+    first, passes = reply_roles(entry, replies)[0], []
+    for n in range(1, replies + 1):
+        if n <= len(parts):
+            one = read_pass(entry, done, parts[n - 1], texts, n, replies, notes, trial)
+            count = one.get("reply_tokens")
+            why = problem(one["reply"], count) if answer and one["reply"] is not None else None
+            if replies > 1 and count is None and not why:
+                why = "The program gave no reply token count."
+        else:
+            one = dict(values={}, reply=None)
+            why = f"The program gave {len(parts)} of {replies} replies."
+        if n > 4:
+            one["wanted"] = False
+            why = why or "Not counted by plan: it shows whether the speed still rises."
+        one.update(n=n, role=first if n == 1 else "later", counts=not (broken or why))
+        if not one["counts"]:
+            one["why"] = broken or why
+        passes.append(one)
+
+    if "context_tokens" in entry["reads"] and "replies" in entry:
+        # The program may say how much it reserved before the first question.
+        context = {"reads": {"context_tokens": entry["reads"]["context_tokens"]}}
+        length = engines.reads(context, done.out, done.err)[1].get("context_tokens")
+    else:
+        length = passes[0].get("context_tokens")
+    for one in passes:
+        one.pop("context_tokens", None)
+    if not any(p["counts"] for p in passes):
+        broken = passes[0]["why"]
+    reply = passes[0]["reply"] if replies > 1 else passes[0].pop("reply") or None
+    return dict(passes=passes, reply=reply, broken=broken, notes=notes, exit=done.exit, asked_replies=replies,
+                processor=None if proof is False else cpu, asked_processor=cpu, asked_tokens=tokens, context=length)
+
+def fetched(entry, platform):
+    """The releases of an engine that lie here."""
+    home = releases.slot(entry, "", platform).parent.parent
+    return sorted({releases.unquote(p.parents[1].name[4:]) for p in home.glob(platform + "*/tag-*/program/.ready") if p.is_file()})
+
+def for_one(words, rid, *without):
+    """The options of this command, for one engine alone."""
+    kept, taken = ["--runtime", rid], True
+    for word in words:
+        if word.startswith("--"):
+            taken = word.split("=")[0] not in ("--runtime", *without)
+        if taken:
+            kept.append(word)
+    return add.join(kept)
+
+def versions(entry, a, where, platform, builds):
+    source = entry.get("releases")
+    try:
+        known = releases.known(entry, None, platform, builds) if not a.dry_run and (source or "version" in entry) else []
+    except (ValueError, OSError):
+        if source and a.release and set(a.release) <= set(fetched(entry, platform)):
+            return dict.fromkeys(a.release)         # what lies here is measured without the network once it is named
+        raise
+    early = not source or isinstance(source, dict) and source.get("early")
+    final = [r for r in known if early or not r.early]
+    newest = next((r.name for r in final if r.there), final[0].name if final else None)
+    if "newest" in (a.release or ["newest"]) and final and final[0].there is False and newest != final[0].name:
+        say(f"{entry['id']}: {final[0].name} does not have all its files for {platform} yet. Using {newest} instead.")
+    # A release that is written in two ways is one, and stands in the plan as its publisher writes it.
+    found, tags = {read_lists.release_text(r.name): r for r in known}, {}
+    for tag in a.release or ["newest"]:
+        tag = newest if tag == "newest" else tag
+        key = read_lists.release_text(tag)
+        if source and tag and not a.dry_run and key not in found and (older := releases.named(entry, tag)):
+            found[key] = older
+        tags.setdefault(key, found[key].name if key in found else tag)
+    tags = list(tags.values())
+    if not source and known:        # what a program says of itself is not overridden by a command line
+        if not any(releases.same(tag, newest) for tag in tags):
+            raise SelectionError(f"{where}: this program says that it is {newest}, not {' or '.join(tags)}. Remove --release")
+        tags = [newest]
+    if source and not a.dry_run and None in tags:
+        raise ValueError(f"{where}: no stable release. Try --release with a tag")
+    return {tag: next((r.day for r in found.values() if r.name == tag), None) for tag in tags}
+
+def kind_unsaid(at, engine, settings, draft):
+    """The sentence for a draft whose kind nobody says, where the program has to be told it."""
+    if draft and "draft_kind" in engine.get("settings", {}) and settings.get("draft_kind") in (None, "", "usual"):
+        return (f"{at}: nobody says what kind of draft this is. "
+                "Add --fact draft_kind=model (a smaller model) or draft_kind=heads (layers made for this model)")
+
+def thinks(line, told):
+    """Whether a model will think first: what it is told, else what it does by itself. None: nobody says."""
+    return line.get("thinking", {}).get("itself") if told is None else told
+
+def chat_form(line, told):
+    """The text for an engine that adds no template: the form of what the model is told, else of what it does by itself, else the only
+    one it has. None: it has no such form."""
+    chat, first = line["chat"], thinks(line, told)
+    if isinstance(chat, str) or first is None and len(chat) > 1:
+        return chat if isinstance(chat, str) else None
+    return next(iter(chat.values())) if first is None else chat.get("thinking" if first else "plain")
+
+def chat_condition(book, rid, model, given, values):
+    at, line = book.where("models", model), book["models"][model]
+    chat = line.get("chat")
+    if chat is None:
+        raise SelectionError(f'{at}: {rid} reads bare text, and {model} has no chat form. Add "chat" with {{prompt}} where the question goes')
+    if isinstance(chat, str):
+        if "thinking" in given:
+            raise SelectionError(f'{at}: {model} has one chat form. Remove --fact thinking={str(given["thinking"]).lower()}')
+        values.pop("thinking", None)
+    else:
+        told = values.get("thinking")
+        if not isinstance(told, (bool, type(None))):
+            raise SelectionError(f'{at}: {model} needs true or false. Try --fact thinking=false')
+        if chat_form(line, told) is None:
+            if (first := thinks(line, told)) is None:
+                raise SelectionError(f'{at}: nobody says whether {model} thinks by itself. '
+                                     'Add "thinking": {"itself": true} or false to its line, or --fact thinking=false')
+            key = "thinking" if first else "plain"
+            raise SelectionError(f'{at}: {model} has no chat form for thinking={str(first).lower()}. Add "{key}" to its "chat"')
+    return chat
+
+def conditions(book, engine, machine, file, given, need, cores, cpu, replies, defaults, release=None, lacking=frozenset()):
+    """Build the comparison conditions, launch settings and chat template. The lacking set lists settings unavailable in this release."""
+    rid, facts, usuals = engine["id"], book.get("facts", {}), book.get("usuals", {})
+    def no_words(name, value):
+        """Report an unsupported setting. If the restriction is release-specific, other releases can still run."""
+        fault, what = (SelectionError, f"{rid} {release}") if name in lacking else (ValueError, rid)
+        return fault(f"{book.where('runtimes', rid)}: {what} has no setting for {name}" + (f". Remove --fact {name}={value}" if name in given else ""))
+    for name, value in file.get("facts", {}).items():
+        if str(given.get(name, value)) != str(value):
+            raise ValueError(f"{book.where('files', file['id'])}: {name} is {value} in this file. Remove --fact {name}={given[name]}")
+    values = {"context": "usual", **defaults, **given, **file.get("facts", {})}
+    silent = {k for k, v in defaults.items() if v is None and not k.isupper()} - (given.keys() - lacking)
+    known = {k: v for k, v in engine.get("settings", {}).items() if k not in silent}
+    values["draft"] = "draft" in file.get("with", {}) if values.get("draft") is None else bool(values["draft"])
+    if not values["draft"] or "draft_kind" not in known:
+        values.pop("draft_kind", None)      # said for the files that have a draft and the engines that are told it
+    settings, threads = {}, values.pop("threads", None)
+    placed = any("{threads}" in word for word in engines.arguments_for(engine, cpu))
+    if "threads" not in silent and placed:
+        settings["threads"] = threads or cores
+    elif threads and ("threads" in known or "threads" in given):
+        settings["threads"] = threads
+    for name in [n for n in values if n not in silent and facts.get(n, {}).get("apart", True) is False and "usual" not in facts[n]]:
+        value = values.pop(name)        # a choice with no usual value makes no other kind of number
+        if name in known or name not in file.get("facts", {}):      # what a file says of itself is for the engines that have words for it
+            settings[name] = value
+    if settings.get("rest") == 0:
+        del settings["rest"]        # no engine rests by itself, so there is nothing to tell
+    if "rest" in settings and not is_rest(settings["rest"]):
+        raise ValueError(f"{book.where('runtimes', rid)}: rest is {settings['rest']!r}. Give seconds, at most a day")
+    if unknown := next((n for n in settings if n not in known and not (n == "threads" and placed)), None):
+        raise no_words(unknown, settings[unknown])
+    settings.update({k: values.pop(k) for k in list(values) if k == "before" or k.isupper()})
+    for name in known.keys() & facts.keys() - values.keys():
+        if facts[name].get("usual", "usual") not in ("usual", None):
+            values[name] = facts[name]["usual"]     # told to the program, so that the record needs no belief in its default
+    # How the question is put to this model. Nobody asked for it, so an engine that cannot be told runs all the same.
+    model = book.get("models", {}).get(file["model"], {})
+    by_list = read_lists.told_about_thinking(model, rid) if "thinking" not in values else None
+    if by_list is not None:
+        values["thinking"] = by_list
+    if "thinking" in known and values.get("thinking") is not None:
+        words = engines.words_for(engine, "thinking", values["thinking"])
+        # A switch alone says "off" by saying nothing, which is so only for a model that does it by itself. An empty "off" says it for all models.
+        if words is None or not words and isinstance(known["thinking"], list) and thinks(model, None) is not values["thinking"]:
+            known = {k: v for k, v in known.items() if k != "thinking"}
+
+    def usual(name):
+        line = next((usuals[key] for key in itertools.product([name], [rid, "*"], [machine["id"], "*"]) if key in usuals), {})
+        found = line.get("usual", facts.get(name, {}).get("usual", "usual"))
+        return found if isinstance(found, list) else [found]
+
+    for name, value in values.items():
+        if name in known and value != "usual":
+            # A switch that has no words for "off" says nothing when it is off.
+            if value is not False or isinstance(known[name], dict) or any("{value}" in word for word in known[name]):
+                settings[name] = value
+        elif name in given and name not in {*BY_HAND, "reply", *file.get("facts", {})} and value not in ("usual", *usual(name), engine.get("fixed", {}).get(name)) or name == "draft" and value and name not in known:
+            if name != "thinking":      # that one can be said by the form of the text too
+                raise no_words(name, value)
+    if "context" in known and "context" not in settings:
+        lengths = sorted(n for n in usual("context") if isinstance(n, int))
+        if lengths:     # the shortest usual length that holds the prompt and the reply, else one that nobody has listed yet
+            settings["context"] = next((n for n in lengths if n >= need), None) or 2 ** math.ceil(math.log2(need))
+            if settings["context"] not in lengths:
+                values["context"] = settings["context"]
+    if settings.get("before"): engines.words_of(settings["before"])      # validate quoting before downloading files
+    for name, value in settings.items():        # check unsupported values now and report a missing draft kind after planning
+        if name in known and value not in (None, "usual") and (name != "draft_kind" or value) and engines.words_for(engine, name, value) is None:
+            raise SelectionError(f"{book.where('runtimes', rid)}: {rid} does not support {name}={value}. Supported values are {', '.join(known[name])}")
+    if (told := asked_context(engine, settings)) is not None:       # by the setting, or by words that it always gets
+        values["context"] = "usual" if told in ("usual", *usual("context")) else told
+    if "context" in given and values["context"] in ("usual", *usual("context")):
+        values["context"] = "usual"
+    for key in (silent | (defaults.keys() - facts.keys())) - given.keys() - {"draft", "context"}:
+        values.pop(key, None)
+    if "context" in silent:
+        values["context"] = "usual"
+    chat = None
+    if engines.chat_places(engine, cpu, settings, replies):
+        chat = chat_condition(book, rid, file["model"], given, values)
+    elif "thinking" in values and "thinking" not in known:
+        if by_list is not None:
+            del values["thinking"]
+        elif values["thinking"] not in usual("thinking"):
+            value = str(values["thinking"]).lower()
+            asked = f"Remove --fact thinking={value}" if "thinking" in given else f"The line of {file['id']} asks for it"
+            lacks = f"words for thinking={value}" if "thinking" in engine.get("settings", {}) else "setting for thinking"
+            raise SelectionError(f"{book.where('runtimes', rid)}: {rid} has no {lacks}. {asked}")
+    return values, settings, chat
+
+def elsewhere(task):
+    """Why this runner cannot measure a task."""
+    if not task.get("prompt"):
+        return "it has no prompt file"
+    if task.get("family") not in (None, "short", "long"):
+        return f"it is of the family {task['family']}"
+
+def unread(engine, task, numbers, replies):
+    """Include the estimates and outside clocks that can count on every wanted pass."""
+    reads = engine["reads"]
+    possible = {k for k in reads if not k.endswith("_tokens")} - {"reply", "first_token", "outside"} | {"memory_mb", "memory_steady_mb"}
+    if "first_token" in reads:
+        if {"prompt_tokens", "reply_tokens", "prefill_tps", "decode_tps"} <= reads.keys(): possible.add("ttft_ms")
+        else: possible.difference_update(("prefill_tps", "decode_tps"))
+    reply = reads.get("reply")
+    streamed = reply and not (isinstance(reply, dict) and "json" in reply)
+    if replies == 1: possible.add("start_to_end_ms")
+    if replies == 1 and streamed: possible.add("start_to_reply_ms")
+    if streamed and "reply_tokens" in reads and "decode_tps" not in reads: possible.add("decode_tps")
+    if missing := sorted(set(numbers) - possible):
+        return f"{engine['id']} cannot measure {task}, it lacks {', '.join(missing)}. Try another --runtime."
+
+def fitting(files, given):
+    """What files tell of themselves chooses among them: --fact bits=4. Gives these facts and the files that have them."""
+    told = {k for f in files for k in f.get("facts", {})} & given.keys()
+    return told, [f for f in files if all(str(f.get("facts", {}).get(k, False if k == "draft" else None)) == str(given[k]) for k in told)]
+
+def can_be_had(f):
+    return f["from"].startswith(("hf:", "https:")) or Path(f["from"]).expanduser().exists()
+
+def sort_of(f):
+    return f["model"], f["kind"], f.get("facts", {}).get("bits"), f.get("with", {}).get("draft")
+
+def first_of_each(files, *here):
+    """Which files a run takes that names none, by their ids. here: the machine, its kind and the processor.
+    Of each form, width and companion that can be had: every file whose line names this place in `first_on`. Where no line names it,
+    the first that names no place, and where all of them are for other places, the first of all.
+    A file that its own page names for another processor here is none of them."""
+    alike = {}
+    for f in files:
+        if can_be_had(f) and not read_lists.made_elsewhere(f, *here):
+            alike.setdefault(sort_of(f), []).append(f)
+    taken = set()
+    for some in alike.values():
+        named = [f for f in some if any(read_lists.is_here(place, *here) for place in f.get("first_on", []))]
+        taken.update(f["id"] for f in named or [next((f for f in some if not f.get("first_on")), some[0])])
+    return taken
+
+def order(rows, launches):
+    """Group by group, so that a stop costs one comparison, and in turns there and back, so that heat is shared."""
+    together, at = {}, itertools.count(1)
+    for row in rows:
+        together.setdefault(row["group"], []).append(row)
+    for members in together.values():
+        for n in range(launches):
+            for row in reversed(members) if n % 2 else members:
+                wanted = min(4, row.get("asked", {}).get("replies", 1))
+                row["launches"].append(dict(id=f"{row['id']}.{n+1}", at=next(at), passes=wanted))
+
+def fresh(into, name, stamp):
+    folder = into / f"{stamp[:10]}-{name}"
+    return folder.with_name(folder.name + "-" + stamp[11:26].replace(":", "")) if folder.exists() else folder
+
+def sets_since(into, when):
+    """The sets of this program in a folder that are as new as that. Other programs keep plans beside them."""
+    found = []
+    for path in sorted(into.glob("*/plan.json")):
+        try:
+            doc = json.loads(path.read_bytes())
+        except (OSError, ValueError):       # a set's plan is there whole or not at all
+            continue
+        if not isinstance(doc, dict) or doc.get("form") != 2 or "sitting" not in doc:
+            continue
+        try:
+            if datetime.fromisoformat(doc.get("made")) >= when:
+                found.append((path.parent, doc))
+        except (TypeError, ValueError):
+            raise ValueError(f"{path}:1: made is {doc.get('made')!r}, no time like {now()}. Mend it, or move this set away") from None
+    return found
+
+def ahead_of(doc):
+    """Read the machine prefix before restoring local paths, or return None if every row has its own."""
+    own = all("before" in row.get("asked", {}).get("settings", {}) for row in doc.get("rows") or ())
+    return None if own else ((doc.get("lines") or {}).get("machine") or {}).get("before") or []
+
+def ready_plan(a, facts, platform, book):
+    """A plan that is there already (--plan), or what a stopped sitting and those since still owe (--again)."""
+    path = a.again / "plan.json" if a.again else a.plan
+    doc = json.loads(path.read_bytes())
+    words = ahead_of(doc)
+    lost = find_again(doc, book)
+    # --dry-run starts nothing on a phone, not even adb, so nobody can say which phone it is.
+    if doc["platform"] != platform or doc["unit"] != facts.get("unit") and not (a.on and a.dry_run):
+        raise ValueError(f"{path.name}:1: different machine. Use the one that the plan was made on")
+    into, name = a.into, "-".join(a.name)
+    if a.again:
+        into, name = a.again.resolve().parent, name or re.sub(r"^\d{4}-\d\d-\d\d-|-\d{6}(?:\.\d+)?$", "", a.again.name)
+        if not (a.dry_run or a.plan_only) and not told(plan.state(a.again))["closed"]:
+            if (log := a.again / "events.jsonl").is_symlink() or not log.is_file():
+                raise ValueError(f"{log}:1: this is no file of the set, so nothing is written into it. Put the set's own back")
+            # This run holds the machine now, so the other one is over.
+            told(plan.append(a.again, dict(what="closed", at=now(), how="abandoned")))
+        for q in (row["asked"] for row in doc["rows"]):
+            # A file that could not be had was asked for by its name. Now it lies here, and the records tell its content.
+            q["file_mark"] = fetch.content_of(dict(doc["lines"]["files"][q["file"]], mark=q["file_mark"]))
+        # What an older sitting has says nothing about this request.
+        pause = rest(platform, doc.get("rest", a.rest))
+        folders = [folder for folder, one in sets_since(into, datetime.fromisoformat(doc["made"]))
+                   if one.get("unit") == doc["unit"] and words in (None, ahead_of(one)) and rest(platform, one.get("rest")) == pause]
+        # Who asks by hand gets another try, however many there were.
+        tries = len(folders) + 1
+        old, doc = doc, told(plan.again(doc, folders, tries))
+        if "rows" not in doc:
+            for group, debt in told(plan.owed(old, folders, tries)).items():
+                if debt["state"] != "done":
+                    say(f"{group}: {debt['state']}: {debt['why']}")
+            print(json.dumps(doc) if a.plan_only else doc["why"])
+            return None, None
+    if why := next((lost[q[k]] for q in (row["asked"] for row in doc["rows"]) for k in ("file", "runtime") if q[k] in lost), None):
+        raise SelectionError(why)
+    if a.rest is not None and "rest" in doc and a.rest != doc["rest"]:
+        say(f"The plan rests {doc['rest']:g} seconds before a launch. --rest is not used here.")
+    a.wait, a.limit = (doc.get(k) if said is None else said for k, said in (("wait", a.wait), ("limit", a.limit)))
+    if a.wait is None: a.wait = WAIT
+    for k, v in (("wait", a.wait), ("limit", a.limit)):
+        if v is not None and (type(v) not in (int, float) or not 0 <= v < math.inf or k == "limit" and not v):
+            raise SelectionError(f"{path}:1: {k} is {v!r}. Mend it, or give a number with --{k}")
+    stamp = now()
+    folder = fresh(into, name or "plan", stamp)
+    return folder, dict(doc, sitting=folder.name, made=stamp, wait=a.wait, limit=a.limit)
+
+class SelectionError(ValueError):
+    """A command-line choice with a specific remedy."""
+
+def selection(a, book, platform):
+    runtimes = {k: engines.on(e, platform) for k, e in book.get("runtimes", {}).items()}
+    ids = [a.trial] if a.trial else a.runtime
+    processors = set(book.get("processors", {})) | {p for e in runtimes.values() for p in engines.processors_of(e)}
+    for kind, requested, names, example in (
+        ("task", a.task, book.get("tasks", {}), "task {} --prompt FILE"),
+        ("model", a.model, book.get("models", {}), 'model {} --label "Example 2B"'),
+        ("file", a.file, book.get("files", {}), "file PATH --id {} --model MODEL"),
+        ("runtime", ids, runtimes, "runtime ENGINE.json"),
+        ("processor", a.processor, processors, "runtime ENGINE.json")):
+        for key in dict.fromkeys(requested):
+            if key not in names:
+                near = difflib.get_close_matches(key, names, 8, cutoff=0)
+                why = (f"There is no {kind} {key!r}. The lists have: {', '.join(near) or 'none'}. "
+                       f"Add one: {add.ADD} {example.format(add.join([key]))}")
+                if kind == "task" and len(requested) > 1:
+                    say(why)
+                    a.omitted = True
+                else: raise SelectionError(why)
+    chosen = []
+    for key in dict.fromkeys(ids or runtimes):
+        at = book.where("runtimes", key)
+        if faults := engines.faults_of(read_lists.field_notes("runtimes", book["runtimes"][key], at, {}), at):
+            if ids:
+                raise SelectionError("\n".join(faults))
+            say("\n".join(faults))
+        else:
+            chosen.append(runtimes[key])
+    return chosen
+
+def on_this_chip(entry, platform, build, cpu, chip):
+    """(whether this processor of the entry is there, a sentence where there is something to say). Nothing is left out on a guess."""
+    own = engines.on(entry, platform, build)
+    if why := engines.held(own, platform, cpu):
+        return False, f"{entry['id']}: its {cpu} is not measured here, {why}."
+    needs = engines.chips(own, cpu)
+    if not needs or chip and re.search(needs, chip):
+        return True, None
+    why = f"{entry['id']}{f' ({build})' if build else ''}: its {cpu} needs a chip like {needs}"
+    return (False, f"{why}, and this machine has {chip}.") if chip else (True, f"{why}. Nobody says which chip this machine has, so it is tried.")
+
+def by_matrix(platform, entry, file, task, cpu):
+    model = "/".join(file["from"][3:].split("/")[:2]) if file["from"].startswith("hf:") else file["model"]
+    # In that program's records the name of an engine ends with its word for the processor, or with none where that is the usual one.
+    name = next((n for n, p in entry.get("also", {}).items() if p == cpu and n.startswith(entry["id"])), None)
+    word = cpu if name is None else name[len(entry["id"]) + 1:]
+    return (f"measured by ./bench matrix {platform.split('-')[0]} {entry['id']} {model} "
+            f"{task}{' backend=' + word if word else ''} file={Path(file['from']).name}")
+
+def make_plan(a, facts, platform, book):
+    if a.wait is None: a.wait = WAIT
+    entries = selection(a, book, platform)
+    machines, name = book.get("machines", {}), a.machine or facts.get("machine", platform)
+    if name not in machines:
+        name = next((k for k, m in machines.items() if name in m.get("also", [])), name)
+    machine = machines.get(name, dict(id=name))
+    lines = dict(machine=machine, facts=book.get("facts", {}), runtimes={}, files={}, tasks={})
+    phone = platform.startswith(("android-", "ios-"))
+    # On Linux a launch for the CPU is tied to these. An engine that counts by itself would see the whole computer.
+    linux = platform.startswith("linux-")
+    tied = len(places.cores() or ()) if linux else 0
+    replies = 1 if a.trial else a.replies or machine.get("replies", 2 if phone else 5)
+    roles = []
+    given, rows, groups, days = {}, [], {}, {}
+    for pair in a.fact:
+        key, _, value = pair.partition("=")
+        if not key or not value and pair != "before=" or key in given or key == "reply" and value in roles:
+            raise ValueError(f"run.py:1: invalid fact {pair}. Try --fact name=value")
+        if key == "reply":
+            roles.append(value)
+            continue
+        if key == "rest":
+            try: value = value if value.isdecimal() else rest(platform, float(value))
+            except ValueError: raise ValueError(f"run.py:1: invalid fact {pair}. Give seconds, for example rest=120") from None
+        if key == "threads" and not (value.isdecimal() and int(value)):
+            raise ValueError(f"run.py:1: invalid fact {pair}. Give a whole number, for example threads=4")
+        numeric = key in ("threads", "context", "draft_most", "rest") and str(value).isdecimal()
+        given[key] = value if key.isupper() or key == "before" else int(value) if numeric else {"true": True, "false": False}.get(value, value)
+    tasks, marks, contents, omitted = lines["tasks"], {}, {}, []
+    listed = book.get("tasks") or ({"trial": dict(id="trial", prompt="prompts/text/short-chat.txt")} if a.trial else {})
+    fit = next((k for k, t in listed.items() if not elsewhere(t)), None)
+    tip = f"Try --task {add.join([fit])}" if fit else f"Add one: {add.ADD} task chat --prompt FILE"
+    for key, task in listed.items():
+        if a.task and key not in a.task:
+            continue
+        where = book.where("tasks", key) if book.get("tasks") else "tasks.jsonl:1"
+        path = ROOT / (task.get("prompt") or "")
+        if why := elsewhere(task):
+            omitted.append(f"{where}: {key} is not measured here, {why}. {tip}")
+        elif type(task.setdefault("tokens", 128)) is not int or task["tokens"] < 1:
+            omitted.append(f"{where}: tokens is {task['tokens']!r}. Give a whole number such as 128. Check {key}.")
+        else:
+            try:
+                text = path.read_bytes().decode("utf-8")
+                marks[key] = fetch.mark_of(path)
+                tasks[key] = dict(task, text=text)
+            except (OSError, ValueError):
+                omitted.append(f"{where}: missing prompt at {path} or unreadable text. Set prompt for {key} to a UTF-8 file.")
+            if a.trial and tasks:
+                break
+    if not tasks:
+        raise SelectionError("\n".join(omitted) or "No tasks. Add one: python3 next/add.py task chat --prompt FILE")
+    if a.task and omitted: a.omitted = True
+    if omitted: say("\n".join(omitted))
+    if not entries:
+        raise SelectionError("No runtimes. Try python3 next/add.py runtime --example")
+    choices = [f for f in book.get("files", {}).values() if (not a.file or f["id"] in a.file)
+               and (not a.model or f["model"] in a.model)]
+    if not choices:
+        if a.file:
+            f = book["files"][a.file[0]]
+            raise SelectionError(f"{f['id']} belongs to {f['model']}, not {' or '.join(a.model)}. Remove --model")
+        raise SelectionError(f"No files for {' or '.join(a.model) or 'any model'}. Try python3 next/add.py file PATH --model {a.model[0] if a.model else 'ID'}")
+    known = {(f["model"], f["kind"]) for f in choices if f.get("facts", {}).get("bits")}
+    skipped, unused, other_kind, untold = [], {}, {}, {}
+    requested = {k: v for k, v in given.items() if k != "build"}
+    for entry in entries:
+        rid = entry["id"]
+        files = [f for f in choices if f["kind"] in entry["kinds"]]
+        if not files:
+            other_kind[rid] = f"{rid} reads {', '.join(entry['kinds'])}, and {choices[0]['id']} is {choices[0]['kind']}. Try another --file"
+            continue
+        if "programs" in entry and platform not in entry["programs"]:
+            skipped.append(f"{rid}: no program for {platform}, only for {', '.join(entry['programs'])}. Try another --runtime")
+            continue
+        try:
+            every = engines.ways(entry, platform, given.get("build"))
+        except ValueError as error:
+            skipped.append(f"{error}. Remove --fact build={given['build']}")
+            continue
+        ways = [(p, build) for p, build in every if not a.processor or p in a.processor]
+        if not ways:
+            unused[rid] = f"{rid} does not use {', '.join(a.processor)}. Try --processor {every[0][0]}"
+            continue
+        there = {way: on_this_chip(entry, platform, way[1], way[0], machine.get("chip") or facts.get("chip")) for way in every}
+        skipped += [why for way in ways if (why := there[way][1])]
+        ways = [way for way in ways if there[way][0]]
+        if not ways:
+            others = [cpu for cpu, build in every if there[cpu, build][0]]
+            skipped[-1] += f" Try --processor {others[0]}." if others else " Try another --runtime."
+            continue
+        first = {}      # processor -> the files that go first there
+        if not a.file:
+            every = len(files)
+            told_by_files, fit = fitting(files, given)
+            if not fit:
+                skipped.append(f"{rid}: no file with {' and '.join(f'{k}={given[k]}' for k in sorted(told_by_files))}. Try python3 next/add.py list files")
+                continue
+            files = fit if a.all_files else [f for f in fit if f.get("facts", {}).get("bits") or (f["model"], f["kind"]) not in known]
+            if a.all_files and (bare := [f["id"] for f in fit if not f.get("facts", {}).get("bits")]):
+                say(f"{rid}: nobody has told the bits of {', '.join(bare)}. Such a number is compared with nothing.")
+            if not (a.all_files or a.trial):
+                for f in files:
+                    if not can_be_had(f):
+                        say(f"{rid}: {f['id']} is not measured: {f['from']} is not there.")
+                kind = machine.get("kind") or KINDS[platform.split("-")[0]]
+                first = {cpu: first_of_each(files, name, kind, cpu) for cpu, _ in ways}
+                words = {p: line.get("label", p) for p, line in book.get("processors", {}).items()}
+                for cpu, ids in first.items():
+                    there = {sort_of(f) for f in files if f["id"] in ids}
+                    for f in files:
+                        if can_be_had(f) and sort_of(f) not in there:       # so its own page names it for another processor
+                            there.add(sort_of(f))
+                            instead = " or the ".join(words.get(p, p) for p in read_lists.made_elsewhere(f, name, kind, cpu))
+                            say(f"{f['id']} is not measured on the {words.get(cpu, cpu)}: its page names it for the {instead}. "
+                                f"Run it there with --file {f['id']}.")
+                files = [f for f in files if any(f["id"] in ids for ids in first.values())]
+            if len(files) < every:
+                say(f"{rid}: {len(files)} of {every} files. Name others with --file.")
+        if not files:
+            unused[rid] = f"No available file for {rid}. Try --file {choices[0]['id']}"
+            continue
+        if entry.get("runner"):     # another program measures these, so nobody owes them here
+            unused[rid] = f"{rid}: measured by ./bench matrix, not here"
+            for f, (cpu, _), task in itertools.product(files, ways, tasks.values()) if a.runtime or a.trial else ():
+                if f["id"] in first.get(cpu, [f["id"]]):
+                    say(by_matrix(platform, entry, f, task["id"], cpu))
+            continue
+        if roles:
+            eligible = []
+            for cpu, build in ways:
+                engine = engines.on(entry, platform, build)
+                available = reply_roles(engine, replies)
+                if any(role in available for role in roles):
+                    eligible.append((cpu, build))
+                else:
+                    mismatch = (f"{book.where('runtimes', rid)}: here {rid} gives the reply {available[0]!r}. "
+                                f"Remove --fact reply={roles[0]}")
+                    if mismatch not in skipped:
+                        skipped.append(mismatch)
+            ways = eligible
+            if not ways:
+                continue
+        def proposal(engine, f, cpu, build, task, tag):
+            defaults, count = engines.defaults(engine, machine, cpu, build, f["model"], tag), facts.get("cores", 1)
+            if cpu == "cpu" and linux:
+                own = engines.words_of(given.get("before", defaults.get("before", shlex.join(machine.get("before") or []))))
+                if fewer := places.ties(own) and places.left_by(own) or tied:
+                    count = fewer
+                    if "threads" in engine.get("settings", {}):
+                        defaults.setdefault("threads", count)
+            # A release-specific null disables a setting. Other null defaults can be overridden with --fact.
+            always = engines.defaults(engine, machine, cpu, build, f["model"], ...)
+            lacking = {k for k in engine.get("settings", {}) if k not in always and defaults.get(k, "") is None}
+            given_here = dict(requested)
+            for key in sorted(lacking & requested.keys()):
+                if (line := book["facts"].get(key, {})).get("apart", True) is False and "usual" not in line:     # this setting does not distinguish comparison groups
+                    if value := given_here.pop(key):
+                        untold[key] = f"{book.where('runtimes', rid)}: {rid} {tag} has no setting for {key}"
+                        skipped.append(f"{untold[key]}, so the runner skips {key}={value}")
+            if given.get("build", defaults.pop("build", None)) not in (None, build):
+                return
+            # For an uncounted question, allow one token per two letters plus room for the form.
+            need = task["tokens"] + (task.get("prompt_tokens") or len(task["text"]) // 2 + 64)
+            try:
+                cond, settings, chat = conditions(book, engine, machine, f, given_here, need, count, cpu, replies, defaults, tag, lacking)
+            except SelectionError as error:
+                skipped.append(str(error))
+                a.omitted = a.omitted or tag is not ...
+                return
+            put = {k: v for k, v in (("chat", chat), ("thinking", book.get("models", {}).get(f["model"], {}).get("thinking"))) if v is not None}
+            if put:
+                lines.setdefault("models", {}).setdefault(f["model"], {}).update(put)
+            return cond, settings
+
+        # Looking up a release may start a program to ask its version.
+        candidates = []
+        for f, (cpu, build), task in itertools.product(files, ways, tasks.values()):
+            if f["id"] not in first.get(cpu, [f["id"]]):
+                continue
+            engine = engines.on(entry, platform, build)
+            if why := unread(engine, task["id"], task.get("numbers") or ["decode_tps"], replies if "replies" in engine else 1):
+                skipped.append(f"{book.where('runtimes', rid)}: {why}")
+                continue
+            if proposal(engine, f, cpu, build, task, ...):
+                candidates.append((f, cpu, build, task))
+        if not candidates:
+            continue
+        if a.trial:
+            smallest, = fetch.smallest([c[0] for c in candidates], book)
+            candidates = [(smallest, *c[1:]) for c in candidates if c[0]["id"] == smallest["id"]]
+        lines["runtimes"][rid] = entry
+        builds = {build: {} for _, _, build, *_ in candidates}
+        # Outside dry runs, query each local build that has a version command, even alongside downloadable builds.
+        # The downloadable builds share a release list.
+        tellers = {}
+        for build in builds:
+            engine = engines.on(entry, platform, build)
+            if "releases" not in entry or not {"archive", "python"} & engine["programs"][platform].keys():
+                tellers[build,] = {k: v for k, v in engine.items() if k != "releases"}
+        if listed := tuple(build for build in builds if (build,) not in tellers): tellers[listed] = entry
+        tags, days[rid] = {}, {}
+        for some, teller in tellers.items():
+            try:
+                found = versions(teller, a, book.where("runtimes", rid), platform, set(some))
+            except (ValueError, OSError) as error:
+                here = ", ".join(fetched(teller, platform))
+                skipped.append(f"{rid}: {error}. " + (f"Here without the network, named with --release: {here}. " if here else "")
+                               + f"Try python3 next/run.py {for_one(a.words, rid, *['--release'] * isinstance(error, SelectionError))}")
+                a.omitted = a.omitted or not isinstance(error, SelectionError)
+                continue
+            tags.update(dict.fromkeys(some, found))
+            days[rid].update(found)
+        if not tags: continue
+        for build, extra in builds.items():
+            spec = engines.on(entry, platform, build)["programs"][platform]
+            path = Path(spec["program"]).expanduser().absolute()
+            if not ("archive" in spec or "python" in spec or a.dry_run) and path.is_file():
+                # A program of one's own may have no release: its content tells it apart.
+                extra["program_mark"] = releases.mark(path, path.parent, True)
+        for (f, cpu, build, task), tag in ((one, tag) for one in candidates for tag in tags.get(one[2], ())):
+            engine = engines.on(entry, platform, build)
+            if not (pair := proposal(engine, f, cpu, build, task, tag)):
+                continue
+            cond, settings = pair
+            if not f.get("mark") and not a.dry_run and Path(f["from"]).expanduser().exists():
+                f = dict(f, mark=fetch.mark_of(Path(f["from"]).expanduser()))
+            lines["files"][f["id"]] = f
+            if f["id"] not in contents:     # a name says where a file is, a digest which content is meant
+                contents[f["id"]] = f.get("mark") if a.dry_run else fetch.content_of(f)
+            if build is not None:       # which of a release's programs: the plan, the fetching and --again go by it
+                settings["build"] = build
+            asked = dict(runtime=rid, release=tag, file=f["id"], file_mark=contents[f["id"]], model=f["model"],
+                         task=task["id"], prompt_mark=marks[task["id"]], tokens=task["tokens"],
+                         processor=cpu, conditions=cond.copy(), settings=settings, **builds[build])
+            # A first reply runs in turn with the first of a longer launch.
+            key = json.dumps([f["model"], task["id"], cpu, read_lists.column_of(book, cond, rid, name).id])
+            if replies > 1 and "replies" in engine:
+                asked["replies"] = replies
+            else:
+                asked["conditions"]["reply"] = reply_roles(engine, replies)[0]
+            rows.append(dict(id=f"r{len(rows)+1}", asked=asked, group=groups.setdefault(key, f"g{len(groups)+1}"),
+                             wants=dict(numbers=task.get("numbers") or ["decode_tps"], answer=task.get("answer", True) and "reply" in engine.get("reads", {"reply": 0})), launches=[]))
+    if not rows:
+        raise SelectionError("\n".join(dict.fromkeys([*skipped, *unused.values()]))      # each engine that reads one of the files, else what one reads
+                             or next(reversed([*other_kind.values()]), "No build fits these defaults. Name one with --fact build=NAME."))
+    if "draft_kind" in given and not any("draft_kind" in r["asked"]["settings"] for r in rows):
+        raise SelectionError(f"No file here has a draft that an engine is told the kind of. Remove --fact draft_kind={given['draft_kind']}")
+    for key, why in untold.items():
+        if not any(key in r["asked"]["settings"] for r in rows):
+            raise SelectionError(f"{why}. Remove --fact {key}={given[key]}")
+    for reason in dict.fromkeys(skipped):
+        say(reason)
+    # Report requested choices missing from the plan and mark the run as incomplete.
+    offered = dict.fromkeys(role for q in (row["asked"] for row in rows)
+                            for role in roles_in(engines.on(lines["runtimes"][q["runtime"]], platform, q["settings"].get("build")), q))
+    for role in roles:
+        if role not in offered:
+            say(f"No engine here gives the reply {role!r}. They give: {', '.join(offered)}")
+            a.omitted = True
+    def why_not(kind, key):
+        if kind == "runtime":
+            return {**other_kind, **unused}.get(key) or not any(key in why for why in skipped) and \
+                f"{key} is not measured: no build of it fits these defaults. Name one with --fact build=NAME."
+        if kind == "processor":
+            return f"{key} is not measured: no engine here uses it for these files."
+        if kind == "task":      # one that no list has or that cannot be read was told above
+            return key in tasks and not any(key in why for why in skipped) and f"{key} is not measured: no combination matches the other options."
+        of_it = [f for f in book["files"].values() if f["id" if kind == "file" else "model"] == key]
+        if kind == "file" and a.model and of_it[0]["model"] not in a.model:
+            return f"{key} is not measured: it belongs to {of_it[0]['model']}."
+        read = any(f["kind"] in entry["kinds"] for entry in entries for f in of_it)
+        return f"{key} is not measured: " + ("no combination matches the other options." if read else "no engine here reads it.")
+    for tag in dict.fromkeys(a.release):
+        if tag != "newest" and not any(releases.same(tag, row["asked"]["release"] or "") for row in rows):
+            say(f"{tag} is not measured: no program here is that release.")
+            a.omitted = True
+    for kind in ("runtime", "file", "model", "processor", "task"):
+        for key in dict.fromkeys(() if a.trial else getattr(a, kind)):
+            if key not in {row["asked"][kind] for row in rows}:
+                a.omitted = True
+                if why := why_not(kind, key):
+                    say(why)
+    rows = rows[:1] if a.trial else rows
+    order(rows, 1 if a.trial else a.launches or machine.get("launches", 3))
+    for table in ("files", "runtimes"):
+        lines[table + "_at"] = {k: book.where(table, k) for k in lines[table]}
+    stamp = now()
+    label = re.sub(r"[^\w.-]+", "-", "-".join(a.name)) or stamp[11:26].replace(":", "")
+    folder = fresh(a.into, label, stamp)
+    return folder, dict(form=2, sitting=folder.name, made=stamp, why="compare", machine=name, rows=rows, base=[],
+                        lines=lines, platform=platform, unit=facts.get("unit"), wait=a.wait, limit=a.limit, rest=rest(platform, a.rest, machine), days=days)
+
+def costs(items, sizes, most):
+    for path, (url, size) in items.items():
+        if path not in sizes:
+            if size is None and url and most != math.inf:
+                size = fetch.look(url, head=True)
+            sizes[path] = size - fetch.offset_of(path, size) if url and type(size) is int else size
+        if url and most != math.inf and (type(sizes[path]) is not int or sizes[path] < 0):
+            raise ValueError(f"{path.name} has unknown size. Allow it with --download inf.")
+    return {path: sizes[path] if type(sizes[path]) is int else 0 for path in items}
+
+def prepare(lines, todo, files, details):
+    result = {}
+    for key, file in files.items():
+        try:
+            paths = fetch.fetch(file, told=say, details=details)
+            info = fetch.describe(file["from"], paths["file"], file)
+            draft = fetch.describe(file["with"]["draft"], paths["draft"], {}) if "draft" in paths else None
+            result[key] = paths, info, draft, fetch.stamps(paths)
+        except (ValueError, OSError) as error:
+            result[key] = f"{lines['files_at'][key]}: {error}"
+            if "python3 next/" not in result[key]:      # a command ends its line, so that it can be pasted
+                result[key] += "." if isinstance(error, fetch.Exhausted) else f". Try python3 next/fetch.py {add.join([key])}"
+    for _, _, q in todo:
+        # A name or a revision said where the file is. From here on the plan says which content was measured.
+        if isinstance(item := result.get(q["file"]), tuple) and not (q["file_mark"] or "").startswith("sha256:"):
+            q["file_mark"] = item[1]["mark"]
+    return result
+
+def wait_for(place, a):
+    if seconds := getattr(a, "pause", 0):
+        say(f"Resting for {seconds:g} seconds until {time.strftime('%H:%M:%S', time.localtime(time.time() + seconds))}.")
+        time.sleep(seconds)
+        a.pause = 0
+    return ready(place, a.wait, vars(a).setdefault("waited", {}), say, time)
+
+def asked_context(entry, settings):
+    """The length that the program was told, by its setting or by words that it always gets. None: nobody told it one."""
+    size = settings.get("context")
+    return size if size is not None and engines.words_for(entry, "context", size) else entry.get("fixed", {}).get("context")
+
+def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
+    lines, platform = doc["lines"], doc["platform"]
+    rid, tag, cpu = q["runtime"], q["release"], q["processor"]
+    entry, task, file = lines["runtimes"][rid], lines["tasks"][q["task"]], lines["files"][q["file"]]
+    entry = engines.on(entry, platform, q["settings"].get("build"))
+    if entry.get("runner"):
+        raise ValueError(by_matrix(platform, entry, file, q["task"], cpu))
+    if isinstance(inputs, str):
+        raise ValueError(inputs)
+    spec = entry["programs"][platform]
+    own = not ("archive" in spec or "python" in spec)
+    path = Path(spec["program"].replace("{release}", tag or "")).expanduser().absolute()
+    folder, program = path.parent, path
+    tokens = min(int(task.get("tokens", 128)), 16 if a.trial else math.inf)
+    replies = q.get("replies", 1)
+    settings = {k: v for k, v in q["settings"].items() if k in entry.get("settings", {}) or k.isupper()}
+    slots = engines.chat_places(entry, cpu, settings, replies)
+    chat = None
+    questions = {"prompt_file": prompt_file}
+    line = lines.get("models", {}).get(q["model"], {})
+    if slots:
+        chat = chat_form(line, q["conditions"].get("thinking")).replace("{prompt}", task["text"])
+        digest = sha256(chat.encode("utf-8")).hexdigest()
+        if "chat_file" in slots:
+            questions["chat_file"] = prompt_file.with_name(f"{prompt_file.stem}-{digest}.txt")
+    paths = {"file": file["from"], **file.get("with", {}), **questions}
+    if not a.dry_run:
+        if not own:
+            folder = releases.fetch(entry, tag, platform)
+            path = releases.program_of(entry, folder, platform)
+        program_mark = None if a.trial else releases.mark(path, folder, own)
+        if q.get("program_mark") and program_mark not in (None, q["program_mark"]):
+            raise ValueError(f"{path} is not the program that this plan was made for. Make a new plan, without --plan and --again")
+        local, info, draft, stamps = inputs
+        if not fetch.same(stamps):
+            raise ValueError(f"{lines['files_at'][q['file']]}: {CHANGED} Start again when nothing writes to it")
+        prompt_file.write_bytes(task["text"].encode("utf-8"))
+        if "chat_file" in questions:
+            questions["chat_file"].write_bytes(chat.encode("utf-8"))
+        prompt_mark = None if a.trial else fetch.mark_of(prompt_file)
+        paths = {k: place.put(p) for k, p in dict(local, **questions).items()}
+        folder, program = put_program(place, folder, path, a.on, own)
+        if a.on:
+            paths.update({k: place.apart(paths[k], program) for k in local})
+            if "{programs}" in str(entry):
+                paths["programs"] = place.put(engines.HERE / "programs")
+    values = dict(paths, program=program, platform=platform, release=tag or "", tokens=tokens, replies=replies,
+                  threads=q["settings"].get("threads", 1), prompt=task["text"])
+    if chat is not None:
+        values["chat"] = chat
+    first = engines.words_of(q["settings"]["before"]) if "before" in q["settings"] else lines["machine"].get("before") or []
+    # A CPU affinity command can appear in the prefix or in the engine command itself.
+    place.ahead = len(first) + next((n for n, word in enumerate(engines.arguments_for(entry, cpu)) if "{program}" in word or "{python}" in word), 0)
+    command, env = engines.command(entry, folder, values, settings, cpu)
+    command = first + command
+    if a.dry_run or a.trial:
+        print(json.dumps(command, ensure_ascii=False), flush=True)
+    if a.dry_run:
+        return
+    pauses = (replies - 1) * float(q["settings"].get("rest") or 0)
+    limit = (doc["limit"] or 60 + info["bytes"] / 5e7 + replies * (2 * tokens + len(task["text"]) / 20)) + pauses
+    before, notes = wait_for(place, a)
+    if engines.prepares(entry, cpu) and not a.trial:
+        once, around = engines.command(entry, folder, dict(values, tokens=1, replies=1), settings, cpu)
+        if get_ready(limit - pauses, entry, lambda: place.start(first + once, around, str(folder), limit - pauses)):
+            before, notes = wait_for(place, a)
+        notes.append("Before the first of these launches the program was started once with this file, for one token and without a clock. "
+                     "What it keeps on the disk was there.")
+    start = now()
+    begin(limit, pauses)
+    with sign_of_life():
+        done = place.start(command, env, str(folder), limit)
+    after = place.state()
+    if (said := read_lists.told_about_thinking(line, rid)) is not None and "thinking" not in q["conditions"]:
+        notes.append(f'The list of models says "thinking": {json.dumps(said)}, and this program has no words for it.')
+    if own and tag and "version" not in entry:
+        notes.append(f"The release {tag} was given by hand. The entry of {rid} has no version to ask the program for.")
+    record = measure(entry, cpu, done, tokens, notes, a.trial, changed=not fetch.same(stamps),
+                     question=task["text"], chat=chat, answer=task.get("answer", True), replies=replies, rests=pauses)
+    fixed = {k: v for k, v in {**entry.get("fixed", {}), **q["settings"]}.items() if k not in q["conditions"]}
+    if q["conditions"]["draft"]:
+        draft = dict(draft or {}, mode="on", **({"most": fixed.pop("draft_most")} if "draft_most" in fixed else {}))
+    # How it was measured, in words that stay the same from release to release.
+    told_length = asked_context(entry, settings)
+    name = path.name
+    for word in entry["run"]:
+        if word.startswith("{programs}/"):
+            name = Path(word).name
+            break
+    way = {"runner": "next/run.py", "program": name, "release file": "a path" if own else " + ".join(releases.names_of(spec, "{release}")) if "archive" in spec else "a package",
+           "prompt version": task.get("version") or "original"}
+    if chat is not None:
+        way["chat_mark"] = "sha256:" + digest
+    if replies > 1:
+        way["replies"] = entry["replies"]["anew"]
+    if "sampler" in fixed:
+        way["sampler"] = fixed["sampler"]
+    if replies > 1:
+        fixed.setdefault("rest", 0)
+    beside = {} if done.gpu_others is None else {"gpu_others": done.gpu_others}
+    if "busy" in before or "busy" in after:
+        beside["machine_threads"] = os.cpu_count()      # `busy` is a share of all of them
+    if done.clock_limit is not None:
+        before["clock_limit"], lowest = done.clock_limit        # of the cores that the program could use. The wait looks at every group
+        beside["during"] = {"clock_limit": lowest}
+    record.update(start=start, state=dict(before=before, after=after, **beside), command=command,
+                  model=q["model"], task=q["task"], prompt=task.get("version") or "original", prompt_mark=prompt_mark,
+                  runtime=rid, program=name, program_mark=program_mark, builds=[program_mark], program_from="path" if own else "release",
+                  release=tag, order=list(map(int, re.findall(r"\d+", tag or ""))) or None,
+                  release_day=datetime.fromtimestamp(path.stat().st_mtime).date().isoformat() if own else doc["days"][rid].get(tag),
+                  file=info, draft=draft if q["conditions"]["draft"] else None,
+                  conditions=q["conditions"], settings=fixed, way=way,
+                  asked_context=told_length, context=record["context"] or told_length)     # a program may reserve more than it is asked for
+    return record, done
+
+def column_message(column, book):
+    text = "column: " + column.label
+    if column.listed:
+        return text
+    text += ". No list has it, so it is compared with nothing."
+    for k, v in column.facts.items():
+        if v is None:
+            return text + f" Give a value for {k} first."
+        if k not in book.get("facts", {}):
+            return text + f" Add the fact first: {add.ADD} fact {add.join([k])} --usual VALUE"
+    args = " ".join("--fact " + add.join([f"{k}={v}"]) for k, v in column.facts.items())
+    return f"{text} Give it a line: {add.ADD} column {json.dumps(column.label, ensure_ascii=False)} {args}"
+
+def until(limit):
+    return f"{math.ceil(limit / 60)} minutes" if limit > 60 else f"{limit:g} seconds"
+
+def processor_of(q):
+    build = q["settings"].get("build")
+    return q["processor"] + (f" ({build})" if build else "")
+
+def again_line(book, row):
+    """One line that measures a row of the page again, or None where this program cannot make the same kind of number.
+    row: the kind of its machine, its processor, model, task and conditions."""
+    said = {k: v for k, v in row["conditions"].items() if (k, v) != ("context", "usual")}
+    role = said.pop("reply", "later")
+    if row["kind"] == "iPhone" or elsewhere(book.get("tasks", {}).get(row["task"], {})):
+        return None
+    asked = [engines.on(e, platform, build) for e in book.get("runtimes", {}).values() if e.get("run")
+             for platform in e.get("programs", {}) if KINDS.get(platform.split("-")[0]) == row["kind"]
+             for cpu, build in engines.ways(e, platform) if cpu == row["processor"]]
+    kinds = {kind for e in asked for kind in e["kinds"]}
+    by_files, fit = fitting([f for f in book.get("files", {}).values() if f["model"] == row["model"] and f["kind"] in kinds], said)
+    asked = [e for e in asked if any(f["kind"] in e["kinds"] for f in fit)]
+    able = dict.fromkeys(e["id"] for e in asked if said.keys() - by_files <= e.get("settings", {}).keys()
+                         and role in reply_roles(e, 2))
+    if role != "first" or any(e.get("warm_up") for e in asked):
+        said["reply"] = role
+    if not able or None in said.values():
+        return None
+    facts = [f"{k}={str(said[k]).lower() if isinstance(said[k], bool) else said[k]}" for k in dict.fromkeys([*book.get("facts", {}), *sorted(said)]) if k in said]
+    args = ["--on", "SERIAL"] if row["kind"] == "Android" else []
+    if len(able) < len({e["id"] for e in asked}):
+        args.extend(["--runtime", *able])
+    if role == "later" and book.get("machines", {}).get(row.get("machine"), {}).get("replies") == 1:
+        args.extend(["--replies", "2"])
+    args.extend(["--model", row["model"], "--processor", row["processor"], "--task", row["task"]])
+    return "python3 next/run.py " + add.join(args + (["--fact", *facts] if facts else []))
+
+@contextlib.contextmanager
+def sign_of_life():
+    """One line every minute while a program runs. A silent launch looks like one that hangs."""
+    over = threading.Event()
+    def tell():
+        for minutes in itertools.count(1):
+            if over.wait(MINUTE):
+                return
+            say(f"  still running after {minutes} min")
+    teller = threading.Thread(target=tell, daemon=True)
+    teller.start()
+    try:
+        yield
+    finally:
+        over.set()
+        teller.join()
+
+def speeds(q, records, empty):
+    # Each launch has one vote, even when some of its replies failed.
+    first, later = [], []
+    for record in records:
+        rates = [p["values"]["decode_tps"]["v"] if p["counts"] and "decode_tps" in p["values"] else None
+                 for p in record["passes"]]
+        if rates[0]:
+            first.append(rates[0])
+        if rest := list(filter(None, rates[1:])):
+            later.append(median(rest))
+    if q.get("replies", 1) == 1:
+        return f"{median(first):g} tokens/s" if first else empty
+    speed = f"{median(later):.1f} tokens/s" if later else "no later speed"
+    return speed + (f", first reply {median(first):.1f}" if first else ", no first speed")
+
+def summary(folder, doc, state):
+    for row in doc["rows"]:
+        q, result = row["asked"], state["rows"][row["id"]]
+        paths = (folder / f"{launch['at']:04d}.json" for launch in row["launches"])
+        records = (json.loads(path.read_text(encoding="utf-8")) for path in paths if path.exists())
+        print(q["runtime"], q["release"] or "-", q["file"], processor_of(q), f"{q['task']}: {speeds(q, records, 'no speed')}, {result['good']} of {result['asked']} replies good"
+              + ("" if result["state"] == "whole" else ": " + result["why"]))
+    at, here = folder.parent.absolute(), Path.cwd()
+    print("Make the table: python3 next/make.py", add.join(["--records", (at.relative_to(here) if here in at.parents else at).as_posix(), "--out", "mine/page"]))
+
+def execute(a, place):
+    facts, book = place.facts(), read_lists.read()
+    for note in itertools.chain(book.faults, read_lists.mine_notes(book)):
+        say(note)
+    folder, doc = (ready_plan(a, facts, place.platform, book) if a.again or a.plan
+                   else make_plan(a, facts, place.platform, book))
+    if doc is None:
+        return 0
+    if a.plan_only:
+        print(json.dumps(for_others(doc), ensure_ascii=False))
+        return 0
+    if not a.dry_run and place.platform.startswith("linux-") and (part := places.share()) is not None and part < 1:
+        raise SelectionError(f"This container or service gets the time of {part:g} of a core, so a speed would be that of its limit. Give it whole cores")
+    lines = doc["lines"]
+    files, sizes, missing, details, columns = {}, {}, {}, {}, {}
+    paths = handed_over(lines)
+    chip = lines["machine"].get("chip") or facts.get("chip")
+    off = {}        # what a plan asks for in vain: {launch: (row, code, sentence, whether it can never run here)}
+    for row in doc["rows"]:
+        q = row["asked"]
+        rid, key, build = q["runtime"], q["file"], q["settings"].get("build")
+        entry = lines["runtimes"][rid]
+        there, why = on_this_chip(entry, place.platform, build, q["processor"], chip)
+        entry = engines.on(entry, place.platform, build)
+        left = None if there else ("chip", why, True)
+        if there and (why := kind_unsaid(lines["files_at"][key], entry, q["settings"], q["conditions"].get("draft"))):
+            left = "draft_kind", why, False
+        elif there and (a.plan or a.again) and not entry.get("runner") and (why := unread(entry, q["task"], row["wants"]["numbers"], q.get("replies", 1))):
+            left = "numbers", f"{lines['runtimes_at'][rid]}: {why}", True
+        if not (left or a.dry_run or entry.get("runner")):
+            try:
+                where = f"{lines['runtimes_at'][rid]}: {rid}"
+                program = costs(releases.needed(entry, q["release"], place.platform), sizes, a.download)
+                if key not in files:
+                    where = f"{lines['files_at'][key]}: {key}"
+                    file = dict(lines["files"][key], mark=q["file_mark"])
+                    missing.update(costs(fetch.needed(file, details), sizes, a.download))
+                    files[key] = file
+                missing.update(program)
+            except (ValueError, OSError) as error:
+                left = "unavailable", f"{where}: {error}", False
+        if left:
+            off.update({l["id"]: (row["id"], *left) for l in row["launches"]})
+            continue
+        columns[row["launches"][-1]["at"]] = [read_lists.column_of(book, dict(q["conditions"], reply=role), rid, doc["machine"]) for role in roles_in(entry, q)]
+    todo = [(l["at"], l["id"], r["asked"]) for r in doc["rows"] for l in r["launches"]]
+    if off: say("\n".join(dict.fromkeys(why for _, _, why, _ in off.values())))
+    if todo and len(off) == len(todo) and not (a.again or a.plan) and all(what != "unavailable" for _, what, *_ in off.values()):
+        return 2
+    budget = None if a.download == math.inf else fetch.Allowance(a.download, sizes)
+    if not a.dry_run:
+        todo.sort()
+        size, unsaid = sum(missing.values()), sum(type(sizes[path]) is not int for path in missing)
+        say(f"To fetch: {len(missing) - unsaid} files, {size / 1e9:g} GB" + (f", plus {unsaid} with unknown size" if unsaid else ""))
+        if budget and (size > budget.left or unsaid and not a.download):
+            raise SelectionError(f"That is more than {a.download:g} GB. Name a --model or a --file, or allow it with --download {max(1, math.ceil(size / 1e9))}")
+    persistent, finished = False, 0
+    script = Path(__file__).resolve()
+    script = script.relative_to(Path.cwd()) if Path.cwd() in script.parents else script
+    folder = folder.relative_to(Path.cwd()) if Path.cwd() in folder.parents else folder
+    retry = "Measure what is owed: python3 " + add.join([script.as_posix(), "--again", str(folder)])
+    if a.on:
+        retry += " --on " + add.join([a.on])
+    if a.download != DOWNLOAD:
+        retry += f" --download {a.download:g}"
+
+    def event(what, **fields):
+        if persistent:
+            told(plan.append(folder, dict(what=what, at=now(), **no_places(fields, paths))))
+
+    pause = doc["rest"] = rest(place.platform, doc.get("rest", a.rest))
+    if a.on and not a.trial:
+        a.pause = pause         # its files are read or written right before the first launch
+    how, code, busy = "stopped", int(a.omitted), 0
+    token = fetch.allowance.set(budget)
+    try:
+        try:
+            inputs = {} if a.dry_run else prepare(lines, todo, files, details)
+        finally:
+            if not (a.dry_run or a.trial):
+                told(plan.make(folder, for_others(doc)))
+                persistent = True
+        ready = {}
+        with TemporaryDirectory() as tmp:
+            for at, key, q in todo:
+                prefix = f"{at} of {len(todo)}  {q['runtime']}  {q['file']}  {processor_of(q)}  "
+                if key in off:
+                    row, what, why, never = off[key]
+                    event("left-out", launch=key, code=what, why=why, never=never)
+                    code = 1
+                    continue
+                def begin(limit, pauses):
+                    event("began", launch=key)
+                    say(prefix + "started, at most " + until(limit) + (f", including {pauses:g} seconds of rest between replies" if pauses else ""))
+                def get_ready(limit, entry, start):
+                    """Once in a set for each file, program and way to run it. It is no launch: nothing of it is a number."""
+                    what = q["file"], q["runtime"], q["release"], q["processor"], json.dumps(q["settings"], sort_keys=True)
+                    if new := what not in ready:
+                        say(prefix + "gets ready once, at most " + until(limit))
+                        began = now()
+                        with sign_of_life():
+                            done = start()
+                        a.pause = pause
+                        elsewhere = engines.ran_on(entry, q["processor"], done.out, done.err) is False
+                        event("prepared", launch=key, began=began, exit=done.exit, how="broken" if done.exit or done.killed or elsewhere else "ok")
+                        ready[what] = (f"was stopped after {done.ended - done.started:.3g} seconds, its time limit" if done.killed
+                                       else f"ended with code {done.exit}" if done.exit
+                                       else f"did not say that it ran on {q['processor']}" if elsewhere else None)
+                    if ready[what]:
+                        raise ValueError(f"The start that gets this program ready {ready[what]}")
+                    return new
+                try:
+                    question = Path(tmp) / ("question-%d.txt" % (list(doc["lines"]["tasks"]).index(q["task"]) + 1))       # one file for all its launches
+                    place.processor = q["processor"]
+                    result = launch(place, doc, q, inputs.get(q["file"]), question, a, begin, get_ready)
+                except (OSError, ValueError, KeyError, re.error) as error:
+                    where = doc["lines"]["runtimes_at"][q["runtime"]]
+                    why = str(error) if re.search(r":\d+:", str(error)) else f"{where}: {error}. Try --try {q['runtime']}"
+                    event("left-out", launch=key, code="unavailable", why=why, never=str(error).startswith("measured by"))
+                    say(prefix + why)
+                    code = 1
+                    continue
+                if a.dry_run:
+                    for column in columns.get(at, []):
+                        print(column_message(column, book))
+                    continue
+                record, done = result
+                a.pause, state = pause, record["state"]
+                busy += any(state[k].get("others") for k in ("before", "after"))
+                places.forget(place, a.waited, state["after"])
+                if steady := next((p["values"]["memory_steady_mb"] for p in reversed(record["passes"]) if "memory_steady_mb" in p["values"]), None):
+                    for one in record["passes"]: one["values"]["memory_steady_mb"] = steady
+                if done.cores: record["settings"]["cores"] = done.cores
+                if done.note: record["notes"].append(done.note)
+                speed = speeds(q, [record], "No decode speed.")
+                # A trial asks for a few tokens only: too few to say more of its reply. And some tasks want no answer.
+                task = doc["lines"]["tasks"][q["task"]]
+                beside = []
+                if not a.trial and task.get("answer", True):
+                    beside = [remark(p.get("reply", record["reply"]) or "", task.get("says")) for p in record["passes"] if p["counts"]]
+                stem = f"{at:04d}"
+                words = "" if a.trial else f" Its words: {folder / stem}.err.txt and .out.txt"
+                say(prefix + (record["broken"] + words if record["broken"] else ", ".join(dict.fromkeys(filter(None, [speed, *beside])))))
+                if a.trial:
+                    for note in filter(None, record["notes"] + [record["broken"]]):
+                        print(note)
+                    wants = doc["rows"][0]["wants"]["numbers"]
+                    return int(a.omitted or bool(record["broken"]) or any(k not in record["passes"][-1]["values"] for k in wants))
+                record.update(form=1, id=doc["sitting"] + "/" + stem, set=doc["sitting"], launch=key,
+                              machine=doc["machine"], maker_name=facts.get("machine"), unit=doc["unit"],
+                              chip=chip, system=facts.get("system"), kind=KINDS.get(place.platform.split("-")[0]), purpose="cell")
+                record["way"]["system"] = record["system"]
+                path = folder / (stem + ".json")
+                save_record(path, record, done, a.on, paths)
+                event("ended", launch=key, exit=done.exit, how="broken" if record["broken"] else "ok", records=[path.name])
+                finished += 1
+        how = "done"
+    finally:
+        fetch.allowance.reset(token)
+        event("closed", how=how)
+        if persistent and how == "stopped":
+            say(f"Stopped. {finished} of {len(todo)} launches are in {folder}. {retry}")
+    if not persistent:
+        return code
+    for column in {c.id: c for some in columns.values() for c in some if not c.listed}.values():
+        say(column_message(column, book))
+    state = told(plan.state(folder))
+    # What can never run here is owed to nobody. A file that nobody described is owed, but the same plan would leave it out again.
+    incomplete = {key for key, r in state["rows"].items() if r["state"] != "whole"} - {row for row, *_, never in off.values() if never}
+    if incomplete - {row for row, *_ in off.values()} and any(d["state"] == "owed" for d in told(plan.owed(doc, [folder])).values()):
+        say(retry)
+    summary(folder, doc, state)
+    if busy:
+        args = ["--plan", str(folder / "plan.json"), *(["--on", a.on] if a.on else [])] if a.again else a.words
+        print(f"Other programs kept the machine busy before or after {busy} of {finished} launches. Measure again with python3 " + add.join([script.as_posix(), *args]))
+    return int(a.omitted or bool(incomplete))
+
+def is_rest(value):
+    return type(value) in (int, float) and 0 <= value <= 86400
+
+def rest(platform, option=None, machine=None):
+    seconds = 120 if platform.startswith(("android-", "ios-")) else 0 if platform.startswith("linux-") else 30
+    value = option if option is not None else (machine or {}).get("rest", seconds)
+    if not is_rest(value): raise ValueError("Invalid rest. Give seconds, at most a day, for example --rest 30")
+    return value
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(allow_abbrev=False, usage="python3 next/run.py [options]", description=__doc__,
+                                     epilog="Example: python3 next/run.py --file example --processor cpu --dry-run")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--again", type=Path, metavar="FOLDER", help="repeat owed groups in full in a new sibling of this results folder")
+    mode.add_argument("--plan", type=Path, metavar="FILE", help="run a saved plan JSON file in a new set instead of planning from lists")
+    mode.add_argument("--try", dest="trial", metavar="ENGINE", help="one short launch, show readings and save nothing")
+    parser.add_argument("--machine", help="machine id (default: match the maker's name)")
+    parser.add_argument("--on", metavar="SERIAL", help="phone serial (default: this computer)")
+    for key, help_text in dict(model="model ids (default: all)", runtime="engine ids (default: all)", file="file ids (default: first per kind, width and companion)",
+                               processor="processor names (default: all supported)", task="task ids (default: all)",
+                               fact="NAME=VALUE conditions (default: usual values)", release="release tags (default: newest)",
+                               name="words for the result folder (default: time for a fresh run)").items():
+        parser.add_argument("--" + key, action="extend", nargs="+", default=[], help=help_text)
+    parser.add_argument("--replies", type=int, metavar="N", help="replies per start where supported (default: machine choice, else 5 on a computer or 2 on a phone)")
+    parser.add_argument("--launches", type=int, help="starts per row (default: machine choice or 3)")
+    parser.add_argument("--wait", type=float, metavar="MINUTES", help="wait for heat or work in minutes (default: 5, 0 starts at once)")
+    parser.add_argument("--rest", type=float, metavar="SECONDS", help="rest between launches (default: phone 120, Mac and Windows 30, Linux 0)")
+    parser.add_argument("--limit", type=float, metavar="SECONDS", help="stop each launch after this many seconds (default: from file and task sizes)")
+    parser.add_argument("--download", type=float, default=DOWNLOAD, metavar="GB", help="fetch at most this much (default: 100). Use inf for no limit, also for files of unknown size")
+    parser.add_argument("--into", type=Path, metavar="FOLDER", help="parent of new result sets (default: mine/results, ignored with --again)")
+    parser.add_argument("--all-files", action="store_true", help="take every copy, not only the first of each width")
+    parser.add_argument("--dry-run", action="store_true", help="show commands and columns without launching")
+    parser.add_argument("--plan-only", action="store_true", help="print the plan as JSON without measuring")
+    a = parser.parse_args(argv)
+    a.words, a.waited, a.omitted = sys.argv[1:] if argv is None else argv, {}, False
+    if a.replies is not None and a.replies < 1:
+        parser.error("run.py:1: --replies must be positive. Try --replies 2")
+    if (a.launches is not None and a.launches < 1 or a.wait is not None and not 0 <= a.wait < math.inf or not a.download >= 0
+            or a.rest is not None and not is_rest(a.rest) or a.limit is not None and not 0 < a.limit < math.inf):
+        parser.error("run.py:1: invalid number. Try --launches 3 --wait 5 --rest 30 --limit 60")
+    place = Here()
+    try:
+        if (mine := os.getenv("BENCH_MINE")) is not None and not Path(mine).is_dir():
+            raise SelectionError(f"BENCH_MINE {mine} is not a folder. Set it to your lists folder.")
+        if a.into and not (a.again or a.dry_run) and a.into.exists() and not a.into.is_dir():
+            raise SelectionError(f"--into {a.into} needs a folder. Check the path.")
+        a.into = a.into or Path("mine/results")
+        if a.on and a.dry_run:
+            place.platform = "android-arm64"
+        with releases.one_run(), hold(None if a.dry_run or a.plan_only else a.on or "here"):
+            try:
+                if a.on and not a.dry_run:
+                    from phone import Phone
+                    place = Phone(a.on)
+                return execute(a, place)
+            finally:
+                place.release()
+    except KeyboardInterrupt:
+        return 130
+    except (OSError, ValueError, KeyError, ImportError, RuntimeError) as error:
+        message = str(error)
+        if not isinstance(error, (read_lists.BrokenList, SelectionError)) and not re.search(r":\d+\b", message):
+            message = f"run.py:1: {error}. Try python3 next/run.py --help"
+        print(message, file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    sys.exit(main())

@@ -1,0 +1,34 @@
+  Time to first token: 0.18 s
+  Init to first token: 3.30 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 19 tokens in 162.694219ms duration.
+      Prefill Speed: 116.78 tokens/sec.
+    Prefill Turn 2: Processed 2 tokens in 172.061719ms duration.
+      Prefill Speed: 11.62 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 2.819661717s duration.
+      Decode Speed: 45.40 tokens/sec.
+  Time to first token: 0.17 s
+  Init to first token: 6.20 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 19 tokens in 154.86224ms duration.
+      Prefill Speed: 122.69 tokens/sec.
+    Prefill Turn 2: Processed 2 tokens in 172.915052ms duration.
+      Prefill Speed: 11.57 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 2.572109478s duration.
+      Decode Speed: 49.76 tokens/sec.
+I0000 00:00:1798490203.028448   22814 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Time to first token: 0.18 s
+  Init to first token: 4.75 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 119.74 tokens/sec.
+    Prefill Turn 2:
+      Prefill Speed: 11.60 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 47.58 tokens/sec.

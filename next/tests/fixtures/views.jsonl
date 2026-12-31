@@ -1,0 +1,3 @@
+{"id":"newest","label":"Newest","pick":"newest","one_day":false,"apart":[]}
+{"id":"fastest","label":"Fastest","pick":"fastest","one_day":false,"apart":[]}
+{"id":"day","label":"Same day","pick":"newest","one_day":true,"apart":["unit","system"]}

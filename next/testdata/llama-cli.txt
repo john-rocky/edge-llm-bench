@@ -1,0 +1,5 @@
+> Explain what on-device AI means in simple terms.
+Imagine you have a really smart assistant, like a personal helper, but instead of sending all your information to a giant computer in the cloud (like a big server on the internet), **the smart assistant lives right on your device**—your phone, your laptop, or your smart speaker.
+* **How it works:** When you ask a question or give a command, your device sends that information over the internet to a powerful, remote computer (the cloud). The cloud does the0.04.468.386 I slot print_timing: id  0 | task 0 | prompt eval time =      55.13 ms /    20 tokens (    2.76 ms per token,   362.75 tokens per second)
+0.04.468.395 I slot print_timing: id  0 | task 0 |        eval time =     658.13 ms /   128 tokens (    5.18 ms per token,   192.97 tokens per second)
+[ Prompt: 362.7 t/s | Generation: 193.0 t/s ]

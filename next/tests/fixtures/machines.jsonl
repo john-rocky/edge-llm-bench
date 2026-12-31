@@ -1,0 +1,3 @@
+{"id":"tulip","label":"Tulip","kind":"Bud","complete":{"*":{"launches":1,"passes":1}}}
+{"id":"daisy","label":"Daisy","kind":"Petal"}
+{"id":"lilac","label":"Lilac","public":false}

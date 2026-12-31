@@ -245,3 +245,96 @@ cells-valid	8	python scripts/test_order_lines.py	how far two sides have to lie a
 weekly-job-selftest	1	python scripts/test_widths.py	how far apart two numbers have to lie on each kind of device, and the count behind it (made-up launches; no device, no network)
 apple-driver-selftest	30	python scripts/test_mac_weight_cache.py	the weekly Mac runner builds LiteRT-LM's weight cache once a row, keeps it through the row and takes it away
 macos-selftest	10	bash scripts/test_coreai_export.sh	Core AI's forced task takes the exports that the catalog names, and no other model (Swift compiler; no engine, no model)
+new-table-selftest-1	5	python next/check/tests/test_clocks.py	The order of two replies accounts for time measured outside the engine.
+new-table-selftest-1	1	python next/check/tests/test_digits.py	Numbers and comparisons use the precision chosen for each measurement.
+new-table-selftest-1	2	python next/check/tests/test_launch_facts.py	The checker detects file and model details that disagree with the original launches.
+new-table-selftest-1	1	python next/check/tests/test_named_words.py	Labels repeat the runtime name only when readers need it to identify a run.
+new-table-selftest-1	6	python next/check/tests/test_order_evidence.py	The evidence for a speed ranking includes prompt time, reply length and timing gaps.
+new-table-selftest-1	52	python next/check/tests/test_pairs.py	Replaying recorded examples catches changed comparisons, allowances and warnings.
+new-table-selftest-1	1	python next/check/tests/test_prompt.py	Prompt speeds use a consistent clock across all launches.
+new-table-selftest-1	2	python next/check/tests/test_session_width.py	Variation between sessions can affect the ranking even when the displayed values tie.
+new-table-selftest-1	1	python next/check/tests/test_set_blocks.py	A repeated row must have enough launches in each repetition to count as complete.
+new-table-selftest-1	1	python next/check/tests/test_today.py	The new table agrees with an independent renderer on rankings and missing results.
+new-table-selftest-1	5	python next/check/tests/test_v16.py	The strongest available opponent must support the claimed winner.
+new-table-selftest-1	3	python next/check/tests/test_v18.py	The checker verifies hidden opponents and the dates used to compare results.
+new-table-selftest-1	14	python next/check/tests/test_v5.py	The checker recomputes pass medians, estimates and winners from the original launches.
+new-table-selftest-1	1	python next/check/tests/test_widths.py	Each view uses the same tolerance for marking the best result on a machine.
+new-table-selftest-1	2	python next/page/test_check_words.py	The page checker catches missing or misplaced labels and explanations.
+new-table-selftest-1	17	python next/page/test_contract.py	Page data must name valid machines, programs and releases without duplicate entries.
+new-table-selftest-1	1	python next/page/test_page.py	The interactive page displays the right values after sorting, filtering and changing views.
+new-table-selftest-1	21	python next/plan/test_plan.py	The run planner resumes unfinished work and accepts only records matching the request.
+new-table-selftest-1	10	python next/standin/test_standin.py	The simulated engine and phone respond to commands with the expected timings and replies.
+new-table-selftest-1	2	python next/test_engines.py	Engine definitions expand commands and interpret replies and timing logs correctly.
+new-table-selftest-1	5	python next/test_fetch.py	Downloads handle cached files, incomplete responses and invalid requests offline.
+new-table-selftest-1	5	python next/test_keeps_fields.py	Each runner preserves the recorded fields when a measurement is read back.
+new-table-selftest-1	4	python next/test_programs.py	The bundled benchmark programs report each counted reply and its timing.
+new-table-selftest-1	8	python next/test_releases.py	Release selection handles missing builds and chooses compatible packages.
+new-table-selftest-1	55	python next/test_run.py	The runner checks model parts, starts engines and stops overdue processes.
+new-table-selftest-1	10	python next/test_settings.py	Each launch records the settings actually passed to the engine.
+new-table-selftest-1	429	python next/test_week.py	The weekly job handles upgrades, skipped runs, deadlines and interrupted work.
+new-table-selftest-1	1	python next/tests/effects.py	Sample launches exercise the effects of changing selection rules and dropping weak file identifiers.
+new-table-selftest-1	19	python next/tests/test_checks_called.py	The page builder runs its checks and reports failures even when other checks succeed.
+new-table-selftest-1	1	python next/tests/test_company.py	The comparison accounts for whether engines took turns in the same set of runs.
+new-table-selftest-1	2	python next/tests/test_contract.py	The record reader handles older formats, memory readings and estimated timings.
+new-table-selftest-1	1	python next/tests/test_effects.py	Changing day selection and reply allowances affects the expected comparisons.
+new-table-selftest-1	1	python next/tests/test_fastest.py	The chooser and independent checker agree on which result is fastest.
+new-table-selftest-1	2	python next/tests/test_join.py	The reader joins shared rows and long answers to the right source records.
+new-table-selftest-1	1	python next/tests/test_new.py	The reader accepts new records and reports malformed entries without losing valid ones.
+new-table-selftest-1	9	python next/tests/test_read.py	The reader resolves files, releases and duplicate records and reports missing information.
+new-table-selftest-1	1	python next/tests/test_reading.py	The chooser handles ties, partial times and warnings in the newest results.
+new-table-selftest-1	3	python next/tests/test_seconds.py	Unaccounted time in an engine call is included in the comparison where appropriate.
+new-table-selftest-1	4	python next/tests/test_starts.py	The reader distinguishes repeated starts and identifies the recorded system and build.
+new-table-selftest-1	48	python next/tests/test_two_macs.py	The published page keeps the evidence and context for two different Macs separate.
+new-table-selftest-1	2	python next/tests/test_two_programs.py	Two programs running on the same machine receive separate measurements.
+new-table-selftest-1	2	python next/tests/test_v20.py	Reply length, missing clocks and build dates affect which speed claims are justified.
+new-table-selftest-1	3	python next/tests/test_way.py	The reader groups comparable runs using system, build and launch information.
+new-table-selftest-1	1	python next/tools/test_chat_forms.py	Chat templates render correctly and identify missing files or dependencies.
+new-table-selftest-1	38	python next/tools/test_settings_as_today.py	Android launch settings reproduce the commands used by the phone benchmark.
+new-table-selftest-2	2	python next/check/tests/test_began.py	The date beside a run comes from its first start even when runs share a comparison day.
+new-table-selftest-2	5	python next/check/tests/test_own.py	Launch warnings can change a ranking while leaving printed values intact.
+new-table-selftest-2	1	python next/check/tests/test_placed.py	The checker detects missing, repeated and misplaced notes beside table cells.
+new-table-selftest-2	2	python next/check/tests/test_programs.py	Comparisons keep the correct program, context and measurement attached to each result.
+new-table-selftest-2	3	python next/check/tests/test_reading.py	The checker reports broken runs, missing reasons and incorrect choices of newer results.
+new-table-selftest-2	1	python next/check/tests/test_rivals.py	A slower candidate can regain its place only if it actually appears in the table.
+new-table-selftest-2	2	python next/check/tests/test_sets.py	Complete sets of launches take precedence over incomplete sets in the table.
+new-table-selftest-2	7	python next/check/tests/test_table.py	The checker catches planted errors in arithmetic, row order and eligibility.
+new-table-selftest-2	1	python next/check/tests/test_table_fields.py	The table reports the right source links, refusals and answer checks.
+new-table-selftest-2	1	python next/check/tests/test_undecided.py	Rows explain both incomparable results and comparisons with no clear winner.
+new-table-selftest-2	4	python next/check/tests/test_v10.py	The checker rejects ineligible representatives and incorrect speed limits.
+new-table-selftest-2	4	python next/check/tests/test_v20.py	Aliases, draft settings and release dates must match the evidence for each comparison.
+new-table-selftest-2	1	python next/page/test_drawn.py	Rendered cells and controls agree with the selected measurements and page state.
+new-table-selftest-2	27	python next/test_add.py	Adding a model handles duplicate files, moved files and personal lists.
+new-table-selftest-2	15	python next/test_calm.py	Runs wait for a quiet machine and record interruptions and background work.
+new-table-selftest-2	5	python next/test_chat_form.py	The runner formats the question for the model and the requested chat settings.
+new-table-selftest-2	2	python next/test_chip.py	The runner selects only processors supported on the current chip.
+new-table-selftest-2	41	python next/test_export.py	The exported records reproduce the benchmark summary and processor information.
+new-table-selftest-2	3	python next/test_find_files.py	Model file discovery finds compatible weights and their required companion files.
+new-table-selftest-2	5	python next/test_first_user.py	The getting started guides work for a new user adding a model and running it.
+new-table-selftest-2	49	python next/test_phone.py	The simulated phone checks device state, model transfer and memory limits.
+new-table-selftest-2	1	python next/test_places.py	The runner interprets operating system memory and graphics card counters.
+new-table-selftest-2	18	python next/test_read_lists.py	The list reader validates measurements, defaults and references across files.
+new-table-selftest-2	13	python next/test_several_replies.py	Several replies from one launch keep their own times, rest periods and memory readings.
+new-table-selftest-2	24	python next/test_thinking.py	The model settings determine whether the engine is asked to use thinking mode.
+new-table-selftest-2	88	python next/test_watch.py	The change report compares eligible sessions and accounts for build and run order.
+new-table-selftest-2	20	python next/tests/test_agree.py	Comparisons with outside measurements handle spreadsheet input and allowed differences.
+new-table-selftest-2	2	python next/tests/test_asides.py	The notes beside public measurements reflect timing limits and trial conditions.
+new-table-selftest-2	1	python next/tests/test_changes.py	Failed launches and missing settings do not give a result an undeserved lead.
+new-table-selftest-2	6	python next/tests/test_choose.py	The chooser selects the right measurements across runtimes, releases and days.
+new-table-selftest-2	1	python next/tests/test_days.py	Each machine takes its comparison date from the first launch of its set.
+new-table-selftest-2	1	python next/tests/test_elsewhere.py	Moving records with their logs preserves the measurements read from them.
+new-table-selftest-2	137	python next/tests/test_folders.py	Combining folders gives the same table regardless of input order or duplicate records.
+new-table-selftest-2	1	python next/tests/test_for_page.py	Page preparation adds the correct links, commands, labels and number precision.
+new-table-selftest-2	2	python next/tests/test_interactions.py	Warnings, answer checks and shared settings work together when choosing results.
+new-table-selftest-2	272	python next/tests/test_make.py	The build command validates output paths and recovers from interrupted or failed stages.
+new-table-selftest-2	1	python next/tests/test_not_a_number.py	Invalid numbers cannot become speeds, limits or other measurements.
+new-table-selftest-2	4	python next/tests/test_numbers.py	Older records retain processor limits, rest times and competing programs.
+new-table-selftest-2	2	python next/tests/test_put_away.py	Discarded launches do not contribute answers or other evidence.
+new-table-selftest-2	1	python next/tests/test_sequence.py	Launch order survives cache preparation and changes to the record format.
+new-table-selftest-2	9	python next/tests/test_told.py	Run descriptions match the recorded speed changes and launch conditions.
+new-table-selftest-2	2	python next/tests/test_v17.py	A hidden rival can affect a ranking only under the applicable comparison rules.
+new-table-selftest-2	3	python next/tests/test_v18.py	File aliases and shared settings affect which results can compete for first place.
+new-table-selftest-2	1	python next/tools/test_beside_today.py	The new reader and the existing benchmark agree on reply times and missing replies.
+new-table-selftest-2	10	python next/tools/test_first_on.py	The model file list covers the tracked machines and their supported formats.
+new-table-selftest-2	2	python next/tools/test_first_swings.py	The allowed speed variation for each machine agrees with the benchmark digest.
+new-table-selftest-2	2	python next/tools/test_set_lines.py	The tool that lays the cautions for other sets of runs beside the public tables names each line that differs.
+new-table-selftest-1	1	python next/tests/test_first_inside.py	A first reply kept inside the record of the second one is timed like one with a record of its own.

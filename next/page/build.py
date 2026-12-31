@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Build a self-contained results page next to the supplied data."""
+
+import argparse
+import html
+import io
+import json
+from pathlib import Path
+import sys
+
+import check_words
+from contract import faults, read
+
+
+HERE = Path(__file__).resolve().parent
+
+
+def asset(name):
+    return (HERE / name).read_text(encoding="utf-8")
+
+
+def inline(value):
+    # A script end tag terminates even a non-executable JSON script.
+    return json.dumps(value, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
+
+
+def check_pairs(view, path, folders):
+    # The list reader lives one directory above this standalone script.
+    sys.path.insert(0, str(HERE.parent))
+    import read_lists
+
+    pairs = json.loads(path.read_bytes())
+    if not isinstance(pairs, list):
+        raise ValueError(f"{path}: expected a list of pairs")
+    words = list(read_lists.read(*folders).get("words", {}).values())
+    for text in check_words.unknown(view, words):
+        print(f"Unlisted word {text!r}.")
+    for text in check_words.unknown_reasons(view, pairs, words):
+        print(f"Unlisted reason {text!r}.")
+    return check_words.faults(view, pairs, words)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--view", required=True, type=Path)
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--pairs", type=Path)
+    parser.add_argument("--lists", type=Path, action="append", default=[])
+    args = parser.parse_args()
+    raw = args.view.read_bytes()
+    try:
+        view, errors = read(io.StringIO(raw.decode()))
+    except ValueError as error:
+        parser.error(str(error))
+
+    errors += faults(view)
+    differs = []
+    if not args.pairs:
+        print("Words were not checked. Supply --pairs to check them.")
+    elif not errors:
+        try:
+            differs = check_pairs(view, args.pairs, args.lists)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            parser.error(f"Cannot check words with {args.pairs}: {error}")
+    if errors:
+        print(*errors, sep="\n", file=sys.stderr)
+        return 2
+    if differs:
+        # Another answer than the one in the file is no reason to have no page: the page says it at its top, and the end is 4.
+        print(*differs, sep="\n", file=sys.stderr)
+        view["differs"] = [*view.get("differs", ()), *({"text": text} for text in differs)]
+        raw = json.dumps(view, ensure_ascii=False).encode()
+
+    words = json.loads(asset("words.json"))
+    page = f"""<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{html.escape(view.get('title') or words['title'])}</title>
+<style>{asset('page.css')}</style>
+</head>
+<body>
+<main></main>
+<script type="application/json" id="view">{inline(view)}</script>
+<script type="application/json" id="words">{inline(words)}</script>
+<script>{asset('page.js')}</script>
+</body>
+</html>
+"""
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "index.html").write_text(page, encoding="utf-8")
+    (args.out / "view.json").write_bytes(raw)
+    return 4 if differs else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

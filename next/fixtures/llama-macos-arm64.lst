@@ -1,0 +1,62 @@
+drwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/llama-mtmd-debug
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/llama-tokenize
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/llama-cli
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/llama-batched-bench
+-rwxr-xr-x runner/staff 2026-12-29 07:14 llama-b13793/llama-minicpmv-cli
+lrwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libggml.1.dylib -> libggml.1.3.0.dylib
+-rwxr-xr-x runner/staff 2026-12-02 01:18 llama-b13793/llama-connect
+lrwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libggml-metal.1.dylib -> libggml-metal.1.3.0.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libggml-metal.1.3.0.dylib
+-rw-r--r-- runner/staff 2026-12-29 07:15 llama-b13793/LICENSE
+lrwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libggml.dylib -> libggml.1.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/llama-results
+lrwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libmtmd.dylib -> libmtmd.1.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libllama-server-impl.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/llama-gguf-split
+lrwxr-xr-x runner/staff 2026-12-29 07:14 llama-b13793/libggml-base.dylib -> libggml-base.1.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/llama-perplexity
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/llama-imatrix
+-rwxr-xr-x runner/staff 2026-12-29 07:14 llama-b13793/libggml-base.1.3.0.dylib
+lrwxr-xr-x runner/staff 2026-12-29 07:14 llama-b13793/libggml-rpc.1.dylib -> libggml-rpc.1.3.0.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/llama-fit-params
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/ggml-rpc-server
+-rwxr-xr-x runner/staff 2026-12-29 07:14 llama-b13793/libggml-blas.1.3.0.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:14 llama-b13793/llama-qwen2vl-cli
+lrwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libllama.1.dylib -> libllama.1.2.0.dylib
+lrwxr-xr-x runner/staff 2026-12-29 07:14 llama-b13793/libggml-blas.dylib -> libggml-blas.1.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:14 llama-b13793/llama-gemma3-cli
+lrwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libmtmd.1.dylib -> libmtmd.1.2.0.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libllama-completion-impl.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libllama-bench-impl.dylib
+lrwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libllama.dylib -> libllama.1.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libllama-perplexity-impl.dylib
+lrwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libggml-cpu.dylib -> libggml-cpu.1.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libggml.1.3.0.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/llama-mtmd-cli
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/ggml-metal-tuning
+lrwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libggml-metal.dylib -> libggml-metal.1.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/llama-cvector-generator
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libllama-quantize-impl.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libmtmd.1.2.0.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libllama.1.2.0.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libllama-common.1.2.0.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/llama-completion
+lrwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libggml-cpu.1.dylib -> libggml-cpu.1.3.0.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/llama-bench
+lrwxr-xr-x runner/staff 2026-12-29 07:14 llama-b13793/libggml-base.1.dylib -> libggml-base.1.3.0.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libllama-cli-impl.dylib
+lrwxr-xr-x runner/staff 2026-12-29 07:14 llama-b13793/libggml-blas.1.dylib -> libggml-blas.1.3.0.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/llama-server
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libllama-batched-bench-impl.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:14 llama-b13793/llama-llava-cli
+lrwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libllama-common.dylib -> libllama-common.1.dylib
+lrwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libllama-common.1.dylib -> libllama-common.1.2.0.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libggml-cpu.1.3.0.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/llama-tts
+-rwxr-xr-x runner/staff 2026-12-29 07:14 llama-b13793/libggml-rpc.1.3.0.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/llama-quantize
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/llama-export-lora
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/libllama-fit-params-impl.dylib
+lrwxr-xr-x runner/staff 2026-12-29 07:14 llama-b13793/libggml-rpc.dylib -> libggml-rpc.1.dylib
+-rwxr-xr-x runner/staff 2026-12-29 07:15 llama-b13793/llama

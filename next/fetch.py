@@ -1,0 +1,671 @@
+"""Fetch listed files and remember their content marks."""
+import argparse, contextlib, decimal, http.client, io, json, os, re, shutil, sqlite3, sys, threading, time
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar, copy_context
+from hashlib import sha256
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.parse import quote, unquote, urljoin, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts import model_bits
+if __package__:
+    from .engines import join
+    from .places import file_hash as _hash, hold_all, publish, replace_note, single
+else:
+    from engines import join
+    from places import file_hash as _hash, hold_all, publish, replace_note, single
+
+HUB, BLOCK, FETCHED, GONE = 'https://huggingface.co', 1 << 20, '.fetched', 'gone'
+
+def _root(key='BENCH_CACHE'):
+    default = 'huggingface' if key == 'HF_HOME' else 'edge-llm-bench'
+    return Path(os.getenv(key) or f'~/.cache/{default}').expanduser()
+
+@contextlib.contextmanager
+def _lock(path, timeout=86400):
+    # SQLite's file locks work across processes on Windows and Unix and expire on exit.
+    locks = _root().resolve() / 'locks'
+    if locks.resolve() != locks:
+        raise ValueError(f'{locks} is a link. Move it away and retry.')
+    locks.mkdir(parents=True, exist_ok=True)
+    file = single(locks / sha256(str(path.resolve()).encode()).hexdigest())
+    with contextlib.closing(sqlite3.connect(file, timeout=timeout)) as db:
+        db.execute('BEGIN EXCLUSIVE')
+        yield
+
+@contextlib.contextmanager
+def _marks():
+    # The cache is optional. Only errors accessing it may be ignored.
+    db = _root().resolve() / 'marks.json'
+    with contextlib.ExitStack() as stack:
+        try:
+            stack.enter_context(_lock(single(db)))
+            marks = json.loads(db.read_text(encoding='utf-8')) if db.exists() else {}
+            if not isinstance(marks, dict) or not all(isinstance(m, list) and len(m) in (4, 6) for m in marks.values()):
+                raise ValueError        # a file of that name that somebody else wrote
+        except (OSError, sqlite3.Error, ValueError):
+            yield None, {}
+            return
+        yield db, marks
+
+def _stamp(path):
+    stat = path.stat()
+    return [stat.st_size, stat.st_mtime_ns, stat.st_ino, 0 if os.name == 'nt' else stat.st_ctime_ns]
+
+def _sum(path, known=None, info=None, expected=None):
+    with _marks() as (db, marks):
+        stamp, key = _stamp(path), str(path.resolve())
+        if expected and stamp != expected:
+            raise ValueError(f'{path} changed. Move it away and retry.')
+        saved = marks.get(key)
+        if not known and isinstance(saved, list) and saved[:-2] == stamp:
+            if info is not None:
+                info['commit'] = saved[-1] or info.get('commit')
+            return saved[-2]
+        digest = known or _hash(path).hexdigest()
+        if db is None:
+            return digest
+        marks[key] = stamp + [digest, (info or {}).get('commit')]
+        with contextlib.suppress(OSError, ValueError):
+            replace_note(db, json.dumps(marks))
+        return digest
+
+def _files(path):
+    return [p for p in path.rglob('*') if p.is_file()] if path.is_dir() else [path]
+
+def _members(path):
+    """The folder, the files with the weights, and the small files that the mark covers besides."""
+    # The files are those of scripts/answer_check.py content_key, whose keys stand in the lists and records.
+    if not path.is_dir():
+        return path.parent, [path.parent / n for n in model_bits.shard_names(path.name, os.listdir(path.parent))], []
+    if weights := sorted(path.glob('*.safetensors')):
+        return path, weights, [path / n for n in model_bits.MLX_SIDE_FILES if (path / n).exists()]
+    files = _files(path)
+    words = [p for p in files if p.suffix in ('.json', '.jinja', '.txt', '.md', '.model')]
+    return path, [p for p in files if p not in words], words
+
+def mark_of(path):
+    home, weights, beside = _members(Path(path))
+    return 'sha256:' + model_bits.content_key({p.relative_to(home).as_posix(): _sum(p) for p in weights + beside})
+
+def size_of(path):
+    """The bytes of the weights, which the lists give as "bytes"."""
+    return sum(p.stat().st_size for p in _members(Path(path))[1])
+
+def stamps(paths):
+    """Stamp of every file of an entry, for same()."""
+    return {p: _stamp(p) for path in paths.values() for some in _members(Path(path))[1:] for p in some}
+
+def same(stamps):
+    """Whether these files are the ones they were. A program may write others beside them."""
+    try:
+        return all(_stamp(path) == stamp for path, stamp in stamps.items())
+    except FileNotFoundError:
+        return False
+
+class _Redirect(HTTPRedirectHandler):
+    commit = None
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not newurl.startswith('https://'):
+            raise ValueError('Unsafe redirect. Use an HTTPS address.')
+        self.commit = headers.get('X-Repo-Commit', self.commit)
+        other = super().redirect_request(req, fp, code, msg, headers, newurl)
+        other.method = req.get_method()
+        return other
+
+def _room(path, size):
+    free = shutil.disk_usage(path.parent).free
+    if free < size + 5_000_000_000:
+        raise ValueError(f'{path} needs {size} bytes plus 5 GB, {free} bytes free. Run python3 next/fetch.py clean')
+
+allowance = ContextVar('download allowance', default=None)
+
+class Exhausted(ValueError): pass
+
+class Allowance:
+    def __init__(self, gb, sizes):
+        self.left = int(decimal.Decimal(str(gb)) * 10**9)
+        self.out, self.free, self.sizes = 0, threading.Condition(), sizes
+
+def read_block(response, path, received, expected=None):
+    if path is None or not (budget := allowance.get()):
+        return response.read(BLOCK)
+    length = response.headers.get('Content-Length')
+    share = BLOCK if length is None else min(BLOCK, int(length) - received)
+    # Each worker of a folder sets its share aside before it reads: a slow server holds up nobody else, and the limit holds.
+    with budget.free:
+        while share and budget.left <= 0:
+            if not budget.out:
+                want = length or expected or budget.sizes.get(path, 'unknown')
+                raise Exhausted(f'{path.name} expected {want} bytes, received {received} bytes before --download ran out')
+            budget.free.wait()
+        share = min(share, max(0, budget.left))
+        budget.left -= share
+        budget.out += share
+    got = 0
+    try:
+        block = response.read(share)
+        got = len(block)
+        return block
+    except http.client.IncompleteRead as error:
+        got = len(error.partial)
+        raise
+    finally:
+        with budget.free:
+            budget.left += share - got
+            budget.out -= share
+            budget.free.notify_all()
+
+def _receive(response, start, last, part, size):
+    h = response.headers
+    if response.status == 206:
+        span = re.fullmatch(r'bytes (\d+)-(\d+)/(\d+)', h.get('Content-Range', ''))
+        end = last + 1 if last is not None else int(span[3]) if span else None
+        if not span or int(span[1]) != start or int(span[2])+1 != end or size not in (None, int(span[3])):
+            raise ValueError('Wrong byte range. Check the address and try again.')
+        size = end
+    elif part:
+        start = 0
+    elif start or last is not None:
+        raise ValueError('Server ignored the byte range. Use a server supporting ranges.')
+    length = int(h['Content-Length']) if 'Content-Length' in h else None
+    if part and None not in (size, length) and start + length != size:
+        raise ValueError(f'The file there has {start + length} bytes, the list says {size}. '
+                         'It was replaced, so list the new one with next/add.py.')
+    if part:
+        _room(part, max((size or 0) - start, length or 0))
+    digest = _hash(part) if part and start else sha256()
+    with (part.open('r+b') if part else io.BytesIO()) as out:
+        if part:
+            if not _ours(part) or not os.path.samestat(os.fstat(out.fileno()), part.stat()):
+                raise ValueError(f'{part} changed. Move it away and retry.')
+            _remember(part, ['part', os.fstat(out.fileno()).st_ino])
+            out.seek(start)
+            out.truncate()
+        try:
+            while block := read_block(response, part and part.with_suffix(''), out.tell() - start, size):
+                if part and size is None and length is None:
+                    _room(part, len(block))
+                out.write(block)
+                digest.update(block)
+                if part and sys.stderr.isatty():
+                    print(f'\r{part.stem} {out.tell()} bytes', end='', file=sys.stderr, flush=True)
+        except http.client.IncompleteRead as e:
+            out.write(e.partial)
+            raise
+        done = out.tell() if part else start + out.tell()
+        for want in (size, start + length if length is not None else None):
+            if want is not None and done != want:
+                raise ValueError(f'Received {done} bytes, expected {want}. Retry the download.')
+        return digest.hexdigest() if part else out.getvalue()
+
+def look(address, first=None, last=None, *, part=None, size=None, info=None, head=False):
+    url, redirects, req = urlsplit(address), _Redirect(), Request(address, method='HEAD' if head else None)
+    if url.scheme != 'https' or not url.hostname:
+        raise ValueError('Use an HTTPS address.')
+    if url.hostname == 'huggingface.co':
+        token = _root('HF_HOME') / 'token'
+        auth = os.getenv('HF_TOKEN') or (token.read_text(encoding='utf-8').strip() if token.exists() else '')
+        if auth and auth.isascii() and auth.isprintable():
+            req.add_unredirected_header('Authorization', 'Bearer ' + auth)
+    if first is not None or last is not None:
+        req.add_header('Range', f"bytes={first or 0}-{last if last is not None else ''}")
+    for attempt in range(3):
+        try:
+            with build_opener(redirects).open(req, timeout=60) as response:
+                if info is not None:
+                    info['link'] = response.headers.get('Link', '')
+                    info['commit'] = response.headers.get('X-Repo-Commit', redirects.commit) or info.get('commit')
+                if head:
+                    return int(response.headers['Content-Length']) if 'Content-Length' in response.headers else None
+                return _receive(response, first or 0, last, part, size)
+        except HTTPError as e:
+            repo = re.sub('^/api/models/', '/', url.path).split('/')[1:3]
+            if e.code == 416 and part and (e.headers.get('Content-Range') == f'bytes */{first}' or look(address, head=True) == first):
+                return _hash(part).hexdigest()      # all of it was there, and only the name was missing
+            if e.code in (401, 403) and url.hostname == 'huggingface.co':
+                raise ValueError(f'Ask for access at {HUB}/{"/".join(repo)} and set HF_TOKEN.') from None
+            if attempt == 2 or e.code < 500 and e.code != 429:
+                raise ValueError(f'{url.path} returned HTTP {e.code}. Check the address and retry.') from None
+        except KeyboardInterrupt:
+            raise ValueError(f'{url.path} interrupted. Run the same command to resume.') from None
+        except (http.client.HTTPException, OSError) as e:
+            if part and part.exists() or attempt == 2:
+                raise ValueError(f'{url.path} stopped ({type(e).__name__}). Check disk and network and retry.') from None
+        time.sleep(attempt + 1)
+
+def page(address):
+    return json.loads(look(address))
+
+def _check(path, actual, wanted):
+    """Keep a file with a mismatched digest in the cache so later runs can report the mismatch without downloading it again."""
+    if wanted and wanted != actual:
+        n = len(_parts(path.name))
+        tip = (f'Check the revision and mark in files.jsonl, or move {f"all {n} parts" if n > 1 else "it"} away to fetch it again.'
+               if _root().resolve() / 'files' in path.parents else f'If this content is meant, give it a line with python3 next/add.py file {join([str(path)])}')
+        raise ValueError(f'{path} has {actual}, expected {wanted}. {tip}')
+    return actual[7:]
+
+def _aside(path):
+    """Move the superseded file outside the model folder so it cannot be loaded as part of the model."""
+    slot, name = _place(path)
+    names = (slot / f'{name.replace("/", "-")}{f".{n}" if n > 1 else ""}.other' for n in range(1, 1000))
+    _move(path, next(other for other in names if not os.path.lexists(other)))
+
+def _move(path, target):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    before = _stamp(path)
+    publish(path, target)
+    stamp = _stamp(target)
+    if before[:3] != stamp[:3] or target.is_symlink():
+        raise ValueError(f'{target} changed. Move it away and retry.')
+    _remember(target, stamp)
+    _remember(path, GONE)
+    return stamp
+
+def download(address, target, sha=None, size=None, *, info=None):
+    with _lock(_place(Path(target))[0]):
+        return _download(address, Path(target), sha, size, info=info)
+
+def offset_of(target, size):
+    part = target.with_name(target.name + '.part')
+    n = part.stat().st_size if _ours(part) else 0
+    return n if size is None or n <= size else 0
+
+def _download(address, target, sha=None, size=None, *, info=None):
+    if target.resolve() != target.absolute() or target.name == FETCHED:
+        raise ValueError(f'Unsafe cache path {target}. Move it away and retry.')
+    target.parent.mkdir(parents=True, exist_ok=True)
+    wanted = 'sha256:' + sha if sha and ':' not in sha else sha
+    if target.is_file() and (size is None or target.stat().st_size == size):
+        return _check(target, 'sha256:' + _sum(target, info=info), wanted)
+    part = target.with_name(target.name + '.part')
+    for path in (part, target):
+        if os.path.lexists(path) and not _ours(path):
+            raise ValueError(f'{path} is there already, and this program did not write it. Move it away and try again.')
+    offset = offset_of(target, size)
+    if size is not None:
+        _room(part, size - offset)
+    if not part.exists():
+        single(_place(part)[0] / FETCHED)
+        with part.open('xb') as out:
+            _remember(part, ['part', os.fstat(out.fileno()).st_ino])
+    try:
+        # Hash locally when the .part file already has the known nonzero size.
+        digest = _hash(part).hexdigest() if size and offset == size else look(address, offset or None, part=part, size=size, info=info)
+    finally:
+        if _ours(part):
+            _remember(part, _stamp(part))
+    if not _ours(part):
+        raise ValueError(f'{part} changed. Move it away and retry.')
+    if os.path.lexists(target):         # the old file stays in its place until the new one is whole
+        if not _ours(target):
+            raise ValueError(f'{target} changed. Move it away and retry.')
+        _aside(target)
+    stamp = _move(part, target)
+    print(('\r' if sys.stderr.isatty() else '') + target.name, target.stat().st_size, 'bytes', file=sys.stderr)
+    return _check(target, 'sha256:' + _sum(target, digest, info, stamp), wanted)
+
+def _place(path):
+    files = _root().resolve() / 'files'
+    slot = files / path.relative_to(files).parts[0] if files in path.parents else path.parent
+    return slot, path.relative_to(slot).as_posix()
+
+def _told(slot):
+    note, told = single(slot / FETCHED), {}
+    for line in note.read_bytes().splitlines() if note.exists() else ():
+        try:
+            name, _, stamp = line.decode('utf-8').partition('\t')
+            if stamp == GONE:
+                told.pop(name, None)
+            elif name and not Path(name).anchor and '..' not in Path(name).parts and '\0' not in name and name != FETCHED:
+                told[name] = [n if n == 'part' else int(n) for n in stamp.split()] or None
+        except ValueError:
+            pass  # A torn line does not invalidate the earlier ones.
+    return told
+
+_notes = threading.Lock()
+
+def _remember(path, stamp=None):
+    slot, name = _place(path)
+    if name == FETCHED or any(c in name for c in '\r\n\t'):
+        raise ValueError(f'{path} cannot be recorded. Choose another name.')
+    # Several files of one tree can arrive together. Start a new line even after a torn write.
+    with _notes, single(slot / FETCHED).open('a', encoding='utf-8') as out:
+        text = GONE if stamp == GONE else ' '.join(map(str, stamp or ()))
+        out.write(f'\n{name}\t{text}\n')
+
+def _ours(path, told=None):
+    slot, name = _place(path)
+    if path.is_symlink() or path.resolve() != path.absolute() or not path.is_file():
+        return False
+    saved = (_told(slot) if told is None else told).get(name)
+    return saved == _stamp(path) or name.endswith('.part') and saved == ['part', path.stat().st_ino]
+
+def _slot(source, rev, mark=None):
+    label = re.sub('[^a-zA-Z0-9._-]', '-', source.split('?')[0] + '-' + rev)
+    # An address can hold one content today and another tomorrow. Each keeps a folder of its own.
+    mark = '\0' + mark if mark and mark.startswith('sha256:') else ''
+    return _root().resolve() / 'files' / (label[:100] + '-' + sha256((source+'\0'+rev+mark).encode()).hexdigest()[:16])
+
+def pin(entry):
+    """The digest that the content must have. None: the mark says only where the file is, so what lies there is right."""
+    source, rev, mark = entry['from'], entry.get('revision') or 'main', (entry.get('mark') or '').rstrip('/')
+    if source.startswith('hf:'):
+        place = source[3:].rstrip('/')
+        repo = '/'.join(place.split('/')[:2])
+        if mark in ('name:' + place, f'rev:{repo}@{rev}', f'rev:{repo}@{rev}{place[len(repo):]}'):
+            return None
+    return mark or None
+
+def _arrived(path):
+    """Map each cached model file or shard to its original size in bytes."""
+    told = _told(path.parent) if _root().resolve() / 'files' in path.parents else {}
+    return {path.parent / n: stamp[0] for n, stamp in told.items()
+            if stamp and stamp[0] != 'part' and (n in _parts(path.name) or n.startswith(path.name + '/'))}
+
+def _whole(path):
+    """Check that the expected files exist and that any recorded sizes still match."""
+    came = _arrived(path)
+    if not all(p.is_file() and p.stat().st_size == n for p, n in came.items()):
+        return False
+    if path.is_dir() and _root().resolve() / 'files' in path.parents:
+        return path.name in _told(path.parent) and bool(came or _files(path))
+    return all(path.with_name(n).exists() for n in _parts(path.name))
+
+def content_of(entry):
+    """The digest of the content when a copy lies here, else the mark as it stands. Nothing is fetched."""
+    mark = pin(entry)
+    try:
+        path = None if mark else available(entry['from'], entry.get('revision') or 'main')
+        return mark_of(path) if path else mark or entry.get('mark')
+    except (OSError, ValueError):
+        return entry.get('mark')
+
+def available(source, rev="main", mark=None):
+    path, _ = _locate({"from": source, "revision": rev, "mark": mark}, {})
+    return path if _whole(path) else None
+
+def smallest(files, book):
+    found = []
+    for key, f in {f["id"]: f for f in files}.items():
+        try:
+            paths = {k: available(v["from"], v.get("revision") or "main", v.get("mark")) for k, v in _entries(f).items()}
+        except (ValueError, OSError) as error:
+            print(f"{book.where('files', key)}: {key}: {error}", file=sys.stderr)
+            continue
+        if all(paths.values()) and f.get("bytes") in (None, length := size_of(paths["file"])):
+            local = {**f, "from": str(paths.pop("file")), "with": {k: str(v) for k, v in paths.items()}}
+            if not f.get("mark", "").startswith("sha256:"):
+                local.pop("mark", None)
+            found.append((length, local))
+    if found:
+        return [min(found, key=lambda item: item[0])[1]]
+    file = min(files, key=lambda f: f.get("bytes", float('inf')))
+    key = file["id"]
+    raise ValueError(f"{book.where('files', key)}: none of these files is here. The smallest has {file.get('bytes', 'an unknown number of')} bytes. "
+                     f"Run python3 next/fetch.py {join([key])}")
+
+def describe(source, path, entry):
+    parts = source[3:].split("/", 2) if source.startswith("hf:") else []
+    return dict(id=entry.get("id"), name=path.name, mark=mark_of(path), bytes=size_of(path),
+                repository="/".join(parts[:2]) if parts else None, revision=entry.get("revision"),
+                path=parts[2] if parts else source, bits=entry.get("make_up"),
+                public=entry.get("public", source.startswith(("hf:", "https:"))))
+
+def _parts(name):
+    m = re.fullmatch(r'(.*-)\d{5}(-of-(\d{5})\.gguf)', name)
+    return [f'{m[1]}{i:05d}{m[2]}' for i in range(1, int(m[3]) + 1)] if m else [name]
+
+def _locate(entry, info):
+    src, rev, mark = entry['from'], entry.get('revision') or 'main', pin(entry)
+    if not src.startswith(('https:', 'hf:')):
+        return Path(src).expanduser(), None
+    if src.startswith('hf:'):
+        org, model, name = src[3:].split('/', 2)
+        base, folder = _root('HF_HOME'), f'models--{org}--{model}'
+        home = base / folder if (base / folder).exists() else base / 'hub' / folder
+        ref = home / 'refs' / rev
+        info['commit'] = ref.read_text(encoding='utf-8').strip() if ref.exists() else rev
+        path = home / 'snapshots' / info['commit'] / name
+        # A snapshot can be incomplete or hold another revision of "main".
+        if path.exists() and _whole(path) and (not mark or mark_of(path) == mark):
+            return path, None
+        url = f'{HUB}/{org}/{model}/resolve/{quote(rev, safe="")}/{quote(name)}'
+    else:
+        url, name = src, unquote(urlsplit(src).path)
+    leaf = Path(name).name or 'model'
+    for key in dict.fromkeys((None, mark)):
+        path = _slot(src, rev, key) / leaf
+        if path.resolve() != path:
+            raise ValueError('Unsafe cache path. Check BENCH_CACHE and the file name.')
+        if key != mark and path.exists() and _whole(path) and mark_of(path) == mark:
+            return path, None
+    return path, None if path.is_dir() and _whole(path) else url
+
+def _untouched(path):
+    """Report files whose size changed after download and leave local edits intact."""
+    for file, size in _arrived(path).items():
+        if file.is_file() and file.stat().st_size != size:
+            raise ValueError(f'{file} has {file.stat().st_size} bytes, {size} arrived. It was changed since. Move it away and try again.')
+
+def _downloads(entry, root, url, info):
+    src = entry['from']
+    if not (src.startswith('hf:') and src.endswith('/')):
+        parts = _parts(root.name)
+        return {root.with_name(p): (url.replace(quote(root.name), quote(p)), entry.get('bytes') if len(parts) == 1 else None) for p in parts}
+    org, model, sub = src[3:].split('/', 2)
+    repo, rev = f'{org}/{model}', quote(entry.get('revision') or 'main', safe='')
+    url = f'{HUB}/api/models/{repo}/tree/{rev}/{quote(sub.rstrip("/"))}?recursive=true'
+    files = {}
+    while url:
+        for item in json.loads(look(url, info=info)):
+            name = item['path']
+            if item['type'] == 'file' and not re.search(r'\.(md|png|jpe?g|gif|webp|svg|bmp|ico|tiff?|avif|heic)$', name, re.I):
+                path = root / name.removeprefix(sub)
+                if not name.startswith(sub) or root not in path.parents or path.resolve() != path:
+                    raise ValueError('Unsafe tree path. Check the repository.')
+                files[path] = f'{HUB}/{repo}/resolve/{rev}/{quote(name)}', item.get('size')
+        more = re.search(r'<([^>]+)>;\s*rel="next"', info['link'])
+        url = urljoin(url, more[1]) if more else None
+    return files
+
+def needed(entry, details):
+    missing = {}
+    for item in _entries(entry).values():
+        info = {}
+        path, url = _locate(item, info)
+        if not url:
+            if not path.exists():       # nothing that is fetched would bring it back
+                raise ValueError(f'{path} is not there. Put the file back, or name another one in this line.')
+            continue
+        _untouched(path)
+        if path not in details:
+            details[path] = _downloads(item, path, url, info), info
+        files = details[path][0]
+        left = {p: pair for p, pair in files.items() if not p.is_file() or pair[1] not in (None, p.stat().st_size)}
+        if left and item.get('bytes') and len(_parts(path.name)) > 1:
+            # One aggregate, but keep every destination so a companion cannot count it again.
+            have = sum(offset_of(p, None) if p in left else p.stat().st_size for p in files)
+            left = dict.fromkeys(left, (None, 0))
+            left[next(iter(left))] = None, max(0, item['bytes'] - have)
+        missing.update(left)
+    return missing
+
+def _one(entry, told, details):
+    src, mark, size, info = entry['from'], pin(entry), entry.get('bytes'), {}
+    path, remote = _locate(entry, info)
+    if remote:
+        _untouched(path)
+        files, info = details[path] if path in details else (_downloads(entry, path, remote, info), info)
+        def one(target):
+            address, length = files[target]
+            _download(address, target, mark if len(files) == 1 and target == path else None, length, info=info)
+        if src.startswith('hf:') and src.endswith('/'):
+            path.mkdir(parents=True, exist_ok=True)
+            with ThreadPoolExecutor(4) as pool:
+                try:
+                    for job in [pool.submit(copy_context().run, one, p) for p in files]:
+                        job.result()
+                except BaseException:       # Cancel queued downloads on failure or interruption.
+                    pool.shutdown(wait=False, cancel_futures=True)
+                    raise
+            _remember(path)
+        else:
+            for target in files:
+                one(target)
+    if (_root().resolve() / 'files') in path.parents:
+        os.utime(path.parent)
+    # The size of several files counts the weights alone, so there the mark decides.
+    if size is not None and not path.is_dir() and len(_parts(path.name)) == 1 and path.stat().st_size != size:
+        raise ValueError(f'{path} has the wrong size. Check bytes in files.jsonl.')
+    actual = mark_of(path)
+    _check(path, actual, mark)
+    if not mark:
+        told(f'{src.split("?")[0]} {actual}')
+    if src.startswith('hf:') and not entry.get('revision'):
+        told(f'{src} revision {info.get("commit") or "main"}')
+    return path
+
+def _entries(entry):
+    return {'file': entry, **{k: {'from': v} for k, v in entry.get('with', {}).items() if k != 'file'}}
+
+def fetch(entry, told=print, *, details=None):
+    result = {}
+    for k, item in _entries(entry).items():
+        src = item['from']
+        with contextlib.ExitStack() as locks:
+            if src.startswith(('https:', 'hf:')):
+                rev = item.get('revision') or 'main'
+                # A pinned request may reuse the copy fetched under the name alone.
+                for slot in dict.fromkeys((_slot(src, rev), _slot(src, rev, pin(item)))):
+                    locks.enter_context(_lock(slot))
+            result[k] = _one(item, told, details or {})
+    return result
+
+def _inventory(slot):
+    return [p for p in slot.rglob('*') if p != slot / FETCHED and (p.is_symlink() or not p.is_dir())]
+
+def _own(slot):
+    """{path: bytes} of what this program can prove to be its own. The number alone, all that is known of a part whose writer was killed,
+    proves nothing: a file made after it was deleted can have the same one."""
+    told = _told(slot)
+    return {slot / name: (slot / name).stat().st_size for name, stamp in told.items() if stamp and stamp[0] != 'part' and _ours(slot / name, told)}
+
+def _clear(slot):
+    """Take away what is its own, and give the bytes."""
+    told, own, freed, stuck, late = _told(slot), _own(slot), 0, set(), []
+    for name in [n for n, stamp in told.items() if own and stamp is None and (slot / n).is_dir()]:
+        del told[name]
+        try:
+            _remember(slot / name, GONE)        # a folder is not whole any more once a part of it goes
+        except OSError:
+            late.append(name)       # the disk is full: there is room once the files are gone
+    for path, size in own.items():
+        if not _ours(path, told):
+            continue        # somebody replaced it while the others went
+        try:
+            path.unlink()
+        except OSError as error:
+            stuck.add(path)
+            print(f'{path} stays. {error}')
+            continue
+        freed += size
+        for folder in path.parents:
+            if folder == slot:
+                break
+            with contextlib.suppress(OSError):
+                folder.rmdir()
+    for name in late:
+        _remember(slot / name, GONE)
+    if any(told.values()) and not any(os.path.lexists(slot / name) for name in told):
+        single(slot / FETCHED).unlink()
+        with contextlib.suppress(OSError):
+            slot.rmdir()
+    if rest := [p for p in _inventory(slot) if p not in stuck]:
+        parts = ''.join(f' {p.name!r}' for p in rest if p.suffix == '.part')
+        print(f'{slot} keeps {len(rest)} files that this program cannot prove to be its own.{parts} '
+              'Check files with old, missing or changed stamps and delete unwanted copies by hand.')
+    elif not slot.exists():
+        print(f'{slot.name} removed')
+    return freed
+
+def units(n):
+    return f'{n / 1e9:.1f} GB' if n >= 1e8 else f'{n / 1e6:f}'.rstrip('0').rstrip('.') + ' MB'
+
+def main():
+    from read_lists import read
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('ids', nargs='+', help='fetch by list ID (python3 next/fetch.py ID), show the cache '
+                        '(python3 next/fetch.py list) or remove old files (python3 next/fetch.py clean)')
+    parser.add_argument('--dry-run', action='store_true', help='show what clean would remove without changing the cache')
+    parser.add_argument('--keep-gb', type=float, default=50, help='keep up to this many GB (default: 50)')
+    args = parser.parse_args()
+    if args.dry_run and args.ids[0] != 'clean': parser.error('Use --dry-run with clean.')
+    try:
+        lists = read()
+    except ValueError as error:
+        parser.error(str(error))
+    if args.ids[0] in ('list', 'clean'):
+        users = [(key, _slot(e['from'], e.get('revision') or 'main', e.get('mark')))
+                 for key, entry in lists['files'].items() for e in _entries(entry).values()]
+        root = _root().resolve() / 'files'
+        slots = (p for p in root.glob('*') if p.is_dir() and p.resolve() == p and re.search('-[0-9a-f]{16}$', p.name))
+        rows = []
+        for p in sorted(slots, key=os.path.getmtime):
+            with contextlib.suppress(FileNotFoundError):
+                try:
+                    n = sum(_own(p).values())
+                except ValueError:      # its note is a link, and the cleaning says so
+                    n = 0
+                rows.append((p, n, sum(f.lstat().st_size for f in _inventory(p)) - n))
+        total = left = sum(n for p, n, rest in rows)
+        for p, n, rest in rows:
+            remove = args.dry_run and n and left > args.keep_gb * 1e9
+            left -= n if remove else 0
+            ids = ' '.join(key for key, slot in users if p == slot)
+            print(ids or '-', units(n), 'would remove' if remove else 'in', p.name, n, 'bytes',
+                  *([f'and {rest} bytes the cache cannot verify as its own'] if rest else []), flush=True)
+        programs, size = root.with_name('releases'), 0
+        for top in programs.glob('id-*'):
+            for place, _, names in os.walk(top):
+                for name in names:
+                    with contextlib.suppress(OSError):      # an installation is under way
+                        size += os.lstat(os.path.join(place, name)).st_size
+        if size:
+            print(units(size), f'{programs} {size} bytes of programs. Delete old ones by hand.')
+        print(f'Total {units(total + size)}' if rows or size else f'The cache at {root.parent} is empty. Total 0 MB')
+        if args.ids[0] == 'list' or args.dry_run:
+            return
+        try:
+            with hold_all():
+                for p, n, rest in rows:
+                    if not args.keep_gb or total > args.keep_gb * 1e9:
+                        try:
+                            with _lock(p, 0):
+                                total -= _clear(p)
+                        except sqlite3.Error:
+                            print(f'{p} is in use. Retry after the download.')
+                        except (ValueError, OSError) as error:
+                            print(f'{p} stays. {error}')
+        except (ValueError, OSError) as error:      # also a lock that belongs to another account
+            sys.exit(str(error))
+        if total > args.keep_gb * 1e9:
+            print(f'{total - round(args.keep_gb * 1e9)} bytes more than asked are still there.')
+        return
+    try:
+        with hold_all():        # a file that is measured now is not replaced; a run that starts later waits for this one's files
+            pass
+    except (ValueError, OSError) as error:
+        sys.exit(str(error))
+    for key in args.ids:
+        try:
+            print(*fetch(lists['files'][key]).values(), sep='\n')
+        except KeyError:
+            parser.error(f'Unknown ID or missing field for {key}. Check files.jsonl.')
+        except (ValueError, OSError, sqlite3.Error, KeyboardInterrupt) as e:
+            sys.exit(f'{lists.where("files", key)} {e}' + ('' if 'python3 next/' in str(e) else f' Retry python3 next/fetch.py {join([key])}'))
+
+if __name__ == '__main__': main()

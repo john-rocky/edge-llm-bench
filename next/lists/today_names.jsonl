@@ -1,0 +1,57 @@
+{"id":"litert-lm android cpu ynnpack","runtime":"litert-lm","platform":"android","processor":"cpu","when":{"cpuKernels":"ynnpack"},"name":"litert-lm-cpu-ynnpack"}
+{"id":"litert-lm mac cpu ynnpack","runtime":"litert-lm","platform":"mac","processor":"cpu","when":{"cpuKernels":"ynnpack"},"name":"litert-lm-cpu-ynnpack"}
+{"id":"mlx mac gpu python","runtime":"mlx","platform":"mac","processor":"gpu","when":{"program":"mlx_lm.generate"},"name":"mlx-lm"}
+{"id":"litert-lm windows cpu 8 threads","runtime":"litert-lm","platform":"windows","processor":"cpu","when":{"threads":8},"name":"litert-lm-cpu-threads8"}
+{"id":"litert-lm windows cpu 16 threads","runtime":"litert-lm","platform":"windows","processor":"cpu","when":{"threads":16},"name":"litert-lm-cpu-threads16"}
+{"id":"anemll ios gpu","runtime":"anemll","platform":"ios","processor":"gpu","name":"anemll"}
+{"id":"anemll mac gpu","runtime":"anemll","platform":"mac","processor":"gpu","name":"anemll"}
+{"id":"apple-fm ios gpu","runtime":"apple-fm","platform":"ios","processor":"gpu","name":"apple-fm"}
+{"id":"apple-fm mac gpu","runtime":"apple-fm","platform":"mac","processor":"gpu","name":"apple-fm"}
+{"id":"core-ai ios gpu","runtime":"core-ai","platform":"ios","processor":"gpu","name":"core-ai"}
+{"id":"core-ai ios npu","runtime":"core-ai","platform":"ios","processor":"npu","name":"core-ai-ane"}
+{"id":"core-ai mac gpu","runtime":"core-ai","platform":"mac","processor":"gpu","name":"core-ai"}
+{"id":"core-ai mac npu","runtime":"core-ai","platform":"mac","processor":"npu","name":"core-ai-ane"}
+{"id":"coreml-llm ios gpu","runtime":"coreml-llm","platform":"ios","processor":"gpu","name":"coreml-llm"}
+{"id":"coreml-llm mac gpu","runtime":"coreml-llm","platform":"mac","processor":"gpu","name":"coreml-llm"}
+{"id":"executorch android cpu","runtime":"executorch","platform":"android","processor":"cpu","name":"executorch-xnnpack"}
+{"id":"executorch ios cpu","runtime":"executorch","platform":"ios","processor":"cpu","name":"executorch-xnnpack"}
+{"id":"executorch mac cpu","runtime":"executorch","platform":"mac","processor":"cpu","name":"executorch-xnnpack"}
+{"id":"executorch mac gpu","runtime":"executorch","platform":"mac","processor":"gpu","name":"executorch-mlx"}
+{"id":"litert android cpu","runtime":"litert","platform":"android","processor":"cpu","name":"litert-cpu"}
+{"id":"litert mac cpu","runtime":"litert","platform":"mac","processor":"cpu","name":"litert-cpu"}
+{"id":"litert-lm android cpu","runtime":"litert-lm","platform":"android","processor":"cpu","name":"litert-lm-cpu"}
+{"id":"litert-lm android gpu","runtime":"litert-lm","platform":"android","processor":"gpu","name":"litert-lm-gpu"}
+{"id":"litert-lm android npu","runtime":"litert-lm","platform":"android","processor":"npu","name":"litert-lm-npu"}
+{"id":"litert-lm ios cpu","runtime":"litert-lm","platform":"ios","processor":"cpu","name":"litert-lm-cpu"}
+{"id":"litert-lm ios gpu","runtime":"litert-lm","platform":"ios","processor":"gpu","name":"litert-lm"}
+{"id":"litert-lm linux cpu","runtime":"litert-lm","platform":"linux","processor":"cpu","name":"litert-lm-cpu"}
+{"id":"litert-lm mac cpu","runtime":"litert-lm","platform":"mac","processor":"cpu","name":"litert-lm-cpu"}
+{"id":"litert-lm mac gpu","runtime":"litert-lm","platform":"mac","processor":"gpu","name":"litert-lm"}
+{"id":"litert-lm mac npu","runtime":"litert-lm","platform":"mac","processor":"npu","name":"litert-lm-npu"}
+{"id":"litert-lm windows cpu","runtime":"litert-lm","platform":"windows","processor":"cpu","name":"litert-lm-cpu"}
+{"id":"litert-lm windows gpu","runtime":"litert-lm","platform":"windows","processor":"gpu","name":"litert-lm-gpu"}
+{"id":"litert-lm windows igpu","runtime":"litert-lm","platform":"windows","processor":"igpu","name":"litert-lm-gpu-igpu"}
+{"id":"litert-lm windows npu","runtime":"litert-lm","platform":"windows","processor":"npu","name":"litert-lm-npu"}
+{"id":"llama.cpp android cpu","runtime":"llama.cpp","platform":"android","processor":"cpu","name":"llama.cpp"}
+{"id":"llama.cpp android gpu","runtime":"llama.cpp","platform":"android","processor":"gpu","name":"llama.cpp-gpu"}
+{"id":"llama.cpp android npu","runtime":"llama.cpp","platform":"android","processor":"npu","name":"llama.cpp-npu"}
+{"id":"llama.cpp ios cpu","runtime":"llama.cpp","platform":"ios","processor":"cpu","name":"llama.cpp-cpu"}
+{"id":"llama.cpp ios gpu","runtime":"llama.cpp","platform":"ios","processor":"gpu","name":"llama.cpp"}
+{"id":"llama.cpp linux cpu","runtime":"llama.cpp","platform":"linux","processor":"cpu","name":"llama.cpp"}
+{"id":"llama.cpp mac cpu","runtime":"llama.cpp","platform":"mac","processor":"cpu","name":"llama.cpp-cpu"}
+{"id":"llama.cpp mac gpu","runtime":"llama.cpp","platform":"mac","processor":"gpu","name":"llama.cpp"}
+{"id":"llama.cpp windows cpu","runtime":"llama.cpp","platform":"windows","processor":"cpu","name":"llama.cpp"}
+{"id":"llama.cpp windows gpu","runtime":"llama.cpp","platform":"windows","processor":"gpu","name":"llama.cpp-gpu"}
+{"id":"mlx ios gpu","runtime":"mlx","platform":"ios","processor":"gpu","name":"mlx-swift"}
+{"id":"mlx mac gpu","runtime":"mlx","platform":"mac","processor":"gpu","name":"mlx-swift"}
+{"id":"mlx-lm mac gpu","runtime":"mlx-lm","platform":"mac","processor":"gpu","name":"mlx-lm"}
+{"id":"mlx-swift ios gpu","runtime":"mlx-swift","platform":"ios","processor":"gpu","name":"mlx-swift"}
+{"id":"mlx-swift mac gpu","runtime":"mlx-swift","platform":"mac","processor":"gpu","name":"mlx-swift"}
+{"id":"onnxruntime android cpu","runtime":"onnxruntime","platform":"android","processor":"cpu","name":"onnxruntime-genai-cpu"}
+{"id":"onnxruntime ios cpu","runtime":"onnxruntime","platform":"ios","processor":"cpu","name":"onnxruntime-genai-cpu"}
+{"id":"onnxruntime mac cpu","runtime":"onnxruntime","platform":"mac","processor":"cpu","name":"onnxruntime-genai-cpu"}
+{"id":"onnxruntime mac gpu","runtime":"onnxruntime","platform":"mac","processor":"gpu","name":"onnxruntime-genai-webgpu"}
+{"id":"onnxruntime-genai android cpu","runtime":"onnxruntime-genai","platform":"android","processor":"cpu","name":"onnxruntime-genai-cpu"}
+{"id":"onnxruntime-genai ios cpu","runtime":"onnxruntime-genai","platform":"ios","processor":"cpu","name":"onnxruntime-genai-cpu"}
+{"id":"onnxruntime-genai mac cpu","runtime":"onnxruntime-genai","platform":"mac","processor":"cpu","name":"onnxruntime-genai-cpu"}
+{"id":"onnxruntime-genai mac gpu","runtime":"onnxruntime-genai","platform":"mac","processor":"gpu","name":"onnxruntime-genai-webgpu"}

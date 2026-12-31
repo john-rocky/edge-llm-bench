@@ -1,0 +1,14 @@
+{"given": ["macOS", "Version 27.0 (Build 26A5416b)", ""], "wanted": "macOS 27.0 (26A5416b)", "from": "results/raw: a Mac"}
+{"given": ["iOS", "27.2", "24B5099f"], "wanted": "iOS 27.2 (24B5099f)", "from": "results/raw: an iPhone on the cable"}
+{"given": ["iOS", "18.3.2", ""], "wanted": "iOS 18.3.2", "from": "results/raw: an iPhone of a device lab"}
+{"given": ["Android", "16", "BP4A.251205.006/S942QOPS1AZH9"], "wanted": "Android 16 (BP4A.251205.006/S942QOPS1AZH9)", "from": "results/raw: an Android phone on the cable"}
+{"given": ["Android", "16", ""], "wanted": "Android 16", "from": "results/raw: an Android phone of a device lab"}
+{"given": ["Windows", "Microsoft Windows 11 Home 10.0.26300.10251", ""], "wanted": "Windows 11 (26300.10251)", "from": "results/raw: a Windows PC"}
+{"given": ["Windows", "Microsoft Windows 11 Home 10.0.26200", ""], "wanted": "Windows 11", "from": "results/raw: a Windows PC"}
+{"given": ["Linux", "6.8.0-155-generic", "#155-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 12:32:28 UTC 2026"], "wanted": "Linux 6.8.0-155-generic (#155-Ubuntu)", "from": "results/raw: a Linux PC"}
+{"given": ["macOS", "27.0", "26A428"], "wanted": "macOS 27.0 (26A428)", "from": "next/run.py on a Mac"}
+{"given": ["Windows", "11 10.0.26300.10251", ""], "wanted": "Windows 11 (26300.10251)", "from": "next/run.py on a PC"}
+{"given": ["Windows", "11 10.0.26300", ""], "wanted": "Windows 11", "from": "next/run.py on a PC whose last number cannot be read"}
+{"given": ["Windows", "10 10.0.26300.10251", ""], "wanted": "Windows 11 (26300.10251)", "from": "an older Python, which calls Windows 11 by the number 10"}
+{"given": ["Windows", "Microsoft Windows 10 Pro 10.0.19045.3803", ""], "wanted": "Windows 10 (19045.3803)", "from": "a PC with Windows 10"}
+{"given": ["Linux", "6.8.0-155-generic", ""], "wanted": "Linux 6.8.0-155-generic", "from": "a record without the build"}

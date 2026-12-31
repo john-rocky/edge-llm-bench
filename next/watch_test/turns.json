@@ -1,0 +1,2464 @@
+[
+{
+"machine": "SM-S942Q",
+"processor": "cpu",
+"task": "long-context-1024-gen256",
+"model": "qwen3-0.6b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "later",
+"releases": [
+"b13368-snapdragon",
+"b13642"
+],
+"orders": [
+[
+13368
+],
+[
+13642
+]
+],
+"old": [
+[
+"2026-12-24T21:22:49Z",
+47.54553183872556
+],
+[
+"2026-12-24T21:35:50Z",
+45.73470106992298
+],
+[
+"2026-12-24T21:40:11Z",
+45.023459871031626
+]
+],
+"new": [
+[
+"2026-12-24T21:27:09Z",
+47.21409090656609
+],
+[
+"2026-12-24T21:31:30Z",
+46.29267390296801
+],
+[
+"2026-12-24T21:44:32Z",
+44.861928179747494
+]
+]
+},
+{
+"machine": "SM-S942Q",
+"processor": "cpu",
+"task": "long-context-1024-gen256",
+"model": "qwen3-0.6b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "prefill_tps",
+"reply": "later",
+"releases": [
+"b13368-snapdragon",
+"b13642"
+],
+"orders": [
+[
+13368
+],
+[
+13642
+]
+],
+"old": [
+[
+"2026-12-24T21:22:49Z",
+395.1811810930157
+],
+[
+"2026-12-24T21:35:50Z",
+397.1664300277753
+],
+[
+"2026-12-24T21:40:11Z",
+396.4247461491944
+]
+],
+"new": [
+[
+"2026-12-24T21:27:09Z",
+394.58346109974923
+],
+[
+"2026-12-24T21:31:30Z",
+395.1479909422165
+],
+[
+"2026-12-24T21:44:32Z",
+395.4651385076517
+]
+]
+},
+{
+"machine": "SM-S942Q",
+"processor": "cpu",
+"task": "long-context-1024-gen256",
+"model": "qwen3-0.6b",
+"condition": "4bit+after-start-up",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "after start-up",
+"releases": [
+"b13368-snapdragon",
+"b13642"
+],
+"orders": [
+[
+13368
+],
+[
+13642
+]
+],
+"old": [
+[
+"2026-12-24T21:22:49Z",
+47.99559118145947
+],
+[
+"2026-12-24T21:35:50Z",
+44.68028626922238
+],
+[
+"2026-12-24T21:40:11Z",
+45.64601461961296
+]
+],
+"new": [
+[
+"2026-12-24T21:27:09Z",
+47.08149215465402
+],
+[
+"2026-12-24T21:31:30Z",
+47.56923982675843
+],
+[
+"2026-12-24T21:44:32Z",
+45.52106625689377
+]
+]
+},
+{
+"machine": "SM-S942Q",
+"processor": "cpu",
+"task": "long-context-1024-gen256",
+"model": "qwen3-0.6b",
+"condition": "4bit+after-start-up",
+"runtime": "llama.cpp",
+"measure": "prefill_tps",
+"reply": "after start-up",
+"releases": [
+"b13368-snapdragon",
+"b13642"
+],
+"orders": [
+[
+13368
+],
+[
+13642
+]
+],
+"old": [
+[
+"2026-12-24T21:22:49Z",
+396.9030431771927
+],
+[
+"2026-12-24T21:35:50Z",
+391.349642167794
+],
+[
+"2026-12-24T21:40:11Z",
+396.3297814775057
+]
+],
+"new": [
+[
+"2026-12-24T21:27:09Z",
+393.91561716983693
+],
+[
+"2026-12-24T21:31:30Z",
+395.12045195947667
+],
+[
+"2026-12-24T21:44:32Z",
+390.82543774612265
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-0.6b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cuda-13.5-x64",
+"b13683-win-cuda-13.5-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T00:00:42Z",
+591.275
+],
+[
+"2026-12-29T00:01:35Z",
+594.942
+],
+[
+"2026-12-29T00:04:15Z",
+595.108
+]
+],
+"new": [
+[
+"2026-12-28T23:59:49Z",
+592.467
+],
+[
+"2026-12-29T00:02:28Z",
+598.118
+],
+[
+"2026-12-29T00:03:22Z",
+599.201
+],
+[
+"2026-12-29T03:11:49Z",
+600.364
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-0.6b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "prefill_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cuda-13.5-x64",
+"b13683-win-cuda-13.5-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T00:00:42Z",
+33899.4
+],
+[
+"2026-12-29T00:01:35Z",
+33607.2
+],
+[
+"2026-12-29T00:04:15Z",
+33849.1
+]
+],
+"new": [
+[
+"2026-12-28T23:59:49Z",
+34870.7
+],
+[
+"2026-12-29T00:02:28Z",
+34727.6
+],
+[
+"2026-12-29T00:03:22Z",
+34410.6
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-0.6b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "later",
+"releases": [
+"b13368-win-vulkan-x64",
+"b13683-win-vulkan-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T00:07:57Z",
+487.503
+],
+[
+"2026-12-29T00:08:53Z",
+491.159
+],
+[
+"2026-12-29T00:11:39Z",
+499.714
+]
+],
+"new": [
+[
+"2026-12-29T00:07:01Z",
+534.938
+],
+[
+"2026-12-29T00:09:48Z",
+534.79
+],
+[
+"2026-12-29T00:10:44Z",
+524.223
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-0.6b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "prefill_tps",
+"reply": "later",
+"releases": [
+"b13368-win-vulkan-x64",
+"b13683-win-vulkan-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T00:07:57Z",
+28463.2
+],
+[
+"2026-12-29T00:08:53Z",
+28882.2
+],
+[
+"2026-12-29T00:11:39Z",
+28731.4
+]
+],
+"new": [
+[
+"2026-12-29T00:07:01Z",
+29580.8
+],
+[
+"2026-12-29T00:09:48Z",
+29932.2
+],
+[
+"2026-12-29T00:10:44Z",
+30269.3
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-0.6b",
+"condition": "4bit+after-start-up",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "after start-up",
+"releases": [
+"b13368-win-cuda-13.5-x64",
+"b13683-win-cuda-13.5-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T00:00:42Z",
+612.137
+],
+[
+"2026-12-29T00:01:35Z",
+614.076
+],
+[
+"2026-12-29T00:04:15Z",
+612.822
+]
+],
+"new": [
+[
+"2026-12-28T23:59:49Z",
+638.79
+],
+[
+"2026-12-29T00:02:28Z",
+642.191
+],
+[
+"2026-12-29T00:03:22Z",
+642.382
+],
+[
+"2026-12-29T03:11:49Z",
+590.463
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-0.6b",
+"condition": "4bit+after-start-up",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "after start-up",
+"releases": [
+"b13368-win-vulkan-x64",
+"b13683-win-vulkan-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T00:07:57Z",
+494.156
+],
+[
+"2026-12-29T00:08:53Z",
+502.98
+],
+[
+"2026-12-29T00:11:39Z",
+512.612
+]
+],
+"new": [
+[
+"2026-12-29T00:07:01Z",
+554.276
+],
+[
+"2026-12-29T00:09:48Z",
+556.349
+],
+[
+"2026-12-29T00:10:44Z",
+541.948
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-1.7b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "later",
+"releases": [
+"b13368-win-vulkan-x64",
+"b13683-win-vulkan-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T01:21:11Z",
+293.304
+],
+[
+"2026-12-29T01:22:11Z",
+291.859
+],
+[
+"2026-12-29T01:25:07Z",
+292.267
+]
+],
+"new": [
+[
+"2026-12-29T01:20:13Z",
+301.606
+],
+[
+"2026-12-29T01:23:10Z",
+302.441
+],
+[
+"2026-12-29T01:24:09Z",
+302.84
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-1.7b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "prefill_tps",
+"reply": "later",
+"releases": [
+"b13368-win-vulkan-x64",
+"b13683-win-vulkan-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T01:21:11Z",
+14668.5
+],
+[
+"2026-12-29T01:22:11Z",
+15624.2
+],
+[
+"2026-12-29T01:25:07Z",
+15390.2
+]
+],
+"new": [
+[
+"2026-12-29T01:20:13Z",
+15626.4
+],
+[
+"2026-12-29T01:23:10Z",
+15484.7
+],
+[
+"2026-12-29T01:24:09Z",
+15482.0
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-1.7b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cuda-13.5-x64",
+"b13683-win-cuda-13.5-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T01:13:27Z",
+309.892
+],
+[
+"2026-12-29T01:14:23Z",
+310.314
+],
+[
+"2026-12-29T01:17:13Z",
+310.454
+]
+],
+"new": [
+[
+"2026-12-29T01:12:31Z",
+324.153
+],
+[
+"2026-12-29T01:15:20Z",
+324.375
+],
+[
+"2026-12-29T01:16:16Z",
+323.796
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-1.7b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "prefill_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cuda-13.5-x64",
+"b13683-win-cuda-13.5-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T01:13:27Z",
+17205.6
+],
+[
+"2026-12-29T01:14:23Z",
+17166.3
+],
+[
+"2026-12-29T01:17:13Z",
+17114.6
+]
+],
+"new": [
+[
+"2026-12-29T01:12:31Z",
+17338.6
+],
+[
+"2026-12-29T01:15:20Z",
+17015.6
+],
+[
+"2026-12-29T01:16:16Z",
+17183.0
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-1.7b",
+"condition": "4bit+after-start-up",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "after start-up",
+"releases": [
+"b13368-win-vulkan-x64",
+"b13683-win-vulkan-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T01:21:11Z",
+287.77
+],
+[
+"2026-12-29T01:22:11Z",
+280.716
+],
+[
+"2026-12-29T01:25:07Z",
+292.138
+]
+],
+"new": [
+[
+"2026-12-29T01:20:13Z",
+311.713
+],
+[
+"2026-12-29T01:23:10Z",
+303.135
+],
+[
+"2026-12-29T01:24:09Z",
+299.966
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-1.7b",
+"condition": "4bit+after-start-up",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "after start-up",
+"releases": [
+"b13368-win-cuda-13.5-x64",
+"b13683-win-cuda-13.5-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T01:13:27Z",
+306.585
+],
+[
+"2026-12-29T01:14:23Z",
+306.852
+],
+[
+"2026-12-29T01:17:13Z",
+308.834
+]
+],
+"new": [
+[
+"2026-12-29T01:12:31Z",
+336.416
+],
+[
+"2026-12-29T01:15:20Z",
+337.372
+],
+[
+"2026-12-29T01:16:16Z",
+337.328
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-4b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "later",
+"releases": [
+"b13368-win-vulkan-x64",
+"b13683-win-vulkan-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T02:16:51Z",
+152.502
+],
+[
+"2026-12-29T02:18:01Z",
+152.105
+],
+[
+"2026-12-29T02:20:48Z",
+151.12
+]
+],
+"new": [
+[
+"2026-12-29T02:15:42Z",
+152.179
+],
+[
+"2026-12-29T02:19:10Z",
+153.703
+],
+[
+"2026-12-29T02:19:43Z",
+153.883
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-4b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "prefill_tps",
+"reply": "later",
+"releases": [
+"b13368-win-vulkan-x64",
+"b13683-win-vulkan-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T02:16:51Z",
+6668.7
+],
+[
+"2026-12-29T02:18:01Z",
+6696.12
+],
+[
+"2026-12-29T02:20:48Z",
+6777.21
+]
+],
+"new": [
+[
+"2026-12-29T02:15:42Z",
+6611.21
+],
+[
+"2026-12-29T02:19:10Z",
+6875.81
+],
+[
+"2026-12-29T02:19:43Z",
+6867.29
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-4b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cuda-13.5-x64",
+"b13683-win-cuda-13.5-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T02:08:08Z",
+148.632
+],
+[
+"2026-12-29T02:09:11Z",
+148.134
+],
+[
+"2026-12-29T02:12:25Z",
+149.456
+]
+],
+"new": [
+[
+"2026-12-29T02:07:05Z",
+150.029
+],
+[
+"2026-12-29T02:10:14Z",
+149.452
+],
+[
+"2026-12-29T02:11:22Z",
+149.464
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-4b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "prefill_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cuda-13.5-x64",
+"b13683-win-cuda-13.5-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T02:08:08Z",
+7436.07
+],
+[
+"2026-12-29T02:09:11Z",
+7410.82
+],
+[
+"2026-12-29T02:12:25Z",
+7369.54
+]
+],
+"new": [
+[
+"2026-12-29T02:07:05Z",
+7399.49
+],
+[
+"2026-12-29T02:10:14Z",
+7440.43
+],
+[
+"2026-12-29T02:11:22Z",
+7435.14
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-4b",
+"condition": "4bit+after-start-up",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "after start-up",
+"releases": [
+"b13368-win-vulkan-x64",
+"b13683-win-vulkan-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T02:16:51Z",
+149.211
+],
+[
+"2026-12-29T02:18:01Z",
+152.479
+],
+[
+"2026-12-29T02:20:48Z",
+149.775
+]
+],
+"new": [
+[
+"2026-12-29T02:15:42Z",
+150.981
+],
+[
+"2026-12-29T02:19:10Z",
+153.839
+],
+[
+"2026-12-29T02:19:43Z",
+155.465
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-4b",
+"condition": "4bit+after-start-up",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "after start-up",
+"releases": [
+"b13368-win-cuda-13.5-x64",
+"b13683-win-cuda-13.5-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T02:08:08Z",
+142.87
+],
+[
+"2026-12-29T02:09:11Z",
+145.382
+],
+[
+"2026-12-29T02:12:25Z",
+143.894
+]
+],
+"new": [
+[
+"2026-12-29T02:07:05Z",
+144.361
+],
+[
+"2026-12-29T02:10:14Z",
+145.056
+],
+[
+"2026-12-29T02:11:22Z",
+144.812
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "gemma-4-e2b-it",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "later",
+"releases": [
+"b13368-win-vulkan-x64",
+"b13683-win-vulkan-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T00:44:00Z",
+208.211
+],
+[
+"2026-12-29T00:45:02Z",
+207.862
+],
+[
+"2026-12-29T00:48:12Z",
+207.79
+]
+],
+"new": [
+[
+"2026-12-29T00:42:59Z",
+222.646
+],
+[
+"2026-12-29T00:46:04Z",
+222.634
+],
+[
+"2026-12-29T00:47:10Z",
+222.827
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "gemma-4-e2b-it",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "prefill_tps",
+"reply": "later",
+"releases": [
+"b13368-win-vulkan-x64",
+"b13683-win-vulkan-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T00:44:00Z",
+23141.0
+],
+[
+"2026-12-29T00:45:02Z",
+23910.8
+],
+[
+"2026-12-29T00:48:12Z",
+23933.0
+]
+],
+"new": [
+[
+"2026-12-29T00:42:59Z",
+21812.6
+],
+[
+"2026-12-29T00:46:04Z",
+23965.2
+],
+[
+"2026-12-29T00:47:10Z",
+23232.8
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "gemma-4-e2b-it",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cuda-13.5-x64",
+"b13683-win-cuda-13.5-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T00:36:00Z",
+252.541
+],
+[
+"2026-12-29T00:36:59Z",
+252.409
+],
+[
+"2026-12-29T00:39:54Z",
+253.242
+]
+],
+"new": [
+[
+"2026-12-29T00:35:02Z",
+254.479
+],
+[
+"2026-12-29T00:37:57Z",
+254.82
+],
+[
+"2026-12-29T00:38:56Z",
+254.21
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "gemma-4-e2b-it",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "prefill_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cuda-13.5-x64",
+"b13683-win-cuda-13.5-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T00:36:00Z",
+27409.9
+],
+[
+"2026-12-29T00:36:59Z",
+27802.2
+],
+[
+"2026-12-29T00:39:54Z",
+28169.6
+]
+],
+"new": [
+[
+"2026-12-29T00:35:02Z",
+27614.3
+],
+[
+"2026-12-29T00:37:57Z",
+27699.1
+],
+[
+"2026-12-29T00:38:56Z",
+27694.2
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "gemma-4-e2b-it",
+"condition": "4bit+after-start-up",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "after start-up",
+"releases": [
+"b13368-win-vulkan-x64",
+"b13683-win-vulkan-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T00:44:00Z",
+204.683
+],
+[
+"2026-12-29T00:45:02Z",
+209.682
+],
+[
+"2026-12-29T00:48:12Z",
+209.995
+]
+],
+"new": [
+[
+"2026-12-29T00:42:59Z",
+225.471
+],
+[
+"2026-12-29T00:46:04Z",
+225.011
+],
+[
+"2026-12-29T00:47:10Z",
+222.36
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "gemma-4-e2b-it",
+"condition": "4bit+after-start-up",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "after start-up",
+"releases": [
+"b13368-win-cuda-13.5-x64",
+"b13683-win-cuda-13.5-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T00:36:00Z",
+244.237
+],
+[
+"2026-12-29T00:36:59Z",
+246.463
+],
+[
+"2026-12-29T00:39:54Z",
+245.752
+]
+],
+"new": [
+[
+"2026-12-29T00:35:02Z",
+250.009
+],
+[
+"2026-12-29T00:37:57Z",
+246.698
+],
+[
+"2026-12-29T00:38:56Z",
+249.006
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "gemma-4-e4b-it",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "later",
+"releases": [
+"b13368-win-vulkan-x64",
+"b13683-win-vulkan-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T03:06:05Z",
+120.103
+],
+[
+"2026-12-29T03:07:14Z",
+120.776
+],
+[
+"2026-12-29T03:10:40Z",
+120.607
+]
+],
+"new": [
+[
+"2026-12-29T03:04:58Z",
+127.748
+],
+[
+"2026-12-29T03:08:24Z",
+129.004
+],
+[
+"2026-12-29T03:09:32Z",
+126.847
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "gemma-4-e4b-it",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "prefill_tps",
+"reply": "later",
+"releases": [
+"b13368-win-vulkan-x64",
+"b13683-win-vulkan-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T03:06:05Z",
+9102.34
+],
+[
+"2026-12-29T03:07:14Z",
+9069.33
+],
+[
+"2026-12-29T03:10:40Z",
+9086.18
+]
+],
+"new": [
+[
+"2026-12-29T03:04:58Z",
+9273.84
+],
+[
+"2026-12-29T03:08:24Z",
+9108.04
+],
+[
+"2026-12-29T03:09:32Z",
+9407.89
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "gemma-4-e4b-it",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cuda-13.5-x64",
+"b13683-win-cuda-13.5-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T02:57:11Z",
+133.073
+],
+[
+"2026-12-29T02:58:16Z",
+132.597
+],
+[
+"2026-12-29T03:01:34Z",
+132.734
+]
+],
+"new": [
+[
+"2026-12-29T02:56:06Z",
+133.7
+],
+[
+"2026-12-29T02:59:19Z",
+133.662
+],
+[
+"2026-12-29T03:00:29Z",
+133.272
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "gemma-4-e4b-it",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "prefill_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cuda-13.5-x64",
+"b13683-win-cuda-13.5-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T02:57:11Z",
+10593.9
+],
+[
+"2026-12-29T02:58:16Z",
+10654.1
+],
+[
+"2026-12-29T03:01:34Z",
+10568.4
+]
+],
+"new": [
+[
+"2026-12-29T02:56:06Z",
+10555.7
+],
+[
+"2026-12-29T02:59:19Z",
+10645.4
+],
+[
+"2026-12-29T03:00:29Z",
+10744.6
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "gemma-4-e4b-it",
+"condition": "4bit+after-start-up",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "after start-up",
+"releases": [
+"b13368-win-vulkan-x64",
+"b13683-win-vulkan-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T03:06:05Z",
+117.974
+],
+[
+"2026-12-29T03:07:14Z",
+119.29
+],
+[
+"2026-12-29T03:10:40Z",
+117.421
+]
+],
+"new": [
+[
+"2026-12-29T03:04:58Z",
+122.974
+],
+[
+"2026-12-29T03:08:24Z",
+123.312
+],
+[
+"2026-12-29T03:09:32Z",
+123.217
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "gpu",
+"task": "native-benchmark-1024x256",
+"model": "gemma-4-e4b-it",
+"condition": "4bit+after-start-up",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "after start-up",
+"releases": [
+"b13368-win-cuda-13.5-x64",
+"b13683-win-cuda-13.5-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T02:57:11Z",
+125.668
+],
+[
+"2026-12-29T02:58:16Z",
+125.207
+],
+[
+"2026-12-29T03:01:34Z",
+125.317
+]
+],
+"new": [
+[
+"2026-12-29T02:56:06Z",
+126.598
+],
+[
+"2026-12-29T02:59:19Z",
+126.526
+],
+[
+"2026-12-29T03:00:29Z",
+126.098
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "cpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-0.6b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cpu-x64",
+"b13683-win-cpu-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-28T23:51:17Z",
+88.4792
+],
+[
+"2026-12-28T23:54:32Z",
+90.1869
+],
+[
+"2026-12-28T23:55:37Z",
+89.1804
+]
+],
+"new": [
+[
+"2026-12-28T23:52:23Z",
+89.7034
+],
+[
+"2026-12-28T23:53:26Z",
+89.7637
+],
+[
+"2026-12-28T23:56:42Z",
+89.9397
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "cpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-0.6b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "prefill_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cpu-x64",
+"b13683-win-cpu-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-28T23:51:17Z",
+903.355
+],
+[
+"2026-12-28T23:54:32Z",
+902.951
+],
+[
+"2026-12-28T23:55:37Z",
+898.319
+]
+],
+"new": [
+[
+"2026-12-28T23:52:23Z",
+905.145
+],
+[
+"2026-12-28T23:53:26Z",
+892.341
+],
+[
+"2026-12-28T23:56:42Z",
+906.477
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "cpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-0.6b",
+"condition": "4bit+after-start-up",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "after start-up",
+"releases": [
+"b13368-win-cpu-x64",
+"b13683-win-cpu-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-28T23:51:17Z",
+90.1055
+],
+[
+"2026-12-28T23:54:32Z",
+92.225
+],
+[
+"2026-12-28T23:55:37Z",
+90.3142
+]
+],
+"new": [
+[
+"2026-12-28T23:52:23Z",
+89.8904
+],
+[
+"2026-12-28T23:53:26Z",
+89.0402
+],
+[
+"2026-12-28T23:56:42Z",
+90.0482
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "cpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-1.7b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cpu-x64",
+"b13683-win-cpu-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T01:01:44Z",
+40.422
+],
+[
+"2026-12-29T01:06:20Z",
+42.3365
+],
+[
+"2026-12-29T01:07:47Z",
+42.0971
+]
+],
+"new": [
+[
+"2026-12-29T01:03:16Z",
+36.9327
+],
+[
+"2026-12-29T01:04:48Z",
+38.4338
+],
+[
+"2026-12-29T01:09:12Z",
+41.8227
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "cpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-1.7b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "prefill_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cpu-x64",
+"b13683-win-cpu-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T01:01:44Z",
+567.287
+],
+[
+"2026-12-29T01:06:20Z",
+489.921
+],
+[
+"2026-12-29T01:07:47Z",
+557.131
+]
+],
+"new": [
+[
+"2026-12-29T01:03:16Z",
+532.764
+],
+[
+"2026-12-29T01:04:48Z",
+511.021
+],
+[
+"2026-12-29T01:09:12Z",
+552.244
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "cpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-1.7b",
+"condition": "4bit+after-start-up",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "after start-up",
+"releases": [
+"b13368-win-cpu-x64",
+"b13683-win-cpu-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T01:01:44Z",
+37.9154
+],
+[
+"2026-12-29T01:06:20Z",
+42.7119
+],
+[
+"2026-12-29T01:07:47Z",
+43.5967
+]
+],
+"new": [
+[
+"2026-12-29T01:03:16Z",
+34.2858
+],
+[
+"2026-12-29T01:04:48Z",
+38.373
+],
+[
+"2026-12-29T01:09:12Z",
+41.8785
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "cpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-4b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cpu-x64",
+"b13683-win-cpu-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T01:51:59Z",
+20.2947
+],
+[
+"2026-12-29T01:58:34Z",
+20.8535
+],
+[
+"2026-12-29T02:00:43Z",
+21.3971
+]
+],
+"new": [
+[
+"2026-12-29T01:54:18Z",
+21.3302
+],
+[
+"2026-12-29T01:56:26Z",
+21.3728
+],
+[
+"2026-12-29T02:02:51Z",
+21.3836
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "cpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-4b",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "prefill_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cpu-x64",
+"b13683-win-cpu-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T01:51:59Z",
+224.056
+],
+[
+"2026-12-29T01:58:34Z",
+222.414
+],
+[
+"2026-12-29T02:00:43Z",
+220.433
+]
+],
+"new": [
+[
+"2026-12-29T01:54:18Z",
+216.797
+],
+[
+"2026-12-29T01:56:26Z",
+224.406
+],
+[
+"2026-12-29T02:02:51Z",
+223.209
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "cpu",
+"task": "native-benchmark-1024x256",
+"model": "qwen3-4b",
+"condition": "4bit+after-start-up",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "after start-up",
+"releases": [
+"b13368-win-cpu-x64",
+"b13683-win-cpu-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T01:51:59Z",
+20.1725
+],
+[
+"2026-12-29T01:58:34Z",
+21.2022
+],
+[
+"2026-12-29T02:00:43Z",
+21.1802
+]
+],
+"new": [
+[
+"2026-12-29T01:54:18Z",
+21.261
+],
+[
+"2026-12-29T01:56:26Z",
+21.4658
+],
+[
+"2026-12-29T02:02:51Z",
+21.2781
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "cpu",
+"task": "native-benchmark-1024x256",
+"model": "gemma-4-e2b-it",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cpu-x64",
+"b13683-win-cpu-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T00:24:41Z",
+41.546
+],
+[
+"2026-12-29T00:28:50Z",
+42.3125
+],
+[
+"2026-12-29T00:30:19Z",
+42.0274
+]
+],
+"new": [
+[
+"2026-12-29T00:26:05Z",
+42.3471
+],
+[
+"2026-12-29T00:27:27Z",
+41.806
+],
+[
+"2026-12-29T00:31:40Z",
+42.4471
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "cpu",
+"task": "native-benchmark-1024x256",
+"model": "gemma-4-e2b-it",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "prefill_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cpu-x64",
+"b13683-win-cpu-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T00:24:41Z",
+787.41
+],
+[
+"2026-12-29T00:28:50Z",
+785.223
+],
+[
+"2026-12-29T00:30:19Z",
+787.443
+]
+],
+"new": [
+[
+"2026-12-29T00:26:05Z",
+785.364
+],
+[
+"2026-12-29T00:27:27Z",
+789.62
+],
+[
+"2026-12-29T00:31:40Z",
+775.865
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "cpu",
+"task": "native-benchmark-1024x256",
+"model": "gemma-4-e2b-it",
+"condition": "4bit+after-start-up",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "after start-up",
+"releases": [
+"b13368-win-cpu-x64",
+"b13683-win-cpu-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T00:24:41Z",
+41.514
+],
+[
+"2026-12-29T00:28:50Z",
+41.7013
+],
+[
+"2026-12-29T00:30:19Z",
+41.8374
+]
+],
+"new": [
+[
+"2026-12-29T00:26:05Z",
+41.7701
+],
+[
+"2026-12-29T00:27:27Z",
+41.4982
+],
+[
+"2026-12-29T00:31:40Z",
+41.6087
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "cpu",
+"task": "native-benchmark-1024x256",
+"model": "gemma-4-e4b-it",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cpu-x64",
+"b13683-win-cpu-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T02:40:38Z",
+20.0438
+],
+[
+"2026-12-29T02:46:55Z",
+20.23
+],
+[
+"2026-12-29T02:47:39Z",
+20.131
+]
+],
+"new": [
+[
+"2026-12-29T02:42:43Z",
+20.3599
+],
+[
+"2026-12-29T02:44:50Z",
+20.2392
+],
+[
+"2026-12-29T02:51:50Z",
+20.18
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "cpu",
+"task": "native-benchmark-1024x256",
+"model": "gemma-4-e4b-it",
+"condition": "4bit",
+"runtime": "llama.cpp",
+"measure": "prefill_tps",
+"reply": "later",
+"releases": [
+"b13368-win-cpu-x64",
+"b13683-win-cpu-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T02:40:38Z",
+352.408
+],
+[
+"2026-12-29T02:46:55Z",
+280.738
+],
+[
+"2026-12-29T02:47:39Z",
+279.076
+],
+[
+"2026-12-29T02:49:45Z",
+279.278
+]
+],
+"new": [
+[
+"2026-12-29T02:42:43Z",
+345.045
+],
+[
+"2026-12-29T02:44:50Z",
+281.107
+],
+[
+"2026-12-29T02:51:50Z",
+349.593
+]
+]
+},
+{
+"machine": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+"processor": "cpu",
+"task": "native-benchmark-1024x256",
+"model": "gemma-4-e4b-it",
+"condition": "4bit+after-start-up",
+"runtime": "llama.cpp",
+"measure": "decode_tps",
+"reply": "after start-up",
+"releases": [
+"b13368-win-cpu-x64",
+"b13683-win-cpu-x64"
+],
+"orders": [
+[
+13368
+],
+[
+13683
+]
+],
+"old": [
+[
+"2026-12-29T02:40:38Z",
+19.6258
+],
+[
+"2026-12-29T02:46:55Z",
+19.9601
+],
+[
+"2026-12-29T02:47:39Z",
+20.1246
+]
+],
+"new": [
+[
+"2026-12-29T02:42:43Z",
+20.1075
+],
+[
+"2026-12-29T02:44:50Z",
+19.9995
+],
+[
+"2026-12-29T02:51:50Z",
+19.9489
+]
+]
+}
+]

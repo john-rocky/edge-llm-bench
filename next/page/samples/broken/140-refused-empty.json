@@ -1,0 +1,403 @@
+{
+ "contract": 3,
+ "made": {
+  "at": "2026-12-29T12:00:00Z",
+  "source": "Example lab, run 39"
+ },
+ "measures": [
+  {
+   "id": "decode_tps",
+   "label": "Decode",
+   "unit": "tokens/s",
+   "better": "high",
+      "digits": [[99.95, 0], [9.995, 1], [0, 2]]
+  },
+  {
+   "id": "ttft_ms",
+   "label": "First token",
+   "unit": "ms",
+   "better": "low",
+   "digits": 0
+  },
+  {
+   "id": "peak_mb",
+   "label": "Peak memory",
+   "unit": "MB",
+   "better": "low",
+   "digits": 0,
+   "between": false
+  }
+ ],
+ "views": [
+  {
+   "id": "newest",
+   "label": "Newest"
+  }
+ ],
+ "machines": [
+  {
+   "id": "studio",
+   "label": "Studio workstation"
+  }
+ ],
+ "processors": [
+  {
+   "id": "gpu",
+   "label": "GPU"
+  }
+ ],
+ "tasks": [
+  {
+   "id": "text-1k",
+   "label": "Text, 1K in, 256 out"
+  }
+ ],
+ "models": [
+  {
+   "id": "qwen3-4b",
+   "label": "Qwen3-4B"
+  }
+ ],
+ "conditions": [
+  {
+   "id": "4bit",
+   "label": "4 bit"
+  },
+  {
+   "id": "8bit",
+   "label": "8 bit"
+  },
+  {
+   "id": "trial",
+   "label": "Trial setting",
+   "listed": false
+  }
+ ],
+ "runtimes": [
+  {
+   "id": "litert-lm",
+   "label": "LiteRT-LM"
+  },
+  {
+   "id": "llama.cpp",
+   "label": "llama.cpp"
+  },
+  {
+   "id": "mlx",
+   "label": "MLX"
+  }
+ ],
+ "compares": [
+  {
+   "id": "all",
+   "label": "All runtimes"
+  },
+  {
+   "id": "litert-lm~mlx",
+   "label": "LiteRT-LM and MLX",
+   "runtimes": [
+    "litert-lm",
+    "mlx"
+   ]
+  },
+  {
+   "id": "litert-lm~llama.cpp",
+   "label": "LiteRT-LM and llama.cpp",
+   "runtimes": [
+    "litert-lm",
+    "llama.cpp"
+   ]
+  }
+ ],
+ "rows": [
+  {
+   "machine": "studio",
+   "processor": "gpu",
+   "task": "text-1k",
+   "model": "qwen3-4b",
+   "id": "r1",
+   "condition": "4bit",
+   "cells": {
+    "litert-lm": {
+     "all": [
+      1
+     ],
+     "show": {
+      "newest": {
+       "decode_tps": 1,
+       "ttft_ms": 1,
+       "peak_mb": 1
+      }
+     },
+     "best_in": {
+      "litert-lm~mlx": {
+       "newest": [
+        "decode_tps",
+        "ttft_ms"
+       ]
+      }
+     },
+     "beside": {
+      "newest": [
+       {
+        "text": "not compared with a better one: llama.cpp 125",
+        "measure": "decode_tps"
+       }
+      ]
+     }
+    },
+    "llama.cpp": {
+     "all": [
+      2
+     ],
+     "show": {
+      "newest": {
+       "decode_tps": 2,
+       "ttft_ms": 2,
+       "peak_mb": 2
+      }
+     },
+     "best": {
+      "newest": [
+       "decode_tps",
+       "ttft_ms"
+      ]
+     }
+    },
+    "mlx": {
+     "all": [
+      3
+     ],
+     "show": {
+      "newest": {
+       "decode_tps": 3,
+       "ttft_ms": 3,
+       "peak_mb": 3
+      }
+     },
+     "beside": {
+      "newest": [
+       {
+        "text": "answers right: 126 of 300; llama.cpp: 167 of 300",
+        "measure": "decode_tps",
+        "head": true
+       }
+      ]
+     },
+     "beside_in": {
+      "litert-lm~mlx": {
+       "newest": [
+        {
+         "text": "answers right: 126 of 300; LiteRT-LM: 152 of 300",
+         "measure": "decode_tps",
+         "head": true
+        }
+       ]
+      }
+     }
+    }
+   },
+   "gap": {
+    "all": {
+     "newest": {
+      "decode_tps": {
+       "pct": -20,
+       "to": 2
+      },
+      "ttft_ms": {
+       "pct": -20,
+       "to": 2
+      }
+     }
+    },
+    "litert-lm~mlx": {
+     "newest": {
+      "decode_tps": {
+       "pct": 25,
+       "to": 3
+      },
+      "ttft_ms": {
+       "pct": 60,
+       "to": 3
+      }
+     }
+    }
+   },
+   "refused": {
+    "litert-lm~llama.cpp": {
+     "newest": {
+      "decode_tps": [],
+      "ttft_ms": [
+       "LiteRT-LM and llama.cpp: another clock; too few runs"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "machine": "studio",
+   "processor": "gpu",
+   "task": "text-1k",
+   "model": "qwen3-4b",
+   "id": "r2",
+   "condition": "8bit",
+   "cells": {
+    "litert-lm": {
+     "all": [
+      4
+     ],
+     "show": {
+      "newest": {
+       "decode_tps": 4
+      }
+     },
+     "why": {
+      "*": {
+       "ttft_ms": "Not measured.",
+       "peak_mb": "Not measured."
+      }
+     }
+    }
+   },
+   "gap": {
+    "all": {
+     "newest": {
+      "decode_tps": {
+       "pct": -52,
+       "to": 2
+      }
+     }
+    }
+   }
+  },
+  {
+   "machine": "studio",
+   "processor": "gpu",
+   "task": "text-1k",
+   "model": "qwen3-4b",
+   "id": "r3",
+   "condition": "trial",
+   "cells": {
+    "litert-lm": {
+     "all": [
+      5
+     ],
+     "show": {
+      "newest": {
+       "decode_tps": 5
+      }
+     },
+     "why": {
+      "*": {
+       "ttft_ms": "Not measured.",
+       "peak_mb": "Not measured."
+      }
+     }
+    },
+    "mlx": {
+     "all": [
+      6
+     ],
+     "show": {
+      "newest": {
+       "decode_tps": 6
+      }
+     },
+     "why": {
+      "*": {
+       "ttft_ms": "Not measured.",
+       "peak_mb": "Not measured."
+      }
+     }
+    }
+   }
+  }
+ ],
+ "numbers": {
+  "1": {
+   "runtime": "litert-lm",
+   "release": "0.21",
+   "day": "2026-12-27",
+   "values": {
+    "decode_tps": {
+     "v": 100
+    },
+    "ttft_ms": {
+     "v": 50
+    },
+    "peak_mb": {
+     "v": 900
+    }
+   }
+  },
+  "2": {
+   "runtime": "llama.cpp",
+   "release": "b7",
+   "day": "2026-12-27",
+   "values": {
+    "decode_tps": {
+     "v": 125
+    },
+    "ttft_ms": {
+     "v": 40
+    },
+    "peak_mb": {
+     "v": 800
+    }
+   }
+  },
+  "3": {
+   "runtime": "mlx",
+   "release": "0.32",
+   "day": "2026-12-27",
+   "values": {
+    "decode_tps": {
+     "v": 80
+    },
+    "ttft_ms": {
+     "v": 80
+    },
+    "peak_mb": {
+     "v": 700
+    }
+   }
+  },
+  "4": {
+   "runtime": "litert-lm",
+   "release": "0.21",
+   "day": "2026-12-27",
+   "values": {
+    "decode_tps": {
+     "v": 60
+    }
+   }
+  },
+  "5": {
+   "runtime": "litert-lm",
+   "release": "0.21",
+   "day": "2026-12-27",
+   "values": {
+    "decode_tps": {
+     "v": 99
+    }
+   }
+  },
+  "6": {
+   "runtime": "mlx",
+   "release": "0.32",
+   "day": "2026-12-27",
+   "values": {
+    "decode_tps": {
+     "v": 90
+    }
+   }
+  }
+ },
+ "left_out": [
+  {
+   "what": "context-sweep/runs.jsonl",
+   "why": "Another kind of measurement",
+   "launches": 0
+  }
+ ]
+}

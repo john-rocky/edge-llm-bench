@@ -1,0 +1,102 @@
+{
+  "contract": 2,
+  "made": {"at": "2026-12-29T12:00:00Z", "source": "Example lab, run 28", "link": "https://example.org/lab"},
+  "measures": [
+    {
+      "id": "decode_tps",
+      "label": "Decode",
+      "unit": "tokens/s",
+      "better": "high",
+      "about": "Output tokens per second.",
+      "digits": [[99.95, 0], [9.995, 1], [0, 2]]
+    }
+  ],
+  "views": [{"id": "newest", "label": "Newest", "about": "Last measurement."}],
+  "machines": [{"id": "studio", "label": "Studio workstation", "kind": "Desktop"}],
+  "processors": [{"id": "gpu", "label": "GPU"}],
+  "tasks": [{"id": "text-1k", "label": "Text, 1K in, 256 out"}],
+  "models": [{"id": "qwen3-4b", "label": "Qwen3-4B", "link": "https://example.org/models/4b"}],
+  "conditions": [
+    {"id": "4bit", "label": "4 bit"},
+    {"id": "4bit+draft", "label": "4 bit, with a draft model", "listed": true},
+    {"id": "4bit+kernels=x", "label": "4 bit, kernels x", "listed": false}
+  ],
+  "runtimes": [
+    {"id": "mlx", "label": "MLX", "link": "https://example.org/engines/mlx"},
+    {"id": "quartz-next", "label": "Quartz Next", "about": "An experimental engine."}
+  ],
+  "rows": [
+    {
+      "id": "r1",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {
+        "mlx": {"all": [1], "show": {"newest": {"decode_tps": 1}}},
+        "quartz-next": {"all": [2], "show": {"newest": {"decode_tps": 2}}}
+      }
+    },
+    {
+      "id": "r2",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit+draft",
+      "day": "2026-12-27",
+      "cells": {
+        "mlx": {"all": [3], "show": {"newest": {"decode_tps": 3}}},
+        "quartz-next": {"all": [4], "show": {"newest": {"decode_tps": 4}}}
+      }
+    },
+    {
+      "id": "r3",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit+kernels=x",
+      "day": "2026-12-27",
+      "cells": {
+        "mlx": {"all": [5], "show": {"newest": {"decode_tps": 5}}},
+        "quartz-next": {"all": [6], "show": {"newest": {"decode_tps": 6}}}
+      }
+    }
+  ],
+  "numbers": {
+    "1": {
+      "runtime": "mlx",
+      "release": "2.6",
+      "day": "2026-12-27",
+      "values": {"decode_tps": {"v": 39}},
+      "draft": null,
+      "known": {"bits": "list"}
+    },
+    "2": {"runtime": "quartz-next", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 32}}},
+    "3": {
+      "runtime": "mlx",
+      "release": "2.6",
+      "day": "2026-12-27",
+      "values": {"decode_tps": {"v": 60}},
+      "draft": {"name": "Finch Mini", "link": "https://example.org/models/mini", "most": 5},
+      "known": {"bits": "list", "draft": "name"},
+      "sources": ["https://example.org/runs/3a", "https://example.org/runs/3b"],
+      "unit": "test-17",
+      "system": "Bench OS 4",
+      "program": "bench",
+      "fan_profile": "Quiet"
+    },
+    "4": {
+      "runtime": "quartz-next",
+      "release": "2.6",
+      "day": "2026-12-27",
+      "values": {"decode_tps": {"v": 52}},
+      "draft": "Finch Mini"
+    },
+    "5": {"runtime": "mlx", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 75}}},
+    "6": {"runtime": "quartz-next", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 72}}}
+  }
+}

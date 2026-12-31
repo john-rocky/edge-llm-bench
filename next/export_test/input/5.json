@@ -1,0 +1,7 @@
+{
+ "form": 1, "set": "demo", "id": "demo/5", "launch": "r5.1", "start": "2026-12-29T01:05:11Z",
+ "machine": "tablet", "system": "iPadOS 26", "processor": "npu", "runtime": "core-ai", "release": "v3", "task": "short-chat",
+ "model": "lily", "file": {"name": "lily.bin", "mark": "sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"},
+ "conditions": {"draft": false, "context": "usual", "reply": "first"}, "reply": "雪と花",
+ "passes": [{"n": 1, "role": "first", "counts": true, "values": {"decode_tps": {"how": "timed", "v": 31}, "prefill_tps": {"how": "timed", "v": 142}}}]
+}

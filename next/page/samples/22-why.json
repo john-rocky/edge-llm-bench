@@ -1,0 +1,98 @@
+{
+  "contract": 3,
+  "made": {"at": "2026-12-29T12:00:00Z", "source": "Example lab, run 28"},
+  "measures": [
+    {"id": "decode_tps", "label": "Decode", "unit": "tokens/s", "better": "high", "digits": [[99.95, 0], [9.995, 1], [0, 2]]},
+    {"id": "prefill_tps", "label": "Prompt", "unit": "tokens/s", "better": "high", "digits": [[99.95, 0], [9.995, 1], [0, 2]]}
+  ],
+  "together": [{"id": "speed", "label": "Decode and prompt speed", "measures": ["decode_tps", "prefill_tps"]}],
+  "views": [{"id": "newest", "label": "Newest"}],
+  "machines": [{"id": "studio", "label": "Studio workstation", "kind": "Desktop"}],
+  "processors": [{"id": "gpu", "label": "GPU"}],
+  "tasks": [{"id": "text-1k", "label": "Text, 1K in, 256 out"}],
+  "models": [
+    {"id": "qwen3-4b", "label": "Qwen3-4B"},
+    {"id": "reed-1b", "label": "Reed 1B"},
+    {"id": "lark-2b", "label": "Lark_2.0B"}
+  ],
+  "conditions": [{"id": "4bit", "label": "4 bit"}],
+  "runtimes": [
+    {"id": "mlx", "label": "MLX"},
+    {"id": "llama-cpp", "label": "llama.cpp"},
+    {"id": "quartz-next", "label": "Quartz Next"}
+  ],
+  "rows": [
+    {
+      "id": "r1",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "cells": {
+        "mlx": {"all": [1], "show": {"newest": {"decode_tps": 1, "prefill_tps": 1}}},
+        "llama-cpp": {"all": [], "why": {"newest": "The run stopped before timing began."}},
+        "quartz-next": {
+          "all": [],
+          "why": {"newest": {"decode_tps": "No output tokens.", "prefill_tps": "The prompt timer was disabled."}}
+        }
+      }
+    },
+    {
+      "id": "r2",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "4bit",
+      "cells": {
+        "llama-cpp": {"all": [2], "show": {"newest": {"decode_tps": 2, "prefill_tps": 2}}},
+        "mlx": {"all": [], "why": {"*": "No compatible file."}},
+        "quartz-next": {
+          "all": [],
+          "why": {
+            "newest": {"decode_tps": "The newest run timed out."},
+            "*": {"decode_tps": "No decode result.", "prefill_tps": "No prompt timing in this build."}
+          }
+        }
+      }
+    },
+    {
+      "id": "r3",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "lark-2b",
+      "condition": "4bit",
+      "cells": {
+        "quartz-next": {"all": [3], "show": {"newest": {"decode_tps": 3, "prefill_tps": 3}}},
+        "mlx": {
+          "all": [4],
+          "show": {"newest": {"decode_tps": 4}},
+          "why": {"*": {"prefill_tps": "Prompt timing is unavailable."}}
+        }
+      }
+    }
+  ],
+  "numbers": {
+    "1": {
+      "runtime": "mlx",
+      "release": "2.6",
+      "day": "2026-12-27",
+      "values": {"decode_tps": {"v": 37.8}, "prefill_tps": {"v": 212}}
+    },
+    "2": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-27",
+      "values": {"decode_tps": {"v": 30.2}, "prefill_tps": {"v": 190}}
+    },
+    "3": {
+      "runtime": "quartz-next",
+      "release": "0.3-preview",
+      "day": "2026-12-27",
+      "values": {"decode_tps": {"v": 29.5}, "prefill_tps": {"v": 205}}
+    },
+    "4": {"runtime": "mlx", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 30.1}}}
+  }
+}

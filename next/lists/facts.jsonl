@@ -1,0 +1,18 @@
+{"id":"bits","label":"Bits","words":"{value} bit","apart":true}
+{"id":"bits_told","label":"Bits as labelled","words":"bits as labelled, not read from the file","usual":false,"apart":false}
+{"id":"draft","label":"Draft model","words":"with a draft model","usual":false,"apart":true}
+{"id":"reply","label":"Reply","words":{"first":"first reply","after start-up":"first reply after a start-up run","*":"{value} reply"},"usual":"later","apart":true}
+{"id":"context","label":"Context","words":"context {value}","usual":"usual","apart":true}
+{"id":"thinking","label":"Thinking","words":{"true":"with thinking","false":"without thinking"},"usual":null,"apart":false}
+{"id":"kv_cache","label":"KV cache","words":"KV cache {value}","usual":"usual","apart":true}
+{"id":"gpu_help","label":"Help of the GPU","words":"helped by the GPU","usual":false,"apart":true}
+{"id":"cooled","label":"Cooled","words":"after a rest to cool down","usual":false,"apart":true}
+{"id":"own_build","label":"Own build","words":"own build","usual":false,"apart":false}
+{"id":"prompt","label":"Prompt","words":"prompt: {value}","usual":"usual","apart":true}
+{"id":"threads","label":"Threads","apart":false}
+{"id":"rest","label":"Seconds between two replies","apart":false}
+{"id":"draft_kind","label":"Kind of draft","apart":false}
+{"id":"draft_most","label":"Tokens drafted at once","apart":false}
+{"id":"build","label":"Build","words":"{value} build","apart":false}
+{"id":"system","label":"System","apart":false}
+{"id":"unit","label":"Single machine","apart":false}

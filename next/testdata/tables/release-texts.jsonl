@@ -1,0 +1,19 @@
+{"written": "v0.21.0", "one": "0.21.0"}
+{"written": "0.21.0", "one": "0.21.0"}
+{"written": "v0.16.0", "one": "0.16.0"}
+{"written": "v0.22.0-rc1", "one": "0.22.0-rc1"}
+{"written": "v0.22.0.dev20261213", "one": "0.22.0.dev20261213"}
+{"written": "v0.19.1-qnn247", "one": "v0.19.1-qnn247"}
+{"written": "b13368", "one": "b13368"}
+{"written": "b13800", "one": "b13800"}
+{"written": "60bd0d7880c82980f9481f8be78862e9b63c58a3", "one": "60bd0d7880c82980f9481f8be78862e9b63c58a3"}
+{"runtime": "litert-lm", "a": "v0.21.0", "b": "0.21.0", "one_release": true, "builds": [null, null]}
+{"runtime": "litert-lm", "a": "v0.21.0", "b": "v0.16.0", "one_release": false, "builds": [null, null]}
+{"runtime": "litert-lm", "a": "v0.19.1-qnn247", "b": "v0.19.1", "one_release": false, "builds": [null, null]}
+{"runtime": "litert-lm", "a": "v0.19.1-qnn247", "b": "0.19.1-qnn247", "one_release": false, "builds": [null, null]}
+{"runtime": "litert-lm", "a": "main-da28df6aa", "b": "main-da28df6aa-pregpu", "one_release": false, "builds": [null, null]}
+{"runtime": "llama.cpp", "a": "b13368", "b": "b13642", "one_release": false, "builds": [null, null]}
+{"runtime": "llama.cpp", "a": "b13368", "b": "b13368-snapdragon", "one_release": true, "builds": [null, "snapdragon"]}
+{"runtime": "llama.cpp", "a": "b13368-win-vulkan-x64", "b": "b13368-win-cuda-13.5-x64", "one_release": true, "builds": ["vulkan", "cuda"]}
+{"runtime": "llama.cpp", "a": "b13368-win-cpu-x64", "b": "b11721-win-cpu-x64", "one_release": false, "builds": ["cpu", "cpu"]}
+{"runtime": "llama.cpp", "a": "b13368-something-new", "b": "b13368", "one_release": false, "builds": [null, null]}

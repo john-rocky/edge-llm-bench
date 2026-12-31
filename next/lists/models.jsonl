@@ -1,0 +1,82 @@
+{"id":"ternary-bonsai-2-2b","label":"Bonsai 2 2B","base":"prism-ml/Ternary-Bonsai-2-2B-gguf"}
+{"id":"ternary-bonsai-2-9b","label":"Bonsai 2 9B","base":"prism-ml/Ternary-Bonsai-2-9B-gguf"}
+{"id":"lfm2.5-230m","label":"LFM2.5-230M","base":"LiquidAI/LFM2.5-230M"}
+{"id":"granite-4.0-350m","label":"Granite 4.0 350M","base":"ibm-granite/granite-4.0-350m"}
+{"id":"lfm2.5-350m","label":"LFM2.5-350M","base":"LiquidAI/LFM2.5-350M"}
+{"id":"lfm2-700m","label":"LFM2-700M","base":"LiquidAI/LFM2-700M"}
+{"id":"qwen3-0.6b","label":"Qwen3-0.6B","base":"Qwen/Qwen3-0.6B","also":["core-ai/qwen3-0.6b-4bit-gpu","core-ai/qwen3-0.6b-gpu","core-ai/qwen3-0.6b-macos-4bit","core-ai/qwen3-0.6b-macos-4bit-own-export-1.0.0","core-ai/qwen3-0.6b-stock-ctx2048","litert-local/Qwen3-0.6B-dynamic-wi4b32","litert-local/qwen3-0.6b-wi4b32-gpuopt11","litert-local/qwen3-0.6b-wi4b32-gpuopt8","litert-local/qwen3-0.6b-wi4b32-gpuopt8-rope","litert-local/qwen3-0.6b-wi4b32-gpuopt9","litert-local/qwen3-0.6b-wi4b32-gpuopt9-rope","own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048","own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"],"chat":{"plain":"<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n","thinking":"<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n"},"thinking":{"itself":true}}
+{"id":"qwen3.5-0.8b","label":"Qwen3.5-0.8B","base":"Qwen/Qwen3.5-0.8B","also":["litert-local/Qwen3.5-0.8B-int8-composites-b1","litert-local/Qwen3.5-0.8B-int8-composites-b2","litert-local/Qwen3.5-0.8B-int8-composites-b6","litert-local/Qwen3.5-0.8B-int8-composites-b7","litert-local/Qwen3.5-0.8B-int8-composites-b8","litert-local/Qwen3.5-0.8B-int8-composites-e1","litert-local/Qwen3.5-0.8B-int8-composites-e2","litert-local/Qwen3.5-0.8B-int8-composites-e3","litert-local/Qwen3.5-0.8B-int8-composites-e4","litert-local/Qwen3.5-0.8B-int8-composites-f1","litert-local/Qwen3.5-0.8B-int8-composites-f2","litert-local/Qwen3.5-0.8B-int8-composites-f3","litert-local/Qwen3.5-0.8B-wi4b32-composites-c1","litert-local/Qwen3.5-0.8B-wi4b32-composites-c6","mlx-community/Qwen3.5-0.8B-8bit","mlx-community/Qwen3.5-0.8B-MLX-4bit"],"thinking":{"itself":false,"say":false}}
+{"id":"xiaomi-ocr-0","label":"Xiaomi-OCR-0 (text only)","base":"xiaomi-research/Xiaomi-OCR-0"}
+{"id":"minicpm5-1b","label":"MiniCPM5-1B","base":"openbmb/MiniCPM5-1B","also":["core-ai/minicpm5-1b-gpu"],"thinking":{"itself":true,"say":true}}
+{"id":"lfm2.5-1.2b-instruct","label":"LFM2.5-1.2B-Instruct","base":"LiquidAI/LFM2.5-1.2B-Instruct","also":["core-ai/lfm2.5-1.2b-gpu"]}
+{"id":"lfm2.5-1.2b-jp","label":"LFM2.5-1.2B-JP","base":"LiquidAI/LFM2.5-1.2B-JP"}
+{"id":"lfm2.5-1.2b-jp-202606","label":"LFM2.5-1.2B-JP-202606","base":"LiquidAI/LFM2.5-1.2B-JP-202606"}
+{"id":"lfm2.5-1.2b-thinking","label":"LFM2.5-1.2B-Thinking","base":"LiquidAI/LFM2.5-1.2B-Thinking"}
+{"id":"minicpm-ocr-1.0","label":"MiniCPM-OCR-1.0 (text only)","base":"openbmb/MiniCPM-OCR-1.0"}
+{"id":"minicpm-v-4.7-1b","label":"MiniCPM-V-4.7-1B (text only)","base":"openbmb/MiniCPM-V-4.7-1B"}
+{"id":"lfm3-1.7b","label":"LFM3-1.7B","base":"LiquidAI/LFM3-1.7B","thinking":{"itself":true}}
+{"id":"hy-mt3-1.8b","label":"Hy-MT3-1.8B","base":"tencent/Hy-MT3-1.8B"}
+{"id":"lfm3-vl-2b","label":"LFM3-VL-2B (text only)","base":"LiquidAI/LFM3-VL-2B","thinking":{"itself":true}}
+{"id":"qwen3-1.7b","label":"Qwen3-1.7B","base":"Qwen/Qwen3-1.7B","also":["core-ai/qwen3-1.7b-gpu","core-ai/qwen3-1.7b-macos-4bit","core-ai/qwen3-1.7b-stock-ctx2048","litert-local/Qwen3-1.7B-int8","litert-local/Qwen3-1.7B-pub-wi4b32-T3-tfref-toolchain-only","litert-local/Qwen3-1.7B-pub-wi4b32-b-0407a450","litert-local/Qwen3-1.7B-pub-wi4b32-b-172ab84d","litert-local/Qwen3-1.7B-pub-wi4b32-b-672cd6ca","litert-local/Qwen3-1.7B-pub-wi4b32-b-96b4819c","litert-local/Qwen3-1.7B-pub-wi4b32-b-abedc5e3","litert-local/Qwen3-1.7B-pub-wi4b32-b-cd3ef227","litert-local/Qwen3-1.7B-pub-wi4b32-b-fa814c1b","litert-local/Qwen3-1.7B-pub-wi4b32-b1-8cd9c91e","litert-local/Qwen3-1.7B-pub-wi4b32-cli16-so17","litert-local/Qwen3-1.7B-pub-wi4b32-cli17-so16","litert-local/Qwen3-1.7B-pub-wi4b32-ctrl16","litert-local/Qwen3-1.7B-pub-wi4b32-ctrl17","litert-local/Qwen3-1.7B-pub-wi4b32-e0160","litert-local/Qwen3-1.7B-pub-wi4b32-e0170","litert-local/Qwen3-1.7B-pub-wi4b32-mixA-new-src-old-so","litert-local/Qwen3-1.7B-pub-wi4b32-mixB-old-src-new-so","litert-local/Qwen3-1.7B-wi4b32-gpuflags-e0170","litert-local/Qwen3-1.7B-wi4b32-gpuflags-norope","litert-local/Qwen3-1.7B-wi4b32-gpuflags-norope-e0170","litert-local/Qwen3-1.7B-wi8-gpuflags-e0160","litert-local/Qwen3-1.7B-wi8-gpuflags-e0170","litert-local/Qwen3-1.7B-wi8-gpuflags-norope","litert-local/Qwen3-1.7B-wi8-gpuflags-norope-e0170","local-file:Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm","mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B-Q4_0-pure.gguf","own-export/Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048","own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"],"chat":{"plain":"<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n","thinking":"<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n"},"thinking":{"itself":true}}
+{"id":"lfm3-omni-2b","label":"LFM3-Omni-2B (text only)","base":"LiquidAI/LFM3-Omni-2B","thinking":{"itself":true}}
+{"id":"qwen3.5-2b","label":"Qwen3.5-2B","base":"Qwen/Qwen3.5-2B","also":["mlx-community/Qwen3.5-2B-MLX-4bit"],"thinking":{"itself":false,"say":false}}
+{"id":"minitranslator-2b","label":"MiniTranslator-2B","base":"Caldalis/MiniTranslator-2B"}
+{"id":"minicpm5-2b","label":"MiniCPM5-2B","base":"openbmb/MiniCPM5-2B","also":["mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf"],"thinking":{"itself":true,"say":true}}
+{"id":"lfm2-2.6b","label":"LFM2-2.6B","base":"LiquidAI/LFM2-2.6B"}
+{"id":"lfm2-2.6b-exp","label":"LFM2-2.6B-Exp","base":"LiquidAI/LFM2-2.6B-Exp"}
+{"id":"lfm2.5-2.6b","label":"LFM2.5-2.6B","base":"LiquidAI/LFM2.5-2.6B"}
+{"id":"g9v3-3b","label":"G9v3-3B","base":"ai9stars/G9v3-3B"}
+{"id":"granite-4.0-micro","label":"Granite 4.0 Micro","base":"ibm-granite/granite-4.0-micro"}
+{"id":"granite-4.2-3b","label":"Granite 4.2 3B","base":"ibm-granite/granite-4.2-3b"}
+{"id":"ministral-3-3b-instruct-2512","label":"Ministral 3 3B","base":"mistralai/Ministral-3-3B-Instruct-2512"}
+{"id":"nvidia-nemotron-3-nano-4b","label":"NVIDIA Nemotron 3 Nano 4B","base":"nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16"}
+{"id":"qwen3-4b","label":"Qwen3-4B","base":"Qwen/Qwen3-4B","also":["core-ai/qwen3-4b-gpu","core-ai/qwen3-4b-macos-4bit-own-export-1.0.0","core-ai/qwen3-4b-stock-ctx2048","litert-local/qwen3-4b-wi4b32-gpuopt8","litert-local/qwen3-4b-wi4b32-gpuopt9","mlboydaisuke/edge-llm-bench-files/Qwen3-4B-Q4_0-pure.gguf","own-export/Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048","own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"],"chat":{"plain":"<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n","thinking":"<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n"},"thinking":{"itself":true}}
+{"id":"nanbeige4.2-3b","label":"Nanbeige4.2-3B","base":"Nanbeige/Nanbeige4.2-3B"}
+{"id":"qwen3.5-4b-3d-coder","label":"Qwen3.5-4B-3D-Coder","base":"ccore/Qwen3.5-4B-3D-Coder","thinking":{"itself":true,"say":false}}
+{"id":"qwen3.5-4b","label":"Qwen3.5-4B","base":"Qwen/Qwen3.5-4B","thinking":{"itself":true,"say":true}}
+{"id":"gemma-4-e2b-it","label":"Gemma 4 E2B","base":"google/gemma-4-E2B-it","also":["core-ai/gemma4-e2b-stock-ctx2048","own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"],"chat":{"plain":"<bos><|turn>user\n{prompt}<turn|>\n<|turn>model\n","thinking":"<bos><|turn>system\n<|think|>\n<turn|>\n<|turn>user\n{prompt}<turn|>\n<|turn>model\n"},"thinking":{"itself":false,"say":{"llama.cpp":false}}}
+{"id":"olmo-3-7b-think","label":"Olmo 3 7B Think","base":"allenai/Olmo-3-7B-Think"}
+{"id":"falcon-h1r-7b","label":"Falcon-H1R-7B","base":"tiiuae/Falcon-H1R-7B"}
+{"id":"ling-3.0-tiny-int4","label":"Ling 3.0 Tiny","base":"inclusionAI/Ling-3.0-tiny-int4"}
+{"id":"gemma-4-e4b-it","label":"Gemma 4 E4B","base":"google/gemma-4-E4B-it","also":["core-ai/gemma4-e4b-stock-ctx2048"],"thinking":{"itself":false,"say":{"llama.cpp":false}}}
+{"id":"nvidia-nemotron-3.5-bolt-e4b","label":"Nemotron 3.5 Bolt E4B","base":"nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB","also":["nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16"]}
+{"id":"lfm2.5-8b-a1b","label":"LFM2.5-8B-A1B","base":"LiquidAI/LFM2.5-8B-A1B"}
+{"id":"granite-4.2-8b","label":"Granite 4.2 8B","base":"ibm-granite/granite-4.2-8b"}
+{"id":"nvidia-nemotron-nano-9b-v2","label":"NVIDIA Nemotron Nano 9B V2","base":"nvidia/NVIDIA-Nemotron-Nano-9B-v2"}
+{"id":"ministral-3-8b-instruct-2512","label":"Ministral 3 8B","base":"mistralai/Ministral-3-8B-Instruct-2512"}
+{"id":"k2-horizon-7b","label":"K2 Horizon 7B","base":"IFM/K2-Horizon-7B"}
+{"id":"mimo-v2.6-distill-qwen-9b","label":"MiMo-V2.6-Distill-Qwen-9B","base":"XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B"}
+{"id":"ornith-1.5-9b","label":"Ornith-1.5-9B","base":"ornith-ai/Ornith-1.5-9B","thinking":{"itself":true,"say":true}}
+{"id":"qwen3.5-9b","label":"Qwen3.5-9B","base":"Qwen/Qwen3.5-9B","thinking":{"itself":true,"say":true}}
+{"id":"gemma-4-12b-it","label":"Gemma 4 12B","base":"google/gemma-4-12B-it","thinking":{"itself":false,"say":{"llama.cpp":false}}}
+{"id":"minicpm5-15b-a2.5b","label":"MiniCPM5-15B-A2.5B","base":"openbmb/MiniCPM5-15B-A2.5B","thinking":{"say":true}}
+{"id":"gemma-4-26b-a4b-it","label":"Gemma 4 26B A4B","base":"google/gemma-4-26B-A4B-it","thinking":{"itself":false,"say":{"llama.cpp":false}}}
+{"id":"inkling-2-mini","label":"Inkling 2 Mini","base":"thinkingmachines/Inkling-2-Mini"}
+{"id":"qwen3.6-27b","label":"Qwen3.6-27B","base":"Qwen/Qwen3.6-27B"}
+{"id":"qwen3.8-27b","label":"Qwen3.8-27B","base":"Qwen/Qwen3.8-27B","thinking":{"itself":true}}
+{"id":"muse-glimmer-1.5-30b","label":"Muse-Glimmer-1.5-30B","base":"meta-models/Muse-Glimmer-1.5-30B"}
+{"id":"glm-4.7-flash","label":"GLM-4.7-Flash","base":"zai-org/GLM-4.7-Flash"}
+{"id":"gemma-4-31b-it","label":"Gemma 4 31B","base":"google/gemma-4-31B-it","thinking":{"itself":false,"say":{"llama.cpp":false}}}
+{"id":"qwen3.6-35b-a3b","label":"Qwen3.6-35B-A3B","base":"Qwen/Qwen3.6-35B-A3B"}
+{"id":"qwen-4-35b-a3b","label":"Qwen4-35B-A3B","base":"Qwen/Qwen4-35B-A3B"}
+{"id":"lfm2.5-vl-1.6b","label":"LFM2.5-VL-1.6B","base":"LiquidAI/LFM2.5-VL-1.6B"}
+{"id":"lfm2.5-vl-3b","label":"LFM2.5-VL-3B","base":"LiquidAI/LFM2.5-VL-3B"}
+{"id":"lfm2.5-vl-450m","label":"LFM2.5-VL-450M","base":"LiquidAI/LFM2.5-VL-450M"}
+{"id":"mnn-pocket-0.3b","label":"MNN-Pocket-0.3B","base":"taobao-mnn/MNN-Pocket-0.3B"}
+{"id":"north-micro-vision-instruct","label":"North-Micro-Vision-Instruct","base":"CohereLabs/North-Micro-Vision-Instruct"}
+{"id":"sarashina2.2-1b-instruct-v0.1","label":"Sarashina2.2 1B Instruct v0.1","base":"sbintuitions/sarashina2.2-1b-instruct-v0.1"}
+{"id":"deepseek-r1-distill-qwen-1.5b","label":"DeepSeek-R1-Distill-Qwen-1.5B","base":"deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B"}
+{"id":"internvl3-1b","label":"InternVL3-1B","base":"OpenGVLab/InternVL3-1B"}
+{"id":"qwen2-vl-2b","label":"Qwen2-VL-2B","base":"Qwen/Qwen2-VL-2B-Instruct"}
+{"id":"qwen3-asr-0.6b","label":"Qwen3-ASR-0.6B","base":"Qwen/Qwen3-ASR-0.6B"}
+{"id":"granite-4.0-h-1b","label":"Granite 4.0 H 1B","base":"ibm-granite/granite-4.0-h-1b"}
+{"id":"granite-4.0-h-350m","label":"Granite 4.0 H 350M","base":"ibm-granite/granite-4.0-h-350m"}
+{"id":"moonshine-tiny","label":"Moonshine Tiny","base":"UsefulSensors/moonshine-tiny"}
+{"id":"parakeet-tdt-0.6b-v3","label":"Parakeet TDT 0.6B v3","base":"nvidia/parakeet-tdt-0.6b-v3"}
+{"id":"whisper-tiny","label":"Whisper Tiny","base":"openai/whisper-tiny"}
+{"id":"gemma-3-270m","label":"Gemma 3 270M","base":"google/gemma-3-270m-it"}
+{"id":"qwen-2.5-1.5b","label":"Qwen2.5-1.5B","base":"Qwen/Qwen2.5-1.5B-Instruct"}
+{"id":"llama-3.2-3b","label":"Llama 3.2 3B","base":"meta-llama/Llama-3.2-3B"}
+{"id":"qwen3-tts-12hz-0.6b-base","label":"Qwen3-TTS-12Hz-0.6B-Base","also":["litert-community/Qwen3-TTS-12Hz-0.6B-Base"],"base":"Qwen/Qwen3-TTS-12Hz-0.6B-Base"}
+{"id":"smolvlm2-500m","label":"SmolVLM2-500M","also":["litert-community/SmolVLM2-500M"],"base":"HuggingFaceTB/SmolVLM2-500M-Video-Instruct"}
+{"id":"smolswarm-9b","label":"SmolSwarm-9B","base":"HuggingFaceSwarms/SmolSwarm-9B"}

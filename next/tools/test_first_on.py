@@ -1,0 +1,164 @@
+"""The files that a run takes at each place, and the tool that writes them into the lines of the files."""
+
+import io
+import itertools
+import json
+import random
+import sys
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from shutil import copyfile
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import first_on as tool
+
+EVERY = sorted(itertools.product(tool.PLATFORMS, tool.PROCESSORS))
+
+
+def line(key, bits="4", kind="gguf", **more):
+    return {"id": key, "model": "m", "kind": kind, "from": "hf:org/repo/" + key, "mark": "name:org/repo/" + key, "facts": {"bits": bits}, **more}
+
+
+class FirstOn(unittest.TestCase):
+    def test_places_in_few_words(self):
+        gpu, cpu = {p for p in EVERY if p[1] == "gpu"}, {p for p in EVERY if p[1] == "cpu"}
+        for at, words in ((set(EVERY), [{"machine": "*"}]), (gpu, [{"processor": "gpu"}]), ({("Mac", "gpu")}, [{"machine": "kind:Mac", "processor": "gpu"}]),
+                          ({("Mac", "cpu"), ("Mac", "gpu")}, [{"machine": "kind:Mac"}]), (cpu | {("Mac", "gpu")}, [{"processor": "cpu"}, {"machine": "kind:Mac", "processor": "gpu"}])):
+            self.assertEqual(words, tool.named(at, set(EVERY)))
+            self.assertEqual(at, {p for p in EVERY if any(tool.read_lists.is_here(w, "some machine", *p) for w in words)})
+
+    def test_any_choice_can_be_written(self):
+        """Each platform and processor can select one or two of four files of the same bit width, regardless of earlier selections. Files of other widths and manual selections for
+        a single machine, stay as they are, and a second time changes nothing."""
+        dice = random.Random(1)
+        rows = [line(key) for key in "abcd"]
+        for n in range(300):
+            with self.subTest(n):
+                wanted = {place: set(dice.sample("abcd", dice.choice((1, 1, 1, 2)))) for place in dice.sample(EVERY, dice.randint(1, 6))}
+                before = [dict(r, first_on=[{"machine": "kind:Mac"}]) if dice.random() < .3 else dict(r) for r in dice.sample(rows, 4)]
+                before.insert(dice.randint(0, 4), wide := line("wide", "8"))
+                before[0] = dict(before[0], first_on=[{"machine": "my phone"}]) if before[0] is not wide else before[0]
+                hand = before[0].get("first_on")
+                after = tool.arranged(before, "4", wanted)
+                self.assertEqual([], list(tool.disagreements(after, {("m", "gguf", "4"): wanted})))
+                self.assertEqual((sorted(r["id"] for r in before), wide), (sorted(r["id"] for r in after), next(r for r in after if r["id"] == "wide")))
+                if hand == [{"machine": "my phone"}]:
+                    self.assertIn(hand[0], next(r for r in after if r["id"] == before[0]["id"])["first_on"])
+                self.assertEqual(after, tool.arranged(after, "4", wanted))
+
+    def test_machines_that_nobody_tracks(self):
+        """Include files shared by all tracked machines on that processor and retain manual Linux and Windows selections."""
+        for wants, other in (({"b"}, "a"), ({"b", "c"}, "a"), ({"a"}, "b")):
+            with self.subTest(wants):
+                wanted = {(kind, cpu): wants if cpu == "cpu" else {other} if kind == "Mac" else {"c"} for kind, cpu in EVERY}
+                after = tool.arranged([line(key) for key in "abc"], "4", wanted)
+                for kind in tool.OTHERS:
+                    self.assertEqual(wants, tool.run.first_of_each(after, "", kind, "cpu"))
+                self.assertEqual([], list(tool.disagreements(after, {("m", "gguf", "4"): wanted})))
+                plain = [line(key) for key in "abc"]
+                self.assertEqual(wants != {"a"}, any("on Linux cpu" in text for text in tool.disagreements(plain, {("m", "gguf", "4"): wanted})))
+                by_hand = [dict(line("d"), first_on=[{"machine": "kind:Linux"}, {"machine": "kind:Windows"}]), *after]
+                self.assertEqual([], list(tool.disagreements(by_hand, {("m", "gguf", "4"): wanted})))
+                self.assertIn("d", tool.run.first_of_each(by_hand, "", "Linux", "cpu"))
+
+    def test_a_file_that_its_page_names_for_another_processor(self):
+        """The list of tracked models runs it on a CPU all the same: no line is written for that place, and it is named."""
+        rows = [line("a", made_for=[{"processor": "gpu"}]), line("b"), line("c")]
+        fit, out = tool.fitting(rows, {("m", "gguf", "4"): {place: {"c"} if place == ("Mac", "gpu") else {"a"} for place in EVERY}})
+        self.assertEqual({("m", "gguf", "4"): {place: {"c"} if place == ("Mac", "gpu") else {"a"} for place in EVERY if place[1] == "gpu"}}, fit)
+        self.assertEqual([f"m gguf 4 on {kind} cpu: a is left out, its page names it for the gpu." for kind, cpu in EVERY if cpu == "cpu"], out)
+        after = tool.arranged(rows, "4", fit["m", "gguf", "4"])
+        self.assertEqual([], list(tool.disagreements(after, fit)))
+        self.assertNotIn("a", tool.run.first_of_each(after, "", "Mac", "cpu"))
+
+    def test_a_file_that_its_page_names_for_phones(self):
+        """Linux and Windows take what all tracked machines take, but not a file that its page does not name for them."""
+        rows = [line("a", made_for=[{"machine": f"kind:{kind}", "processor": "gpu"} for kind in ("Mac", "iPhone", "Android")] + [{"machine": "kind:Linux", "processor": "cpu"}]), line("b")]
+        wanted = {("m", "gguf", "4"): {place: {"a"} for place in EVERY if place[1] == "gpu"}}
+        after = tool.arranged(rows, "4", wanted["m", "gguf", "4"])
+        self.assertEqual([], [text for text in tool.disagreements(after, wanted) if "Linux" in text])
+
+    def test_what_the_tracked_models_run(self):
+        """A file is found by its content, whose line may name another repository, else by its place. The one without a line is named."""
+        rows = [line("a", mark="sha256:1"), line("b", mark="sha256:2"), line("with a draft", mark="sha256:3", **{"with": {"draft": "hf:org/repo/d"}})]
+        answers = {("mac", "gpu"): ("other/repo/a", "1"), ("mac", "cpu"): ("org/repo/b", None), ("ios", "gpu"): ("org/repo/with a draft", "3")}
+        def pick(model, group, runtime, cpu, platform):
+            name, sha = answers.get((platform, cpu), (None, None))
+            return name and {"name": name, "sha256": sha}
+        models = SimpleNamespace(load=lambda: {"models": [{}]}, pick=pick, ref_of=lambda f: f["name"])
+        with patch.dict(sys.modules, model_list=models, model_files=SimpleNamespace(SETS=("w4",), RUNTIMES=("one",), EXTRA_RUNTIMES=())):
+            wanted, missing = tool.tracked(rows)
+        self.assertEqual({("m", "gguf", "4"): {("Mac", "gpu"): {"a"}, ("Mac", "cpu"): {"b"}}}, wanted)
+        self.assertEqual(["hf:org/repo/with a draft"], missing)
+
+    def test_the_command(self):
+        """It writes the lines, ends with 0 when every place agrees, and names a file that has no line."""
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            lists = root / "next/lists"
+            lists.mkdir(parents=True)
+            rows = [line("a"), line("b"), line("wide", "8")]
+            tables = {"models": [{"id": "m", "label": "M", "base": "org/m"}], "facts": [{"id": "bits", "label": "Bits", "words": "{value} bit", "apart": True}],
+                      "processors": [{"id": "cpu", "label": "CPU"}, {"id": "gpu", "label": "GPU"}], "files": rows}
+            for name, some in tables.items():
+                (lists / (name + ".jsonl")).write_text("".join(json.dumps(r) + "\n" for r in some), encoding="utf-8")
+            wanted = {("m", "gguf", "4"): {place: {"b"} if place == ("Mac", "gpu") else {"a"} for place in EVERY}}
+            def call(missing, *more):
+                with patch.object(tool, "ROOT", root), patch.object(tool, "tracked", lambda files: (wanted, missing)), \
+                        patch.object(sys, "argv", ["first_on.py", *more]), redirect_stdout(io.StringIO()) as out:
+                    return tool.main(), out.getvalue()
+            text = (lists / "files.jsonl").read_text(encoding="utf-8")
+            code, out = call([], "--dry-run")
+            self.assertEqual((0, text), (code, (lists / "files.jsonl").read_text(encoding="utf-8")), out)
+            code, out = call([])
+            self.assertEqual((0, True), (code, "first_on: b" in out), out)
+            files = tool.read_lists.read(lists)["files"]
+            self.assertEqual(([{"machine": "kind:Mac", "processor": "gpu"}], None, None), tuple(files[key].get("first_on") for key in ("b", "a", "wide")))
+            text = (lists / "files.jsonl").read_text(encoding="utf-8")
+            (lists / "files.jsonl").write_text(text.replace('"id": "a",', '"id": "a", "made_for": [{"processor": "gpu"}],').replace('"id":"a",', '"id":"a","made_for":[{"processor":"gpu"}],'),
+                                               encoding="utf-8")
+            code, out = call([], "--dry-run")
+            self.assertEqual((0, True), (code, "m gguf 4 on Mac cpu: a is left out, its page names it for the gpu." in out), out)
+            (lists / "files.jsonl").write_text(text, encoding="utf-8")
+            code, out = call(["hf:org/repo/new.gguf"])
+            self.assertEqual(1, code)
+            self.assertIn("python3 next/add.py file hf:org/repo/new.gguf --shared", out)
+            self.assertIn("0 lines changed", out)
+
+
+class OfASample(unittest.TestCase):
+    def test_real_lines_come_out_as_they_stand(self):
+        """Four models as they stood on 30 December 2026, with the choice that scripts/model_list.py makes of them: the public list of tracked models
+        moves on every day, and so do the answers that its files gave (`records`; the sample has them in its lines). Whether today's lists agree with it says the tool itself: python3 next/tools/first_on.py --dry-run"""
+        import model_list
+        sample = Path(tool.__file__).with_name("sample")
+        tracked = json.loads((sample / "models/tracked-models.json").read_text(encoding="utf-8"))
+        real = (sample / "lists/files.jsonl").read_bytes()
+        bare = b"".join(json.dumps({k: v for k, v in json.loads(line).items() if k != "first_on"}).encode() + b"\n" for line in real.splitlines())
+        self.assertNotEqual(real.count(b'"first_on"'), 0)
+        for name, lines in (("as they stand", real), ("without their places", bare)):
+            with self.subTest(name), TemporaryDirectory() as folder:
+                root, said = Path(folder).resolve(), io.StringIO()
+                (root / "next/lists").mkdir(parents=True)
+                for one in ("facts.jsonl", "processors.jsonl"):
+                    copyfile(tool.ROOT / "next/lists" / one, root / "next/lists" / one)
+                copyfile(sample / "lists/models.jsonl", root / "next/lists/models.jsonl")
+                files = root / "next/lists/files.jsonl"
+                files.write_bytes(lines)
+                with patch.object(tool, "ROOT", root), patch.multiple(model_list, load=lambda: tracked, records=lambda: {}), \
+                        patch.object(sys, "argv", ["first_on.py"]), redirect_stdout(said):
+                    ended = tool.main()
+                self.assertEqual(0, ended, said.getvalue()[-2000:])
+                after = files.read_bytes()
+                if lines is real:
+                    self.assertEqual(real, after)
+                else:
+                    self.assertGreater(after.count(b'"first_on"'), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

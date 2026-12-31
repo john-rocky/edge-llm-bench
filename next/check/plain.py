@@ -1,0 +1,299 @@
+"""Follow published references and claimed destinations without replaying the choices."""
+import json
+from math import isfinite
+import re
+from collections import Counter, defaultdict
+from .records import index, claimed_launches
+from .identity import Files
+from .column import encode, read
+from .evidence import AXES, positive, tie, release, present, printed, metadata, release_group
+
+PRIVATE = re.compile(r"(?i)([/\\](?:home|users)[/\\]|serial[ _-]*(?:number|no|num|id)?\s*['\"]?[:=]|s/n:)")
+
+def clean(errors):
+    return list(dict.fromkeys("Private home folder or serial number in diagnostic (withheld)"
+                if PRIVATE.search(e) else e.replace("\n","\\n") for e in errors))
+
+def place(row,rt="*",mode="all",m="*",i="*"):
+    return f"Row {row}, runtime {rt}, view {mode}, measure {m}, number {i}"
+
+def reason_for(reasons,view,missing):
+    default = reasons.get("*")
+    reason = reasons.get(view,default if missing else None)
+    if isinstance(reason,dict):
+        base = default if isinstance(default,dict) else dict.fromkeys(missing,default)
+        return {m:base[m] for m in sorted(missing) if m in base} | reasons.get(view,{})
+    return reason
+
+
+def day_for(row,v):
+    day = row.get("day")
+    return day.get(v) if isinstance(day,dict) else day
+
+
+def valid_value(value, key, measure):
+    number = value[key]
+    if positive(number):
+        return True
+    # A speed estimate can reach or cross zero at its open lower end.
+    return (key == "low" and value.get("how") == "estimate"
+            and type(number) in (int,float) and isfinite(number)
+            and (number == 0 or measure.get("better") == "high"))
+
+
+def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=()):
+    numbers, seen, claims = view["numbers"], Counter(), defaultdict(list)
+    for name,doc in (("view",view),("pairs",pairs),("inputs",inputs)):
+        if not isinstance(doc,dict if name=="view" else list):
+            raise ValueError(f"{name} has incorrect type {type(doc).__name__}")
+        try:
+            text = json.dumps(doc,allow_nan=False,ensure_ascii=False)
+        except ValueError:
+            errors.append(f"{name} expected only finite JSON numbers")
+            text = str(doc)
+        if PRIVATE.search(text):
+            errors.append(f"{name} expected public fields, found home folder or serial number")
+    catalogs = {name:{line["id"] for line in view[name] if isinstance(line.get("id"),str)}
+                for name in [*(k+"s" for k in AXES),"measures","views"]}
+    for name,ids in catalogs.items():
+        if len(ids) != len(view[name]):
+            errors.append(f"Page {name} needs one entry per text id")
+    if set(numbers) != {str(i+1) for i in range(len(numbers))}:
+        errors.append("Number ids must run from 1 without gaps")
+    listed = {c["id"] for c in view["conditions"] if c.get("listed") is True}
+    display = defaultdict(set)
+    days = {v["id"] for v in view["views"] if v.get("one_day")}
+    if sources is None:
+        sources = index(xs,inputs=inputs)
+    files = Files(lists,xs)
+    destinations = defaultdict(set)
+    covered = defaultdict(set)
+
+    originals = defaultdict(list)
+    for entry in inputs:
+        if entry.get("went") != "duplicate":
+            originals[entry.get("source")].append(entry.get("to"))
+    for entry in inputs:
+        p,to = entry.get("source"),entry.get("to")
+        key = (p,entry.get("record"))
+        seen[key] += 1
+        if not isinstance(p,str) or not p.strip() or "record" not in entry or "why" not in entry:
+            errors.append(f"Input {p} needs source, record and why, found {entry}")
+        sentence = isinstance(entry.get("why"),str) and entry["why"].strip()
+        other_kind = (entry.get("went") == "left-out" and
+                      (key in exclusions or entry.get("why") == "Another kind of measurement"))
+        if key not in sources and (other_kind or entry.get("went") in ("duplicate","unreadable")):
+            # A duplicate names the record that it repeats, and may name its numbers.
+            copy = entry.get("went") == "duplicate"
+            if not sentence or not (to in originals.get(entry["why"].removeprefix("Duplicate of "),()) if copy else to == []):
+                errors.append(f"Input {p} has no launch, expected reasoned exclusion or the numbers of the record that it repeats, got {entry}")
+            continue
+        if key not in sources:
+            errors.append(f"Input {p} names wrong launch {entry.get('record')}, expected reasoned exclusion")
+            continue
+        group = sources[key]
+        if (entry.get("went") == "number" and isinstance(to,list) and 0<len(to)<=len(group)
+                and all(type(i) is int for i in to) and len(set(to))==len(to)):
+            resolved = claimed_launches(numbers,to,group)
+            for i,x in resolved:
+                covered[p].add(x["id"])
+                claims[i].append(metadata(x,lists))
+                destinations[x["id"]].add(i)
+            if ({i for i,_ in resolved} != set(to) or any(str(i) not in numbers for i in to)
+                    or entry.get("why") not in ("",None)):
+                errors.append(f"Record {p} needs existing numbers without exclusion, got {entry}")
+        elif entry.get("went") != "left-out" or to != [] or not sentence:
+            errors.append(f"Record {p} needs exactly one destination per contributing launch or a reason, got {entry}")
+    for p in sorted(sources.loose.keys() - {p for p,_ in seen}):
+        errors.append(f"Record path {p} expected once in inputs, got 0")
+    listed_lids = {lid for n in numbers.values() for lid in n.get("launches",[])}
+    for p,group in sources.loose.items():
+        for x in group:
+            if x["id"] not in covered[p] and not x.get("broken") and x["id"] in listed_lids:
+                errors.append(f"Record {p} expected once in inputs for launch {x['id']}")
+    for lid,ids in destinations.items():
+        if len(ids)>1:
+            errors.append(f"Launch {lid} has {len(ids)} destinations {sorted(ids)}, expected one")
+    for path in sorted(sources.keys() | seen.keys(),key=repr):
+        if seen[path] != 1:
+            errors.append(f"Record {path} expected once in inputs, got {seen[path]}")
+    keys, occurrences, shown, green, rows = {}, Counter(), {}, set(), set()
+    for key,n in numbers.items():
+        i = int(key)
+        loc = place(tuple(claims[i][0].get(k) for k in AXES[:4]) if claims[i] else "?",n.get("runtime"),i=i)
+        if not isinstance(key,str) or str(i) != key or i<1 or not claims[i]:
+            errors.append(f"Number {key} needs a decimal text id and a launch group, got {len(claims[i])} sources")
+        if claims[i]:
+            # Several records may name the same number. Count a launch's
+            # sources from its evidence, independently of repeated claims.
+            claims[i] = list({a["id"]:a for a in claims[i]}.values())
+            x = claims[i][0]
+            keys[i] = release_group(lists,x), release(x), tie(x,claims[i])
+            marks = {a["program_mark"] for a in claims[i] if a.get("program_mark")}
+            if len(marks)>1:
+                errors.append(f"{loc} mixes different program marks {sorted(marks)}, expected at most one")
+            for a in claims[i][1:]:
+                changed = [k for k in (*AXES[:-2],"runtime","program","release","unit","system","settings","conditions",
+                           "draft","context","set","apart") if encode(a.get(k)) != encode(x.get(k))]
+                if changed or files.group(a["file"]) != files.group(x["file"]):
+                    errors.append(f"{loc} mixes different {changed or 'files'} in launches {x['id']} and {a['id']}")
+            ids = sorted({a["id"] for a in claims[i]})
+            record_count = sum(len(a.get("records") or a["source"]) for a in claims[i])
+            if type(n.get("records")) is not int or n.get("records") != record_count:
+                errors.append(f"{loc} shows records {n.get('records')}, expected {record_count} input records")
+            if type(n.get("runs")) is not int or n.get("runs") != len(ids):
+                errors.append(f"{loc} shows runs {n.get('runs')}, expected {len(ids)} distinct launches")
+            if "launches" in n and (not isinstance(n["launches"],list) or sorted(n["launches"]) != ids):
+                errors.append(f"{loc} has wrong launches {n['launches']}, expected {ids}")
+        if not isinstance(n.get("values"),dict):
+            errors.append(f"{loc} expected values object, got {n.get('values')}")
+            continue
+        for k,value in n.items():
+            if k in ("details","sources","program_mark") or (not present(value) and k != "order"):
+                errors.append(f"{loc} must omit {k}")
+        for m,v in n["values"].items():
+            required = ("low","v","high")
+            numeric = [k for k in ("low","v","high") if k in v and not
+                       (k != "v" and v[k] is None and v.get("how") == "estimate")]
+            where = loc.replace("measure *", "measure "+m)
+            if (v.get("how","timed") not in ("timed","outside","estimate")
+                    or m not in catalogs["measures"] or not set(required).issubset(v)
+                    or not all(valid_value(v,k,lists.get("measures",{}).get(m,{})) for k in numeric)):
+                errors.append(f"{where} expected listed measure with valid finite values, got {v}")
+            elif any(printed(v[k]) != v[k] for k in numeric):
+                errors.append(f"{where} exceeds seven significant digits, got {v}")
+            elif ((m not in ("memory_mb", "memory_steady_mb") and v.get("how") != "estimate"
+                   and not v["low"] <= v["v"] <= v["high"])
+                  or None not in (v["low"],v["high"]) and v["low"]>v["high"]):
+                # An estimate has the value that a table prints. It is made with another first step than the ends and can lie a little outside them.
+                errors.append(f"{where} value {v['v']} outside bounds {v}")
+            if "order" in v:
+                clock = v["order"]
+                if (v.get("how") == "estimate" or not isinstance(clock,dict) or set(clock) != set(required)
+                        or not all(positive(x) and printed(x) == x for x in clock.values())
+                        or not clock["low"] <= clock["v"] <= clock["high"]):
+                    errors.append(f"{where} invalid order values {clock}")
+    owners, members = {}, {}
+    for row in view["rows"]:
+        rid = row.get("id")
+        if not isinstance(rid,str) or not rid or rid in rows:
+            errors.append(f"Row {rid} expected a unique text id, got {rid!r}")
+        rows.add(rid)
+        for k in AXES[:-1]:
+            if row.get(k) not in catalogs[k+"s"]:
+                errors.append(f"Row {rid} expected catalogued {k}, got {row.get(k)}")
+        for rt,c in row["cells"].items():
+            ids = c.get("all")
+            loc = place(rid,rt)
+            if rt not in catalogs["runtimes"] or not isinstance(ids,list) or any(type(i)!=int for i in ids):
+                errors.append(f"{loc} expected known runtime with integer ids, got {ids}")
+                continue
+            members[rid,rt] = set(ids)
+            occurrences.update(ids)
+            owners.update(dict.fromkeys(ids,(rid,rt)))
+            here = set(ids)
+            for i in ids:
+                owner = numbers.get(str(i),{}).get("runtime")
+                if owner != rt:
+                    errors.append(f"{loc} includes number {i} of different runtime {owner}, expected {rt}")
+            for a,z in zip(ids,ids[1:]):
+                if a not in keys or z not in keys:
+                    continue
+                group_a, release_a, tie_a = keys[a]
+                group_z, release_z, tie_z = keys[z]
+                if (group_a, release_z, tie_a) > (group_z, release_a, tie_z):
+                    errors.append(f"{loc} puts {z} after older {a}, expected newer first")
+            for k in ("show","why","beside","best"):
+                for v in c.get(k,{}):
+                    if v not in catalogs["views"] and (k,v)!=("why","*"):
+                        errors.append(f"{loc} expected known view in {k}, got {v}")
+            for v in sorted(catalogs["views"]):
+                picks = c.get("show",{}).get(v,{})
+                why = c.get("why",{})
+                if not isinstance(picks,dict):
+                    errors.append(f"{place(rid,rt,v)} show has wrong form {picks}, expected object")
+                    continue
+                missing = catalogs["measures"]-picks.keys()
+                reason = reason_for(why,v,missing)
+                detailed = (isinstance(reason,dict) and reason.keys()==missing
+                            and all(isinstance(s,str) and s.strip() for s in reason.values()))
+                if missing and not detailed and not (isinstance(reason,str) and reason.strip()):
+                    errors.append(f"{place(rid,rt,v)} lacks a sentence for {sorted(catalogs['measures']-picks.keys())}, got {reason}")
+                for m,i in picks.items():
+                    n = numbers.get(str(i),{})
+                    if type(i)!=int or i not in here or m not in (n.get("values") or {}):
+                        errors.append(f"{place(rid,rt,v,m,i)} expected a value from {ids}, got {i!r}")
+                    elif v in days and n["day"] != day_for(row,v):
+                        expected_day = day_for(row,v)
+                        errors.append(f"{place(rid,rt,v,m,i)} different day {n['day']}, expected {expected_day}")
+                    else:
+                        shown[v,m,i] = (rid,rt)
+                        display[i].add(v)
+                for m in c.get("best",{}).get(v,[]):
+                    k = (v,m,picks.get(m))
+                    if m not in picks or row["condition"] not in listed or k in green:
+                        errors.append(f"{place(rid,rt,*k)} cannot be best here, expected one mark on a listed choice")
+                    green.add(k)
+    for i in map(int,numbers):
+        if occurrences[i]!=1:
+            errors.append(f"{place('*',i=i)} occurs {occurrences[i]} times in all, expected once")
+    for change in view.get("changes",[]):
+        rid,rt,m = (change.get(k) for k in ("row","runtime","measure"))
+        ids = [change.get("from"),change.get("to")]
+        if (not positive(change.get("percent")) or change.get("way") not in ("slower","faster")
+                or any(type(i) is not int or i not in members.get((rid,rt),())
+                       or m not in numbers.get(str(i),{}).get("values",{}) for i in ids)):
+            errors.append(f"{place(rid,rt,'history',m,ids)} shows change {change}, expected two values "
+                          "of the cell, slower or faster and a positive percent")
+    comparable = set()
+    rank = {line["id"]:i for i,line in enumerate(view["runtimes"])}
+    for p in pairs:
+        v,m,a,z = (p.get(k) for k in ("view","measure","a","b"))
+        ra,rz = shown.get((v,m,a)),shown.get((v,m,z))
+        if p.get("strongest") is True:
+            rz = owners.get(z)
+            if (not ra or not rz or ra[0] != rz[0] or p.get("row") != ra[0] or ra[1] == rz[1]
+                    or (v,m,z) in shown or m not in (numbers[str(z)].get("values") or {})
+                    or type(a)!=int or type(z)!=int):
+                errors.append(f"Expected a shown number and a hidden opponent in its row, got {p}")
+        elif not ra or not rz or ra[0]!=p.get("row") or ra[1]==rz[1] or type(a)!=int or type(z)!=int:
+            errors.append(f"Expected two displayed numbers from different runtimes in row of {a}, got {p}")
+        elif rank[ra[1]] >= rank[rz[1]]:
+            errors.append(f"Pair {v}, {m}, {a}, {z} is out of runtime order")
+        if ra and rz and (p.get("row_b") != (rz[0] if ra[0]!=rz[0] else None)):
+            errors.append(f"{place(ra[0],ra[1],v,m,a)} pair row_b {p.get('row_b')}, expected row of {z} across columns")
+        # An estimate alone leaves a printed answer even with may false.
+        told = isinstance(p.get("why"),str) and bool(p["why"].strip())
+        best = p.get("for_best")
+        order = p.get("order")
+        compared = p.get("may") is True or (told and p["why"].split("; ",1)[0] == "an estimate that does not decide it")
+        if order == "open":
+            valid = told and (best in ("a","b","same") if compared else "for_best" not in p)
+        else:
+            valid = (p.get("may") and not told and order in ("a","b","same")
+                     and best in (None,"a","b","same") and best != order)
+        if "veto" in p:
+            ids = p["veto"]
+            if (not isinstance(ids,list) or not ids or not all(type(i) is int for i in ids)
+                    or ids != [i for i in (z,a) if i in ids]):
+                errors.append(f"Pair {v}, {m}, {a}, {z} has invalid veto {ids}")
+        if type(p.get("may")) is not bool or not valid:
+            errors.append(f"Pair {v}, {m}, {a}, {z} has inconsistent may, order, why or for_best")
+        if compared and not p.get("strongest"):
+            comparable.update(((v,m,a),(v,m,z)))
+        loser = {"a":z,"b":a}.get(p.get("for_best") or p.get("order"))
+        if compared and (v,m,loser) in green and (not p.get("strongest") or loser==a):
+            rt = shown.get((v,m,loser),(None,"?"))[1]
+            errors.append(f"{place(p.get('row'),rt,v,m,loser)} marked best but loses in {p}")
+    for v,m,i in sorted(green-comparable):
+        rid,rt = shown.get((v,m,i),("?","?"))
+        errors.append(f"{place(rid,rt,v,m,i)} marked best without a comparable pair")
+    return display
+
+def faults(launches,lists,view,pairs,inputs,options=None):
+    errors = []
+    try:
+        inspect(launches,read(lists),view,pairs,inputs,errors)
+    except (ValueError,TypeError,KeyError,AttributeError,IndexError,OverflowError) as e:
+        errors.append(f"Expected valid table references, found {e}")
+    return clean(errors)

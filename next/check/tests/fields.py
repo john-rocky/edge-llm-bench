@@ -1,0 +1,37 @@
+"""Define the field names shared by the table tests."""
+
+ID, LABEL, ABOUT, LINK, KIND = "id", "label", "about", "link", "kind"
+MACHINE, PROCESSOR, MODEL, TASK = "machine", "processor", "model", "task"
+UNIT, SYSTEM, RUNTIME, PROGRAM = "unit", "system", "runtime", "program"
+RELEASE, ORDER, FILE, MARK = "release", "order", "file", "mark"
+SET, START, DAY, SESSION = "set", "start", "day", "session"
+DRAFT, CONTEXT, FILE_MARK = "draft", "context", "file_mark"
+CONDITIONS, SETTINGS, CONDITION = "conditions", "settings", "condition"
+NAME, PUBLIC, BITS, BYTES = "name", "public", "bits", "bytes"
+PASSES, COUNTS, ROLE, REPLY = "passes", "counts", "role", "reply_tokens"
+VALUES, V, LOW, HIGH, HOW = "values", "v", "low", "high", "how"
+TIMED, ESTIMATE = "timed", "estimate"
+TTFT, DECODE, TOTAL = "ttft_ms", "decode_tps", "total_ms"
+NOTES, SOURCE, BROKEN, COMMAND = "notes", "source", "broken", "command"
+MACHINES, PROCESSORS, MODELS, TASKS = "machines", "processors", "models", "tasks"
+RUNTIMES, MEASURES, VIEWS = "runtimes", "measures", "views"
+FACTS, COLUMNS, FILES = "facts", "columns", "files"
+WIDTHS, ANSWERS, REASONS = "widths", "answers", "reasons"
+OK, TEXT, MEASURE, PERCENT = "ok", "text", "measure", "percent"
+USUAL, APART, WHEN, LISTED = "usual", "apart", "when", "listed"
+BETTER, DIGITS, ONE_DAY = "better", "digits", "one_day"
+CONTRACT, MADE, AT = "contract", "made", "at"
+ROWS, CELLS, NUMBERS, LEFT_OUT = "rows", "cells", "numbers", "left_out"
+ALL, SHOW, BEST, BESIDE, WHY = "all", "show", "best", "beside", "why"
+RUNS, COMPLETE, LAUNCHES = "runs", "complete", "launches"
+WHAT, RECORD, WENT, TO = "what", "record", "went", "to"
+NUMBER, LEFT = "number", "left-out"
+ROW, VIEW, A, B, MAY = "row", "view", "a", "b", "may"
+NEWEST, FASTEST = "newest", "fastest"
+MODES = (NEWEST, FASTEST, DAY)
+BASE = (MACHINE, PROCESSOR, MODEL, TASK)
+INDEX = dict(zip(BASE + (CONDITION, RUNTIME, MEASURE, VIEW),
+                 (MACHINES, PROCESSORS, MODELS, TASKS, CONDITIONS, RUNTIMES, MEASURES, VIEWS)))
+REQUIRED = BASE + (RUNTIME, FILE, DAY, PASSES)
+PRIVATE = "Not a machine of this table"
+NO_DAY, NO_FILE, NO_DATA = "Not measured that day", "No file with checked answers", "Not measured yet"

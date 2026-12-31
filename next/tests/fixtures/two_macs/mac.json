@@ -1,0 +1,194 @@
+[
+  {
+    "id": "98C99634-0E4B-4283-8E20-E387F9A5F584",
+    "device": {
+      "isLowPowerModeEnabled": false,
+      "batteryState": "unknown",
+      "batteryLevel": -1,
+      "initialThermalState": "nominal",
+      "buildConfiguration": "Release",
+      "systemVersion": "Version 27.0 (Build 26A428)",
+      "physicalMemoryMB": 131072,
+      "modelIdentifier": "Mac16,9",
+      "processorCount": 16,
+      "systemName": "macOS"
+    },
+    "model": {
+      "displayName": "Qwen3 0.6B (.litertlm, dynamic wi4b32 GPU build)",
+      "parameterCountB": 0.6,
+      "hfRepoId": "litert-community/Qwen3-0.6B",
+      "quantization": "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-graph build 2026-08-04)",
+      "onDiskSizeMB": 344,
+      "primaryFile": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+      "id": "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32",
+      "hfFilePatterns": [
+        "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+      ],
+      "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0"
+    },
+    "runtime": "litert-lm",
+    "task": "native-benchmark-1024x256",
+    "timestamp": "2026-12-29T06:10:01Z",
+    "engineVersion": "v0.21.0",
+    "modelRevision": "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
+    "metrics": {
+      "promptTokenCount": 1024,
+      "generatedTokenCount": 256,
+      "contextTokensConfigured": 2048
+    },
+    "passes": [
+      {
+        "n": 1,
+        "promptTokensPerSecond": 10103.049028173014,
+        "decodeTokensPerSecond": 399.9116601391372,
+        "firstTokenLatencyMS": 103.856093
+      },
+      {
+        "n": 2,
+        "promptTokensPerSecond": 10874.70198112857,
+        "decodeTokensPerSecond": 405.05284949205077,
+        "firstTokenLatencyMS": 96.6323135
+      },
+      {
+        "n": 3,
+        "promptTokensPerSecond": 10870.642150382022,
+        "decodeTokensPerSecond": 408.2979105257139,
+        "firstTokenLatencyMS": 96.647859
+      },
+      {
+        "n": 4,
+        "promptTokensPerSecond": 10857.497476824678,
+        "decodeTokensPerSecond": 406.0377760195038,
+        "firstTokenLatencyMS": 96.775534
+      }
+    ]
+  },
+  {
+    "id": "77D71DBC-9662-4A87-A1CB-C2A565E29273",
+    "device": {
+      "isLowPowerModeEnabled": false,
+      "modelIdentifier": "Mac16,9",
+      "physicalMemoryMB": 131072,
+      "systemName": "macOS",
+      "initialThermalState": "nominal",
+      "processorCount": 16,
+      "buildConfiguration": "Release",
+      "batteryState": "unknown",
+      "systemVersion": "Version 27.0 (Build 26A428)",
+      "batteryLevel": -1
+    },
+    "model": {
+      "hfFilePatterns": [
+        "Qwen3-0.6B-Q4_0.gguf"
+      ],
+      "primaryFile": "Qwen3-0.6B-Q4_0.gguf",
+      "displayName": "Qwen3-0.6B (w4)",
+      "onDiskSizeMB": 429,
+      "id": "ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0",
+      "quantization": "body Q4_0; embedding Q4_0; head Q4_0",
+      "parameterCountB": 0.75,
+      "hfRepoId": "ggml-org/Qwen3-0.6B-GGUF",
+      "sha256": "da2572f16c06133561ce56accaa822216f2391ef4d37fba427801cd6736417d4"
+    },
+    "runtime": "llama.cpp",
+    "task": "native-benchmark-1024x256",
+    "timestamp": "2026-12-29T06:14:32Z",
+    "engineVersion": "b13368",
+    "modelRevision": "afe8ad3577aa22500b3cd1c880f153b3b0e1cae8",
+    "metrics": {
+      "promptTokenCount": 1024,
+      "generatedTokenCount": 256,
+      "contextTokensConfigured": 2048
+    },
+    "passes": [
+      {
+        "n": 1,
+        "promptTokensPerSecond": 8417.031922253078,
+        "decodeTokensPerSecond": 385.8649186445649,
+        "firstTokenLatencyMS": 121.6580867767334
+      },
+      {
+        "n": 2,
+        "promptTokensPerSecond": 10745.020341891888,
+        "decodeTokensPerSecond": 398.64304136031313,
+        "firstTokenLatencyMS": 95.29995918273926
+      },
+      {
+        "n": 3,
+        "promptTokensPerSecond": 10718.366343823853,
+        "decodeTokensPerSecond": 403.2346768676674,
+        "firstTokenLatencyMS": 95.53694725036621
+      },
+      {
+        "n": 4,
+        "promptTokensPerSecond": 10741.862685686203,
+        "decodeTokensPerSecond": 407.83423333144583,
+        "firstTokenLatencyMS": 95.32797336578369
+      }
+    ]
+  },
+  {
+    "id": "C067445E-BCA2-4D79-929F-DAAA3607FC81",
+    "device": {
+      "physicalMemoryMB": 131072,
+      "systemName": "macOS",
+      "isLowPowerModeEnabled": false,
+      "batteryState": "unknown",
+      "batteryLevel": -1,
+      "buildConfiguration": "Release",
+      "systemVersion": "Version 27.0 (Build 26A428)",
+      "processorCount": 16,
+      "modelIdentifier": "Mac16,9",
+      "initialThermalState": "nominal"
+    },
+    "model": {
+      "id": "mlx-community/Qwen3-0.6B-4bit",
+      "primaryFile": "",
+      "quantization": "Q4",
+      "parameterCountB": 0.6,
+      "hfRepoId": "mlx-community/Qwen3-0.6B-4bit",
+      "hfFilePatterns": [
+        "*"
+      ],
+      "onDiskSizeMB": 350,
+      "displayName": "Qwen3-0.6B (4-bit)",
+      "sha256": "ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00"
+    },
+    "runtime": "mlx-swift",
+    "task": "native-benchmark-1024x256",
+    "timestamp": "2026-12-29T06:16:32Z",
+    "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+    "modelRevision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+    "metrics": {
+      "promptTokenCount": 1024,
+      "generatedTokenCount": 256,
+      "contextTokensConfigured": 2048
+    },
+    "passes": [
+      {
+        "n": 1,
+        "promptTokensPerSecond": 5116.982370402053,
+        "decodeTokensPerSecond": 386.4144546557403,
+        "firstTokenLatencyMS": 200.11794567108154
+      },
+      {
+        "n": 2,
+        "promptTokensPerSecond": 11738.427301138732,
+        "decodeTokensPerSecond": 385.2143382980769,
+        "firstTokenLatencyMS": 87.23485469818115
+      },
+      {
+        "n": 3,
+        "promptTokensPerSecond": 11751.483094972953,
+        "decodeTokensPerSecond": 383.7085572394787,
+        "firstTokenLatencyMS": 87.13793754577637
+      },
+      {
+        "n": 4,
+        "promptTokensPerSecond": 11731.661923433592,
+        "decodeTokensPerSecond": 383.4430696534327,
+        "firstTokenLatencyMS": 87.28516101837158
+      }
+    ]
+  }
+]

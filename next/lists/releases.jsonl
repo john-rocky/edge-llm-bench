@@ -1,0 +1,42 @@
+{"runtime": "core-ai", "release": "0.2.0+static-inputs-patch", "order": null, "label": "0.2.0 patched"}
+{"runtime": "core-ai", "release": "0.2.0-dirty+static-inputs-patch", "order": null, "label": "0.2.0-dirty patched"}
+{"runtime": "core-ai", "release": "1.0.0-10-gbd3c539", "order": null, "label": "1.0.0+10"}
+{"runtime": "executorch", "release": "3b60683923245cf472b7323426920e15623ba361", "order": [1, 5, 1], "label": "v1.5.1"}
+{"runtime": "executorch", "release": "4776f71b6f0daa5dfc7d758d5836fc1cc0d40154", "order": [1, 6, 0], "label": "v1.6.0"}
+{"runtime": "litert", "release": "ai-edge-litert (Android AAR) 2.1.6 + qwen3-tts-sample@4dcb1a3", "order": null, "label": "2.1.6 AAR 4dcb1a3"}
+{"runtime": "litert", "release": "ai-edge-litert (Android AAR) 2.1.6 + qwen3-tts-sample@a1f5edf", "order": null, "label": "2.1.6 AAR a1f5edf"}
+{"runtime": "litert", "release": "ai-edge-litert 2.1.6 + qwen3-tts-sample@a1f5edf", "order": null, "label": "2.1.6 a1f5edf"}
+{"runtime": "litert-lm", "release": "12e5b6543934ee7a8707dbf8b8093dd232ce52d9", "order": [0, 20, 1], "label": "v0.20.1"}
+{"runtime": "litert-lm", "release": "5a1cfa11ddc9c46c81a9641224ab4204c1ae8f83", "order": [0, 20, 2], "label": "v0.20.2"}
+{"runtime": "litert-lm", "release": "771b06e1a2c7f70a399a718599109facf37e38fd", "order": [0, 19, 0], "label": "v0.19.0"}
+{"runtime": "litert-lm", "release": "83ce6067f2e2a3fb697556928f93936693ded971", "order": [0, 19, 0], "label": "v0.19.0"}
+{"runtime": "litert-lm", "release": "95df4c2a932b4917ace66fcfef6c154e8d2a6699", "order": [0, 20, 0], "label": "v0.20.0"}
+{"runtime": "litert-lm", "release": "a38b9962f8f24a65b23d2d870770e43d7da2c8f6", "order": [0, 21, 0], "label": "v0.21.0"}
+{"runtime": "litert-lm", "release": "e88157cd09316fbc8d55956c9e46a05c61c31f42", "order": [0, 20, 1], "label": "v0.20.1"}
+{"runtime": "litert-lm", "release": "head-lm2ef6baeb-rtd469ea48-xnn878f1d8c-ynn-cpuonly", "order": null, "label": "commit 2ef6baeb"}
+{"runtime": "litert-lm", "release": "latest@2026-09-18", "order": null, "label": "build of Sep 18"}
+{"runtime": "litert-lm", "release": "litertlm-android:0.17.0", "order": [0, 17, 0], "label": "v0.17.0"}
+{"runtime": "litert-lm", "release": "main@1dadd00c (LiteRT-LM main 2026-09-17 15:50 -0700 'Update dependencies of litert_lm'; bazelisk build --config=android_arm64 --enable_platform_specific_config //omni/asr:asr_runner, bazel 7.6.1, NDK 28.2.13676358, Xcode 27.0 host, 2026-09-19 06:48-06:55 JST)", "order": null, "label": "main@1dadd00c"}
+{"runtime": "litert-lm", "release": "public-0.19.0-20261029", "order": null, "label": "0.19.0, build of Oct 29"}
+{"runtime": "litert-lm", "release": "v0.19.1-qnn247", "order": null, "label": "v0.19.1 + QNN 2.47"}
+{"runtime": "llama.cpp", "release": "b11469-snapdragon", "order": [11469], "label": "b11469"}
+{"runtime": "llama.cpp", "release": "b11721-win-cpu-x64", "order": [11721], "label": "b11721"}
+{"runtime": "llama.cpp", "release": "b11721-win-cuda-13.4-x64", "order": [11721], "label": "b11721 CUDA"}
+{"runtime": "llama.cpp", "release": "b11721-win-vulkan-x64", "order": [11721], "label": "b11721 Vulkan"}
+{"runtime": "llama.cpp", "release": "b13368-snapdragon", "order": [13368], "label": "b13368 Snapdragon"}
+{"runtime": "llama.cpp", "release": "b13368-win-cpu-x64", "order": [13368], "label": "b13368 Win CPU"}
+{"runtime": "llama.cpp", "release": "b13368-win-cuda-13.5-x64", "order": [13368], "label": "b13368 CUDA"}
+{"runtime": "llama.cpp", "release": "b13368-win-vulkan-x64", "order": [13368], "label": "b13368 Vulkan"}
+{"runtime": "llama.cpp", "release": "b13642-snapdragon", "order": [13642], "label": "b13642 Snapdragon"}
+{"runtime": "llama.cpp", "release": "b13683-win-cpu-x64", "order": [13683], "label": "b13683"}
+{"runtime": "llama.cpp", "release": "b13683-win-cuda-13.5-x64", "order": [13683], "label": "b13683 CUDA"}
+{"runtime": "llama.cpp", "release": "b13683-win-vulkan-x64", "order": [13683], "label": "b13683 Vulkan"}
+{"runtime": "mlx", "release": "0bb916c67f4b9e5c682cbe02a42c701c93ab5021", "order": [0, 31, 6], "label": "0.31.6"}
+{"runtime": "mlx", "release": "60bd0d7880c82980f9481f8be78862e9b63c58a3", "order": null, "label": "swift-lm 60bd0d78"}
+{"runtime": "mlx", "release": "7ede4fd6d05f63305c1c0ebf4f8c1909a637c574", "order": [0, 33, 0], "label": "0.33.0"}
+{"runtime": "mlx", "release": "ca661dc6885f8603e911746838b60d312439a368", "order": [0, 33, 0, 3], "label": "0.33.0", "day": "2026-11-17"}
+{"runtime": "onnxruntime-genai", "release": "onnxruntime-genai 0.17.0 (release aar) + onnxruntime-android 1.30.0 (Maven)", "order": [0, 17, 0, 1, 30, 0], "label": "1.30.0"}
+{"runtime": "onnxruntime-genai", "release": "onnxruntime-genai 0.17.0 (release aar) + onnxruntime-android 1.32.0 (Maven)", "order": [0, 17, 0, 1, 32, 0], "label": "1.32.0"}
+{"runtime": "onnxruntime-genai", "release": "onnxruntime-genai 0.17.0 (release ios xcframework)", "order": [0, 17, 0], "label": "GenAI 0.17.0"}
+{"runtime": "onnxruntime-genai", "release": "onnxruntime-genai 0.17.1 + onnxruntime 1.30.0", "order": [0, 17, 1, 1, 30, 0], "label": "1.30.0"}
+{"runtime": "onnxruntime-genai", "release": "onnxruntime-genai 0.17.1 + onnxruntime 1.30.0 + onnxruntime-ep-webgpu 0.4.0", "order": [0, 17, 1, 1, 30, 0], "label": "1.30.0 WebGPU"}

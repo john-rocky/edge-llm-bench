@@ -1,0 +1,530 @@
+import argparse, ctypes, io, json, os, platform, plistlib, re, shlex, signal, socket
+import shutil, statistics, subprocess as sp, sys, tempfile, uuid
+from multiprocessing.pool import ThreadPool
+from collections import defaultdict
+from contextlib import ExitStack, redirect_stdout, suppress
+from datetime import datetime
+from pathlib import Path
+from plan import plan
+HERE = Path(__file__).resolve().parent
+GRACE, NET, WIN, HALT = 30, 60, os.name=="nt", []
+ABOUT = """Check for new releases, resume unfinished measurements and build a local results page.
+Compare new releases when possible, repeat requested measurements or refresh after 28 days. This command does not upload results."""
+ENDS = """exit code: 0 busy, no measurement or no new change, 10 measured with a new change, 1 failure or pending or abandoned work, 2 invalid command or list
+The last line of a measurement report is a JSON summary."""
+def halt(*_): HALT.append(1); raise KeyboardInterrupt
+def sweep(mark):   # an engine has a session of its own and can outlive its runner: the mark that it inherits tells it
+    if sys.platform.startswith("linux"):
+        found = []
+        for p in Path("/proc").glob("[0-9]*"):
+            with suppress(OSError):
+                if mark.encode() in (p/"environ").read_bytes().split(b"\0"): found.append(int(p.name))
+    else:
+        out = sp.run(["ps","-axEww","-o","pid=,command="],stdout=sp.PIPE,stderr=sp.DEVNULL).stdout
+        found = [int(x.split()[0]) for x in out.splitlines() if mark.encode() in x.split()]
+    for pid in found:
+        if pid!=os.getpid():
+            with suppress(OSError): os.kill(pid,9)
+def call(*args, timeout=1800, ok=(0,), said=None):
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        mark = "BENCH_WEEK_RUN="+uuid.uuid4().hex
+        p = sp.Popen([sys.executable,*args],stdout=out,stderr=err,start_new_session=not WIN,creationflags=512*WIN,
+                     env={**os.environ,**dict([mark.split("=")])})
+        if WIN:
+            k = ctypes.windll.kernel32
+            k.CreateJobObjectW.restype = ctypes.c_void_p
+            job = ctypes.c_void_p(k.CreateJobObjectW(None,None))
+            info = (ctypes.c_uint32*(36 if sys.maxsize>2**32 else 28))(0,0,0,0,8192)  # kill on close
+            if not (k.SetInformationJobObject(job,9,info,ctypes.sizeof(info)) and
+                    k.AssignProcessToJobObject(job,ctypes.c_void_p(int(p._handle)))):
+                p.kill(); k.CloseHandle(job); raise ctypes.WinError()
+        elif "--plan" in args:   # A separate watcher gets EOF even on SIGKILL.
+            code = ("import os,sys;sys.path.insert(0,sys.argv[3]);sys.stdin.read()\n"
+                    "try: os.killpg(int(sys.argv[1]),9)\n"
+                    "except OSError: pass\nimport week;week.sweep(sys.argv[2])")
+            guard = sp.Popen([sys.executable,"-S","-c",code,str(p.pid),mark,str(HERE)],
+                             stdin=sp.PIPE,stdout=out,stderr=sp.DEVNULL)
+        try: p.wait(timeout)
+        except (sp.TimeoutExpired, KeyboardInterrupt) as exc:
+            with suppress(OSError,sp.TimeoutExpired):
+                p.send_signal(signal.CTRL_BREAK_EVENT if WIN else signal.SIGTERM); p.wait(GRACE)
+            if isinstance(exc,KeyboardInterrupt): raise
+            raise ValueError(f"{args[0]} stopped at the time limit")
+        finally:
+            if WIN: k.CloseHandle(job)
+            else:
+                with suppress(ProcessLookupError): os.killpg(p.pid,9)
+                if "--plan" in args: guard.stdin.close(); guard.wait()
+            p.wait()
+            if "--plan" in args and not WIN: sweep(mark)
+        out.seek(0); err.seek(0); msg,bad = (f.read().decode(errors="replace").strip() for f in (out,err))
+        if said is not None: said[:] = dict.fromkeys(bad.splitlines())
+        if p.returncode not in ok:      # what stands before the last line is progress
+            why = f"was ended by signal {-p.returncode}" if p.returncode<0 else f"exited {p.returncode}"
+            said = (bad or msg).split("\n")[-1] if p.returncode>0 else ""
+            raise ValueError(said or f"{Path(args[0]).name} {why}")
+        return bad or msg if p.returncode else msg, p.returncode
+DAYS = "Sunday Monday Tuesday Wednesday Thursday Friday Saturday".split()
+def schedule(day, when, args):
+    hour,minute = map(int,when.split(":")); cmd = [sys.executable,str(HERE/"week.py"),*args]
+    label,index = "edge-llm-bench.week","Sun Mon Tue Wed Thu Fri Sat".split().index(day)
+    print(minute, hour, "* *", index, ("cd "+shlex.quote(os.getcwd())+" && "+shlex.join(cmd)).replace("%",r"\%"))
+    print(plistlib.dumps(dict(Label=label, WorkingDirectory=os.getcwd(), ProgramArguments=cmd,
+          StartCalendarInterval=dict(Weekday=index, Hour=hour, Minute=minute)), sort_keys=False).decode().strip())
+    said = lambda text: "'" + text.replace("'","''") + "'"     # PowerShell takes the quotes out of a line of schtasks that names C:\Program Files
+    print(f"Register-ScheduledTask {label} -Trigger (New-ScheduledTaskTrigger -Weekly -DaysOfWeek {DAYS[index]} -At {when}) "
+          f"-Action (New-ScheduledTaskAction {said(cmd[0])} {said(sp.list2cmdline(cmd[1:]))} {said(os.getcwd())})")
+class Busy(Exception): pass
+def lock(stack, file):
+    file.parent.mkdir(parents=True,exist_ok=True)
+    f = stack.enter_context(file.open("a+b")); f.seek(0)
+    try:
+        if WIN: import msvcrt; msvcrt.locking(f.fileno(),msvcrt.LK_NBLCK,1)
+        else: import fcntl; fcntl.flock(f,fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except (BlockingIOError,PermissionError):
+        f.seek(1)
+        raise Busy(f"{f.read().decode(errors='replace')} since {datetime.fromtimestamp(file.stat().st_mtime)}")
+    f.truncate(0); f.write(f" week {os.getpid()}".encode()); f.flush()
+def now(): return datetime.now().astimezone()
+def stamp(t): return datetime.fromisoformat(t.replace("Z","+00:00")).timestamp()
+def read(path): return json.loads(path.read_bytes())
+def checked(d):
+    if isinstance(d.get("error"),str): raise ValueError(d["error"])
+    return d
+def sentence(c):
+    said = [x for v in c["facts"].values() for x in (v if isinstance(v,list) else [v]) if x is not None]
+    return f"{c['runtime']} {c['way']} by {c['percent']:.0f} percent, {c['measure']}: "+", ".join(map(str,said))
+def shown(v): return f"{v:.0f}" if v>=99.95 else f"{v:.3g}"
+def speed(name,o,again,watch,view,lists):   # Summarize the speed comparison for one measurement order run during this invocation.
+    new,old = (t and t[:19] for t in (o["cause"]["new"],o["cause"]["old"]))
+    if not old:
+        return f"{name} {new}: "+("started a run for the previously missing files" if o["cause"].get("only") else
+                                  "measured again, alone" if again else
+                                  "first release here, no earlier run to compare")
+    numbers,kinds,found = view["numbers"],{m["id"]:n for n,m in enumerate(view.get("measures",[]))},[]
+    rows = {r["id"]:n for n,r in enumerate(view["rows"]) if r["machine"]==o["wanted"]["machine"]}
+    same = lambda i,t: one(lists,name,numbers[str(i)]["release"])==one(lists,name,t)
+    for p in watch.get("pairs",[]):
+        if p["runtime"]!=name or p["measure"] not in kinds or p["row"] not in rows: continue
+        if not (same(p["old"],o["cause"]["old"]) and same(p["new"],o["cause"]["new"])): continue
+        a,b = (numbers[str(p[k])]["values"].get(p["measure"],{}).get("v") for k in ("old","new"))
+        if not (a and b): continue
+        sure = p["call"] in ("slower","faster")     # For the first available measure, prefer the largest confirmed change, then use page order.
+        found.append((kinds[p["measure"]],not sure,-abs(p["pct"] or 0)*sure,rows[p["row"]],p["call"],a,b))
+    if not found: return f"{name} {old} -> {new}: no usable comparison for these releases on this machine"
+    at,_,move,row,way,a,b = min(found); m,r = view["measures"][at],view["rows"][row]
+    more = len({f[3] for f in found if f[0]==at})-1
+    said = (f"{-move:.0f} percent {way}" if way in ("slower","faster") else
+            "too small a move to report" if way=="small" else "not decided")
+    where = ", ".join((m["label"],r["model"],r["task"],r["processor"]))+f"; {more} more on the page"*bool(more)
+    return f"{name} {old} -> {new}: {shown(a)} -> {shown(b)} {m['unit']}, {said} ({where})"
+def machine(stack, serial):   # the lock that run.py holds while it measures
+    import places
+    try: stack.enter_context(places.hold(serial or "here"))
+    except ValueError as exc: raise Busy(str(exc)) from None
+def own_mark(entry, host):
+    import releases
+    path = Path(entry["programs"][host]["program"]).expanduser().absolute()
+    if not path.is_file(): raise ValueError(f"{entry['id']}: {path.name} is not here")
+    return releases.mark(path,path.parent,True)
+def validate(o):
+    c,w = o["cause"],o["wanted"]
+    plan._require(o["form"]==1 and all((o["id"],o["why"],w["lines"],c["runtime"],c["new"],stamp(o["made"]))),"order")
+    if c["rank"] is not None and not isinstance(c["rank"],list): raise ValueError("bad rank")
+    groups,tags,own = plan._validate(w)[0],{c["old"],c["new"]}-{None},c["new"].startswith("sha256:")
+    if len(groups)==len(w["base"]): raise ValueError("no comparison")
+    for g,rows in groups.items():
+        if rows[0]["id"] in w["base"]: continue
+        pair = {r["asked"]["program_mark" if own else "release"] for r in rows}
+        fits = pair<=set(c["new"].split()) if own else pair==tags
+        if not fits or any(r["asked"]["runtime"]!=c["runtime"] for r in rows): raise ValueError("wrong releases in "+g)
+def durations(f,doc,times):
+    rows,starts = {x["id"]:r for r in doc["rows"] for x in r["launches"]},{}
+    for e in plan._objects(f/"events.jsonl",[],plan._event):
+        lid = e.get("launch")
+        if e["what"]=="began": starts.setdefault(lid,e["at"])
+        elif e["what"]=="ended" and lid in starts:
+            with suppress(ValueError,KeyError,TypeError):
+                dt = stamp(e["at"])-stamp(starts.pop(lid))
+                if dt>=0: times[plan._identity(rows[lid])].append(dt)
+def fit(w,folders,cannot,times,left):
+    rows = checked(plan.again(w,folders,cannot=cannot)).get("rows",[])
+    costs,base = defaultdict(float),0
+    for _,_,r in plan._order(rows):     # Add any row-level pause. Recorded durations include pauses between replies.
+        between = (r["asked"].get("replies",1)-1)*float(r["asked"]["settings"].get("rest") or 0)
+        t = statistics.median(times.get(plan._identity(r),[(w.get("limit") or 300)+between]))+(r.get("rest") or 0)
+        if r["id"] in w["base"]: base += t
+        else: costs[r["group"]] += t
+    for group,cost in costs.items():
+        left -= cost
+        if left<=base:
+            for r in rows:
+                if r["group"]==group: cannot[r["id"]] = f"too late today, shortest needs {min(costs.values())+base:g}s"
+def planned(cmd,lists,a,waiting,idle,say):   # Replan if fetching can supply a missing file digest for matching completed work.
+    said,odd,name = [],[],cmd[cmd.index("--runtime")+1]
+    asked = cmd[cmd.index("--release")+1:] if "--release" in cmd else []      # always the last words
+    def ask():
+        w,groups = json.loads(call(HERE/"run.py",*cmd,"--plan-only",timeout=300,said=said)[0]),defaultdict(list)
+        for r in w["rows"]:
+            if r["id"] not in w["base"] and "program_mark" not in r["asked"]: groups[r["group"]].append(r["asked"])
+        odd[:] = []
+        for g,has in groups.items():        # what only one of the two releases can do is no comparison
+            lost = [t for t in asked if one(lists,name,t) not in {one(lists,name,q["release"]) for q in has}]
+            if not lost: continue
+            why = ": ".join([f"no row for release {', '.join(lost)}",*(x for x in said if any(t in x for t in lost))])
+            odd.append(" ".join([name,*(has[0][k] for k in ("model","task","processor"))])+f" is left out, {why}")
+            w["rows"] = [r for r in w["rows"] if r["group"]!=g]
+        if odd and all(r["id"] in w["base"] for r in w["rows"]): raise ValueError(odd[0])
+        return numbered(w)
+    w = ask()
+    if a.dry_run: say += odd; return w,[],said
+    import fetch
+    lost,known = {},lambda r: str(r["asked"]["file_mark"]).startswith("sha256:")
+    with ExitStack() as hold:
+        machine(hold,a.on)
+        for k in w["lines"]["files"]:
+            try: fetch.fetch(lists["files"][k])
+            except Exception as exc:
+                if HALT: raise KeyboardInterrupt
+                lost[k] = str(exc)
+    if any(not known(r) and r["asked"]["file"] not in lost for r in w["rows"]):
+        w = ask()
+    say += odd
+    for r in w["rows"]:
+        if not known(r): lost.setdefault(r["asked"]["file"],"nobody can tell its content")
+    waiting += [dict(what=f"{name} {k}",why=why) for k,why in lost.items()]
+    gone = {r["group"] for r in w["rows"] if r["asked"]["file"] in lost}
+    if any(r["id"] in w["base"] and r["group"] in gone for r in w["rows"]): gone = {r["group"] for r in w["rows"]}
+    own = [r["id"] for r in w["rows"] if "program_mark" in r["asked"] and r["id"] not in w["base"]]
+    if "--release" in cmd and own:
+        idle.append(f"{name}: a build of this computer has no release, {len(own)} rows are left out")
+        w["rows"] = [r for r in w["rows"] if r["id"] not in own]
+    lost = sorted({r["asked"]["file"] for r in w["rows"] if r["group"] in gone and r["id"] not in w["base"]})
+    w["rows"] = [r for r in w["rows"] if r["group"] not in gone]
+    return numbered(w),lost,said
+def numbered(w):
+    if all(r["id"] in w["base"] for r in w["rows"]): w["rows"] = []
+    for at,x in enumerate(sorted((x for r in w["rows"] for x in r["launches"]),key=lambda x:x["at"]),1): x["at"] = at
+    return w
+def order(cause,why,w,said):     # Keep the planning messages from run.py, including the reasons for any omissions.
+    o = dict(form=1,id=uuid.uuid4().hex,made=now().isoformat(),cause=cause,why=why,wanted=w,said=said)
+    validate(o); return o
+def join(plans):   # the rows of several plans as one plan
+    out,at = {**plans[0],"rows":[],"base":[],"lines":dict(plans[0]["lines"])},0
+    for n,w in enumerate(plans):
+        for k,v in w["lines"].items():
+            if isinstance(v,dict): out["lines"][k] = {**out["lines"].get(k,{}),**v}
+        for r in w["rows"]: r.update(id=f"w{n}-{r['id']}",group=f"w{n}-{r['group']}"); out["rows"].append(r)
+        out["base"] += [f"w{n}-{b}" for b in w["base"]]
+        for x in sorted((x for r in w["rows"] for x in r["launches"]),key=lambda x:x["at"]):
+            at += 1; x.update(id=f"w{n}-{x['id']}",at=at)
+    return out
+def one(lists,name,text):   # one release may be written in two ways, and with its build in the text
+    from read_lists import release_of
+    return text and release_of(lists,name,text)[0]
+def place(lists,name,text):   # which of two releases is the later one
+    line = lists.get("releases",{}).get((name,text))
+    if line: return tuple(line.get("order") or ())
+    told = re.match(r"b?(\d+(?:\.\d+)*)",one(lists,name,text))
+    return tuple(map(int,told[1].split("."))) if told else ()
+def spelled(lists,name,plans):   # each release as the plan writes it, which is its publisher's way
+    return {one(lists,name,r["asked"]["release"]):r["asked"]["release"] for w in plans
+            for r in w["rows"] if r["id"] not in w["base"]}
+def wished(name,entry,last,orders,cutoff,a,on,lists,idle,say,waiting):
+    if not (last and entry.get("releases") and (a.page/"watch.json").exists()): return
+    import releases; from read_lists import release_of
+    view,again,pairs = read(a.page/"view.json"),read(a.page/"watch.json").get("again",[]),defaultdict(dict)
+    rows,files = {r["id"]:r for r in view["rows"]},{f["mark"]:k for k,f in lists["files"].items() if f.get("mark")}
+    for r in (r["asked"] for o in orders for r in o["wanted"]["rows"]):
+        if r["file"] in lists["files"]: files.setdefault(r["file_mark"],r["file"])
+    text = lambda t: release_of(lists,name,t)
+    held = [(one(lists,name,o["cause"]["old"]),one(lists,name,o["cause"]["new"]),x)
+            for o in orders if stamp(o["made"])>cutoff for x in o["cause"].get("again",[])]
+    given = dict(x.split("=",1) for x in a.fact or [])
+    said = lambda v: str(v).lower() if isinstance(v,bool) else str(v)
+    for e in again:
+        row = rows[e["row"]]
+        if e["runtime"]!=name or row["machine"]!=last["wanted"]["machine"]: continue
+        if any(getattr(a,k) and row[k] not in getattr(a,k) for k in ("model","task","processor")): continue
+        nights,after = e.get("nights",0),e.get("after")     # two nights in turns are all that is ever asked for
+        if nights>1: continue
+        if after and stamp(after)>now().timestamp():
+            idle.append(f"{name} {' -> '.join(e['releases'])} once more after {after}"); continue
+        n = view["numbers"][str(e["new"])]; file,kind = n["file"],n.get("conditions",{})
+        both = [(t["release"],text(t["release"])[0],t.get("settings",{}).get("build") or text(t["release"])[1])
+                for t in (n,*(view["numbers"][str(k)] for k in {*e["olds"].values()}))]
+        (_,new,build),(_,old,_),*_ = both
+        why = (f"{len(both)-1} older releases" if len({x[1] for x in both[1:]})>1 else "one release" if old==new else
+               " and ".join(sorted({str(x[2]) for x in both}))+" are two programs" if len({x[2] for x in both})>1 else
+               f"{file.get('name')} is not in the lists" if file["mark"] not in files else "")
+        if why: idle.append(f"{name} {old} -> {new} not once more, {why}"); continue
+        told = {**({"context":n["context"]} if n.get("context") else {}),**{k:v for k,v in kind.items() if v!="usual"},
+                **n.get("settings",{}),**({"build":build} if build else {})}
+        if any(k not in told or said(told[k])!=v for k,v in given.items()): continue
+        facts = [f"{k}={said(v)}" for k,v in sorted(told.items())
+                 if k in lists.get("facts",{}) and k not in ("reply","bits") and v not in (None,"usual")]
+        cell = [row["model"],row["task"],row["processor"],files[file["mark"]],kind,file["mark"],nights]
+        if (old,new,[*cell,facts]) not in held:
+            pairs[(*(place(lists,name,x[0]) for x in both[:2]),new,old)].setdefault(json.dumps(facts),[]).append(cell)
+    lost,o = [],None
+    for (rank,_,new,old),ways in sorted(pairs.items(),reverse=True):   # the first pair that can be planned here
+        plans,cells,told = [],[],[]
+        for facts,some in ways.items():
+            facts = json.loads(facts); picked = [w for k,vs in zip(("model","task","processor","file"),zip(*some))
+                                                 for w in ("--"+k,*dict.fromkeys(vs))]
+            def of(r):      # the wishes that this row answers, their content and settings too: a launch of several replies
+                q = r["asked"]; want = dict(x.split("=",1) for x in facts)         # answers for the first and for the later
+                mine = [q[k] for k in ("model","task","processor","file")]
+                bare = lambda c: {k:v for k,v in c.items() if k!="reply"}
+                kind = lambda c: bare(c)==bare(q["conditions"]) if q.get("replies",1)>1 else c==q["conditions"]
+                content = lambda m: m==q["file_mark"] or not m.startswith("sha256:")
+                same = q["settings"].get("build")==want.get("build") and \
+                       all(said(q["settings"].get(k,v if k!="context" else None))==v for k,v in want.items())
+                return [c for c in some if same and c[:4]==mine and kind(c[4]) and content(c[5])]
+            try:
+                gone = [t for t in (old,new) if not releases.named(entry,t)]
+                if gone: raise ValueError(f"there is no {gone[0]}")
+                w,_,said_ = planned([*on,"--runtime",name,*picked,*(["--fact",*facts] if facts else []),"--release",old,new],
+                              lists,a,waiting,idle,say)
+                w["rows"] = [r for r in w["rows"] if r["id"] in w["base"] or of(r)]
+                got = [c for r in w["rows"] if r["id"] not in w["base"] for c in of(r)]
+                cells += [[*c,facts] for c in some if c in got]
+                if got: plans.append(w); told += said_
+                lost += [f"{' '.join(c[:3])} with {json.dumps(c[4])}" for c in some if c not in got]
+            except Exception as exc: idle.append(f"{name} {old} -> {new} not once more, {exc}")
+        try:
+            if plans:
+                tags = spelled(lists,name,plans)
+                o = order(dict(runtime=name,new=tags[new],rank=list(rank),old=tags[old],again=cells),
+                          f"{name}: {tags[old]} -> {tags[new]} once more to check a possible regression",join(plans),told); break
+        except Exception as exc: idle.append(f"{name} {old} -> {new} not once more, {exc}")
+    if lost: say.append(f"{name}: {len(lost)} not once more, run.py cannot measure "+lost[0]+", ..."*(len(lost)>1))
+    return o
+def discover(name,entry,last,orders,cutoff,args,lists,idle,a,host,waiting,builds,seats_open,say):
+    import engines, releases
+    old,extra,rank,source = last and last["cause"]["new"],"",None,entry.get("releases")
+    key = lambda t: one(lists,name,t)
+    if source:
+        with ThreadPool(1) as pool: known = pool.apply_async(releases.known,(entry,None,host,builds)).get(NET)
+        early = isinstance(source,dict) and source.get("early")      # as run.py takes them
+        known = [r for r in known if early or not r.early]
+        if not known: raise ValueError(name+" has no releases")
+        line = lambda r: lists.get("releases",{}).get((name,r.name))
+        order_of = lambda r: line(r).get("order") if line(r) else r.order       # what a list says goes before the name
+        known.sort(key=lambda r: order_of(r) or [],reverse=True)
+        top = next((n for n,r in enumerate(known) if r.there),len(known))
+        if top: extra = f" ({', '.join(r.name for r in known[:top])} has no files for {host} yet)"
+        if top==len(known): return waiting.append(dict(what=name,why=extra[2:-1]))
+        new,rank,tags = known[top].name,order_of(known[top]),[r.name for r in known]; keys = [*map(key,tags)]
+        wait = orders[-1]["cause"] if orders else {}
+        if wait.get("rank") and rank and wait["rank"]>rank and "again" not in wait and seats_open(orders[-1]):
+            return idle.append(f"{name} {wait['new']} waits{extra}")
+        if old and key(new)!=key(old):
+            prev = last["cause"]["rank"]
+            unknown = all(key(new) not in map(key,(o["cause"]["new"],o["cause"]["old"])) for o in orders)
+            if not (rank>prev if rank is not None and prev is not None else unknown):
+                return idle.append(f"{name} {new} not newer than {old}{extra}")
+            skipped = tags[top+1:keys.index(key(old)) if key(old) in keys else None]
+            if key(old) not in keys: extra += f" ({old} outside known releases)"
+            if skipped: extra += " skipping "+", ".join(skipped)
+    else: new = " ".join(sorted({own_mark(engines.on(entry,host,b),host) for b in builds}))
+    young,left = last and stamp(last["made"])>cutoff,[]
+    if young and key(new)==key(old):        # files that could not be had when its order was made
+        left = [k for k in last["cause"].get("without",[]) if k in lists["files"]]
+        if not left: return idle.append(f"{name} {new[:19]}{extra}")
+        old = last["cause"]["old"]
+    elif not source or not young: old = None
+    same = lambda c: "again" not in c and [key(c["new"]),key(c["old"]),c.get("only",[])]==[key(new),key(old),left]
+    if any(same(o["cause"]) and stamp(o["made"])>cutoff for o in orders): return idle.append(f"{name} {new}{extra}")
+    pick = (["--file",*left] if left else [])+(["--release",*filter(None,[old,new])] if source else [])
+    w,lost,said = planned([*args,"--runtime",name,*pick],lists,a,waiting,idle,say)
+    if not w["rows"] or left and lost: return      # what was left out comes back whole, or waits
+    if source: names = spelled(lists,name,[w]); new,old = (names.get(key(t),t) for t in (new,old))
+    more = {k:v for k,v in (("only",left),("without",lost)) if v}
+    return order(dict(runtime=name,new=new,rank=rank,old=old,**more),f"{name}: {old or 'alone'} -> {new}{extra}",w,said)
+def tick(a,ans,say,idle,moved,stack):
+    import read_lists, engines
+    root,dry,errors,cutoff = a.results,a.dry_run,ans["errors"],now().timestamp()-28*86400
+    store = root/"orders"
+    arch = "arm64" if platform.machine().lower() in ("arm64","aarch64") else "x64"
+    host = "android-arm64" if a.on else ("mac" if sys.platform=="darwin" else platform.system().lower())+"-"+arch
+    on = ["--on",a.on] if a.on else []
+    args = on+[x for k in ("model","task","processor","fact") if getattr(a,k) for x in ["--"+k,*getattr(a,k)]]
+    seats,times,orders,seen,fresh = {},defaultdict(list),defaultdict(list),set(),set()
+    def scan(initial):
+        for f in set(root.glob("*"))-seen:
+            if f==store or not f.is_dir(): continue
+            try:
+                seen.add(f); doc = read(f/"plan.json")
+                if doc.get("week") not in seats: continue
+                closed = checked(plan.state(f))["closed"]; seats[doc["week"]].append(f)
+                if not initial: ans["measured"].append(doc["sitting"]); fresh.add(doc["week"])
+                elif not closed:
+                    if dry:
+                        temp = stack.enter_context(tempfile.TemporaryDirectory())
+                        f = seats[doc["week"]][-1] = shutil.copytree(f,Path(temp)/f.name)
+                    checked(plan.append(f,dict(what="closed",how="abandoned",at=now().isoformat())))
+                if a.end: durations(f,doc,times)
+            except Exception as exc: errors.append(f"{f}: {exc}")
+    def status(o):
+        fs = seats[o["id"]]
+        if "debt" not in o: o["debt"] = checked(plan.owed(o["wanted"],fs))
+        states = {v["state"] for v in o["debt"].values()}
+        if states=={"done"}: return "done"
+        if len(fs)>=6: o["stop"] = "6 sittings"
+        if stamp(o["made"])<=cutoff: o["stop"] = "28 days old"
+        return "open" if states & {"owed","busy"} and not o.get("stop") else "given_up"
+    def measure(o):
+        if status(o)!="open": return
+        w,fs,blocked = o["wanted"],seats[o["id"]],{}
+        try:
+            import run
+            doc = json.loads(json.dumps(w)); lost,lines = run.find_again(doc,lists),doc["lines"]
+            with ExitStack() as hold:
+                if not dry: machine(hold,a.on)
+                for r in checked(plan.again(w,fs)).get("rows",[]):
+                    ask = r["asked"]
+                    try:
+                        here,build = lists["runtimes"].get(ask["runtime"]),ask["settings"].get("build")
+                        own = ask.get("program_mark")
+                        if own and here and own_mark(engines.on(here,host,build),host)!=own:
+                            o["stop"] = "its program changed"; return
+                        if why := lost.get(ask["runtime"]) or lost.get(ask["file"]): raise ValueError(why)
+                        e = engines.on(lines["runtimes"][ask["runtime"]],host,build)
+                        if own:
+                            if own_mark(e,host)!=ask["program_mark"]: o["stop"] = "its program changed"; return
+                        elif not dry:
+                            import releases
+                            releases.program_of(e,releases.fetch(e,ask["release"],host),host)
+                        if not dry: import fetch; fetch.fetch(dict(lines["files"][ask["file"]],mark=ask["file_mark"]))
+                    except Exception as exc:
+                        if HALT: raise KeyboardInterrupt
+                        blocked[r["id"]] = str(exc)
+            if a.end: fit(w,fs,blocked,times,(a.end-now()).total_seconds())
+            o["cannot"] = blocked
+            job = checked(plan.again(w,fs,cannot=blocked))
+            if "rows" not in job: return
+            if dry: say.append("would measure "+o["why"]+" if its files can be had"); return
+            path = store/"run.part"; path.write_text(json.dumps(dict(job,week=o["id"])),encoding="utf8")
+            left = (a.end-now()).total_seconds() if a.end else None
+            try: call(HERE/"run.py","--plan",path,*on,"--into",root,timeout=left)
+            finally: scan(False); del o["debt"]; path.unlink(missing_ok=True)
+        except Exception as exc: errors.append(str(exc))
+    with ExitStack() as hold:
+        if not dry: machine(hold,a.on)
+        for p in store.glob("*.json"):
+            try:
+                o = {k:v for k,v in read(p).items() if k in ("form","id","made","why","cause","wanted")}
+                validate(o); seats[o["id"]] = []
+                orders[o["cause"]["runtime"]].append(o)
+            except Exception as exc: errors.append(f"{p}: {exc}")
+        scan(True)
+    try:
+        lists = read_lists.read(); runtimes = lists.get("runtimes",{})
+        for k,known in (("runtime",{*runtimes,*orders}),("model",lists.get("models")),("task",lists.get("tasks"))):
+            bad = known and set(getattr(a,k) or [])-set(known)
+            if bad: raise ValueError(f"unknown {k} {', '.join(sorted(bad))}")
+    except Exception as exc: errors.append(str(exc)); return 2
+    for group in orders.values(): group.sort(key=lambda o:stamp(o["made"]))
+    for o in sorted((g[-1] for g in orders.values()),key=lambda o:stamp(o["made"])): measure(o)
+    for name,e in runtimes.items():
+        if (a.runtime and name not in a.runtime) or host not in e.get("programs",{}): continue
+        try:
+            group,entry = orders[name],engines.on(e,host)
+            told = [x.split("=",1)[1] for x in a.fact or [] if x.startswith("build=")]
+            builds = {b for p,b in engines.ways(e,host)
+                      if (not a.processor or p in a.processor) and (not told or b in told)}
+            if not builds: continue
+            if a.model and hasattr(lists,"files_for") and not any(lists.files_for(name,m) for m in a.model): continue
+            if group and seats[group[-1]["id"]] and status(group[-1])=="open": continue
+            last = next((o for o in reversed(group) if "again" not in o["cause"] and status(o)=="done"),None)
+            o = discover(name,entry,last,group,cutoff,args,lists,idle,a,host,ans["waiting"],builds,
+                         lambda x: status(x)=="open",say)
+            # a wish takes the place of no order that waits, and what this start measured is not in the page yet
+            if not o and not (group and status(group[-1])=="open") and not any(x["id"] in fresh for x in group):
+                o = wished(name,entry,last,group,cutoff,a,on,lists,idle,say,ans["waiting"])
+            if not o: continue
+            if not dry:
+                p = store/(o["made"].replace(":","")+"-"+o["id"]+".json")
+                part = p.with_suffix(".part"); part.write_text(json.dumps(o),encoding="utf8")
+                part.replace(p); say.append(o["why"])
+            group.append(o); seats[o["id"]] = []; measure(o)
+        except Exception as exc: errors.append(str(exc) or name+" discovery timed out")
+    for name,group in orders.items():
+        if not group or stamp(group[-1]["made"])<cutoff: continue
+        o = group[-1]; ans["orders"][status(o)] += 1
+        for g,d in o["debt"].items():
+            if d["state"]=="done": continue
+            w,c = o["wanted"],o.get("cannot",{})
+            why = next((c[r["id"]] for r in w["rows"] if r["id"] in c and
+                        (r["group"]==g or r["id"] in w["base"])),None)
+            lost = o.get("stop") or d["state"]=="given-up"
+            if dry and not lost and not why: continue
+            ans["given_up" if lost else "waiting"].append(dict(what=name+" "+o["cause"]["new"]+" "+g,
+                                                            why=o.get("stop") or why or d["why"]))
+    if not dry:
+        try:   # 4 = a new page that differs from its check
+            msg,code = call(HERE/"make.py","--records",root,"--out",a.page,ok=(0,4))
+            first,*more = (msg or "it differs from its check").splitlines()
+            if code: errors.append(f"do not publish this page: {first}"+f" ({len(more)} more)"*bool(more))
+            if (a.page/"watch.json").exists():
+                w = read(a.page/"watch.json"); ans["moved"] = bool(w["new"])
+                for name,group in orders.items():
+                    for n,o in enumerate(group):
+                        if o["id"] in fresh: moved.append(speed(name,o,any(seats[x["id"]] for x in group[:n]),w,
+                                                                read(a.page/"view.json"),lists))
+                moved += [sentence(w["changes"][n]) for n in w["new"]]
+        except Exception as exc: errors.append(str(exc))
+    return 1 if ans["waiting"] or ans["given_up"] else 10 if ans["measured"] and ans["moved"] else 0
+def main():
+    parser = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter,description=ABOUT,epilog=ENDS)
+    for key,hint,text in (("model","ID","only these models (default: all in the lists)"),
+                          ("runtime","ID","only these runtimes (default: all in the lists)"),
+                          ("task","ID","only these tasks (default: all)"),
+                          ("processor","NAME","only these processors, such as cpu or gpu (default: all supported)"),
+                          ("fact","NAME=VALUE","override default conditions, for example threads=4")):
+        parser.add_argument("--"+key,nargs="+",action="extend",metavar=hint,help=text)
+    for key,hint,text in (("on","SERIAL","measure this phone (default: this computer)"),
+                          ("until","HH:MM","skip work unlikely to finish by this time and stop any run still in progress then"),
+                          ("clock",'"DAY HH:MM"','print weekly cron, launchd and Windows scheduler entries, for example "Sun 03:00"')):
+        parser.add_argument("--"+key,metavar=hint,help=text)
+    for key,text in (("results","folder of all measurements and orders"),("page","folder of the page")):
+        text += f" (default: mine/{key})"
+        parser.add_argument("--"+key,type=Path,default="mine/"+key,metavar="FOLDER",help=text)
+    parser.add_argument("--dry-run",action="store_true",help="say what would be measured and why, and measure nothing")
+    a = parser.parse_args()
+    hm = r"(?:[01]\d|2[0-3]):[0-5]\d"
+    if a.until and not re.fullmatch(hm,a.until): parser.error("expected HH:MM")
+    if any(not re.fullmatch("[^=]+=.+",s) for s in a.fact or []): parser.error("expected NAME=VALUE")
+    a.end = datetime.combine(now().date(),datetime.strptime(a.until,"%H:%M").time()).astimezone() if a.until else None
+    if a.clock:
+        if not re.fullmatch("(Sun|Mon|Tue|Wed|Thu|Fri|Sat) "+hm,a.clock): parser.error("bad clock")
+        args = [s for s in sys.argv[1:] if s not in ("--clock",a.clock,"--clock="+a.clock)]
+        return schedule(*a.clock.split(),args)
+    socket.setdefaulttimeout(NET); signal.signal(signal.SIGTERM,halt); signal.signal(signal.SIGINT,halt)
+    say,idle,errors,moved,keep,code = [],[],[],[],False,0
+    ans = dict(form=1,orders=dict(done=0,open=0,given_up=0),measured=[],waiting=[],given_up=[],errors=errors,
+               moved=None,page=None)
+    with ExitStack() as stack:
+        try:
+            if not a.dry_run: lock(stack,a.results/"orders/lock"); keep = True
+            if sys.platform=="darwin": sp.Popen(["caffeinate","-i","-w",str(os.getpid())])
+            with redirect_stdout(io.StringIO()): code = tick(a,ans,say,idle,moved,stack)
+        except Busy as exc: say.append(str(exc))
+        except KeyboardInterrupt: errors.append("stopped")
+        except Exception as exc: errors.append(str(exc))
+        if (a.page/"index.html").exists(): ans["page"] = str(a.page); say.append("page "+str(a.page))
+        if idle: say.append("nothing new: "+", ".join(idle))
+        debt = [f"{k} {d['what']}: {d['why']}" for k in ("given_up","waiting") for d in ans[k]]
+        while True:
+            ans["errors"] = list(dict.fromkeys(errors))
+            if errors and code!=2: code = 1
+            lines = list(dict.fromkeys(" ".join(x.splitlines()) for x in moved+ans["errors"]+debt+say))
+            if len(lines)>12: lines[11:] = [f"{len(lines)-11} more"]
+            lines.append(json.dumps(ans))
+            if keep:
+                try:
+                    with (a.results/"orders/answers.txt").open("a",encoding="utf8") as f: print(*lines,sep="\n",file=f)
+                except OSError as exc: errors.append(str(exc)); keep = False; continue
+            print(*lines,sep="\n"); return code
+if __name__=="__main__": os.chdir(HERE.parent); sys.exit(main())

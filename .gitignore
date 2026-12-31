@@ -161,3 +161,6 @@ ios/AsrBench/Frameworks/
 /results/trials/**/*cubs*/
 
 /methodology/widths-local.tsv
+
+# Your own lists and results
+/mine/

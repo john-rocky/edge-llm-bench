@@ -1,0 +1,3252 @@
+{
+  "contract": 3,
+  "title": "On-device speed",
+  "legend": "Green marks the fastest result.",
+  "made": {
+    "at": "2026-12-29T08:00:00Z",
+    "source": "Morning runs",
+    "link": "https://example.org/runs"
+  },
+  "measures": [
+    {
+      "id": "decode_tps",
+      "label": "Decode",
+      "unit": "tokens/s",
+      "better": "high",
+      "digits": [
+        [
+          99.95,
+          0
+        ],
+        [
+          9.995,
+          1
+        ],
+        [
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "prefill_tps",
+      "label": "Prompt",
+      "unit": "tokens/s",
+      "better": "high",
+      "digits": [
+        [
+          99.95,
+          0
+        ],
+        [
+          9.995,
+          1
+        ],
+        [
+          0,
+          2
+        ]
+      ]
+    }
+  ],
+  "together": [
+    {
+      "id": "speed",
+      "label": "Decode and prompt speed",
+      "measures": [
+        "decode_tps",
+        "prefill_tps"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "newest",
+      "label": "Newest",
+      "about": "Latest run for each runtime."
+    }
+  ],
+  "machines": [
+    {
+      "id": "pocket",
+      "label": "Pocket P5",
+      "kind": "Phone"
+    },
+    {
+      "id": "studio",
+      "label": "Studio workstation",
+      "kind": "Desktop"
+    },
+    {
+      "id": "kite",
+      "label": "Kite K2",
+      "kind": "Phone"
+    }
+  ],
+  "processors": [
+    {
+      "id": "gpu",
+      "label": "GPU"
+    },
+    {
+      "id": "cpu",
+      "label": "CPU"
+    },
+    {
+      "id": "npu",
+      "label": "NPU"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "text-1k",
+      "label": "Text, 1K in, 256 out"
+    },
+    {
+      "id": "chat",
+      "label": "Chat, 128 in, 64 out"
+    }
+  ],
+  "models": [
+    {
+      "id": "qwen3-4b",
+      "label": "Qwen3-4B"
+    },
+    {
+      "id": "reed-1b",
+      "label": "Reed 1B"
+    },
+    {
+      "id": "lark-2b",
+      "label": "Lark_2.0B"
+    },
+    {
+      "id": "finch-3b",
+      "label": "Finch 3B"
+    },
+    {
+      "id": "moss-5b",
+      "label": "Moss 5B"
+    },
+    {
+      "id": "tern-7b",
+      "label": "Tern 7B"
+    },
+    {
+      "id": "dune-8b",
+      "label": "Dune 8B"
+    },
+    {
+      "id": "gale-9b",
+      "label": "Gale 9B"
+    }
+  ],
+  "conditions": [
+    {
+      "id": "4bit",
+      "label": "4 bit"
+    },
+    {
+      "id": "8bit",
+      "label": "8 bit"
+    },
+    {
+      "id": "4bit+kernels=x",
+      "label": "4 bit, kernels x",
+      "listed": false
+    },
+    {
+      "id": "4bit+draft",
+      "label": "4 bit, with a draft model",
+      "listed": false
+    }
+  ],
+  "runtimes": [
+    {
+      "id": "litert-lm",
+      "label": "LiteRT-LM"
+    },
+    {
+      "id": "llama-cpp",
+      "label": "llama.cpp"
+    },
+    {
+      "id": "executorch",
+      "label": "ExecuTorch"
+    },
+    {
+      "id": "quartz-next",
+      "label": "Quartz Next"
+    },
+    {
+      "id": "mlx",
+      "label": "MLX"
+    },
+    {
+      "id": "swift-run",
+      "label": "Swift Run"
+    }
+  ],
+  "rows": [
+    {
+      "id": "r1",
+      "machine": "pocket",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            1
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 1,
+              "prefill_tps": 1
+            }
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            2
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 2,
+              "prefill_tps": 2
+            }
+          },
+          "best": {
+            "newest": [
+              "decode_tps",
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r2",
+      "machine": "pocket",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            3
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 3,
+              "prefill_tps": 3
+            }
+          },
+          "beside": {
+            "newest": [
+              {
+                "text": "estimate",
+                "measure": "prefill_tps"
+              }
+            ]
+          },
+          "best": {
+            "newest": [
+              "decode_tps"
+            ]
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            4
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 4,
+              "prefill_tps": 4
+            }
+          },
+          "best": {
+            "newest": [
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r3",
+      "machine": "pocket",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "lark-2b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            5
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 5,
+              "prefill_tps": 5
+            }
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            6
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 6,
+              "prefill_tps": 6
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "decode_tps",
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r4",
+      "machine": "pocket",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "finch-3b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            7
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 7,
+              "prefill_tps": 7
+            }
+          },
+          "best": {
+            "newest": [
+              "decode_tps"
+            ]
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            8
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 8,
+              "prefill_tps": 8
+            }
+          },
+          "best": {
+            "newest": [
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r5",
+      "machine": "pocket",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "moss-5b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            9
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 9,
+              "prefill_tps": 9
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            10
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 10,
+              "prefill_tps": 10
+            }
+          },
+          "best": {
+            "newest": [
+              "decode_tps",
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r6",
+      "machine": "pocket",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "tern-7b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            11
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 11,
+              "prefill_tps": 11
+            }
+          },
+          "best": {
+            "newest": [
+              "decode_tps",
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r7",
+      "machine": "pocket",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "dune-8b",
+      "condition": "4bit",
+      "cells": {
+        "llama-cpp": {
+          "all": [
+            12
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 12,
+              "prefill_tps": 12
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "decode_tps",
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r8",
+      "machine": "pocket",
+      "processor": "cpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            13
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 13,
+              "prefill_tps": 13
+            }
+          },
+          "best": {
+            "newest": [
+              "prefill_tps"
+            ]
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            14
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 14,
+              "prefill_tps": 14
+            }
+          },
+          "best": {
+            "newest": [
+              "decode_tps"
+            ]
+          }
+        },
+        "executorch": {
+          "all": [
+            15
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 15,
+              "prefill_tps": 15
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          }
+        },
+        "quartz-next": {
+          "all": [
+            16
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 16,
+              "prefill_tps": 16
+            }
+          }
+        },
+        "swift-run": {
+          "all": [],
+          "why": {
+            "*": "No CPU build available."
+          }
+        }
+      }
+    },
+    {
+      "id": "r9",
+      "machine": "pocket",
+      "processor": "cpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            17
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 17,
+              "prefill_tps": 17
+            }
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            18
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 18,
+              "prefill_tps": 18
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "decode_tps"
+            ]
+          }
+        },
+        "executorch": {
+          "all": [
+            19
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 19,
+              "prefill_tps": 19
+            }
+          }
+        },
+        "quartz-next": {
+          "all": [
+            20
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 20,
+              "prefill_tps": 20
+            }
+          },
+          "best": {
+            "newest": [
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r10",
+      "machine": "pocket",
+      "processor": "cpu",
+      "task": "text-1k",
+      "model": "lark-2b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            21
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 21,
+              "prefill_tps": 21
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "decode_tps"
+            ]
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            22
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 22,
+              "prefill_tps": 22
+            }
+          }
+        },
+        "executorch": {
+          "all": [
+            23
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 23,
+              "prefill_tps": 23
+            }
+          }
+        },
+        "quartz-next": {
+          "all": [
+            24
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 24,
+              "prefill_tps": 24
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r11",
+      "machine": "pocket",
+      "processor": "cpu",
+      "task": "text-1k",
+      "model": "finch-3b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            25
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 25,
+              "prefill_tps": 25
+            }
+          },
+          "best": {
+            "newest": [
+              "decode_tps"
+            ]
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            26
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 26,
+              "prefill_tps": 26
+            }
+          },
+          "best": {
+            "newest": [
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r12",
+      "machine": "pocket",
+      "processor": "cpu",
+      "task": "text-1k",
+      "model": "moss-5b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            27
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 27,
+              "prefill_tps": 27
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "prefill_tps"
+            ]
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            28
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 28,
+              "prefill_tps": 28
+            }
+          },
+          "best": {
+            "newest": [
+              "decode_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r13",
+      "machine": "pocket",
+      "processor": "cpu",
+      "task": "text-1k",
+      "model": "tern-7b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            29
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 29,
+              "prefill_tps": 29
+            }
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            30
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 30,
+              "prefill_tps": 30
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "decode_tps",
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r14",
+      "machine": "pocket",
+      "processor": "cpu",
+      "task": "text-1k",
+      "model": "dune-8b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            31
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 31,
+              "prefill_tps": 31
+            }
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            32
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 32,
+              "prefill_tps": 32
+            }
+          },
+          "best": {
+            "newest": [
+              "decode_tps",
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r15",
+      "machine": "pocket",
+      "processor": "cpu",
+      "task": "text-1k",
+      "model": "gale-9b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            33
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 33,
+              "prefill_tps": 33
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            34
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 34,
+              "prefill_tps": 34
+            }
+          },
+          "best": {
+            "newest": [
+              "decode_tps",
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r16",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            35
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 35,
+              "prefill_tps": 35
+            }
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            36
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 36,
+              "prefill_tps": 36
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "decode_tps"
+            ]
+          }
+        },
+        "executorch": {
+          "all": [
+            37
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 37,
+              "prefill_tps": 37
+            }
+          }
+        },
+        "quartz-next": {
+          "all": [
+            38
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 38,
+              "prefill_tps": 38
+            }
+          }
+        },
+        "mlx": {
+          "all": [
+            39
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 39,
+              "prefill_tps": 39
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          }
+        },
+        "swift-run": {
+          "all": [
+            40
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 40,
+              "prefill_tps": 40
+            }
+          },
+          "best": {
+            "newest": [
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r17",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "8bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            41
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 41,
+              "prefill_tps": 41
+            }
+          },
+          "best": {
+            "newest": [
+              "prefill_tps"
+            ]
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            42
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 42,
+              "prefill_tps": 42
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          }
+        },
+        "executorch": {
+          "all": [
+            43
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 43,
+              "prefill_tps": 43
+            }
+          },
+          "best": {
+            "newest": [
+              "decode_tps"
+            ]
+          }
+        },
+        "quartz-next": {
+          "all": [
+            44
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 44,
+              "prefill_tps": 44
+            }
+          }
+        },
+        "mlx": {
+          "all": [
+            45
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 45,
+              "prefill_tps": 45
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          }
+        },
+        "swift-run": {
+          "all": [
+            46
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 46,
+              "prefill_tps": 46
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "r18",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            47
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 47,
+              "prefill_tps": 47
+            }
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            48
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 48,
+              "prefill_tps": 48
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "prefill_tps"
+            ]
+          }
+        },
+        "executorch": {
+          "all": [
+            49
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 49,
+              "prefill_tps": 49
+            }
+          }
+        },
+        "quartz-next": {
+          "all": [
+            50
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 50,
+              "prefill_tps": 50
+            }
+          },
+          "best": {
+            "newest": [
+              "decode_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r19",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "8bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            51
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 51,
+              "prefill_tps": 51
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            52
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 52,
+              "prefill_tps": 52
+            }
+          }
+        },
+        "executorch": {
+          "all": [
+            53
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 53,
+              "prefill_tps": 53
+            }
+          }
+        },
+        "quartz-next": {
+          "all": [
+            54
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 54,
+              "prefill_tps": 54
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "decode_tps",
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r20",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "lark-2b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            55
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 55,
+              "prefill_tps": 55
+            }
+          },
+          "best": {
+            "newest": [
+              "prefill_tps"
+            ]
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            56
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 56,
+              "prefill_tps": 56
+            }
+          }
+        },
+        "executorch": {
+          "all": [
+            57
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 57,
+              "prefill_tps": 57
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "decode_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r21",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "lark-2b",
+      "condition": "8bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            58
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 58,
+              "prefill_tps": 58
+            }
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            59
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 59,
+              "prefill_tps": 59
+            }
+          }
+        },
+        "executorch": {
+          "all": [
+            60
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 60,
+              "prefill_tps": 60
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "decode_tps",
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r22",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "finch-3b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            61
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 61,
+              "prefill_tps": 61
+            }
+          },
+          "best": {
+            "newest": [
+              "decode_tps"
+            ]
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            62
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 62,
+              "prefill_tps": 62
+            }
+          },
+          "best": {
+            "newest": [
+              "prefill_tps"
+            ]
+          }
+        },
+        "executorch": {
+          "all": [
+            63
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 63,
+              "prefill_tps": 63
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r23",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "finch-3b",
+      "condition": "8bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            64
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 64,
+              "prefill_tps": 64
+            }
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            65
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 65,
+              "prefill_tps": 65
+            }
+          },
+          "best": {
+            "newest": [
+              "decode_tps"
+            ]
+          }
+        },
+        "executorch": {
+          "all": [
+            66
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 66,
+              "prefill_tps": 66
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r24",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "moss-5b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            67
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 67,
+              "prefill_tps": 67
+            }
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            68
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 68,
+              "prefill_tps": 68
+            }
+          },
+          "best": {
+            "newest": [
+              "decode_tps"
+            ]
+          }
+        },
+        "executorch": {
+          "all": [
+            69
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 69,
+              "prefill_tps": 69
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r25",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "moss-5b",
+      "condition": "8bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            70
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 70,
+              "prefill_tps": 70
+            }
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            71
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 71,
+              "prefill_tps": 71
+            }
+          }
+        },
+        "executorch": {
+          "all": [
+            72
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 72,
+              "prefill_tps": 72
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "decode_tps",
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r26",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "tern-7b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            73
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 73,
+              "prefill_tps": 73
+            }
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            74
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 74,
+              "prefill_tps": 74
+            }
+          }
+        },
+        "executorch": {
+          "all": [
+            75
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 75,
+              "prefill_tps": 75
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "decode_tps",
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r27",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "tern-7b",
+      "condition": "8bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            76
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 76,
+              "prefill_tps": 76
+            }
+          },
+          "best": {
+            "newest": [
+              "prefill_tps"
+            ]
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            77
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 77,
+              "prefill_tps": 77
+            }
+          },
+          "best": {
+            "newest": [
+              "decode_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r28",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "dune-8b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            78
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 78,
+              "prefill_tps": 78
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "decode_tps",
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r29",
+      "machine": "kite",
+      "processor": "npu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            79
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 79,
+              "prefill_tps": 79
+            }
+          },
+          "best": {
+            "newest": [
+              "decode_tps",
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r30",
+      "machine": "kite",
+      "processor": "npu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            80
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 80,
+              "prefill_tps": 80
+            }
+          },
+          "best": {
+            "newest": [
+              "decode_tps",
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r31",
+      "machine": "pocket",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit+kernels=x",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            81
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 81,
+              "prefill_tps": 81
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r32",
+      "machine": "pocket",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "4bit+draft",
+      "cells": {
+        "llama-cpp": {
+          "all": [
+            82
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 82,
+              "prefill_tps": 82
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "r33",
+      "machine": "pocket",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "lark-2b",
+      "condition": "4bit+kernels=x",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            83
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 83,
+              "prefill_tps": 83
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "r34",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "finch-3b",
+      "condition": "4bit+draft",
+      "cells": {
+        "llama-cpp": {
+          "all": [
+            84
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 84,
+              "prefill_tps": 84
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r35",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "moss-5b",
+      "condition": "4bit+kernels=x",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            85
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 85,
+              "prefill_tps": 85
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "r36",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "tern-7b",
+      "condition": "4bit+draft",
+      "cells": {
+        "llama-cpp": {
+          "all": [
+            86
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 86,
+              "prefill_tps": 86
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "r37",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "dune-8b",
+      "condition": "4bit+kernels=x",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            87
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 87,
+              "prefill_tps": 87
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "r38",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit+draft",
+      "cells": {
+        "llama-cpp": {
+          "all": [
+            88
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 88,
+              "prefill_tps": 88
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "r39",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "4bit+kernels=x",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            89
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 89,
+              "prefill_tps": 89
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "r40",
+      "machine": "pocket",
+      "processor": "cpu",
+      "task": "chat",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            90
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 90,
+              "prefill_tps": 90
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "decode_tps",
+              "prefill_tps"
+            ]
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            91
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 91,
+              "prefill_tps": 91
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "r41",
+      "machine": "pocket",
+      "processor": "cpu",
+      "task": "chat",
+      "model": "reed-1b",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            92
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 92,
+              "prefill_tps": 92
+            }
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            93
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 93,
+              "prefill_tps": 93
+            }
+          },
+          "beside": {
+            "newest": [
+              "warm start"
+            ]
+          },
+          "best": {
+            "newest": [
+              "decode_tps",
+              "prefill_tps"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "numbers": {
+    "1": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-22",
+      "values": {
+        "decode_tps": {
+          "v": 31.3
+        },
+        "prefill_tps": {
+          "v": 233
+        }
+      }
+    },
+    "2": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-15",
+      "values": {
+        "decode_tps": {
+          "v": 44.3
+        },
+        "prefill_tps": {
+          "v": 306
+        }
+      }
+    },
+    "3": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-28",
+      "values": {
+        "decode_tps": {
+          "v": 57.3
+        },
+        "prefill_tps": {
+          "v": 379
+        }
+      }
+    },
+    "4": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-21",
+      "values": {
+        "decode_tps": {
+          "v": 23.3
+        },
+        "prefill_tps": {
+          "v": 452
+        }
+      }
+    },
+    "5": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-14",
+      "values": {
+        "decode_tps": {
+          "v": 36.3
+        },
+        "prefill_tps": {
+          "v": 525
+        }
+      }
+    },
+    "6": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 49.3
+        },
+        "prefill_tps": {
+          "v": 598
+        }
+      }
+    },
+    "7": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-20",
+      "values": {
+        "decode_tps": {
+          "v": 62.3
+        },
+        "prefill_tps": {
+          "v": 161
+        }
+      }
+    },
+    "8": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-13",
+      "values": {
+        "decode_tps": {
+          "v": 28.3
+        },
+        "prefill_tps": {
+          "v": 234
+        }
+      }
+    },
+    "9": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-26",
+      "values": {
+        "decode_tps": {
+          "v": 41.3
+        },
+        "prefill_tps": {
+          "v": 307
+        }
+      }
+    },
+    "10": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-19",
+      "values": {
+        "decode_tps": {
+          "v": 54.3
+        },
+        "prefill_tps": {
+          "v": 380
+        }
+      }
+    },
+    "11": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-12",
+      "values": {
+        "decode_tps": {
+          "v": 20.3
+        },
+        "prefill_tps": {
+          "v": 453
+        }
+      }
+    },
+    "12": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-25",
+      "values": {
+        "decode_tps": {
+          "v": 33.3
+        },
+        "prefill_tps": {
+          "v": 526
+        }
+      }
+    },
+    "13": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-18",
+      "values": {
+        "decode_tps": {
+          "v": 23.15
+        },
+        "prefill_tps": {
+          "v": 299.5
+        }
+      }
+    },
+    "14": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-11",
+      "values": {
+        "decode_tps": {
+          "v": 29.65
+        },
+        "prefill_tps": {
+          "v": 81.0
+        }
+      }
+    },
+    "15": {
+      "runtime": "executorch",
+      "release": "0123456789abcdef0123456789abcdef01234567",
+      "day": "2026-12-24",
+      "values": {
+        "decode_tps": {
+          "v": 12.65
+        },
+        "prefill_tps": {
+          "v": 117.5
+        }
+      }
+    },
+    "16": {
+      "runtime": "quartz-next",
+      "release": "0.3-preview",
+      "day": "2026-12-17",
+      "values": {
+        "decode_tps": {
+          "v": 19.15
+        },
+        "prefill_tps": {
+          "v": 154.0
+        }
+      }
+    },
+    "17": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-10",
+      "values": {
+        "decode_tps": {
+          "v": 25.65
+        },
+        "prefill_tps": {
+          "v": 190.5
+        }
+      }
+    },
+    "18": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-23",
+      "values": {
+        "decode_tps": {
+          "v": 32.15
+        },
+        "prefill_tps": {
+          "v": 227.0
+        }
+      }
+    },
+    "19": {
+      "runtime": "executorch",
+      "release": "0123456789abcdef0123456789abcdef01234567",
+      "day": "2026-12-16",
+      "values": {
+        "decode_tps": {
+          "v": 15.15
+        },
+        "prefill_tps": {
+          "v": 263.5
+        }
+      }
+    },
+    "20": {
+      "runtime": "quartz-next",
+      "release": "0.3-preview",
+      "day": "2026-12-29",
+      "values": {
+        "decode_tps": {
+          "v": 21.65
+        },
+        "prefill_tps": {
+          "v": 300.0
+        }
+      }
+    },
+    "21": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-22",
+      "values": {
+        "decode_tps": {
+          "v": 28.15
+        },
+        "prefill_tps": {
+          "v": 81.5
+        }
+      }
+    },
+    "22": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-15",
+      "values": {
+        "decode_tps": {
+          "v": 11.15
+        },
+        "prefill_tps": {
+          "v": 118.0
+        }
+      }
+    },
+    "23": {
+      "runtime": "executorch",
+      "release": "0123456789abcdef0123456789abcdef01234567",
+      "day": "2026-12-28",
+      "values": {
+        "decode_tps": {
+          "v": 17.65
+        },
+        "prefill_tps": {
+          "v": 154.5
+        }
+      }
+    },
+    "24": {
+      "runtime": "quartz-next",
+      "release": "0.3-preview",
+      "day": "2026-12-21",
+      "values": {
+        "decode_tps": {
+          "v": 24.15
+        },
+        "prefill_tps": {
+          "v": 191.0
+        }
+      }
+    },
+    "25": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-14",
+      "values": {
+        "decode_tps": {
+          "v": 30.65
+        },
+        "prefill_tps": {
+          "v": 227.5
+        }
+      }
+    },
+    "26": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 13.65
+        },
+        "prefill_tps": {
+          "v": 264.0
+        }
+      }
+    },
+    "27": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-20",
+      "values": {
+        "decode_tps": {
+          "v": 20.15
+        },
+        "prefill_tps": {
+          "v": 300.5
+        }
+      }
+    },
+    "28": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-13",
+      "values": {
+        "decode_tps": {
+          "v": 26.65
+        },
+        "prefill_tps": {
+          "v": 82.0
+        }
+      }
+    },
+    "29": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-26",
+      "values": {
+        "decode_tps": {
+          "v": 9.65
+        },
+        "prefill_tps": {
+          "v": 118.5
+        }
+      }
+    },
+    "30": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-19",
+      "values": {
+        "decode_tps": {
+          "v": 16.15
+        },
+        "prefill_tps": {
+          "v": 155.0
+        }
+      }
+    },
+    "31": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-12",
+      "values": {
+        "decode_tps": {
+          "v": 22.65
+        },
+        "prefill_tps": {
+          "v": 191.5
+        }
+      }
+    },
+    "32": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-25",
+      "values": {
+        "decode_tps": {
+          "v": 29.15
+        },
+        "prefill_tps": {
+          "v": 228.0
+        }
+      }
+    },
+    "33": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-18",
+      "values": {
+        "decode_tps": {
+          "v": 12.15
+        },
+        "prefill_tps": {
+          "v": 264.5
+        }
+      }
+    },
+    "34": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-11",
+      "values": {
+        "decode_tps": {
+          "v": 18.65
+        },
+        "prefill_tps": {
+          "v": 301.0
+        }
+      }
+    },
+    "35": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-24",
+      "values": {
+        "decode_tps": {
+          "v": 201.2
+        },
+        "prefill_tps": {
+          "v": 660
+        }
+      }
+    },
+    "36": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-17",
+      "values": {
+        "decode_tps": {
+          "v": 253.2
+        },
+        "prefill_tps": {
+          "v": 952
+        }
+      }
+    },
+    "37": {
+      "runtime": "executorch",
+      "release": "0123456789abcdef0123456789abcdef01234567",
+      "day": "2026-12-10",
+      "values": {
+        "decode_tps": {
+          "v": 117.2
+        },
+        "prefill_tps": {
+          "v": 1244
+        }
+      }
+    },
+    "38": {
+      "runtime": "quartz-next",
+      "release": "0.3-preview",
+      "day": "2026-12-23",
+      "values": {
+        "decode_tps": {
+          "v": 169.2
+        },
+        "prefill_tps": {
+          "v": 1536
+        }
+      }
+    },
+    "39": {
+      "runtime": "mlx",
+      "release": "2.6",
+      "day": "2026-12-16",
+      "values": {
+        "decode_tps": {
+          "v": 221.2
+        },
+        "prefill_tps": {
+          "v": 1828
+        }
+      }
+    },
+    "40": {
+      "runtime": "swift-run",
+      "release": "1.5",
+      "day": "2026-12-29",
+      "values": {
+        "decode_tps": {
+          "v": 85.2
+        },
+        "prefill_tps": {
+          "v": 2120
+        }
+      }
+    },
+    "41": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-22",
+      "values": {
+        "decode_tps": {
+          "v": 137.2
+        },
+        "prefill_tps": {
+          "v": 2412
+        }
+      }
+    },
+    "42": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-15",
+      "values": {
+        "decode_tps": {
+          "v": 189.2
+        },
+        "prefill_tps": {
+          "v": 664
+        }
+      }
+    },
+    "43": {
+      "runtime": "executorch",
+      "release": "0123456789abcdef0123456789abcdef01234567",
+      "day": "2026-12-28",
+      "values": {
+        "decode_tps": {
+          "v": 241.2
+        },
+        "prefill_tps": {
+          "v": 956
+        }
+      }
+    },
+    "44": {
+      "runtime": "quartz-next",
+      "release": "0.3-preview",
+      "day": "2026-12-21",
+      "values": {
+        "decode_tps": {
+          "v": 105.2
+        },
+        "prefill_tps": {
+          "v": 1248
+        }
+      }
+    },
+    "45": {
+      "runtime": "mlx",
+      "release": "2.6",
+      "day": "2026-12-14",
+      "values": {
+        "decode_tps": {
+          "v": 157.2
+        },
+        "prefill_tps": {
+          "v": 1540
+        }
+      }
+    },
+    "46": {
+      "runtime": "swift-run",
+      "release": "1.5",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 209.2
+        },
+        "prefill_tps": {
+          "v": 1832
+        }
+      }
+    },
+    "47": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-20",
+      "values": {
+        "decode_tps": {
+          "v": 73.2
+        },
+        "prefill_tps": {
+          "v": 2124
+        }
+      }
+    },
+    "48": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-13",
+      "values": {
+        "decode_tps": {
+          "v": 125.2
+        },
+        "prefill_tps": {
+          "v": 2416
+        }
+      }
+    },
+    "49": {
+      "runtime": "executorch",
+      "release": "0123456789abcdef0123456789abcdef01234567",
+      "day": "2026-12-26",
+      "values": {
+        "decode_tps": {
+          "v": 177.2
+        },
+        "prefill_tps": {
+          "v": 668
+        }
+      }
+    },
+    "50": {
+      "runtime": "quartz-next",
+      "release": "0.3-preview",
+      "day": "2026-12-19",
+      "values": {
+        "decode_tps": {
+          "v": 229.2
+        },
+        "prefill_tps": {
+          "v": 960
+        }
+      }
+    },
+    "51": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-12",
+      "values": {
+        "decode_tps": {
+          "v": 93.2
+        },
+        "prefill_tps": {
+          "v": 1252
+        }
+      }
+    },
+    "52": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-25",
+      "values": {
+        "decode_tps": {
+          "v": 145.2
+        },
+        "prefill_tps": {
+          "v": 1544
+        }
+      }
+    },
+    "53": {
+      "runtime": "executorch",
+      "release": "0123456789abcdef0123456789abcdef01234567",
+      "day": "2026-12-18",
+      "values": {
+        "decode_tps": {
+          "v": 197.2
+        },
+        "prefill_tps": {
+          "v": 1836
+        }
+      }
+    },
+    "54": {
+      "runtime": "quartz-next",
+      "release": "0.3-preview",
+      "day": "2026-12-11",
+      "values": {
+        "decode_tps": {
+          "v": 249.2
+        },
+        "prefill_tps": {
+          "v": 2128
+        }
+      }
+    },
+    "55": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-24",
+      "values": {
+        "decode_tps": {
+          "v": 113.2
+        },
+        "prefill_tps": {
+          "v": 2420
+        }
+      }
+    },
+    "56": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-17",
+      "values": {
+        "decode_tps": {
+          "v": 165.2
+        },
+        "prefill_tps": {
+          "v": 672
+        }
+      }
+    },
+    "57": {
+      "runtime": "executorch",
+      "release": "0123456789abcdef0123456789abcdef01234567",
+      "day": "2026-12-10",
+      "values": {
+        "decode_tps": {
+          "v": 217.2
+        },
+        "prefill_tps": {
+          "v": 964
+        }
+      }
+    },
+    "58": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-23",
+      "values": {
+        "decode_tps": {
+          "v": 81.2
+        },
+        "prefill_tps": {
+          "v": 1256
+        }
+      }
+    },
+    "59": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-16",
+      "values": {
+        "decode_tps": {
+          "v": 133.2
+        },
+        "prefill_tps": {
+          "v": 1548
+        }
+      }
+    },
+    "60": {
+      "runtime": "executorch",
+      "release": "0123456789abcdef0123456789abcdef01234567",
+      "day": "2026-12-29",
+      "values": {
+        "decode_tps": {
+          "v": 185.2
+        },
+        "prefill_tps": {
+          "v": 1840
+        }
+      }
+    },
+    "61": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-22",
+      "values": {
+        "decode_tps": {
+          "v": 237.2
+        },
+        "prefill_tps": {
+          "v": 2132
+        }
+      }
+    },
+    "62": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-15",
+      "values": {
+        "decode_tps": {
+          "v": 101.2
+        },
+        "prefill_tps": {
+          "v": 2424
+        }
+      }
+    },
+    "63": {
+      "runtime": "executorch",
+      "release": "0123456789abcdef0123456789abcdef01234567",
+      "day": "2026-12-28",
+      "values": {
+        "decode_tps": {
+          "v": 153.2
+        },
+        "prefill_tps": {
+          "v": 676
+        }
+      }
+    },
+    "64": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-21",
+      "values": {
+        "decode_tps": {
+          "v": 205.2
+        },
+        "prefill_tps": {
+          "v": 968
+        }
+      }
+    },
+    "65": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-14",
+      "values": {
+        "decode_tps": {
+          "v": 257.2
+        },
+        "prefill_tps": {
+          "v": 1260
+        }
+      }
+    },
+    "66": {
+      "runtime": "executorch",
+      "release": "0123456789abcdef0123456789abcdef01234567",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 121.2
+        },
+        "prefill_tps": {
+          "v": 1552
+        }
+      }
+    },
+    "67": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-20",
+      "values": {
+        "decode_tps": {
+          "v": 173.2
+        },
+        "prefill_tps": {
+          "v": 1844
+        }
+      }
+    },
+    "68": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-13",
+      "values": {
+        "decode_tps": {
+          "v": 225.2
+        },
+        "prefill_tps": {
+          "v": 2136
+        }
+      }
+    },
+    "69": {
+      "runtime": "executorch",
+      "release": "0123456789abcdef0123456789abcdef01234567",
+      "day": "2026-12-26",
+      "values": {
+        "decode_tps": {
+          "v": 89.2
+        },
+        "prefill_tps": {
+          "v": 2428
+        }
+      }
+    },
+    "70": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-19",
+      "values": {
+        "decode_tps": {
+          "v": 141.2
+        },
+        "prefill_tps": {
+          "v": 680
+        }
+      }
+    },
+    "71": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-12",
+      "values": {
+        "decode_tps": {
+          "v": 193.2
+        },
+        "prefill_tps": {
+          "v": 972
+        }
+      }
+    },
+    "72": {
+      "runtime": "executorch",
+      "release": "0123456789abcdef0123456789abcdef01234567",
+      "day": "2026-12-25",
+      "values": {
+        "decode_tps": {
+          "v": 245.2
+        },
+        "prefill_tps": {
+          "v": 1264
+        }
+      }
+    },
+    "73": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-18",
+      "values": {
+        "decode_tps": {
+          "v": 109.2
+        },
+        "prefill_tps": {
+          "v": 1556
+        }
+      }
+    },
+    "74": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-11",
+      "values": {
+        "decode_tps": {
+          "v": 161.2
+        },
+        "prefill_tps": {
+          "v": 1848
+        }
+      }
+    },
+    "75": {
+      "runtime": "executorch",
+      "release": "0123456789abcdef0123456789abcdef01234567",
+      "day": "2026-12-24",
+      "values": {
+        "decode_tps": {
+          "v": 213.2
+        },
+        "prefill_tps": {
+          "v": 2140
+        }
+      }
+    },
+    "76": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-17",
+      "values": {
+        "decode_tps": {
+          "v": 77.2
+        },
+        "prefill_tps": {
+          "v": 2432
+        }
+      }
+    },
+    "77": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-10",
+      "values": {
+        "decode_tps": {
+          "v": 129.2
+        },
+        "prefill_tps": {
+          "v": 684
+        }
+      }
+    },
+    "78": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-23",
+      "values": {
+        "decode_tps": {
+          "v": 181.2
+        },
+        "prefill_tps": {
+          "v": 976
+        }
+      }
+    },
+    "79": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-16",
+      "values": {
+        "decode_tps": {
+          "v": 58.3
+        },
+        "prefill_tps": {
+          "v": 317
+        }
+      }
+    },
+    "80": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-29",
+      "values": {
+        "decode_tps": {
+          "v": 24.3
+        },
+        "prefill_tps": {
+          "v": 390
+        }
+      }
+    },
+    "81": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-22",
+      "values": {
+        "decode_tps": {
+          "v": 37.3
+        },
+        "prefill_tps": {
+          "v": 463
+        }
+      }
+    },
+    "82": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-15",
+      "values": {
+        "decode_tps": {
+          "v": 50.3
+        },
+        "prefill_tps": {
+          "v": 536
+        }
+      }
+    },
+    "83": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-28",
+      "values": {
+        "decode_tps": {
+          "v": 63.3
+        },
+        "prefill_tps": {
+          "v": 609
+        }
+      }
+    },
+    "84": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-21",
+      "values": {
+        "decode_tps": {
+          "v": 117.2
+        },
+        "prefill_tps": {
+          "v": 688
+        }
+      }
+    },
+    "85": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-14",
+      "values": {
+        "decode_tps": {
+          "v": 169.2
+        },
+        "prefill_tps": {
+          "v": 980
+        }
+      }
+    },
+    "86": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 221.2
+        },
+        "prefill_tps": {
+          "v": 1272
+        }
+      }
+    },
+    "87": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-20",
+      "values": {
+        "decode_tps": {
+          "v": 85.2
+        },
+        "prefill_tps": {
+          "v": 1564
+        }
+      }
+    },
+    "88": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-13",
+      "values": {
+        "decode_tps": {
+          "v": 137.2
+        },
+        "prefill_tps": {
+          "v": 1856
+        }
+      }
+    },
+    "89": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-26",
+      "values": {
+        "decode_tps": {
+          "v": 189.2
+        },
+        "prefill_tps": {
+          "v": 2148
+        }
+      }
+    },
+    "90": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-19",
+      "values": {
+        "decode_tps": {
+          "v": 30.15
+        },
+        "prefill_tps": {
+          "v": 305.0
+        }
+      }
+    },
+    "91": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-12",
+      "values": {
+        "decode_tps": {
+          "v": 13.15
+        },
+        "prefill_tps": {
+          "v": 86.5
+        }
+      }
+    },
+    "92": {
+      "runtime": "litert-lm",
+      "release": "v0.21.0",
+      "day": "2026-12-25",
+      "values": {
+        "decode_tps": {
+          "v": 19.65
+        },
+        "prefill_tps": {
+          "v": 123.0
+        }
+      }
+    },
+    "93": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-18",
+      "values": {
+        "decode_tps": {
+          "v": 26.15
+        },
+        "prefill_tps": {
+          "v": 159.5
+        }
+      }
+    }
+  }
+}

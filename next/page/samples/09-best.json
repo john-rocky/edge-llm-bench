@@ -1,0 +1,202 @@
+{
+  "contract": 1,
+  "made": {"at": "2026-12-29T12:00:00Z", "source": "Example lab, run 28", "link": "https://example.org/lab"},
+  "measures": [
+    {
+      "id": "decode_tps",
+      "label": "Decode",
+      "unit": "tokens/s",
+      "better": "high",
+      "about": "Output tokens per second.",
+      "digits": [[99.95, 0], [9.995, 1], [0, 2]]
+    }
+  ],
+  "views": [
+    {"id": "newest", "label": "Newest", "about": "Last measurement."},
+    {"id": "fastest", "label": "Fastest", "about": "Best result on record for this measure."},
+    {"id": "day", "label": "Same day", "about": "Measured on the row date.", "one_day": true}
+  ],
+  "machines": [{"id": "studio", "label": "Studio workstation", "kind": "Desktop"}],
+  "processors": [{"id": "gpu", "label": "GPU"}],
+  "tasks": [{"id": "text-1k", "label": "Text, 1K in, 256 out"}],
+  "models": [
+    {"id": "qwen3-4b", "label": "Qwen3-4B", "link": "https://example.org/models/4b"},
+    {"id": "reed-1b", "label": "Reed 1B"}
+  ],
+  "conditions": [{"id": "4bit", "label": "4 bit"}],
+  "runtimes": [
+    {"id": "mlx", "label": "MLX", "link": "https://example.org/engines/mlx"},
+    {"id": "llama-cpp", "label": "llama.cpp"},
+    {"id": "litert-lm", "label": "LiteRT-LM"}
+  ],
+  "rows": [
+    {
+      "id": "r1",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {
+        "mlx": {
+          "all": [1],
+          "show": {"newest": {"decode_tps": 1}, "fastest": {"decode_tps": 1}, "day": {"decode_tps": 1}},
+          "best": {"newest": ["decode_tps"], "fastest": ["decode_tps"], "day": ["decode_tps"]}
+        },
+        "llama-cpp": {
+          "all": [2],
+          "show": {"newest": {"decode_tps": 2}, "fastest": {"decode_tps": 2}, "day": {"decode_tps": 2}},
+          "best": {"newest": ["decode_tps"], "fastest": ["decode_tps"], "day": ["decode_tps"]}
+        },
+        "litert-lm": {
+          "all": [3],
+          "show": {"newest": {"decode_tps": 3}, "fastest": {"decode_tps": 3}, "day": {"decode_tps": 3}}
+        }
+      }
+    },
+    {
+      "id": "r2",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {
+        "mlx": {
+          "all": [4],
+          "show": {"newest": {"decode_tps": 4}, "fastest": {"decode_tps": 4}, "day": {"decode_tps": 4}}
+        },
+        "llama-cpp": {
+          "all": [5],
+          "show": {"newest": {"decode_tps": 5}, "fastest": {"decode_tps": 5}, "day": {"decode_tps": 5}}
+        },
+        "litert-lm": {
+          "all": [6],
+          "show": {"newest": {"decode_tps": 6}, "fastest": {"decode_tps": 6}, "day": {"decode_tps": 6}}
+        }
+      }
+    }
+  ],
+  "numbers": {
+    "1": {
+      "runtime": "mlx",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-01",
+      "runs": 3,
+      "file": {"name": "qwen3-4b-4bit-mlx.bin", "mark": "build-1", "bits": "4", "link": "https://example.org/files/1"},
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {"decode_tps": {"v": 42, "low": 41.16, "high": 42.84}},
+      "answers": "48 of 50 right",
+      "command": "bench --engine mlx --file qwen3-4b-4bit-mlx.bin",
+      "source": "https://example.org/runs/1",
+      "notes": []
+    },
+    "2": {
+      "runtime": "llama-cpp",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-02",
+      "runs": 3,
+      "file": {
+        "name": "qwen3-4b-4bit-llama-cpp.bin",
+        "mark": "build-2",
+        "bits": "4",
+        "link": "https://example.org/files/2"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {"decode_tps": {"v": 42, "low": 41.16, "high": 42.84}},
+      "answers": "48 of 50 right",
+      "command": "bench --engine llama-cpp --file qwen3-4b-4bit-llama-cpp.bin",
+      "source": "https://example.org/runs/2",
+      "notes": []
+    },
+    "3": {
+      "runtime": "litert-lm",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-03",
+      "runs": 3,
+      "file": {
+        "name": "qwen3-4b-4bit-litert-lm.bin",
+        "mark": "build-3",
+        "bits": "4",
+        "link": "https://example.org/files/3"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {"decode_tps": {"v": 37, "low": 36.26, "high": 37.74}},
+      "answers": "48 of 50 right",
+      "command": "bench --engine litert-lm --file qwen3-4b-4bit-litert-lm.bin",
+      "source": "https://example.org/runs/3",
+      "notes": []
+    },
+    "4": {
+      "runtime": "mlx",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-04",
+      "runs": 3,
+      "file": {"name": "reed-1b-4bit-mlx.bin", "mark": "build-4", "bits": "4", "link": "https://example.org/files/4"},
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {"decode_tps": {"v": 83, "low": 81.34, "high": 84.66}},
+      "answers": "48 of 50 right",
+      "command": "bench --engine mlx --file reed-1b-4bit-mlx.bin",
+      "source": "https://example.org/runs/4",
+      "notes": []
+    },
+    "5": {
+      "runtime": "llama-cpp",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-05",
+      "runs": 3,
+      "file": {
+        "name": "reed-1b-4bit-llama-cpp.bin",
+        "mark": "build-5",
+        "bits": "4",
+        "link": "https://example.org/files/5"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {"decode_tps": {"v": 88, "low": 86.24, "high": 89.76}},
+      "answers": "48 of 50 right",
+      "command": "bench --engine llama-cpp --file reed-1b-4bit-llama-cpp.bin",
+      "source": "https://example.org/runs/5",
+      "notes": []
+    },
+    "6": {
+      "runtime": "litert-lm",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-06",
+      "runs": 3,
+      "file": {
+        "name": "reed-1b-4bit-litert-lm.bin",
+        "mark": "build-6",
+        "bits": "4",
+        "link": "https://example.org/files/6"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {"decode_tps": {"v": 92, "low": 90.16, "high": 93.84}},
+      "answers": "48 of 50 right",
+      "command": "bench --engine litert-lm --file reed-1b-4bit-litert-lm.bin",
+      "source": "https://example.org/runs/6",
+      "notes": []
+    }
+  },
+  "left_out": [],
+  "notes": []
+}

@@ -1,0 +1,8 @@
+{"id": "thinks-told-nothing", "label": "As Qwen3-0.6B", "thinking": {"itself": true}, "chat": {"plain": "<user>{prompt}<reply><think></think>", "thinking": "<user>{prompt}<reply>"}}
+{"id": "thinks-told-on", "label": "As Qwen3.5-4B", "thinking": {"itself": true, "say": true}, "chat": {"plain": "<user>{prompt}<reply><think></think>", "thinking": "<user>{prompt}<reply>"}}
+{"id": "thinks-told-off", "label": "As Qwen3.5-4B-3D-Coder", "thinking": {"itself": true, "say": false}, "chat": {"plain": "<user>{prompt}<reply><think></think>", "thinking": "<user>{prompt}<reply>"}}
+{"id": "one-engine-told-off", "label": "As Gemma 4 E2B: only one engine is told", "thinking": {"itself": false, "say": {"told": false}}, "chat": {"plain": "<user>{prompt}<reply><think></think>", "thinking": "<user>{prompt}<reply>"}}
+{"id": "each-its-own", "label": "A value for each engine", "thinking": {"itself": false, "say": {"told": false, "bare": true, "silent": true}}, "chat": {"plain": "<user>{prompt}<reply><think></think>", "thinking": "<user>{prompt}<reply>"}}
+{"id": "answers-told-nothing", "label": "A model that answers at once and is told nothing", "thinking": {"itself": false}, "chat": {"plain": "<user>{prompt}<reply><think></think>", "thinking": "<user>{prompt}<reply>"}}
+{"id": "nobody-looked", "label": "A model without the field, with two forms", "chat": {"plain": "<user>{prompt}<reply><think></think>", "thinking": "<user>{prompt}<reply>"}}
+{"id": "one-form", "label": "A model without the field, with one form", "chat": "<user>{prompt}<reply>"}

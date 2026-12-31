@@ -1,0 +1,79 @@
+"""The day of a set of runs: the start of its first launch, twelve hours back. Two machines can run sets of one name, and each has days of its own."""
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from next.read import read
+from next.tests.test_read import modern, record
+
+FIRST, SECOND = "machine-a", "machine-b"
+EARLY, LATE = "2026-12-30T11:58:00Z", "2026-12-30T12:30:00Z"        # twelve hours back: two days
+
+
+def old(machine, when):
+    return record(timestamp=when, device=dict(systemName="New OS", modelIdentifier=machine, systemBuild="a"))
+
+
+def new(machine, when, **more):
+    return modern(id=f"example/{machine}-{when}", machine=machine, start=when, **more)
+
+
+class Days(unittest.TestCase):
+    def of(self, *records, folder="example", fields=None):
+        """{(the machine, its start as it is told): the day} of these records of one set, or the set of what these fields hold"""
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp, "results/raw", folder)
+            folder.mkdir(parents=True)
+            for i, r in enumerate(records):
+                (folder / f"{i}.json").write_text(json.dumps(r), encoding="utf-8")
+            launches = read(Path(tmp), {})[0]
+            return {tuple(x.get(f) for f in fields) for x in launches} if fields else {(x["machine"], x["start"]): x["day"] for x in launches}
+
+    def test_each_machine_has_the_day_of_its_own_first_launch(self):
+        for name, a, b in (("records of the old form", old, old), ("records of the new form", new, new), ("one of each", old, new), ("one of each, the other way", new, old)):
+            with self.subTest(name):
+                self.assertEqual(self.of(a(FIRST, EARLY), b(SECOND, LATE)), {(FIRST, EARLY): "2026-12-29", (SECOND, LATE): "2026-12-30"})
+
+    def test_a_record_that_names_no_set(self):
+        """It is a set by itself: it has the date of its own start, and the day of that start."""
+        for when in ("2026-12-31T07:06:00+09:00", "2026-12-31T07:06:00z"):
+            self.assertEqual(self.of(new(FIRST, when, set=None), fields=("day", "began", "start")), {("2026-12-30", "2026-12-31", when)})
+
+    def test_the_date_on_which_the_set_began(self):
+        """`began`: the date in the start of the launch that decides the day, as the record wrote it on its own clock."""
+        for name, records, wanted in (
+                ("a morning by UTC, of which the day is the one before", ["2026-12-30T07:06:00Z"], ("2026-12-29", "2026-12-30")),
+                ("an evening", ["2026-12-30T14:37:00Z"], ("2026-12-30", "2026-12-30")),
+                ("a clock of its own", ["2026-12-30T08:00:00+09:00"], ("2026-12-29", "2026-12-30")),
+                ("a clock behind, already the next day by UTC", ["2026-12-30T20:00:00-08:00"], ("2026-12-30", "2026-12-30")),
+                ("the later file has the earlier start", ["2026-12-31T01:00:00Z", "2026-12-30T23:58:00Z"], ("2026-12-30", "2026-12-30")),
+                ("the first by the instant, not by the text", ["2026-12-30T23:00:00Z", "2026-12-31T07:00:00+09:00"], ("2026-12-30", "2026-12-31"))):
+            for form, make in (("old", old), ("new", new)):
+                with self.subTest(name, form=form):
+                    self.assertEqual(self.of(*(make(FIRST, when) for when in records), fields=("day", "began")), {wanted})
+
+    def test_a_set_without_any_time_has_no_such_date(self):
+        found = self.of(old(FIRST, ""), folder="2026-10-08-example", fields=("day", "began"))
+        self.assertEqual(found, {("2026-10-08", None)})
+        self.assertEqual(self.of(old(FIRST, ""), old(FIRST, EARLY), folder="2026-10-08-example", fields=("day", "began")), {("2026-12-29", "2026-12-30")})
+
+    def test_a_launch_that_failed_moves_the_day_of_its_own_machine_alone(self):
+        failed = new(FIRST, EARLY, passes=[], broken="it stopped")
+        self.assertEqual(self.of(failed, new(SECOND, LATE)).get((SECOND, LATE)), "2026-12-30")
+        self.assertEqual(self.of(new(SECOND, EARLY, passes=[], broken="it stopped"), new(SECOND, LATE)).get((SECOND, LATE)), "2026-12-29")
+
+    def test_one_machine_in_two_forms_has_one_day(self):
+        self.assertEqual(set(self.of(old(FIRST, EARLY), new(FIRST, LATE)).values()), {"2026-12-29"})
+
+    def test_a_time_without_an_offset(self):
+        """It takes the offset of its own machine; where that one names none, the one of the set, as before."""
+        bare = "2026-12-30T20:30:00"
+        self.assertIn((SECOND, bare + "+09:00"), self.of(old(FIRST, "2026-12-30T21:00:00+09:00"), old(SECOND, bare)))
+        self.assertIn((SECOND, bare + "+02:00"), self.of(old(FIRST, "2026-12-30T21:00:00+09:00"), old(SECOND, bare), old(SECOND, "2026-12-30T21:00:00+02:00")))
+
+
+if __name__ == "__main__":
+    unittest.main()

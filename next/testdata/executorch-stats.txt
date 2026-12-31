@@ -1,0 +1,4 @@
+<|im_start|>assistant
+First, I should break down the key points. On-device AI means that the AI model runs on the device itself, not in the cloud. So, when you use an app, it doesn't send your data to a server.
+PyTorchObserver {"prefill_token_per_sec":413.043,"decode_token_per_sec":58.6334,"prompt_tokens":19,"generated_tokens":127,"model_load_start_ms":1798489694388,"model_load_end_ms":1798489695257,"inference_start_ms":1798489817490,"inference_end_ms":1798489819702,"model_execution_start_ms":1798489819684,"model_execution_end_ms":1798489819702,"prompt_eval_end_ms":1798489817536,"first_token_ms":1798489817536,"aggregate_sampling_time_ms":15,"aggregate_model_execution_time_ms":2193,"SCALING_FACTOR_UNITS_PER_SECOND":1000}
+I 00:02:05.571626 executorch:stats.h:223] 	Time to first generated token:	0.046000 (seconds)

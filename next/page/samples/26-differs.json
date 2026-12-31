@@ -1,0 +1,54 @@
+{
+  "contract": 3,
+  "made": {"at": "2026-12-29T12:00:00Z", "source": "Example lab, run 28"},
+  "measures": [{"id": "decode_tps", "label": "Decode", "unit": "tokens/s", "better": "high", "digits": [[99.95, 0], [9.995, 1], [0, 2]]}],
+  "views": [{"id": "newest", "label": "Newest"}, {"id": "fastest", "label": "Fastest"}],
+  "machines": [{"id": "studio", "label": "Studio workstation", "kind": "Desktop"}],
+  "processors": [{"id": "gpu", "label": "GPU"}],
+  "tasks": [{"id": "text-1k", "label": "Text, 1K in, 256 out"}],
+  "models": [{"id": "qwen3-4b", "label": "Qwen3-4B"}, {"id": "reed-1b", "label": "Reed 1B"}],
+  "conditions": [{"id": "4bit", "label": "4 bit"}],
+  "runtimes": [{"id": "mlx", "label": "MLX"}, {"id": "llama-cpp", "label": "llama.cpp"}],
+  "rows": [
+    {
+      "id": "r1",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "cells": {"mlx": {"all": [1, 2], "show": {"newest": {"decode_tps": 1}, "fastest": {"decode_tps": 2}}}}
+    },
+    {
+      "id": "r2",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "4bit",
+      "cells": {"llama-cpp": {"all": [3], "show": {"newest": {"decode_tps": 3}, "fastest": {"decode_tps": 3}}}}
+    }
+  ],
+  "numbers": {
+    "1": {"runtime": "mlx", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 42.3}}},
+    "2": {"runtime": "mlx", "release": "2.5", "day": "2026-12-22", "values": {"decode_tps": {"v": 44.1}}},
+    "3": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-27",
+      "values": {"decode_tps": {"v": 31.5}}
+    }
+  },
+  "differs": [
+    {
+      "text": "The second count gave 42.1 instead of 42.3.",
+      "row": "r1",
+      "runtime": "mlx",
+      "measure": "decode_tps",
+      "view": "newest"
+    },
+    {"text": "<b>Check both counts</b> & keep the literal </li>."},
+    {"text": "The second report omitted this model.", "row": "r2"},
+    {"text": "The second report selected release 2.6.", "view": "fastest"}
+  ]
+}

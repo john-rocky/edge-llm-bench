@@ -1,0 +1,16 @@
+model.json	/api/models/Qwen/Qwen3-0.6B?blobs=true	10040
+base.json	/api/models/Qwen/Qwen3-0.6B-Base?blobs=true	8288
+quantized.json	/api/models?filter=base_model:quantized:Qwen/Qwen3-0.6B&limit=100&full=true	98935
+litert.json	/api/models?author=litert-community&search=Qwen3-0.6B&limit=100&full=true	7827
+mlx.json	/api/models?author=mlx-community&search=Qwen3-0.6B&limit=100&full=true	71696
+ggml.json	/api/models?author=ggml-org&search=Qwen3-0.6B&limit=100&full=true	3261
+unsloth.json	/api/models?author=unsloth&search=Qwen3-0.6B&limit=100&full=true	9971
+lmstudio.json	/api/models?author=lmstudio-community&search=Qwen3-0.6B&limit=100&full=true	2684
+bartowski.json	/api/models?author=bartowski&search=Qwen3-0.6B&limit=100&full=true	3833
+gated.json	/api/models/google/gemma-3-1b-it?blobs=true	8151
+lfm.json	/api/models/LiquidAI/LFM2.5-1.2B-Instruct?blobs=true	9859
+lfm-quantized.json	/api/models?filter=base_model:quantized:LiquidAI/LFM2.5-1.2B-Instruct&limit=100&full=true	114707
+gguf-repo.json	/api/models/Qwen/Qwen3-0.6B-GGUF?blobs=true	6408
+mlx-repo.json	/api/models/mlx-community/Qwen3-0.6B-4bit?blobs=true	7206
+litert-repo.json	/api/models/litert-community/Qwen3-0.6B?blobs=true	2114
+missing.json	/api/models/Qwen/No-Such-Model?blobs=true	41

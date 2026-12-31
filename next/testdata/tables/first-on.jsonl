@@ -1,0 +1,15 @@
+{"files": ["form", "plain", "other"], "kind": "Mac", "processor": "gpu", "takes": ["form"], "why": "its line names this place"}
+{"files": ["form", "plain", "other"], "kind": "Mac", "processor": "cpu", "takes": ["plain"], "why": "nobody names this place: the first line that names none, though one that names another place stands before it"}
+{"files": ["form", "plain", "other"], "kind": "Android", "processor": "gpu", "takes": ["plain"], "why": "another kind of machine"}
+{"files": ["form", "plain", "other"], "kind": "Android", "processor": "cpu", "takes": ["plain"], "why": "another kind of machine and another processor"}
+{"files": ["plain", "form", "second form"], "kind": "Mac", "processor": "gpu", "takes": ["form", "second form"], "why": "two lines name this place: both are measured"}
+{"files": ["form", "second form"], "kind": "Linux", "processor": "gpu", "takes": ["form"], "why": "all of them name other places: the first alone, which is better than none"}
+{"files": ["other", "4 bit", "4 bit, head 8 bit"], "kind": "Mac", "processor": "gpu", "takes": ["4 bit"], "why": "two files of one width that are measured beside each other, but on the GPU of a Mac one stands for both"}
+{"files": ["other", "4 bit", "4 bit, head 8 bit"], "kind": "Mac", "processor": "cpu", "takes": ["4 bit", "4 bit, head 8 bit"], "why": "the same two where both are measured"}
+{"files": ["other", "4 bit", "4 bit, head 8 bit"], "kind": "Linux", "processor": "gpu", "takes": ["4 bit"], "why": "the first names every place, the second only processors and phones"}
+{"files": ["plain", "form"], "kind": "Mac", "processor": "gpu", "asks": ["--file", "plain"], "takes": ["plain"], "why": "a file that is named by hand"}
+{"files": ["plain", "form"], "kind": "Mac", "processor": "gpu", "asks": ["--all-files"], "takes": ["plain", "form"], "why": "all of them were asked for"}
+{"files": ["plain", "for cpus"], "kind": "Windows", "processor": "cpu", "takes": ["for cpus"], "why": "a place that names a processor alone: every machine"}
+{"files": ["plain", "for cpus"], "kind": "Windows", "processor": "gpu", "takes": ["plain"], "why": "the same, on the other processor"}
+{"files": ["plain", "for desk"], "kind": "Mac", "machine": "desk", "processor": "cpu", "takes": ["for desk"], "why": "one single machine, by its id in the lists"}
+{"files": ["plain", "for desk"], "kind": "Mac", "machine": "lap", "processor": "cpu", "takes": ["plain"], "why": "another machine of the same kind"}

@@ -1,0 +1,9 @@
+{"conditions": {"bits": "4"}, "listed": true, "id": "4bit"}
+{"conditions": {"bits": "3"}, "listed": false, "id": "bits=3", "label": "3 bit"}
+{"conditions": {"draft": true, "bits": "3"}, "listed": false, "id": "bits=3+draft=true", "label": "3 bit, with a draft model"}
+{"conditions": {"bits": null}, "listed": false, "id": "bits=", "label": "bits not told"}
+{"conditions": {"bits": "3", "context": 3000}, "listed": false, "id": "bits=3+context=3000", "label": "3 bit, context 3000"}
+{"conditions": {"bits": "4", "context": 3000}, "listed": true, "id": "4bit+context|context=3000", "label": "4 bit, context (3000)"}
+{"conditions": {"bits": "3", "reply": "after start-up"}, "listed": false, "id": "bits=3+reply=after%20start-up", "label": "3 bit, first reply after a start-up run"}
+{"conditions": {"bits": "3", "reply": "first"}, "listed": false, "id": "bits=3+reply=first", "label": "3 bit, first reply"}
+{"conditions": {"bits": "3", "reply": "second"}, "listed": false, "id": "bits=3+reply=second", "label": "3 bit, second reply"}

@@ -1,0 +1,110 @@
+{
+  "contract": 2,
+  "title": "Speed across devices",
+  "made": {"at": "2026-12-29T12:00:00Z", "source": "Example lab, run 28", "link": "https://example.org/lab"},
+  "measures": [
+    {
+      "id": "decode_tps",
+      "label": "Decode",
+      "unit": "tokens/s",
+      "better": "high",
+      "about": "Output tokens per second.",
+      "digits": [[99.95, 0], [9.995, 1], [0, 2]]
+    }
+  ],
+  "views": [{"id": "newest", "label": "Newest", "about": "Last measurement."}],
+  "machines": [
+    {"id": "studio", "label": "Studio workstation", "kind": "Desktop"},
+    {"id": "pocket", "label": "Pocket P5", "kind": "Phone"},
+    {"id": "slate", "label": "Slate S2", "kind": "Tablet"}
+  ],
+  "processors": [{"id": "gpu", "label": "GPU"}, {"id": "cpu", "label": "CPU"}],
+  "tasks": [{"id": "text-1k", "label": "Text, 1K in, 256 out"}, {"id": "chat", "label": "Chat, 128 in, 64 out"}],
+  "models": [
+    {"id": "qwen3-4b", "label": "Qwen3-4B", "link": "https://example.org/models/4b"},
+    {"id": "reed-1b", "label": "Reed 1B"}
+  ],
+  "conditions": [{"id": "4bit", "label": "4 bit"}],
+  "runtimes": [{"id": "llama-cpp", "label": "llama.cpp"}],
+  "rows": [
+    {
+      "id": "r1",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {"llama-cpp": {"all": [1], "show": {"newest": {"decode_tps": 1}}}}
+    },
+    {
+      "id": "r2",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {"llama-cpp": {"all": [2], "show": {"newest": {"decode_tps": 2}}}}
+    },
+    {
+      "id": "r3",
+      "machine": "studio",
+      "processor": "cpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {"llama-cpp": {"all": [3], "show": {"newest": {"decode_tps": 3}}}}
+    },
+    {
+      "id": "r4",
+      "machine": "studio",
+      "processor": "cpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {"llama-cpp": {"all": [4], "show": {"newest": {"decode_tps": 4}}}}
+    },
+    {
+      "id": "r5",
+      "machine": "pocket",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {"llama-cpp": {"all": [5], "show": {"newest": {"decode_tps": 5}}}}
+    },
+    {
+      "id": "r6",
+      "machine": "pocket",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {"llama-cpp": {"all": [6], "show": {"newest": {"decode_tps": 6}}}}
+    },
+    {
+      "id": "r7",
+      "machine": "slate",
+      "processor": "cpu",
+      "task": "chat",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {"llama-cpp": {"all": [7], "show": {"newest": {"decode_tps": 7}}}}
+    }
+  ],
+  "numbers": {
+    "1": {"runtime": "llama-cpp", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 44}}},
+    "2": {"runtime": "llama-cpp", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 52}}},
+    "3": {"runtime": "llama-cpp", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 21}}},
+    "4": {"runtime": "llama-cpp", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 29}}},
+    "5": {"runtime": "llama-cpp", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 12}}},
+    "6": {"runtime": "llama-cpp", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 20}}},
+    "7": {"runtime": "llama-cpp", "release": "2.6", "day": "2026-12-27", "values": {"decode_tps": {"v": 9}}}
+  }
+}

@@ -1,0 +1,895 @@
+"""Read the bench lists, choose columns and edit one entry at a time."""
+
+import argparse
+import difflib
+import hashlib
+import json
+import os
+import re
+import unicodedata
+from collections import namedtuple
+from contextlib import contextmanager
+from decimal import Context, Decimal
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+if __package__:
+    from . import engines, fields
+    from .page.contract import digits_error
+else:
+    import engines
+    import fields
+    from page.contract import digits_error
+
+_HERE = Path(__file__).resolve().parent
+Column = namedtuple("Column", "id label listed facts")
+# Key fields and other required fields. Extra lists have a single id.
+_BY_ID = ("id", {})
+_LISTS = {
+    **dict.fromkeys("models tasks machines processors measures views asides".split(), ("id", {"label": str})),
+    "files": ("id", {"model": str, "kind": str, "from": str}),
+    "runtimes": ("id", {"label": str, "kinds": list}),
+    "facts": ("id", {"label": str, "apart": bool}),
+    "usuals": ("fact runtime machine", {"usual": object}),
+    "columns": ("id", {"label": str, "when": dict}),
+    "widths": ("machine processor measure task", {"percent": (int, float)}),
+    "answers": ("mark", {"ok": bool}),
+    "reasons": ("machine processor runtime model", {"text": str}),
+    "releases": ("runtime release", {}),
+    "sets": ("set", {}),
+    "options": ("id", {"value": object}),
+    "notes": ("title", {"text": str}),
+    "words": ("text", {"place": str}),
+    "short_names": ("runtime release", {"label": str}),
+    "forms": ("id", dict.fromkeys("runtime machine processor model task release file measure says".split(), str)),
+    "cautions": ("id", {"fact": str, "says": str}),
+    "bounds": ("id", {"launch": str, "measure": str, "because": str}),
+    "repairs": ("id", {"moved": bool}),
+}
+
+# The other fields that a line may have, beside those that the repository's own lines use. An unknown one is kept and handed on,
+# and named once in the notes, since it may be a slip of the pen.
+_EXTRA = {
+    "models": "base also link about chat thinking",
+    "files": "mark also revision bytes facts make_up told_by with first_on made_for public about label",
+    "facts": "words usual about",
+    "usuals": "about",
+    "columns": "under about",
+    "machines": "also kind launches planned replies rest complete public threads before chip behind defaults",
+    "tasks": "says answer numbers prompt tokens version about",
+    "measures": "digits",
+    "asides": "views compare when measures wrong order",
+    "widths": "least",
+    "releases": "day order label",
+    "sets": "conditions purpose",
+    "publishers": "",
+    "notes": "link table about",
+    "words": "about letter",
+    "short_names": "program about",
+    "forms": "times build about",
+    "cautions": "unknown percent wide machine processor runtime task measure reply bytes about",
+    "bounds": "low high times estimated settle with for takes about",
+    "repairs": "about",
+}
+_LISTS = dict.fromkeys(_EXTRA, _BY_ID) | _LISTS
+_KNOWN = {name: set(key.split()) | needed.keys() | set(_EXTRA.get(name, "").split()) | {"out"}
+          for name, (key, needed) in _LISTS.items()}
+# As for other extensions, the shipped rows supply the field names.
+_LISTS.update(dict.fromkeys("together allowances swings today_names watched ways".split(), _BY_ID))
+_KNOWN["runtimes"].update(engines.FIELDS)
+_KNOWN["programs"] = {*engines.PROGRAM, *engines.OVERRIDES, "build", "builds"}
+_KNOWN["builds"] = set(engines.OF_A_BUILD)
+
+MACHINES = ("Mac", "Linux", "Windows", "Android", "iPhone")
+
+def is_here(place, machine, kind, processor):
+    """Whether a place that a line names is this one: {"machine": "kind:Mac", "processor": "gpu"}. What it leaves out may be anything."""
+    return place.get("machine", "*") in ("*", machine, f"kind:{kind}") and place.get("processor", "*") in ("*", processor)
+
+def made_elsewhere(file, machine, kind, processor):
+    """The processors that a file's own page names instead of this one, or () where the file fits. Its places on this machine decide,
+    and where the page names none there, all its places do. An integrated GPU is a GPU."""
+    places = file.get("made_for", [])
+    here = [p for p in places if is_here({**p, "processor": "*"}, machine, kind, processor)] or places
+    fits = {"*", processor, "gpu" if processor == "igpu" else processor}
+    return () if any(p.get("processor", "*") in fits for p in here) else tuple(dict.fromkeys(p["processor"] for p in here))
+
+def field_notes(name, row, at, unknown, source="", used=frozenset()):
+    """Keep the original row. Only the engine checker needs a copy without extensions."""
+    def check(section, obj, label, also=frozenset()):
+        if not isinstance(obj, dict):
+            return obj
+        known = _KNOWN.get(section, set()) | also
+        extra = obj.keys() - known
+        for key in sorted(extra):
+            where = at
+            if source and (match := re.search(re.escape(json.dumps(key)) + r"\s*:", source)):
+                where = at.rsplit(":", 1)[0] + ":" + str(1 + source.count("\n", 0, match.start()))
+            near = difflib.get_close_matches(key, known, 1)
+            hint = f" Did you mean {near[0]!r}?" if near else ""
+            unknown.setdefault((section, key), f"{where}: {label} has no field {key!r}. It is kept.{hint}")
+        return {k: v for k, v in obj.items() if k in known} if extra else obj
+
+    if name not in _KNOWN and not used:
+        return row
+    checked = check(name, row, name, used)
+    if name == "runtimes" and isinstance(row, dict) and isinstance(row.get("programs"), dict):
+        programs = {key: check("programs", obj, f"runtimes.programs.{key}") for key, obj in row["programs"].items()}
+        for key, obj in programs.items():
+            if isinstance(obj, dict) and isinstance(obj.get("builds"), dict):
+                programs[key] = dict(obj, builds={k: check("builds", b, f"runtimes.programs.{key}.builds.{k}") for k, b in obj["builds"].items()})
+        checked = dict(checked, programs=programs)
+    return checked
+
+def mine_notes(lists):
+    prefix = str(_mine()) + os.sep
+    return (note for note in dict.fromkeys(lists.notes) if note.startswith(prefix))
+
+class BrokenList(ValueError):
+    """A line that is no JSON object, or two lines with one key in one folder."""
+
+def _mine():
+    return Path(os.environ.get("BENCH_MINE", _HERE.parent / "mine" / "lists"))
+
+def layers(*extra):
+    """The repository's lists, the user's own, and any more: each lies over those before it. Every command reads these."""
+    return [_HERE / "lists", _mine(), *map(Path, extra)]
+
+def release_text(name):
+    """How a release is compared: v0.21.0 and 0.21.0 are the same one, and so are v0.22.0-rc1 and 0.22.0-rc1.
+    b13368 and b13368-snapdragon are two, and v0.19.1-qnn247 and 0.19.1-qnn247 as well: nobody numbered those builds."""
+    return re.sub(r"(?i)^v(?=\d+(\.\d+)*([._-]?(rc|a|b|alpha|beta|dev|pre|preview|nightly)[._-]?\d*)*$)", "", str(name or ""))
+
+def release_of(lists, runtime, text):
+    """(release, build) that a text means, for comparing. A publisher or an old record can write the build into it."""
+    for line in lists.get("runtimes", {}).get(runtime, {}).get("release_texts", ()):
+        if match := re.fullmatch(line["names"], str(text or "")):
+            return release_text(match[1]), line["build"]
+    return release_text(text), None
+
+def _value(v):
+    v = int(v) if isinstance(v, float) and v.is_integer() else v
+    return str(v).lower() if isinstance(v, (int, float)) else v
+
+def _signature(facts):
+    return json.dumps({k: _value(v) for k, v in facts.items()}, sort_keys=True, separators=(",", ":"))
+
+def _names(values):
+    return isinstance(values, list) and all(isinstance(v, str) and v for v in values)
+
+def _fields(row, needed):
+    for field, kind in needed.items():
+        v = row.get(field)
+        valid = type(v) in kind if isinstance(kind, tuple) else isinstance(v, kind)
+        if not valid or v is None or (kind is str and not v):
+            word = "invalid" if field in row else "missing"
+            use = {str: "text", list: "a list", dict: "an object", bool: "true or false",
+                   object: "a value", (int, float): "a number"}
+            raise ValueError(f'{word} {field}. Give "{field}" {use[kind]}.')
+
+def _check_key(name, key):
+    """What the page and the commands need of an id, and no more: a machine's own name may hold a comma and spaces."""
+    if any(unicodedata.category(c) == "Cc" for part in (key if isinstance(key, tuple) else [key]) for c in part):
+        raise ValueError(f"invalid id {key!r}. Take out the control character.")
+    if key == "*" and name in ("machines", "processors", "tasks", "runtimes", "measures"):
+        raise ValueError('invalid id "*", which stands for every one. Give a name.')
+    if name == "processors" and re.search(r"\s", key):
+        raise ValueError(f"invalid id {key!r}. Take out the space.")
+    if name == "runtimes" and "~" in key:
+        raise ValueError(f"invalid id {key!r}. Take out the ~.")
+
+def _text(value):
+    return isinstance(value, str)
+
+# Every option that a program reads, the kind of its value and how to say it. A wrong one could show what is not public.
+_OPTIONS = {
+    "across": (_names, 'a list of facts such as ["bits"], or []'),
+    "fastest_by": (lambda v: v in ("time", "measure"), '"time" or "measure"'),
+    "bounds_asked": (_names, 'a list of measures such as ["ttft_ms"], or []'),
+    "inside": (lambda v: isinstance(v, bool), "true or false"),
+    "links": (lambda v: isinstance(v, list) and all(isinstance(x, dict) and _text(x.get("label")) and _text(x.get("link")) for x in v),
+              'a list such as [{"label": "How this is measured", "link": "https:..."}]'),
+    **dict.fromkeys(("title", "legend", "source_base"), (_text, "text")),
+}
+
+def _check_option(row):
+    if row["id"] not in _OPTIONS:
+        raise BrokenList(f'{row["id"]!r} is no option. Use one of {", ".join(_OPTIONS)}.')
+    fits, kind = _OPTIONS[row["id"]]
+    if not fits(row["value"]):
+        raise BrokenList(f'{row["id"]} is {json.dumps(row["value"])}. Give {kind}.')
+
+def check_chat(chat):
+    forms = {"plain": chat} if isinstance(chat, str) else chat
+    if not isinstance(forms, dict) or not forms:
+        raise ValueError('invalid chat. Give text with {prompt} or an object with "plain" or "thinking".')
+    for key, text in forms.items():
+        if key not in ("plain", "thinking"):
+            raise ValueError(f'unknown chat form {key!r}. Use "plain" or "thinking".')
+        if not isinstance(text, str) or text.count("{prompt}") != 1:
+            raise ValueError('invalid chat. Put {prompt} exactly once in each text.')
+
+def check_thinking(value):
+    if not isinstance(value, dict) or not value:
+        raise ValueError('invalid thinking. Give what the model does by itself, what it is told, or both: {"itself": true, "say": false}.')
+    if other := next((k for k in value if k not in ("itself", "say")), None):
+        raise ValueError(f'unknown field {other!r} in thinking. Use "itself" or "say".')
+    if not isinstance(value.get("itself", True), bool):
+        raise ValueError('invalid itself in thinking. Give true where the model thinks when nobody says anything, else false.')
+    say = value.get("say", True)
+    if not isinstance(say, (bool, dict)) or say == {}:
+        raise ValueError('invalid say in thinking. Give true, false or an object of runtimes, each with true or false.')
+    if isinstance(say, dict) and (wrong := next((k for k, v in say.items() if not isinstance(v, bool)), None)) is not None:
+        raise ValueError(f'invalid say in thinking. Give {wrong!r} true or false.')
+
+def told_about_thinking(model, runtime):
+    """What a runtime is told about thinking when nobody asks for anything: true, false, or None for nothing. model: its line."""
+    say = model.get("thinking", {}).get("say")
+    return say.get(runtime) if isinstance(say, dict) else say
+
+def _check(name, row, needed):
+    _fields(row, needed)
+    if name == "machines" and (type(row.get("replies", 1)) is not int or row.get("replies", 1) < 1):
+        raise ValueError('invalid replies. Give a positive whole number such as "replies": 2.')
+    if name == "machines" and not (type(row.get("rest", 0)) in (int, float) and 0 <= row.get("rest", 0) < float("inf")):
+        raise ValueError('invalid rest. Give the seconds between two launches, such as "rest": 30.')
+    if name == "runtimes":
+        if not row["kinds"] or not _names(row["kinds"]):
+            raise ValueError('invalid kinds. Supply a list of kind names.')
+        if row.get("runner") != "matrix" and not (
+                row.get("run") and _names(row["run"]) and isinstance(row.get("reads"), dict)):
+            raise ValueError('invalid runtime command. Add "runner":"matrix" or both "run" and "reads".')
+        if not _names(row.get("counted_apart", [])):
+            raise ValueError('invalid counted_apart. Supply the names of programs that count their releases by themselves, such as ["mlx-lm", "mlx-swift"].')
+    if name == "files":
+        if not isinstance(row.get("facts", {}), dict):
+            raise ValueError('invalid facts. Supply an object of fact names and values.')
+        if not (isinstance(row.get("mark", "-"), str) and row.get("mark", "-")):
+            raise ValueError('invalid mark. Give "mark" text.')
+        if not re.fullmatch(r"sha256:[0-9a-f]{64}|rev:[^/\s]+/[^@]+@.+|name:.+", row.get("mark", "name:-")):
+            raise ValueError(f'invalid mark {row["mark"]!r}. Use sha256: with all 64 digits, rev:ORG/REPO@REVISION or name:ORG/REPO/PATH.')
+        if not (isinstance(row.get("with", {}), dict) and _names(list(row.get("with", {}).values()))):
+            raise ValueError('invalid with. Supply an object of names and places.')
+    if name == "tasks" and not isinstance(row.get("answer", True), bool):
+        raise ValueError("invalid answer. Give true, or false for a task whose reply nobody reads.")
+    if name == "tasks" and not _names(row.get("numbers", [])):
+        raise ValueError('invalid numbers. Supply a list of measures such as ["decode_tps"].')
+    if name == "tasks" and row.get("says") is not None:
+        try:
+            re.compile(row["says"])
+        except (re.error, TypeError) as error:
+            raise ValueError(f'invalid says ({error}). Give an expression that every right reply holds, such as "phone|cloud".')
+    also = row.get("also", {} if name == "runtimes" else [])
+    if not (isinstance(also, dict) if name == "runtimes" else _names(also)):
+        raise ValueError('invalid also. Supply ' + ("an object of names." if name == "runtimes" else "a list of names."))
+    if name == "models" and not isinstance(row.get("base", ""), str):
+        raise ValueError('invalid base. Give "base" text such as "ORG/NAME".')
+    if name == "models" and "chat" in row:
+        check_chat(row["chat"])
+    if name == "models" and "thinking" in row:
+        check_thinking(row["thinking"])
+    if name == "facts":
+        words = row.get("words", "")
+        if not (isinstance(words, str) or isinstance(words, dict) and _names(list(words.values()))):
+            raise ValueError('invalid words. Use text such as "{value}", or an object with a text for each value and "*" for the others.')
+    if name == "options":
+        _check_option(row)
+    if name == "words":
+        if row["place"] not in ("details", "head"):
+            raise ValueError(f'invalid place {row["place"]!r}. Use "details", or "head" for the head of the table.')
+        if "letter" in row and (row["letter"] is not True or row["place"] != "head"):
+            raise ValueError('invalid letter. Use "letter":true only with "place":"head".')
+    if name == "notes" and not isinstance(row.get("link", ""), str):
+        raise ValueError('invalid link. Give "link" text such as "https://example.org/".')
+    if name == "forms" and not ("times" in row and (row["times"] is None or type(row["times"]) in (int, float) and row["times"] > 1)):
+        raise ValueError('invalid times. Give "times" a number above 1, or null where nobody says how much faster it was.')
+    if name == "cautions":
+        for key, without in (("percent", "Leave it out for a word alone"), ("wide", "It stands for percent where one side was measured before a repair")):
+            if not ((lead := row.get(key, 0)) is None or type(lead) in (int, float) and lead >= 0):
+                raise ValueError(f'invalid {key}. Give a number, or null where no lead is large enough. {without}.')
+        if type(row.get("bytes", 1)) is not int or row.get("bytes", 1) < 1:
+            raise ValueError('invalid bytes. Give a whole number such as 1000000000.')
+        if wrong := next((k for k in ("unknown", "reply", *_PLACES) if not isinstance(row.get(k, "*"), str)), None):
+            raise ValueError(f'invalid {wrong}. Give "{wrong}" text.')
+        if row.get("reply", "*") not in _REPLIES:
+            raise ValueError(f'invalid reply {row["reply"]!r}. Use one of {", ".join(_REPLIES)}.')
+    if name == "machines" and not re.search(r"\w", row.get("chip", "x") if isinstance(row.get("chip", "x"), str) else ""):
+        raise ValueError('invalid chip. Give the name that the machine itself has for its chip, such as "SM8850".')
+    if name == "bounds":
+        low, high = row.get("low"), row.get("high")
+        if not all(end is None or type(end) in (int, float) for end in (low, high)) or low is high is None or None not in (low, high) and low > high:
+            raise ValueError('invalid ends. Give "low", "high" or both as numbers. null = nobody knows how far it goes on that side.')
+        if wrong := next((k for k in ("settle", "with") if not _text(row.get(k) or "")), None):
+            raise ValueError(f'invalid {wrong}. Give "{wrong}" text.')
+        if row.get("for", "best") not in ("best", "order"):
+            raise ValueError(f'invalid for {row["for"]!r}. Use "best" or "order".')
+        if row.get("takes") not in (None, "mark", "weak mark"):
+            raise ValueError(f'invalid takes {row["takes"]!r}. Use "mark" or "weak mark", or leave it out for a sentence alone.')
+        if "times" in row and (type(row["times"]) not in (int, float) or row["times"] <= 0):
+            raise ValueError(f'invalid times {row["times"]!r}. Give how many times its value the number would be, such as 1.04.')
+        if not isinstance(row.get("estimated", False), bool):
+            raise ValueError('invalid estimated. Give true where it was worked out with the ratio of another run.')
+    if name == "asides":
+        if row["id"].count("*") > 1:
+            raise ValueError(f'invalid id {row["id"]!r}. One * may stand for any text.')
+        parts = row["when"] if isinstance(row.get("when"), list) else [row.get("when", {"": 0})]
+        if not parts or not all(isinstance(part, dict) and part for part in parts):
+            raise ValueError('invalid when. Provide a condition such as {"state.before.others": true} or a list of conditions. Match every field in any one condition. Measure restrictions still apply.')
+        if not isinstance(row.get("order", []), list) or not all(map(_entry, row.get("order", []))):
+            raise ValueError('invalid order. List the conditions that prevent a ranking, for example [{"as": "behind", "percent": 10}]. Use [{}] to prevent a ranking at any margin.')
+        if "measures" in row and not (row["measures"] and _names(row["measures"])):
+            raise ValueError('invalid measures. Supply a list such as ["decode_tps"], or leave it out for all.')
+        if not isinstance(row.get("wrong", False), bool):
+            raise ValueError('invalid wrong. Give true where the value itself is wrong.')
+        if row.get("wrong") and row.get("compare"):
+            raise ValueError('invalid compare. A value that is wrong is compared with nothing: give false.')
+    if name == "notes" and "table" in row:
+        table = row["table"] if isinstance(row["table"], dict) else {}
+        if not (table.get("kind") and _names(table["kind"]) and isinstance(table.get("one_day", False), bool)):
+            raise ValueError('invalid table. Use {"kind": ["Android"], "one_day": false}.')
+    if name == "measures":
+        if problem := digits_error(row):
+            raise ValueError(problem)
+        if not isinstance(row.get("between", True), bool):
+            raise ValueError('invalid between. Give true, or false for a measure that is not compared between runtimes.')
+
+_PLACES = ("machine", "processor", "runtime", "task", "measure")
+_REPLIES = ("first", "later", "after start-up", "*")
+
+def _entry(entry):
+    """Validate a ranking restriction. The parent note supplies its label."""
+    amounts = all(type(entry[k]) in (int, float) and entry[k] > 0 for k in ("percent", "times") if k in entry) if isinstance(entry, dict) else False
+    return (amounts and entry.keys() <= {"as", "percent", "times", "measures", "against"} and entry.get("as", "ahead") in ("ahead", "behind")
+            and (_names(entry["measures"]) and bool(entry["measures"]) if "measures" in entry else True) and isinstance(entry.get("against", {}), dict))
+
+def _references(name, row):
+    if name == "cautions":
+        yield from ((k + "s", row[k]) for k in _PLACES if row.get(k, "*") != "*" and not (k == "machine" and row[k] in [f"kind:{kind}" for kind in MACHINES]))
+    if name == "asides":
+        yield from (("measures", k) for part in (row, *row.get("order", [])) for k in part.get("measures", []))
+    if name == "files":
+        yield "models", row["model"]
+    if name == "tasks":
+        yield from (("measures", k) for k in row.get("numbers", []))
+    if name in ("columns", "files"):
+        yield from (("facts", k) for k in row.get("when" if name == "columns" else "facts", {}))
+    elif name == "bounds":
+        yield "measures", row["measure"]
+    elif name == "forms":
+        yield from ((k + "s", row[k]) for k in ("runtime", "machine", "processor", "model", "task", "measure") if row[k] != "*")
+    else:
+        for field in _LISTS.get(name, _BY_ID)[0].split():
+            if field + "s" in _LISTS and field + "s" != name and row[field] != "*":
+                yield field + "s", row[field]
+
+class Releases(dict):
+    """The lines of `releases` as they are written, found by either spelling."""
+    def __init__(self, rows):
+        super().__init__(rows)
+        self.written = {(runtime, release_text(name)): (runtime, name) for runtime, name in rows}
+
+    def __missing__(self, key):
+        written = self.written.get((key[0], release_text(key[1])), key)
+        if written == key:
+            raise KeyError(key)
+        return self[written]
+
+    def get(self, key, default=None):
+        try:
+            return self[key]
+        except KeyError:
+            return default
+
+    def __contains__(self, key):
+        return self.get(key) is not None
+
+class Lists(dict):
+    def __init__(self):
+        self.faults, self.notes, self.broken = [], [], []
+        self._used = {}         # list name -> the fields that the repository's own lines have
+        self._locations, self._marks, self._uses, self._repositories = {}, {}, {}, {}
+        self._spelled = {}      # a release -> the key of its first line, whatever a later line calls it
+
+    def where(self, name, key):
+        return self._locations[name, key]
+
+    def file_of(self, mark):
+        return self._marks.get(mark)
+
+    def model_of(self, name):
+        """The one model that a repository, a file or folder in it, or a name in "also" stands for."""
+        parts = name.removeprefix("hf:").rstrip("/").split("/")
+        for n in range(len(parts), 0, -1):
+            if found := self._repositories.get("/".join(parts[:n])):
+                return next(iter(found)) if len(found) == 1 else None
+
+    def stands_behind(self, machine, shown):
+        """The one of the shown machines that took the place of this one, or None: the last on the way from `behind` to `behind`."""
+        return fields.stands_behind(self.get("machines", {}), machine, shown)
+
+    def files_for(self, runtime, model=None):
+        runtime = self["runtimes"][runtime] if isinstance(runtime, str) else runtime
+        model = model["id"] if isinstance(model, dict) else model
+        return [f for f in self.get("files", {}).values() if f["kind"] in runtime["kinds"]
+                and (model is None or model == f["model"])]
+
+    def runtimes_for(self, file):
+        file = self["files"][file] if isinstance(file, str) else file
+        return [r for r in self.get("runtimes", {}).values() if file["kind"] in r["kinds"]]
+
+    def _load(self, path, data):
+        single = path.suffix == ".json"
+        shipped = _HERE / "lists" in path.parents
+        name = "runtimes" if single else path.stem
+        rows = self.setdefault(name, {})
+        fields, needed = _LISTS.get(name, _BY_ID)
+        keys = dict.fromkeys(fields.split(), str)
+        def reject(token):
+            raise json.JSONDecodeError("Use a finite number", text, text.index(token))
+        def number(token):
+            return value if (value := float(token)) - value == 0 else reject(token)
+        decoder = json.JSONDecoder(parse_constant=reject, parse_float=number)
+        unknown = {}
+        for n, line in enumerate([data] if single else data.splitlines(), 1):
+            if not single and (not line.strip() or line.lstrip().startswith(b"#")):
+                continue
+            at = f"{path}:{n}"
+            try:
+                text = line.decode("utf-8")
+                row, end = decoder.raw_decode(text) if text.startswith("{") else (None, -1)
+                if end != len(text):
+                    row = decoder.decode(text)
+                if not isinstance(row, dict):
+                    raise BrokenList(f"column {len(text)-len(text.lstrip())+1} needs a JSON object. Use braces.")
+                _fields(row, keys)
+                key = key_of(name, row)
+                if name == "releases":
+                    key = self._spelled.setdefault((key[0], release_text(key[1])), key)
+                if single and key != path.stem:
+                    raise ValueError(f'wrong runtime id. Use "id":"{path.stem}".')
+                _check_key(name, key)
+                ordered = name == "runtimes" and not single
+                if (name, key) in self._local or (ordered and key in self._slots):
+                    raise BrokenList(f"duplicate key {key!r}. Use a different key.")
+                if ordered and len(row) == 1:
+                    self._slots[key] = path, n
+                    rows.setdefault(key, [])
+                    continue
+                self._local[name, key] = path, n, row
+                if row.get("out") is True:
+                    if old := rows.pop(key, None):
+                        self.notes.append(f"{at}: removes {key!r} from {old[-1][0]}.")
+                else:
+                    if shipped and not single:
+                        self._used.setdefault(name, set()).update(row)
+                    field_notes(name, row, at, unknown, text if single else "", self._used.get(name, frozenset()))
+                    _check(name, row, needed)
+                    if name != "runtimes" and (twice := {row.get("mark"), row.get("id")} & set(row.get("also", []))):
+                        row["also"] = [other for other in row["also"] if other not in twice]
+                        self.faults.append(f'{at}: "also" repeats {twice.pop()!r}, which the line has already. Take it out of "also".')
+                    rows.setdefault(key, []).append((at, row))
+            except UnicodeDecodeError as e:
+                n += line[:e.start].count(b"\n")
+                self._break(f"{path}:{n}: invalid text. Save as UTF-8.")
+            except json.JSONDecodeError as e:
+                self._break(f"{path}:{n+e.lineno-1}: column {e.colno} has invalid JSON. {e.msg}. Use a JSON object.")
+            except RecursionError:
+                self._break(f"{at}: too deeply nested. Use a smaller object.")
+            except BrokenList as e:
+                self._break(f"{at}: {e}")
+            except ValueError as e:
+                self.faults.append(f"{at}: {e}")
+        self.notes.extend(unknown.values())
+
+    def _break(self, fault):
+        self.broken.append(fault)
+        self.faults.append(fault)
+
+    def _problem(self, name, row, at, patterns):
+        for target, key in _references(name, row):
+            ref = self.get(target, {}).get(key)
+            if ref is None:
+                msg = f"{at}: unknown {target[:-1]} {key!r}. Add it to {target}.jsonl."
+                if name == "columns":
+                    self.broken.append(msg)     # nobody can say what stands in it
+                if target != "facts" or name == "columns":
+                    return msg
+                self.notes.append(msg)
+            elif name == "columns" and not ref["apart"]:
+                return f'{at}: {key!r} has "apart":false. Remove it from "when".'
+        if name == "forms" and row["file"] != "*" and row["file"] not in self._marks:
+            return f'{at}: no file has the mark {row["file"]!r}. Give a "mark" or an "also" of files.jsonl, or "*" for every file.'
+        if name == "columns":
+            pattern = _signature(row["when"])
+            if pattern in patterns:
+                return f'{at}: same "when" as {patterns[pattern]}. Change "when".'
+            patterns[pattern] = at
+        elif mark := row.get("mark"):
+            # One file may stand twice, alone and with a companion such as a draft. The mark leads to the first.
+            use = json.dumps([row.get("with"), row.get("facts")], sort_keys=True)
+            other = self._uses.setdefault((mark, use), at)
+            first = self._marks.get(mark) or row
+            # Personal ids can name the same weights twice. A name alone cannot identify a copy.
+            if first["model"] != row["model"]:
+                other = self._locations["files", first["id"]]
+            elif other != at and (mark.startswith("sha256:") or first["from"] == row["from"]):
+                if {Path(place.rpartition(":")[0]).resolve() for place in (other, at)} == {(_mine() / "files.jsonl").resolve()}:
+                    other = at
+            if other != at:
+                msg = f'{at}: duplicate mark {mark!r}. Add other names to "also" on the first entry.'
+                if other.rpartition(":")[0] == at.rpartition(":")[0]:
+                    self.broken.append(msg)     # nobody can say which of the two holds
+                return msg
+            self._marks.setdefault(mark, row)
+
+    def _wrong_places(self, places):
+        """What the places of a line name that is not there, or None."""
+        known = {"machine": ["*", *self.get("machines", {}), *(f"kind:{kind}" for kind in MACHINES)], "processor": ["*", *self.get("processors", {})]}
+        for place in places if isinstance(places, list) else [None]:
+            if not isinstance(place, dict) or not place:
+                return 'needs a list such as [{"machine": "kind:Mac", "processor": "gpu"}]'
+            for field, name in place.items():
+                if field not in known:
+                    return f"has no field {field!r}, only machine and processor"
+                if name not in known[field]:
+                    return f"names no {field}: {name!r}"
+
+    def _keep_good(self, name, patterns):
+        """The last line of each key that is right. Where a replacement is not, the line before it."""
+        rows = self[name]
+        for key, stack in list(rows.items()):
+            while stack:
+                at, row = stack.pop()
+                if name in ("machines", "runtimes") and (why := engines.default_error(row, self.get("runtimes", {}) if name == "machines" else None)):
+                    self.faults.append(f"{at}: {why}")
+                    continue
+                if name in ("columns", "files", "tasks", "forms", "cautions", "bounds", "asides") and (error := self._problem(name, row, at, patterns)):
+                    self.faults.append(error)
+                    continue
+                rows[key], self._locations[name, key] = row, at
+                for old, _ in stack:
+                    self.notes.append(f"{at}: replaces {key!r} from {old}.")
+                break
+            else:
+                del rows[key]
+
+    def _validate(self):
+        patterns = {}
+        for name in sorted(self, key=lambda name: name in ("columns", "files", "cautions", "bounds", "asides", "machines")):        # what a line names is there before it
+            if name != "forms":
+                self._keep_good(name, patterns)
+        columns = self.get("columns", {})
+        for nested in (False, True):        # a line whose own "under" was wrong can still have others under it
+            for key, row in list(columns.items()):
+                name = row.get("under", key)
+                over = columns.get(name) if isinstance(name, str) else None
+                if "under" not in row:
+                    continue
+                when = row["when"]
+                if over is None:
+                    why = f"names no column: {name!r}"
+                elif nested and "under" in over:
+                    why = f"names {name!r}, which stands under another column itself"
+                elif len(when) != len(over["when"]) + 1 or any(when.get(k) != v for k, v in over["when"].items()):
+                    why = f"names {name!r}, which is not this column with the usual value of one fact"
+                else:
+                    continue
+                self.faults.append(f'{self._locations["columns", key]}: under {why}. The line stands without it.')
+                columns[key] = {k: v for k, v in row.items() if k != "under"}
+        machines = self.get("machines", {})
+        for key, row in machines.items():
+            if "behind" not in row:
+                continue
+            name, at, way = row["behind"], self._locations["machines", key], [key]
+            while isinstance(name, str) and name in machines and name not in way:
+                way.append(name)
+                name = machines[name].get("behind")
+            if not (isinstance(row["behind"], str) and row["behind"]):
+                why = "needs the id of another machine"
+            elif row["behind"] == key:
+                why = "names the machine itself"
+            elif name == key:
+                why = f"names {row['behind']!r}, which stands behind this machine itself"
+            else:
+                if row["behind"] not in machines:
+                    self.notes.append(f"{at}: behind names {row['behind']!r}, and no list has this machine.")
+                continue
+            self.faults.append(f"{at}: behind {why}. The line stands without it.")
+            del row["behind"]
+        for row in self.get("models", {}).values():
+            for name in (row.get("base"), *row.get("also", [])):
+                self._repositories.setdefault(name, set()).add(row["id"])
+            say = row.get("thinking", {}).get("say")
+            for name in say if isinstance(say, dict) and "runtimes" in self else ():
+                if name not in self["runtimes"]:
+                    self.notes.append(f'{self._locations["models", row["id"]]}: thinking tells {name!r} something, and no list has this runtime.')
+        for row in self.get("files", {}).values():
+            if row["from"].startswith("hf:"):
+                parts = row["from"][3:].rstrip("/").split("/")
+                for n in range(2, len(parts) + 1):
+                    self._repositories.setdefault("/".join(parts[:n]), set()).add(row["model"])
+        if "releases" in self:
+            self["releases"] = Releases(self["releases"])
+        kinds = {k for r in self.get("runtimes", {}).values() for k in r["kinds"]}
+        for row in self.get("files", {}).values():
+            at = self._locations["files", row["id"]]
+            if row["kind"] not in kinds:
+                self.notes.append(f'{at}: no runtime reads {row["kind"]!r}. Add one to runtimes.jsonl.')
+            for field in ("first_on", "made_for"):
+                if field in row and (why := self._wrong_places(row[field])):
+                    self.faults.append(f"{at}: {field} {why}. The line stands without it.")
+                    del row[field]
+            for mark in row.get("also", []):
+                other = self._marks.setdefault(mark, row)
+                if other and other is not row:
+                    self.notes.append(f"{at}: ambiguous alias {mark!r}. Use a unique mark.")
+                    if other.get("mark") != mark:
+                        self._marks[mark] = None
+        if "forms" in self:
+            self._keep_good("forms", patterns)       # by now every mark of every file leads to it
+
+def read(*folders, broken="stop", _changes=None):
+    """Overlay folders in order. Use broken="keep" for repairs."""
+    folders = tuple(map(Path, folders)) or tuple(layers())
+    lists = Lists()
+    for folder in folders:
+        lists._local, lists._slots = {}, {}
+        if not folder.is_dir():
+            lists.notes.append(f"{folder} is missing. Create the folder to add lists.")
+            continue
+        edits = _changes if _changes and folder == folders[-1] else {}
+        paths = set(folder.glob("*.jsonl")) | set(folder.glob("runtimes/*.json")) | edits.keys()
+        for path in sorted(paths, key=lambda p: (p.suffix == ".json", p)):
+            try:
+                lists._load(path, edits[path] if path in edits else path.read_bytes())
+            except OSError as e:
+                lists.faults.append(f"{path}:1: {e.strerror}. Check file permissions.")
+        for key, (path, n) in lists._slots.items():
+            if ("runtimes", key) not in lists._local:
+                lists.faults.append(f"{path}:{n}: missing runtimes/{key}.json. Write it or give the full entry here.")
+    lists._validate()
+    if lists.broken and broken != "keep":
+        raise BrokenList("\n".join(lists.broken))
+    return lists
+
+def aside_of(lists, text):
+    """The line of `asides` for a word beside a number: the one with this very text, else the most exact one whose * stands for a part of it."""
+    asides = lists.get("asides", {})
+    if text in asides:
+        return asides[text]
+    def fits(key):
+        head, star, tail = key.partition("*")
+        return star and len(text) >= len(head) + len(tail) and text.startswith(head) and text.endswith(tail)
+    return asides.get(max(filter(fits, asides), key=len, default=None))
+
+def _in_an_id(name, value):
+    """fact=value. Letters, digits and . _ - stand as they are and every other sign as in an address, so none is taken for one that parts an id."""
+    def text(v):
+        return re.sub(r"[^\w.-]", lambda m: "".join(f"%{byte:02X}" for byte in m[0].encode("utf-8", "surrogatepass")), v)
+    if value is None or isinstance(value, str):
+        return f"{text(name)}={text(value or '')}"
+    return f"{text(name)}:={text(json.dumps(value, ensure_ascii=False))}"        # neither a text nor a number nor a truth value
+
+def row_id(machine, processor, model, task, facts):
+    """The address of a row: the same whatever the lists call its column.
+    facts: those of the column, each with its value as `conditions` has it."""
+    text = json.dumps([machine, processor, model, task, sorted(facts.items())], ensure_ascii=False, separators=(",", ":"))
+    return "r" + hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()[:10]
+
+def column_of(lists, conditions, runtime=None, machine=None):
+    definitions, usuals = lists.get("facts", {}), lists.get("usuals", {})
+    facts = {}
+    for key, fact in definitions.items():
+        usual = next((usuals[k] for k in ((key, runtime, machine), (key, runtime, "*"),
+                                          (key, "*", machine), (key, "*", "*")) if k in usuals), fact)
+        value = _value(conditions.get(key))
+        value = None if value == "" else value
+        wanted = usual.get("usual")
+        choices = wanted if isinstance(wanted, list) else [wanted]
+        # The word usual is the usual value of every fact, also where a line names values.
+        if fact["apart"] and value != "usual" and ("usual" not in usual or value not in (None, *map(_value, choices))):
+            facts[key] = value
+    facts.update((k, _value(conditions[k])) for k in sorted(conditions.keys() - definitions.keys())
+                 if conditions[k] not in (None, "", "usual"))
+
+    columns = lists.get("columns", {})
+    matches = [r for r in columns.values() if r["when"].keys() == facts.keys()
+               and all(facts[k] is not None and (v == "*" or facts[k] == _value(v)) for k, v in r["when"].items())]
+    if matches:
+        row = min(matches, key=lambda r: list(r["when"].values()).count("*"))
+        # "*" stands for each value by itself: another value is another line.
+        told = [(k, facts[k]) for k, v in row["when"].items() if v == "*" and facts[k] != "true"]
+        words = ", ".join(str(v) if len(told) == 1 else f'{definitions[k]["label"]} {v}' for k, v in told)
+        return Column("|".join([row["id"], *(f"{k}={v}" for k, v in told)]), row["label"] + (f" ({words})" if words else ""), True, facts)
+
+    words = []
+    for key, value in facts.items():
+        fact = definitions.get(key, {})
+        template = fact.get("words")
+        if isinstance(template, dict):
+            template = template.get(str(value)) or template.get("*")
+        template = template or "{label} {value}"
+        words.append(f"{key} not told" if value is None else
+                     template.replace("{label}", fact.get("label", key)).replace("{value}", str(value)))
+    code = "+".join(_in_an_id(key, value) for key, value in facts.items())
+    while code in columns:
+        code += "."
+    return Column(code, ", ".join(words), False, facts)
+
+def _sort_value(value):
+    if value is None:
+        return (0,)
+    number = Decimal(str(value), context=Context(traps=[]))
+    return (1, number) if number.is_finite() else (2, str(value))
+
+def columns_in_order(lists, columns):
+    positions = {key: i for i, key in enumerate(lists.get("columns", {}))}
+    ranks = {key: i for i, key in enumerate(lists.get("facts", {}))}
+    def order(column):
+        names = sorted((ranks.get(k, len(ranks)), k) for k in column.facts)
+        values = tuple(_sort_value(column.facts[k]) for _, k in names)
+        if column.listed:
+            return (0, positions.get(column.id, positions.get(column.id.split("|")[0])), values, column.id)
+        return (1, names, values, column.label, column.id)
+    return sorted(columns, key=order)
+
+def _list_name(folder, name):
+    if not name or Path(name).name != name or "\\" in name:
+        raise ValueError(f"{folder}:1: invalid list name. Use a file name without its folder.")
+
+def key_of(name, row):
+    """What tells the entries of a list apart: one field, or several together."""
+    fields = _LISTS.get(name, _BY_ID)[0].split()
+    if name == "short_names" and "program" in row:
+        _fields(row, {"program": str})
+        fields.append("program")
+    return row.get(fields[0]) if len(fields) == 1 else tuple(row.get(f) for f in fields)
+
+@contextmanager
+def _locked(folder, name=None):
+    if name is not None:
+        _list_name(folder, name)
+    # A folder lock covers references between files. The OS releases it on exit.
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / ".lists.lock").open("a+", encoding="utf-8") as lock:
+        if os.name == "nt":
+            import msvcrt
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        yield (_HERE / "lists", folder) if folder.resolve() == _mine().resolve() else (folder,)
+
+def _replace(path, data):
+    tmp = NamedTemporaryFile(dir=path.parent, delete=False)
+    try:
+        with tmp:
+            tmp.write(data)
+        Path(tmp.name).replace(path)
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
+
+def add_line(folder, name, entry):
+    return add_lines(folder, [(name, entry)])[0]
+
+def _first(lines, file):
+    """The place, from 0, of the first line for the model and kind of this file. None: there is none."""
+    for i, line in enumerate(lines):
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and all(row.get(k) == file.get(k) for k in ("model", "kind")):
+            return i
+
+def put_first(folder, key, dry=False):
+    """Moves a file before the others of its model and kind in its list. False: it is the first already."""
+    path = Path(folder) / "files.jsonl"
+    with _locked(Path(folder)) as folders:
+        n = int(read(*folders).where("files", key).rsplit(":", 1)[1]) - 1
+        lines = path.read_bytes().splitlines(keepends=True)
+        i = _first(lines, json.loads(lines[n]))
+        if i == n:
+            return False
+        line = lines.pop(n)
+        lines.insert(i, line if line.endswith(b"\n") else line + b"\n")
+        data = b"".join(lines)
+        read(*folders, _changes={path: data})
+        if not dry:
+            _replace(path, data)
+    return f"{path}:{i + 1}"
+
+def add_lines(folder, rows, first=False):
+    """Several entries of any lists, all of them or none. Gives the place of each. first: a file stands before the others
+    of its model and kind."""
+    folder, changes, places = Path(folder), {}, []
+    for name, _ in rows:
+        _list_name(folder, name)
+    with _locked(folder) as folders:
+        def now(path):
+            return changes[path] if path in changes else path.read_bytes() if path.exists() else b""
+        for name, entry in rows:
+            path = folder / (name + ".jsonl")
+            data = now(path)
+            at = f"{path}:{len(data.splitlines()) + 1}"
+            try:
+                line = json.dumps(entry, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+                encoded = (line + "\n").encode("utf-8")
+            except (ValueError, TypeError, RecursionError):
+                raise ValueError(f"{at}: invalid entry. Supply a UTF-8 JSON object.") from None
+            if name == "runtimes" and len(line) > 300:
+                key = entry.get("id") if isinstance(entry, dict) else None
+                if not isinstance(key, str) or not key or any(c in key for c in "/\\:"):
+                    raise ValueError(f"{at}: invalid runtime id. Use a file name without a path.")
+                path = folder / name / (key + ".json")
+                if now(path):
+                    raise ValueError(f"{path}:1: duplicate key {key!r}. Use a different id.")
+                at, data = f"{path}:1", b""
+            lines = data.splitlines(keepends=True)
+            i = _first(lines, entry) if first and name == "files" else None
+            if i is None:
+                changes[path] = data + (b"\n" if data and not data.endswith((b"\r", b"\n")) else b"") + encoded
+            else:
+                changes[path], at = b"".join([*lines[:i], encoded, *lines[i:]]), f"{path}:{i + 1}"
+            places.append(at)
+        faults = read(*folders, broken="keep", _changes=changes).faults
+        if faults and (new := set(faults) - set(read(*folders, broken="keep").faults)):
+            raise ValueError(min(new))
+        # Nobody else writes here until the last file is in its place or the first one is back.
+        before = {path: path.read_bytes() if path.exists() else None for path in changes}
+        try:
+            for path, data in changes.items():
+                path.parent.mkdir(exist_ok=True)
+                _replace(path, data)
+        except BaseException:
+            for path, data in before.items():
+                if data is None:
+                    path.unlink(missing_ok=True)
+                elif path.read_bytes() != data:
+                    _replace(path, data)
+            raise
+    return places
+
+def remove_line(folder, name, key):
+    folder = Path(folder)
+    with _locked(folder, name) as folders:
+        lists = read(*folders, broken="keep")
+        if (name, key) not in lists._local:
+            raise ValueError(f"{folder / name}.jsonl:1: no entry {key!r}. Use a key from this file.")
+        path, n, row = lists._local[name, key]
+        at = f"{path}:{n}"
+        if error := next((f for f in lists.faults if f.startswith(at + ":")), None):
+            raise ValueError(error)
+        for other, rows in lists.items():
+            for k, entry in rows.items():
+                if (name, key) in _references(other, entry):
+                    source = lists.where(other, k)
+                    raise ValueError(f"{at}: {key!r} is used by {k!r} at {source}. Change that entry first.")
+        single = path.suffix == ".json"
+        if not single or key in lists._slots:
+            source, n = lists._slots[key] if single else (path, n)
+            lines = source.read_bytes().splitlines(keepends=True)
+            del lines[n-1]
+            _replace(source, b"".join(lines))
+        if single:
+            path.unlink()
+        return row
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=["check", "column"])
+    parser.add_argument("args", nargs="*")
+    args = parser.parse_args()
+    try:
+        lists = read(*args.args) if args.command == "check" else read()
+    except BrokenList as e:
+        raise SystemExit(str(e))
+    if args.command == "check":
+        print(*lists.faults, *lists.notes, sep="\n")
+        raise SystemExit(bool(lists.faults))
+
+    conditions = dict(pair.split("=", 1) for pair in args.args if "=" in pair)
+    if "" in conditions or len(conditions) != len(args.args):
+        parser.error("Invalid condition. Give each name once as name=value.")
+    print(json.dumps(column_of(lists, conditions)._asdict(), ensure_ascii=False))

@@ -1,0 +1,34 @@
++-o AGXDeviceUserClient  <class AGXDeviceUserClient, id 0x100001464, !registered, !matched, active, busy 0, retain 5>
+    {
+      "AppUsage" = ()
+      "IOUserClientCreator" = "pid 101, example-daemon"
+    }
+    
+
++-o AGXDeviceUserClient  <class AGXDeviceUserClient, id 0x100001511, !registered, !matched, active, busy 0, retain 5>
+    {
+      "AppUsage" = ({"API"="Metal","lastSubmittedTime"=3745549685149458,"accumulatedGPUTime"=40300000000},{"API"="Metal","lastSubmittedTime"=3745549000000000,"accumulatedGPUTime"=1200000000})
+      "IOUserClientCreator" = "pid 102, WindowServer"
+      "CommandQueueCount" = 2
+      "CommandQueueCountMax" = 2
+    }
+    
+
++-o AGXDeviceUserClient  <class AGXDeviceUserClient, id 0x100002000, !registered, !matched, active, busy 0, retain 5>
+    {
+      "AppUsage" = ({"API"="Metal","lastSubmittedTime"=3745549500000000,"accumulatedGPUTime"=2000000000})
+      "IOUserClientCreator" = "pid 104, Example Browser"
+      "CommandQueueCount" = 1
+      "CommandQueueCountMax" = 1
+    }
+    
+
++-o AGXDeviceUserClient  <class AGXDeviceUserClient, id 0x100002001, !registered, !matched, active, busy 0, retain 5>
+    {
+      "AppUsage" = ({"API"="Metal","lastSubmittedTime"=3745549600000000,"accumulatedGPUTime"=9000000000})
+      "IOUserClientCreator" = "pid 999, example-engine"
+      "CommandQueueCount" = 1
+      "CommandQueueCountMax" = 1
+    }
+    
+

@@ -1,0 +1,98 @@
+"""Report invalid field types once per path and retain the other usable fields in each record."""
+import json
+import math
+import re
+
+from .measure import named_by
+
+# Identify numeric fields by suffix, allowing exceptions for text and collections.
+AMOUNT = re.compile(r'(?:Count|WallClock|Seconds?|Sec|M[SB]|Tokens|Budget|Index|Iterations?|Pass|^ops|_(?:tps|ts|ms|mb|s|us|tokens))$')
+OR_A_WORD = re.compile('-|atSeconds$|contextTokens$|contextBudget$|add_special_tokens$|vlVisualTokenBudget$')
+SEVERAL = re.compile('vl[A-Z]|allocationWitness|logged|measuredIterations$|samples_|peakSeconds$|warmupIteration$')
+MEASURED = re.compile(r'(?:Count|PerSecond|WallClock|_tps|_ts|_ms|_tokens)$')       # below zero there is no such amount
+# Additional numeric paths for new records. Conditions and settings can contain text.
+NUMBERS = {tuple(at.split('.')) for at in 'context asked_context order passes.n passes.values.*.v passes.values.*.low passes.values.*.high state.*.busy state.*.free_mb state.*.battery_c state.*.clock_limit state.gpu_others state.machine_threads'.split()}
+# Field types for legacy and current records. A trailing [] specifies the type of list elements.
+SHAPES = {False: {str: 'id task runtime timestamp engineVersion engineArtifact outputSample model.id model.sha256 model.quantization device.modelIdentifier device.systemName '
+                       'conditions.instrument metrics.harnessStamp provenance.rawLog provenance.decodedText',
+                  dict: 'conditions metrics provenance parameters'},
+          True: {str: 'set machine kind system start day runtime program release processor model task purpose reply conditions.reply passes.role passes.why passes.reply passes.values.*.how '
+                      'builds[] command[] notes[] broken file.mark file.name file.link draft.mark draft.name draft.link way.*',
+                 dict: 'conditions settings state state.before state.during state.after file draft way details passes[] passes.values passes.values.* passes.outside',
+                 bool: 'passes.counts file.public draft.public conditions.draft'}}
+LISTS = {tuple(at[:-2].split('.')) for kinds in SHAPES.values() for names in kinds.values() for at in names.split() if at.endswith('[]')}
+SHAPES = {new: {tuple(at.removesuffix('[]').split('.')): kind for kind, names in kinds.items() for at in names.split()} for new, kinds in SHAPES.items()}
+KINDS = {str: 'a text', dict: 'an object', bool: 'true or false', list: 'a list'}
+WHOLE = {(name,) for name in 'task runtime id timestamp engineVersion metrics passes set machine kind system start program release processor model file broken'.split()} | {('model', 'id'), ('file', 'mark')}      # without one of these there is no launch
+
+
+def amount(x):
+    """Parse finite numbers and numeric strings. Return None for Booleans and invalid input."""
+    if type(x) not in (int, float, str): return None
+    try: v = float(x)
+    except (ValueError, OverflowError): return None
+    return None if not math.isfinite(v) else int(x) if isinstance(x, str) and re.fullmatch(r'\s*[+-]?\d+\s*', x) else v if isinstance(x, str) else x
+
+
+def like(paths, at):
+    """Does the field path match an entry, allowing a wildcard for either of its last two components?"""
+    return at in paths or len(at) > 1 and ((*at[:-1], '*') in paths or (*at[:-2], '*', at[-1]) in paths)
+
+
+def shape(at, new):
+    found = SHAPES[new]
+    return found.get(at) or len(at) > 1 and (found.get((*at[:-1], '*')) or found.get((*at[:-2], '*', at[-1]))) or None
+
+
+def fault(x, at, new, part):
+    """Return the expected type on mismatch, otherwise None. Set part when checking a list element."""
+    if x is None or isinstance(x, str) and not x.strip(): return None
+    needs = shape(at, new)
+    if needs and not part and at in LISTS: needs = list
+    if needs: return None if isinstance(x, needs) else KINDS[needs]
+    name = at[-1]
+    if not (new and like(NUMBERS, at)) and (not AMOUNT.search(name) or OR_A_WORD.match(name) or new and at[-2:-1] == ('values',) or new and at[0] in ('conditions', 'settings')): return None
+    if isinstance(x, list) and not part and (not new or name == 'order'): return None if SEVERAL.match(name) or name == 'order' else 'a number'
+    return 'a number' if amount(x) is None and not (isinstance(x, dict) and (SEVERAL.match(name) or 'v' in x and amount(x['v']) is not None and not new and named_by(name))) else None      # {v, how, low, high}: a value with its limits
+
+
+def mended(record):
+    """Return the cleaned record, diagnostics by field and the first error that prevents a launch."""
+    if not isinstance(record, dict) or not ('metrics' in record or 'passes' in record): return record, {}, None
+    new, said, changed = 'form' in record, {}, []
+
+    def nothing(at):
+        """Use zero to count an invalid legacy measurement as unusable. Treat other invalid values as missing."""
+        return 0 if not new and named_by(at[-1]) else None
+
+    def clean(x, at, part=False):
+        if at and (needs := fault(x, at, new, part)):
+            text = x if isinstance(x, str) else json.dumps(x, ensure_ascii=False, default=str)
+            said.setdefault('.'.join(at), (at, f"The record's {'.'.join(at)} is not {needs}: {text[:40]}"))
+            return nothing(at)
+        if isinstance(x, dict):
+            found = {k: clean(v, (*at, str(k))) for k, v in x.items()}
+            return found if any(found[k] is not v for k, v in x.items()) else x
+        if isinstance(x, list):
+            if x and type(x[0]) in (int, float, str) and at and not AMOUNT.search(at[-1]) and at not in LISTS: return x      # a list of plain values that nobody counts with
+            found = [clean(v, at, True) for v in x]
+            if all(a is b for a, b in zip(found, x)): return x
+            return [v for v in found if v is not None] if at in LISTS and at != ('passes',) or at and AMOUNT.search(at[-1]) else found
+        if at and AMOUNT.search(at[-1]) and not OR_A_WORD.match(at[-1]) and not (new and at[0] in ('conditions', 'settings')):
+            v = amount(x)
+            if v is not None and v < 0 and MEASURED.search(at[-1]): return nothing(at)
+            return v if isinstance(x, str) and v is not None else x
+        return x
+
+    out = clean(record, ())
+    return out, {field: said[field][1] for field in sorted(said)}, next((said[field][1] for field in sorted(said) if said[field][0] in WHOLE), None)
+
+
+def lost(record, out):
+    """Exclude a pass with a validation error and no remaining nonzero reading. Give its first diagnostic as the reason."""
+    if not isinstance(record.get('passes'), list): return
+    for i, p in enumerate(record['passes']):
+        said = mended({'form': 1, 'passes': [p]})[1]
+        mine = out['passes'][i] if said else None
+        if not said or isinstance(mine, dict) and any(isinstance(v, dict) and v.get('v') for v in (mine.get('values') or {}).values()): continue
+        out['passes'][i] = dict(mine or {}, counts=False, why=next(iter(said.values())), values={})

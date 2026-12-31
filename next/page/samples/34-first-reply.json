@@ -1,0 +1,491 @@
+{
+  "contract": 3,
+  "made": {
+    "at": "2026-12-29T12:00:00Z",
+    "source": "Example lab, run 34"
+  },
+  "measures": [
+    {
+      "id": "decode_tps",
+      "label": "Decode",
+      "unit": "tokens/s",
+      "better": "high",
+      "digits": [[99.95, 0], [9.995, 1], [0, 2]]
+    },
+    {
+      "id": "ttft_ms",
+      "label": "First token",
+      "unit": "ms",
+      "better": "low",
+      "digits": 0
+    }
+  ],
+  "views": [
+    {
+      "id": "newest",
+      "label": "Newest"
+    },
+    {
+      "id": "fastest",
+      "label": "Fastest"
+    }
+  ],
+  "machines": [
+    {
+      "id": "studio",
+      "label": "Studio workstation"
+    }
+  ],
+  "processors": [
+    {
+      "id": "gpu",
+      "label": "GPU"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "text-1k",
+      "label": "Text, 1K in, 256 out"
+    }
+  ],
+  "models": [
+    {
+      "id": "qwen3-4b",
+      "label": "Qwen3-4B"
+    },
+    {
+      "id": "qwen3-1.7b",
+      "label": "Qwen3-1.7B"
+    },
+    {
+      "id": "qwen3-0.6b",
+      "label": "Qwen3-0.6B"
+    },
+    {
+      "id": "gemma-3-1b",
+      "label": "Gemma 3 1B"
+    }
+  ],
+  "conditions": [
+    {
+      "id": "4bit",
+      "label": "4 bit"
+    },
+    {
+      "id": "4bit+first",
+      "label": "4 bit, first reply",
+      "under": "4bit"
+    },
+    {
+      "id": "8bit",
+      "label": "8 bit"
+    },
+    {
+      "id": "8bit+first",
+      "label": "8 bit, first reply",
+      "under": "8bit"
+    }
+  ],
+  "runtimes": [
+    {
+      "id": "litert-lm",
+      "label": "LiteRT-LM"
+    },
+    {
+      "id": "llama.cpp",
+      "label": "llama.cpp"
+    }
+  ],
+  "rows": [
+    {
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "id": "r1",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            1
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 1
+            },
+            "fastest": {
+              "decode_tps": 1
+            }
+          },
+          "why": {
+            "*": {
+              "ttft_ms": "Not measured."
+            }
+          }
+        },
+        "llama.cpp": {
+          "all": [
+            2
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 2
+            },
+            "fastest": {
+              "decode_tps": 2
+            }
+          },
+          "why": {
+            "*": {
+              "ttft_ms": "Not measured."
+            }
+          }
+        }
+      }
+    },
+    {
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "id": "r2",
+      "condition": "4bit+first",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            3
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 3,
+              "ttft_ms": 3
+            },
+            "fastest": {
+              "decode_tps": 3,
+              "ttft_ms": 3
+            }
+          }
+        }
+      }
+    },
+    {
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-1.7b",
+      "id": "r3",
+      "condition": "4bit+first",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            4
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 4,
+              "ttft_ms": 4
+            },
+            "fastest": {
+              "decode_tps": 4,
+              "ttft_ms": 4
+            }
+          }
+        }
+      }
+    },
+    {
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-0.6b",
+      "id": "r4",
+      "condition": "4bit",
+      "cells": {
+        "llama.cpp": {
+          "all": [
+            5
+          ],
+          "show": {
+            "fastest": {
+              "decode_tps": 5
+            }
+          },
+          "why": {
+            "newest": {
+              "decode_tps": "Another file."
+            },
+            "*": {
+              "ttft_ms": "Not measured."
+            }
+          }
+        }
+      }
+    },
+    {
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-0.6b",
+      "id": "r5",
+      "condition": "4bit+first",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            6
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 6,
+              "ttft_ms": 6
+            },
+            "fastest": {
+              "decode_tps": 6,
+              "ttft_ms": 6
+            }
+          }
+        }
+      }
+    },
+    {
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "id": "r6",
+      "condition": "8bit+first",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            7
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 7,
+              "ttft_ms": 7
+            },
+            "fastest": {
+              "decode_tps": 7,
+              "ttft_ms": 7
+            }
+          }
+        }
+      }
+    },
+    {
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "gemma-3-1b",
+      "id": "r7",
+      "condition": "8bit+first",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            8
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 8,
+              "ttft_ms": 8
+            },
+            "fastest": {
+              "decode_tps": 8,
+              "ttft_ms": 8
+            }
+          }
+        },
+        "llama.cpp": {
+          "all": [
+            9
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 9
+            },
+            "fastest": {
+              "decode_tps": 9
+            }
+          },
+          "why": {
+            "*": {
+              "ttft_ms": "Not measured."
+            }
+          }
+        }
+      }
+    },
+    {
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "gemma-3-1b",
+      "id": "r8",
+      "condition": "4bit",
+      "cells": {
+        "litert-lm": {
+          "all": [
+            10
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 10
+            },
+            "fastest": {
+              "decode_tps": 10
+            }
+          },
+          "why": {
+            "*": {
+              "ttft_ms": "Not measured."
+            }
+          }
+        },
+        "llama.cpp": {
+          "all": [
+            11
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 11
+            },
+            "fastest": {
+              "decode_tps": 11
+            }
+          },
+          "why": {
+            "*": {
+              "ttft_ms": "Not measured."
+            }
+          }
+        }
+      }
+    }
+  ],
+  "numbers": {
+    "1": {
+      "runtime": "litert-lm",
+      "release": "0.21",
+      "day": "2026-12-28",
+      "values": {
+        "decode_tps": {
+          "v": 120
+        }
+      }
+    },
+    "2": {
+      "runtime": "llama.cpp",
+      "release": "b9100",
+      "day": "2026-12-28",
+      "values": {
+        "decode_tps": {
+          "v": 90
+        }
+      }
+    },
+    "3": {
+      "runtime": "litert-lm",
+      "release": "0.21",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 80
+        },
+        "ttft_ms": {
+          "v": 400
+        }
+      }
+    },
+    "4": {
+      "runtime": "litert-lm",
+      "release": "0.21",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 160
+        },
+        "ttft_ms": {
+          "v": 210
+        }
+      }
+    },
+    "5": {
+      "runtime": "llama.cpp",
+      "release": "b9100",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 300
+        }
+      }
+    },
+    "6": {
+      "runtime": "litert-lm",
+      "release": "0.21",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 250
+        },
+        "ttft_ms": {
+          "v": 90
+        }
+      }
+    },
+    "7": {
+      "runtime": "litert-lm",
+      "release": "0.21",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 80
+        },
+        "ttft_ms": {
+          "v": 400
+        }
+      }
+    },
+    "8": {
+      "runtime": "litert-lm",
+      "release": "0.21",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 80
+        },
+        "ttft_ms": {
+          "v": 400
+        }
+      }
+    },
+    "9": {
+      "runtime": "llama.cpp",
+      "release": "b9100",
+      "day": "2026-12-28",
+      "values": {
+        "decode_tps": {
+          "v": 90
+        }
+      }
+    },
+    "10": {
+      "runtime": "litert-lm",
+      "release": "0.21",
+      "day": "2026-12-28",
+      "values": {
+        "decode_tps": {
+          "v": 120
+        }
+      }
+    },
+    "11": {
+      "runtime": "llama.cpp",
+      "release": "b9100",
+      "day": "2026-12-28",
+      "values": {
+        "decode_tps": {
+          "v": 90
+        }
+      }
+    }
+  }
+}

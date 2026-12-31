@@ -1,0 +1,2 @@
+{"fact": "context", "runtime": "reed", "machine": "*", "processor": "*", "measure": "*", "slower": 10, "faster": 5, "up_to": 2, "id": "0"}
+{"fact": "context", "runtime": "ash", "machine": "*", "processor": "*", "measure": "*", "slower": 20, "faster": 10, "up_to": 2, "id": "1"}

@@ -1,0 +1,13 @@
+{
+ "form": 1, "set": "demo", "id": "demo/01", "launch": "r1.1", "start": "2026-12-29T01:05:07.012345670+09:00",
+ "machine": "phone", "maker_name": "Phone 7", "unit": "1234567890", "system": "Android 16 build A", "processor": "cpu",
+ "model": "fern", "runtime": "llama.cpp", "release": "b42", "program_mark": "rev:tool@42", "task": "short-chat",
+ "file": {"repository": "Lab/Fern", "name": "fern.gguf", "revision": "abc", "bytes": 12345, "bits": "8 bit", "mark": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"},
+ "context": 2048, "conditions": {"bits": "8", "reply": "later", "draft": false, "context": "usual"},
+ "settings": {"threads": 2}, "exit": 0,
+ "passes": [
+  {"n": 1, "role": "first", "counts": false, "why": "warm-up", "values": {"decode_tps": {"how": "timed", "v": 9}}},
+  {"n": 2, "role": "later", "counts": true, "prompt_tokens": 19, "reply_tokens": 128, "values": {"decode_tps": {"how": "timed", "v": 41.25}, "prefill_tps": {"how": "timed", "v": 230.5}, "ttft_ms": {"how": "timed", "v": 71.25}, "memory_mb": {"how": "timed", "v": 200}}},
+  {"n": 3, "role": "later", "counts": true, "prompt_tokens": 19, "reply_tokens": 127, "values": {"decode_tps": {"how": "timed", "v": 42.125}, "prefill_tps": {"how": "timed", "v": 231}, "ttft_ms": {"how": "outside", "v": 90}}}
+ ]
+}

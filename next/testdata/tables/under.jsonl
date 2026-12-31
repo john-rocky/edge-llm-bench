@@ -1,0 +1,11 @@
+{"line": {"id": "4bit", "label": "4 bit", "when": {"bits": "4"}}, "says": null}
+{"line": {"id": "8bit", "label": "8 bit", "when": {"bits": "8"}}, "says": null}
+{"line": {"id": "4bit+first", "label": "4 bit, first reply", "when": {"bits": "4", "reply": "first"}, "under": "4bit"}, "says": null}
+{"line": {"id": "8bit+first", "label": "8 bit, first reply", "when": {"bits": "8", "reply": "first"}, "under": "8bit"}, "says": null}
+{"line": {"id": "4bit+after-start-up", "label": "4 bit, first reply after a start-up run", "when": {"bits": "4", "reply": "after start-up"}, "under": "4bit"}, "says": null}
+{"line": {"id": "8bit+after-start-up", "label": "8 bit, first reply after a start-up run", "when": {"bits": "8", "reply": "after start-up"}, "under": "8bit"}, "says": null}
+{"line": {"id": "8bit+first", "label": "8 bit, first reply", "when": {"bits": "8", "reply": "first"}, "under": "eight bit"}, "says": "names no column"}
+{"line": {"id": "8bit+first+cooled", "label": "8 bit, first reply, after a rest", "when": {"bits": "8", "reply": "first", "cooled": "true"}, "under": "8bit+first"}, "says": "stands under another column itself"}
+{"line": {"id": "8bit+draft+first", "label": "8 bit, with a draft model, first reply", "when": {"bits": "8", "draft": "*", "reply": "first"}, "under": "8bit"}, "says": "the usual value of one fact"}
+{"line": {"id": "4bit+first", "label": "4 bit, first reply", "when": {"bits": "4", "reply": "first"}, "under": "8bit"}, "says": "the usual value of one fact"}
+{"line": {"id": "16bit", "label": "16 bit", "when": {"bits": "16"}, "under": "8bit"}, "says": "the usual value of one fact"}

@@ -1,0 +1,35 @@
+<<< reply 1 >>>
+<think>
+
+</think>
+
+On-device AI (On-Device AI) is a type of artificial intelligence that works directly on a device, like a smartphone or tablet, rather than relying on cloud-based or server-based systems. This means that the AI model is trained and optimized on the device itself, allowing for real-time performance and personalization. It doesn't require external servers or internet connections, which makes it ideal for applications that need to be on-device, such as voice assistants, facial recognition, or personalized recommendations.
+{"prompt_tokens": 23, "reply_tokens": 99, "prefill_tps": 76.67893529631408, "decode_tps": 44.093873156324925, "ttft_ms": 299.952}
+<<< reply 2 >>>
+<think>
+
+</think>
+
+On-device AI (On-Device AI) is a type of artificial intelligence that works directly on a device, like a smartphone or tablet, rather than relying on cloud-based or server-based systems. This means that the AI model is trained and optimized on the device itself, allowing for real-time performance and personalization. It doesn't require external servers or internet connections, which makes it ideal for applications that need to be on-device, such as voice assistants, facial recognition, or personalized recommendations.
+{"prompt_tokens": 23, "reply_tokens": 99, "prefill_tps": 82.76656230882723, "decode_tps": 41.943795314278866, "ttft_ms": 277.89}
+<<< reply 3 >>>
+<think>
+
+</think>
+
+On-device AI (On-Device AI) is a type of artificial intelligence that works directly on a device, like a smartphone or tablet, rather than relying on cloud-based or server-based systems. This means that the AI model is trained and optimized on the device itself, allowing for real-time performance and personalization. It doesn't require external servers or internet connections, which makes it ideal for applications that need to be on-device, such as voice assistants, facial recognition, or personalized recommendations.
+{"prompt_tokens": 23, "reply_tokens": 99, "prefill_tps": 79.03128264335588, "decode_tps": 41.570517171168724, "ttft_ms": 291.024}
+<<< reply 4 >>>
+<think>
+
+</think>
+
+On-device AI (On-Device AI) is a type of artificial intelligence that works directly on a device, like a smartphone or tablet, rather than relying on cloud-based or server-based systems. This means that the AI model is trained and optimized on the device itself, allowing for real-time performance and personalization. It doesn't require external servers or internet connections, which makes it ideal for applications that need to be on-device, such as voice assistants, facial recognition, or personalized recommendations.
+{"prompt_tokens": 23, "reply_tokens": 99, "prefill_tps": 72.78964741327746, "decode_tps": 44.47536541277904, "ttft_ms": 315.979}
+<<< reply 5 >>>
+<think>
+
+</think>
+
+On-device AI (On-Device AI) is a type of artificial intelligence that works directly on a device, like a smartphone or tablet, rather than relying on cloud-based or server-based systems. This means that the AI model is trained and optimized on the device itself, allowing for real-time performance and personalization. It doesn't require external servers or internet connections, which makes it ideal for applications that need to be on-device, such as voice assistants, facial recognition, or personalized recommendations.
+{"prompt_tokens": 23, "reply_tokens": 99, "prefill_tps": 77.62271983260491, "decode_tps": 40.92907325719412, "ttft_ms": 296.305}

@@ -1,0 +1,17 @@
+{"id":"prompt_tokens-below","fact":"prompt_tokens","measures":["prefill_tps","ttft_ms"],"does":"notes","when":"below","kind":"short prompt","words":"The prompt was too short ({old} and {new} tokens).","below":128}
+{"id":"system-differs","fact":"system","measures":"*","does":"notes","when":"differs","kind":"system","words":"The system changed from {old} to {new}.","one_set":false}
+{"id":"system-build-differs","fact":"system build","measures":"*","does":"notes","when":"differs","kind":"system","words":"The system changed from {old} to {new}.","one_set":false}
+{"id":"gpu-library-unknown","fact":"gpu library","measures":"*","does":"notes","when":"unknown","kind":"build","words":"The GPU library was not fully recorded."}
+{"id":"gpu-library-differs","fact":"gpu library","measures":"*","does":"notes","when":"differs","kind":"build","words":"The GPU library changed from {old} to {new}."}
+{"id":"builds-differs","fact":"builds","measures":"*","does":"notes","when":"differs","kind":"build","words":"The build changed from {old} to {new}.","one_release":true}
+{"id":"gpu-programs-differs","fact":"gpu programs","measures":["decode_tps","prefill_tps"],"does":"notes","when":"differs","kind":"programs","words":"The GPU programs changed from {old} to {new}."}
+{"id":"gpu-programs-memory","fact":"gpu programs","measures":["memory_mb"],"does":"cuts"}
+{"id":"gpu-programs-unknown","fact":"gpu programs","measures":["memory_mb"],"does":"notes","when":"unknown","kind":"programs unknown","words":"The record does not say whether the GPU code was compiled during the run.","one_set":false}
+{"id":"system-unknown","fact":"system","measures":"*","does":"notes","when":"unknown","kind":"system unknown","words":"The system was not fully recorded.","one_set":false}
+{"id":"first-token-clock-only-ttft","fact":"first token clock","measures":["decode_tps","prefill_tps","memory_mb","memory_steady_mb"],"does":"nothing"}
+{"id":"weight-cache-only-memory","fact":"weight cache","measures":["decode_tps","prefill_tps","ttft_ms","total_ms"],"does":"nothing"}
+{"id":"cooling-only-speeds","fact":"cooling","measures":["memory_mb","memory_steady_mb"],"does":"nothing"}
+{"id":"over-budget-only-decode","fact":"over budget","measures":["prefill_tps","ttft_ms","memory_mb","memory_steady_mb"],"does":"nothing"}
+{"id":"pass-before-not-memory","fact":"pass before","measures":["memory_mb","memory_steady_mb"],"does":"nothing"}
+{"id":"rest-not-memory","fact":"rest","measures":["memory_mb","memory_steady_mb"],"does":"nothing"}
+{"id":"prompt-clock-early-only-prompt-and-ttft","fact":"prompt clock early","measures":["decode_tps","memory_mb","memory_steady_mb"],"does":"nothing"}

@@ -1,0 +1,143 @@
+{"machine": "Mac16,9", "processor": "cpu", "runtime": "litert-lm", "model": "qwen3-4b", "text": "The file holds 2,048 tokens, too few for 2,048 in and 256 out."}
+{"machine": "Mac16,9", "processor": "cpu", "runtime": "onnxruntime-genai", "model": "gemma-4-e2b-it", "text": "The test found no published file, and the converter expected a different type of model."}
+{"machine": "Mac16,9", "processor": "cpu", "runtime": "onnxruntime-genai", "model": "gemma-4-e4b-it", "text": "The test found no published file, and the converter expected a different type of model."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "litert-lm", "model": "glm-4.7-flash", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "litert-lm", "model": "lfm2.5-8b-a1b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "litert-lm", "model": "ling-3.0-tiny-int4", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "litert-lm", "model": "mimo-v2.6-distill-qwen-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "litert-lm", "model": "minicpm5-15b-a2.5b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "litert-lm", "model": "qwen3.6-35b-a3b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "litert-lm", "model": "ternary-bonsai-2-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "llama.cpp", "model": "ling-3.0-tiny-int4", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "llama.cpp", "model": "minicpm-ocr-1.0", "text": "This model was made for reading text in pictures, and the test lists no matching file."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "llama.cpp", "model": "minicpm-v-4.7-1b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "llama.cpp", "model": "ministral-3-3b-instruct-2512", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "llama.cpp", "model": "nanbeige4.2-3b", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "llama.cpp", "model": "olmo-3-7b-think", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "llama.cpp", "model": "ternary-bonsai-2-2b", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "llama.cpp", "model": "ternary-bonsai-2-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "llama.cpp", "model": "xiaomi-ocr-0", "text": "This model was made for reading text in pictures, and the test lists no matching file."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "mlx", "model": "falcon-h1r-7b", "text": "The file with the same number of bits still needs an answer check."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "mlx", "model": "inkling-2-mini", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "mlx", "model": "k2-horizon-7b", "text": "The release of mlx-swift-lm that is measured here has no code for K2 Horizon."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "mlx", "model": "lfm3-omni-2b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "mlx", "model": "ling-3.0-tiny-int4", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "mlx", "model": "mimo-v2.6-distill-qwen-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "mlx", "model": "minicpm-ocr-1.0", "text": "This model was made for reading text in pictures, and the test lists no matching file."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "mlx", "model": "minicpm-v-4.7-1b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "mlx", "model": "minicpm5-15b-a2.5b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "mlx", "model": "ministral-3-3b-instruct-2512", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "mlx", "model": "nanbeige4.2-3b", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "mlx", "model": "olmo-3-7b-think", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "mlx", "model": "ternary-bonsai-2-2b", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "mlx", "model": "ternary-bonsai-2-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "mlx", "model": "xiaomi-ocr-0", "text": "This model was made for reading text in pictures, and the test lists no matching file."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "onnxruntime-genai", "model": "gemma-4-e2b-it", "text": "The test found no published file, and the converter expected a different type of model."}
+{"machine": "Mac16,9", "processor": "gpu", "runtime": "onnxruntime-genai", "model": "gemma-4-e4b-it", "text": "The test found no published file, and the converter expected a different type of model."}
+{"machine": "SM-S938U1 (DDP pa3q-35)", "processor": "cpu", "runtime": "litert-lm", "model": "minicpm5-1b", "text": "The file holds 1,024 tokens, leaving no room for a reply to a prompt of that length."}
+{"machine": "SM-S938U1 (DDP pa3q-35)", "processor": "cpu", "runtime": "llama.cpp", "model": "gemma-4-e4b-it", "text": "The model file exceeds the size limit for this run."}
+{"machine": "SM-S938U1 (DDP pa3q-35)", "processor": "cpu", "runtime": "llama.cpp", "model": "ministral-3-3b-instruct-2512", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "SM-S938U1 (DDP pa3q-35)", "processor": "cpu", "runtime": "llama.cpp", "model": "nanbeige4.2-3b", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "SM-S938U1 (DDP pa3q-35)", "processor": "cpu", "runtime": "llama.cpp", "model": "olmo-3-7b-think", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "SM-S938U1 (DDP pa3q-35)", "processor": "cpu", "runtime": "llama.cpp", "model": "ternary-bonsai-2-2b", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "SM-S938U1 (DDP pa3q-35)", "processor": "gpu", "runtime": "litert-lm", "model": "minicpm5-1b", "text": "The file holds 1,024 tokens, leaving no room for a reply to a prompt of that length."}
+{"machine": "SM-S942Q", "processor": "cpu", "runtime": "litert-lm", "model": "glm-4.7-flash", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "SM-S942Q", "processor": "cpu", "runtime": "litert-lm", "model": "granite-4.0-350m", "text": "The text and reply can exceed the file’s limit of 1,280 tokens."}
+{"machine": "SM-S942Q", "processor": "cpu", "runtime": "litert-lm", "model": "lfm2.5-8b-a1b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "SM-S942Q", "processor": "cpu", "runtime": "litert-lm", "model": "ling-3.0-tiny-int4", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "SM-S942Q", "processor": "cpu", "runtime": "litert-lm", "model": "mimo-v2.6-distill-qwen-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "SM-S942Q", "processor": "cpu", "runtime": "litert-lm", "model": "minicpm5-15b-a2.5b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "SM-S942Q", "processor": "cpu", "runtime": "litert-lm", "model": "qwen3.6-35b-a3b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "SM-S942Q", "processor": "cpu", "runtime": "litert-lm", "model": "ternary-bonsai-2-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "SM-S942Q", "processor": "cpu", "runtime": "llama.cpp", "model": "ling-3.0-tiny-int4", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "SM-S942Q", "processor": "cpu", "runtime": "llama.cpp", "model": "minicpm-ocr-1.0", "text": "This model was made for reading text in pictures, and the test lists no matching file."}
+{"machine": "SM-S942Q", "processor": "cpu", "runtime": "llama.cpp", "model": "minicpm-v-4.7-1b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "SM-S942Q", "processor": "cpu", "runtime": "llama.cpp", "model": "ternary-bonsai-2-2b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "SM-S942Q", "processor": "cpu", "runtime": "llama.cpp", "model": "ternary-bonsai-2-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "SM-S942Q", "processor": "cpu", "runtime": "llama.cpp", "model": "xiaomi-ocr-0", "text": "This model was made for reading text in pictures, and the test lists no matching file."}
+{"machine": "SM-S942Q", "processor": "cpu", "runtime": "onnxruntime-genai", "model": "gemma-4-e2b-it", "text": "The test found no published file, and the converter expected a different type of model."}
+{"machine": "SM-S942Q", "processor": "cpu", "runtime": "onnxruntime-genai", "model": "gemma-4-e4b-it", "text": "The test found no published file, and the converter expected a different type of model."}
+{"machine": "SM-S942Q", "processor": "gpu", "runtime": "litert-lm", "model": "glm-4.7-flash", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "SM-S942Q", "processor": "gpu", "runtime": "litert-lm", "model": "granite-4.0-350m", "text": "The text and reply can exceed the file’s limit of 1,280 tokens."}
+{"machine": "SM-S942Q", "processor": "gpu", "runtime": "litert-lm", "model": "lfm2.5-8b-a1b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "SM-S942Q", "processor": "gpu", "runtime": "litert-lm", "model": "ling-3.0-tiny-int4", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "SM-S942Q", "processor": "gpu", "runtime": "litert-lm", "model": "mimo-v2.6-distill-qwen-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "SM-S942Q", "processor": "gpu", "runtime": "litert-lm", "model": "minicpm5-15b-a2.5b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "SM-S942Q", "processor": "gpu", "runtime": "litert-lm", "model": "qwen3.6-35b-a3b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "SM-S942Q", "processor": "gpu", "runtime": "litert-lm", "model": "ternary-bonsai-2-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "SM-S942Q", "processor": "npu", "runtime": "litert-lm", "model": "gemma-4-e2b-it", "text": "The test has no model file for this phone’s NPU."}
+{"machine": "SM-S942Q", "processor": "npu", "runtime": "litert-lm", "model": "gemma-4-e4b-it", "text": "The test has no model file for this phone’s NPU."}
+{"machine": "SM-S942Q", "processor": "npu", "runtime": "litert-lm", "model": "qwen3-1.7b", "text": "The test has no model file for this phone’s NPU."}
+{"machine": "SM-S942Q", "processor": "npu", "runtime": "litert-lm", "model": "qwen3-4b", "text": "The test has no model file for this phone’s NPU."}
+{"machine": "SM-S942U1 (DDP m1q-36)", "processor": "cpu", "runtime": "litert-lm", "model": "minicpm5-1b", "text": "The file holds 1,024 tokens, leaving no room for a reply to a prompt of that length."}
+{"machine": "SM-S942U1 (DDP m1q-36)", "processor": "cpu", "runtime": "llama.cpp", "model": "gemma-4-e4b-it", "text": "The model file exceeds the size limit for this run."}
+{"machine": "SM-S942U1 (DDP m1q-36)", "processor": "cpu", "runtime": "llama.cpp", "model": "ministral-3-3b-instruct-2512", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "SM-S942U1 (DDP m1q-36)", "processor": "cpu", "runtime": "llama.cpp", "model": "nanbeige4.2-3b", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "SM-S942U1 (DDP m1q-36)", "processor": "cpu", "runtime": "llama.cpp", "model": "olmo-3-7b-think", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "SM-S942U1 (DDP m1q-36)", "processor": "cpu", "runtime": "llama.cpp", "model": "ternary-bonsai-2-2b", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "SM-S942U1 (DDP m1q-36)", "processor": "gpu", "runtime": "litert-lm", "model": "minicpm5-1b", "text": "The file holds 1,024 tokens, leaving no room for a reply to a prompt of that length."}
+{"machine": "iPhone17,1 (DDP iphone16pro-18-3)", "processor": "gpu", "runtime": "litert-lm", "model": "minicpm5-1b", "text": "The file holds 1,024 tokens, leaving no room for a reply to a prompt of that length."}
+{"machine": "iPhone17,1 (DDP iphone16pro-18-3)", "processor": "gpu", "runtime": "llama.cpp", "model": "ministral-3-3b-instruct-2512", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "iPhone17,1 (DDP iphone16pro-18-3)", "processor": "gpu", "runtime": "llama.cpp", "model": "nanbeige4.2-3b", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "iPhone17,1 (DDP iphone16pro-18-3)", "processor": "gpu", "runtime": "llama.cpp", "model": "ternary-bonsai-2-2b", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "iPhone17,1 (DDP iphone16pro-18-3)", "processor": "gpu", "runtime": "mlx", "model": "gemma-4-e2b-it", "text": "The model needs more memory than an app gets on this phone."}
+{"machine": "iPhone17,1 (DDP iphone16pro-18-3)", "processor": "gpu", "runtime": "mlx", "model": "ministral-3-3b-instruct-2512", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "iPhone17,1 (DDP iphone16pro-18-3)", "processor": "gpu", "runtime": "mlx", "model": "nanbeige4.2-3b", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "iPhone17,1 (DDP iphone16pro-18-3)", "processor": "gpu", "runtime": "mlx", "model": "ternary-bonsai-2-2b", "text": "The test has no file with the same number of bits per weight."}
+{"machine": "iPhone18,1", "processor": "cpu", "runtime": "onnxruntime-genai", "model": "gemma-4-e2b-it", "text": "The test found no published file, and the converter expected a different type of model."}
+{"machine": "iPhone18,1", "processor": "cpu", "runtime": "onnxruntime-genai", "model": "gemma-4-e4b-it", "text": "The test found no published file, and the converter expected a different type of model."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "core-ai", "model": "qwen3-4b", "text": "The model file was missing from the phone."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "litert-lm", "model": "glm-4.7-flash", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "litert-lm", "model": "lfm2.5-2.6b", "text": "The GPU could not run the whole model, so the short question failed and the four runs have no matching record."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "litert-lm", "model": "lfm2.5-8b-a1b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "litert-lm", "model": "ling-3.0-tiny-int4", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "litert-lm", "model": "mimo-v2.6-distill-qwen-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "litert-lm", "model": "minicpm5-15b-a2.5b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "litert-lm", "model": "qwen3.6-35b-a3b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "litert-lm", "model": "ternary-bonsai-2-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "llama.cpp", "model": "ling-3.0-tiny-int4", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "llama.cpp", "model": "minicpm-ocr-1.0", "text": "This model was made for reading text in pictures, and the test lists no matching file."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "llama.cpp", "model": "minicpm-v-4.7-1b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "llama.cpp", "model": "ternary-bonsai-2-2b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "llama.cpp", "model": "ternary-bonsai-2-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "llama.cpp", "model": "xiaomi-ocr-0", "text": "This model was made for reading text in pictures, and the test lists no matching file."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "mlx", "model": "inkling-2-mini", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "mlx", "model": "lfm3-omni-2b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "mlx", "model": "ling-3.0-tiny-int4", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "mlx", "model": "mimo-v2.6-distill-qwen-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "mlx", "model": "minicpm-ocr-1.0", "text": "This model was made for reading text in pictures, and the test lists no matching file."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "mlx", "model": "minicpm-v-4.7-1b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "mlx", "model": "minicpm5-15b-a2.5b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "mlx", "model": "nanbeige4.2-3b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "mlx", "model": "ternary-bonsai-2-2b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "mlx", "model": "ternary-bonsai-2-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone18,1", "processor": "gpu", "runtime": "mlx", "model": "xiaomi-ocr-0", "text": "This model was made for reading text in pictures, and the test lists no matching file."}
+{"machine": "iPhone18,1", "processor": "npu", "runtime": "core-ai", "model": "qwen3-1.7b", "text": "The app could not run this model on the Neural Engine."}
+{"machine": "iPhone19,2", "processor": "cpu", "runtime": "onnxruntime-genai", "model": "gemma-4-e2b-it", "text": "The test found no published file, and the converter expected a different type of model."}
+{"machine": "iPhone19,2", "processor": "cpu", "runtime": "onnxruntime-genai", "model": "gemma-4-e4b-it", "text": "The test found no published file, and the converter expected a different type of model."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "litert-lm", "model": "glm-4.7-flash", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "litert-lm", "model": "granite-4.0-350m", "text": "The text and reply can exceed the file’s limit of 1,280 tokens."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "litert-lm", "model": "lfm2.5-8b-a1b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "litert-lm", "model": "ling-3.0-tiny-int4", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "litert-lm", "model": "mimo-v2.6-distill-qwen-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "litert-lm", "model": "minicpm5-15b-a2.5b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "litert-lm", "model": "minicpm5-1b", "text": "The file holds 1,024 tokens, leaving no room for a reply to a prompt of that length."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "litert-lm", "model": "qwen3.6-35b-a3b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "litert-lm", "model": "ternary-bonsai-2-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "llama.cpp", "model": "ling-3.0-tiny-int4", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "llama.cpp", "model": "minicpm-ocr-1.0", "text": "This model was made for reading text in pictures, and the test lists no matching file."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "llama.cpp", "model": "minicpm-v-4.7-1b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "llama.cpp", "model": "ternary-bonsai-2-2b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "llama.cpp", "model": "ternary-bonsai-2-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "llama.cpp", "model": "xiaomi-ocr-0", "text": "This model was made for reading text in pictures, and the test lists no matching file."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "mlx", "model": "inkling-2-mini", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "mlx", "model": "lfm3-omni-2b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "mlx", "model": "ling-3.0-tiny-int4", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "mlx", "model": "mimo-v2.6-distill-qwen-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "mlx", "model": "minicpm-ocr-1.0", "text": "This model was made for reading text in pictures, and the test lists no matching file."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "mlx", "model": "minicpm-v-4.7-1b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "mlx", "model": "minicpm5-15b-a2.5b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "mlx", "model": "nanbeige4.2-3b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "mlx", "model": "ternary-bonsai-2-2b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "mlx", "model": "ternary-bonsai-2-9b", "text": "No file for this model matches any of the four formats in this test."}
+{"machine": "iPhone19,2", "processor": "gpu", "runtime": "mlx", "model": "xiaomi-ocr-0", "text": "This model was made for reading text in pictures, and the test lists no matching file."}

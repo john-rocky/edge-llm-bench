@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Make a run that names no file take, at each place, the files that the list of tracked models runs there.
+
+    python3 next/tools/first_on.py [--dry-run]
+
+What that list runs is what scripts/model_list.py's pick() answers for models/tracked-models.json: on Macs, iPhones and Android phones.
+Where all of these take the same files on a processor, Linux and Windows machines take them too, so that one file gives numbers everywhere.
+This writes `first_on` into lines of next/lists/files.jsonl and puts a line before the others of its model and kind where the order alone is
+enough. Keep manual selections for individual machines, Linux and Windows. A file that its own page names for another processor
+(`made_for`) is left out there: it is named, and it is no difference. It ends with 0 when every place agrees, with 1 when some do not,
+which it names."""
+import argparse
+import collections
+import itertools
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "next"), str(ROOT / "scripts")]
+import read_lists       # noqa: E402
+import run              # noqa: E402
+
+PLATFORMS = {"Mac": "mac", "iPhone": "ios", "Android": "android"}
+OTHERS = ("Linux", "Windows")       # the list of tracked models has no word for them
+PROCESSORS = ("cpu", "gpu")
+
+
+def tracked(files):
+    """{(model, kind of file, width): {(kind of machine, processor): ids}}, and the files that no line has."""
+    import model_files
+    import model_list
+    lines = {}
+    for f in files:
+        if not f.get("with"):
+            for name in (f.get("mark"), f["from"].rstrip("/")):
+                lines.setdefault(name, f)
+    wanted, missing = collections.defaultdict(lambda: collections.defaultdict(set)), []
+    runtimes = model_files.RUNTIMES + model_files.EXTRA_RUNTIMES
+    for m, s, runtime, (kind, platform), cpu in itertools.product(model_list.load()["models"], model_files.SETS, runtimes, PLATFORMS.items(), PROCESSORS):
+        if f := model_list.pick(m, s, runtime, cpu, platform):
+            place = "hf:" + model_list.ref_of(f).rstrip("/")
+            if line := lines.get(f"sha256:{f['sha256']}") or lines.get(place):     # one content can lie in several repositories
+                wanted[line["model"], line["kind"], line.get("facts", {}).get("bits")][kind, cpu].add(line["id"])
+            elif place not in missing:
+                missing.append(place)
+    return wanted, missing
+
+
+def fitting(files, wanted):
+    """What is wanted without the files that their own pages name for another processor there, and a sentence for each of those."""
+    files, fit, out = {f["id"]: f for f in files}, {}, []
+    for key, places in wanted.items():
+        for (kind, cpu), ids in places.items():
+            for name in sorted(ids):
+                if instead := read_lists.made_elsewhere(files[name], "", kind, cpu):
+                    out.append(f"{key[0]} {key[1]} {key[2] or 'no width'} on {kind} {cpu}: {name} is left out, its page names it for the "
+                               f"{' or the '.join(instead)}.")
+                else:
+                    fit.setdefault(key, {}).setdefault((kind, cpu), set()).add(name)
+    return fit, out
+
+
+def named(at, every):
+    """The places in as few words as say them."""
+    if at == every:
+        return [{"machine": "*"}]
+    words, left = [], set(at)
+    for cpu in PROCESSORS:
+        if (whole := {p for p in every if p[1] == cpu}) and whole <= at:
+            words.append({"processor": cpu})
+            left -= whole
+    for kind in PLATFORMS:
+        here = [cpu for cpu in PROCESSORS if (kind, cpu) in left]
+        words += [{"machine": f"kind:{kind}"}] if len(here) == len(PROCESSORS) else [{"machine": f"kind:{kind}", "processor": cpu} for cpu in here]
+    return words
+
+
+def arranged(rows, bits, wanted):
+    """The lines of one model and kind, changed so that each place takes the files that are wanted there. wanted: of the files of one width."""
+    at = {key: {place for place, ids in wanted.items() if key in ids} for key in set().union(*wanted.values())}
+    def by_hand(row):       # places that the list of tracked models knows nothing of
+        return [p for p in row.get("first_on", []) if p.get("machine", "*") not in ("*", *(f"kind:{kind}" for kind in PLATFORMS))]
+    alone = collections.Counter(min(ids) for ids in wanted.values() if len(ids) == 1)
+    # The file that most places take needs no word, unless it stands beside another one somewhere.
+    quiet = next((key for key, n in alone.most_common() if n == len(at[key]) and not any(by_hand(r) for r in rows if r["id"] == key)), None)
+    result = []
+    for row in rows:
+        if row.get("facts", {}).get("bits") == bits and not row.get("with"):
+            places = by_hand(row) + (named(at[row["id"]], set(wanted)) if row["id"] in at and row["id"] != quiet else [])
+            if places != row.get("first_on", []):
+                row = {k: v for k, v in row.items() if k != "first_on"}
+                row.update({"first_on": places} if places else {})
+        result.append(row)
+    if quiet:
+        first = next(r for r in result if r.get("facts", {}).get("bits") == bits and not r.get("with") and not r.get("first_on"))
+        if first["id"] != quiet:
+            line = next(r for r in result if r["id"] == quiet)
+            result = [line, *(r for r in result if r is not line)]
+    return result
+
+
+def disagreements(files, wanted):
+    for (model, kind, bits), places in wanted.items():
+        some = [f for f in files if (f["model"], f["kind"], f.get("facts", {}).get("bits")) == (model, kind, bits) and not f.get("with")]
+        asked = dict(places)
+        for cpu in PROCESSORS:
+            there = [ids for (_, c), ids in places.items() if c == cpu]
+            if there and all(ids == there[0] for ids in there):
+                asked.update({(kind_of, cpu): there[0] for kind_of in OTHERS
+                              if not any(p.get("machine") == f"kind:{kind_of}" for f in some for p in f.get("first_on", []))
+                              and not any(read_lists.made_elsewhere(f, "", kind_of, cpu) for f in some if f["id"] in there[0])})
+        for (machine, cpu), ids in asked.items():
+            if (taken := run.first_of_each(some, "", machine, cpu)) != ids:
+                yield f"{model} {kind} {bits or 'no width'} on {machine} {cpu}: a run takes {sorted(taken)}, the tracked models {sorted(ids)}"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--dry-run", action="store_true", help="say what would change and write nothing")
+    dry = parser.parse_args().dry_run
+    folder = ROOT / "next/lists"
+    path = folder / "files.jsonl"
+    with read_lists._locked(folder):
+        book = read_lists.read(folder)
+        wanted, missing = tracked(book["files"].values())
+        wanted, out = fitting(book["files"].values(), wanted)
+        raw = path.read_bytes().splitlines(keepends=True)
+        slots, groups = {key: int(book.where("files", key).rsplit(":", 1)[1]) - 1 for key in book["files"]}, collections.defaultdict(list)
+        for f in book["files"].values():
+            groups[f["model"], f["kind"]].append(f)
+        new, changed, moved = list(raw), [], []
+        for (model, kind), rows in groups.items():
+            after = rows
+            for (m, k, bits), places in wanted.items():
+                if (m, k) == (model, kind):
+                    after = arranged(after, bits, places)
+            for old, row in zip(rows, after):
+                line = raw[slots[row["id"]]]
+                if row != book["files"][row["id"]]:
+                    changed.append(row["id"])
+                    line = json.dumps(row, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+                new[slots[old["id"]]] = line.rstrip(b"\r\n") + b"\n"
+            moved += [b["id"] for a, b in zip(rows, after) if a["id"] != b["id"] and rows.index(book["files"][b["id"]]) > after.index(b)]
+        data = b"".join(new)
+        wrong = list(disagreements(read_lists.read(folder, _changes={path: data})["files"].values(), wanted))
+        if data != path.read_bytes() and not dry:
+            read_lists._replace(path, data)
+    for key in changed:
+        print("first_on:", key)
+    for key in moved:
+        print("goes first now:", key)
+    print(*out, *wrong, *(f"{place} has no line. Add it: python3 next/add.py file {place} --shared" for place in missing), sep="\n")
+    print(f"{sum(map(len, wanted.values()))} places of {len(wanted)} models and widths, {len(wrong) + len(missing)} do not agree. "
+          f"{len(changed)} lines changed, {len(moved)} moved{'. Nothing written' if dry else ''}.")
+    return int(bool(wrong or missing))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

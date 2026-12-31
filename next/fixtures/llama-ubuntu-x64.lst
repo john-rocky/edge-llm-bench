@@ -1,0 +1,62 @@
+drwxr-xr-x runner/runner 2026-12-29 07:17 llama-b13793/
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/llama-completion
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libllama-fit-params-impl.so
+lrwxrwxrwx runner/runner 2026-12-29 07:16 llama-b13793/libggml.so -> libggml.so.1
+lrwxrwxrwx runner/runner 2026-12-29 07:16 llama-b13793/libggml.so.1 -> libggml.so.1.3.0
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libggml-cpu-x64.so
+-rwxr-xr-x runner/runner 2026-12-02 01:13 llama-b13793/llama-connect
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libggml-cpu-zen4.so
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libllama-quantize-impl.so
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libggml-cpu-cascadelake.so
+lrwxrwxrwx runner/runner 2026-12-29 07:16 llama-b13793/libllama-common.so -> libllama-common.so.1
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/llama-perplexity
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libggml-cpu-piledriver.so
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/llama-results
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/llama-mtmd-debug
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/llama-batched-bench
+-rwxr-xr-x runner/runner 2026-12-29 07:17 llama-b13793/llama-cli
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libggml-cpu-haswell.so
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/llama-tts
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/llama-llava-cli
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libggml-base.so.1.3.0
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libggml-cpu-icelake.so
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libggml-cpu-skylakex.so
+lrwxrwxrwx runner/runner 2026-12-29 07:16 llama-b13793/libllama-common.so.1 -> libllama-common.so.1.2.0
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/llama-qwen2vl-cli
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libggml-cpu-sandybridge.so
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libllama-perplexity-impl.so
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libggml-cpu-cooperlake.so
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libllama.so.1.2.0
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/llama-gguf-split
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libllama-bench-impl.so
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libggml-cpu-cannonlake.so
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libggml-rpc.so
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libggml.so.1.3.0
+lrwxrwxrwx runner/runner 2026-12-29 07:16 llama-b13793/libllama.so.1 -> libllama.so.1.2.0
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libllama-batched-bench-impl.so
+-rwxr-xr-x runner/runner 2026-12-29 07:17 llama-b13793/libllama-cli-impl.so
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libllama-common.so.1.2.0
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/llama-quantize
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libllama-completion-impl.so
+-rwxr-xr-x runner/runner 2026-12-29 07:17 llama-b13793/llama-server
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/llama-tokenize
+lrwxrwxrwx runner/runner 2026-12-29 07:16 llama-b13793/libggml-base.so.1 -> libggml-base.so.1.3.0
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libmtmd.so.1.2.0
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libggml-cpu-sapphirerapids.so
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/llama-bench
+-rw-r--r-- runner/runner 2026-12-29 07:17 llama-b13793/LICENSE
+lrwxrwxrwx runner/runner 2026-12-29 07:16 llama-b13793/libllama.so -> libllama.so.1
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libggml-cpu-alderlake.so
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/llama-mtmd-cli
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/llama-gemma3-cli
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libggml-cpu-sse42.so
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/llama-minicpmv-cli
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/llama-imatrix
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/libggml-cpu-ivybridge.so
+lrwxrwxrwx runner/runner 2026-12-29 07:16 llama-b13793/libmtmd.so -> libmtmd.so.1
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/llama-fit-params
+lrwxrwxrwx runner/runner 2026-12-29 07:16 llama-b13793/libmtmd.so.1 -> libmtmd.so.1.2.0
+-rwxr-xr-x runner/runner 2026-12-29 07:16 llama-b13793/ggml-rpc-server
+-rwxr-xr-x runner/runner 2026-12-29 07:17 llama-b13793/llama
+lrwxrwxrwx runner/runner 2026-12-29 07:16 llama-b13793/libggml-base.so -> libggml-base.so.1
+-rwxr-xr-x runner/runner 2026-12-29 07:17 llama-b13793/libllama-server-impl.so

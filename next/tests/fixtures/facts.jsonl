@@ -1,0 +1,5 @@
+{"id":"bits","label":"Bits","apart":true,"words":"{value} bit"}
+{"id":"draft","label":"Guesser","apart":true,"usual":false}
+{"id":"reply","label":"Turn","apart":true,"usual":"later"}
+{"id":"context","label":"Reserve","apart":true,"usual":"usual"}
+{"id":"breeze","label":"Cooling","apart":false}

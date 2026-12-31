@@ -1,0 +1,286 @@
+"""Selection pools. All scores and tie breakers use the original measurements."""
+from collections import defaultdict, namedtuple
+from functools import cached_property
+from statistics import median_low
+from .evidence import ordered
+from .sets import preferred
+
+FAILED = "The only file failed the check of its answers"
+PROGRAM_MEASURES = {"decode_tps", "prefill_tps", "ttft_ms"}
+Selection = namedtuple("Selection", "own picks")
+
+
+def compatible(a, b):
+    return (a.variant[1:] == b.variant[1:] and
+            all(a.settings[k] == b.settings[k] for k in a.settings.keys() & b.settings.keys()))
+
+
+def representatives(b, ns, mode):
+    # Compatibility is not transitive. Only retained numbers can suppress a later one.
+    demoted = {n:behind(b,n,mode) for n in ns}
+    groups = defaultdict(list)
+    # When neither half suffices, a complete whole still precedes a short set.
+    ranked = sorted(ns, key=lambda n: (not n.runs.complete, bool(n.short), demoted[n], n.tie))
+    for n in ranked:
+        groups[n.variant].append(n)
+    for n in ranked:
+        peers = groups[n.variant]
+        if n not in peers:
+            continue
+        winner = n
+        if n.runs.complete and len(peers) > 1:
+            alike = [x for x in peers if x.runs.complete and demoted[x] == demoted[n]
+                     and x.runs.way == n.runs.way and compatible(n,x)]
+            winner = preferred(alike)
+        groups[n.variant] = [x for x in peers if not compatible(winner,x)]
+        yield winner
+
+
+def behind(b, n, mode):
+    for word_id in n.asides:
+        line = b.aside(word_id)
+        if "measures" in line:
+            continue
+        modes = line.get("views", ["*"])
+        if "*" in modes or mode in modes:
+            return True
+    return False
+
+
+class Pool:
+    """Representatives, one common reply length, and the eligible class of a cell or group."""
+    def __init__(self, b, ns, mode="newest", cache=None):
+        self.book, self.ns, self.mode = b, ns, mode
+        self.cache = {} if cache is None else cache
+        self.cache[mode] = self
+        # Unlisted programs share one release count and cannot trigger a split.
+        self.split = len({n.series for n in ns if n.series[0] == 0}) >= 2
+        # Failed files drop out before selection and the common reply length.
+        usable = [n for n in ns if n.ok is not False] or ns
+        self.reps = list(representatives(b, usable, mode))
+        lengths = [n.reply for n in self.reps if n.reply is not None]
+        task = b.lines("tasks").get(ns[0].row[3], {}) if ns else {}
+        self.by_measure = b.options.get("fastest_by") == "measure"
+        self.lengths = task.get("prompt_tokens"), task.get("tokens")
+        self.count = self.lengths[1] or (median_low(lengths) if lengths else None)
+        tier = max((n.tier for n in self.reps), default=None)
+        self.tier = [n for n in self.reps if n.tier == tier]
+
+    def for_view(self, mode):
+        if mode not in self.cache:
+            Pool(self.book, self.ns, mode, self.cache)
+        return self.cache[mode]
+
+    def newer_set(self, n):
+        if self.mode not in ("newest","fastest") or not n.runs.complete:
+            return
+        # A short number already has its own warning. Only complete numbers
+        # could have stood here before grading the sets independently.
+        newer = [x for x in self.ns if not x.short and x.tie[:3] < n.tie[:3] and x.variant == n.variant
+                 and compatible(n,x) and x.runs.way == n.runs.way
+                 and behind(self.book,x,self.mode) == behind(self.book,n,self.mode)]
+        if newer:
+            x = min(newer,key=lambda x:x.tie)
+            reason = ("it has fewer launches or passes"
+                      if not x.runs.complete or x.runs.grade < n.runs.grade
+                      else "it was run in another way or not in turns with another runtime")
+            return f"a newer set of runs, of {x.display_date}, does not give this number: {reason}"
+
+    def score(self, n, m):
+        return n.values[m]["v"] * (-1 if self.book.measures[m].get("better") == "high" else 1)
+
+    def speed(self, n):
+        count, v = self.count, n.values
+        if count and n.reply is not None and "total_ms" in v:
+            if count == n.reply:
+                return (0, v["total_ms"]["v"])
+            if "decode_tps" in v:
+                return (0, v["total_ms"]["v"] + (count-n.reply)/v["decode_tps"]["v"]*1000)
+        if count and "ttft_ms" in v and (count == 1 or "decode_tps" in v):
+            return (0, v["ttft_ms"]["v"] + ((count-1)/v["decode_tps"]["v"]*1000 if count != 1 else 0))
+        if "total_ms" in v and count in (None, n.reply):
+            return (0, v["total_ms"]["v"])
+        return (1, tuple((0,self.score(n,m)) if m in v else (1,)
+                         for m in self.book.measures))
+
+    def priority(self, n):
+        return (True, None, False).index(n.ok), behind(self.book, n, self.mode)
+
+    def time_key(self, n):
+        return self.speed(n), n.tie
+
+    def fastest_key(self, n):
+        if self.by_measure or "ttft_ms" in n.values or "total_ms" in n.values:
+            return 0, self.time_key(n)
+        rates = ("prefill_tps", "decode_tps")
+        if all(self.lengths) and all(m in n.values for m in rates):
+            seconds = sum(size / n.values[m]["v"] for size, m in zip(self.lengths, rates))
+            return 1, seconds, n.tie
+        return 2, self.time_key(n)
+
+    def newest_key(self, n):
+        return self.priority(n), self.time_key(n)
+
+    def program_picks(self, candidates, fastest):
+        # Share the class and reply length. Splitting the original launches
+        # into separate pools would let each program promote its own class.
+        programs = defaultdict(list)
+        for n in candidates:
+            programs[n.series].append(n)
+        for group in programs.values():
+            if fastest:
+                yield min(group, key=self.fastest_key)
+            else:
+                latest = max(n.release for n in group)
+                yield min((n for n in group if n.release == latest), key=self.newest_key)
+
+    @cached_property
+    def latest(self):
+        # History needs the owner. Fastest and the rival pool need the
+        # individual measures, even if newest is listed after them.
+        programs = list(self.program_picks(self.tier, False))
+        own = min(programs, key=self.newest_key, default=None)
+        return Selection(own, self.combine(own, programs))
+
+    def newest(self):
+        return self.latest.own
+
+    def eligible(self, newest):
+        # Every number shown by newest gets in, even with a warning.
+        guest = list(dict.fromkeys(n for n in newest.values() if n.ok is not False))
+        candidates = [n for n in self.tier if n.ok is True and n not in guest] + guest
+        ahead = [n for n in candidates if not behind(self.book,n,self.mode)] or candidates
+        return ahead + [n for n in guest if n not in ahead]
+
+    def opponents(self, visible):
+        """Keep a result demoted by a warning as a rival only if a view displays it for this measure."""
+        if not self.tier:
+            return
+        shown = self.tier[0].tier[1:]
+        # Visibility narrows the fastest fallback, without promoting a day
+        # pick past the row's variant, class or warning rules.
+        ordinary = self.eligible(self.for_view("newest").latest.picks)
+        extra = [n for n in self.reps if n not in ordinary and n.ok is not False
+                 and not behind(self.book,n,self.mode)
+                 and (n.tier[1:] >= shown or n.tier[2] >= shown[1])]
+        for n in ordinary + extra:
+            demoted = behind(self.book,n,self.mode)
+            for m in n.values:
+                if m not in n.unusable and (not demoted or m in visible.get(n, ())):
+                    yield m,n
+
+    def contenders(self, visible):
+        """Sort by printed value, then by the newest measurement."""
+        groups = defaultdict(list)
+        for m,n in self.opponents(visible):
+            groups[m].append(n)
+        for m,group in groups.items():
+            group.sort(key=lambda n:(self.score(n,m), n.tie))
+        return groups
+
+    def combine(self, own, programs, newest=None):
+        """Only reply speed, prompt speed and first token may change programs."""
+        named = [n for n in programs if n.series[0] == 0]
+        picks = {}
+        for m in self.book.measures:
+            if self.split and named and m in PROGRAM_MEASURES:
+                choices = [n for n in named if m in n.values and
+                           (newest is None or n.ok or newest.get(m) is n)]
+                if choices:
+                    picks[m] = min(choices, key=lambda n: (self.priority(n), m in n.wrong,
+                                                           self.score(n,m), n.tie))
+            elif own and m in own.values:
+                picks[m] = own
+        return picks
+
+    def fastest_by_measure(self, candidates, newest):
+        picks = {}
+        for m in self.book.measures:
+            choices = [n for n in candidates if m in n.values and (n.ok or newest.get(m) is n)]
+            if choices:
+                picks[m] = min(choices, key=lambda n: (self.score(n,m), n.tie))
+        return picks
+
+    def choose(self, view):
+        if view.get("pick") != "fastest":
+            return self.latest.picks
+
+        newest = self.for_view("newest").latest
+        candidates = self.eligible(newest.picks)
+        if not self.split and self.by_measure:
+            return self.fastest_by_measure(candidates, newest.picks)
+        # A result admitted solely to supply a speed cannot supply total time or memory without an answer check.
+        owners = (n for n in candidates if n.ok or n is newest.own)
+        if newest.own and newest.own.ok is not False and not self.by_measure:
+            # Use the published medians reconstructed from the launches.
+            ceiling = newest.own.data["values"].get("total_ms")
+            if ceiling:
+                owners = (n for n in owners if n.data["values"].get("total_ms", ceiling)["v"] <= ceiling["v"])
+        own = min(owners, key=self.fastest_key, default=None)
+        return self.combine(own, self.program_picks(candidates, True), newest.picks)
+
+    def history(self):
+        newest = self.newest()
+        if not newest:
+            return []
+        # For each numbered release, keep the first entry in self.reps compatible with the newest pick.
+        by_release = {}
+        for n in self.reps:
+            if n.release[0] and compatible(newest, n):
+                by_release.setdefault(n.x.get("release"), n)
+        return [n.id for n in ordered(by_release.values())[:6]]
+
+
+def pools_for(b, cells, view):
+    fields = view.get("apart", [])
+    groups = defaultdict(lambda:defaultdict(list))
+    for rt, ns in cells.items():
+        for n in ns:
+            if ("unit" in fields and n.x.get("unit") is None and
+                    b.lines("machines").get(n.row[0], {}).get("several")):
+                continue
+            key = (n.day, tuple(n.field(f) for f in fields)) if view.get("one_day") else (None, ())
+            groups[key][rt].append(n)
+    if not view.get("one_day"):
+        day, leader = None, groups[None, ()]
+    else:
+        known = b.lines("runtimes").keys()
+        def size(g):
+            return len(g.keys() & known)
+        day = max((d for (d,_),g in groups.items() if size(g)>1), default=None)
+        leader = min((g for (d,_),g in groups.items() if d == day and size(g)>1),
+                     key=lambda g:(-size(g), min(n.tie for rt in g if rt in known for n in g[rt])), default={})
+    return day, {rt:Pool(b, leader.get(rt, []), view["id"]) for rt in cells}
+
+
+def reason(b,row,rt):
+    key = (*row[:2],rt,row[2])
+    matches = [(tuple(x == "*" for x in k), i, v["text"]) for i,(k,v) in enumerate(b.lines("reasons").items())
+               if all(x in ("*",y) for x,y in zip(k,key))]
+    if matches:
+        return min(matches)[2]
+    if (row,rt) in b.broken:
+        return b.broken[row,rt][1]
+    kept = b.rows[row][rt]
+    if kept:
+        return ordered(kept)[0].apart
+    others = b.other.get((row[:4],rt),{})
+    labels = [others[k] for k in sorted(others,key=b.ranks["condition"].get)]
+    return "Measured only with: " + ", ".join(labels) if labels else "Not measured yet"
+
+
+def absence(b, row, rt, ns, pool, day, picks, view):
+    if not ns:
+        return reason(b,row,rt)
+    if not picks:
+        if pool.ns:
+            return FAILED
+        if not view.get("one_day"):
+            return "Measured on an unknown unit"
+        if day is None:
+            return "No day on which two runtimes were measured together"
+        if any(n.day == day for n in ns):
+            return "Measured that day on another unit or system build"
+        return "Not measured that day"
+    if len(picks) < len(b.measures):
+        return "Not part of this measurement"

@@ -1,0 +1,208 @@
+"""Convert form 1 records without interpreting runtime or file names."""
+import json, math, re
+from copy import deepcopy
+from datetime import datetime, timedelta
+from .fields import UNUSABLE, SHORT_REPLY
+from .identity import quantization
+from .tables import say_made_for
+
+FIELDS = """id source day details set start machine unit system kind processor model task runtime
+program release order release_day file draft conditions context settings passes asides broken
+way builds out guest refused lab known purpose prompt notes command asked_context""".split()
+REQUIRED = dict(machine=str, processor=str, model=str, task=str, runtime=str, file=dict, day=str, passes=list)
+FILE = "name mark repository revision path bytes public bits".split()
+JUDGED = "decode_tps", "prefill_tps", "ttft_ms"      # what an order is stated of
+PASS = "n role counts why prompt_tokens reply_tokens values".split()
+
+def is_new(obj):
+    """An exported set has a form 1 of its own, with a count of its passes."""
+    if not isinstance(obj, dict) or type(obj.get('form')) is not int or obj['form'] != 1: return False
+    return isinstance(obj.get('passes'), list) or 'passes' in obj and 'runtime' in obj and 'task' in obj
+
+def mapping(x): return x if isinstance(x, dict) else {}
+def number(x): return type(x) is int or type(x) is float and math.isfinite(x)
+def rows(lists, key): return table.values() if isinstance(table := (lists or {}).get(key,{}), dict) else table
+
+def extract(d, fields, details, prefix=''):
+    for k in list(d):
+        if k in fields: continue
+        v = d.pop(k)
+        if isinstance(v, dict) and v: extract(v, (), details, prefix+k+'.')
+        else: details[prefix+k] = json.dumps(v, sort_keys=True) if isinstance(v, (dict,list)) else v
+
+def parse(text):
+    try: return datetime.fromisoformat(re.sub(r'\.(\d+)', lambda m: '.'+m[1][:6].ljust(6,'0'), re.sub('[Zz]$','+00:00',text)))
+    except (TypeError,ValueError): return None
+
+def matches(d, path, test):
+    """Test a field or any counted pass for a passes.* path. Null also matches missing fields. The any test accepts truthy values and numbers including zero."""
+    if path.startswith('passes.'):
+        passes = d.get('passes')
+        return any(matches(p, path[7:], test) for p in passes if mapping(p).get('counts') is True) if isinstance(passes, list) else False
+    for key in path.split('.'):
+        if key not in mapping(d): return test is None
+        d = d[key]
+    if isinstance(test, dict) and 'any' in test: return bool(d) or number(d)
+    if isinstance(test, dict): return number(d) and test.get('below', math.inf) > d > test.get('above', -math.inf)
+    return d == test and isinstance(d, bool) == isinstance(test, bool)
+
+def fits(d, when):
+    """Match all conditions in at least one of the alternatives in when."""
+    return any(all(matches(d, k, v) for k, v in part.items()) for part in (when if isinstance(when, list) else [when]))
+
+def measured(d, line):
+    """Does a pass have a positive value for a listed measure? An unrestricted rule always matches."""
+    values = [mapping(p.get('values')) for p in d.get('passes') or () if isinstance(p, dict)] if isinstance(d.get('passes'), list) else []
+    return not line.get('measures') or any(number(v := mapping(p.get(m)).get('v')) and v > 0 for p in values for m in line['measures'])
+
+def told_by_a_line(a, line):
+    """Attach the matching aside and any ranking restrictions to the launch."""
+    if line['id'] not in a['asides']: a['asides'], a['known']['asides'] = a['asides'] + [line['id']], 'list'
+    entries = [{'says': line['label'], 'measures': line.get('measures') or list(JUDGED), **entry} for entry in line.get('order') or ()]
+    if entries: a['for_order'] = [*a.get('for_order', ()), *entries]
+
+CLOCKS = 'timed', 'estimate', 'outside'
+
+def measures(p):
+    told = mapping(p.get('values'))
+    vals = p['values'] = {k:v for k,v in told.items() if number(mapping(v).get('v')) and v['v'] > 0 and v.get('how') in CLOCKS}       # Require a positive reading and a recognized timing method.
+    p[UNUSABLE] = {k:'estimate' if mapping(v).get('how')=='estimate' else 'timed' for k,v in told.items() if k not in vals}
+    for v in vals.values():
+        for end in ('low','high'):
+            if v.get('how') == 'estimate' and (not number(v.get(end)) or v[end] < 0): v[end] = None
+    t, r, n = vals.get('ttft_ms'), vals.get('decode_tps'), p.get('reply_tokens')
+    if 'total_ms' in vals or not t or type(n) is not int or n < 1: return
+    if n == 1: vals['total_ms'] = t.copy()
+    elif r:
+        def total(a,b):
+            x, y = t.get(a,t['v']), r.get(b,r['v'])
+            if x is not None and y and math.isfinite(z := x + (n-1)/y*1000): return z
+        if (value := total('v','v')) is not None:
+            result = vals['total_ms'] = dict(v=value, how='timed')
+            if 'estimate' in (t.get('how'),r.get('how')):
+                result.update(how='estimate', low=total('low','high'), high=total('high','low'))
+    if n < SHORT_REPLY: vals.pop('decode_tps', None)
+
+def enrich(a, lists, files):
+    if type(a.get('context')) is float and a['context'].is_integer(): a['context'] = int(a['context'])
+    rt, m, tag, ctx = (a.get(k) for k in ('runtime','machine','release','context'))
+    known, c = a['known'], a['conditions']
+    rel = next((x for x in rows(lists,'releases') if (x['runtime'],x['release']) == (rt,tag)), {})
+    version = re.match(r'(?!\d{4}-\d\d-\d\d)(?:[vb]\d+|\d{1,6})(?:\.\d+)*(?=$|[+ -])', tag or '')
+    stamp = re.search(r'(?<!\d)(20\d\d)-?(\d\d)-?(\d\d)(?!\d)', tag or '')
+    if stamp: stamp = parse('-'.join(stamp.groups()))
+    for k, field, guess in [('order','order',version), ('release_day','day',stamp)]:
+        if field in rel: a[k], known[k] = rel[field], 'list'
+        elif k not in a:
+            a[k] = guess and (list(map(int,re.findall(r'\d+',guess[0]))) if k=='order' else guess.date().isoformat())
+            if guess: known[k] = 'name'
+    usuals = (x for x in rows(lists,'usuals') if x['fact']=='context' and x['runtime'] in (rt,'*') and x['machine'] in (m,'*'))
+    usual = max(usuals, key=lambda x:(x['runtime']!='*',x['machine']!='*'), default={}).get('usual')
+    ctx = a.get('asked_context', ctx)       # the column goes by the length that was asked for
+    said = c.get('context')
+    c['context'] = ctx if ctx and usual is not None and ctx not in (usual if isinstance(usual,list) else [usual]) else 'usual'
+    if usual is not None and ctx: known['context'] = 'list'
+    if said not in (None, c['context']):
+        a['notes'].append(f"The record calls its context {said}. The current lists classify it as {c['context']}.")
+    if c.setdefault('draft', bool(a.get('draft'))) is True: known['draft'] = 'asked'
+    label = str(c.pop('bits',None) or mapping(a.get('file')).get('bits') or '')
+    if label.strip(): a['bits_label'] = label
+    if width := quantization(label): c['bits'] = width
+    for key in ('file','draft'):
+        f = mapping(a.get(key))
+        line = files.get(f.get('mark'), {})
+        extract(f, FILE+['mode','most'], a['details'], key+'.')
+        for k in FILE:
+            value = line.get('make_up' if k=='bits' else k)
+            if k != 'mark' and value is not None: f[k], known[key+'.'+k] = value, 'list'
+        if f.get('public') is None and str(line.get('from')).startswith('hf:'): f['public'], known[key+'.public'] = True, 'list'
+        if key=='file' and (bits := mapping(line.get('facts')).get('bits')) is not None:
+            if c.get('bits',str(bits)) != str(bits):
+                a['notes'].append(f"The record says {c['bits']} bit. The file list says {bits} bit.")
+            c['bits'], known['bits'] = str(bits), 'list'
+
+def split(a):
+    ps, c = a['passes'], a['conditions']
+    for i,p in enumerate(ps):
+        extract(p, PASS, a['details'], f'passes.{i}.')
+        measures(p)
+    for p in ps:
+        p.setdefault('n')
+        if not isinstance(p.get('counts'), bool): p.update(counts=False, why=p.get('why') or 'The record does not say whether it counts')
+        if p.get('role') == 'after start-up run':
+            p['role'] = 'after start-up'
+    counted = [p.get('role') for p in ps if p.get('counts') is True]
+    first = next((p for p in ps if p.get('role') in ('first', 'after start-up') and p['values'] and p.get('reply_tokens')!=0), None)
+    c.setdefault('reply', 'after start-up' if 'after start-up run' in counted else next(iter(counted), 'later'))
+    if 'later' in counted and first:
+        c['reply'] = 'later'
+        first.update(counts=False, why=first.get('why') or 'The later replies count here')
+        cold = deepcopy(dict(a, id=a['id']+'#first', conditions=dict(c,reply=first['role'])))
+        for original, p in zip(ps,cold['passes']):
+            p['counts'] = original is first
+            if p['counts']: p.pop('why',None)
+            elif original.get('counts'): p['why'] = 'The first reply counts here'
+        yield cold
+    if not any(p.get('counts') is True and p['values'] for p in ps):
+        why = ps and ps[0].get('why') or 'No positive measurement'
+        a['broken'] = a['broken'] or f'No pass of it counts: {why}'
+    yield a
+
+def parts_early(entry):
+    """Whether this engine's own clocks part before the first token: its entry then tells how the first token is read."""
+    return any('first_token' in mapping(mapping(x).get('reads')) for x in [entry, *mapping(entry.get('programs')).values()])
+
+def launches(objects, lists):
+    files = {k:x for x in rows(lists,'files') for k in [x.get('mark'), *(x.get('also') or [])] if k}
+    machines = {x['id']:x.get('kind') for x in rows(lists,'machines')}
+    early = {x['id'] for x in rows(lists,'runtimes') if parts_early(x)}
+    times, kinds, prepared, result = {}, {}, [], []
+    for rid, source, obj, *said in sorted(objects, key=lambda row: str(row[0])):
+        d = mapping(obj)
+        if (t := parse(d.get('start'))) and not t.tzinfo: t = None
+        s, m = str(d.get('set') or f'#{rid}'), str(d.get('machine'))
+        if t and ((m,s) not in times or t < times[m,s]): times[m,s] = t
+        kind = d.get('kind') or (str(d.get('system') or '').split() or [None])[0]
+        if kind and (m not in kinds or t and (not kinds[m][0] or t > kinds[m][0])): kinds[m] = t, kind
+        prepared.append((rid,source,obj,d,t,s,m,*(said[0] if said else ((),None))))
+    for rid, source, obj, d, t, s, m, said, no_launch in prepared:
+        a = dict(id=str(rid),source=[str(source)],conditions={},notes=[],known={},asides=[],broken=None)
+        try:
+            a.update(deepcopy({k:v for k,v in d.items() if k not in ('form','id','source')}))
+            extract(a, FIELDS, a.setdefault('details',{}))
+            if d.get('id',rid)!=rid: a['details']['id'] = d['id']
+            a['builds'] = sorted(a['builds']) if isinstance(a.get('builds'),list) else []
+            if marks := [b for b in a['builds'] if isinstance(b,str)]: a['ran_as'] = ' | '.join(marks)       # which program ran it; without a mark nothing is told
+            if a.get('runtime') in early and 'asked_replies' not in d:
+                # The runner took these clocks as the engine prints them until it asked for several replies in one start.
+                for p in a['passes'] if isinstance(a.get('passes'), list) else []:
+                    for k in ('prefill_tps','decode_tps','ttft_ms','total_ms'): mapping(mapping(p).get('values')).pop(k, None)
+                a['broken'] = a.get('broken') or 'Its speeds were taken before they were parted at the first token. Measure it again'
+            a['notes'], a['broken'] = [*(a.get('notes') or ()), *said], no_launch or a.get('broken')
+            a['start'] = d.get('start') if t else None
+            if not t: a['notes'].append('The record does not say when it ran')
+            day = times[m,s]-timedelta(hours=12) if (m,s) in times else parse(s[:10])
+            a['day'] = day.date().isoformat() if day else None
+            if day and (m,s) not in times: a['known']['day'] = 'name'
+            a['kind'] = machines.get(m) or kinds.get(m,(None,None))[1]
+            if machines.get(m): a['known']['kind'] = 'list'
+            enrich(a, lists, files)
+            seen = {**d, 'file': {**mapping(d.get('file')), 'public': mapping(a.get('file')).get('public')}}      # who may download the file is the list's to say
+            for x in rows(lists,'asides'):
+                if 'when' in x and fits(seen, x['when']) and measured(d, x): told_by_a_line(a, x)
+            say_made_for(a, files.get(mapping(a.get('file')).get('mark')), lists)
+            if isinstance(a.get('way'), dict): a['way'] = {k:v for k,v in a['way'].items() if v is not None}
+            if not a['broken'] and isinstance(a.get('file'), dict) and not a['file'].get('mark'): a['broken'] = 'The record does not say which file it ran'
+            missing = next((k for k,typ in REQUIRED.items() if not isinstance(a.get(k),typ)), None)
+            if not isinstance(obj,dict): a['broken'] = 'The record is not an object'
+            elif missing=='passes' and a.get('passes') is not None: a['broken'] = 'The passes of the record are not a list'
+            elif missing: a['broken'] = a['broken'] or 'The record does not say its '+missing
+            if not isinstance(a.get('passes'),list): a['passes'] = []
+            result.extend(split(a))
+        except (ValueError, TypeError, AttributeError, LookupError, ArithmeticError, RecursionError):
+            a.update(broken='The record has invalid fields', passes=[])
+            result.append(a)
+    for a in result:
+        for p in a['passes']:
+            for k,how in p.pop(UNUSABLE,{}).items(): p['values'].setdefault(k,{'v':None,'how':how})
+    return sorted(result,key=lambda a:a['id'])

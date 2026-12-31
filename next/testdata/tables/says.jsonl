@@ -1,0 +1,4 @@
+{"says": "on.device|phone|local|cloud|offline|privacy|\\bai\\b", "reply": "The model runs on the phone itself, so your words never leave it, and an answer comes without a network.", "beside": null}
+{"says": "on.device|phone|local|cloud|offline|privacy|\\bai\\b", "reply": "The river rises in the northern hills, passes three old towns and reaches the sea after a journey of two hundred miles.", "beside": "the reply never mentions what was asked"}
+{"says": null, "reply": "The river rises in the northern hills, passes three old towns and reaches the sea after a journey of two hundred miles.", "beside": null}
+{"says": "on.device|phone|local|cloud|offline|privacy|\\bai\\b", "reply": "On-Device AI keeps the data where it is made. That is faster, cheaper and safer for most small questions.", "beside": null}

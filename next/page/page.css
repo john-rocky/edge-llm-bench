@@ -1,0 +1,353 @@
+:root {
+  color-scheme: dark;
+  --paper: #0b1020;
+  --panel: #111a2e;
+  --head: #19253d;
+  --line: #2b3952;
+  --ink: #fff;
+  --muted: #bfcbdf;
+  --blue: #8bc4ff;
+  --amber: #ffd166;
+  --top: #14492a;
+  --tag: #37424f;
+  --home: #1c5cab;
+  --edge: rgb(0 0 0 / 55%);
+  --first: clamp(142px, 25.5vw, 326px);
+}
+:root[data-theme=light] {
+  color-scheme: light;
+  --paper: #fff;
+  --panel: #fff;
+  --head: #eff4fa;
+  --line: #d3dce6;
+  --ink: #142031;
+  --muted: #4a596d;
+  --blue: #1356a4;
+  --amber: #865200;
+  --top: #cdebd6;
+  --edge: rgb(22 46 72 / 22%);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  font: 14px/1.35 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+main { padding: 10px 20px 36px; }
+header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-bottom: 6px;
+}
+h1 { margin: 0; font-size: 19px; line-height: 28px; }
+h2 { font-size: 14px; margin: 0 0 4px; }
+header div, small, .sub { color: var(--muted); font-size: 12px; }
+small, .sub { font-weight: 400; }
+a { color: inherit; text-underline-offset: 3px; }
+button, select, [name=find] {
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+button, select, summary { cursor: pointer; }
+button, summary { color: var(--blue); }
+button:hover, summary:hover { text-decoration: underline; }
+select:hover, [name=find]:hover, header button:hover { border-color: var(--muted); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+:where(button, select, input, summary, a, [tabindex]) { scroll-margin-block: 92px 6px; }
+[data-theme-button], [data-link] { font-size: 13px; }
+[data-theme-button], [data-link="0"] { margin-left: auto; }
+[data-link] ~ [data-theme-button] { margin-left: 0; }
+.differs {
+  border: 1px solid var(--line);
+  padding: 3px 8px;
+  margin-bottom: 5px;
+  font-size: 13px;
+}
+.controls { display: flex; flex-wrap: wrap; gap: 5px 10px; margin-bottom: 5px; }
+.controls label {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  max-width: 100%;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 15px;
+}
+.controls select, [name=find] { min-width: 0; max-width: 100%; height: 28px; font-size: 14px; }
+.controls select { field-sizing: content; color: var(--blue); }
+option { color: var(--ink); background: var(--panel); }
+.changes { margin-bottom: 4px; }
+.changes h2 { font-size: 13px; line-height: 21px; margin: 0; }
+.changes button { max-width: 100%; }
+main button:not([data-theme-button]) {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+}
+.changes button, footer button, [data-copy], [data-folded] {
+  display: block;
+  line-height: 21px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+button[data-set], [data-folded][aria-pressed=true] { font-weight: 600; }
+.changes [data-change] { border-top: 1px solid var(--line); width: 100%; }
+[data-what] { display: block; font-size: 11px; line-height: 16px; }
+[data-unordered] { font-size: 13px; line-height: 21px; color: var(--muted); }
+
+.scroll { container-type: inline-size; }
+.scroll ~ .scroll { margin-top: 20px; }
+[data-behind] { margin-top: 14px; }
+[data-behind] > summary { padding: 4px 7px; font-weight: 600; overflow-wrap: anywhere; }
+[data-not-yet] { display: block; line-height: 18px; overflow-wrap: anywhere; }
+main > [data-not-yet], .missing { margin: 4px 7px; }
+.missing { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.missing [data-not-yet] { display: inline; }
+.apart { margin: 12px 7px 0; }
+.narrow, .records, figure { overflow-x: auto; }
+/* A box that scrolls sideways is the one that the head of its table sticks to: no taller than the window, it keeps the head in sight. */
+.narrow { max-height: 100vh; max-height: 100dvh; }
+.narrow { --pinned: var(--first); }
+.records { --pinned: 120px; }
+.narrow, .records { scroll-padding-inline-start: var(--pinned); }
+/* The cells paint their own grounds. Overlay the scroll cues in the same
+   grid track as the table. The timeline is inactive when it all fits. */
+@supports (animation-timeline: scroll(nearest inline)) {
+  .scroll.narrow, .records {
+    display: grid;
+    grid-template-columns: minmax(min-content, 1fr);
+  }
+  /* A stretched table hands the height that is left over to its lines and then ends below its box: the last line was cut. */
+  :is(.scroll.narrow, .records) > table { grid-area: 1 / 1; align-self: start; }
+  :is(.scroll.narrow, .records)::before, :is(.scroll.narrow, .records)::after {
+    content: "";
+    grid-area: 1 / 1;
+    position: sticky;
+    z-index: 3;
+    width: 14px;
+    pointer-events: none;
+    opacity: 0;
+    animation: edge-fade linear both;
+    animation-timeline: scroll(nearest inline);
+  }
+  :is(.scroll.narrow, .records)::before {
+    justify-self: start;
+    left: var(--pinned);
+    margin-left: var(--pinned);
+    background: linear-gradient(to right, var(--edge), transparent);
+  }
+  :is(.scroll.narrow, .records)::after {
+    justify-self: end;
+    right: 0;
+    background: linear-gradient(to left, var(--edge), transparent);
+    animation-direction: reverse;
+  }
+  @keyframes edge-fade {
+    from { opacity: 0; }
+    3%, to { opacity: 1; }
+  }
+}
+/* Older engines can still show the moving covers and fixed shadows in a
+   thin strip below the table, clear of the cells' opaque backgrounds. */
+@supports not (animation-timeline: scroll(nearest inline)) {
+  .scroll.narrow, .records {
+    padding-bottom: 6px;
+    background:
+      linear-gradient(to right, var(--panel) 50%, transparent) left bottom / 32px 6px no-repeat local,
+      linear-gradient(to left, var(--panel) 50%, transparent) right bottom / 32px 6px no-repeat local,
+      linear-gradient(to right, var(--edge), transparent) left bottom / 16px 6px no-repeat scroll,
+      linear-gradient(to left, var(--edge), transparent) right bottom / 16px 6px no-repeat scroll;
+  }
+}
+table { border-collapse: separate; border-spacing: 0; table-layout: fixed; text-align: left; }
+th, td {
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+  background: var(--panel);
+}
+thead th { background: var(--head); }
+[data-part] { width: 100%; }
+[data-part]:has(.first) {
+  min-width: calc(var(--first) + var(--columns) * 80px);
+  --space: max(100cqi - var(--first), var(--columns) * 80px);
+}
+.first { width: var(--first); }
+/* The last column of each group takes its share of the rest. Where it is a distance, the columns of numbers leave it the room for the
+   name, release and value of the other runtime in one line, as long as they stay 100 px wide: below that a table is drawn tight. */
+[data-part] col:not(:last-child) { width: min(var(--space) / var(--count), max(100.2px, (var(--space) - var(--gaps) * 118px) / (var(--count) - var(--gaps)))); }
+[data-part] > thead { position: sticky; top: 0; z-index: 2; }
+[data-part] > thead > tr:first-child > th { padding: 3px 7px; line-height: 17px; }
+[data-part] > thead > tr:first-child > :first-child, [data-line] > th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  border-right: 1px solid var(--line);
+}
+[data-part] > thead > tr:nth-child(2) > th { padding: 0 8px 4px 0; vertical-align: top; }
+[data-part] > thead > tr:nth-child(2) small { display: block; padding-right: 15px; font-size: 11px; line-height: 13px; text-align: right; }
+[data-group] small { margin-left: 4px; font-size: 11px; }
+[data-group] [data-width] { display: inline-block; font-weight: 400; }
+.key { display: block; margin-top: 3px; }
+.key .n { display: inline-block; padding: 1px 7px; font-size: 11px; font-weight: 600; text-align: left; white-space: normal; }
+/* A runtime's name is a tag that a reader finds again when the head is all that he sees of the table's top. */
+.rt {
+  position: relative;
+  display: block;
+  padding: 3px 12px 3px 2px;          /* right: the sign of sorting, clear of the name */
+  border-radius: 5px;
+  background: var(--tag);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+.rt span { white-space: nowrap; }
+.rt.home { background: var(--home); }
+.rt::after { content: "↕" / ""; position: absolute; right: 2px; top: 3px; font-size: 10px; font-weight: 400; opacity: .65; }
+[aria-sort=descending] .rt::after { content: "↓" / ""; opacity: 1; }
+[aria-sort=ascending] .rt::after { content: "↑" / ""; opacity: 1; }
+sup { font-size: 11px; font-weight: 700; line-height: 12px; vertical-align: baseline; color: var(--amber); }
+main thead button[data-sort] {
+  display: block;
+  position: relative;
+  width: 100%;
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+[data-sort="*"]::after { content: "↕" / ""; position: absolute; width: 7px; text-align: center; font-size: 11px; font-weight: 400; color: var(--muted); }
+[aria-sort=ascending] > [data-sort="*"]::after { content: "↑" / ""; }
+main thead button[aria-pressed=true] { box-shadow: 0 2px var(--blue); }
+main thead [data-sort="*"][aria-pressed=true] { color: var(--blue); }
+[data-line]:hover > * { background: var(--head); }
+[data-line] > * { vertical-align: top; }
+[data-line] > th { padding: 1px 7px; font-weight: 400; }
+[data-line] > th > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 20px;
+}
+[data-model] { font-size: 14px; }
+strong[data-model] { color: var(--ink); }
+[data-line] th small { font-size: 11px; }
+[data-line] [data-open] { margin-left: auto; line-height: 16px; }          /* behind a long name it has a line of its own, no taller than it needs */
+/* The digits stand under each other whatever follows them: letters and star have a place of their own, as wide as the widest of the column. */
+[data-row] > div { display: grid; grid-template-columns: minmax(0, 1fr) var(--marks, 24px); padding: 1px 0; line-height: 20px; }
+.n { padding: 0 8px 0 2px; border-radius: 4px; text-align: right; white-space: nowrap; }
+.v { font-size: 14px; font-weight: 400; }
+.best { background: var(--top); }
+.best .v { font-weight: 700; }
+.m { padding: 3px 0 0 1px; font-size: 11px; line-height: 12px; white-space: nowrap; }
+main [data-star] { color: var(--amber); font-weight: 700; font-size: 13px; line-height: 12px; }
+/* The release and the day end below the last digit. Beside another number they may begin below its letters, as far as its own small line leaves room; the head of the line and a distance have no room for them. */
+[data-row] small { grid-column: 1 / -1; display: flex; justify-content: flex-end; padding-right: calc(var(--marks, 24px) + 8px); font-size: 10.5px; line-height: 12px; white-space: pre; }
+:where([data-line]) > [data-number] + [data-number] small { margin-left: -27px; }
+[data-row] small > * { flex: none; }
+[data-row] small > :first-child:not(.date) { flex: 0 1 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* Where the columns are narrow the sign of sorting gives way to the name. There, and in a line whose names would be cut, the day stands below the release. */
+.tight .rt { padding-inline: 2px; font-size: 12px; }
+.tight thead > tr:nth-child(2) small { padding-right: 3px; }
+.tight .rt::after { content: none; }
+.tight .n { padding-right: 5px; }
+.tight [data-row] small { flex-direction: column; align-items: flex-end; margin-left: 0; padding-right: calc(var(--marks, 24px) + 5px); }
+/* A wide date exhausts this margin before it extends under the marks. */
+.tight [data-row] .date { margin-left: auto; }
+.two [data-row] small { flex-direction: column; align-items: flex-end; }
+.tight .dot { display: none; }
+.two .dot { display: none; }
+td[data-why], td[data-gap] { line-height: 22px; color: var(--muted); }
+td[data-why] { padding-right: 32px; text-align: right; }
+td[data-yet] { padding: 4px 8px 0 2px; font-size: 10.5px; line-height: 12px; }
+[data-gap] { padding-left: 7px; }
+[data-gap] > div { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 4px; }
+[data-gap] b { font-weight: 500; color: var(--ink); }
+[data-gap] small { font-size: 10.5px; line-height: 12px; }
+/* 100cqi counts the bar of a box that scrolls. */
+tfoot div, [data-alone] div, .detail { position: sticky; left: 0; width: calc(100cqi - var(--bar, 0px)); }
+tfoot div { padding: 1px 7px; }
+[data-alone] div { padding: 3px 7px; font-size: 12px; line-height: 16px; color: var(--muted); }
+tfoot small { display: block; line-height: 18px; }
+
+/* Below the table: the letters, the star, what most numbers share, what green means. */
+[data-said], [data-note], [data-differs-count], .about { margin: 4px 7px 0; font-size: 12px; line-height: 17px; color: var(--muted); }
+[data-said] p { margin: 0; }
+[data-said] sup { display: inline-block; min-width: 9px; }
+.compared { margin: 14px 7px; }
+.compared small { display: block; font-size: 11px; }
+.compared table { font-size: 13px; }
+.compared th, .compared td { padding: 3px 14px 3px 0; vertical-align: top; }
+.compared .rt { display: inline-block; padding: 0 8px; }
+.compared .rt::after { content: none; }
+/* Fixed columns let long machine lists wrap without squeezing the counts. */
+.compared table:has([data-on]) { width: 100%; }
+.compared table:has([data-on]) .rt span { white-space: normal; }
+[data-compared-more] > summary { padding-block: 4px; }
+
+.detail section, [data-whole] { padding: 7px; margin: 0; overflow-wrap: anywhere; }
+.plots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 8px;
+}
+figure {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  max-width: 100%;
+  color: var(--muted);
+}
+figcaption { flex: 0 0 80px; font-size: 12px; font-weight: 600; }
+svg { flex: none; font-size: 11px; fill: currentColor; }
+svg line { stroke: var(--line); }
+svg polyline { fill: none; stroke: currentColor; stroke-width: 1.5; }
+svg g:last-child circle { fill: var(--blue); }
+.records table { font-size: 13px; }
+.records th, .records td { padding: 6px; vertical-align: top; }
+.records td:first-child, .records th:first-child {
+  position: sticky;
+  left: 0;
+  border-right: 1px solid var(--line);
+}
+.records small { display: block; }
+.no-command { display: block; padding: 4px 7px; }
+.records code, .path, footer p { white-space: pre-wrap; }
+.detail details[open] > summary { font-size: 0; }
+.detail details[open] > summary::after { content: var(--hide); font-size: 13px; }
+footer { max-width: 76ch; }
+footer > * { margin-top: 18px; }
+footer details[data-why] { margin-top: 6px; }
+section p { margin: 0; color: var(--muted); }
+ul { padding-left: 1.3em; margin-block: 4px; }
+li { margin-block: 4px; }
+
+@media (max-width: 740px) {
+
+  main { padding: 8px 10px 24px; }
+  .controls { gap: 5px; }
+  .compared table:has([data-on]) :is(th, td) { padding-right: 6px; }
+  .compared table:has([data-on]) .rt { padding-inline: 3px; font-size: 12px; }
+}
+

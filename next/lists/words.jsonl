@@ -1,0 +1,338 @@
+{"text": "a newer one is not shown: *", "place": "details"}
+{"text": "a newer set of runs, of *", "place": "details"}
+{"text": "a faster one is not shown: {runtime} *", "place": "head", "holds": "always"}
+{"text": "a faster one is not shown: *", "place": "head", "holds": ["{runtime} has a faster number that is not shown"]}
+{"text": "not compared with a better one: *", "place": "head", "holds": "always"}
+{"text": "older version faster: *", "place": "head", "holds": "always"}
+{"text": "newer version faster: *", "place": "head", "holds": "always"}
+{"text": "another file faster: *", "place": "head", "holds": "always"}
+{"text": "another build faster: *", "place": "head", "holds": "always"}
+{"text": "another program faster: *", "place": "head", "holds": "always"}
+{"text": "another setting faster: *", "place": "head", "holds": "always"}
+{"text": "* of * passes", "place": "head", "holds": ["too few runs"]}
+{"text": "* of * runs", "place": "head", "holds": ["too few runs"]}
+{"text": "context not recorded", "place": "head"}
+{"text": "context *", "place": "details"}
+{"text": "{runtime}'s clock in the test app was wrong until *", "place": "head"}
+{"text": "answers not checked", "place": "details"}
+{"text": "another day", "place": "details", "views": ["newest", "fastest"]}
+{"text": "another day (*)", "place": "details", "views": ["newest", "fastest"]}
+{"text": "another set of runs", "place": "head"}
+{"text": "another set of runs of the same day", "place": "head"}
+{"text": "another unit", "place": "head"}
+{"text": "a single launch", "place": "head", "holds": ["too few runs"]}
+{"text": "one launch per side has produced unreliable rankings on this processor", "place": "head", "holds": ["too few runs"]}
+{"text": "the first tokens are * ms or less apart", "place": "head"}
+{"text": "the first tokens are * or less apart after the allowances", "place": "head", "short": "the first tokens are too close to call"}
+{"text": "the side with the higher prompt speed was not * with its first text", "place": "head", "short": "the higher prompt speed brought no clearly earlier first text"}
+{"text": "the starts of the two overlap: *", "place": "head", "short": "the ranges of the two overlap"}
+{"text": "the runs of the two overlap: *", "place": "head", "short": "the ranges of the two overlap"}
+{"text": "the runs of the two overlap, or they are too few: *", "place": "head", "short": "the runs of the two overlap or are too few"}
+{"text": "a model of * GB or more heats the machine, and the two were not measured in turns", "place": "head"}
+{"text": "drew its tokens at random, which takes time", "place": "head"}
+{"text": "first token timed by another clock", "place": "head"}
+{"text": "a reply of another length", "place": "head"}
+{"text": "a prompt of another length", "place": "head"}
+{"text": "measured to test a helper model", "place": "head"}
+{"text": "{runtime}: measured to test a helper model", "place": "head"}
+{"text": "the reply went round in circles", "place": "head"}
+{"text": "{runtime}: the reply went round in circles", "place": "head"}
+{"text": "state not recorded", "place": "head", "short": "the state of the engine was not recorded"}
+{"text": "not timed in the same state (*)", "place": "head", "short": "not timed in the same state of the engine"}
+{"text": "a reply ended before its token limit", "place": "head"}
+{"text": "a reply was longer than its task allows", "place": "head"}
+{"text": "the tag of the thought is kept back: *", "place": "head", "short": "its thought begins before its first text, so its first token may have come earlier"}
+{"text": "one of the two thinks before it answers, and they did not read the same prompt", "place": "head"}
+{"text": "the processor's clock at the start was not recorded", "place": "head"}
+{"text": "whether anybody can download the model file is not known", "place": "head"}
+{"text": "the context length was not recorded", "place": "head"}
+{"text": "answers failed the check", "place": "head"}
+{"text": "what a longer context costs has not been measured", "place": "head"}
+{"text": "whether a longer context helps has not been measured", "place": "head"}
+{"text": "the processor's clock was already lowered at the start", "place": "head"}
+{"text": "an engine ran on other cores than the bench gave it", "place": "head"}
+{"text": "it is not known where this runtime's prompt clock stops", "place": "head"}
+{"text": "{runtime} is not in the list", "place": "head"}
+{"text": "the number of the prompt's tokens was not recorded", "place": "head"}
+{"text": "the reply started without its prompt", "place": "head"}
+{"text": "a launch did not start at the heat state nominal (*)", "place": "head", "short": "a launch started warm (*)"}
+{"text": "the phone was already hot when a counted run began (*)", "place": "head"}
+{"text": "slowed down during its runs, *", "place": "head", "short": "slowed down during its runs"}
+{"text": "did not hold its speed during its runs, *", "place": "head", "short": "did not hold its speed during its runs"}
+{"text": "a release that reads a long prompt too slowly on this phone (*)", "place": "head", "short": "this release reads long prompts too slowly on this phone"}
+{"text": "each of these launches also built the engine's file cache", "place": "head"}
+{"text": "could be *, at an estimated * (* measured here with this model but not with this file)", "place": "head", "short": "could be * than shown (by an estimate from another file)", "holds": "always"}
+{"text": "could be *, at an estimated * (using *)", "place": "head", "short": "could be * than shown (by an estimate for another version or setting)", "holds": "always"}
+{"text": "could be *, at * (the number shown is an estimate)", "place": "head", "short": "could be * than shown (an estimate)", "holds": "always"}
+{"text": "could be *, at * (earlier passes were faster)", "place": "head", "short": "could be * than shown (earlier passes were faster)", "holds": "always"}
+{"text": "could be *, at * (by its time to the first word)", "place": "head", "short": "could be * than shown (by its time to the first word)", "holds": "always"}
+{"text": "could be *, at * (by the wall clock)", "place": "head", "short": "could be * than shown (by the wall clock)", "holds": "always"}
+{"text": "could be *, at * (recorded reply clock limits)", "place": "head", "short": "could be * than shown (the limits of its reply clock)", "holds": "always"}
+{"text": "could be *, at * (measured at context length *)", "place": "head", "short": "could be * than shown (measured at another context length)", "holds": "always"}
+{"text": "could be *, at * (* s of each call stand in none of its times)", "place": "head", "short": "could be * than shown (a part of each call stands in none of its times)", "holds": "always"}
+{"text": "could be a little * than shown (the number shown is an estimate)", "place": "head", "short": "could be a little * than shown (an estimate)", "holds": "always"}
+{"text": "could be * (the number shown is an estimate)", "place": "head", "short": "could be * (an estimate)", "holds": "always"}
+{"text": "as shown (the number shown is an estimate)", "place": "head", "short": "as shown (an estimate)", "holds": "always"}
+{"text": "could be a little * than shown (recorded reply clock limits)", "place": "head", "short": "could be a little * than shown (the limits of its reply clock)", "holds": "always"}
+{"text": "could be * (recorded reply clock limits)", "place": "head", "short": "could be * (the limits of its reply clock)", "holds": "always"}
+{"text": "as shown (recorded reply clock limits)", "place": "head", "short": "as shown (the limits of its reply clock)", "holds": "always"}
+{"text": "could be a little * than shown (measured at context length *)", "place": "head", "short": "could be a little * than shown (measured at another context length)", "holds": "always"}
+{"text": "could be * (measured at context length *)", "place": "head", "short": "could be * (measured at another context length)", "holds": "always"}
+{"text": "as shown (measured at context length *)", "place": "head", "short": "as shown (measured at another context length)", "holds": "always"}
+{"text": "could be a little * than shown (* s of each call stand in none of its times)", "place": "head", "short": "could be a little * than shown (a part of each call stands in none of its times)", "holds": "always"}
+{"text": "could be * (* s of each call stand in none of its times)", "place": "head", "short": "could be * (a part of each call stands in none of its times)", "holds": "always"}
+{"text": "as shown (* s of each call stand in none of its times)", "place": "head", "short": "as shown (a part of each call stands in none of its times)", "holds": "always"}
+{"text": "could be *, at * (recorded clock limits)", "place": "head", "short": "could be * than shown (the limits of its clock)", "holds": "always"}
+{"text": "could be *, at * (timed with text)", "place": "head", "short": "could be * than shown (timed with text)", "holds": "always"}
+{"text": "could be *, at * (another token draw was timed)", "place": "head", "short": "could be * than shown (another token draw was timed)", "holds": "always"}
+{"text": "could be *, at * (less busy launches)", "place": "head", "short": "could be * than shown (less busy launches)", "holds": "always"}
+{"text": "could be a little * than shown (earlier passes were faster)", "place": "head", "holds": "always"}
+{"text": "could be * (earlier passes were faster)", "place": "head", "holds": "always"}
+{"text": "as shown (earlier passes were faster)", "place": "head", "holds": "always"}
+{"text": "could be a little * than shown (by its time to the first word)", "place": "head", "holds": "always"}
+{"text": "could be * (by its time to the first word)", "place": "head", "holds": "always"}
+{"text": "as shown (by its time to the first word)", "place": "head", "holds": "always"}
+{"text": "could be a little * than shown (by the wall clock)", "place": "head", "holds": "always"}
+{"text": "could be * (by the wall clock)", "place": "head", "holds": "always"}
+{"text": "as shown (by the wall clock)", "place": "head", "holds": "always"}
+{"text": "could be a little * than shown (recorded clock limits)", "place": "head", "short": "could be a little * than shown (the limits of its clock)", "holds": "always"}
+{"text": "could be * (recorded clock limits)", "place": "head", "short": "could be * (the limits of its clock)", "holds": "always"}
+{"text": "as shown (recorded clock limits)", "place": "head", "short": "as shown (the limits of its clock)", "holds": "always"}
+{"text": "could be a little * than shown (timed with text)", "place": "head", "holds": "always"}
+{"text": "could be * (timed with text)", "place": "head", "holds": "always"}
+{"text": "as shown (timed with text)", "place": "head", "holds": "always"}
+{"text": "could be a little * than shown (another token draw was timed)", "place": "head", "holds": "always"}
+{"text": "could be * (another token draw was timed)", "place": "head", "holds": "always"}
+{"text": "as shown (another token draw was timed)", "place": "head", "holds": "always"}
+{"text": "could be a little * than shown (less busy launches)", "place": "head", "holds": "always"}
+{"text": "could be * (less busy launches)", "place": "head", "holds": "always"}
+{"text": "as shown (less busy launches)", "place": "head", "holds": "always"}
+{"text": "could be a little * than shown (* measured here with this model but not with this file)", "place": "head", "short": "could be a little * than shown (by an estimate from another file)", "holds": "always"}
+{"text": "could be * (* measured here with this model but not with this file)", "place": "head", "short": "could be * (by an estimate from another file)", "holds": "always"}
+{"text": "as shown (* measured here with this model but not with this file)", "place": "head", "short": "as shown (by an estimate from another file)", "holds": "always"}
+{"text": "could be a little * than shown (using *)", "place": "head", "short": "could be a little * than shown (by an estimate for another version or setting)", "holds": "always"}
+{"text": "could be * (using *)", "place": "head", "short": "could be * (by an estimate for another version or setting)", "holds": "always"}
+{"text": "as shown (using *)", "place": "head", "short": "as shown (by an estimate for another version or setting)", "holds": "always"}
+{"text": "could be *, at * (in another set of runs in the same state)", "place": "head", "short": "could be * than shown (in another set of runs)", "holds": "always"}
+{"text": "could be *, at * (wall-clock reply timing)", "place": "head", "short": "could be * than shown (by the wall clock)", "holds": "always"}
+{"text": "could be *, at * (clock included time before prefill)", "place": "head", "short": "could be * than shown (its clock started before the prompt was read)", "holds": "always"}
+{"text": "could be *, at * (timed first pass)", "place": "head", "short": "could be * than shown (by its first pass, which was timed)", "holds": "always"}
+{"text": "could be a little * than shown (in another set of runs in the same state)", "place": "head", "short": "could be a little * than shown (in another set of runs)", "holds": "always"}
+{"text": "could be * (in another set of runs in the same state)", "place": "head", "short": "could be * (in another set of runs)", "holds": "always"}
+{"text": "as shown (in another set of runs in the same state)", "place": "head", "short": "as shown (in another set of runs)", "holds": "always"}
+{"text": "could be a little * than shown (wall-clock reply timing)", "place": "head", "short": "could be a little * than shown (by the wall clock)", "holds": "always"}
+{"text": "could be * (wall-clock reply timing)", "place": "head", "short": "could be * (by the wall clock)", "holds": "always"}
+{"text": "as shown (wall-clock reply timing)", "place": "head", "short": "as shown (by the wall clock)", "holds": "always"}
+{"text": "could be a little * than shown (clock included time before prefill)", "place": "head", "short": "could be a little * than shown (its clock started before the prompt was read)", "holds": "always"}
+{"text": "could be * (clock included time before prefill)", "place": "head", "short": "could be * (its clock started before the prompt was read)", "holds": "always"}
+{"text": "as shown (clock included time before prefill)", "place": "head", "short": "as shown (its clock started before the prompt was read)", "holds": "always"}
+{"text": "could be a little * than shown (timed first pass)", "place": "head", "short": "could be a little * than shown (by its first pass, which was timed)", "holds": "always"}
+{"text": "could be * (timed first pass)", "place": "head", "short": "could be * (by its first pass, which was timed)", "holds": "always"}
+{"text": "as shown (timed first pass)", "place": "head", "short": "as shown (by its first pass, which was timed)", "holds": "always"}
+{"text": "its own page calls it a test file", "place": "head"}
+{"text": "ran with the file made for the *", "place": "head"}
+{"text": "this column is not in the list", "place": "details"}
+{"text": "set refused by its own check", "place": "head"}
+{"text": "the reply is in *, to an English question", "place": "head"}
+{"text": "not measured in turns", "place": "head"}
+{"text": "other programs ran beside it", "place": "head"}
+{"text": "{runtime}: other programs ran beside it", "place": "head"}
+{"text": "the cores were limited from outside", "place": "head"}
+{"text": "{runtime}: the cores were limited from outside", "place": "head"}
+{"text": "answer at this length not checked", "place": "head"}
+{"text": "{runtime}: answer at this length not checked", "place": "head"}
+{"text": "reply speed fell", "place": "head"}
+{"text": "{runtime}: reply speed fell", "place": "head"}
+{"text": "two clocks disagree", "place": "head"}
+{"text": "the speeds do not fit the time its runs took", "place": "head"}
+{"text": "how busy the computer was is not known", "place": "head"}
+{"text": "{runtime}: two clocks disagree", "place": "head"}
+{"text": "{runtime}: the speeds do not fit the time its runs took", "place": "head"}
+{"text": "{runtime}: how busy the computer was is not known", "place": "head"}
+{"text": "phone held back from the start", "place": "head"}
+{"text": "{runtime}: phone held back from the start", "place": "head"}
+{"text": "the reply repeats itself", "place": "head"}
+{"text": "{runtime}: the reply repeats itself", "place": "head"}
+{"text": "the reply never mentions what was asked", "place": "head"}
+{"text": "{runtime}: the reply never mentions what was asked", "place": "head"}
+{"text": "the reply does not answer the question", "place": "head"}
+{"text": "{runtime}: the reply does not answer the question", "place": "head"}
+{"text": "the reply uses almost no word of the question", "place": "head"}
+{"text": "{runtime}: the reply uses almost no word of the question", "place": "head"}
+{"text": "answers right: *", "place": "head"}
+{"text": "{runtime}: another public form was measured here, up to * times as fast *", "place": "head", "short": "{runtime}: faster here with another public setup", "holds": "always"}
+{"text": "{runtime}: another public form may be faster here too *", "place": "head", "short": "{runtime}: may be faster here with another public setup", "holds": "always"}
+{"text": "{runtime}: another public form *", "place": "head"}
+{"text": "another public form was measured here, up to * times as fast *", "place": "head", "holds": "always"}
+{"text": "another public form may be faster here too *", "place": "head", "holds": "always"}
+{"text": "another public form of *", "place": "head"}
+{"text": "{runtime}: drew its tokens at random, which takes time", "place": "head"}
+{"text": "a newer release has no complete set yet", "place": "details"}
+{"text": "a newer release is not shown: its file failed the check of its answers", "place": "head"}
+{"text": "estimate", "place": "head", "holds": ["an estimate that does not decide it"]}
+{"text": "estimate, or less", "place": "head", "holds": ["an estimate that does not decide it"]}
+{"text": "estimate, or more", "place": "head", "holds": ["an estimate that does not decide it"]}
+{"text": "file not public", "place": "head"}
+{"text": "older release", "place": "details"}
+{"text": "older way of measuring", "place": "head"}
+{"text": "not a release", "place": "head"}
+{"text": "own build", "place": "head"}
+{"text": "not the published package", "place": "head"}
+{"text": "measured beside another release", "place": "details"}
+{"text": "another system build", "place": "head", "holds": ["another system"]}
+{"text": "trial setting", "place": "head"}
+{"text": "cache switched off", "place": "head"}
+{"text": "too few prompt tokens for a speed", "place": "head"}
+{"text": "the number of the reply's tokens was not recorded", "place": "head"}
+{"text": "clock ceiling fell", "place": "head"}
+{"text": "still rising: *", "place": "head"}
+{"text": "a run started with less than 20 % of the battery", "place": "head"}
+{"text": "*% * bit", "place": "head", "letter": true}
+{"text": "bits as labelled, not read from the file", "place": "head", "letter": true}
+{"text": "{runtime}: bits as labelled, not read from the file", "place": "head", "letter": true}
+{"text": "{runtime}: the reply is in Chinese, to an English question", "place": "head"}
+{"text": "{runtime}: the reply is in Portuguese, to an English question", "place": "head"}
+{"text": "{runtime}: the model itself repeats this word", "place": "head"}
+{"text": "{runtime}: only the first 200 characters of the reply are kept, so it cannot be judged", "place": "head"}
+{"text": "{runtime}: file not public", "place": "head"}
+{"text": "{runtime}: too few prompt tokens for a speed", "place": "head"}
+{"text": "{runtime}: still rising: *", "place": "head"}
+{"text": "{runtime}: a run started with less than 20 % of the battery", "place": "head"}
+{"text": "{runtime}: older release", "place": "details"}
+{"text": "{runtime}: older way of measuring", "place": "head"}
+{"text": "{runtime}: not a release", "place": "head"}
+{"text": "{runtime}: estimate", "place": "head", "holds": ["an estimate that does not decide it"]}
+{"text": "{runtime}: estimate, or less", "place": "head", "holds": ["an estimate that does not decide it"]}
+{"text": "{runtime}: estimate, or more", "place": "head", "holds": ["an estimate that does not decide it"]}
+{"text": "{runtime}: whether a longer context helps has not been measured", "place": "head"}
+{"text": "{runtime}: what a longer context costs has not been measured", "place": "head"}
+{"text": "{runtime}: context not recorded", "place": "head"}
+{"text": "{runtime}: context *", "place": "details"}
+{"text": "{runtime}: a launch did not start at the heat state nominal (*)", "place": "head", "short": "{runtime}: a launch started warm (*)"}
+{"text": "{runtime}: the phone was already hot when a counted run began (*)", "place": "head"}
+{"text": "{runtime}: slowed down during its runs, *", "place": "head", "short": "{runtime}: slowed down during its runs"}
+{"text": "{runtime}: did not hold its speed during its runs, *", "place": "head", "short": "{runtime}: did not hold its speed during its runs"}
+{"text": "{runtime}: a release that reads a long prompt too slowly on this phone (*)", "place": "head", "short": "{runtime}: this release reads long prompts too slowly on this phone"}
+{"text": "{runtime}: each of these launches also built the engine's file cache", "place": "head"}
+{"text": "{runtime}: set refused by its own check", "place": "head"}
+{"text": "{runtime}: state not recorded", "place": "head", "short": "{runtime}: the state of the engine was not recorded"}
+{"text": "{runtime}: not timed in the same state (*)", "place": "head", "short": "{runtime}: not timed in the same state of the engine"}
+{"text": "{runtime}: the tag of the thought is kept back: *", "place": "head", "short": "{runtime}: its thought begins before its first text, so its first token may have come earlier"}
+{"text": "{runtime}: could be faster, at an estimated * (* measured here with this model but not with this file)", "place": "head", "short": "{runtime}: could be faster than shown (by an estimate from another file)", "holds": "always"}
+{"text": "{runtime}: could be faster, at an estimated * (using *)", "place": "head", "short": "{runtime}: could be faster than shown (by an estimate for another version or setting)", "holds": "always"}
+{"text": "{runtime}: could be faster, at * (the number shown is an estimate)", "place": "head", "short": "{runtime}: could be faster than shown (an estimate)", "holds": "always"}
+{"text": "{runtime}: could be faster, at * (earlier passes were faster)", "place": "head", "short": "{runtime}: could be faster than shown (earlier passes were faster)", "holds": "always"}
+{"text": "{runtime}: could be faster, at * (by its time to the first word)", "place": "head", "short": "{runtime}: could be faster than shown (by its time to the first word)", "holds": "always"}
+{"text": "{runtime}: could be faster, at * (by the wall clock)", "place": "head", "short": "{runtime}: could be faster than shown (by the wall clock)", "holds": "always"}
+{"text": "{runtime}: could be slower, at * (by the wall clock)", "place": "head", "short": "{runtime}: could be slower than shown (by the wall clock)", "holds": "always"}
+{"text": "{runtime}: could be a little slower than shown (by the wall clock)", "place": "head", "holds": "always"}
+{"text": "{runtime}: as shown (by the wall clock)", "place": "head", "holds": "always"}
+{"text": "{runtime}: could be faster, at * (recorded reply clock limits)", "place": "head", "short": "{runtime}: could be faster than shown (the limits of its reply clock)", "holds": "always"}
+{"text": "{runtime}: could be faster, at * (measured at context length *)", "place": "head", "short": "{runtime}: could be faster than shown (measured at another context length)", "holds": "always"}
+{"text": "{runtime}: could be faster, at * (* s of each call stand in none of its times)", "place": "head", "short": "{runtime}: could be faster than shown (a part of each call stands in none of its times)", "holds": "always"}
+{"text": "{runtime}: could be a little faster than shown (the number shown is an estimate)", "place": "head", "short": "{runtime}: could be a little faster than shown (an estimate)", "holds": "always"}
+{"text": "{runtime}: could be faster (the number shown is an estimate)", "place": "head", "short": "{runtime}: could be faster (an estimate)", "holds": "always"}
+{"text": "{runtime}: could be a little faster than shown (recorded reply clock limits)", "place": "head", "short": "{runtime}: could be a little faster than shown (the limits of its reply clock)", "holds": "always"}
+{"text": "{runtime}: could be faster (recorded reply clock limits)", "place": "head", "short": "{runtime}: could be faster (the limits of its reply clock)", "holds": "always"}
+{"text": "{runtime}: could be a little faster than shown (measured at context length *)", "place": "head", "short": "{runtime}: could be a little faster than shown (measured at another context length)", "holds": "always"}
+{"text": "{runtime}: could be faster (measured at context length *)", "place": "head", "short": "{runtime}: could be faster (measured at another context length)", "holds": "always"}
+{"text": "{runtime}: could be a little faster than shown (* s of each call stand in none of its times)", "place": "head", "short": "{runtime}: could be a little faster than shown (a part of each call stands in none of its times)", "holds": "always"}
+{"text": "{runtime}: could be faster (* s of each call stand in none of its times)", "place": "head", "short": "{runtime}: could be faster (a part of each call stands in none of its times)", "holds": "always"}
+{"text": "{runtime}: could be faster, at * (recorded clock limits)", "place": "head", "short": "{runtime}: could be faster than shown (the limits of its clock)", "holds": "always"}
+{"text": "{runtime}: could be faster, at * (timed with text)", "place": "head", "short": "{runtime}: could be faster than shown (timed with text)", "holds": "always"}
+{"text": "{runtime}: could be faster, at * (another token draw was timed)", "place": "head", "short": "{runtime}: could be faster than shown (another token draw was timed)", "holds": "always"}
+{"text": "{runtime}: could be faster, at * (less busy launches)", "place": "head", "short": "{runtime}: could be faster than shown (less busy launches)", "holds": "always"}
+{"text": "{runtime}: could be a little faster than shown (earlier passes were faster)", "place": "head", "holds": "always"}
+{"text": "{runtime}: could be faster (earlier passes were faster)", "place": "head", "holds": "always"}
+{"text": "{runtime}: could be a little faster than shown (by its time to the first word)", "place": "head", "holds": "always"}
+{"text": "{runtime}: could be faster (by its time to the first word)", "place": "head", "holds": "always"}
+{"text": "{runtime}: could be a little faster than shown (by the wall clock)", "place": "head", "holds": "always"}
+{"text": "{runtime}: could be faster (by the wall clock)", "place": "head", "holds": "always"}
+{"text": "{runtime}: could be a little faster than shown (recorded clock limits)", "place": "head", "short": "{runtime}: could be a little faster than shown (the limits of its clock)", "holds": "always"}
+{"text": "{runtime}: could be faster (recorded clock limits)", "place": "head", "short": "{runtime}: could be faster (the limits of its clock)", "holds": "always"}
+{"text": "{runtime}: could be a little faster than shown (timed with text)", "place": "head", "holds": "always"}
+{"text": "{runtime}: could be faster (timed with text)", "place": "head", "holds": "always"}
+{"text": "{runtime}: could be a little faster than shown (another token draw was timed)", "place": "head", "holds": "always"}
+{"text": "{runtime}: could be faster (another token draw was timed)", "place": "head", "holds": "always"}
+{"text": "{runtime}: could be a little faster than shown (less busy launches)", "place": "head", "holds": "always"}
+{"text": "{runtime}: could be faster (less busy launches)", "place": "head", "holds": "always"}
+{"text": "{runtime}: could be a little faster than shown (* measured here with this model but not with this file)", "place": "head", "short": "{runtime}: could be a little faster than shown (by an estimate from another file)", "holds": "always"}
+{"text": "{runtime}: could be faster (* measured here with this model but not with this file)", "place": "head", "short": "{runtime}: could be faster (by an estimate from another file)", "holds": "always"}
+{"text": "{runtime}: could be a little faster than shown (using *)", "place": "head", "short": "{runtime}: could be a little faster than shown (by an estimate for another version or setting)", "holds": "always"}
+{"text": "{runtime}: could be faster (using *)", "place": "head", "short": "{runtime}: could be faster (by an estimate for another version or setting)", "holds": "always"}
+{"text": "{runtime}: could be faster, at * (in another set of runs in the same state)", "place": "head", "short": "{runtime}: could be faster than shown (in another set of runs)", "holds": "always"}
+{"text": "{runtime}: could be faster, at * (wall-clock reply timing)", "place": "head", "short": "{runtime}: could be faster than shown (by the wall clock)", "holds": "always"}
+{"text": "{runtime}: could be faster, at * (clock included time before prefill)", "place": "head", "short": "{runtime}: could be faster than shown (its clock started before the prompt was read)", "holds": "always"}
+{"text": "{runtime}: could be faster, at * (timed first pass)", "place": "head", "short": "{runtime}: could be faster than shown (by its first pass, which was timed)", "holds": "always"}
+{"text": "{runtime}: could be a little faster than shown (in another set of runs in the same state)", "place": "head", "short": "{runtime}: could be a little faster than shown (in another set of runs)", "holds": "always"}
+{"text": "{runtime}: could be faster (in another set of runs in the same state)", "place": "head", "short": "{runtime}: could be faster (in another set of runs)", "holds": "always"}
+{"text": "{runtime}: could be a little faster than shown (wall-clock reply timing)", "place": "head", "short": "{runtime}: could be a little faster than shown (by the wall clock)", "holds": "always"}
+{"text": "{runtime}: could be faster (wall-clock reply timing)", "place": "head", "short": "{runtime}: could be faster (by the wall clock)", "holds": "always"}
+{"text": "{runtime}: could be a little faster than shown (clock included time before prefill)", "place": "head", "short": "{runtime}: could be a little faster than shown (its clock started before the prompt was read)", "holds": "always"}
+{"text": "{runtime}: could be faster (clock included time before prefill)", "place": "head", "short": "{runtime}: could be faster (its clock started before the prompt was read)", "holds": "always"}
+{"text": "{runtime}: could be a little faster than shown (timed first pass)", "place": "head", "short": "{runtime}: could be a little faster than shown (by its first pass, which was timed)", "holds": "always"}
+{"text": "{runtime}: could be faster (timed first pass)", "place": "head", "short": "{runtime}: could be faster (by its first pass, which was timed)", "holds": "always"}
+{"text": "*: older version faster: *", "place": "head", "short": "*: older version faster", "holds": "always"}
+{"text": "*: newer version faster: *", "place": "head", "short": "*: newer version faster", "holds": "always"}
+{"text": "*: another build faster: *", "place": "head", "short": "*: another build faster", "holds": "always"}
+{"text": "*: another program faster: *", "place": "head", "short": "*: another program faster", "holds": "always"}
+{"text": "*: another file faster: *", "place": "head", "short": "*: another file faster", "holds": "always"}
+{"text": "*: another setting faster: *", "place": "head", "short": "*: another setting faster", "holds": "always"}
+{"text": "{runtime}: another day*", "place": "details"}
+{"text": "{runtime}: a single launch", "place": "head", "holds": ["too few runs"]}
+{"text": "{runtime}: one launch per side has produced unreliable rankings on this processor", "place": "head", "holds": ["too few runs"]}
+{"text": "numbers up to * % apart count as *", "place": "details"}
+{"text": "{runtime}: a model of * GB or more heats the machine, and the two were not measured in turns", "place": "head"}
+{"text": "{runtime}: not measured in turns", "place": "head"}
+{"text": "{runtime}: first token timed by another clock", "place": "head"}
+{"text": "{runtime}: a reply of another length", "place": "head"}
+{"text": "{runtime}: the number of the reply's tokens was not recorded", "place": "head"}
+{"text": "{runtime}: a prompt of another length", "place": "head"}
+{"text": "{runtime}: the number of the prompt's tokens was not recorded", "place": "head"}
+{"text": "{runtime}: the reply started without its prompt", "place": "head"}
+{"text": "{runtime}: another set of runs", "place": "head"}
+{"text": "{runtime}: another set of runs of the same day", "place": "head"}
+{"text": "{runtime}: {runtime}'s clock in the test app was wrong until *", "place": "head", "short": "{runtime}: its clock in the test app was wrong"}
+{"text": "{runtime}: one of the two thinks before it answers, and they did not read the same prompt", "place": "head"}
+{"text": "{runtime}: the side with the higher prompt speed was not * with its first text", "place": "head", "short": "{runtime}: the higher prompt speed brought no clearly earlier first text"}
+{"text": "{runtime}: measured beside another release", "place": "details"}
+{"text": "{runtime}: clock ceiling fell", "place": "head"}
+{"text": "comparison set", "place": "head"}
+{"text": "{runtime}: comparison set", "place": "head"}
+{"text": "{runtime}: trial setting", "place": "head"}
+{"text": "{runtime}: not the published package", "place": "head"}
+{"text": "{runtime}: cache switched off", "place": "head"}
+{"text": "filled prompt", "place": "head"}
+{"text": "{runtime}: filled prompt", "place": "head"}
+{"text": "{runtime}: own build", "place": "head"}
+{"text": "the model itself repeats this word", "place": "head"}
+{"text": "only the first 200 characters of the reply are kept, so it cannot be judged", "place": "head"}
+{"text": "one repeated token", "place": "head"}
+{"text": "{runtime}: one repeated token", "place": "head"}
+{"text": "a release that reads a long prompt too slowly on *", "place": "head"}
+{"text": "{runtime}: a release that reads a long prompt too slowly on *", "place": "head"}
+{"text": "more threads than cores (*)", "place": "head"}
+{"text": "{runtime}: more threads than cores (*)", "place": "head"}
+{"text": "{runtime}: ran with the file made for the *", "place": "head"}
+{"text": "* counted runs left out: no peak or no steady value", "place": "head"}
+{"text": "{runtime}: its own page calls it a test file", "place": "head"}
+{"text": "other programs kept the machine busy", "place": "head"}
+{"text": "{runtime}: other programs kept the machine busy", "place": "head"}
+{"text": "the phone was warm when it started", "place": "head"}
+{"text": "{runtime}: the phone was warm when it started", "place": "head"}
+{"text": "the clock of the processor was held down when it started", "place": "head"}
+{"text": "{runtime}: the clock of the processor was held down when it started", "place": "head"}
+{"text": "different rests before the counted replies", "place": "head"}
+{"text": "not started on the same cores", "place": "head"}
+{"text": "read one repeated token, and with a text its place could be another one", "place": "head"}
+{"text": "read the prompt in steps that this benchmark set, not in MLX's own steps", "place": "head"}
+{"text": "{runtime}: read the prompt in steps that this benchmark set, not in MLX's own steps", "place": "head"}
+{"text": "its launches started warmer", "place": "head"}
+{"text": "timed up to the first text, the higher prompt speed is not clearly the higher one", "place": "head"}
+{"text": "another program used the GPU", "place": "head"}
+{"text": "{runtime}: another program used the GPU", "place": "head"}
+{"text": "{runtime}: different rests before the counted replies", "place": "head"}
+{"text": "{runtime}: not started on the same cores", "place": "head"}
+{"text": "{runtime}: read one repeated token, and with a text its place could be another one", "place": "head"}
+{"text": "{runtime}: its launches started warmer", "place": "head"}
+{"text": "{runtime}: timed up to the first text, the higher prompt speed is not clearly the higher one", "place": "head"}

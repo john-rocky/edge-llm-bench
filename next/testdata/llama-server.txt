@@ -1,0 +1,2 @@
+0.00.006.467 I cmn  common_param: common_params_print_info: build 13368 (7b923e60a) with GNU 11.4.0 for Linux x86_64
+{"cache_n": 0, "prompt_n": 19, "prompt_ms": 28.912, "prompt_per_token_ms": 1.5216842105263158, "prompt_per_second": 657.1665744327615, "predicted_n": 128, "predicted_ms": 1658.294, "predicted_per_token_ms": 13.057433070866143, "predicted_per_second": 76.58473105492753}

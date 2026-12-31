@@ -1,0 +1,20 @@
+{"id":"4bit","label":"4 bit","when":{"bits":"4"}}
+{"id":"8bit","label":"8 bit","when":{"bits":"8"}}
+{"id":"4bit+draft","label":"4 bit, with a draft model","when":{"bits":"4","draft":"*"}}
+{"id":"8bit+draft","label":"8 bit, with a draft model","when":{"bits":"8","draft":"*"}}
+{"id":"4bit+first","label":"4 bit, first reply","when":{"bits":"4","reply":"first"},"under":"4bit"}
+{"id":"8bit+first","label":"8 bit, first reply","when":{"bits":"8","reply":"first"},"under":"8bit"}
+{"id":"4bit+draft+first","label":"4 bit, with a draft model, first reply","when":{"bits":"4","draft":"*","reply":"first"}}
+{"id":"8bit+draft+first","label":"8 bit, with a draft model, first reply","when":{"bits":"8","draft":"*","reply":"first"}}
+{"id":"4bit+after-start-up","label":"4 bit, first reply after a start-up run","when":{"bits":"4","reply":"after start-up"},"under":"4bit"}
+{"id":"8bit+after-start-up","label":"8 bit, first reply after a start-up run","when":{"bits":"8","reply":"after start-up"},"under":"8bit"}
+{"id":"4bit+context","label":"4 bit, context","when":{"bits":"4","context":"*"}}
+{"id":"8bit+context","label":"8 bit, context","when":{"bits":"8","context":"*"}}
+{"id":"4bit+draft+context","label":"4 bit, with a draft model, context","when":{"bits":"4","draft":"*","context":"*"}}
+{"id":"8bit+draft+context","label":"8 bit, with a draft model, context","when":{"bits":"8","draft":"*","context":"*"}}
+{"id":"4bit+first+context","label":"4 bit, first reply, context","when":{"bits":"4","reply":"first","context":"*"}}
+{"id":"8bit+first+context","label":"8 bit, first reply, context","when":{"bits":"8","reply":"first","context":"*"}}
+{"id":"4bit+draft+first+context","label":"4 bit, with a draft model, first reply, context","when":{"bits":"4","draft":"*","reply":"first","context":"*"}}
+{"id":"8bit+draft+first+context","label":"8 bit, with a draft model, first reply, context","when":{"bits":"8","draft":"*","reply":"first","context":"*"}}
+{"id":"4bit+after-start-up+context","label":"4 bit, first reply after a start-up run, context","when":{"bits":"4","reply":"after start-up","context":"*"}}
+{"id":"8bit+after-start-up+context","label":"8 bit, first reply after a start-up run, context","when":{"bits":"8","reply":"after start-up","context":"*"}}

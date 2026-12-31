@@ -1,0 +1,67 @@
+"""Names and fixed text of the launch, page and comparison schemas."""
+BASE = ("machine", "processor", "model", "task")
+ROW = BASE + ("condition",)
+CELL = ROW + ("runtime",)
+WEAK_MARKS = ("name:", "rev:")
+REQUIRED = BASE + ("runtime", "file", "day", "passes")
+RESERVED_TOKENS, AUXILIARY_FILE = "context", "draft"
+FIRST, SPEED, TOTAL = "ttft_ms", "decode_tps", "total_ms"
+PROMPT_SPEED, POOLED = "prefill_tps", ("memory_mb", "memory_steady_mb")      # memory: the middle of all counted passes, not of the launches
+BY_PROGRAM = SPEED, PROMPT_SPEED, FIRST      # Compare these measures separately across programs with independent release histories.
+STARTUP = "after start-up"
+VARIANT = ("program", "settings")
+GROUP = ("unit", "system", "conditions", RESERVED_TOKENS, AUXILIARY_FILE, "release", "set") + VARIANT
+DETAIL = BASE + ("runtime", "day", "began", "start", "order", "release_day", "file", "purpose", "prompt", "command", "apart") + GROUP
+DEPENDENCIES = ("machines", "runtimes", "facts", "columns", "measures", "widths")
+VIEWS = [
+    dict(id="newest", label="Newest", pick="newest", one_day=False, apart=[]),
+    dict(id="fastest", label="Fastest", pick="fastest", one_day=False, apart=[]),
+    dict(id="day", label="Same day", pick="newest", one_day=True, apart=["unit", "system"]),
+]
+LENGTH = "context {:,}"
+UNRECORDED = "context not recorded"
+TOLD_WIDTH = "bits as labelled, not read from the file"      # beside a number whose `labels` hold what the records call the file
+UNMEASURED = "whether a longer context helps has not been measured"
+DIFFERENCES = {"day": "another day", "unit": "another unit", "system": "another system build"}
+MEASURE_DEFAULTS = dict(unit="")
+
+OTHER_GROUP = "Measured that day on another unit or system build"
+FAILED = "The only file failed the check of its answers"
+
+DISPLAY_ONLY = ("prompt", "purpose", "details", "command", "notes", "known")
+
+
+def fact(n, field):
+    if field == "set":
+        return n["session"]
+    if field in n and field not in DISPLAY_ONLY:
+        return n[field]
+    return (n.get("conditions") or {}).get(field)
+
+
+DEVICE = "unit"
+SYSTEM = "system"
+COST_UNKNOWN = "what a longer context costs has not been measured"
+ALLOWANCES_MISSING = "The list allowances is missing"
+
+def draft_words(draft):
+    return "draft model " + draft["name"] if draft.get("name") else "draft model"
+
+def draft_key(x):
+    draft = x.get(AUXILIARY_FILE)
+    if draft and draft.get("mark"):
+        return draft["mark"], draft.get("mode"), draft.get("most")
+    return draft
+
+
+def identity(x):
+    return [x["file"]["mark"]] + [draft_key(x) if f == AUXILIARY_FILE else x.get(f) for f in GROUP] + [bool(x.get("apart"))]
+
+
+def stands_behind(machines, machine, shown):
+    """Follow the behind links and return the last machine with displayed rows, or None."""
+    found, seen = None, set()
+    while (machine := machines.get(machine, {}).get("behind")) and machine not in seen:
+        seen.add(machine)
+        found = machine if machine in shown else found
+    return found

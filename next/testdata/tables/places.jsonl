@@ -1,0 +1,20 @@
+{"kind": "the lists that come with the program", "given": "{shipped}/files.jsonl:73", "wanted": "lists/files.jsonl:73"}
+{"kind": "an engine's own file", "given": "{shipped}/runtimes/llama.cpp.json:1", "wanted": "lists/runtimes/llama.cpp.json:1"}
+{"kind": "the user's own lists", "given": "{own}/files.jsonl:1", "wanted": "mine/lists/files.jsonl:1"}
+{"kind": "the same inside a sentence", "given": "{own}/files.jsonl:1: gone since {own}/files.jsonl was read. Check it.", "wanted": "mine/lists/files.jsonl:1: gone since mine/lists/files.jsonl was read. Check it."}
+{"kind": "a file that was given as a path, outside the home folder", "given": "/opt/unannounced/a.gguf", "paths": ["/opt/unannounced/a.gguf"], "wanted": "a.gguf"}
+{"kind": "the same below the home folder", "given": "{home}/work/unannounced/a.gguf", "paths": ["{home}/work/unannounced/a.gguf"], "wanted": "a.gguf"}
+{"kind": "a folder that was given as a path, and a file in it", "given": "/opt/unannounced/mlx-a/model.safetensors", "paths": ["/opt/unannounced/mlx-a"], "wanted": "mlx-a/model.safetensors"}
+{"kind": "a program that was given as a path", "given": "/opt/tools/build-7/bin/engine", "paths": ["/opt/tools/build-7/bin/engine"], "wanted": "engine"}
+{"kind": "a fetched file", "given": "{cache}/files/a-0123456789abcdef/a.gguf", "wanted": "cache/files/a-0123456789abcdef/a.gguf"}
+{"kind": "a file of the checkout", "given": "{checkout}/next/run.py", "wanted": "next/run.py"}
+{"kind": "another place below the home folder", "given": "{home}/.config/engine.ini", "wanted": "~/.config/engine.ini"}
+{"kind": "a place of the system, the same on every such computer", "given": "/usr/lib/x86_64-linux-gnu/libvulkan.so.1", "wanted": "/usr/lib/x86_64-linux-gnu/libvulkan.so.1"}
+{"kind": "what a program writes beside a file that was given as a path", "given": "made /opt/unannounced/a.gguf.cache from /opt/unannounced/words.json", "paths": ["/opt/unannounced/a.gguf"], "wanted": "made a.gguf.cache from words.json"}
+{"kind": "a name with a space", "given": "/opt/unannounced/a model.gguf: gone", "paths": ["/opt/unannounced/a model.gguf"], "wanted": "a model.gguf: gone"}
+{"kind": "a longer place that only ends like it", "given": "/srv/opt/unannounced/a.gguf", "paths": ["/opt/unannounced/a.gguf"], "wanted": "/srv/opt/unannounced/a.gguf"}
+{"kind": "a file that lies in the home folder itself", "given": "{home}/a.gguf and {home}/.config/engine.ini", "paths": ["{home}/a.gguf"], "wanted": "a.gguf and ~/.config/engine.ini"}
+{"kind": "after a switch", "given": "--model=/opt/unannounced/a.gguf", "paths": ["/opt/unannounced/a.gguf"], "wanted": "--model=a.gguf"}
+{"kind": "right after a switch", "given": "-m/opt/unannounced/a.gguf", "paths": ["/opt/unannounced/a.gguf"], "wanted": "-ma.gguf"}
+{"kind": "right after a switch inside a line", "given": "tool -m/opt/unannounced/a.gguf -n4", "paths": ["/opt/unannounced/a.gguf"], "wanted": "tool -ma.gguf -n4"}
+{"kind": "a place on a phone that only ends like one of here", "given": "/data/local/tmp/edge/a.gguf", "wanted": "/data/local/tmp/edge/a.gguf"}

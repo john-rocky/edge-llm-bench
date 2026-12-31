@@ -1,0 +1,7 @@
+{
+ "form": 1, "set": "demo", "id": "demo/6", "launch": "r6.1", "start": "2026-12-29T02:05:11.10-02:30",
+ "machine": "worktop", "system": "Linux 7", "processor": "gpu", "runtime": "iris", "release": "v1", "task": "short-chat",
+ "model": "reed", "file": {"name": "reed.bin", "revision": "def", "mark": "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"},
+ "conditions": {"draft": false, "context": "usual", "reply": "after start-up"},
+ "passes": [{"n": 1, "role": "after start-up", "counts": true, "prompt_tokens": 7, "reply_tokens": 22, "values": {"decode_tps": {"how": "timed", "v": 20}, "prefill_tps": {"how": "timed", "v": 55.75}}}]
+}

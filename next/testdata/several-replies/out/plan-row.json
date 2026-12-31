@@ -1,0 +1,50 @@
+{
+ "id": "r1",
+ "asked": {
+  "runtime": "llama.cpp",
+  "release": "b13806",
+  "file": "qwen3-0.6b/gguf/Q4_0",
+  "file_mark": "sha256:da2572f16c06133561ce56accaa822216f2391ef4d37fba427801cd6736417d4",
+  "model": "qwen3-0.6b",
+  "task": "short-chat",
+  "prompt_mark": "sha256:870aafb98e570e8fa1343ec051180237f4587233f49c0cc1391724e086d42d50",
+  "tokens": 128,
+  "processor": "cpu",
+  "conditions": {
+   "context": "usual",
+   "bits": "4",
+   "draft": false,
+   "thinking": false
+  },
+  "settings": {
+   "draft": false,
+   "thinking": false,
+   "context": 672
+  },
+  "replies": 5
+ },
+ "group": "g1",
+ "wants": {
+  "numbers": [
+   "decode_tps"
+  ],
+  "answer": true
+ },
+ "launches": [
+  {
+   "id": "r1.1",
+   "at": 1,
+   "passes": 4
+  },
+  {
+   "id": "r1.2",
+   "at": 2,
+   "passes": 4
+  },
+  {
+   "id": "r1.3",
+   "at": 3,
+   "passes": 4
+  }
+ ]
+}

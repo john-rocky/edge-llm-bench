@@ -1,0 +1,40 @@
+{"case":1,"rows":[[2,100],[2,100],[3,90],[3,90]],"changes":[[2,4,"slower"]],"pair":[2,3,{"drop":"regression","spread":2,"days":[2,2],"call":"slower"}]}
+{"case":2,"rows":[[2,100],[2,100],[3,90]],"changes":[],"pair":[2,3,{"drop":"unconfirmed","call":"open"}],"again":[[3,2,false]]}
+{"case":3,"spread":null,"rows":[[2,100],[2,100],[3,90],[3,90]],"changes":[],"pair":[2,3,{"drop":"unjudged","call":"open","spread":null,"confirmed":true}]}
+{"case":4,"spread":12,"rows":[[2,100],[2,100],[3,90],[3,90]],"changes":[],"pair":[2,3,{"drop":"within-spread","call":"small","spread":12}],"again":[]}
+{"case":5,"rows":[[2,100],[2,90]],"changes":[],"pair":[1,2,{"drop":"same-build","call":"same","build_changed":false}],"again":[]}
+{"case":6,"rows":[[1,100,{"system":"A"}],[2,115,{"system":"B"}],[3,90,{"system":"A"}]],"changes":[],"pair":[1,3,{"pct":-10,"note":null}]}
+{"case":7,"rows":[[2,100],[3,90,{"file":"Y"}]],"changes":[],"pairs":0,"breaks":[2],"again":[[2,1,true]]}
+{"case":8,"rows":[[2,100,{"threads":4}],[3,90,{"threads":8}]],"changes":[],"breaks":[2],"pairs":0}
+{"case":"8b","rows":[[2,100,{"threads":4}],[3,90]],"changes":[],"breaks":[],"pairs":1}
+{"case":9,"measure":"prefill_tps","prompt":19,"rows":[[2,100],[3,90]],"changes":[],"kind":"short prompt","again":[]}
+{"case":"9b","prompt":19,"rows":[[2,100],[3,90]],"changes":[],"pair":[1,2,{"note":null}]}
+{"case":10,"rows":[[2,100,{"guest":true,"day":2}],[3,90]],"changes":[[1,2,"slower"]],"pair":[1,2,{"one_set":true,"confirmed":true}]}
+{"case":"10b","rows":[[2,100,{"guest":true,"day":2,"block":true}],[3,90]],"changes":[],"pair":[1,2,{"confirmed":false}]}
+{"case":"10c","rows":[[2,100],[2,100],[3,90],[2,100,{"guest":true,"day":5}],[3,[90,90,100]]],"changes":[],"pair":[4,5,{"confirmed":false,"call":"open"}]}
+{"case":11,"rows":[[2,[100,100]],[3,[133.1,133.1]]],"pair":[1,2,{"enough":true}],"changes":[]}
+{"case":"11b","rows":[[2,[100,100]],[3,[75,75]]],"pair":[1,2,{"enough":true}],"changes":[]}
+{"case":"11c","rows":[[2,[100,100]],[3,[132,132]]],"pair":[1,2,{"enough":false}],"changes":[]}
+{"case":"11d","rows":[[2,[100,100]],[3,[75.8,75.8]]],"pair":[1,2,{"enough":false}],"changes":[]}
+{"case":12,"rows":[[2,100],[3,120],[2,90]],"pair":[1,3,{"call":"same"}],"changes":[]}
+{"case":13,"measure":"memory_mb","rows":[[2,100,{"guest":true,"day":2}],[3,125]],"changes":[[1,2,"more memory"]],"percent":25,"pair":[1,2,{"pct":-20,"call":"slower"}]}
+{"case":"13b","measure":"memory_mb","rows":[[2,100],[2,100],[3,125],[3,125]],"changes":[],"pair":[2,3,{"drop":"regression"}]}
+{"case":14,"rows":[[2,100],[2,100],[3,110],[3,110]],"changes":[[2,4,"faster"]],"pair":[2,3,{"call":"faster","drop":null}]}
+{"case":15,"rows":[[2,80],[2,100],[2,100],[2,100],[3,90],[3,90]],"changes":[],"pair":[4,5,{"drop":"regression","days":[4,2]}]}
+{"case":16,"reply":"first","rows":[[2,100],[2,100],[3,90],[3,90]],"changes":[]}
+{"case":"16b","reply":"first","rows":[[2,100,{"guest":true,"day":2}],[3,90]],"changes":[]}
+{"case":17,"listed":false,"rows":[[2,100],[3,90]],"pairs":0,"changes":[]}
+{"case":"17b","unknown":true,"rows":[[2,100],[3,90]],"pairs":0,"changes":[]}
+{"case":"17c","rows":[[2,100],[null,90]],"pairs":0,"changes":[]}
+{"case":18,"rows":[[2,100,{"guest":true,"day":2}],[3,90],[3,90,{"file":"Y"}]],"pair":[1,2,{"call":"slower"}],"changes":[[1,2,"slower"]]}
+{"case":19,"before":true,"rows":[[2,100],[2,100],[3,90],[3,90]],"changes":[[2,4,"slower"]],"new":[]}
+{"case":20,"shuffle":true,"rows":[[2,100],[2,100],[3,90],[3,90]],"changes":[[2,4,"slower"]]}
+{"case":21,"rows":[[2,100,{"out":{"*":"No evidence."}}],[3,90,{"out":{"decode_tps":"No evidence."}}]],"pairs":0,"changes":[]}
+{"case":22,"spread":null,"no_watch":true,"rows":[[2,100],[3,90]],"pairs":0,"changes":[],"without_watch":2}
+{"case":23,"rows":[[2,100,{"system":"unknown"}],[3,90,{"system":"unknown"}]],"kind":"system unknown","changes":[]}
+{"case":"23b","rows":[[2,100,{"system":"unknown","guest":true,"day":2}],[3,90,{"system":"unknown"}]],"pair":[1,2,{"note":null}],"changes":[[1,2,"slower"]]}
+{"case":24,"rows":[[1,100],[1,100],[2,100],[3,90],[3,90]],"pair":[3,4,{"call":"open"}],"changes":[]}
+{"case":25,"rows":[[2,100],[2,100,{"doubt":"Busy."}],[3,90],[3,90]],"changes":[],"pair":[2,3,{"drop":"regression"}]}
+{"case":26,"measure":"memory_mb","rows":[[2,100,{"gpu programs":"compiled"}],[3,125,{"gpu programs":"cache"}]],"breaks":[2],"pairs":0,"changes":[]}
+{"case":"26b","measure":"memory_mb","rows":[[2,100,{"gpu programs":"compiled"}],[3,125,{"gpu programs":"unknown"}]],"kind":"programs unknown","changes":[]}
+{"case":27,"shuffle":true,"rows":[[2,100,{"day":1,"set":"a","threads":4}],[2,100,{"day":1,"set":"b"}],[2,100,{"day":1,"set":"c","threads":8}]],"points":2,"breaks":[3],"pairs":0,"changes":[]}

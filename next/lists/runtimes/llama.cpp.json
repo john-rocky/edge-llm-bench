@@ -1,0 +1,394 @@
+{
+  "id": "llama.cpp",
+  "label": "llama.cpp",
+  "kinds": [
+    "gguf"
+  ],
+  "releases": {
+    "from": "github:ggml-org/llama.cpp",
+    "names": "b[0-9]+",
+    "early": true
+  },
+  "release_texts": [
+    {
+      "names": "(b[0-9]+)-snapdragon",
+      "build": "snapdragon"
+    },
+    {
+      "names": "(b[0-9]+)-win-vulkan-x64",
+      "build": "vulkan"
+    },
+    {
+      "names": "(b[0-9]+)-win-cuda-[0-9.]+-x64",
+      "build": "cuda"
+    },
+    {
+      "names": "(b[0-9]+)-win-cpu-x64",
+      "build": "cpu"
+    }
+  ],
+  "programs": {
+    "mac-arm64": {
+      "archive": "llama-{release}-bin-macos-arm64.tar.gz",
+      "program": "llama-server"
+    },
+    "linux-x64": {
+      "archive": "llama-{release}-bin-ubuntu-x64.tar.gz",
+      "program": "llama-server",
+      "environment": {
+        "LD_LIBRARY_PATH": "{folder}"
+      },
+      "processors": {
+        "cpu": {
+          "add": [
+            "--device",
+            "none",
+            "-ngl",
+            "0"
+          ],
+          "proof": "\\A(?![\\s\\S]*:\\s+(?!CPU)\\S+ (?:model|compute|KV|RS|output) buffer size =)[\\s\\S]*load_tensors:\\s+CPU(?:_\\w+)? model buffer size ="
+        }
+      },
+      "builds": {
+        "vulkan": {
+          "archive": "llama-{release}-bin-ubuntu-vulkan-x64.tar.gz",
+          "processors": {
+            "gpu": {
+              "add": [
+                "-ngl",
+                "99"
+              ],
+              "proof": "load_tensors:\\s+(?:Vulkan\\d+) model buffer size =\\s*(?!0+(?:\\.0+)?\\s)\\d+(?:\\.\\d+)? MiB"
+            }
+          }
+        },
+        "cuda": {
+          "archive": [
+            "llama-{release}-bin-ubuntu-cuda-13.*-x64.tar.gz",
+            "cudart-llama-{release}-bin-ubuntu-cuda-13.*-x64.tar.gz"
+          ],
+          "processors": {
+            "gpu": {
+              "add": [
+                "-ngl",
+                "99"
+              ],
+              "proof": "load_tensors:\\s+(?:CUDA\\d+) model buffer size =\\s*(?!0+(?:\\.0+)?\\s)\\d+(?:\\.\\d+)? MiB"
+            }
+          }
+        }
+      }
+    },
+    "windows-x64": {
+      "warm_up": true,
+      "archive": "llama-{release}-bin-win-cpu-x64.zip",
+      "program": "llama-server.exe",
+      "processors": {
+        "cpu": {
+          "add": [
+            "--device",
+            "none",
+            "-ngl",
+            "0"
+          ],
+          "proof": "\\A(?![\\s\\S]*:\\s+(?!CPU)\\S+ (?:model|compute|KV|RS|output) buffer size =)[\\s\\S]*load_tensors:\\s+CPU(?:_\\w+)? model buffer size ="
+        }
+      },
+      "build": "cpu",
+      "builds": {
+        "vulkan": {
+          "archive": "llama-{release}-bin-win-vulkan-x64.zip",
+          "processors": {
+            "gpu": {
+              "add": [
+                "-ngl",
+                "99",
+                "-fa",
+                "on"
+              ],
+              "proof": "load_tensors:\\s+(?:Vulkan\\d+) model buffer size =\\s*(?!0+(?:\\.0+)?\\s)\\d+(?:\\.\\d+)? MiB"
+            }
+          }
+        },
+        "cuda": {
+          "archive": [
+            "llama-{release}-bin-win-cuda-13.*-x64.zip",
+            "cudart-llama-bin-win-cuda-13.*-x64.zip"
+          ],
+          "processors": {
+            "gpu": {
+              "add": [
+                "-ngl",
+                "99",
+                "-fa",
+                "on"
+              ],
+              "proof": "load_tensors:\\s+(?:CUDA\\d+) model buffer size =\\s*(?!0+(?:\\.0+)?\\s)\\d+(?:\\.\\d+)? MiB"
+            }
+          }
+        }
+      },
+      "run": [
+        "{python}",
+        "{programs}/llama_server_replies.py",
+        "{program}",
+        "--prompt-file",
+        "{prompt_file}",
+        "--tokens",
+        "{tokens}",
+        "-lv",
+        "4",
+        "-m",
+        "{file}"
+      ]
+    },
+    "android-arm64": {
+      "warm_up": true,
+      "archive": "llama-{release}-bin-android-arm64.tar.gz",
+      "program": "llama-server",
+      "environment": {
+        "LD_LIBRARY_PATH": "{folder}"
+      },
+      "run": [
+        "sh",
+        "{programs}/llama_server_replies.sh",
+        "{program}",
+        "--prompt-file",
+        "{prompt_file}",
+        "--tokens",
+        "{tokens}",
+        "-lv",
+        "4",
+        "-m",
+        "{file}"
+      ],
+      "processors": {
+        "cpu": {
+          "add": [
+            "--device",
+            "none",
+            "-ngl",
+            "0"
+          ],
+          "proof": "\\A(?![\\s\\S]*:\\s+(?!CPU)\\S+ (?:model|compute|KV|RS|output) buffer size =)[\\s\\S]*load_tensors:\\s+CPU(?:_\\w+)? model buffer size ="
+        }
+      },
+      "reads": {
+        "prefill_tps": {
+          "json": "timings.prompt_per_second"
+        },
+        "decode_tps": {
+          "json": "timings.predicted_per_second"
+        },
+        "prompt_tokens": {
+          "json": "timings.prompt_n"
+        },
+        "reply_tokens": {
+          "json": "timings.predicted_n"
+        },
+        "ttft_ms": {
+          "json": "timings.prompt_ms"
+        },
+        "reply": {
+          "json": "choices.0.message.content"
+        },
+        "context_tokens": "\\bn_ctx_slot = (\\d+)"
+      },
+      "builds": {
+        "snapdragon": {
+          "archive": "llama-{release}-bin-android-arm64-snapdragon.tar.gz",
+          "program": "bin/llama-server",
+          "environment": {
+            "LD_LIBRARY_PATH": "{folder}/lib",
+            "ADSP_LIBRARY_PATH": "{folder}/lib"
+          },
+          "processors": {
+            "cpu": {
+              "add": [
+                "--device",
+                "none",
+                "-ngl",
+                "0"
+              ],
+              "proof": "\\A(?![\\s\\S]*:\\s+(?!CPU)\\S+ (?:model|compute|KV|RS|output) buffer size =)[\\s\\S]*load_tensors:\\s+CPU(?:_\\w+)? model buffer size ="
+            },
+            "gpu": {
+              "add": [
+                "-ngl",
+                "99",
+                "-fa",
+                "on",
+                "-ub",
+                "1024",
+                "--device",
+                "GPUOpenCL"
+              ],
+              "prepare": true,
+              "chip": "^SM\\d",
+              "proof": "load_tensors:\\s+(?:OpenCL) model buffer size =\\s*(?!0+(?:\\.0+)?\\s)\\d+(?:\\.\\d+)? MiB"
+            },
+            "npu": {
+              "add": [
+                "-ngl",
+                "99",
+                "-fa",
+                "on",
+                "-ub",
+                "1024",
+                "--device",
+                "HTP0"
+              ],
+              "chip": "^SM\\d",
+              "proof": "load_tensors:\\s+(?:HTP0) model buffer size =\\s*(?!0+(?:\\.0+)?\\s)\\d+(?:\\.\\d+)? MiB",
+              "environment": {
+                "GGML_HEXAGON_DEVICES": "HTP0"
+              }
+            }
+          }
+        }
+      },
+      "build": "plain",
+      "defaults": [
+        {"when": {"through": "b11468"}, "set": {"draft": null}},
+        {"when": {"processor": "cpu"}, "set": {"build": "plain", "threads": 4, "rest": 120}},
+        {"when": {"processor": ["gpu", "npu"], "build": "snapdragon"}, "set": {"threads": 6}},
+        {"when": {"processor": ["gpu", "npu"], "build": "snapdragon", "from": "b13368"}, "set": {"threads": 4}},
+        {"when": {"processor": ["gpu", "npu"], "build": "snapdragon", "from": "b11469", "through": "b11469"}, "set": {"environment": {"GGML_HEXAGON_OPPOLL": "1"}}}
+      ]
+    }
+  },
+  "version": {
+    "run": [
+      "{program}",
+      "--version"
+    ],
+    "read": "(?:build |version: )(\\d+)\\b(?!\\.)"
+  },
+  "run": [
+    "{python}",
+    "{programs}/llama_server_replies.py",
+    "{program}",
+    "--prompt-file",
+    "{prompt_file}",
+    "--tokens",
+    "{tokens}",
+    "--no-warmup",
+    "-lv",
+    "4",
+    "-m",
+    "{file}"
+  ],
+  "replies": {
+    "add": [
+      "--replies",
+      "{value}"
+    ],
+    "each": "^<<< reply \\d+ >>>$",
+    "anew": "One slot and no prompt cache in the server (--no-cache-prompt, --cache-ram 0, --ctx-checkpoints 0), and cache_prompt false in each request."
+  },
+  "processors": {
+    "cpu": {
+      "add": [
+        "--device",
+        "none",
+        "-ngl",
+        "0"
+      ],
+      "proof": "\\A(?![\\s\\S]*:\\s+(?!CPU)\\S+ (?:model|compute|KV|RS|output) buffer size =)[\\s\\S]*load_tensors:\\s+CPU(?:_\\w+)? model buffer size ="
+    },
+    "gpu": {
+      "add": [
+        "-ngl",
+        "99"
+      ],
+      "proof": "load_tensors:\\s+(?:MTL\\d+(?:_Mapped)?) model buffer size =\\s*(?!0+(?:\\.0+)?\\s)\\d+(?:\\.\\d+)? MiB"
+    }
+  },
+  "settings": {
+    "threads": [
+      "-t",
+      "{value}",
+      "-tb",
+      "{value}"
+    ],
+    "context": [
+      "-c",
+      "{value}"
+    ],
+    "rest": [
+      "--rest",
+      "{value}"
+    ],
+    "draft": {
+      "on": [
+        "-md",
+        "{draft}"
+      ],
+      "off": [
+        "--spec-type",
+        "none"
+      ]
+    },
+    "draft_kind": {
+      "heads": [
+        "--spec-type",
+        "draft-mtp"
+      ],
+      "model": [
+        "--spec-type",
+        "draft-simple"
+      ]
+    },
+    "kv_cache": [
+      "-ctk",
+      "{value}",
+      "-ctv",
+      "{value}"
+    ],
+    "thinking": [
+      "--thinking",
+      "{value}"
+    ]
+  },
+  "reads": {
+    "prefill_tps": {
+      "json": "prefill_tps"
+    },
+    "decode_tps": {
+      "json": "decode_tps"
+    },
+    "prompt_tokens": {
+      "json": "prompt_tokens"
+    },
+    "reply_tokens": {
+      "json": "reply_tokens"
+    },
+    "outside": {
+      "json": "outside"
+    },
+    "ttft_ms": {
+      "json": "ttft_ms"
+    },
+    "reply": "\\A\\s*(.*)\\n\\{\"prompt_tokens\": ",
+    "context_tokens": "\\bn_ctx_slot = (\\d+)"
+  },
+  "also": {
+    "llama.cpp": {
+      "android": "cpu",
+      "ios": "gpu",
+      "linux": "cpu",
+      "mac": "gpu",
+      "windows": "cpu"
+    },
+    "llama.cpp-cpu": "cpu",
+    "llama.cpp-cuda": "gpu",
+    "llama.cpp-gpu": "gpu",
+    "llama.cpp-npu": "npu"
+  },
+  "fixed": {
+    "sampler": "greedy"
+  },
+  "defaults": [
+    {"when": {"through": "b11468"}, "set": {"draft": null}}
+  ]
+}

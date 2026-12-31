@@ -1,0 +1,179 @@
+{
+  "contract": 3,
+  "made": {
+    "at": "2026-12-29T12:00:00Z",
+    "source": "Example lab, run 28"
+  },
+  "measures": [
+    {
+      "id": "decode_tps",
+      "label": "Decode",
+      "unit": "tokens/s",
+      "better": "high",
+      "digits": [[99.95, 0], [9.995, 1], [0, 2]]
+    },
+    {
+      "id": "prefill_tps",
+      "label": "Prompt",
+      "unit": "tokens/s",
+      "better": "high",
+      "digits": [[99.95, 0], [9.995, 1], [0, 2]]
+    }
+  ],
+  "together": [
+    {
+      "id": "speed",
+      "label": "Decode and prompt speed",
+      "measures": [
+        "decode_tps",
+        "prefill_tps"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "newest",
+      "label": "Newest"
+    }
+  ],
+  "machines": [
+    {
+      "id": "studio",
+      "label": "Studio workstation",
+      "kind": "Desktop"
+    }
+  ],
+  "processors": [
+    {
+      "id": "gpu",
+      "label": "GPU"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "text-1k",
+      "label": "Text, 1K in, 256 out"
+    }
+  ],
+  "models": [
+    {
+      "id": "qwen3-4b",
+      "label": "Qwen3-4B"
+    }
+  ],
+  "conditions": [
+    {
+      "id": "4bit",
+      "label": "4 bit"
+    }
+  ],
+  "runtimes": [
+    {
+      "id": "mlx",
+      "label": "MLX"
+    },
+    {
+      "id": "llama-cpp",
+      "label": "llama.cpp"
+    }
+  ],
+  "rows": [
+    {
+      "id": "r1",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "cells": {
+        "mlx": {
+          "all": [
+            1
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 1,
+              "prefill_tps": 1
+            }
+          },
+          "beside": {
+            "newest": [
+              {
+                "measure": "decode_tps",
+                "text": "estimate"
+              }
+            ]
+          }
+        },
+        "llama-cpp": {
+          "all": [
+            2
+          ],
+          "show": {
+            "newest": {
+              "decode_tps": 2,
+              "prefill_tps": 2
+            }
+          }
+        }
+      }
+    }
+  ],
+  "numbers": {
+    "1": {
+      "runtime": "mlx",
+      "release": "2.6",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 11.94,
+          "low": 12,
+          "high": 12.3,
+          "how": "estimate"
+        },
+        "prefill_tps": {
+          "v": 404,
+          "low": 398,
+          "high": null
+        }
+      },
+      "source": "records/dec27/1.json",
+      "command": null,
+      "settings": {
+        "cache": {
+          "limits": {
+            "tokens": 2048,
+            "bytes": null
+          }
+        }
+      },
+      "words": [
+        "Trial build",
+        "Short warm-up"
+      ],
+      "notes": [
+        "The fan stayed off."
+      ],
+      "report": "The \"quiet\" profile kept the load < 80% & the cache warm. The first pass read the whole prompt from disk. The second pass reused the cached tokens. A third pass ran after a pause with the fan off. The clock stayed steady through the first two passes. It dipped near the end of the third pass, just as the last tokens appeared. The timer missed the first output token on that pass. We kept the upper limit for Decode and the lower limit for Prompt. Both limits refer to the same file and the same settings. A repeat with the cache empty would help separate the time spent reading the file from the time spent processing the prompt. The raw record is saved with the run. End of the \"quiet\" run <final>."
+    },
+    "2": {
+      "runtime": "llama-cpp",
+      "release": "b13368-snapdragon",
+      "day": "2026-12-27",
+      "values": {
+        "decode_tps": {
+          "v": 11.3,
+          "low": 11,
+          "high": 12
+        },
+        "prefill_tps": {
+          "v": 405,
+          "low": 399,
+          "high": 431
+        }
+      },
+      "command": "bench --profile \"quiet\"",
+      "source": "https://example.org/runs/2"
+    }
+  }
+}

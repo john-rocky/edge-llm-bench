@@ -1,0 +1,93 @@
+{
+  "contract": 1,
+  "made": {"at": "2026-12-29T12:00:00Z", "source": "Example lab, run 28", "link": "https://example.org/lab"},
+  "measures": [
+    {
+      "id": "decode_tps",
+      "label": "Decode",
+      "unit": "tokens/s",
+      "better": "high",
+      "about": "Output tokens per second.",
+      "digits": [[99.95, 0], [9.995, 1], [0, 2]]
+    }
+  ],
+  "views": [
+    {"id": "newest", "label": "Newest", "about": "Last measurement."},
+    {"id": "fastest", "label": "Fastest", "about": "Best result on record for this measure."},
+    {"id": "day", "label": "Same day", "about": "Measured on the row date.", "one_day": true}
+  ],
+  "machines": [{"id": "pocket", "label": "Pocket P5", "kind": "Phone"}],
+  "processors": [{"id": "gpu", "label": "GPU"}],
+  "tasks": [{"id": "text-1k", "label": "Text, 1K in, 256 out"}],
+  "models": [{"id": "qwen3-4b", "label": "Qwen3-4B", "link": "https://example.org/models/4b"}],
+  "conditions": [{"id": "4bit", "label": "4 bit"}],
+  "runtimes": [{"id": "litert-lm", "label": "LiteRT-LM"}, {"id": "llama-cpp", "label": "llama.cpp"}],
+  "rows": [
+    {
+      "id": "r1",
+      "machine": "pocket",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "day": "2025-12-31",
+      "cells": {
+        "litert-lm": {
+          "all": [1],
+          "show": {"newest": {"decode_tps": 1}, "fastest": {"decode_tps": 1}, "day": {"decode_tps": 1}}
+        },
+        "llama-cpp": {
+          "all": [2],
+          "show": {"newest": {"decode_tps": 2}, "fastest": {"decode_tps": 2}, "day": {"decode_tps": 2}},
+          "beside": {"newest": ["warm phone"], "fastest": ["warm phone"], "day": ["warm phone"]}
+        }
+      }
+    }
+  ],
+  "numbers": {
+    "1": {
+      "runtime": "litert-lm",
+      "release": "2.1",
+      "day": "2025-12-31",
+      "session": "lab-01",
+      "runs": 3,
+      "file": {
+        "name": "qwen3-4b-4bit-litert-lm.bin",
+        "mark": "build-1",
+        "bits": "4",
+        "link": "https://example.org/files/1"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {"decode_tps": {"v": 17.5, "low": 7.25, "high": 28, "how": "estimate"}},
+      "answers": "48 of 50 right",
+      "command": "bench --engine litert-lm --file qwen3-4b-4bit-litert-lm.bin",
+      "source": "https://example.org/runs/1",
+      "notes": []
+    },
+    "2": {
+      "runtime": "llama-cpp",
+      "release": "2.1",
+      "day": "2025-12-31",
+      "session": "lab-02",
+      "runs": 3,
+      "file": {
+        "name": "qwen3-4b-4bit-llama-cpp.bin",
+        "mark": "build-2",
+        "bits": "4",
+        "link": "https://example.org/files/2"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {"decode_tps": {"v": 16, "low": 15.68, "high": 16.32}},
+      "answers": "48 of 50 right",
+      "command": "bench --engine llama-cpp --file qwen3-4b-4bit-llama-cpp.bin",
+      "source": "https://example.org/runs/2",
+      "notes": ["The phone was warm before the first pass."]
+    }
+  },
+  "left_out": [],
+  "notes": []
+}

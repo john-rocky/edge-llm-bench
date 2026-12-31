@@ -1,0 +1,686 @@
+{
+  "contract": 1,
+  "made": {"at": "2026-12-29T12:00:00Z", "source": "Example lab, run 28", "link": "https://example.org/lab"},
+  "measures": [
+    {
+      "id": "decode_tps",
+      "label": "Decode",
+      "unit": "tokens/s",
+      "better": "high",
+      "about": "Output tokens per second.",
+      "digits": [[99.95, 0], [9.995, 1], [0, 2]]
+    },
+    {"id": "ttft_ms", "label": "First token", "unit": "ms", "better": "low", "digits": 0}
+  ],
+  "views": [
+    {"id": "newest", "label": "Newest", "about": "Last measurement."},
+    {"id": "fastest", "label": "Fastest", "about": "Best result on record for this measure."},
+    {"id": "day", "label": "Same day", "about": "Measured on the row date.", "one_day": true}
+  ],
+  "machines": [{"id": "studio", "label": "Studio workstation", "kind": "Desktop"}],
+  "processors": [{"id": "gpu", "label": "GPU"}, {"id": "cpu", "label": "CPU"}],
+  "tasks": [{"id": "text-1k", "label": "Text, 1K in, 256 out"}, {"id": "chat", "label": "Chat, 128 in, 64 out"}],
+  "models": [
+    {"id": "qwen3-4b", "label": "Qwen3-4B", "link": "https://example.org/models/4b"},
+    {"id": "reed-1b", "label": "Reed 1B"},
+    {"id": "lark-2b", "label": "Lark_2.0B"}
+  ],
+  "conditions": [{"id": "4bit", "label": "4 bit"}, {"id": "8bit", "label": "8 bit"}],
+  "runtimes": [
+    {"id": "mlx", "label": "MLX", "link": "https://example.org/engines/mlx"},
+    {"id": "llama-cpp", "label": "llama.cpp"},
+    {"id": "litert-lm", "label": "LiteRT-LM"},
+    {"id": "executorch", "label": "ExecuTorch"},
+    {"id": "swift-run", "label": "Swift Run"}
+  ],
+  "rows": [
+    {
+      "id": "r1",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {
+        "mlx": {
+          "all": [1],
+          "show": {
+            "newest": {"decode_tps": 1, "ttft_ms": 1},
+            "fastest": {"decode_tps": 1, "ttft_ms": 1},
+            "day": {"decode_tps": 1, "ttft_ms": 1}
+          },
+          "best": {"newest": ["decode_tps"], "fastest": ["decode_tps"], "day": ["decode_tps"]}
+        },
+        "llama-cpp": {
+          "all": [2],
+          "show": {
+            "newest": {"decode_tps": 2, "ttft_ms": 2},
+            "fastest": {"decode_tps": 2, "ttft_ms": 2},
+            "day": {"decode_tps": 2, "ttft_ms": 2}
+          },
+          "best": {"newest": ["ttft_ms"], "fastest": ["ttft_ms"], "day": ["ttft_ms"]}
+        },
+        "litert-lm": {
+          "all": [3],
+          "show": {
+            "newest": {"decode_tps": 3, "ttft_ms": 3},
+            "fastest": {"decode_tps": 3, "ttft_ms": 3},
+            "day": {"decode_tps": 3, "ttft_ms": 3}
+          }
+        },
+        "executorch": {
+          "all": [4],
+          "show": {
+            "newest": {"decode_tps": 4, "ttft_ms": 4},
+            "fastest": {"decode_tps": 4, "ttft_ms": 4},
+            "day": {"decode_tps": 4, "ttft_ms": 4}
+          }
+        },
+        "swift-run": {
+          "all": [5],
+          "show": {
+            "newest": {"decode_tps": 5, "ttft_ms": 5},
+            "fastest": {"decode_tps": 5, "ttft_ms": 5},
+            "day": {"decode_tps": 5, "ttft_ms": 5}
+          }
+        }
+      }
+    },
+    {
+      "id": "r2",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "8bit",
+      "day": "2026-12-27",
+      "cells": {
+        "mlx": {
+          "all": [6],
+          "show": {
+            "newest": {"decode_tps": 6, "ttft_ms": 6},
+            "fastest": {"decode_tps": 6, "ttft_ms": 6},
+            "day": {"decode_tps": 6, "ttft_ms": 6}
+          }
+        },
+        "llama-cpp": {
+          "all": [7],
+          "show": {
+            "newest": {"decode_tps": 7, "ttft_ms": 7},
+            "fastest": {"decode_tps": 7, "ttft_ms": 7},
+            "day": {"decode_tps": 7, "ttft_ms": 7}
+          }
+        }
+      }
+    },
+    {
+      "id": "r3",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {
+        "llama-cpp": {
+          "all": [8],
+          "show": {
+            "newest": {"decode_tps": 8, "ttft_ms": 8},
+            "fastest": {"decode_tps": 8, "ttft_ms": 8},
+            "day": {"decode_tps": 8, "ttft_ms": 8}
+          }
+        },
+        "litert-lm": {
+          "all": [9],
+          "show": {
+            "newest": {"decode_tps": 9, "ttft_ms": 9},
+            "fastest": {"decode_tps": 9, "ttft_ms": 9},
+            "day": {"decode_tps": 9, "ttft_ms": 9}
+          }
+        }
+      }
+    },
+    {
+      "id": "r4",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "reed-1b",
+      "condition": "8bit",
+      "day": "2026-12-27",
+      "cells": {
+        "litert-lm": {
+          "all": [10],
+          "show": {
+            "newest": {"decode_tps": 10, "ttft_ms": 10},
+            "fastest": {"decode_tps": 10, "ttft_ms": 10},
+            "day": {"decode_tps": 10, "ttft_ms": 10}
+          }
+        }
+      }
+    },
+    {
+      "id": "r5",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "lark-2b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {
+        "executorch": {
+          "all": [11],
+          "show": {
+            "newest": {"decode_tps": 11, "ttft_ms": 11},
+            "fastest": {"decode_tps": 11, "ttft_ms": 11},
+            "day": {"decode_tps": 11, "ttft_ms": 11}
+          }
+        },
+        "swift-run": {
+          "all": [12],
+          "show": {
+            "newest": {"decode_tps": 12, "ttft_ms": 12},
+            "fastest": {"decode_tps": 12, "ttft_ms": 12},
+            "day": {"decode_tps": 12, "ttft_ms": 12}
+          }
+        }
+      }
+    },
+    {
+      "id": "r6",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "text-1k",
+      "model": "lark-2b",
+      "condition": "8bit",
+      "day": "2026-12-27",
+      "cells": {
+        "swift-run": {
+          "all": [13],
+          "show": {
+            "newest": {"decode_tps": 13, "ttft_ms": 13},
+            "fastest": {"decode_tps": 13, "ttft_ms": 13},
+            "day": {"decode_tps": 13, "ttft_ms": 13}
+          }
+        }
+      }
+    },
+    {
+      "id": "r7",
+      "machine": "studio",
+      "processor": "cpu",
+      "task": "text-1k",
+      "model": "qwen3-4b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {
+        "llama-cpp": {
+          "all": [14],
+          "show": {
+            "newest": {"decode_tps": 14, "ttft_ms": 14},
+            "fastest": {"decode_tps": 14, "ttft_ms": 14},
+            "day": {"decode_tps": 14, "ttft_ms": 14}
+          }
+        },
+        "executorch": {
+          "all": [15],
+          "show": {
+            "newest": {"decode_tps": 15, "ttft_ms": 15},
+            "fastest": {"decode_tps": 15, "ttft_ms": 15},
+            "day": {"decode_tps": 15, "ttft_ms": 15}
+          }
+        }
+      }
+    },
+    {
+      "id": "r8",
+      "machine": "studio",
+      "processor": "gpu",
+      "task": "chat",
+      "model": "reed-1b",
+      "condition": "4bit",
+      "day": "2026-12-27",
+      "cells": {
+        "mlx": {
+          "all": [16],
+          "show": {
+            "newest": {"decode_tps": 16, "ttft_ms": 16},
+            "fastest": {"decode_tps": 16, "ttft_ms": 16},
+            "day": {"decode_tps": 16, "ttft_ms": 16}
+          }
+        },
+        "llama-cpp": {
+          "all": [17],
+          "show": {
+            "newest": {"decode_tps": 17, "ttft_ms": 17},
+            "fastest": {"decode_tps": 17, "ttft_ms": 17},
+            "day": {"decode_tps": 17, "ttft_ms": 17}
+          }
+        }
+      }
+    },
+    {
+      "id": "r9",
+      "machine": "studio",
+      "processor": "cpu",
+      "task": "chat",
+      "model": "lark-2b",
+      "condition": "8bit",
+      "day": "2026-12-27",
+      "cells": {
+        "llama-cpp": {
+          "all": [18],
+          "show": {
+            "newest": {"decode_tps": 18, "ttft_ms": 18},
+            "fastest": {"decode_tps": 18, "ttft_ms": 18},
+            "day": {"decode_tps": 18, "ttft_ms": 18}
+          }
+        }
+      }
+    }
+  ],
+  "numbers": {
+    "1": {
+      "runtime": "mlx",
+      "release": "0.25",
+      "day": "2026-12-27",
+      "session": "lab-01",
+      "runs": 3,
+      "file": {"name": "qwen3-4b-4bit-mlx.bin", "mark": "build-1", "bits": "4", "link": "https://example.org/files/1"},
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {
+        "decode_tps": {"v": 99.96, "low": 97.961, "high": 101.959},
+        "ttft_ms": {"v": 415, "low": 406.7, "high": 423.3}
+      },
+      "answers": "48 of 50 right",
+      "command": "bench --engine mlx --file qwen3-4b-4bit-mlx.bin",
+      "source": "https://example.org/runs/1",
+      "notes": []
+    },
+    "2": {
+      "runtime": "llama-cpp",
+      "release": "b412",
+      "day": "2026-12-27",
+      "session": "lab-02",
+      "runs": 3,
+      "file": {
+        "name": "qwen3-4b-4bit-llama-cpp.bin",
+        "mark": "build-2",
+        "bits": "4",
+        "link": "https://example.org/files/2"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {
+        "decode_tps": {"v": 92, "low": 90.16, "high": 93.84},
+        "ttft_ms": {"v": 376, "low": 368.48, "high": 383.52}
+      },
+      "answers": "48 of 50 right",
+      "command": "bench --engine llama-cpp --file qwen3-4b-4bit-llama-cpp.bin",
+      "source": "https://example.org/runs/2",
+      "notes": []
+    },
+    "3": {
+      "runtime": "litert-lm",
+      "release": "0.21",
+      "day": "2026-12-27",
+      "session": "lab-03",
+      "runs": 3,
+      "file": {
+        "name": "qwen3-4b-4bit-litert-lm.bin",
+        "mark": "build-3",
+        "bits": "4",
+        "link": "https://example.org/files/3"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {"decode_tps": {"v": 88, "low": 86.24, "high": 89.76}, "ttft_ms": {"v": 480, "low": 470.4, "high": 489.6}},
+      "answers": "48 of 50 right",
+      "command": "bench --engine litert-lm --file qwen3-4b-4bit-litert-lm.bin",
+      "source": "https://example.org/runs/3",
+      "notes": []
+    },
+    "4": {
+      "runtime": "executorch",
+      "release": "1.0",
+      "day": "2026-12-27",
+      "session": "lab-04",
+      "runs": 3,
+      "file": {
+        "name": "qwen3-4b-4bit-executorch.bin",
+        "mark": "build-4",
+        "bits": "4",
+        "link": "https://example.org/files/4"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {"decode_tps": {"v": 84, "low": 82.32, "high": 85.68}, "ttft_ms": {"v": 525, "low": 514.5, "high": 535.5}},
+      "answers": "48 of 50 right",
+      "command": "bench --engine executorch --file qwen3-4b-4bit-executorch.bin",
+      "source": "https://example.org/runs/4",
+      "notes": []
+    },
+    "5": {
+      "runtime": "swift-run",
+      "release": "2.0",
+      "day": "2026-12-27",
+      "session": "lab-05",
+      "runs": 3,
+      "file": {
+        "name": "qwen3-4b-4bit-swift-run.bin",
+        "mark": "build-5",
+        "bits": "4",
+        "link": "https://example.org/files/5"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {"decode_tps": {"v": 79, "low": 77.42, "high": 80.58}, "ttft_ms": {"v": 590, "low": 578.2, "high": 601.8}},
+      "answers": "48 of 50 right",
+      "command": "bench --engine swift-run --file qwen3-4b-4bit-swift-run.bin",
+      "source": "https://example.org/runs/5",
+      "notes": []
+    },
+    "6": {
+      "runtime": "mlx",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-06",
+      "runs": 3,
+      "file": {"name": "qwen3-4b-8bit-mlx.bin", "mark": "build-6", "bits": "8", "link": "https://example.org/files/6"},
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {"decode_tps": {"v": 56, "low": 54.88, "high": 57.12}, "ttft_ms": {"v": 520, "low": 509.6, "high": 530.4}},
+      "answers": "48 of 50 right",
+      "command": "bench --engine mlx --file qwen3-4b-8bit-mlx.bin",
+      "source": "https://example.org/runs/6",
+      "notes": []
+    },
+    "7": {
+      "runtime": "llama-cpp",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-07",
+      "runs": 3,
+      "file": {
+        "name": "qwen3-4b-8bit-llama-cpp.bin",
+        "mark": "build-7",
+        "bits": "8",
+        "link": "https://example.org/files/7"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {
+        "decode_tps": {"v": 51, "low": 49.98, "high": 52.02},
+        "ttft_ms": {"v": 541, "low": 530.18, "high": 551.82}
+      },
+      "answers": "48 of 50 right",
+      "command": "bench --engine llama-cpp --file qwen3-4b-8bit-llama-cpp.bin",
+      "source": "https://example.org/runs/7",
+      "notes": []
+    },
+    "8": {
+      "runtime": "llama-cpp",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-08",
+      "runs": 3,
+      "file": {
+        "name": "reed-1b-4bit-llama-cpp.bin",
+        "mark": "build-8",
+        "bits": "4",
+        "link": "https://example.org/files/8"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {
+        "decode_tps": {"v": 181, "low": 177.38, "high": 184.62},
+        "ttft_ms": {"v": 157, "low": 153.86, "high": 160.14}
+      },
+      "answers": "48 of 50 right",
+      "command": "bench --engine llama-cpp --file reed-1b-4bit-llama-cpp.bin",
+      "source": "https://example.org/runs/8",
+      "notes": []
+    },
+    "9": {
+      "runtime": "litert-lm",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-09",
+      "runs": 3,
+      "file": {
+        "name": "reed-1b-4bit-litert-lm.bin",
+        "mark": "build-9",
+        "bits": "4",
+        "link": "https://example.org/files/9"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {"decode_tps": {"v": 185, "low": 181.3, "high": 188.7}, "ttft_ms": {"v": 145, "low": 142.1, "high": 147.9}},
+      "answers": "48 of 50 right",
+      "command": "bench --engine litert-lm --file reed-1b-4bit-litert-lm.bin",
+      "source": "https://example.org/runs/9",
+      "notes": []
+    },
+    "10": {
+      "runtime": "litert-lm",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-10",
+      "runs": 3,
+      "file": {
+        "name": "reed-1b-8bit-litert-lm.bin",
+        "mark": "build-10",
+        "bits": "8",
+        "link": "https://example.org/files/10"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {"decode_tps": {"v": 120, "low": 117.6, "high": 122.4}, "ttft_ms": {"v": 225, "low": 220.5, "high": 229.5}},
+      "answers": "48 of 50 right",
+      "command": "bench --engine litert-lm --file reed-1b-8bit-litert-lm.bin",
+      "source": "https://example.org/runs/10",
+      "notes": []
+    },
+    "11": {
+      "runtime": "executorch",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-11",
+      "runs": 3,
+      "file": {
+        "name": "lark-2b-4bit-executorch.bin",
+        "mark": "build-11",
+        "bits": "4",
+        "link": "https://example.org/files/11"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {
+        "decode_tps": {"v": 148, "low": 145.04, "high": 150.96},
+        "ttft_ms": {"v": 332, "low": 325.36, "high": 338.64}
+      },
+      "answers": "48 of 50 right",
+      "command": "bench --engine executorch --file lark-2b-4bit-executorch.bin",
+      "source": "https://example.org/runs/11",
+      "notes": []
+    },
+    "12": {
+      "runtime": "swift-run",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-12",
+      "runs": 3,
+      "file": {
+        "name": "lark-2b-4bit-swift-run.bin",
+        "mark": "build-12",
+        "bits": "4",
+        "link": "https://example.org/files/12"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {
+        "decode_tps": {"v": 132, "low": 129.36, "high": 134.64},
+        "ttft_ms": {"v": 345, "low": 338.1, "high": 351.9}
+      },
+      "answers": "48 of 50 right",
+      "command": "bench --engine swift-run --file lark-2b-4bit-swift-run.bin",
+      "source": "https://example.org/runs/12",
+      "notes": []
+    },
+    "13": {
+      "runtime": "swift-run",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-13",
+      "runs": 3,
+      "file": {
+        "name": "lark-2b-8bit-swift-run.bin",
+        "mark": "build-13",
+        "bits": "8",
+        "link": "https://example.org/files/13"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {
+        "decode_tps": {"v": 79, "low": 77.42, "high": 80.58},
+        "ttft_ms": {"v": 401, "low": 392.98, "high": 409.02}
+      },
+      "answers": "48 of 50 right",
+      "command": "bench --engine swift-run --file lark-2b-8bit-swift-run.bin",
+      "source": "https://example.org/runs/13",
+      "notes": []
+    },
+    "14": {
+      "runtime": "llama-cpp",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-14",
+      "runs": 3,
+      "file": {
+        "name": "qwen3-4b-4bit-llama-cpp.bin",
+        "mark": "build-14",
+        "bits": "4",
+        "link": "https://example.org/files/14"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {
+        "decode_tps": {"v": 9.25, "low": 9.065, "high": 9.435},
+        "ttft_ms": {"v": 2340, "low": 2293.2, "high": 2386.8}
+      },
+      "answers": "48 of 50 right",
+      "command": "bench --engine llama-cpp --file qwen3-4b-4bit-llama-cpp.bin",
+      "source": "https://example.org/runs/14",
+      "notes": []
+    },
+    "15": {
+      "runtime": "executorch",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-15",
+      "runs": 3,
+      "file": {
+        "name": "qwen3-4b-4bit-executorch.bin",
+        "mark": "build-15",
+        "bits": "4",
+        "link": "https://example.org/files/15"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {
+        "decode_tps": {"v": 8.7, "low": 8.526, "high": 8.874},
+        "ttft_ms": {"v": 2620, "low": 2567.6, "high": 2672.4}
+      },
+      "answers": "48 of 50 right",
+      "command": "bench --engine executorch --file qwen3-4b-4bit-executorch.bin",
+      "source": "https://example.org/runs/15",
+      "notes": []
+    },
+    "16": {
+      "runtime": "mlx",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-16",
+      "runs": 3,
+      "file": {"name": "reed-1b-4bit-mlx.bin", "mark": "build-16", "bits": "4", "link": "https://example.org/files/16"},
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {
+        "decode_tps": {"v": 191, "low": 187.18, "high": 194.82},
+        "ttft_ms": {"v": 36, "low": 35.28, "high": 36.72}
+      },
+      "answers": "48 of 50 right",
+      "command": "bench --engine mlx --file reed-1b-4bit-mlx.bin",
+      "source": "https://example.org/runs/16",
+      "notes": []
+    },
+    "17": {
+      "runtime": "llama-cpp",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-17",
+      "runs": 3,
+      "file": {
+        "name": "reed-1b-4bit-llama-cpp.bin",
+        "mark": "build-17",
+        "bits": "4",
+        "link": "https://example.org/files/17"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {
+        "decode_tps": {"v": 168, "low": 164.64, "high": 171.36},
+        "ttft_ms": {"v": 42, "low": 41.16, "high": 42.84}
+      },
+      "answers": "48 of 50 right",
+      "command": "bench --engine llama-cpp --file reed-1b-4bit-llama-cpp.bin",
+      "source": "https://example.org/runs/17",
+      "notes": []
+    },
+    "18": {
+      "runtime": "llama-cpp",
+      "release": "2.1",
+      "day": "2026-12-27",
+      "session": "lab-18",
+      "runs": 3,
+      "file": {
+        "name": "lark-2b-8bit-llama-cpp.bin",
+        "mark": "build-18",
+        "bits": "8",
+        "link": "https://example.org/files/18"
+      },
+      "draft": null,
+      "context": 2048,
+      "settings": {"threads": 4},
+      "values": {
+        "decode_tps": {"v": 17.35, "low": 17.003, "high": 17.697},
+        "ttft_ms": {"v": 100, "low": 98.0, "high": 102.0}
+      },
+      "answers": "48 of 50 right",
+      "command": "bench --engine llama-cpp --file lark-2b-8bit-llama-cpp.bin",
+      "source": "https://example.org/runs/18",
+      "notes": []
+    }
+  },
+  "left_out": [{"what": "Reed 1B, CPU, chat", "why": "The third pass stopped.", "source": "https://example.org/runs/19"}],
+  "notes": [{"title": "Protocol", "text": "Each result is the median of three passes after one warm-up."}]
+}

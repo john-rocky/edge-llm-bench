@@ -1,0 +1,13 @@
+{"machine": "Mac16,9", "processor": "gpu", "model": "lfm2-700m", "task": "long-context-1024-gen256", "facts": {"bits": "8"}, "id": "r51b8415a9d"}
+{"machine": "Mac16,9", "processor": "gpu", "model": "qwen3-0.6b", "task": "native-benchmark-1024x256", "facts": {"bits": "4"}, "id": "r50b290ae91"}
+{"machine": "Mac16,9", "processor": "gpu", "model": "qwen3-0.6b", "task": "native-benchmark-1024x256", "facts": {"reply": "first", "bits": "4"}, "id": "r8a5b565a18"}
+{"machine": "Mac16,9", "processor": "gpu", "model": "qwen3-0.6b", "task": "native-benchmark-1024x256", "facts": {"bits": "4", "reply": "after start-up"}, "id": "rb037dac0a1"}
+{"machine": "Mac16,9", "processor": "gpu", "model": "gemma-4-e2b-it", "task": "native-benchmark-1024x256", "facts": {"bits": "4"}, "id": "rfa55df5e3d"}
+{"machine": "SM-S942Q", "processor": "gpu", "model": "qwen3-0.6b", "task": "long-context-1024-gen256", "facts": {"bits": "4"}, "id": "r66b0344a85"}
+{"machine": "SM-S942Q", "processor": "gpu", "model": "qwen3-0.6b", "task": "long-context-1024-gen256", "facts": {"bits": "4", "reply": "first"}, "id": "raee79600e8"}
+{"machine": "SM-S942Q", "processor": "gpu", "model": "qwen3-0.6b", "task": "long-context-1024-gen256", "facts": {"bits": "4", "reply": "after start-up"}, "id": "r45609a42c2"}
+{"machine": "Example Server", "processor": "cpu", "model": "qwen3-0.6b", "task": "long-context-1024", "facts": {"draft": true, "bits": "3"}, "id": "re17b35c8a6"}
+{"machine": "Example Server", "processor": "cpu", "model": "qwen3-0.6b", "task": "short-chat", "facts": {"bits": null}, "id": "rcad2b7b855"}
+{"machine": "Example Server", "processor": "cpu", "model": "qwen3-0.6b", "task": "short-chat", "facts": {"bits": "null"}, "id": "r41b38dc21e"}
+{"machine": "Example Server", "processor": "cpu", "model": "qwen3-0.6b", "task": "short-chat", "facts": {"bits": "4", "context": 16384}, "id": "r523c03d935"}
+{"machine": "電話", "processor": "cpu", "model": "qwen3-0.6b", "task": "short-chat", "facts": {"bits": "4"}, "id": "r4d4df86520"}

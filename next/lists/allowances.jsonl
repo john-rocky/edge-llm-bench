@@ -1,0 +1,66 @@
+{"id": "llama.cpp/mac/gpu/ttft_ms", "fact": "context", "runtime": "llama.cpp", "machine": "Mac16,9", "processor": "gpu", "measure": "ttft_ms", "slower": 15.66771819137751, "faster": 0, "up_to": 3.56}
+{"id": "litert-lm/mac/gpu/decode_tps", "fact": "context", "runtime": "litert-lm", "machine": "Mac16,9", "processor": "gpu", "measure": "decode_tps", "slower": 34.14634146341464, "faster": 0, "up_to": 3.56}
+{"id": "litert-lm/mac/gpu/prefill_tps", "fact": "context", "runtime": "litert-lm", "machine": "Mac16,9", "processor": "gpu", "measure": "prefill_tps", "slower": 71.33956386292837, "faster": 0, "up_to": 3.56}
+{"id": "litert-lm/mac/gpu/ttft_ms", "fact": "context", "runtime": "litert-lm", "machine": "Mac16,9", "processor": "gpu", "measure": "ttft_ms", "slower": 66.16314199395772, "faster": 0, "up_to": 3.56}
+{"id": "litert-lm/mac/cpu/decode_tps", "fact": "context", "runtime": "litert-lm", "machine": "Mac16,9", "processor": "cpu", "measure": "decode_tps", "slower": 173.63184079601993, "faster": 0, "up_to": 3.56}
+{"id": "litert-lm/mac/cpu/prefill_tps", "fact": "context", "runtime": "litert-lm", "machine": "Mac16,9", "processor": "cpu", "measure": "prefill_tps", "slower": 121.32796780684107, "faster": 0, "up_to": 3.56}
+{"id": "litert-lm/mac/cpu/ttft_ms", "fact": "context", "runtime": "litert-lm", "machine": "Mac16,9", "processor": "cpu", "measure": "ttft_ms", "slower": 121.32796780684107, "faster": 0, "up_to": 3.56}
+{"id": "litert-lm/ios/gpu/decode_tps", "fact": "context", "runtime": "litert-lm", "machine": "kind:iPhone", "processor": "gpu", "measure": "decode_tps", "slower": 22.086570477247513, "faster": 0, "up_to": 6.24}
+{"id": "litert-lm/ios/gpu/prefill_tps", "fact": "context", "runtime": "litert-lm", "machine": "kind:iPhone", "processor": "gpu", "measure": "prefill_tps", "slower": 83.63939899833058, "faster": 0, "up_to": 6.24}
+{"id": "litert-lm/ios/gpu/ttft_ms", "fact": "context", "runtime": "litert-lm", "machine": "kind:iPhone", "processor": "gpu", "measure": "ttft_ms", "slower": 83.63939899833058, "faster": 0, "up_to": 6.24}
+{"id": "litert-lm/ios/cpu/decode_tps", "fact": "context", "runtime": "litert-lm", "machine": "kind:iPhone", "processor": "cpu", "measure": "decode_tps", "slower": 39.4169835234474, "faster": 0, "up_to": 3.56}
+{"id": "litert-lm/ios/cpu/prefill_tps", "fact": "context", "runtime": "litert-lm", "machine": "kind:iPhone", "processor": "cpu", "measure": "prefill_tps", "slower": 99.27536231884058, "faster": 0, "up_to": 3.56}
+{"id": "litert-lm/ios/cpu/ttft_ms", "fact": "context", "runtime": "litert-lm", "machine": "kind:iPhone", "processor": "cpu", "measure": "ttft_ms", "slower": 97.84172661870502, "faster": 0, "up_to": 3.56}
+{"id": "litert-lm/android/gpu/decode_tps", "fact": "context", "runtime": "litert-lm", "machine": "kind:Android", "processor": "gpu", "measure": "decode_tps", "slower": 16.648992576882303, "faster": 6.9, "up_to": 3.56}
+{"id": "litert-lm/android/gpu/prefill_tps", "fact": "context", "runtime": "litert-lm", "machine": "kind:Android", "processor": "gpu", "measure": "prefill_tps", "slower": 69.49152542372883, "faster": 0, "up_to": 3.56}
+{"id": "litert-lm/android/gpu/ttft_ms", "fact": "context", "runtime": "litert-lm", "machine": "kind:Android", "processor": "gpu", "measure": "ttft_ms", "slower": 69.49152542372883, "faster": 0, "up_to": 3.56}
+{"id": "litert-lm/android/cpu/decode_tps", "fact": "context", "runtime": "litert-lm", "machine": "kind:Android", "processor": "cpu", "measure": "decode_tps", "slower": 311.98501872659176, "faster": 0, "up_to": 3.56}
+{"id": "litert-lm/android/cpu/prefill_tps", "fact": "context", "runtime": "litert-lm", "machine": "kind:Android", "processor": "cpu", "measure": "prefill_tps", "slower": 241.61490683229815, "faster": 4.3, "up_to": 3.56}
+{"id": "litert-lm/android/cpu/ttft_ms", "fact": "context", "runtime": "litert-lm", "machine": "kind:Android", "processor": "cpu", "measure": "ttft_ms", "slower": 241.61490683229815, "faster": 4.2, "up_to": 3.56}
+{"id": "llama.cpp/mac/gpu/decode_tps", "fact": "context", "runtime": "llama.cpp", "machine": "Mac16,9", "processor": "gpu", "measure": "decode_tps", "slower": 0, "faster": 0}
+{"id": "llama.cpp/mac/gpu/prefill_tps", "fact": "context", "runtime": "llama.cpp", "machine": "Mac16,9", "processor": "gpu", "measure": "prefill_tps", "slower": 0, "faster": 0}
+{"id": "llama.cpp/android/cpu/decode_tps", "fact": "context", "runtime": "llama.cpp", "machine": "kind:Android", "processor": "cpu", "measure": "decode_tps", "slower": 0, "faster": 0}
+{"id": "llama.cpp/android/cpu/prefill_tps", "fact": "context", "runtime": "llama.cpp", "machine": "kind:Android", "processor": "cpu", "measure": "prefill_tps", "slower": 0, "faster": 0}
+{"id": "llama.cpp/android/*/decode_tps", "fact": "context", "runtime": "llama.cpp", "machine": "kind:Android", "processor": "*", "measure": "decode_tps", "slower": 0, "faster": 0}
+{"id": "llama.cpp/android/*/prefill_tps", "fact": "context", "runtime": "llama.cpp", "machine": "kind:Android", "processor": "*", "measure": "prefill_tps", "slower": 0, "faster": 0}
+{"id": "llama.cpp/ios/*/decode_tps", "fact": "context", "runtime": "llama.cpp", "machine": "kind:iPhone", "processor": "*", "measure": "decode_tps", "slower": 0, "faster": 0}
+{"id": "llama.cpp/ios/*/prefill_tps", "fact": "context", "runtime": "llama.cpp", "machine": "kind:iPhone", "processor": "*", "measure": "prefill_tps", "slower": 0, "faster": 0}
+{"id": "llama.cpp/linux/*/decode_tps", "fact": "context", "runtime": "llama.cpp", "machine": "kind:Linux", "processor": "*", "measure": "decode_tps", "slower": 0, "faster": 0}
+{"id": "llama.cpp/linux/*/prefill_tps", "fact": "context", "runtime": "llama.cpp", "machine": "kind:Linux", "processor": "*", "measure": "prefill_tps", "slower": 0, "faster": 0}
+{"id": "llama.cpp/mac/*/decode_tps", "fact": "context", "runtime": "llama.cpp", "machine": "kind:Mac", "processor": "*", "measure": "decode_tps", "slower": 0, "faster": 0}
+{"id": "llama.cpp/mac/*/prefill_tps", "fact": "context", "runtime": "llama.cpp", "machine": "kind:Mac", "processor": "*", "measure": "prefill_tps", "slower": 0, "faster": 0}
+{"id": "llama.cpp/windows/*/decode_tps", "fact": "context", "runtime": "llama.cpp", "machine": "kind:Windows", "processor": "*", "measure": "decode_tps", "slower": 0, "faster": 0}
+{"id": "llama.cpp/windows/*/prefill_tps", "fact": "context", "runtime": "llama.cpp", "machine": "kind:Windows", "processor": "*", "measure": "prefill_tps", "slower": 0, "faster": 0}
+{"id": "llama.cpp/android/*/ttft_ms", "fact": "context", "runtime": "llama.cpp", "machine": "kind:Android", "processor": "*", "measure": "ttft_ms", "slower": 0, "faster": 0}
+{"id": "llama.cpp/linux/*/ttft_ms", "fact": "context", "runtime": "llama.cpp", "machine": "kind:Linux", "processor": "*", "measure": "ttft_ms", "slower": 0, "faster": 0}
+{"id": "llama.cpp/windows/*/ttft_ms", "fact": "context", "runtime": "llama.cpp", "machine": "kind:Windows", "processor": "*", "measure": "ttft_ms", "slower": 0, "faster": 0}
+{"id": "mlx-swift/ios/*/decode_tps", "fact": "context", "runtime": "mlx", "machine": "kind:iPhone", "processor": "*", "measure": "decode_tps", "slower": 0, "faster": 0}
+{"id": "mlx-swift/ios/*/prefill_tps", "fact": "context", "runtime": "mlx", "machine": "kind:iPhone", "processor": "*", "measure": "prefill_tps", "slower": 0, "faster": 0}
+{"id": "mlx-swift/ios/*/ttft_ms", "fact": "context", "runtime": "mlx", "machine": "kind:iPhone", "processor": "*", "measure": "ttft_ms", "slower": 0, "faster": 0}
+{"id": "mlx-swift/mac/*/decode_tps", "fact": "context", "runtime": "mlx", "machine": "kind:Mac", "processor": "*", "measure": "decode_tps", "slower": 0, "faster": 0}
+{"id": "mlx-swift/mac/*/prefill_tps", "fact": "context", "runtime": "mlx", "machine": "kind:Mac", "processor": "*", "measure": "prefill_tps", "slower": 0, "faster": 0}
+{"id": "mlx-swift/mac/*/ttft_ms", "fact": "context", "runtime": "mlx", "machine": "kind:Mac", "processor": "*", "measure": "ttft_ms", "slower": 0, "faster": 0}
+{"id": "core-ai/ios/*/decode_tps", "fact": "context", "runtime": "core-ai", "machine": "kind:iPhone", "processor": "*", "measure": "decode_tps", "slower": 0, "faster": 0}
+{"id": "core-ai/ios/*/prefill_tps", "fact": "context", "runtime": "core-ai", "machine": "kind:iPhone", "processor": "*", "measure": "prefill_tps", "slower": 0, "faster": 0}
+{"id": "core-ai/ios/*/ttft_ms", "fact": "context", "runtime": "core-ai", "machine": "kind:iPhone", "processor": "*", "measure": "ttft_ms", "slower": 0, "faster": 0}
+{"id": "core-ai/mac/*/decode_tps", "fact": "context", "runtime": "core-ai", "machine": "kind:Mac", "processor": "*", "measure": "decode_tps", "slower": 0, "faster": 0}
+{"id": "core-ai/mac/*/prefill_tps", "fact": "context", "runtime": "core-ai", "machine": "kind:Mac", "processor": "*", "measure": "prefill_tps", "slower": 0, "faster": 0}
+{"id": "core-ai/mac/*/ttft_ms", "fact": "context", "runtime": "core-ai", "machine": "kind:Mac", "processor": "*", "measure": "ttft_ms", "slower": 0, "faster": 0}
+{"id": "onnxruntime-genai/android/cpu/decode_tps", "fact": "context", "runtime": "onnxruntime-genai", "machine": "kind:Android", "processor": "cpu", "measure": "decode_tps", "slower": 0, "faster": 0}
+{"id": "onnxruntime-genai/android/cpu/prefill_tps", "fact": "context", "runtime": "onnxruntime-genai", "machine": "kind:Android", "processor": "cpu", "measure": "prefill_tps", "slower": 0, "faster": 0}
+{"id": "onnxruntime-genai/ios/cpu/decode_tps", "fact": "context", "runtime": "onnxruntime-genai", "machine": "kind:iPhone", "processor": "cpu", "measure": "decode_tps", "slower": 0, "faster": 0}
+{"id": "onnxruntime-genai/ios/cpu/prefill_tps", "fact": "context", "runtime": "onnxruntime-genai", "machine": "kind:iPhone", "processor": "cpu", "measure": "prefill_tps", "slower": 0, "faster": 0}
+{"id": "onnxruntime-genai/linux/cpu/decode_tps", "fact": "context", "runtime": "onnxruntime-genai", "machine": "kind:Linux", "processor": "cpu", "measure": "decode_tps", "slower": 0, "faster": 0}
+{"id": "onnxruntime-genai/linux/cpu/prefill_tps", "fact": "context", "runtime": "onnxruntime-genai", "machine": "kind:Linux", "processor": "cpu", "measure": "prefill_tps", "slower": 0, "faster": 0}
+{"id": "onnxruntime-genai/mac/cpu/decode_tps", "fact": "context", "runtime": "onnxruntime-genai", "machine": "kind:Mac", "processor": "cpu", "measure": "decode_tps", "slower": 0, "faster": 0}
+{"id": "onnxruntime-genai/mac/cpu/prefill_tps", "fact": "context", "runtime": "onnxruntime-genai", "machine": "kind:Mac", "processor": "cpu", "measure": "prefill_tps", "slower": 0, "faster": 0}
+{"id": "onnxruntime-genai/windows/cpu/decode_tps", "fact": "context", "runtime": "onnxruntime-genai", "machine": "kind:Windows", "processor": "cpu", "measure": "decode_tps", "slower": 0, "faster": 0}
+{"id": "onnxruntime-genai/windows/cpu/prefill_tps", "fact": "context", "runtime": "onnxruntime-genai", "machine": "kind:Windows", "processor": "cpu", "measure": "prefill_tps", "slower": 0, "faster": 0}
+{"id": "onnxruntime-genai/ios/cpu/ttft_ms", "fact": "context", "runtime": "onnxruntime-genai", "machine": "kind:iPhone", "processor": "cpu", "measure": "ttft_ms", "slower": null, "faster": 0}
+{"id": "onnxruntime-genai/ios/gpu/decode_tps", "fact": "context", "runtime": "onnxruntime-genai", "machine": "kind:iPhone", "processor": "gpu", "measure": "decode_tps", "slower": null, "faster": 0}
+{"id": "onnxruntime-genai/mac/gpu/decode_tps", "fact": "context", "runtime": "onnxruntime-genai", "machine": "kind:Mac", "processor": "gpu", "measure": "decode_tps", "slower": null, "faster": 0}
+{"id": "onnxruntime-genai/windows/gpu/decode_tps", "fact": "context", "runtime": "onnxruntime-genai", "machine": "kind:Windows", "processor": "gpu", "measure": "decode_tps", "slower": null, "faster": 0}
+{"id": "llama.cpp/ios/*/ttft_ms", "fact": "context", "runtime": "llama.cpp", "machine": "kind:iPhone", "processor": "*", "measure": "ttft_ms", "slower": null, "faster": 0}
+{"id": "llama.cpp/mac/*/ttft_ms", "fact": "context", "runtime": "llama.cpp", "machine": "kind:Mac", "processor": "*", "measure": "ttft_ms", "slower": null, "faster": 0}
+{"id": "*/*/cpu/*", "fact": "context", "runtime": "*", "machine": "*", "processor": "cpu", "measure": "*", "slower": "ratio", "ratio_times": 1.4, "faster": null}
+{"id": "*/*/*/*", "fact": "context", "runtime": "*", "machine": "*", "processor": "*", "measure": "*", "slower": "ratio", "ratio_times": 1.0, "faster": null}

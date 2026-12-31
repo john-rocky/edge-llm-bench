@@ -1,0 +1,70 @@
+{
+  "id": "executorch",
+  "label": "ExecuTorch",
+  "kinds": [
+    "pte"
+  ],
+  "releases": {
+    "from": "github:john-rocky/edge-llm-bench",
+    "names": "(?:macos|android)-executorch-(v[0-9.]+)"
+  },
+  "programs": {
+    "mac-arm64": {
+      "archive": "executorch-{release}-macos-arm64-xnnpack.tar.gz",
+      "program": "llama_main"
+    },
+    "android-arm64": {
+      "archive": "executorch-{release}-android-arm64-xnnpack.tar.gz",
+      "program": "llama_main",
+      "defaults": [
+        {"when": {"processor": "cpu"}, "set": {"threads": 4}}
+      ]
+    }
+  },
+  "run": [
+    "{program}",
+    "--model_path",
+    "{file}",
+    "--tokenizer_path",
+    "{tokenizer}",
+    "--prompt_file",
+    "{chat_file}",
+    "--temperature",
+    "0",
+    "--max_new_tokens",
+    "{tokens}"
+  ],
+  "processors": {
+    "cpu": []
+  },
+  "settings": {
+    "threads": [
+      "--cpu_threads",
+      "{value}"
+    ]
+  },
+  "reads": {
+    "prefill_tps": "(?:\"prefill_token_per_sec\":\\s*|^ +Prefill: .* tokens, )([\\w.,+-]+)",
+    "decode_tps": "(?:\"decode_token_per_sec\":\\s*|^ +Generation: .* tokens, )([\\w.,+-]+)",
+    "prompt_tokens": "(?:\"prompt_tokens\":\\s*|^ +Prefill: .*\\()(\\d+)",
+    "reply_tokens": [
+      {
+        "find": "\"generated_tokens\":\\s*(\\d+)",
+        "plus": 1
+      },
+      "^ +Generation: .*\\((\\d+)"
+    ],
+    "ttft_ms": {
+      "find": "(?:Time to first generated token|TTFT):\\s*([\\w.,+-]+) (?:\\(seconds\\)|s\\b)",
+      "times": 1000
+    },
+    "reply": "\\A{chat}(.*?)\\r?\\nPyTorchObserver "
+  },
+  "also": {
+    "executorch-mlx": "gpu",
+    "executorch-xnnpack": "cpu"
+  },
+  "fixed": {
+    "sampler": "greedy"
+  }
+}

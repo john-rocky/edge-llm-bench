@@ -1,0 +1,84 @@
+{
+  "id": "mlx",
+  "label": "MLX",
+  "counted_apart": ["mlx-lm", "mlx-swift"],
+  "kinds": [
+    "mlx"
+  ],
+  "releases": "pypi:mlx-lm",
+  "programs": {
+    "mac-arm64": {
+      "python": "mlx-lm",
+      "program": "python",
+      "environment": {
+        "HF_HUB_OFFLINE": "1",
+        "TRANSFORMERS_OFFLINE": "1"
+      }
+    }
+  },
+  "run": [
+    "{program}",
+    "{programs}/mlx_replies.py",
+    "{file}",
+    "--prompt-file",
+    "{prompt_file}",
+    "--tokens",
+    "{tokens}"
+  ],
+  "replies": {
+    "add": [
+      "--replies",
+      "{value}"
+    ],
+    "each": "^<<< reply \\d+ >>>$",
+    "anew": "mlx-lm makes a new cache for each question."
+  },
+  "processors": {
+    "gpu": []
+  },
+  "settings": {
+    "draft": [
+      "--draft-model",
+      "{draft}"
+    ],
+    "kv_cache": [
+      "--kv-bits",
+      "{value}"
+    ],
+    "thinking": [
+      "--thinking",
+      "{value}"
+    ]
+  },
+  "reads": {
+    "prefill_tps": {
+      "json": "prefill_tps"
+    },
+    "decode_tps": {
+      "json": "decode_tps"
+    },
+    "prompt_tokens": {
+      "json": "prompt_tokens"
+    },
+    "reply_tokens": {
+      "json": "reply_tokens"
+    },
+    "outside": {
+      "json": "outside"
+    },
+    "ttft_ms": {
+      "json": "ttft_ms"
+    },
+    "reply": "\\A\\s*(.*)\\n\\{\"prompt_tokens\": "
+  },
+  "also": {
+    "mlx-lm": "gpu",
+    "mlx-swift": "gpu"
+  },
+  "fixed": {
+    "sampler": "greedy"
+  },
+  "defaults": [
+    {"when": {"model": ["gemma-4-e2b-it", "gemma-4-26b-a4b-it"]}, "set": {"environment": {"MLX_SDPA_D512_MIN_KL": "1000000"}}}
+  ]
+}

@@ -1,0 +1,5 @@
+{"id":"bits","label":"Bits","apart":true}
+{"id":"reply","label":"Reply","apart":true,"usual":"later"}
+{"id":"draft","label":"Draft","apart":true,"usual":false}
+{"id":"context","label":"Context","apart":true,"usual":"usual"}
+{"id":"system","label":"System","apart":false}

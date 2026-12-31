@@ -1,0 +1,122 @@
+{"list": "machines", "line": {"id": "", "label": "x"}, "wanted": "left out", "says": "id"}
+{"list": "machines", "line": {"id": "*", "label": "x"}, "wanted": "left out", "says": "stands for every one"}
+{"list": "processors", "line": {"id": "*", "label": "x"}, "wanted": "left out", "says": "stands for every one"}
+{"list": "tasks", "line": {"id": "*", "label": "x"}, "wanted": "left out", "says": "stands for every one"}
+{"list": "measures", "line": {"id": "*", "label": "x"}, "wanted": "left out", "says": "stands for every one"}
+{"list": "runtimes", "line": {"id": "*", "label": "x", "kinds": ["gguf"], "runner": "matrix"}, "wanted": "left out", "says": "stands for every one"}
+{"list": "processors", "line": {"id": "my gpu", "label": "x"}, "wanted": "left out", "says": "space"}
+{"list": "models", "line": {"id": "a\tb", "label": "x"}, "wanted": "left out", "says": "control character"}
+{"list": "runtimes", "line": {"id": "a~b", "label": "x", "kinds": ["gguf"], "runner": "matrix"}, "wanted": "left out", "says": "~"}
+{"list": "machines", "line": {"id": "Mac16,9", "label": "x"}, "wanted": "stays"}
+{"list": "machines", "line": {"id": "Example Server", "label": "x"}, "wanted": "stays"}
+{"list": "models", "line": {"id": "m", "label": "x", "also": ["m", "old name"]}, "wanted": "stays", "says": "repeats", "line_then": {"id": "m", "label": "x", "also": ["old name"]}}
+{"list": "options", "line": {"id": "inside", "value": false}, "wanted": "stays"}
+{"list": "options", "line": {"id": "inside", "value": "false"}, "wanted": "broken", "says": "true or false"}
+{"list": "options", "line": {"id": "inside", "value": 0}, "wanted": "broken", "says": "true or false"}
+{"list": "options", "line": {"id": "across", "value": []}, "wanted": "stays"}
+{"list": "options", "line": {"id": "across", "value": "bits"}, "wanted": "broken", "says": "a list"}
+{"list": "options", "line": {"id": "bounds_asked", "value": ["ttft_ms", "prefill_tps"]}, "wanted": "stays"}
+{"list": "options", "line": {"id": "bounds_asked", "value": "ttft_ms"}, "wanted": "broken", "says": "a list of measures"}
+{"list": "options", "line": {"id": "fastest_by", "value": "measure"}, "wanted": "stays"}
+{"list": "options", "line": {"id": "fastest_by", "value": "speed"}, "wanted": "broken", "says": "time"}
+{"list": "options", "line": {"id": "best_across", "value": true}, "wanted": "broken", "says": "no option"}
+{"list": "options", "line": {"id": "best_days", "value": "same"}, "wanted": "broken", "says": "no option"}
+{"list": "options", "line": {"id": "best_against", "value": "shown"}, "wanted": "broken", "says": "no option"}
+{"list": "options", "line": {"id": "source_base", "value": "https://example.org/"}, "wanted": "stays"}
+{"list": "options", "line": {"id": "links", "value": [{"label": "How this is measured", "link": "https://example.org/"}]}, "wanted": "stays"}
+{"list": "options", "line": {"id": "links", "value": ["https://example.org/"]}, "wanted": "broken", "says": "label"}
+{"list": "columns", "line": {"id": "8bit+first", "label": "8 bit, first reply", "when": {"bits": "8", "reply": "first"}, "under": "8bit"}, "wanted": "stays"}
+{"list": "columns", "line": {"id": "8bit+first", "label": "8 bit, first reply", "when": {"bits": "8", "reply": "first"}, "under": "eight bit"}, "wanted": "stays", "says": "names no column", "line_then": {"id": "8bit+first", "label": "8 bit, first reply", "when": {"bits": "8", "reply": "first"}}}
+{"list": "facts", "line": {"id": "reply", "label": "Reply", "words": {"first": "first reply", "after start-up": "first reply after a start-up run", "*": "{value} reply"}, "usual": "later", "apart": true}, "wanted": "stays"}
+{"list": "facts", "line": {"id": "reply", "label": "Reply", "words": {"first": 1}, "usual": "later", "apart": true}, "wanted": "left out", "says": "words"}
+{"list": "tasks", "line": {"id": "short", "label": "Short", "prompt": "prompts/text/short-chat.txt", "tokens": 128, "says": "phone|cloud"}, "wanted": "stays"}
+{"list": "tasks", "line": {"id": "short", "label": "Short", "prompt": "prompts/text/short-chat.txt", "tokens": 128, "says": "(phone"}, "wanted": "left out", "says": "says"}
+{"list": "short_names", "line": {"runtime": "llama.cpp", "release": "b13368", "label": "b13368"}, "wanted": "stays"}
+{"list": "short_names", "line": {"runtime": "llama.cpp", "release": "b13368"}, "wanted": "left out", "says": "label"}
+{"list": "notes", "line": {"title": "Phones", "text": "A warm phone is slower.", "table": {"kind": ["Android", "iPhone"], "one_day": false}}, "wanted": "stays"}
+{"list": "notes", "line": {"title": "Phones", "text": "A warm phone is slower.", "table": {"kind": "Android"}}, "wanted": "left out", "says": "table"}
+{"list": "notes", "line": {"title": "How this is measured", "text": "Every number has its record.", "link": "https://example.org/"}, "wanted": "stays"}
+{"list": "tasks", "line": {"id": "short", "label": "Short", "prompt": "prompts/text/short-chat.txt", "tokens": 128, "answer": false}, "wanted": "stays"}
+{"list": "tasks", "line": {"id": "short", "label": "Short", "prompt": "prompts/text/short-chat.txt", "tokens": 128, "answer": "no"}, "wanted": "left out", "says": "answer"}
+{"list": "tasks", "line": {"id": "short", "label": "Short", "prompt": "prompts/text/short-chat.txt", "tokens": 128, "numbers": ["decode_tps", "ttft_ms"]}, "wanted": "stays"}
+{"list": "tasks", "line": {"id": "short", "label": "Short", "prompt": "prompts/text/short-chat.txt", "tokens": 128, "numbers": "decode_tps"}, "wanted": "left out", "says": "numbers"}
+{"list": "tasks", "line": {"id": "short", "label": "Short", "prompt": "prompts/text/short-chat.txt", "tokens": 128, "numbers": ["decode_tsp"]}, "wanted": "left out", "says": "decode_tsp"}
+{"list": "files", "line": {"id": "a", "model": "m", "kind": "gguf", "from": "hf:example/m/a.gguf", "first_on": [{"machine": "kind:Mac", "processor": "gpu"}, {"processor": "cpu"}, {"machine": "desk"}]}, "wanted": "stays"}
+{"list": "files", "line": {"id": "a", "model": "m", "kind": "gguf", "from": "hf:example/m/a.gguf", "first_on": "kind:Mac"}, "wanted": "stays", "says": "first_on", "line_then": {"id": "a", "model": "m", "kind": "gguf", "from": "hf:example/m/a.gguf"}}
+{"list": "files", "line": {"id": "a", "model": "m", "kind": "gguf", "from": "hf:example/m/a.gguf", "first_on": [{"machine": "kind:mac"}]}, "wanted": "stays", "says": "kind:mac", "line_then": {"id": "a", "model": "m", "kind": "gguf", "from": "hf:example/m/a.gguf"}}
+{"list": "files", "line": {"id": "a", "model": "m", "kind": "gguf", "from": "hf:example/m/a.gguf", "first_on": [{"machine": "no such machine"}]}, "wanted": "stays", "says": "no such machine", "line_then": {"id": "a", "model": "m", "kind": "gguf", "from": "hf:example/m/a.gguf"}}
+{"list": "files", "line": {"id": "a", "model": "m", "kind": "gguf", "from": "hf:example/m/a.gguf", "first_on": [{"processor": "gpus"}]}, "wanted": "stays", "says": "gpus", "line_then": {"id": "a", "model": "m", "kind": "gguf", "from": "hf:example/m/a.gguf"}}
+{"list": "files", "line": {"id": "a", "model": "m", "kind": "gguf", "from": "hf:example/m/a.gguf", "first_on": [{"platform": "mac"}]}, "wanted": "stays", "says": "platform", "line_then": {"id": "a", "model": "m", "kind": "gguf", "from": "hf:example/m/a.gguf"}}
+{"list": "words", "line": {"text": "not measured in turns", "place": "head"}, "wanted": "stays"}
+{"list": "words", "line": {"text": "*", "place": "details"}, "wanted": "stays"}
+{"list": "words", "line": {"text": "not measured in turns", "place": "top"}, "wanted": "left out", "says": "place"}
+{"list": "words", "line": {"text": "not measured in turns"}, "wanted": "left out", "says": "place"}
+{"list": "forms", "line": {"id": "MLX Swift, a chat on a Mac", "runtime": "mlx", "machine": "desk", "processor": "gpu", "model": "*", "task": "*", "release": "*", "file": "*", "measure": "decode_tps", "times": 1.15, "says": "was measured here, up to 1.15 times as fast (one form)"}, "wanted": "stays"}
+{"list": "forms", "line": {"id": "faster, nobody says how much", "runtime": "mlx", "machine": "*", "processor": "gpu", "model": "m", "task": "*", "release": "*", "file": "*", "measure": "decode_tps", "times": null, "says": "was measured to be faster here (one form)"}, "wanted": "stays"}
+{"list": "forms", "line": {"id": "x", "runtime": "mlx", "machine": "*", "processor": "gpu", "model": "m", "task": "*", "release": "*", "file": "*", "times": 1.15, "says": "was measured here, up to 1.15 times as fast (one form)"}, "wanted": "left out", "says": "measure"}
+{"list": "forms", "line": {"id": "x", "runtime": "mlx", "machine": "*", "processor": "gpu", "model": "no such model", "task": "*", "release": "*", "file": "*", "measure": "decode_tps", "times": 1.15, "says": "was measured here, up to 1.15 times as fast (one form)"}, "wanted": "left out", "says": "no such model"}
+{"list": "forms", "line": {"id": "x", "runtime": "mlx", "machine": "*", "processor": "gpu", "model": "m", "task": "*", "release": "*", "file": "*", "measure": "decode_tps", "times": 0.9, "says": "was measured here, up to 1.15 times as fast (one form)"}, "wanted": "left out", "says": "times"}
+{"list": "forms", "line": {"id": "x", "runtime": "mlx", "machine": "*", "processor": "gpu", "model": "m", "task": "*", "release": "*", "file": "*", "measure": "decode_tps", "times": "1.15", "says": "was measured here, up to 1.15 times as fast (one form)"}, "wanted": "left out", "says": "times"}
+{"list": "forms", "line": {"id": "x", "runtime": "mlx", "machine": "*", "processor": "gpu", "model": "m", "task": "*", "release": "*", "file": "*", "measure": "decode_tps", "says": "was measured here, up to 1.15 times as fast (one form)"}, "wanted": "left out", "says": "times"}
+{"list": "forms", "line": {"id": "x", "runtime": "mlx", "machine": "*", "processor": "gpu", "model": "m", "task": "*", "release": "*", "file": "*", "measure": "decode_tps", "times": 1.15}, "wanted": "left out", "says": "says"}
+{"list": "forms", "line": {"id": "x", "runtime": "mlx", "machine": "*", "processor": "gpu", "model": "m", "task": "*", "release": "*", "file": "name:org/m-4bit", "measure": "decode_tps", "times": 1.15, "says": "was measured here, up to 1.15 times as fast (one form)"}, "wanted": "stays"}
+{"list": "forms", "line": {"id": "x", "runtime": "mlx", "machine": "*", "processor": "gpu", "model": "m", "task": "*", "release": "*", "file": "name:m-4bit-old", "measure": "decode_tps", "times": 1.15, "says": "was measured here, up to 1.15 times as fast (one form)"}, "wanted": "stays"}
+{"list": "forms", "line": {"id": "x", "runtime": "mlx", "machine": "*", "processor": "gpu", "model": "m", "task": "*", "release": "*", "file": "m/mlx/4bit", "measure": "decode_tps", "times": 1.15, "says": "was measured here, up to 1.15 times as fast (one form)"}, "wanted": "left out", "says": "no file has the mark 'm/mlx/4bit'"}
+{"list": "forms", "line": {"id": "x", "runtime": "mlx", "machine": "*", "processor": "gpu", "model": "m", "task": "*", "release": "*", "file": "sha256:0000000000000000000000000000000000000000000000000000000000000000", "measure": "decode_tps", "times": 1.15, "says": "was measured here, up to 1.15 times as fast (one form)"}, "wanted": "left out", "says": "no file has the mark"}
+{"list": "cautions", "line": {"id": "x", "fact": "runs", "says": "a single launch"}, "wanted": "stays"}
+{"list": "cautions", "line": {"id": "x", "fact": "runs", "says": "a single launch", "percent": 6.8}, "wanted": "stays"}
+{"list": "cautions", "line": {"id": "x", "fact": "runs", "says": "a single launch", "percent": null}, "wanted": "stays"}
+{"list": "cautions", "line": {"id": "x", "fact": "reply_tokens", "says": "its reply has another length", "machine": "kind:Mac", "processor": "gpu", "runtime": "mlx", "task": "*", "measure": "decode_tps", "reply": "later", "unknown": "the number of the reply's tokens was not recorded", "bytes": 1000000000, "percent": 0}, "wanted": "stays"}
+{"list": "cautions", "line": {"id": "x", "fact": "a fact that no program knows yet", "says": "something else differs"}, "wanted": "stays"}
+{"list": "cautions", "line": {"id": "x", "fact": "runs", "says": "a single launch", "machine": "desk"}, "wanted": "stays"}
+{"list": "cautions", "line": {"id": "x", "says": "measured on another day"}, "wanted": "left out", "says": "missing fact"}
+{"list": "cautions", "line": {"id": "x", "fact": "runs"}, "wanted": "left out", "says": "missing says"}
+{"list": "cautions", "line": {"id": "x", "fact": "runs", "says": "a single launch", "percent": "10"}, "wanted": "left out", "says": "invalid percent"}
+{"list": "cautions", "line": {"id": "x", "fact": "runs", "says": "a single launch", "percent": true}, "wanted": "left out", "says": "invalid percent"}
+{"list": "cautions", "line": {"id": "x", "fact": "runs", "says": "a single launch", "percent": -1}, "wanted": "left out", "says": "invalid percent"}
+{"list": "cautions", "line": {"id": "x", "fact": "runs", "says": "a single launch", "bytes": "1 GB"}, "wanted": "left out", "says": "invalid bytes"}
+{"list": "cautions", "line": {"id": "x", "fact": "runs", "says": "a single launch", "machine": ["desk"]}, "wanted": "left out", "says": "invalid machine"}
+{"list": "cautions", "line": {"id": "x", "fact": "runs", "says": "a single launch", "machine": "desc"}, "wanted": "left out", "says": "unknown machine 'desc'"}
+{"list": "cautions", "line": {"id": "x", "fact": "runs", "says": "a single launch", "machine": "kind:Toaster"}, "wanted": "left out", "says": "unknown machine 'kind:Toaster'"}
+{"list": "cautions", "line": {"id": "x", "fact": "runs", "says": "a single launch", "processor": "tpu"}, "wanted": "left out", "says": "unknown processor"}
+{"list": "cautions", "line": {"id": "x", "fact": "runs", "says": "a single launch", "runtime": "mxl"}, "wanted": "left out", "says": "unknown runtime"}
+{"list": "cautions", "line": {"id": "x", "fact": "runs", "says": "a single launch", "measure": "speed"}, "wanted": "left out", "says": "unknown measure"}
+{"list": "bounds", "line": {"id": "x", "launch": "a-set/0001", "measure": "decode_tps", "because": "its clock left out the start", "low": null, "high": 50.5, "settle": "a run with the other clock", "with": "one core"}, "wanted": "stays"}
+{"list": "bounds", "line": {"id": "x", "launch": "a-set/0001", "measure": "decode_tps", "because": "its clock left out the start", "low": 40, "for": "best"}, "wanted": "stays"}
+{"list": "bounds", "line": {"id": "x", "launch": "a-set/0001", "measure": "decode_tps", "because": "its clock left out the start", "low": 40, "high": 41, "for": "order"}, "wanted": "stays"}
+{"list": "bounds", "line": {"id": "x", "launch": "a-set/0001", "measure": "decode_tps", "because": "its clock left out the start", "low": null, "high": null}, "wanted": "left out", "says": "invalid ends"}
+{"list": "bounds", "line": {"id": "x", "launch": "a-set/0001", "measure": "decode_tps", "because": "its clock left out the start"}, "wanted": "left out", "says": "invalid ends"}
+{"list": "bounds", "line": {"id": "x", "launch": "a-set/0001", "measure": "decode_tps", "because": "its clock left out the start", "low": "40"}, "wanted": "left out", "says": "invalid ends"}
+{"list": "bounds", "line": {"id": "x", "launch": "a-set/0001", "measure": "decode_tps", "because": "its clock left out the start", "low": 41, "high": 40}, "wanted": "left out", "says": "invalid ends"}
+{"list": "bounds", "line": {"id": "x", "launch": "a-set/0001", "measure": "decode_tps", "because": "its clock left out the start", "low": 1, "for": "fun"}, "wanted": "left out", "says": "invalid for"}
+{"list": "bounds", "line": {"id": "x", "launch": "a-set/0001", "measure": "decode_tps", "low": 1}, "wanted": "left out", "says": "missing because"}
+{"list": "bounds", "line": {"id": "x", "launch": "a-set/0001", "measure": "speed", "because": "its clock left out the start", "low": 1}, "wanted": "left out", "says": "unknown measure"}
+{"list": "asides", "line": {"id": "still rising", "label": "still rising", "views": ["*"], "compare": true, "measures": []}, "wanted": "left out", "says": "invalid measures"}
+{"list": "asides", "line": {"id": "still rising", "label": "still rising", "views": ["*"], "compare": true, "measures": ["speed"]}, "wanted": "left out", "says": "unknown measure"}
+{"list": "asides", "line": {"id": "still rising", "label": "still rising", "views": ["*"], "compare": true, "wrong": "yes"}, "wanted": "left out", "says": "invalid wrong"}
+{"list": "asides", "line": {"id": "a * and a *", "label": "still rising", "views": ["*"], "compare": true}, "wanted": "left out", "says": "invalid id"}
+{"list": "asides", "line": {"id": "still rising: *", "label": "still rising", "views": ["*"], "compare": false, "measures": ["decode_tps", "ttft_ms"], "wrong": true}, "wanted": "stays"}
+{"list": "asides", "line": {"id": "still rising: *", "label": "still rising", "views": ["*"], "compare": true, "measures": ["decode_tps", "ttft_ms"], "wrong": true}, "wanted": "left out", "says": "invalid compare"}
+{"list": "cautions", "line": {"id": "x", "fact": "set", "says": "measured on another day", "percent": 6.8, "wide": 11.2}, "wanted": "stays"}
+{"list": "cautions", "line": {"id": "x", "fact": "set", "says": "measured on another day", "percent": 6.8, "wide": null}, "wanted": "stays"}
+{"list": "cautions", "line": {"id": "x", "fact": "set", "says": "measured on another day", "percent": 6.8}, "wanted": "stays"}
+{"list": "cautions", "line": {"id": "x", "fact": "set", "says": "measured on another day", "percent": 6.8, "wide": "11"}, "wanted": "left out", "says": "invalid wide"}
+{"list": "cautions", "line": {"id": "x", "fact": "set", "says": "measured on another day", "percent": 6.8, "wide": -1}, "wanted": "left out", "says": "invalid wide"}
+{"list": "cautions", "line": {"id": "x", "fact": "set", "says": "measured on another day", "reply": "after start-up"}, "wanted": "stays"}
+{"list": "cautions", "line": {"id": "x", "fact": "set", "says": "measured on another day", "reply": "*"}, "wanted": "stays"}
+{"list": "cautions", "line": {"id": "x", "fact": "set", "says": "measured on another day", "reply": "second"}, "wanted": "left out", "says": "invalid reply"}
+{"list": "cautions", "line": {"id": "x", "fact": "set", "says": "measured on another day", "bytes": 0}, "wanted": "left out", "says": "invalid bytes"}
+{"list": "repairs", "line": {"id": "Windows: the engine at full power", "moved": true}, "wanted": "stays"}
+{"list": "repairs", "line": {"id": "a repair that moved nothing", "moved": false}, "wanted": "stays"}
+{"list": "repairs", "line": {"id": "x"}, "wanted": "left out", "says": "missing moved"}
+{"list": "repairs", "line": {"id": "x", "moved": "yes"}, "wanted": "left out", "says": "invalid moved"}
+{"list": "bounds", "line": {"id": "x", "launch": "a-set/0001", "measure": "decode_tps", "because": "its clock left out the start", "low": 40, "takes": null}, "wanted": "stays"}
+{"list": "bounds", "line": {"id": "x", "launch": "a-set/0001", "measure": "decode_tps", "because": "its clock left out the start", "low": 40, "settle": ["a run"]}, "wanted": "left out", "says": "invalid settle"}
+{"list": "cautions", "line": {"id": "x", "fact": "set", "says": "measured on another day", "runtime": "kind:Mac"}, "wanted": "left out", "says": "unknown runtime"}
+{"list": "cautions", "line": {"id": "x", "fact": "set", "says": "measured on another day", "machine": "kind:Mac"}, "wanted": "stays"}
+{"list": "bounds", "line": {"id": "x", "launch": "a-set/0001", "measure": "decode_tps", "because": "its clock left out the start", "low": 40, "takes": "mark"}, "wanted": "stays"}
+{"list": "bounds", "line": {"id": "x", "launch": "a-set/0001", "measure": "decode_tps", "because": "its clock left out the start", "low": 40, "takes": "weak mark"}, "wanted": "stays"}
+{"list": "bounds", "line": {"id": "x", "launch": "a-set/0001", "measure": "decode_tps", "because": "its clock left out the start", "low": 40, "estimated": true}, "wanted": "stays"}
+{"list": "bounds", "line": {"id": "x", "launch": "a-set/0001", "measure": "decode_tps", "because": "its clock left out the start", "low": 40, "takes": "own"}, "wanted": "left out", "says": "invalid takes"}
+{"list": "bounds", "line": {"id": "x", "launch": "a-set/0001", "measure": "decode_tps", "because": "its clock left out the start", "low": 40, "takes": "mark", "estimated": false}, "wanted": "stays"}
+{"list": "bounds", "line": {"id": "x", "launch": "a-set/0001", "measure": "decode_tps", "because": "its clock left out the start", "low": 40, "estimated": "yes"}, "wanted": "left out", "says": "invalid estimated"}
