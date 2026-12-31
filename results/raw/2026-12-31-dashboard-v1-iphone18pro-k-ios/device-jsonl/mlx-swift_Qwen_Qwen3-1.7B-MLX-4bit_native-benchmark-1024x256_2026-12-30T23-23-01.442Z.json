@@ -1,0 +1,64 @@
+{
+  "conditions": {
+    "instrument": "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass": "MLXLLM.Qwen3Model",
+    "mlxPrefillSplit": "512+511+1",
+    "passState": "first pass",
+    "run": 1,
+    "runs": 4
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "DED4C06E-8673-4864-BC13-09CDFC1051C7",
+  "metrics": {
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 87.54674809765277,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 403.62489223480225,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0.12307798862457275,
+    "memoryMedianMB": 1265.190284729004,
+    "memoryMedianResidentMB": 1172.8125,
+    "memoryPeakDuringDecodeMB": 1524.205909729004,
+    "memoryPeakResidentMB": 1181.53125,
+    "memoryPostTeardownFootprintMB": 1246.627784729004,
+    "memorySampleCount": 33,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 2537.0090390864807,
+    "wallSeconds": 3.332973003387451
+  },
+  "model": {
+    "displayName": "Qwen3-1.7B (w4)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "Qwen/Qwen3-1.7B-MLX-4bit",
+    "id": "Qwen/Qwen3-1.7B-MLX-4bit",
+    "onDiskSizeMB": 914,
+    "parameterCountB": 2.03,
+    "primaryFile": "",
+    "quantization": "body 4-bit group 128; embedding 4-bit group 128"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-30T23:23:01Z"
+}

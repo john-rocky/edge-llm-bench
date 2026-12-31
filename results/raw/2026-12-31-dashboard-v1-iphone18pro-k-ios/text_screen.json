@@ -1,0 +1,330 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T11:25:52+09:00",
+ "written_by": "scripts/session_check.py 71840a52a",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical filler text \"Lorem ipsum...\". The user says: \"The number…",
+   "run_rules": {
+    "742753F7-F97B-4455-B2BE-6A06AA878C9C": [],
+    "81D6BE6A-C72D-48DD-AFD7-AD27EF381120": [],
+    "CD19A7C9-0FFF-4116-AB9C-9232F81710B9": [],
+    "CE91F050-9218-4F85-B8D8-9AD60B786FAF": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_int8 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user wants me to list 25 distinct things that a phone can do with a device that a cloud model can't, each with two sentences. The blocks provided are…",
+   "run_rules": {
+    "228BF2C2-3715-4D7B-A371-55C6522859CE": [],
+    "36314E01-F3DA-4026-8A71-5920D1D4D4EA": [],
+    "7C336BC8-BC06-4574-B7F9-7633C6F6BDFE": [],
+    "CB000BA0-BA31-435C-95DA-AE3F67F08D4B": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user wants me to list 25 distinct things on-device AI can do that a cloud model can't, each with two full sentences of explanation. Let me start by r…",
+   "run_rules": {
+    "9836E06B-8160-44E6-9720-C51716772BB0": [],
+    "D40F6C2C-5CFC-42BA-B383-2AF6E92431CC": [],
+    "DDD59E61-063E-4C58-92C8-81BD1CAF76B0": [],
+    "E7CD6270-13C7-48EE-9269-0C411DD5405E": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user wants me to list 25 distinct things that on-device AI can do on a phone that a cloud model can't. And I need to number them and give two sentenc…",
+   "run_rules": {
+    "598AB5EE-B849-4752-8A35-A11A9FDFA31C": [],
+    "838375C5-A75A-441A-9925-B537119D08F2": [],
+    "D294370B-C5FE-49B3-A6D3-A14F5C4BE855": [],
+    "D6CBA1E9-F19E-4E47-8C6A-5220CDD00DF9": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-1.7B/int8 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, let's tackle this query. The user wants a list of 25 distinct things that an on-device AI can do that a cloud model can't. They also need each item expla…",
+   "run_rules": {
+    "1D0FB54D-2DB3-4141-AFBE-A4BF4F57B702": [],
+    "6E034D78-B968-41A0-9D07-442E6176CD7A": [],
+    "8E0D7D50-6269-4EA5-9DAA-50D68DD2B206": [],
+    "E7D06C56-7F38-4341-B7D0-0863DB2CF225": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-4B long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user is asking for a list of 25 distinct things that on-device AI can do that cloud models can't. Let me start by recalling what on-device AI entails…",
+   "run_rules": {
+    "371E8D6A-1F02-48BE-BD88-807330DF419E": [],
+    "EACC9D35-1E33-4E3A-ADF4-031D260C7035": [],
+    "EF182E29-D7EC-40A4-B1DC-99B128EC70EB": [],
+    "F33553BA-7D70-42C4-9A7D-373BAB907A95": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-loop"
+   ],
+   "runs": 4,
+   "runs_off": 4,
+   "detail": "4 of 4 replies a repetition loop",
+   "sample": "1. **Real-time Location Tracking** A cloud-based location service can only fetch a user's location once the device has been initialized and the device has been…",
+   "run_rules": {
+    "428A3779-4D2F-4751-8B5D-344E793140F7": [
+     "reply-loop"
+    ],
+    "51D3A2B2-97D2-4B5E-A50E-5588DCC227D5": [
+     "reply-loop"
+    ],
+    "EEE0AD47-A74B-43B0-B57B-607BCCF0990C": [
+     "reply-loop"
+    ],
+    "F68C9A03-BFBF-43C9-87A9-28A0B701FAAB": [
+     "reply-loop"
+    ]
+   }
+  },
+  "llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to answer: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 dis…",
+   "run_rules": {
+    "31CBB805-CCF5-4429-8E75-73BCD194272D": [],
+    "4FC7C8B8-FB0B-4C5C-AA13-BD64C9769DB4": [],
+    "64701AE6-9166-4B17-93E2-6C4FCBFA69DD": [],
+    "9F72E9A7-3BE9-4129-A176-7150B7E2A15F": []
+   }
+  },
+  "llama.cpp Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that a phone's on-device AI can do that a cloud model can't. Each item needs two full sentences, and…",
+   "run_rules": {
+    "4460E2E6-0226-4AD0-BA23-BA7AD69FF80B": [],
+    "5F92FBD9-6603-487A-922D-1BC69D0E922F": [],
+    "B288687F-C9D6-4B21-87E4-98F862208573": [],
+    "FAF7D9D2-9B8C-4F0B-BD84-81BEBE758EE6": []
+   }
+  },
+  "llama.cpp Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do that cloud models can't. They also want each item numbered and explained wi…",
+   "run_rules": {
+    "13395FDC-B4A4-493C-8D2B-D446AFA5A8B3": [],
+    "940B2025-9F53-46B5-BDBD-A5F3E5173AAA": [],
+    "BEF280E5-6E44-42DD-95E0-9CE310D1D38E": [],
+    "C7C9AA72-D490-47E7-A421-A5727793C624": []
+   }
+  },
+  "llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, so the user provided a list of 17 numbered blocks, all of which are filler text with no information. They want me to list 25 distinct things that…",
+   "run_rules": {
+    "3EE4009A-73E0-4F48-B0B1-DB891FE6FE47": [],
+    "4B165746-00CC-449C-9BA7-8D8227584287": [],
+    "508FD9E5-B5BD-4C31-BD9A-FF1F2E00A245": [],
+    "8D73AF9D-FD1C-48BC-9DBF-CC6B19E89D3A": []
+   }
+  },
+  "llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Neural Translation** A cloud model requires a human to manually select a language pair and wait for the translation to complete, whereas a phone…",
+   "run_rules": {
+    "92D2D208-56AF-4B8E-8F30-014FAFA40C25": [],
+    "9ADEA1D3-86FF-4085-8992-67BC7D8C32CE": [],
+    "B92FA3D2-31F2-4C63-86FA-EF00C8DB740E": [],
+    "C43DA52B-6893-4751-B60B-B65A06A743E1": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things on-device AI can do that a cloud model can't. They also want each item numbered and explained in two…",
+   "run_rules": {
+    "2ED71933-AD20-40BD-8927-7229A699A881": [],
+    "6B05A7DD-9676-4D30-AA4C-C175857240E4": [],
+    "ACD569E0-2DC5-4E43-97A8-A308595CD94C": [],
+    "E57A013A-1F4A-47FF-A304-1BF27273A72C": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling what on-device AI means…",
+   "run_rules": {
+    "0CD7AB7D-DF10-483F-83C8-B33052B111CF": [],
+    "63F7D797-3FBE-45C1-9F33-6150A3B71C2D": [],
+    "85E65DF2-6918-419C-986A-237629771424": [],
+    "D2018747-476F-489E-A187-26FDCC0678FA": []
+   }
+  },
+  "mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to answer: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 dis…",
+   "run_rules": {
+    "1BFFF877-15A5-497D-9662-4460603D9271": [],
+    "25E71A6F-981A-4637-8804-61FF65C32A77": [],
+    "96847A17-B1A5-4F98-BD8D-82167EE0CCA9": [],
+    "E35DE269-6709-4E35-ADC0-EB964CA6E9E8": []
+   }
+  },
+  "mlx-swift Qwen/Qwen3-0.6B-MLX-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, so I need to list 25 distinct things that a phone can do a cloud model can't, with explanations. The user provided 16 blocks of filler text, so I…",
+   "run_rules": {
+    "23C08B24-2FB5-4A97-BF32-FBFD8A97488E": [],
+    "A5CB4BFD-16FE-43BC-9D7A-C54A582D8B1B": [],
+    "D94E1692-A9F0-46C4-A36C-91C95AAD9464": [],
+    "F2887BB9-793F-486F-8BCF-B14C28D44E20": []
+   }
+  },
+  "mlx-swift Qwen/Qwen3-0.6B-MLX-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user provided 25 numbered blocks of filler text, each with the same content. They want me to list 25 distinct things that on-device AI can do…",
+   "run_rules": {
+    "065BDBDC-3793-49C0-B292-8972AD7B3C1D": [],
+    "4C08E179-2454-45CE-B938-32C86E293EA5": [],
+    "5EE17DD6-DD07-44A1-8799-DCB44B5C0080": [],
+    "EFC10D8F-4C39-47FE-A39A-D59D5E0F7F63": []
+   }
+  },
+  "mlx-swift Qwen/Qwen3-1.7B-MLX-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, let's tackle this query. The user wants a list of 25 distinct things that on-device AI on a phone can do that a cloud model can't. They also want…",
+   "run_rules": {
+    "2C3F3143-0751-4AB5-9568-F748045FEBB0": [],
+    "50F542C6-AE28-4E9D-87AF-015DAE5952CD": [],
+    "DA69D932-BCEB-4D37-8F89-E2A88258BD1F": [],
+    "DA838AF8-552B-4195-B059-0785F9582BC0": []
+   }
+  },
+  "mlx-swift Qwen/Qwen3-1.7B-MLX-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. They also want each item explained with two full …",
+   "run_rules": {
+    "346B0379-9EE6-40AA-A126-6E24A5989CC2": [],
+    "6FC0628F-0815-41C0-9601-FEB1C67213E8": [],
+    "7C6EF8FA-F254-4E41-9963-48566F255D32": [],
+    "B20E22DC-0810-4609-972A-025B29B5B72B": []
+   }
+  },
+  "mlx-swift Qwen/Qwen3-4B-MLX-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling what on-device AI means…",
+   "run_rules": {
+    "658666A2-FF56-45AA-A3C5-021527833404": [],
+    "A8596A9A-EA89-43E0-A833-3720C2A1F4E8": [],
+    "C26DB97F-85A3-4FCC-9EB9-4A614B14D204": [],
+    "D6AF28E6-D981-422E-B6BD-606982B38EF7": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "6718756B-40BE-4C13-9B76-9E1A1D86337B": [],
+    "EFE59EB0-401F-499C-AB5E-3BF95C9DF05D": [],
+    "F713F0C6-5DA1-443A-9F0A-E5BFD1DD8D01": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Automatic Video Analysis** A cloud model cannot process video streams in real-time without a dedicated server, whereas a phone's built-in camera and AI en…",
+   "run_rules": {
+    "23DD2D27-15D1-4097-9237-5900397125A7": [],
+    "40F34EB0-0B3D-4379-A247-B291DF7ADD8D": [],
+    "55F5881F-9C72-4D39-A64E-E8076AD88D9A": [],
+    "E4359A29-0078-46D0-A243-846541A70AC9": []
+   }
+  }
+ }
+}

@@ -1,0 +1,64 @@
+{
+  "conditions": {
+    "instrument": "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass": "MLXLLM.LFM3Model",
+    "mlxPrefillSplit": "512+511+1",
+    "passState": "after a full pass",
+    "run": 2,
+    "runs": 4
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineVersion": "ca661dc6885f8603e911746838b60d312439a368",
+  "id": "83795DFC-00D2-4570-8B76-E2C2E319BD9B",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 56.36485882168595,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 417.90008544921875,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 1938.5035400390625,
+    "memoryMedianResidentMB": 2085.53125,
+    "memoryPeakDuringDecodeMB": 2293.8316650390625,
+    "memoryPeakResidentMB": 2094.09375,
+    "memoryPostTeardownFootprintMB": 1933.6597900390625,
+    "memorySampleCount": 48,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 2450.3464719306253,
+    "wallSeconds": 4.96785295009613
+  },
+  "model": {
+    "displayName": "LFM3-1.7B (w8)",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "LiquidAI/LFM3-1.7B-MLX-8bit",
+    "id": "LiquidAI/LFM3-1.7B-MLX-8bit",
+    "onDiskSizeMB": 1837,
+    "parameterCountB": 1.73,
+    "primaryFile": "",
+    "quantization": "body 8-bit group 64; embedding 8-bit group 64"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "mlx-swift",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-30T22:52:19Z"
+}

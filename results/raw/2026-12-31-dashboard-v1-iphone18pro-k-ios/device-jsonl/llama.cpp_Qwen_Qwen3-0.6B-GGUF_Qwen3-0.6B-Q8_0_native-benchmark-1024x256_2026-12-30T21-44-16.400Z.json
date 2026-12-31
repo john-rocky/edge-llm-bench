@@ -1,0 +1,64 @@
+{
+  "conditions": {
+    "contextTokensAllocated": 2048,
+    "instrument": "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "passState": "first pass",
+    "run": 1,
+    "runs": 4
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "E5A066B6-4CC9-4886-88C0-88AC097E654D",
+  "metrics": {
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 121.68707105293323,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 214.86401557922363,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0.10708200931549072,
+    "memoryMedianMB": 396.4714660644531,
+    "memoryMedianResidentMB": 1100.890625,
+    "memoryPeakDuringDecodeMB": 396.4870910644531,
+    "memoryPeakResidentMB": 1100.96875,
+    "memoryPostTeardownFootprintMB": 384.2839660644531,
+    "memorySampleCount": 23,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 4765.805001081885,
+    "wallSeconds": 2.3129820823669434
+  },
+  "model": {
+    "displayName": "Qwen3-0.6B (w8)",
+    "hfFilePatterns": [
+      "Qwen3-0.6B-Q8_0.gguf"
+    ],
+    "hfRepoId": "Qwen/Qwen3-0.6B-GGUF",
+    "id": "Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0",
+    "onDiskSizeMB": 639,
+    "parameterCountB": 0.75,
+    "primaryFile": "Qwen3-0.6B-Q8_0.gguf",
+    "quantization": "body Q8_0; embedding Q8_0"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-30T21:44:16Z"
+}

@@ -1,0 +1,64 @@
+{
+  "conditions": {
+    "contextTokensAllocated": 2048,
+    "instrument": "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "passState": "after a full pass",
+    "run": 3,
+    "runs": 4
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "3A9F176F-0FD4-449F-89A8-7C0890A76190",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 180.77607040200985,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 183.79604816436768,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 371.8775329589844,
+    "memoryMedianResidentMB": 886.515625,
+    "memoryPeakDuringDecodeMB": 372.0494079589844,
+    "memoryPeakResidentMB": 886.703125,
+    "memoryPostTeardownFootprintMB": 371.6275329589844,
+    "memorySampleCount": 16,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 5571.392912018669,
+    "wallSeconds": 1.597303032875061
+  },
+  "model": {
+    "displayName": "Qwen3-0.6B (w4)",
+    "hfFilePatterns": [
+      "Qwen3-0.6B-Q4_0.gguf"
+    ],
+    "hfRepoId": "ggml-org/Qwen3-0.6B-GGUF",
+    "id": "ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0",
+    "onDiskSizeMB": 429,
+    "parameterCountB": 0.75,
+    "primaryFile": "Qwen3-0.6B-Q4_0.gguf",
+    "quantization": "body Q4_0; embedding Q4_0; head Q4_0"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-30T21:12:40Z"
+}

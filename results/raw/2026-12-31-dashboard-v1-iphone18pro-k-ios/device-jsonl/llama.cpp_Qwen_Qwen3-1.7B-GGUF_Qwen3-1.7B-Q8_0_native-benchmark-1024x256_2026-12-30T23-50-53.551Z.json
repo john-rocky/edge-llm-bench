@@ -1,0 +1,64 @@
+{
+  "conditions": {
+    "contextTokensAllocated": 2048,
+    "instrument": "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "passState": "after a full pass",
+    "run": 4,
+    "runs": 4
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "DADB7131-0FDE-4E12-B57F-E6788981238E",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 51.84471716230866,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 457.2150707244873,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0,
+    "memoryMedianMB": 376.4098587036133,
+    "memoryMedianResidentMB": 2178.0625,
+    "memoryPeakDuringDecodeMB": 376.4098587036133,
+    "memoryPeakResidentMB": 2178.0625,
+    "memoryPostTeardownFootprintMB": 375.4098587036133,
+    "memorySampleCount": 52,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 2239.646209337336,
+    "wallSeconds": 5.380292892456055
+  },
+  "model": {
+    "displayName": "Qwen3-1.7B (w8)",
+    "hfFilePatterns": [
+      "Qwen3-1.7B-Q8_0.gguf"
+    ],
+    "hfRepoId": "Qwen/Qwen3-1.7B-GGUF",
+    "id": "Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0",
+    "onDiskSizeMB": 1834,
+    "parameterCountB": 2.03,
+    "primaryFile": "Qwen3-1.7B-Q8_0.gguf",
+    "quantization": "body Q8_0; embedding Q8_0"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-30T23:50:53Z"
+}

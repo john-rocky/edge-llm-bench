@@ -1,0 +1,69 @@
+{
+  "conditions": {
+    "enginePackage": "LiteRT-LM's Swift package with one method made public (Engine.initializeForBenchmark) and every turn's counters added to BenchmarkInfo; the engine is the released binary",
+    "instrument": "litert-lm forced benchmark on one engine via BenchmarkApp --task native-benchmark-1024x256",
+    "passState": "first pass",
+    "run": 1,
+    "runs": 4,
+    "sampler": "model file: top-k 20, top-p 0.95, temperature 0.6"
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "17406611-B995-4411-9D60-EA9F437208D2",
+  "metrics": {
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 188.81708105637236,
+    "finalThermalState": "nominal",
+    "firstStepAtMostMS": 9.594793046236033,
+    "firstTokenLatencyMS": 152.48288100000002,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4+litert-one-engine",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0.21766975,
+    "memoryMedianMB": 550.9243850708008,
+    "memoryMedianResidentMB": 502.890625,
+    "memoryPeakDuringDecodeMB": 550.9556350708008,
+    "memoryPeakResidentMB": 502.921875,
+    "memoryPostTeardownFootprintMB": 550.9712600708008,
+    "memorySampleCount": 15,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 6957.147976974829,
+    "wallSeconds": 1.5108290910720825
+  },
+  "model": {
+    "displayName": "Qwen3 0.6B (.litertlm, dynamic wi4b32 GPU build)",
+    "hfFilePatterns": [
+      "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3-0.6B",
+    "id": "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32",
+    "onDiskSizeMB": 344,
+    "parameterCountB": 0.6,
+    "primaryFile": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+    "quantization": "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-graph build 2026-08-04)",
+    "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0"
+  },
+  "modelRevision": "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-30T21:06:03Z"
+}

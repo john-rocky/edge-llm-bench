@@ -1,0 +1,85 @@
+{
+  "conditions": {
+    "chatTemplate": "jinja",
+    "contextTokensAllocated": 2048,
+    "flashAttn": "auto, set to enabled",
+    "passState": "first pass",
+    "promptVersion": "noref-2026-10-19",
+    "run": 1,
+    "thinking": false
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "92D2D208-56AF-4B8E-8F30-014FAFA40C25",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 106.58335522093174,
+    "decodeTokensPerSecondWallClock": 106.17178814830037,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 382,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 9.279966354370117,
+    "interTokenLatencyP95MS": 9.711980819702148,
+    "interTokenLatencyP99MS": 11.399984359741211,
+    "loadTimeSeconds": 0.5627529621124268,
+    "memoryAfterGenerationMB": 242.09646606445312,
+    "memoryAfterLoadMB": 224.61199951171875,
+    "memoryBaselineMB": 66.93936920166016,
+    "memoryFinalResidentMB": 1091.03125,
+    "memoryMedianMB": 243.44021606445312,
+    "memoryMedianResidentMB": 1091.25,
+    "memoryPeakDuringDecodeMB": 250.62771606445312,
+    "memoryPeakResidentMB": 1091.34375,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 1359,
+    "promptTokensPerSecond": 3575.3557275820467,
+    "promptTokensPerSecondWallClock": 3554.763137363977,
+    "stopReason": "length",
+    "streamedChunkCount": 256,
+    "totalGenerationTimeSeconds": 2.7840960025787354
+  },
+  "model": {
+    "chatTemplateThinking": false,
+    "displayName": "Qwen3.5 0.8B (w8)",
+    "hfFilePatterns": [
+      "Qwen3.5-0.8B-Q8_0.gguf"
+    ],
+    "hfRepoId": "ggml-org/Qwen3.5-0.8B-GGUF",
+    "id": "ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0",
+    "onDiskSizeMB": 834,
+    "parameterCountB": 0.87,
+    "primaryFile": "Qwen3.5-0.8B-Q8_0.gguf",
+    "quantization": "body Q8_0; embedding Q8_0"
+  },
+  "outputSample": "1. **Real-time Neural Translation**\n   A cloud model requires a human to manually select a language pair and wait for the translation to complete, whereas a phone model can instantly translate text in real-time without any human intervention.\n\n2. **Automatic Video Editing**\n   Cloud models often struggle with complex video editing tasks like removing specific frames or adjusting video speed, while a phone model can perform these tasks instantly by analyzing the video stream and applying the changes directly to the output.\n\n3. **Advanced Image Recognition**\n   Cloud models may struggle with low-resolution images or require a human to upload the image to the cloud for processing, whereas a phone model can recognize objects and text on a smartphone screen without any external input.\n\n4. **Real-time Voice Synthesis**\n   Cloud models typically require a human to upload a voice file and wait for the synthesis to finish, while a phone model can generate a voice directly from the microphone without any human input or waiting.\n\n5. **Automatic Document Summarization**\n   Cloud models often require a human to upload a document and wait for the summarization to complete, whereas a phone model can automatically summarize a document in seconds by analyzing the text content.\n\n6. **Real-time Translation**\n   Cloud",
+  "parameters": {
+    "maxTokens": 256,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-30T21:59:07Z"
+}

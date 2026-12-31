@@ -1,0 +1,135 @@
+{
+ "campaign": "results/raw/2026-12-31-dashboard-v1-iphone18pro-k-ios",
+ "phase": "payload",
+ "cells": "matrices/dashboard-tracked-v1-ios.cells",
+ "device_key": "iphone18pro",
+ "device_display": "iPhone 18 Pro",
+ "device_identifier": "iPhone19,2",
+ "platform": "iphone",
+ "attempt": 1,
+ "started": "2026-12-31 05:30:15",
+ "ended": "2026-12-31 09:43:12",
+ "admitted": true,
+ "reason": "anchor nominal, ratio 0.994 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "verdict": "TIMEOUT",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 213.78976589181138,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-31-dashboard-v1-iphone18pro-k-anchor-ios",
+     "median": 215.0598588202324,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-31-dashboard-v1-iphone18pro-k-anchor-ios",
+     "median": 215.0598588202324,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-31-dashboard-v1-iphone18pro-k-anchor-ios",
+     "median": 215.0598588202324,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 0.994094235272968
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-31-dashboard-v1-iphone18pro-k-anchor-ios",
+     "median": 49.55904429024849,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-31-dashboard-v1-iphone18pro-k-anchor-ios",
+     "median": 49.55904429024849,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-31-dashboard-v1-iphone18pro-k-anchor-ios",
+     "median": 49.55904429024849,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-31-dashboard-v1-iphone18pro-k-anchor-ios",
+ "runner_exit": 124,
+ "cells_expected": 43,
+ "cells_with_records": 41,
+ "cells_failed": [
+  [
+   "llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf native-benchmark-1024x256",
+   "not started"
+  ],
+  [
+   "mlx-swift Qwen/Qwen3-4B-MLX-4bit native-benchmark-1024x256",
+   "not started"
+  ]
+ ],
+ "not_run": [
+  {
+   "row": "ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048",
+   "cell": "llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf native-benchmark-1024x256",
+   "why": "no-number",
+   "said": "no number",
+   "again": "once"
+  },
+  {
+   "row": "ios mlx-swift Qwen/Qwen3-4B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048",
+   "cell": "mlx-swift Qwen/Qwen3-4B-MLX-4bit native-benchmark-1024x256",
+   "why": "no-number",
+   "said": "no number",
+   "again": "once"
+  }
+ ],
+ "part": "k",
+ "release_by": "2026-12-31 08:00",
+ "flagged": [
+  "GATE_FAIL litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-1024-gen256 verdict='DEGENERATE 4' (the reply repeats itself \u2014 not retried, a re-run repeats it too)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1",
+ "pins": {
+  "commit": "bc17bc9c469726d445241ac7bdb309c073552590",
+  "on_main_at": "2026-12-30T20:31:36+09:00"
+ }
+}
