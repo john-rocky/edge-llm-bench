@@ -317,6 +317,8 @@ class HubFile:
             for b in range(start, stop):
                 self.blocks[b] = data[(b - start) * BLOCK:(b - start + 1) * BLOCK]
             self.last_span = (start, stop)
+        if first == last:  # most reads take a few bytes: the block is not copied for them
+            return self.blocks[first][pos - first * BLOCK:pos - first * BLOCK + size]
         data = b"".join(self.blocks[b] for b in range(first, last + 1))
         return data[pos - first * BLOCK:pos - first * BLOCK + size]
 
@@ -462,6 +464,19 @@ class Cursor:
     def string(self) -> str:
         return self.take(self.num("<Q")).decode("utf-8", "replace")
 
+    def pass_strings(self, count: int) -> None:
+        """Go behind `count` strings by their lengths, a block of the file at a time: a tokenizer holds hundreds of thousands."""
+        while count:
+            data, at = self.src.read(self.pos, max(8, min(BLOCK, self.src.size - self.pos))), 0
+            if len(data) < 8:
+                raise ValueError(f"short read at {self.pos}")
+            while count and at + 8 <= len(data):
+                at += 8 + int.from_bytes(data[at:at + 8], "little")
+                count -= 1
+            self.pos += at
+            if self.pos > self.src.size:
+                raise ValueError(f"a string ends at {self.pos}, behind the end of the file")
+
     def value(self, kind: int):
         if kind in GGUF_SCALAR:
             return self.num(GGUF_SCALAR[kind])
@@ -472,6 +487,8 @@ class Cursor:
         inner, count = self.num("<I"), self.num("<Q")
         if inner in GGUF_SCALAR:
             self.pos += struct.calcsize(GGUF_SCALAR[inner]) * count
+        elif inner == 8:
+            self.pass_strings(count)
         else:
             for _ in range(count):
                 self.value(inner)

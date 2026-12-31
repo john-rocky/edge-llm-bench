@@ -19,6 +19,55 @@ import model_bits as mb
 F32, I32, I4, I8, U8 = 0, 2, 17, 9, 3
 
 
+class Counted(io.BytesIO):
+    """A file that counts how often it is read."""
+    def __init__(self, data):
+        super().__init__(data)
+        self.size, self.reads = len(data), 0
+
+    def read(self, pos, size):
+        self.reads += 1
+        if pos + size > self.size:
+            raise ValueError("outside the file")
+        return self.getvalue()[pos:pos + size]
+
+
+def gguf_with_words(words, count=None):
+    """The head of a GGUF file whose tokenizer holds these words, with a fact behind them and no tensor."""
+    def text(value):
+        return struct.pack("<Q", len(value)) + value
+    listed = struct.pack("<IIQ", 9, 8, len(words) if count is None else count) + b"".join(map(text, words))
+    return (struct.pack("<4sIQQ", b"GGUF", 3, 0, 2) + text(b"tokenizer.ggml.tokens") + listed
+            + text(b"general.architecture") + struct.pack("<I", 8) + text(b"qwen3"))
+
+
+class LongLists(unittest.TestCase):
+    """A tokenizer is a list of hundreds of thousands of strings that no reader here needs."""
+    def test_what_stands_behind_the_list_is_found_with_few_reads(self):
+        words = [b"", b"a", "\u00e9".encode(), b"x" * 300_000, b"", *(b"%d" % n for n in range(200_000)), b"y" * mb.BLOCK]
+        file = Counted(gguf_with_words(words))
+        self.assertEqual(mb.gguf_facts(mb.Cursor(file)), (0, {"tokenizer.ggml.tokens": None, "general.architecture": "qwen3"}))
+        self.assertLess(file.reads, 60)
+
+    def test_every_length_of_the_last_word_ends_at_its_place(self):
+        for size in (0, 1, 7, 8, 9, mb.BLOCK - 9, mb.BLOCK - 8, mb.BLOCK - 7, mb.BLOCK, mb.BLOCK + 1):
+            for words in ([b"z" * size], [b"z" * size, b"end"], [b"z" * size] * 3, []):
+                self.assertEqual(mb.gguf_facts(mb.Cursor(Counted(gguf_with_words(words))))[1]["general.architecture"], "qwen3", (size, len(words)))
+
+    def test_a_list_that_goes_past_the_end_of_the_file_is_refused(self):
+        for file in (Counted(gguf_with_words([b"a", b"b"], count=1 << 40)), Counted(gguf_with_words([b"abc" * 9] * 5)[:-90])):
+            with self.assertRaises(ValueError):
+                mb.gguf_facts(mb.Cursor(file))
+        length = (2).to_bytes(8, "little")
+        whole = mb.Cursor(Counted(length + b"ab"))
+        whole.pass_strings(1)
+        self.assertEqual(whole.pos, 10)
+        shrinking = types.SimpleNamespace(size=100, read=lambda pos, size: b"abc")       # cut while it is read
+        for file in (Counted(length + b"a"), shrinking):
+            with self.assertRaises(ValueError):
+                mb.Cursor(file).pass_strings(1)
+
+
 def weight(name, rows, cols, width, kind, scales=None):
     n = rows * cols
     return {name + ".w": (kind, n * width // 8), name + ".w.sum_i": (I32, rows * 4),
