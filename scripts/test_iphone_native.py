@@ -35,9 +35,12 @@ def arg(key):
 if "files" in args:
     with open(os.environ["FAKE_LISTED"], "a") as seen:
         seen.write("listed\n")
-    rows = [dict(relativePath=f.name, resources=dict(isDirectory=False), metadata=dict(size=f.stat().st_size))
-            for f in phone.iterdir()]
+    when = lambda f: datetime.fromtimestamp(f.stat().st_mtime, timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    rows = [dict(relativePath=f.name, resources=dict(isDirectory=False), metadata=dict(size=f.stat().st_size, lastModDate=when(f)))
+            for f in phone.glob("*.json")]
     pathlib.Path(arg("-j")).write_text(json.dumps(dict(result=dict(files=rows))))
+    for f in phone.glob("*.late"):
+        f.rename(f.with_suffix(".json"))
 elif "info" in args:
     print("OS Version: fixture")
 elif "--check-native-prompt" in args:
@@ -111,15 +114,17 @@ elif args[1:4] == ["device", "copy", "to"]:
         sys.exit("ERROR: The copy to Somebody's iPhone failed.")
     (phone.parent / arg("--destination")).parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(arg("--source"), phone.parent / arg("--destination"))
+elif "copy" in args and arg("--source").startswith("Documents/results/"):
+    shutil.copy2(phone / arg("--source").rpartition("/")[2], arg("--destination"))
 elif "copy" in args and arg("--source") != "Documents/results":
     at = "Documents/CoreAIModels/stock_qwen3_0_6b_ctx2048/"
     files = {at + "metadata.json": b'{"assets": {"main": "m.aimodel"}}', at + "m.aimodel/main.hash": bytes.fromhex("c" * 64)}
     pathlib.Path(arg("--destination")).write_bytes(files[arg("--source")])
 elif "copy" in args:
+    with open(os.environ["FAKE_LISTED"], "a") as seen:
+        seen.write("the whole folder\n")
     for f in phone.glob("*.json"):
         shutil.copy2(f, pathlib.Path(arg("--destination")) / f.name)
-    for f in phone.glob("*.late"):
-        f.rename(f.with_suffix(".json"))
 else:
     sys.exit(2)
 '''
@@ -519,8 +524,8 @@ class AttachedNative(unittest.TestCase):
                                     env=env, capture_output=True, text=True, timeout=120)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertFalse(asked.exists(), "the phone waited for the host's measurement window")
-            self.assertEqual(listed.read_text(), "listed\n", "the phone's records are listed once a session")
-            self.assertFalse([p.name for p in root.glob("tmp.*") if p.is_file()], "the pull's memory is left behind")
+            self.assertEqual({"listed"}, set(listed.read_text().splitlines()), "only the new records come from the phone")
+            self.assertFalse([p.name for p in root.glob("tmp.*") if p.is_file()], "a file of the pull is left behind")
             out = root / "results/raw/fixture"
             self.assertTrue((out / "native_pull.log").is_file(), result.stdout + result.stderr)
             self.assertIn("cells: test.cells", (out / "session_provenance.txt").read_text().splitlines())

@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -71,7 +72,7 @@ if args[:4] == ["devicectl", "device", "info", "files"]:
     Path(args[args.index("-j") + 1]).write_text(json.dumps({"result": {"files": entries}}))
 elif args[:4] == ["devicectl", "device", "copy", "from"]:
     waited = Path(os.environ["WAIT_EVENTS"]).is_file()
-    if "--timeout" in args:
+    if int(args[args.index("--timeout") + 1]) < 300:
         assert not waited and os.environ.get("FAKE_LISTING_FAILS")
         if os.environ.get("FAKE_COPY_SLOW"):
             sys.exit(1)
@@ -82,6 +83,45 @@ elif args[:4] == ["devicectl", "device", "copy", "from"]:
     assert args[args.index("--source") + 1] == "Documents/results"
     result = Path(args[args.index("--destination") + 1]) / "copy-observed"
     result.write_text(marks[0].read_text() if marks else "null")
+else:
+    sys.exit(2)
+"""
+
+
+FAKE_PHONE = """
+import datetime
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+
+args, phone, top = sys.argv[1:], Path(os.environ["FAKE_PHONE"]), "Documents/results"
+arg = lambda name: args[args.index(name) + 1]
+if args[:4] == ["devicectl", "device", "info", "files"]:
+    folder = phone / arg("--subdirectory")[len(top) + 1:]
+    entries = []
+    for p in sorted(folder.iterdir()):
+        when = datetime.datetime.fromtimestamp(p.stat().st_mtime, datetime.timezone.utc)
+        entries.append({"relativePath": p.name, "resources": {"isDirectory": p.is_dir()}, "metadata": {"size": p.stat().st_size, **(
+            {} if p.name.endswith(os.environ.get("FAKE_UNDATED", "/")) else {"lastModDate": when.replace(microsecond=0).isoformat(timespec="milliseconds").replace("+00:00", "Z")})}})
+    Path(arg("-j")).write_text(json.dumps({"result": {"files": entries}}))
+elif args[:4] == ["devicectl", "device", "copy", "from"]:
+    with open(os.environ["FAKE_ASKED"], "a") as seen:
+        seen.write(arg("--source") + "\\t" + arg("--timeout") + "\\n")
+    name = arg("--source")[len(top) + 1:]
+    if not name:
+        assert not any(p.is_file() for p in Path(arg("--destination")).rglob("*"))
+        shutil.copytree(phone, arg("--destination"), dirs_exist_ok=True)
+        if cut := os.environ.get("FAKE_CUTS"):
+            for one in cut.split():
+                p = Path(arg("--destination")) / one
+                p.write_bytes(p.read_bytes()[:-3])
+            sys.exit(1)
+    elif name == os.environ.get("FAKE_REFUSES"):
+        sys.exit("ERROR: The file could not be copied.")
+    else:       # like a copy of the folder, it keeps the file's time
+        shutil.copy2(phone / name, arg("--destination"))
 else:
     sys.exit(2)
 """
@@ -535,7 +575,7 @@ class PhoneHostGateTest(unittest.TestCase):
                     self.assertEqual(observed["stage"], "iPhone results pull")
                     self.assertFalse(list(self.marks.iterdir()))
 
-    def pull(self, name, memory=None, **env):
+    def pull(self, name, **env):
         xcrun = self.root / "xcrun"
         xcrun.write_text(f"#!{sys.executable}\n" + FAKE_XCRUN)
         xcrun.chmod(0o755)
@@ -543,28 +583,10 @@ class PhoneHostGateTest(unittest.TestCase):
         dest.mkdir()
         with patch.dict(os.environ, {"PATH": str(self.root) + os.pathsep + os.environ["PATH"], "FAKE_RESULTS_SIZE": "4096",
                                      "FAKE_LISTINGS": str(self.root / "listings"), **env}):
-            self.assertEqual(gate.iphone_pull("fake", "org.fixture", str(dest), memory), 0)
+            self.assertEqual(gate.iphone_pull("fake", "org.fixture", str(dest)), 0)
         self.assertTrue((dest / "copy-observed").is_file())
         listings = self.root / "listings"
         return len(listings.read_text().splitlines()) if listings.is_file() else 0
-
-    def test_iphone_pull_lists_the_records_once_a_session(self):
-        self.window({"state": "open", "rank": 1, "wait_s": 5})
-        memory = self.root / "memory"
-        memory.touch()
-        self.assertEqual([self.pull(name, str(memory)) for name in ("first", "second", "third")], [1, 1, 1])
-        self.assertEqual(int(memory.read_text()), len("null"))
-        self.assertFalse(self.events.exists())
-        memory.write_text(str(gate.MIN_TRANSFER))   # what the last copy held is a large transfer: it waits and is marked
-        with patch.object(gate, "wait_for_step") as waited:
-            self.pull("grown", str(memory), FAKE_LISTING_FAILS="", WAIT_EVENTS=str(self.log_file("waited")),
-                      FAKE_RESULTS_SIZE=str(gate.MIN_TRANSFER))
-        waited.assert_called_once()
-
-    def log_file(self, name):
-        path = self.root / name
-        path.touch()
-        return path
 
     def test_iphone_pull_of_unknown_size_does_not_wait_unless_it_is_long(self):
         self.window({"state": "open", "rank": 1, "wait_s": 5})
@@ -575,6 +597,84 @@ class PhoneHostGateTest(unittest.TestCase):
         self.pull("slow", FAKE_LISTING_FAILS="1", FAKE_COPY_SLOW="1")
         self.assertTrue(self.events.is_file())
         self.assertIn("again as a large copy", self.log.getvalue())
+
+    def phone_with(self, records):
+        """A phone that holds these records {name: seconds since 1970}, and what it was asked: a line for each copy, its source and its limit."""
+        self.clock.fromisoformat = REAL_DATETIME.fromisoformat
+        phone, asked = self.root / "phone", self.root / "asked"
+        shutil.rmtree(phone, ignore_errors=True)
+        phone.mkdir()
+        for name, when in records.items():
+            (phone / name).parent.mkdir(parents=True, exist_ok=True)
+            (phone / name).write_text(json.dumps({"name": name}) + "\n" + (json.dumps({"turn": 2}) + "\n" if name.endswith(".ndjson") else ""))
+            os.utime(phone / name, (when, when))
+        asked.write_text("")
+        xcrun = self.root / "xcrun"
+        xcrun.write_text(f"#!{sys.executable}\n" + FAKE_PHONE)
+        xcrun.chmod(0o755)
+        return asked
+
+    def new_records(self, name, stamp, campaign=None, code=0, **env):
+        """The files of one pull, as {name: seconds since 1970}."""
+        dest = self.root / name
+        dest.mkdir()
+        with patch.dict(os.environ, {"PATH": str(self.root) + os.pathsep + os.environ["PATH"], "FAKE_PHONE": str(self.root / "phone"),
+                                     "FAKE_ASKED": str(self.root / "asked"), **env}):
+            self.assertEqual(gate.iphone_pull("fake", "org.fixture", str(dest), str(stamp), campaign and str(campaign)), code)
+        return {str(p.relative_to(dest)): round(p.stat().st_mtime, 3) for p in dest.rglob("*") if p.is_file()}
+
+    def test_iphone_pull_brings_only_what_is_new(self):
+        """An app keeps every record it ever wrote. A copy of the whole folder takes longer with each week of them, and a row waited for it."""
+        start = 1_798_000_000.0
+        stamp, run = self.root / "stamp", self.root / "run"
+        for kept in ("device-jsonl", "device-jsonl-flagged"):
+            (run / kept).mkdir(parents=True)
+        stamp.touch()
+        os.utime(stamp, (start, start))
+        old = {f"old_{n}.json": start - 86400 * (1 + n % 30) for n in range(200)}
+        asked = self.phone_with({**old, "one.json": start + 40, "one.turns.ndjson": start + 41})
+        whole = lambda: [line for line in asked.read_text().splitlines() if line.split("\t")[0] == "Documents/results"]
+        for again in ("first", "not-taken"):        # one that did not reach the run's folder, on a full disk say, comes once more
+            self.assertEqual({"one.json": start + 40, "one.turns.ndjson": start + 41}, self.new_records(again, stamp, run))
+        self.assertEqual([], whole())
+        self.assertEqual(4, len(asked.read_text().splitlines()))
+        # What the run has is not fetched again, wherever it lies there. A file that is no record is not asked for its time.
+        (run / "device-jsonl/one.json").write_text("{}")
+        (run / "device-jsonl-flagged/one.turns.ndjson").write_text("{}")
+        asked = self.phone_with({**old, "one.json": start + 40, "one.turns.ndjson": start + 41, "two.json": start + 300, "deep/three.json": start + 301,
+                                 "one.turns.ndjson.attempt1": start + 302})
+        self.assertEqual({"two.json": start + 300, "deep/three.json": start + 301}, self.new_records("second", stamp, run, FAKE_UNDATED=".attempt1"))
+        self.assertEqual([], whole())
+        for name in ("two.json", "three.json"):
+            (run / "device-jsonl" / name).write_text("{}")
+        self.assertEqual({}, self.new_records("third", stamp, run))
+        self.assertFalse(self.events.exists())
+
+    def test_iphone_pull_that_breaks_off_leaves_no_cut_record(self):
+        """The runner takes what is there after a copy that failed. Half a record is none, and the next copy brings it whole."""
+        records = {"one.json": 1_798_000_001.0, "two.json": 1_798_000_002.0, "two.turns.ndjson": 1_798_000_003.0, "three.turns.ndjson": 1_798_000_004.0}
+        self.phone_with(records)
+        whole = {name: records[name] for name in ("one.json", "three.turns.ndjson")}
+        self.assertEqual(whole, self.new_records("cut", self.root / "no-stamp", code=1, FAKE_CUTS="two.json two.turns.ndjson"))
+        self.assertIn("the copy ended with 1, only its whole records are kept", self.log.getvalue())
+
+    def test_iphone_pull_copies_the_folder_where_that_is_better(self):
+        start = 1_798_000_000.0
+        stamp = self.root / "stamp"
+        stamp.touch()
+        os.utime(stamp, (start, start))
+        many = {f"new_{n}.json": start + 1 + n for n in range(25)}
+        fits = dict(list(many.items())[:24])
+        asked = self.phone_with(fits)
+        self.assertEqual(fits, self.new_records("fits", stamp))
+        self.assertEqual([f"Documents/results/{name}\t30" for name in sorted(fits)], asked.read_text().splitlines())
+        whole = [["Documents/results", "900"]]
+        for name, records, env in (("many", many, {}), ("refused", {"one.json": start + 1, "two.json": start + 2}, {"FAKE_REFUSES": "two.json"}),
+                                   ("undated", {"one.json": start + 1}, {"FAKE_UNDATED": ".json"})):
+            with self.subTest(name):
+                asked = self.phone_with(records)
+                self.assertEqual(records, self.new_records(name, stamp, **env))
+                self.assertEqual(whole, [line.split("\t") for line in asked.read_text().splitlines() if line.startswith("Documents/results\t")])
 
     def test_light_step_never_waits_and_says_when_it_is_not_light(self):
         self.window({"state": "open", "rank": 1, "wait_s": 5})

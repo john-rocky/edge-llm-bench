@@ -132,7 +132,7 @@ light(){ # <step> <command...>: a step beside the host's own measurements, its C
 pull_new(){ # records (*.json) + endurance turn sidecars (*.turns.ndjson, next to their record)
   local tmp; tmp="$(mktemp -d)"
   if [ "${DRY_RUN:-0}" != 1 ] && [ -n "${BENCH_PHONE_WAIT_TOOL:-}" ]; then
-    python3 "$REPO/scripts/phone_host_gate.py" iphone-pull "$DEV" "$APP" "$tmp" ${PULL_MEMORY:+"$PULL_MEMORY"} || true
+    python3 "$REPO/scripts/phone_host_gate.py" iphone-pull "$DEV" "$APP" "$tmp" "$(STAMP)" "$OUT" || true
   else
     xcrun devicectl device copy from --device "$DEV" --domain-type appDataContainer \
       --domain-identifier "$APP" --source Documents/results --destination "$tmp" >/dev/null 2>&1
@@ -464,7 +464,6 @@ cmd_run(){
   python3 "$REPO/scripts/validate_cells.py" "$cells_file"
   preflight "$cells_file"
   mkdir -p "$OUT/device-jsonl"
-  PULL_MEMORY="$(mktemp)"; trap 'rm -f "$PULL_MEMORY"' EXIT   # what the newest pull held (phone_host_gate.py iphone_pull)
   [ -f "$(STAMP)" ] || touch "$(STAMP)"
   xcrun devicectl device info details --device "$DEV" 2>/dev/null \
     | grep -E "OS Build Update|OS Version" >> "$OUT/session_provenance.txt"

@@ -1,5 +1,6 @@
 """Admission and transfer reporting for the host steps of a phone sitting."""
 
+import contextlib
 import datetime
 import json
 import os
@@ -21,8 +22,13 @@ MIN_TRANSFER = 64 * 1024 * 1024
 # wait for the window, and only once the phone is given back.
 LIGHT_CPU_S = 1.0
 TRANSFER_CAP_S = 300
-# a copy of an iPhone's records whose size could not be read (iphone_pull); the slowest of 2026-12 took 40 s
-UNKNOWN_COPY_S = 90
+RESULTS = "Documents/results"       # where the app writes its records on an iPhone
+KINDS = (".json", ".ndjson")        # those of its files that bench_matrix_iphone.sh takes into a run's folder
+ONE_BY_ONE = 24         # up to so many new records are fetched by their names (iphone_pull)
+ONE_COPY_S = 30
+UNKNOWN_COPY_S = 90     # a copy of the folder whose size could not be read
+LISTING_CPU_S = 3.0     # the names of some thousands of records take one second, and there are more each week
+WHOLE_COPY_S = 900      # one that is not over by then does not end: the phone is not held for it
 # Local measurement bands when no readable priority table is configured.
 DEFAULT_BANDS = ((6, 10, 0, 60), (19, 21, 0, 60))
 
@@ -219,11 +225,11 @@ def host_stage(step, size=None, *, env=None, logger=report):
             logger(f"WARN phone host {step}: {size} bytes, {elapsed:.3f} s, band {band}, possible measurement overlap")
 
 
-def iphone_result_bytes(device, app, listing):
-    """Size of the on-device results directory before it is copied."""
+def iphone_records(device, app, listing):
+    """The files of the on-device results directory, {path in it: (bytes, seconds since 1970 or None)}. None: the phone did not tell them."""
     common = ["--device", device, "--domain-type", "appDataContainer", "--domain-identifier", app]
-    total = 0
-    pending = ["Documents/results"]
+    found = {}
+    pending = [RESULTS]
     seen = set()
     try:
         while pending:
@@ -242,61 +248,97 @@ def iphone_result_bytes(device, app, listing):
                 if entry["resources"]["isDirectory"]:
                     pending.append(path)
                 else:
-                    total += entry["metadata"]["size"]
+                    found[path[len(RESULTS) + 1:]] = entry["metadata"]["size"], epoch(entry["metadata"].get("lastModDate"))
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
         return None
     finally:
         listing.unlink(missing_ok=True)
-    return total
+    return found
 
 
-def folder_bytes(folder):
-    return sum(p.stat().st_size for p in Path(folder).rglob("*") if p.is_file())
+def epoch(text):
+    """The time that a listing gives a file, in seconds since 1970. None: it gives none that can be read."""
+    try:
+        return datetime.datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+    except (AttributeError, ValueError):
+        return None
 
 
-def iphone_copy(device, app, destination, *options):
+def iphone_copy(device, app, destination, *options, source=RESULTS):
     return subprocess.run(["xcrun", "devicectl", "device", "copy", "from", *options,
                            "--device", device, "--domain-type", "appDataContainer",
-                           "--domain-identifier", app, "--source", "Documents/results",
-                           "--destination", destination],
+                           "--domain-identifier", app, "--source", source,
+                           "--destination", str(destination)],
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
 
 
-def iphone_pull(device, app, destination, memory=None):
-    """Copy the app's records from the phone. The phone is held and idle meanwhile, so the size that decides whether the
-    copy may start beside a measurement (host_stage) is asked of the phone once a session: `memory` is a file that keeps
-    what the newest copy held, and a cell adds a few records of some 20 KB to it (2026-12-21: 40 s a cell, half of it the
-    listing). A size the phone does not tell in two tries is not waited for either: the copy gets UNKNOWN_COPY_S, and only
-    one that is not over by then is a large one, which waits for the window."""
-    try:
-        size = int(Path(memory).read_text())
-    except (OSError, TypeError, ValueError):
-        size = None
-        if os.environ.get(WAIT_TOOL):
-            listing = Path(destination) / ".results-listing.json"
-            with light_step("iPhone results listing"):
-                size = iphone_result_bytes(device, app, listing)
-                if size is None:
-                    size = iphone_result_bytes(device, app, listing)
-    if size is None and os.environ.get(WAIT_TOOL):
+def names_of(campaign):
+    """The names of the records that a run's folder has, in its tables or set aside (bench_matrix_iphone.sh quarantine_cell)."""
+    return {p.name for kept in ("device-jsonl", "device-jsonl-flagged") for p in Path(campaign, kept).glob("*")} if campaign else set()
+
+
+def bring(device, app, destination, names):
+    """Fetch these records by their names. Each keeps the time that it has on the phone. False: one did not come, and none is left there."""
+    files = [Path(destination) / name for name in names]
+    for name, file in zip(names, files):
+        file.parent.mkdir(parents=True, exist_ok=True)
+        if iphone_copy(device, app, file, "--timeout", str(ONE_COPY_S), source=f"{RESULTS}/{name}") or not file.is_file():
+            report(f"phone host iPhone results pull: {name} did not come, the whole folder is copied")
+            for one in files:
+                one.unlink(missing_ok=True)
+            return False
+    return True
+
+
+def drop_cut(destination):
+    """Take away the records that a copy which broke off left unfinished: they would count as ones that ended."""
+    for file in Path(destination).rglob("*"):
+        if file.name.endswith(KINDS):
+            try:
+                text = file.read_text(encoding="utf-8")
+                for part in text.splitlines() if file.suffix == ".ndjson" else [text]:
+                    json.loads(part)
+            except (OSError, ValueError):
+                file.unlink(missing_ok=True)
+
+
+def iphone_pull(device, app, destination, stamp=None, campaign=None):
+    """Copy the app's records from the phone, which is held and idle meanwhile. The app keeps every record that it ever wrote, and with some
+    thousands of them a copy of the folder takes minutes, after every cell. So those that are newer than the file `stamp` and that the folder
+    `campaign` has not are fetched by name, where they are few and the phone tells the time of each. Else the whole folder is copied, and
+    its size decides whether that may start beside a measurement (host_stage). A size the phone does not tell in two tries is not waited
+    for: the copy gets UNKNOWN_COPY_S, and only one that is not over by then is a large one, which waits for the window."""
+    found, dated, since = None, {}, None
+    with contextlib.suppress(OSError, TypeError):
+        since = Path(stamp).stat().st_mtime
+    if os.environ.get(WAIT_TOOL):
+        listing = Path(destination) / ".results-listing.json"
+        with light_step("iPhone results listing", limit=LISTING_CPU_S):
+            found = iphone_records(device, app, listing)
+            if found is None:
+                found = iphone_records(device, app, listing)
+    if found is not None:
+        dated = {name: when for name, (_, when) in found.items() if name.endswith(KINDS)}
+    if found is not None and since is not None and None not in dated.values():
+        had = names_of(campaign)
+        new = sorted(name for name, when in dated.items() if when > since and Path(name).name not in had)
+        if len(new) <= ONE_BY_ONE:
+            with light_step("iPhone results pull"):
+                if bring(device, app, destination, new):
+                    return 0
+    if found is None and os.environ.get(WAIT_TOOL):
         report(f"phone host iPhone results pull: source size unavailable, the copy gets {UNKNOWN_COPY_S} s")
         with light_step("iPhone results pull"):
             rc = iphone_copy(device, app, destination, "--timeout", str(UNKNOWN_COPY_S))
         if rc == 0:
-            return remember(memory, destination)
+            return 0
         report(f"phone host iPhone results pull: not over in {UNKNOWN_COPY_S} s (exit {rc}), again as a large copy")
-    with host_stage("iPhone results pull", size):
-        rc = iphone_copy(device, app, destination)
-    return remember(memory, destination) if rc == 0 else rc
-
-
-def remember(memory, destination):
-    if memory:
-        try:
-            Path(memory).write_text(str(folder_bytes(destination)))
-        except OSError as e:
-            report(f"phone host iPhone results pull: its size is not kept ({e.strerror})")
-    return 0
+    with host_stage("iPhone results pull", None if found is None else sum(size for size, _ in found.values())):
+        rc = iphone_copy(device, app, destination, "--timeout", str(WHOLE_COPY_S))
+    if rc:
+        report(f"phone host iPhone results pull: the copy ended with {rc}, only its whole records are kept")
+        drop_cut(destination)
+    return rc
 
 
 if __name__ == "__main__":
