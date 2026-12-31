@@ -1,0 +1,16 @@
+NOTE mlx-swift beside=0.33.1: another build than the one ops/beside-pins.json names, from 751a6eb75
+NOTE mlx-swift beside=0.33.1: other programs used the CPU beside the launches (old new new old): nothing; nothing; another app:30%; nothing
+PAIR mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 native-benchmark-1024x256 beside=0.33.1: decode 202.7 -> 164.7 tok/s (-18.7 %; widest between a release's own launches: +0.3 % and -2.6 %), old new new old, 6 and 6 warm runs
+NOTE llama.cpp beside=b13683: another build than the one ops/beside-pins.json names, from 751a6eb75
+PAIR llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 beside=b13683: decode 207.0 -> 208.1 tok/s (+0.5 %; widest between a release's own launches: -0.2 % and +0.1 %), old new new old, 6 and 6 warm runs
+REFUSED mlx-swift openbmb/MiniCPM5-2B-MLX native-benchmark-1024x256 beside=0.33.1 reason=launch-failed (launch 2 of 4 (new) says SPREAD 5.1; decode by launch, not counted: old 213.7, new 163.0, new 168.7, old 214.6 tok/s)
+PAIR mlx-swift mlx-community/Qwen3-4B-4bit native-benchmark-1024x256 beside=0.33.1: decode 139.7 -> 141.2 tok/s (+1.1 %; widest between a release's own launches: +0.4 % and +0.2 %), old new new old, 6 and 6 warm runs
+NOTE llama.cpp beside=b13683: other programs used the CPU beside the launches (old new new old): nothing; nothing; another app:39%; nothing
+PAIR llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf native-benchmark-1024x256 beside=b13683: decode 141.0 -> 141.9 tok/s (+0.7 %; widest between a release's own launches: -0.2 % and +0.4 %), old new new old, 6 and 6 warm runs
+NOTE mlx-swift beside=0.33.1: other programs used the CPU beside the launches (old new new old): nothing; another app:27%, another app:83%; another app:86%, bash:23%; another app:90%, another app:93%, mds:55%
+PAIR mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-1024x256 beside=0.33.1: decode 117.0 -> 106.4 tok/s (-9.1 %; widest between a release's own launches: -0.5 % and +2.6 %), old new new old, 6 and 6 warm runs
+NOTE llama.cpp beside=b13683: other programs used the CPU beside the launches (old new new old): another app:92%, loginwindow:21%; another app:96%; another app:95%; another app:97%
+PAIR llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf native-benchmark-1024x256 beside=b13683: decode 126.1 -> 126.7 tok/s (+0.5 %; widest between a release's own launches: +0.6 % and +0.4 %), old new new old, 6 and 6 warm runs
+PAIR mlx-swift mlx-community/Qwen3.8-27B-4bit native-benchmark-1024x256 beside=0.33.1: decode 29.4 -> 29.0 tok/s (-1.4 %; widest between a release's own launches: -0.0 % and +0.1 %), old new new old, 6 and 6 warm runs
+NOTE llama.cpp beside=b13683: other programs used the CPU beside the launches (old new new old): nothing; nothing; mds:48%; another app:24%
+PAIR llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M native-benchmark-1024x256 beside=b13683: decode 25.1 -> 25.4 tok/s (+1.0 %; widest between a release's own launches: +0.2 % and -0.1 %), old new new old, 6 and 6 warm runs

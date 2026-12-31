@@ -1,0 +1,1305 @@
+{
+ "schema": 1,
+ "pairs": [
+  {
+   "runtime": "mlx-swift",
+   "model": "mlboydaisuke/MiniCPM5-2B-MLX-w4e8",
+   "task": "native-benchmark-1024x256",
+   "slug": "mlx-swift_mlboydaisuke_MiniCPM5-2B-MLX-w4e8_native-benchmark-1024x256_ctx2048",
+   "tag": "0.33.1",
+   "counts": true,
+   "pinned": "0.33.0",
+   "capture": "mlx-swift_mlboydaisuke_MiniCPM5-2B-MLX-w4e8_native-benchmark-1024x256_ctx2048_beside0_33_1.jsonl",
+   "order": [
+    "old",
+    "new",
+    "new",
+    "old"
+   ],
+   "launches": [
+    {
+     "side": "old",
+     "file": "mlx-swift_mlboydaisuke_MiniCPM5-2B-MLX-w4e8_native-benchmark-1024x256_ctx2048.jsonl",
+     "started": "2026-12-30T22:56:40Z",
+     "ids": [
+      "CC4FE834-95A6-4309-8CF9-9C934C65F460",
+      "9C15119B-6C26-43B1-AF0C-DCC90D3F4FB7",
+      "6C489AC9-036D-47CE-BCED-FD61440E545E",
+      "66D21ED2-3B85-462B-8B06-31696718F40D"
+     ],
+     "busyOthers": [],
+     "decode": 202.27177640618103,
+     "prefill": 3037.691206966303,
+     "ttftMS": 337.0981216430664,
+     "peakMemoryMB": 2667.6122817993164,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "mlx-swift_mlboydaisuke_MiniCPM5-2B-MLX-w4e8_native-benchmark-1024x256_ctx2048_beside0_33_1.jsonl",
+     "started": "2026-12-30T22:58:06Z",
+     "ids": [
+      "69769412-4E49-4D3B-9710-BF39013450EB",
+      "7A73E1FB-5AF8-4A5A-9B22-3A8529A28994",
+      "F37ACDA2-DECE-4A7D-A177-7346E6090486",
+      "D797AB30-ADA7-417E-9658-76CB39019F4B"
+     ],
+     "busyOthers": [],
+     "decode": 165.6772360675956,
+     "prefill": 2987.2079728109843,
+     "ttftMS": 342.7950143814087,
+     "peakMemoryMB": 2674.2371673583984,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "mlx-swift_mlboydaisuke_MiniCPM5-2B-MLX-w4e8_native-benchmark-1024x256_ctx2048_beside0_33_1.jsonl",
+     "started": "2026-12-30T22:59:31Z",
+     "ids": [
+      "BCADBEBA-49EA-4552-8F9A-22F7D868AA6A",
+      "539CAFA9-4299-4D13-B897-0B23937C7CC3",
+      "93683296-403A-41C7-B9C9-77F3547248F4",
+      "3FDBFB16-5B4A-45D8-A346-9D39A5EB0EB2"
+     ],
+     "busyOthers": [
+      "another app:30%"
+     ],
+     "decode": 161.36485333269613,
+     "prefill": 2986.8060028651303,
+     "ttftMS": 342.84114837646484,
+     "peakMemoryMB": 2674.2840423583984,
+     "warmRuns": 3
+    },
+    {
+     "side": "old",
+     "file": "beside/mlx-swift_mlboydaisuke_MiniCPM5-2B-MLX-w4e8_native-benchmark-1024x256_ctx2048_beside0_33_1.old2.jsonl",
+     "started": "2026-12-30T23:00:56Z",
+     "ids": [
+      "678EEB9E-36A1-45CC-9754-196799993675",
+      "D872585F-B6F7-4A7F-9178-D963A8C19B6E",
+      "328DEA2B-27AF-4594-94FF-AF2F44BF755C",
+      "28CBE17C-42E0-4EAB-BD0A-84C5867BA354"
+     ],
+     "busyOthers": [],
+     "decode": 202.8599980464835,
+     "prefill": 3044.302412459691,
+     "ttftMS": 336.36605739593506,
+     "peakMemoryMB": 2680.284111022949,
+     "warmRuns": 3
+    }
+   ],
+   "old": {
+    "decode": 202.68812958257942,
+    "prefill": 3042.4716562363806,
+    "ttftMS": 336.5684747695923,
+    "peakMemoryMB": 2673.948196411133,
+    "warmRuns": 6
+   },
+   "new": {
+    "decode": 164.73124785514324,
+    "prefill": 2987.0069878380573,
+    "ttftMS": 342.81808137893677,
+    "peakMemoryMB": 2674.2606048583984,
+    "warmRuns": 6
+   },
+   "changePct": {
+    "decode": -18.7,
+    "prefill": -1.8,
+    "ttftMS": 1.9,
+    "peakMemoryMB": 0.0
+   },
+   "driftPct": {
+    "old": {
+     "decode": 0.3,
+     "prefill": 0.2,
+     "ttftMS": -0.2,
+     "peakMemoryMB": 0.5
+    },
+    "new": {
+     "decode": -2.6,
+     "prefill": -0.0,
+     "ttftMS": 0.0,
+     "peakMemoryMB": 0.0
+    }
+   },
+   "programs": {
+    "old": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13368",
+     "mlx-swift": "0.33.0",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "751a6eb7540847ed9426302e8ddc6bfa9bf00f1c",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "58277a70e0586b69a0e5c30e1f66b177fd10b285b2528127370d45db1d0ba276",
+     "program_sha256": "fa0d125abeee22a0a8b8412bffb0e111b89e49ffef263e215d95149b3076e343"
+    },
+    "new": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13368",
+     "mlx-swift": "0.33.1",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "751a6eb7540847ed9426302e8ddc6bfa9bf00f1c",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "58277a70e0586b69a0e5c30e1f66b177fd10b285b2528127370d45db1d0ba276",
+     "program_sha256": "832a5309f8c467f8d3785527d6d67b309d8ef5e1173b8e2b69cf01442ef853d0",
+     "release": null
+    }
+   },
+   "differences": [
+    "another build than the one ops/beside-pins.json names, from 751a6eb75",
+    "other programs used the CPU beside the launches (old new new old): nothing; nothing; another app:30%; nothing"
+   ]
+  },
+  {
+   "runtime": "llama.cpp",
+   "model": "mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf",
+   "task": "native-benchmark-1024x256",
+   "slug": "llama_cpp_mlboydaisuke_edge-llm-bench-files_MiniCPM5-2B_MiniCPM5-2B-Q4_0-emb-Q8_0_gguf_native-benchmark-1024x256_ctx2048",
+   "tag": "b13683",
+   "counts": true,
+   "pinned": "b13368",
+   "capture": "llama_cpp_mlboydaisuke_edge-llm-bench-files_MiniCPM5-2B_MiniCPM5-2B-Q4_0-emb-Q8_0_gguf_native-benchmark-1024x256_ctx2048_besideb13683.jsonl",
+   "order": [
+    "old",
+    "new",
+    "new",
+    "old"
+   ],
+   "launches": [
+    {
+     "side": "old",
+     "file": "llama_cpp_mlboydaisuke_edge-llm-bench-files_MiniCPM5-2B_MiniCPM5-2B-Q4_0-emb-Q8_0_gguf_native-benchmark-1024x256_ctx2048.jsonl",
+     "started": "2026-12-30T23:02:26Z",
+     "ids": [
+      "3DB451FB-6509-40AE-BE54-D5C8F439748F",
+      "EEB377FB-26D9-44EC-9C26-B38BA3FB4435",
+      "00594328-2D59-43E9-B690-4081465ABF49",
+      "93EA31F0-1C8B-4993-914F-917580E1455E"
+     ],
+     "busyOthers": [
+      "another app:45%"
+     ],
+     "decode": 207.24815454154123,
+     "prefill": 3079.9677558266153,
+     "ttftMS": 332.47101306915283,
+     "peakMemoryMB": 2241.4711303710938,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "llama_cpp_mlboydaisuke_edge-llm-bench-files_MiniCPM5-2B_MiniCPM5-2B-Q4_0-emb-Q8_0_gguf_native-benchmark-1024x256_ctx2048_besideb13683.jsonl",
+     "started": "2026-12-30T23:03:54Z",
+     "ids": [
+      "740CA2EF-2A29-4EDC-8840-2262BB4F41CA",
+      "FFE2C1AB-FD91-4C90-9777-1FEA96EEAF22",
+      "AC3F7212-164E-4B51-84ED-DE1BBDE6FD63",
+      "F52D4687-BE33-4969-9C59-96C92EDDACF5"
+     ],
+     "busyOthers": [],
+     "decode": 207.9146186350482,
+     "prefill": 3089.837842348726,
+     "ttftMS": 331.4089775085449,
+     "peakMemoryMB": 2232.20548248291,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "llama_cpp_mlboydaisuke_edge-llm-bench-files_MiniCPM5-2B_MiniCPM5-2B-Q4_0-emb-Q8_0_gguf_native-benchmark-1024x256_ctx2048_besideb13683.jsonl",
+     "started": "2026-12-30T23:05:18Z",
+     "ids": [
+      "BDD2154F-5B22-4E49-805E-34AD9181D5D1",
+      "5EBA69D5-DA70-40E5-BA88-CDA259898F1D",
+      "75BEDE54-5DBD-4E69-91F0-9290443D6287",
+      "D1446FDB-4B3F-43B9-805E-9B87ABE38A0B"
+     ],
+     "busyOthers": [
+      "another app:43%"
+     ],
+     "decode": 208.19097670904887,
+     "prefill": 3086.2620741491787,
+     "ttftMS": 331.792950630188,
+     "peakMemoryMB": 2225.45548248291,
+     "warmRuns": 3
+    },
+    {
+     "side": "old",
+     "file": "beside/llama_cpp_mlboydaisuke_edge-llm-bench-files_MiniCPM5-2B_MiniCPM5-2B-Q4_0-emb-Q8_0_gguf_native-benchmark-1024x256_ctx2048_besideb13683.old2.jsonl",
+     "started": "2026-12-30T23:06:46Z",
+     "ids": [
+      "9C8C78B7-F44B-47E1-AF3A-95C599B85B88",
+      "4D600950-7417-48D8-8E4D-367AD01ADD32",
+      "E0F35D38-2F0B-43B1-B963-7EA44711C48A",
+      "2B4341D0-306B-4906-8716-F95093B540D5"
+     ],
+     "busyOthers": [
+      "another app:46%"
+     ],
+     "decode": 206.82574298532685,
+     "prefill": 3074.5021584314836,
+     "ttftMS": 333.0620527267456,
+     "peakMemoryMB": 2244.9398345947266,
+     "warmRuns": 3
+    }
+   ],
+   "old": {
+    "decode": 207.03694876343405,
+    "prefill": 3078.824509777906,
+    "ttftMS": 332.59451389312744,
+    "peakMemoryMB": 2243.24454498291,
+    "warmRuns": 6
+   },
+   "new": {
+    "decode": 208.12345512074359,
+    "prefill": 3086.2620741491787,
+    "ttftMS": 331.792950630188,
+    "peakMemoryMB": 2228.92423248291,
+    "warmRuns": 6
+   },
+   "changePct": {
+    "decode": 0.5,
+    "prefill": 0.2,
+    "ttftMS": -0.2,
+    "peakMemoryMB": -0.6
+   },
+   "driftPct": {
+    "old": {
+     "decode": -0.2,
+     "prefill": -0.2,
+     "ttftMS": 0.2,
+     "peakMemoryMB": 0.2
+    },
+    "new": {
+     "decode": 0.1,
+     "prefill": -0.1,
+     "ttftMS": 0.1,
+     "peakMemoryMB": -0.3
+    }
+   },
+   "programs": {
+    "old": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13368",
+     "mlx-swift": "0.33.0",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "751a6eb7540847ed9426302e8ddc6bfa9bf00f1c",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "58277a70e0586b69a0e5c30e1f66b177fd10b285b2528127370d45db1d0ba276",
+     "program_sha256": "fa0d125abeee22a0a8b8412bffb0e111b89e49ffef263e215d95149b3076e343"
+    },
+    "new": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13683",
+     "mlx-swift": "0.33.0",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "751a6eb7540847ed9426302e8ddc6bfa9bf00f1c",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "58277a70e0586b69a0e5c30e1f66b177fd10b285b2528127370d45db1d0ba276",
+     "program_sha256": "623284b9db2355b09edff1b6d7e84b33cfc73edc5ef8b2ff1bdf5ad919a63c2f",
+     "release": null
+    }
+   },
+   "differences": [
+    "another build than the one ops/beside-pins.json names, from 751a6eb75"
+   ]
+  },
+  {
+   "runtime": "mlx-swift",
+   "model": "openbmb/MiniCPM5-2B-MLX",
+   "task": "native-benchmark-1024x256",
+   "slug": "mlx-swift_openbmb_MiniCPM5-2B-MLX_native-benchmark-1024x256_ctx2048",
+   "tag": "0.33.1",
+   "counts": false,
+   "reason": "launch-failed",
+   "detail": "launch 2 of 4 (new) says SPREAD 5.1; decode by launch, not counted: old 213.7, new 163.0, new 168.7, old 214.6 tok/s"
+  },
+  {
+   "runtime": "mlx-swift",
+   "model": "mlx-community/Qwen3-4B-4bit",
+   "task": "native-benchmark-1024x256",
+   "slug": "mlx-swift_mlx-community_Qwen3-4B-4bit_native-benchmark-1024x256",
+   "tag": "0.33.1",
+   "counts": true,
+   "pinned": "0.33.0",
+   "capture": "mlx-swift_mlx-community_Qwen3-4B-4bit_native-benchmark-1024x256_beside0_33_1.jsonl",
+   "order": [
+    "old",
+    "new",
+    "new",
+    "old"
+   ],
+   "launches": [
+    {
+     "side": "old",
+     "file": "mlx-swift_mlx-community_Qwen3-4B-4bit_native-benchmark-1024x256.jsonl",
+     "started": "2026-12-30T23:15:23Z",
+     "ids": [
+      "A4F80632-2574-470B-9CA1-BC7803E6137E",
+      "29D1D474-C589-43DB-A56E-383B5D4CA828",
+      "6A38C711-33F7-467F-8822-7DF7F430911C",
+      "8793E81A-795C-4DB6-BD80-D4A40019ABB6"
+     ],
+     "busyOthers": [],
+     "decode": 139.67738525586165,
+     "prefill": 1701.8135630224597,
+     "ttftMS": 601.7110347747803,
+     "peakMemoryMB": 3448.190658569336,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "mlx-swift_mlx-community_Qwen3-4B-4bit_native-benchmark-1024x256_beside0_33_1.jsonl",
+     "started": "2026-12-30T23:16:51Z",
+     "ids": [
+      "0DD2E057-B658-489A-8995-948574C1360B",
+      "F686A154-3313-4A14-97DD-D862FF56ACA5",
+      "A9F9D7B7-4EBF-4D3F-B07F-22AE7AEBF848",
+      "5E16B212-6C9D-4680-9EE3-6C29D2A850F7"
+     ],
+     "busyOthers": [],
+     "decode": 141.04007440404942,
+     "prefill": 1708.6688636191393,
+     "ttftMS": 599.2969274520874,
+     "peakMemoryMB": 3382.846908569336,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "mlx-swift_mlx-community_Qwen3-4B-4bit_native-benchmark-1024x256_beside0_33_1.jsonl",
+     "started": "2026-12-30T23:18:18Z",
+     "ids": [
+      "DAFF5CE7-3C49-45F2-AE15-84AA86A594D5",
+      "2DE86229-FA90-42DF-8A90-96BF147F1C98",
+      "09493E80-B616-4136-ABA9-9BDB59BE4FD3",
+      "187B2EFA-ACE7-437A-B5BA-EAE6E77C255F"
+     ],
+     "busyOthers": [],
+     "decode": 141.37928694393983,
+     "prefill": 1703.3936047097309,
+     "ttftMS": 601.1528968811035,
+     "peakMemoryMB": 3389.628089904785,
+     "warmRuns": 3
+    },
+    {
+     "side": "old",
+     "file": "beside/mlx-swift_mlx-community_Qwen3-4B-4bit_native-benchmark-1024x256_beside0_33_1.old2.jsonl",
+     "started": "2026-12-30T23:19:45Z",
+     "ids": [
+      "6C9E9FDB-3509-4AA4-903D-09E2C3B3906C",
+      "E90FDF1D-2FAD-40C4-8C1A-B20745069D6B",
+      "31090C8B-A2BD-49EA-B18B-9FD96225266A",
+      "E1768DF4-D993-4705-B103-5A6509928172"
+     ],
+     "busyOthers": [],
+     "decode": 140.16790826898398,
+     "prefill": 1711.252796395624,
+     "ttftMS": 598.3920097351074,
+     "peakMemoryMB": 3459.409454345703,
+     "warmRuns": 3
+    }
+   ],
+   "old": {
+    "decode": 139.73417568198911,
+    "prefill": 1707.4125120440547,
+    "ttftMS": 599.7399687767029,
+    "peakMemoryMB": 3452.7297439575195,
+    "warmRuns": 6
+   },
+   "new": {
+    "decode": 141.20968067399463,
+    "prefill": 1707.8812381290836,
+    "ttftMS": 599.5734333992004,
+    "peakMemoryMB": 3386.674964904785,
+    "warmRuns": 6
+   },
+   "changePct": {
+    "decode": 1.1,
+    "prefill": 0.0,
+    "ttftMS": -0.0,
+    "peakMemoryMB": -1.9
+   },
+   "driftPct": {
+    "old": {
+     "decode": 0.4,
+     "prefill": 0.6,
+     "ttftMS": -0.6,
+     "peakMemoryMB": 0.3
+    },
+    "new": {
+     "decode": 0.2,
+     "prefill": -0.3,
+     "ttftMS": 0.3,
+     "peakMemoryMB": 0.2
+    }
+   },
+   "programs": {
+    "old": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13368",
+     "mlx-swift": "0.33.0",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "751a6eb7540847ed9426302e8ddc6bfa9bf00f1c",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "58277a70e0586b69a0e5c30e1f66b177fd10b285b2528127370d45db1d0ba276",
+     "program_sha256": "fa0d125abeee22a0a8b8412bffb0e111b89e49ffef263e215d95149b3076e343"
+    },
+    "new": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13368",
+     "mlx-swift": "0.33.1",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "751a6eb7540847ed9426302e8ddc6bfa9bf00f1c",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "58277a70e0586b69a0e5c30e1f66b177fd10b285b2528127370d45db1d0ba276",
+     "program_sha256": "832a5309f8c467f8d3785527d6d67b309d8ef5e1173b8e2b69cf01442ef853d0",
+     "release": null
+    }
+   },
+   "differences": [
+    "another build than the one ops/beside-pins.json names, from 751a6eb75"
+   ]
+  },
+  {
+   "runtime": "llama.cpp",
+   "model": "mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf",
+   "task": "native-benchmark-1024x256",
+   "slug": "llama_cpp_mlboydaisuke_edge-llm-bench-files_Qwen3-4B_Qwen3-4B-Q4_0-pure_gguf_native-benchmark-1024x256_ctx2048",
+   "tag": "b13683",
+   "counts": true,
+   "pinned": "b13368",
+   "capture": "llama_cpp_mlboydaisuke_edge-llm-bench-files_Qwen3-4B_Qwen3-4B-Q4_0-pure_gguf_native-benchmark-1024x256_ctx2048_besideb13683.jsonl",
+   "order": [
+    "old",
+    "new",
+    "new",
+    "old"
+   ],
+   "launches": [
+    {
+     "side": "old",
+     "file": "llama_cpp_mlboydaisuke_edge-llm-bench-files_Qwen3-4B_Qwen3-4B-Q4_0-pure_gguf_native-benchmark-1024x256_ctx2048.jsonl",
+     "started": "2026-12-30T23:21:17Z",
+     "ids": [
+      "01774E5B-697D-4CF5-8192-14FE62F9E8A1",
+      "65C77525-63A4-4FAF-96D5-B598A27BCD54",
+      "9075340D-F736-428E-B0B2-4AB85EA19B00",
+      "1E5B4D8A-158F-4C18-B195-1690A72FEA42"
+     ],
+     "busyOthers": [],
+     "decode": 141.06182189965628,
+     "prefill": 1714.097288832182,
+     "ttftMS": 597.3989963531494,
+     "peakMemoryMB": 3191.612373352051,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "llama_cpp_mlboydaisuke_edge-llm-bench-files_Qwen3-4B_Qwen3-4B-Q4_0-pure_gguf_native-benchmark-1024x256_ctx2048_besideb13683.jsonl",
+     "started": "2026-12-30T23:22:50Z",
+     "ids": [
+      "AAE68F12-B94A-4D73-89F0-4DFAA862BC62",
+      "682B49DD-C1A1-478F-A757-04A0451698B5",
+      "08BB37BE-E6B3-4D55-B2DC-B3CDCB951D79",
+      "3A9684FF-E450-4525-9789-CC64D2894806"
+     ],
+     "busyOthers": [],
+     "decode": 141.41447594150156,
+     "prefill": 1718.2071925620864,
+     "ttftMS": 595.9700345993042,
+     "peakMemoryMB": 3186.3156814575195,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "llama_cpp_mlboydaisuke_edge-llm-bench-files_Qwen3-4B_Qwen3-4B-Q4_0-pure_gguf_native-benchmark-1024x256_ctx2048_besideb13683.jsonl",
+     "started": "2026-12-30T23:24:18Z",
+     "ids": [
+      "1BFAD000-BC97-476C-80AC-CA4B5111B51E",
+      "E68BFC62-D3A4-46AB-956C-7C9F756F1D6F",
+      "AE6BD532-3D81-4E47-BBA6-CE7CC55A30F0",
+      "4A5C4F12-2BF7-4A4C-8A1F-D01B0AB4FC34"
+     ],
+     "busyOthers": [
+      "another app:39%"
+     ],
+     "decode": 142.045370423125,
+     "prefill": 1715.2199256159963,
+     "ttftMS": 597.0079898834229,
+     "peakMemoryMB": 3180.5500106811523,
+     "warmRuns": 3
+    },
+    {
+     "side": "old",
+     "file": "beside/llama_cpp_mlboydaisuke_edge-llm-bench-files_Qwen3-4B_Qwen3-4B-Q4_0-pure_gguf_native-benchmark-1024x256_ctx2048_besideb13683.old2.jsonl",
+     "started": "2026-12-30T23:25:49Z",
+     "ids": [
+      "2CE34E48-8567-4E82-B7C2-9653DCC07CE2",
+      "9C540E97-9175-47ED-908C-AB39B363D4BE",
+      "7F7AEDEE-1A8C-4932-A3F6-208A726248E1",
+      "88B30E94-A00C-4A7D-9A7C-D4FCAA99AAF7"
+     ],
+     "busyOthers": [],
+     "decode": 140.79289534932167,
+     "prefill": 1713.3659703778908,
+     "ttftMS": 597.6539850234985,
+     "peakMemoryMB": 3204.2843170166016,
+     "warmRuns": 3
+    }
+   ],
+   "old": {
+    "decode": 140.9972303363036,
+    "prefill": 1713.7316296050362,
+    "ttftMS": 597.526490688324,
+    "peakMemoryMB": 3197.979595184326,
+    "warmRuns": 6
+   },
+   "new": {
+    "decode": 141.9422680996098,
+    "prefill": 1717.2180557230695,
+    "ttftMS": 596.3134765625,
+    "peakMemoryMB": 3183.542221069336,
+    "warmRuns": 6
+   },
+   "changePct": {
+    "decode": 0.7,
+    "prefill": 0.2,
+    "ttftMS": -0.2,
+    "peakMemoryMB": -0.5
+   },
+   "driftPct": {
+    "old": {
+     "decode": -0.2,
+     "prefill": -0.0,
+     "ttftMS": 0.0,
+     "peakMemoryMB": 0.4
+    },
+    "new": {
+     "decode": 0.4,
+     "prefill": -0.2,
+     "ttftMS": 0.2,
+     "peakMemoryMB": -0.2
+    }
+   },
+   "programs": {
+    "old": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13368",
+     "mlx-swift": "0.33.0",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "751a6eb7540847ed9426302e8ddc6bfa9bf00f1c",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "58277a70e0586b69a0e5c30e1f66b177fd10b285b2528127370d45db1d0ba276",
+     "program_sha256": "fa0d125abeee22a0a8b8412bffb0e111b89e49ffef263e215d95149b3076e343"
+    },
+    "new": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13683",
+     "mlx-swift": "0.33.0",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "751a6eb7540847ed9426302e8ddc6bfa9bf00f1c",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "58277a70e0586b69a0e5c30e1f66b177fd10b285b2528127370d45db1d0ba276",
+     "program_sha256": "623284b9db2355b09edff1b6d7e84b33cfc73edc5ef8b2ff1bdf5ad919a63c2f",
+     "release": null
+    }
+   },
+   "differences": [
+    "another build than the one ops/beside-pins.json names, from 751a6eb75",
+    "other programs used the CPU beside the launches (old new new old): nothing; nothing; another app:39%; nothing"
+   ]
+  },
+  {
+   "runtime": "mlx-swift",
+   "model": "mlx-community/gemma-4-26b-a4b-it-4bit",
+   "task": "native-benchmark-1024x256",
+   "slug": "mlx-swift_mlx-community_gemma-4-26b-a4b-it-4bit_native-benchmark-1024x256",
+   "tag": "0.33.1",
+   "counts": true,
+   "pinned": "0.33.0",
+   "capture": "mlx-swift_mlx-community_gemma-4-26b-a4b-it-4bit_native-benchmark-1024x256_beside0_33_1.jsonl",
+   "order": [
+    "old",
+    "new",
+    "new",
+    "old"
+   ],
+   "launches": [
+    {
+     "side": "old",
+     "file": "mlx-swift_mlx-community_gemma-4-26b-a4b-it-4bit_native-benchmark-1024x256.jsonl",
+     "started": "2026-12-30T23:29:04Z",
+     "ids": [
+      "76E77D47-6B03-4E15-8E28-355384DAF8C0",
+      "236925E1-ECF6-44ED-85B3-28C25A1171BD",
+      "36B356EE-9EF6-4D21-8BE9-084ED8EFF4E6",
+      "8E37BF2F-FF08-4CA6-8A75-C9801ED081CE"
+     ],
+     "busyOthers": [],
+     "decode": 117.10094396348626,
+     "prefill": 1679.5806201903551,
+     "ttftMS": 609.6760034561157,
+     "peakMemoryMB": 14983.823623657227,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "mlx-swift_mlx-community_gemma-4-26b-a4b-it-4bit_native-benchmark-1024x256_beside0_33_1.jsonl",
+     "started": "2026-12-30T23:30:36Z",
+     "ids": [
+      "5BD5CD30-0010-4AC3-9EB1-EF6CC7354AFC",
+      "5DA5696E-4EF3-4C62-83A5-3CF5AA782E07",
+      "84F31DF3-2809-4211-B244-66C0DC61871C",
+      "99C75C85-1605-44B1-B69E-3864DBF433C2"
+     ],
+     "busyOthers": [
+      "another app:27%",
+      "another app:83%"
+     ],
+     "decode": 105.32903486233673,
+     "prefill": 1673.637206076187,
+     "ttftMS": 611.841082572937,
+     "peakMemoryMB": 14972.432884216309,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "mlx-swift_mlx-community_gemma-4-26b-a4b-it-4bit_native-benchmark-1024x256_beside0_33_1.jsonl",
+     "started": "2026-12-30T23:32:06Z",
+     "ids": [
+      "1D264B76-D4D0-46EB-B06B-74ECA6424328",
+      "E7C1768E-6E89-4999-8861-2FB653C4B422",
+      "AE055001-1E98-4BE1-A045-258D93DEF94E",
+      "9146B515-4831-4819-A91A-5251BB0B829B"
+     ],
+     "busyOthers": [
+      "another app:86%",
+      "bash:23%"
+     ],
+     "decode": 108.05421620698787,
+     "prefill": 1674.4094088880433,
+     "ttftMS": 611.5589141845703,
+     "peakMemoryMB": 14968.198783874512,
+     "warmRuns": 3
+    },
+    {
+     "side": "old",
+     "file": "beside/mlx-swift_mlx-community_gemma-4-26b-a4b-it-4bit_native-benchmark-1024x256_beside0_33_1.old2.jsonl",
+     "started": "2026-12-30T23:33:36Z",
+     "ids": [
+      "7C727FBA-BFD0-4095-9253-D8C6404C617B",
+      "E93D2C88-92CA-43A4-A3E4-98602CDEFA88",
+      "5F0F3DAD-152D-428E-9B40-80DF9F4E1A04",
+      "B0F2542A-C751-45F2-B269-2D0467A46892"
+     ],
+     "busyOthers": [
+      "another app:90%",
+      "another app:93%",
+      "mds:55%"
+     ],
+     "decode": 116.5479450419204,
+     "prefill": 1680.01850029337,
+     "ttftMS": 609.5170974731445,
+     "peakMemoryMB": 14984.77702331543,
+     "warmRuns": 3
+    }
+   ],
+   "old": {
+    "decode": 116.96493600880788,
+    "prefill": 1679.7995602418625,
+    "ttftMS": 609.5965504646301,
+    "peakMemoryMB": 14984.70671081543,
+    "warmRuns": 6
+   },
+   "new": {
+    "decode": 106.37848391118702,
+    "prefill": 1674.0233074821153,
+    "ttftMS": 611.6999983787537,
+    "peakMemoryMB": 14970.31583404541,
+    "warmRuns": 6
+   },
+   "changePct": {
+    "decode": -9.1,
+    "prefill": -0.3,
+    "ttftMS": 0.3,
+    "peakMemoryMB": -0.1
+   },
+   "driftPct": {
+    "old": {
+     "decode": -0.5,
+     "prefill": 0.0,
+     "ttftMS": -0.0,
+     "peakMemoryMB": 0.0
+    },
+    "new": {
+     "decode": 2.6,
+     "prefill": 0.0,
+     "ttftMS": -0.0,
+     "peakMemoryMB": -0.0
+    }
+   },
+   "programs": {
+    "old": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13368",
+     "mlx-swift": "0.33.0",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "751a6eb7540847ed9426302e8ddc6bfa9bf00f1c",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "58277a70e0586b69a0e5c30e1f66b177fd10b285b2528127370d45db1d0ba276",
+     "program_sha256": "fa0d125abeee22a0a8b8412bffb0e111b89e49ffef263e215d95149b3076e343"
+    },
+    "new": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13368",
+     "mlx-swift": "0.33.1",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "751a6eb7540847ed9426302e8ddc6bfa9bf00f1c",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "58277a70e0586b69a0e5c30e1f66b177fd10b285b2528127370d45db1d0ba276",
+     "program_sha256": "832a5309f8c467f8d3785527d6d67b309d8ef5e1173b8e2b69cf01442ef853d0",
+     "release": null
+    }
+   },
+   "differences": [
+    "another build than the one ops/beside-pins.json names, from 751a6eb75",
+    "other programs used the CPU beside the launches (old new new old): nothing; another app:27%, another app:83%; another app:86%, bash:23%; another app:90%, another app:93%, mds:55%"
+   ]
+  },
+  {
+   "runtime": "llama.cpp",
+   "model": "mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf",
+   "task": "native-benchmark-1024x256",
+   "slug": "llama_cpp_mlboydaisuke_edge-llm-bench-files_gemma-4-26B-A4B-it_gemma-4-26B-A4B-it-Q4_0-pure_gguf_native-benchmark-1024x256_ctx2048",
+   "tag": "b13683",
+   "counts": true,
+   "pinned": "b13368",
+   "capture": "llama_cpp_mlboydaisuke_edge-llm-bench-files_gemma-4-26B-A4B-it_gemma-4-26B-A4B-it-Q4_0-pure_gguf_native-benchmark-1024x256_ctx2048_besideb13683.jsonl",
+   "order": [
+    "old",
+    "new",
+    "new",
+    "old"
+   ],
+   "launches": [
+    {
+     "side": "old",
+     "file": "llama_cpp_mlboydaisuke_edge-llm-bench-files_gemma-4-26B-A4B-it_gemma-4-26B-A4B-it-Q4_0-pure_gguf_native-benchmark-1024x256_ctx2048.jsonl",
+     "started": "2026-12-30T23:35:14Z",
+     "ids": [
+      "D0261CA3-E1C6-4CAE-9AAC-239A2E6226BD",
+      "9D34182B-D5F4-4007-88CB-A2D0B63FB6D6",
+      "01DE0199-D382-4EEA-A528-451D8666CB13",
+      "AC32FC58-C12D-4D0D-A24D-1CBFB5832F46"
+     ],
+     "busyOthers": [
+      "another app:92%",
+      "loginwindow:21%"
+     ],
+     "decode": 125.46064209416943,
+     "prefill": 1656.4807926793405,
+     "ttftMS": 618.1780099868774,
+     "peakMemoryMB": 14940.96452331543,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "llama_cpp_mlboydaisuke_edge-llm-bench-files_gemma-4-26B-A4B-it_gemma-4-26B-A4B-it-Q4_0-pure_gguf_native-benchmark-1024x256_ctx2048_besideb13683.jsonl",
+     "started": "2026-12-30T23:36:53Z",
+     "ids": [
+      "B0948EE2-09D1-4497-AAA0-903DCFA7096D",
+      "D6A43E31-97B9-4228-9A22-C698162FA8EA",
+      "771A052C-596B-4840-B93D-138E93CEBBA4",
+      "FDA9145A-BCDF-4622-A1CD-1AD699B466AC"
+     ],
+     "busyOthers": [
+      "another app:96%"
+     ],
+     "decode": 126.36036125761429,
+     "prefill": 1668.5348815797397,
+     "ttftMS": 613.7120723724365,
+     "peakMemoryMB": 14931.714546203613,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "llama_cpp_mlboydaisuke_edge-llm-bench-files_gemma-4-26B-A4B-it_gemma-4-26B-A4B-it-Q4_0-pure_gguf_native-benchmark-1024x256_ctx2048_besideb13683.jsonl",
+     "started": "2026-12-30T23:38:26Z",
+     "ids": [
+      "EAB8ACAC-0924-418C-9B91-4979DB5FB435",
+      "B201E45C-DAD3-42F6-9109-514AF4D33845",
+      "457C8F49-4470-4ABF-A3E5-762E6EA032AC",
+      "EC064D12-3D8D-4C92-B262-3526EEE980D2"
+     ],
+     "busyOthers": [
+      "another app:95%"
+     ],
+     "decode": 126.8336800500197,
+     "prefill": 1669.6560525104023,
+     "ttftMS": 613.2999658584595,
+     "peakMemoryMB": 14921.54264831543,
+     "warmRuns": 3
+    },
+    {
+     "side": "old",
+     "file": "beside/llama_cpp_mlboydaisuke_edge-llm-bench-files_gemma-4-26B-A4B-it_gemma-4-26B-A4B-it-Q4_0-pure_gguf_native-benchmark-1024x256_ctx2048_besideb13683.old2.jsonl",
+     "started": "2026-12-30T23:40:04Z",
+     "ids": [
+      "B394F230-34B3-48A1-AEB3-722F555FB8E2",
+      "4D91237C-FBD6-47B3-A4FD-12726DC4F8E3",
+      "51BF6915-B503-4B25-8E8A-B5CACC094E8D",
+      "D21B91A0-322A-4359-AD89-8F2619C35C13"
+     ],
+     "busyOthers": [
+      "another app:97%"
+     ],
+     "decode": 126.25924812328304,
+     "prefill": 1662.6451108280442,
+     "ttftMS": 615.8860921859741,
+     "peakMemoryMB": 14949.511329650879,
+     "warmRuns": 3
+    }
+   ],
+   "old": {
+    "decode": 126.134158583852,
+    "prefill": 1658.7147252376553,
+    "ttftMS": 617.3459887504578,
+    "peakMemoryMB": 14945.261363983154,
+    "warmRuns": 6
+   },
+   "new": {
+    "decode": 126.74818734710996,
+    "prefill": 1669.095467045071,
+    "ttftMS": 613.506019115448,
+    "peakMemoryMB": 14926.519222259521,
+    "warmRuns": 6
+   },
+   "changePct": {
+    "decode": 0.5,
+    "prefill": 0.6,
+    "ttftMS": -0.6,
+    "peakMemoryMB": -0.1
+   },
+   "driftPct": {
+    "old": {
+     "decode": 0.6,
+     "prefill": 0.4,
+     "ttftMS": -0.4,
+     "peakMemoryMB": 0.1
+    },
+    "new": {
+     "decode": 0.4,
+     "prefill": 0.1,
+     "ttftMS": -0.1,
+     "peakMemoryMB": -0.1
+    }
+   },
+   "programs": {
+    "old": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13368",
+     "mlx-swift": "0.33.0",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "751a6eb7540847ed9426302e8ddc6bfa9bf00f1c",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "58277a70e0586b69a0e5c30e1f66b177fd10b285b2528127370d45db1d0ba276",
+     "program_sha256": "fa0d125abeee22a0a8b8412bffb0e111b89e49ffef263e215d95149b3076e343"
+    },
+    "new": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13683",
+     "mlx-swift": "0.33.0",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "751a6eb7540847ed9426302e8ddc6bfa9bf00f1c",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "58277a70e0586b69a0e5c30e1f66b177fd10b285b2528127370d45db1d0ba276",
+     "program_sha256": "623284b9db2355b09edff1b6d7e84b33cfc73edc5ef8b2ff1bdf5ad919a63c2f",
+     "release": null
+    }
+   },
+   "differences": [
+    "another build than the one ops/beside-pins.json names, from 751a6eb75",
+    "other programs used the CPU beside the launches (old new new old): another app:92%, loginwindow:21%; another app:96%; another app:95%; another app:97%"
+   ]
+  },
+  {
+   "runtime": "mlx-swift",
+   "model": "mlx-community/Qwen3.8-27B-4bit",
+   "task": "native-benchmark-1024x256",
+   "slug": "mlx-swift_mlx-community_Qwen3_8-27B-4bit_native-benchmark-1024x256",
+   "tag": "0.33.1",
+   "counts": true,
+   "pinned": "0.33.0",
+   "capture": "mlx-swift_mlx-community_Qwen3_8-27B-4bit_native-benchmark-1024x256_beside0_33_1.jsonl",
+   "order": [
+    "old",
+    "new",
+    "new",
+    "old"
+   ],
+   "launches": [
+    {
+     "side": "old",
+     "file": "mlx-swift_mlx-community_Qwen3_8-27B-4bit_native-benchmark-1024x256.jsonl",
+     "started": "2026-12-30T23:44:23Z",
+     "ids": [
+      "F6B6BE6E-B7BE-4905-8C28-6D22FE75CF1C",
+      "52A6BF6F-BEE7-4425-8671-16E962F70D4D",
+      "38A00EDA-FCD0-4493-B397-E7F12DF097CF",
+      "BFF61EAF-622D-4D43-AE67-262B1DBCDE8D"
+     ],
+     "busyOthers": [
+      "another app:98%"
+     ],
+     "decode": 29.38318858063314,
+     "prefill": 259.69875960095334,
+     "ttftMS": 3943.029999732971,
+     "peakMemoryMB": 16616.152137756348,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "mlx-swift_mlx-community_Qwen3_8-27B-4bit_native-benchmark-1024x256_beside0_33_1.jsonl",
+     "started": "2026-12-30T23:46:35Z",
+     "ids": [
+      "78F4F676-8F7B-48BF-99D8-A9C4FEBB07B7",
+      "29467072-0B3A-4A74-8F29-37E209B33418",
+      "BB76356E-8B65-4FF9-8C4E-EDD6E84AB767",
+      "44DAF94B-107C-443A-9970-FCF5B41D333F"
+     ],
+     "busyOthers": [
+      "another app:43%"
+     ],
+     "decode": 28.94191083133553,
+     "prefill": 259.2809349035394,
+     "ttftMS": 3949.384093284607,
+     "peakMemoryMB": 16614.433364868164,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "mlx-swift_mlx-community_Qwen3_8-27B-4bit_native-benchmark-1024x256_beside0_33_1.jsonl",
+     "started": "2026-12-30T23:48:44Z",
+     "ids": [
+      "B3DDD8D0-79EA-4DDB-844B-67FDB738CC58",
+      "57434D09-2B0B-45BD-90E7-B031682B45FF",
+      "C40FB8EC-3273-4672-BB6A-717F95AF6BE8",
+      "0F8F2AE4-51DA-40C3-9165-1491AEB69879"
+     ],
+     "busyOthers": [],
+     "decode": 28.98429599315072,
+     "prefill": 259.32467512393566,
+     "ttftMS": 3948.717951774597,
+     "peakMemoryMB": 16623.9022064209,
+     "warmRuns": 3
+    },
+    {
+     "side": "old",
+     "file": "beside/mlx-swift_mlx-community_Qwen3_8-27B-4bit_native-benchmark-1024x256_beside0_33_1.old2.jsonl",
+     "started": "2026-12-30T23:50:53Z",
+     "ids": [
+      "82997187-683C-4DA8-8F91-51FBCBEDB009",
+      "E5B1D438-D8A8-419D-A592-57D65D023857",
+      "B5B1463F-9C92-403A-A5F9-3A1434690633",
+      "99B87C65-EC19-4113-A9E1-DA13ED48C991"
+     ],
+     "busyOthers": [],
+     "decode": 29.373626787879246,
+     "prefill": 259.6102018942562,
+     "ttftMS": 3944.3750381469727,
+     "peakMemoryMB": 16624.417739868164,
+     "warmRuns": 3
+    }
+   ],
+   "old": {
+    "decode": 29.378407684256192,
+    "prefill": 259.6544807476048,
+    "ttftMS": 3943.702518939972,
+    "peakMemoryMB": 16620.363063812256,
+    "warmRuns": 6
+   },
+   "new": {
+    "decode": 28.98047402753437,
+    "prefill": 259.3028050137375,
+    "ttftMS": 3949.051022529602,
+    "peakMemoryMB": 16619.19903564453,
+    "warmRuns": 6
+   },
+   "changePct": {
+    "decode": -1.4,
+    "prefill": -0.1,
+    "ttftMS": 0.1,
+    "peakMemoryMB": -0.0
+   },
+   "driftPct": {
+    "old": {
+     "decode": -0.0,
+     "prefill": -0.0,
+     "ttftMS": 0.0,
+     "peakMemoryMB": 0.0
+    },
+    "new": {
+     "decode": 0.1,
+     "prefill": 0.0,
+     "ttftMS": -0.0,
+     "peakMemoryMB": 0.1
+    }
+   },
+   "programs": {
+    "old": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13368",
+     "mlx-swift": "0.33.0",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "751a6eb7540847ed9426302e8ddc6bfa9bf00f1c",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "58277a70e0586b69a0e5c30e1f66b177fd10b285b2528127370d45db1d0ba276",
+     "program_sha256": "fa0d125abeee22a0a8b8412bffb0e111b89e49ffef263e215d95149b3076e343"
+    },
+    "new": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13368",
+     "mlx-swift": "0.33.1",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "751a6eb7540847ed9426302e8ddc6bfa9bf00f1c",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "58277a70e0586b69a0e5c30e1f66b177fd10b285b2528127370d45db1d0ba276",
+     "program_sha256": "832a5309f8c467f8d3785527d6d67b309d8ef5e1173b8e2b69cf01442ef853d0",
+     "release": null
+    }
+   },
+   "differences": [
+    "another build than the one ops/beside-pins.json names, from 751a6eb75"
+   ]
+  },
+  {
+   "runtime": "llama.cpp",
+   "model": "unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M",
+   "task": "native-benchmark-1024x256",
+   "slug": "llama_cpp_unsloth_Qwen3_8-27B-GGUF_UD-Q4_K_M_native-benchmark-1024x256_ctx2048",
+   "tag": "b13683",
+   "counts": true,
+   "pinned": "b13368",
+   "capture": "llama_cpp_unsloth_Qwen3_8-27B-GGUF_UD-Q4_K_M_native-benchmark-1024x256_ctx2048_besideb13683.jsonl",
+   "order": [
+    "old",
+    "new",
+    "new",
+    "old"
+   ],
+   "launches": [
+    {
+     "side": "old",
+     "file": "llama_cpp_unsloth_Qwen3_8-27B-GGUF_UD-Q4_K_M_native-benchmark-1024x256_ctx2048.jsonl",
+     "started": "2026-12-30T23:53:14Z",
+     "ids": [
+      "423B5BCD-EB86-4F5C-A2CA-D5574B04F4B0",
+      "4B0C95F5-70EE-4DB8-8D19-6F0C0D3841F1",
+      "C5F541C9-D115-4B5C-9229-04448830458C",
+      "CA2B61C4-E1A3-4C30-B32D-7F0395E2899D"
+     ],
+     "busyOthers": [],
+     "decode": 25.092655881902388,
+     "prefill": 247.7612578568534,
+     "ttftMS": 4133.010983467102,
+     "peakMemoryMB": 16756.481452941895,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "llama_cpp_unsloth_Qwen3_8-27B-GGUF_UD-Q4_K_M_native-benchmark-1024x256_ctx2048_besideb13683.jsonl",
+     "started": "2026-12-30T23:55:41Z",
+     "ids": [
+      "60FD853E-5241-4DF7-8946-6C476A49F456",
+      "DFA567BB-F9B8-4152-B66D-D90734A8F344",
+      "FD7B6A50-7FC7-4769-AE7B-B3136C479E3E",
+      "D3B2A83B-CAB3-4000-B8B9-57A42C335DBD"
+     ],
+     "busyOthers": [],
+     "decode": 25.39141386714136,
+     "prefill": 247.47922460912966,
+     "ttftMS": 4137.721061706543,
+     "peakMemoryMB": 16743.55955505371,
+     "warmRuns": 3
+    },
+    {
+     "side": "new",
+     "file": "llama_cpp_unsloth_Qwen3_8-27B-GGUF_UD-Q4_K_M_native-benchmark-1024x256_ctx2048_besideb13683.jsonl",
+     "started": "2026-12-30T23:58:03Z",
+     "ids": [
+      "D07102AE-C5F7-421F-BD59-50ECB7F12A23",
+      "0B7CEEBE-F031-4212-A964-AA320CA7591B",
+      "C255285F-E49F-407D-B786-14D4E80D5DD8",
+      "A6E9A1BA-194A-41F4-9668-656AF7442586"
+     ],
+     "busyOthers": [
+      "mds:48%"
+     ],
+     "decode": 25.36571899617973,
+     "prefill": 246.95561897741024,
+     "ttftMS": 4146.494030952454,
+     "peakMemoryMB": 16733.247032165527,
+     "warmRuns": 3
+    },
+    {
+     "side": "old",
+     "file": "beside/llama_cpp_unsloth_Qwen3_8-27B-GGUF_UD-Q4_K_M_native-benchmark-1024x256_ctx2048_besideb13683.old2.jsonl",
+     "started": "2026-12-31T00:00:22Z",
+     "ids": [
+      "5E1BCE7C-7837-4377-99AD-7BEA578177FA",
+      "D6997722-16D9-4B0C-AEE0-22238C1B2D67",
+      "81EDEC4E-933E-42E0-81E6-D6DEB617D25F",
+      "0B82375D-5779-4B12-B44A-ED6A0C64BF75"
+     ],
+     "busyOthers": [
+      "another app:24%"
+     ],
+     "decode": 25.13127145836492,
+     "prefill": 247.80676625516583,
+     "ttftMS": 4132.251977920532,
+     "peakMemoryMB": 16764.012657165527,
+     "warmRuns": 3
+    }
+   ],
+   "old": {
+    "decode": 25.113662305930234,
+    "prefill": 247.7840120560096,
+    "ttftMS": 4132.631480693817,
+    "peakMemoryMB": 16760.27830505371,
+    "warmRuns": 6
+   },
+   "new": {
+    "decode": 25.37015374870913,
+    "prefill": 247.22761293307892,
+    "ttftMS": 4141.933500766754,
+    "peakMemoryMB": 16738.41891860962,
+    "warmRuns": 6
+   },
+   "changePct": {
+    "decode": 1.0,
+    "prefill": -0.2,
+    "ttftMS": 0.2,
+    "peakMemoryMB": -0.1
+   },
+   "driftPct": {
+    "old": {
+     "decode": 0.2,
+     "prefill": 0.0,
+     "ttftMS": -0.0,
+     "peakMemoryMB": 0.0
+    },
+    "new": {
+     "decode": -0.1,
+     "prefill": -0.2,
+     "ttftMS": 0.2,
+     "peakMemoryMB": -0.1
+    }
+   },
+   "programs": {
+    "old": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13368",
+     "mlx-swift": "0.33.0",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "751a6eb7540847ed9426302e8ddc6bfa9bf00f1c",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "58277a70e0586b69a0e5c30e1f66b177fd10b285b2528127370d45db1d0ba276",
+     "program_sha256": "fa0d125abeee22a0a8b8412bffb0e111b89e49ffef263e215d95149b3076e343"
+    },
+    "new": {
+     "litert-lm": "v0.21.0",
+     "llama.cpp": "b13683",
+     "mlx-swift": "0.33.0",
+     "mlx-swift-lm": "ca661dc6885f8603e911746838b60d312439a368",
+     "swift_wrapper": "v0.21.0",
+     "xcode": "27A266a",
+     "sdk": "26A425",
+     "harness": "2026-07-30-protocol-r4",
+     "flavor": "full",
+     "bench_commit": "751a6eb7540847ed9426302e8ddc6bfa9bf00f1c",
+     "recipe": "scripts/build_yardstick_mac.sh",
+     "code": "58277a70e0586b69a0e5c30e1f66b177fd10b285b2528127370d45db1d0ba276",
+     "program_sha256": "623284b9db2355b09edff1b6d7e84b33cfc73edc5ef8b2ff1bdf5ad919a63c2f",
+     "release": null
+    }
+   },
+   "differences": [
+    "another build than the one ops/beside-pins.json names, from 751a6eb75",
+    "other programs used the CPU beside the launches (old new new old): nothing; nothing; mds:48%; another app:24%"
+   ]
+  }
+ ]
+}
