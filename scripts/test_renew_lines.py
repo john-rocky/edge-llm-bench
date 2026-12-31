@@ -676,5 +676,18 @@ print('A wider line from night-a and night-b. Lost lead for A.')
                 count.assert_not_called()
 
 
+class Shipped(unittest.TestCase):
+    """The tables of this checkout, beside its own records."""
+
+    def test_every_measured_device_has_the_line_of_its_system(self):
+        """Without it nobody counts how far two sets of runs of a device lie apart, and no order between two of its sets is ever stated."""
+        import count_sittings_differ as sets
+        with (lines.ROOT / "results/summary/device-runs.csv").open(encoding="utf-8", newline="") as f:
+            measured = {r["device"] for r in sets.in_cells(csv.DictReader(f)) if r["timestamp"] >= sets.SINCE and "(DDP" not in r["device"]}
+        with (lines.ROOT / lines.SYSTEMS).open(encoding="utf-8", newline="") as f:
+            known = {r["device"] for r in csv.DictReader(f, delimiter="\t")}
+        self.assertEqual(sorted(measured - known), [], "a device without its line: run ./bench lines")
+
+
 if __name__ == "__main__":
     unittest.main()
