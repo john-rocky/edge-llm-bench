@@ -1,6 +1,6 @@
 # Mac: Apple M5 Max
 
-A second Mac of this bench, beside the M4 Max. Two Macs never share an order or a line of history.
+The Mac of the first screen. The tables of the [M4 Max](mac-m4-max.md) stay on the page. Two Macs never share an order or a line of history.
 
 | Field | Value |
 |-------|-------|

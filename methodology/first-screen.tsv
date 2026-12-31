@@ -3,18 +3,18 @@
 # scripts/history_page/first_screen.py counts in how many of them a runtime is the fastest. A row stays here while nobody has measured it.
 # Use the device identifier in the records and the model name on the results page.
 platform	device	processor	model
-mac	Mac16,9	GPU	Qwen 3 0.6B
-mac	Mac16,9	GPU	Qwen 3.5 0.8B
-mac	Mac16,9	GPU	MiniCPM5 1B
-mac	Mac16,9	GPU	LFM3 1.7B
-mac	Mac16,9	GPU	Qwen 3 1.7B
-mac	Mac16,9	GPU	MiniCPM5 2B
-mac	Mac16,9	GPU	Gemma 4 E2B
-mac	Mac16,9	GPU	Gemma 4 E4B
-mac	Mac16,9	GPU	Qwen 3.5 9B
-mac	Mac16,9	GPU	Gemma 4 12B
-mac	Mac16,9	GPU	Gemma 4 26B A4B
-mac	Mac16,9	GPU	Qwen 3.8 27B
+mac	Mac17,14	GPU	Qwen 3 0.6B
+mac	Mac17,14	GPU	Qwen 3.5 0.8B
+mac	Mac17,14	GPU	MiniCPM5 1B
+mac	Mac17,14	GPU	LFM3 1.7B
+mac	Mac17,14	GPU	Qwen 3 1.7B
+mac	Mac17,14	GPU	MiniCPM5 2B
+mac	Mac17,14	GPU	Gemma 4 E2B
+mac	Mac17,14	GPU	Gemma 4 E4B
+mac	Mac17,14	GPU	Qwen 3.5 9B
+mac	Mac17,14	GPU	Gemma 4 12B
+mac	Mac17,14	GPU	Gemma 4 26B A4B
+mac	Mac17,14	GPU	Qwen 3.8 27B
 android	SM-S942Q	GPU	Qwen 3 0.6B
 android	SM-S942Q	GPU	LFM3 1.7B
 android	SM-S942Q	GPU	Qwen 3 1.7B
