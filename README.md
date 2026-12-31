@@ -49,7 +49,7 @@ When a line cannot go on, it says what to do. If macOS offers to install its com
 
 On a Mac, [`./bench helpers`](docs/helper-models.md) shows which models you can try with and without a helper that guesses the next tokens.
 
-This clone leaves out the raw records, which take about 1 GB of disk space. `dashboard` writes the same table without them. `page` has every run too, and says below its first tables what is missing and which numbers differ from a full clone's. `git sparse-checkout disable` downloads them later. To have everything from the start, use `git clone https://github.com/john-rocky/edge-llm-bench`.
+This clone leaves out the raw records, which take about 1 GB of disk space. `dashboard` writes the same table without them. `page` has every run too, and says below its first tables what is missing and which numbers differ from a full clone's. `git sparse-checkout disable` downloads them later. To have everything from the start, use `git clone https://github.com/john-rocky/edge-llm-bench`. On Windows, run `git config --global core.longpaths true` before either: some record files have long paths.
 
 ## Compare on cloud phones, every week
 
