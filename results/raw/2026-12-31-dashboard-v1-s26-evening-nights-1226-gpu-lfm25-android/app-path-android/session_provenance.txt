@@ -1,0 +1,2 @@
+session start 2026-12-31 21:21:10 cells=matrices/nights-1226-s26-gpu-lfm25.cells cooldown=120s BENCH_TWO_PASS=1
+no gate retry llama.cpp-gpu mlboydaisuke/edge-llm-bench-files native-benchmark-1024x256 verdict=SPREAD 6.5 (launches far apart; the re-runs are off for this list: its records stay as they were measured)

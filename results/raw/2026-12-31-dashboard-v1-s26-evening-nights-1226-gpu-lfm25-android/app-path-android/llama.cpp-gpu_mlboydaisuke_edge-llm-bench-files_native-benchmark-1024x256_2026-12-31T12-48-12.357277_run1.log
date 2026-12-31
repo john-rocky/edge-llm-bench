@@ -1,0 +1,996 @@
+===LAUNCH 1/2 prefill===
+GPUSTATE start max_clock_mhz 1300
+GPUSTATE start thermal_pwrlevel 0
+GPUSTATE start temp 31000
+GPUSTATE start freq_table_mhz 1300 1200 1100 1050 1000 902 826 726 646 578 500 461 422 382 342 282 222 191 160
+GPUSTATE start gpu_clock_stats 21120385910 1663561865 748892174 482891301 552442546 516867503 590112780 648677884 488334535 889573322 1780119304 1193357068 699935919 226818628 20839349 30021498 260731618 44956894 453529592
+BUSY 1798721159.863944 28009531 642212 17859531 3432294 302427 31108 - 754569 0 0:15257182 1:7671875 2:1761573 3:1563056 4:6196771 5:6443605 6:5722007 7:5661014
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+CPUTIME 1798721159.864838
+BESIDEOF 13759 llama-bench
+CPUPART /data/local/tmp/llmbench/engines/b13642-snapdragon/lib/libggml-cpu.so 
+GPUKERNELS libadreno-opencl-kernels.so
+VmHWM:	  377952 kB
+VmRSS:	  116856 kB
+RssAnon:	   81376 kB
+RssFile:	   35208 kB
+RssShmem:	     272 kB
+Cpus_allowed_list:	0-7
+BUSY 1798721160.953816 28009560 642213 17859604 3432297 302428 31108 79 754570 0 0:15257196 1:7671893 2:1761573 3:1563056 4:6196795 5:6443630 6:5722027 7:5661016
+VmHWM:	  377952 kB
+VmRSS:	  257124 kB
+RssAnon:	  214056 kB
+RssFile:	   42796 kB
+RssShmem:	     272 kB
+Cpus_allowed_list:	0-7
+BUSY 1798721161.476453 28009582 642213 17859637 3432298 302428 31108 100 754571 0 0:15257208 1:7671901 2:1761575 3:1563072 4:6196803 5:6443639 6:5722028 7:5661021
+GPUSTATE end max_clock_mhz 1300
+GPUSTATE end thermal_pwrlevel 0
+GPUSTATE end temp 50000
+GPUSTATE end freq_table_mhz 1300 1200 1100 1050 1000 902 826 726 646 578 500 461 422 382 342 282 222 191 160
+GPUSTATE end gpu_clock_stats 21121449920 1663561865 748892174 482891301 552442546 516867503 590112780 648677884 488334535 889573322 1780119304 1193357068 699935919 226818628 20839349 30021498 260731618 44956894 453529592
+BESIDE from 1798721159.795962 to 1798721161.983477
+BESIDE 22 4 - 98 [kswapd0]
+BESIDE bench 2
+===ENGINE_OUTPUT===
+ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
+
+ggml_opencl: device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml_opencl: default device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml-hex: Loading driver libcdsprpc.so
+ggml-hex: using CDSP domain: instance-id 0 id 1000 name 'nsp1000'
+ggml-hex: Hexagon backend (experimental) : allocating new registry : ndev 1
+ggml-hex: Hexagon Arch version v81, DMA64 enabled
+ggml-hex: device 0: HTP0 (phys=0, virt=0, domain=nsp1000:1000)
+ggml_opencl: kernel cache enabled at '/data/local/tmp/llmbench/engines/b13642-snapdragon/clcache' (GGML_OPENCL_KERNEL_CACHE_DIR=off to disable)
+ggml_opencl: cache HIT  [h=1 m=0 s=0] key=904c1bd106557d52 src=5228B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=2 m=0 s=0] key=ba6e7e013d0c1bc4 src=1631B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=3 m=0 s=0] key=e7bd23c1d0ca34c0 src=898B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=4 m=0 s=0] key=731cbab84b385ffd src=750B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=5 m=0 s=0] key=eed3ecc8b0504e90 src=298B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=6 m=0 s=0] key=ccbaa8c26fbe673f src=1482B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=7 m=0 s=0] key=fb6c0da3e989784a src=15445B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=8 m=0 s=0] key=54d176a661560940 src=110817B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=9 m=0 s=0] key=44f5190a3a53c4db src=834B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=10 m=0 s=0] key=ca69917d96d9a92a src=2520B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=11 m=0 s=0] key=2a290c7b178bb70d src=15936B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=12 m=0 s=0] key=9638efc6186f64c3 src=6895B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=13 m=0 s=0] key=6ee73070e72d5103 src=1611B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=14 m=0 s=0] key=c73e6a8940727646 src=1369B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=15 m=0 s=0] key=30205362fa823d15 src=1368B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=16 m=0 s=0] key=b657144c6b237726 src=2273B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=17 m=0 s=0] key=9c2b0f3e6cad5ba9 src=2289B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=18 m=0 s=0] key=30e02b6c5f71fac3 src=1755B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=19 m=0 s=0] key=2b2b23b888f26c22 src=6487B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=20 m=0 s=0] key=d833fdd2cc8227e9 src=7526B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=21 m=0 s=0] key=b87c56cc34442806 src=8416B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=22 m=0 s=0] key=7d9fc4e2aa5935fd src=8360B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=23 m=0 s=0] key=b39a10af21fcce36 src=10489B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=24 m=0 s=0] key=ead963f8f7004a28 src=5909B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=25 m=0 s=0] key=a7afdf2b8f72ae8f src=6677B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=26 m=0 s=0] key=9d69f3a56029d857 src=5980B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=27 m=0 s=0] key=4793133511f2ce51 src=7354B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=28 m=0 s=0] key=c87218289e4cd710 src=6954B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=29 m=0 s=0] key=29d1eaa4f146b81e src=7283B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=30 m=0 s=0] key=8264792fe5c4578b src=6988B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=31 m=0 s=0] key=aed5d00fa24c98ed src=7518B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=32 m=0 s=0] key=818697a1094c8958 src=5840B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=33 m=0 s=0] key=fcb5e96c8c64fbf0 src=6571B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DBK=16 -DLM_HALF=...'
+ggml_opencl: cache HIT  [h=34 m=0 s=0] key=dd257ec7c97a285e src=5702B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=35 m=0 s=0] key=9d94e9d4896d357c src=6734B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=36 m=0 s=0] key=195f84c3faffa66c src=7287B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DBK=16 -DLM_HALF=...'
+ggml_opencl: cache HIT  [h=37 m=0 s=0] key=4c1af061496f68a0 src=6550B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=38 m=0 s=0] key=33fc58fbf037a615 src=6365B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=39 m=0 s=0] key=66d035479d932791 src=9280B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=40 m=0 s=0] key=bfdbf40cf0b7c9f6 src=7343B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=41 m=0 s=0] key=922ef210b88747fc src=11284B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=42 m=0 s=0] key=361cfc0a642e6a77 src=3753B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=43 m=0 s=0] key=1a3a1276cc7440ca src=6185B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=44 m=0 s=0] key=3bd9d912dcb8d641 src=4451B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=45 m=0 s=0] key=58efdd2c512e5155 src=8107B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=46 m=0 s=0] key=140b3db1cd0ccf0e src=4884B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=47 m=0 s=0] key=b8c1c498077374e2 src=6613B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=48 m=0 s=0] key=0dcd4713c56ecdc2 src=4674B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=49 m=0 s=0] key=d47bcced3310ceb2 src=5569B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=50 m=0 s=0] key=a84d7ea7e46873e5 src=4102B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=51 m=0 s=0] key=f0630c991b494807 src=3469B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=52 m=0 s=0] key=6e88b46833108200 src=16743B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=53 m=0 s=0] key=f565a9acc031c941 src=25982B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=54 m=0 s=0] key=94e5875ea57ec892 src=4160B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=55 m=0 s=0] key=896feea343c228d5 src=5928B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=56 m=0 s=0] key=e87641188b687b29 src=4577B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=57 m=0 s=0] key=7e6581649a38d812 src=9091B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=58 m=0 s=0] key=ab0682e91661b522 src=16563B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=59 m=0 s=0] key=c1629fde7fed2fec src=16563B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DBN=8 -DTN=1 -DKE...'
+ggml_opencl: cache HIT  [h=60 m=0 s=0] key=2b7535fcdc61e5e7 src=7976B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTR=2 -DTC=16 -DK...'
+ggml_opencl: cache HIT  [h=61 m=0 s=0] key=f4ff65a0caccb6d6 src=5685B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=62 m=0 s=0] key=8f1bf6fed811d38d src=5752B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=63 m=0 s=0] key=5be7bee2e6635dc5 src=6068B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=64 m=0 s=0] key=a1908f82da380265 src=6121B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=65 m=0 s=0] key=060d49b3f3d61f46 src=4977B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=66 m=0 s=0] key=276e6a821a3366b9 src=5487B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=67 m=0 s=0] key=43c3a81b2d138dfe src=6069B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=68 m=0 s=0] key=77e704ba77a8181f src=6427B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=69 m=0 s=0] key=2f04a5302c7c8aed src=5403B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=70 m=0 s=0] key=e21564932e73a1d6 src=7010B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=71 m=0 s=0] key=ee0a4d62cec4df9d src=30188B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=72 m=0 s=0] key=cc0ee137555d12fe src=31914B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=73 m=0 s=0] key=10868364bda85206 src=17247B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=74 m=0 s=0] key=6e3c26ed0d3856b4 src=19099B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=75 m=0 s=0] key=df9df3909943a283 src=10648B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=76 m=0 s=0] key=eb267a9dcaee5bec src=12633B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=77 m=0 s=0] key=1ac215b76e788f84 src=27790B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=78 m=0 s=0] key=c43835a8d17f2596 src=34398B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=79 m=0 s=0] key=66be6cce6cb10776 src=47931B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=80 m=0 s=0] key=41823e40b885fc7e src=1400B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DSRC_TYPE=float'
+ggml_opencl: cache HIT  [h=81 m=0 s=0] key=07219fa61876d84f src=1400B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DSRC_TYPE=half'
+ggml_opencl: cache HIT  [h=82 m=0 s=0] key=c385ac83e1b320d5 src=29741B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=83 m=0 s=0] key=65eecfbd4ce7507c src=31725B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=84 m=0 s=0] key=c2ea245c5aecfb91 src=29741B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=85 m=0 s=0] key=ad0929deef0736f8 src=30213B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=86 m=0 s=0] key=09f197825aedd6f0 src=32012B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=87 m=0 s=0] key=6b303cc221a2561b src=44176B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=88 m=0 s=0] key=fc1d6b38fa0f3e40 src=10866B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=89 m=0 s=0] key=b10c8457f7ae0a89 src=12722B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=90 m=0 s=0] key=ddc63b42b2d9a3f7 src=27571B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=91 m=0 s=0] key=2a466f7eb4c6bb4d src=7497B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=92 m=0 s=0] key=40b4c52561d41775 src=9369B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=93 m=0 s=0] key=1103642ebb4e583e src=25311B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=94 m=0 s=0] key=1765632b08a97105 src=4168B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=95 m=0 s=0] key=eb96e020812a7c4f src=6276B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=96 m=0 s=0] key=2e20958f6d8e7d53 src=4145B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=97 m=0 s=0] key=3579dfa80b031522 src=3764B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=98 m=0 s=0] key=b337c4e9f63caebe src=5284B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=99 m=0 s=0] key=0a883390d91a61aa src=3802B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=100 m=0 s=0] key=55614876ca39614a src=5226B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=101 m=0 s=0] key=65ce20c459d2980a src=6193B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=102 m=0 s=0] key=c2a88090f88c109f src=978B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=103 m=0 s=0] key=58a7f76b8df9d6da src=13595B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=104 m=0 s=0] key=41489851ea3ea0e0 src=2124B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=105 m=0 s=0] key=10153f4f9f51f2de src=25064B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=106 m=0 s=0] key=3d774600e9a4c4aa src=3739B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=107 m=0 s=0] key=0811b2a66a6efac9 src=3221B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=108 m=0 s=0] key=35774c80671ee59e src=3132B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=109 m=0 s=0] key=e242797a7982df87 src=3135B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=110 m=0 s=0] key=75054e115638922f src=3187B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=111 m=0 s=0] key=c14c5dcb9dbdd479 src=9949B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=112 m=0 s=0] key=370f12655e3e1007 src=3807B opts='-cl-std=CL3.0 -cl-mad-enable -cl-finite-math-only '
+ggml_opencl: cache HIT  [h=113 m=0 s=0] key=5606a0499e7ee498 src=1374B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=114 m=0 s=0] key=165bd7ebbd147cd3 src=1414B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=115 m=0 s=0] key=0d90c8eff43bf4db src=3504B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=116 m=0 s=0] key=3f5813ac83cffd6c src=3807B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=117 m=0 s=0] key=94f213e236cd9869 src=2736B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DHC_VEC=1'
+ggml_opencl: cache HIT  [h=118 m=0 s=0] key=11beb0bef3dfa3e1 src=2736B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DHC_VEC=4'
+ggml_opencl: cache HIT  [h=119 m=0 s=0] key=6bb3e92ea8f21f7e src=3498B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=120 m=0 s=0] key=d85769d33c618d51 src=3990B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=121 m=0 s=0] key=d5cb4aaf32b9e6eb src=2939B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=122 m=0 s=0] key=f9ae45a1b67f254b src=3891B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=123 m=0 s=0] key=7931781292efe9a5 src=3272B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=124 m=0 s=0] key=63e73bf7206d337d src=1390B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=125 m=0 s=0] key=5d93b9f8021f0426 src=3114B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=126 m=0 s=0] key=00f037ba6207ca9c src=3426B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=127 m=0 s=0] key=fd1f50599bd82a85 src=3450B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=128 m=0 s=0] key=8607d0532cc20f5b src=3328B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=129 m=0 s=0] key=9685991945ee2138 src=3278B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=130 m=0 s=0] key=4af1b78814f5da0b src=1682B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=131 m=0 s=0] key=de741d6fd7d2bf98 src=4838B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=132 m=0 s=0] key=a7ae96fc6fa4a7bb src=3797B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=133 m=0 s=0] key=69f36b060e5a10a7 src=6735B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=134 m=0 s=0] key=29240cb3e12aa743 src=1472B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=135 m=0 s=0] key=ab93bf0f24bcceab src=20757B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=136 m=0 s=0] key=55549055470c2568 src=7029B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DUSE_FP16=1'
+ggml_opencl: cache HIT  [h=137 m=0 s=0] key=f2a95b49e041b583 src=7029B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=138 m=0 s=0] key=880c48ae22aae7d4 src=6696B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=139 m=0 s=0] key=9e357085126c66bb src=3910B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=140 m=0 s=0] key=3ea20f69af8513da src=8367B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=141 m=0 s=0] key=d02986d115a15dd2 src=8314B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=142 m=0 s=0] key=cecc12ef36affe89 src=1835B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=143 m=0 s=0] key=1090215859c4827b src=15706B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=144 m=0 s=0] key=1a7821590cd0e00f src=15706B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DSSM_R=4 -DSSM_KN...'
+ggml_opencl: cache HIT  [h=145 m=0 s=0] key=6175ccc5bf6091d4 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=16 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=146 m=0 s=0] key=6a2db8169994095e src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=16 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=147 m=0 s=0] key=7fb3744c0e14d414 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=16 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=148 m=0 s=0] key=8fe7c7b33a5dfd1e src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=16 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=149 m=0 s=0] key=07072d33b26c073b src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=16 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=150 m=0 s=0] key=2be9c4541516b3d8 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=16 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=151 m=0 s=0] key=5d4e877e12179d26 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=16 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=152 m=0 s=0] key=681979b3b67b2dab src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=16 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=153 m=0 s=0] key=928ae0116ca9dc5f src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=32 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=154 m=0 s=0] key=b84c810f6b57c960 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=32 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=155 m=0 s=0] key=1a27061d68679aa1 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=32 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=156 m=0 s=0] key=46ee7483b0cf81d9 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=32 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=157 m=0 s=0] key=06f0000a4de7ef60 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=32 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=158 m=0 s=0] key=fdbd7d7eed94183f src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=32 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=159 m=0 s=0] key=5815530df8408b9a src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=32 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=160 m=0 s=0] key=5d5b23e40d9f3ec5 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=32 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=161 m=0 s=0] key=0aeb89139e9d905c src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=64 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=162 m=0 s=0] key=e1706529aef9cc40 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=64 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=163 m=0 s=0] key=3d0d13928ca0262a src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=64 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=164 m=0 s=0] key=d3dc0477695b02fd src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=64 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=165 m=0 s=0] key=855483e3365664bd src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=64 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=166 m=0 s=0] key=b74ca8cd9b19a118 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=64 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=167 m=0 s=0] key=344565d09dcef8a5 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=64 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=168 m=0 s=0] key=e5f792866bc9b0a7 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=64 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=169 m=0 s=0] key=a0c68af37711f602 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=128 -DKDA=0 ...'
+ggml_opencl: cache HIT  [h=170 m=0 s=0] key=58452a57733f2419 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=128 -DKDA=0 ...'
+ggml_opencl: cache HIT  [h=171 m=0 s=0] key=d0ba4136363ad474 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=128 -DKDA=0 ...'
+ggml_opencl: cache HIT  [h=172 m=0 s=0] key=2b77ca3ed6c39f57 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=128 -DKDA=0 ...'
+ggml_opencl: cache HIT  [h=173 m=0 s=0] key=bf5017beecfa9335 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=128 -DKDA=1 ...'
+ggml_opencl: cache HIT  [h=174 m=0 s=0] key=61ccc5b9a556d103 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=128 -DKDA=1 ...'
+ggml_opencl: cache HIT  [h=175 m=0 s=0] key=f9bca7c65c6e8b55 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=128 -DKDA=1 ...'
+ggml_opencl: cache HIT  [h=176 m=0 s=0] key=656dca29bdde5a32 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=128 -DKDA=1 ...'
+ggml_opencl: cache HIT  [h=177 m=0 s=0] key=6b1754210693173c src=20962B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=128 -DNCOL=8'
+ggml_opencl: cache HIT  [h=178 m=0 s=0] key=e480ba0c5e2d4208 src=3775B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=179 m=0 s=0] key=37956c237a3306e2 src=6994B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=180 m=0 s=0] key=0910164c0f1474a4 src=3858B opts='-cl-std=CL3.0 -DMASK_F16=1'
+ggml_opencl: cache HIT  [h=181 m=0 s=0] key=0b1708f65a4ff310 src=3858B opts='-cl-std=CL3.0 -DMASK_F16=0'
+ggml_opencl: cache HIT  [h=182 m=0 s=0] key=36db7b69373bc97a src=609B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=183 m=0 s=0] key=549fb414f54b9424 src=4824B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=184 m=0 s=0] key=2e9059d99b48a8e1 src=3118B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=185 m=0 s=0] key=e791278252b4edf4 src=3911B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=186 m=0 s=0] key=1f486eeee2f02d0c src=2942B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=187 m=0 s=0] key=d36d5bbc0ef017c4 src=3901B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=188 m=0 s=0] key=8705ac9bc560d65d src=8844B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=189 m=0 s=0] key=1026f3f244d9a841 src=4237B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=190 m=0 s=0] key=e49e2ba7dbfb2efb src=17938B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=191 m=0 s=0] key=9d268e9aa4182644 src=4821B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=192 m=0 s=0] key=48d2212efa33be82 src=6863B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=193 m=0 s=0] key=9dfb84df42677bb2 src=5930B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=194 m=0 s=0] key=12a9125a58b527d0 src=6040B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=195 m=0 s=0] key=0e20581b212974f7 src=5013B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=196 m=0 s=0] key=e4863d94c05e7d8a src=3023B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=197 m=0 s=0] key=7f7a9aabb0d2ef8f src=6678B opts='-cl-std=CL3.0 -cl-mad-enable  -DSIMDGROUP_WIDTH=64'
+ggml_opencl: cache HIT  [h=198 m=0 s=0] key=01ebf2af222f42ef src=2840B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=199 m=0 s=0] key=67f2fa446f9f4499 src=5473B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=200 m=0 s=0] key=453cae61d8e397e1 src=5473B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=201 m=0 s=0] key=60c916c2c19f7e88 src=6454B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=202 m=0 s=0] key=47f945da77ae8a8a src=6454B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=203 m=0 s=0] key=91452e0660556395 src=4507B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=204 m=0 s=0] key=8165f4013ef39256 src=4507B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=205 m=0 s=0] key=026355c02df79983 src=2621B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=206 m=0 s=0] key=4c639d22a4e26e32 src=2614B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DQ2_0_MV_WIDE=0'
+ggml_opencl: cache HIT  [h=207 m=0 s=0] key=4322d4c0d568be47 src=2614B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DQ2_0_MV_WIDE=1'
+ggml_opencl: cache HIT  [h=208 m=0 s=0] key=9b6d0b30c2983d16 src=31533B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=209 m=0 s=0] key=a2022716ba527614 src=31533B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=210 m=0 s=0] key=d0641027ecfe5e18 src=18707B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=211 m=0 s=0] key=e34a2d1b86488ca4 src=18707B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=212 m=0 s=0] key=0851aeddf4fe1593 src=12135B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=213 m=0 s=0] key=a3f7a55c89af9d40 src=12135B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=214 m=0 s=0] key=b8d1446bc3c2627b src=9989B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=215 m=0 s=0] key=d82ec188b5c54ea7 src=10356B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DIQ2_XXS_MV_NSG=4'
+ggml_opencl: cache HIT  [h=216 m=0 s=0] key=647ead9c1c1dcedc src=16428B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=217 m=0 s=0] key=9058773ba585ec21 src=17283B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DIQ2_XS_MV_NSG=4'
+ggml_opencl: cache HIT  [h=218 m=0 s=0] key=020f4e009017dc1d src=29278B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=219 m=0 s=0] key=2d95fdcd4556fee8 src=30100B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DIQ2_S_MV_NSG=8'
+ggml_opencl: cache HIT  [h=220 m=0 s=0] key=9d2d3e159bb61826 src=30902B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=221 m=0 s=0] key=5e73ee734fda6931 src=30902B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=222 m=0 s=0] key=64c11d7c34d2d611 src=28832B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=223 m=0 s=0] key=a35102af478fa884 src=29538B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DIQ1_S_MV_NSG=4'
+ggml_opencl: cache HIT  [h=224 m=0 s=0] key=de4cbcd27c2bf26e src=31416B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=225 m=0 s=0] key=f74aa17d0d9a55a9 src=31416B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=226 m=0 s=0] key=b7888915e2649690 src=29504B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=227 m=0 s=0] key=90dadefc49dbbfcd src=30687B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DIQ1_M_MV_NSG=4'
+ggml_opencl: cache HIT  [h=228 m=0 s=0] key=434d8ec39630d3dc src=12390B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=229 m=0 s=0] key=21371f85be9ad1de src=12390B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=230 m=0 s=0] key=644ba82f98e5c667 src=9905B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=231 m=0 s=0] key=8d75ed03cdaf80ed src=10837B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DIQ3_S_MV_NSG=4'
+ggml_opencl: cache HIT  [h=232 m=0 s=0] key=6a83db44339b9f42 src=8710B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=233 m=0 s=0] key=0d1f4cf61f4bdfaf src=8710B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=234 m=0 s=0] key=5ef2a6231fe4acd0 src=6619B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=235 m=0 s=0] key=fc3a5e278add982d src=7259B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DIQ3_XXS_MV_NSG=4'
+ggml_opencl: cache HIT  [h=236 m=0 s=0] key=e1fe712c7c4cb303 src=5173B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=237 m=0 s=0] key=b0f67e7bfa54f4e2 src=5173B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=238 m=0 s=0] key=fe9e2a5bd96f15e5 src=3523B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=239 m=0 s=0] key=82313c923b183e49 src=3243B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DIQ4_XS_MV_NSG=8'
+ggml_opencl: cache HIT  [h=240 m=0 s=0] key=86e6931947b6136f src=3420B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=241 m=0 s=0] key=1e69b802565bf3c8 src=9223B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DQ3_K_MV_R=2 -DQ3...'
+ggml_opencl: cache HIT  [h=242 m=0 s=0] key=3dcfd0689401634d src=8159B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DQ2_K_MV_R=4 -DQ2...'
+ggml_opencl: cache HIT  [h=243 m=0 s=0] key=58dfeb5c7611385e src=22301B opts='-cl-std=CL3.0 -cl-mad-enable  -DSIMDGROUP_WIDTH=64 -DVECTOR_SUB_GROUP_BROADCAST '
+ggml_opencl: cache HIT  [h=244 m=0 s=0] key=bfaaf6bd35783614 src=16486B opts='-cl-std=CL3.0 -cl-mad-enable  -DLINE_STRIDE_A=2048  -DBLOCK_STRIDE_A=16384  -DSIMDGROUP_WIDTH=64 -DVECTOR_SUB_GROUP_BROA...'
+ggml_opencl: cache HIT  [h=245 m=0 s=0] key=bfaaf6bd35783614 src=16486B opts='-cl-std=CL3.0 -cl-mad-enable  -DLINE_STRIDE_A=2048  -DBLOCK_STRIDE_A=16384  -DSIMDGROUP_WIDTH=64 -DVECTOR_SUB_GROUP_BROA...'
+ggml_opencl: cache HIT  [h=246 m=0 s=0] key=c39d333f5cd1b74f src=16486B opts='-cl-std=CL3.0 -cl-mad-enable  -DLINE_STRIDE_A=5504  -DBLOCK_STRIDE_A=44032  -DSIMDGROUP_WIDTH=64 -DVECTOR_SUB_GROUP_BROA...'
+ggml_opencl: cache HIT  [h=247 m=0 s=0] key=3b30521908273538 src=16486B opts='-cl-std=CL3.0 -cl-mad-enable  -DLINE_STRIDE_A=16000  -DBLOCK_STRIDE_A=128000  -DSIMDGROUP_WIDTH=64 -DVECTOR_SUB_GROUP_BR...'
+ggml_opencl: cache HIT  [h=248 m=0 s=0] key=e91bd247e1d6f565 src=6141B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=249 m=0 s=0] key=43581040e4e19e92 src=8497B opts='-cl-std=CL3.0 -cl-mad-enable  -DSIMDGROUP_WIDTH=64'
+ggml_opencl: cache HIT  [h=250 m=0 s=0] key=33bf65524a5de3b1 src=4839B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=251 m=0 s=0] key=55f436f2c12f18ab src=21858B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAT '
+ggml_opencl: cache HIT  [h=252 m=0 s=0] key=ddb4099e9f5e3f09 src=5728B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=253 m=0 s=0] key=0c0ce4a8e2859d7a src=9723B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=254 m=0 s=0] key=12c176fb3534c519 src=21771B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAST '
+ggml_opencl: cache HIT  [h=255 m=0 s=0] key=5174dd5a912dc352 src=5893B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=256 m=0 s=0] key=4d9c7d8a559ed2cb src=22605B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAST '
+ggml_opencl: cache HIT  [h=257 m=0 s=0] key=49df6e007a748a9c src=5600B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=258 m=0 s=0] key=e1d48c080836d7e3 src=5874B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=259 m=0 s=0] key=e5118fc347a1c969 src=9601B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=260 m=0 s=0] key=36b1a0293df9d53b src=18657B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAST '
+ggml_opencl: cache HIT  [h=261 m=0 s=0] key=7455df1e4ca3702a src=3869B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=262 m=0 s=0] key=cfe70796c4798a50 src=16931B opts='-cl-std=CL3.0 -cl-mad-enable  -DSIMDGROUP_WIDTH=64 -DVECTOR_SUB_GROUP_BROADCAT '
+ggml_opencl: cache HIT  [h=263 m=0 s=0] key=59050dc42b6a7249 src=19198B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=264 m=0 s=0] key=873590685b6ed614 src=16795B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=32'
+ggml_opencl: cache HIT  [h=265 m=0 s=0] key=57d4530d03ba0b88 src=16795B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=16'
+ggml_opencl: cache HIT  [h=266 m=0 s=0] key=4847c9343301bba5 src=12288B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=267 m=0 s=0] key=332a54bd21fb6e47 src=11548B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=268 m=0 s=0] key=1488324715eb61cf src=9979B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=269 m=0 s=0] key=439f56f6302e94a5 src=3370B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=270 m=0 s=0] key=e1cd3c926e4e930d src=47165B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAST '
+ggml_opencl: cache HIT  [h=271 m=0 s=0] key=d8eb3aaf1382442c src=4608B opts='-cl-std=CL3.0 -cl-mad-enable '
+ggml_opencl: cache HIT  [h=272 m=0 s=0] key=8f3e2d462b651cab src=7942B opts='-cl-std=CL3.0 -cl-mad-enable  -DSIMDGROUP_WIDTH=64'
+ggml_opencl: cache HIT  [h=273 m=0 s=0] key=639a03627e15013c src=20607B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAST '
+ggml_opencl: cache HIT  [h=274 m=0 s=0] key=9cab948f86d70e27 src=8521B opts='-cl-std=CL3.0 -cl-mad-enable '
+ggml_opencl: cache HIT  [h=275 m=0 s=0] key=cfc55af435f1cbc2 src=4422B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=276 m=0 s=0] key=114b6f4390e153fe src=16332B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=277 m=0 s=0] key=60017087b4ae99a0 src=5977B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=278 m=0 s=0] key=b7c47301087fcca8 src=6315B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=279 m=0 s=0] key=841a202d90c1d630 src=4250B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=280 m=0 s=0] key=26a4031e07faca2f src=16266B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=281 m=0 s=0] key=86de2be21150ec6a src=10424B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=282 m=0 s=0] key=625c8f296b62f444 src=10396B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=283 m=0 s=0] key=eca3274d85edb89c src=4733B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=284 m=0 s=0] key=4d2b9bce0a5fbb85 src=16987B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=285 m=0 s=0] key=cb27e89843d78099 src=4909B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=286 m=0 s=0] key=5f36f74d87f9f0a4 src=17069B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=287 m=0 s=0] key=7d086702801f199b src=9603B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=288 m=0 s=0] key=55bd338468254bc9 src=16366B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=289 m=0 s=0] key=92bd7a4bdff04776 src=15571B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=290 m=0 s=0] key=3e5dde427cd05e6a src=15571B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math -DMOE_RB2'
+ggml_opencl: cache HIT  [h=291 m=0 s=0] key=8be13ea7f3d38731 src=8410B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=292 m=0 s=0] key=f4d0569345d3ae15 src=13366B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=293 m=0 s=0] key=41b1e4735b68d009 src=13366B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math -DMOE_Q41'
+ggml_opencl: cache HIT  [h=294 m=0 s=0] key=b77153f8b56dfb92 src=13366B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math -DMOE_RB2'
+ggml_opencl: cache HIT  [h=295 m=0 s=0] key=c1e7b251d73ab387 src=13366B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math -DMOE_RB2 -DMOE_Q41'
+ggml_opencl: cache HIT  [h=296 m=0 s=0] key=6fe9b52e2934856a src=7198B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=297 m=0 s=0] key=1273cae11d6c2e29 src=11840B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math -DMOE_QT=80'
+ggml_opencl: cache HIT  [h=298 m=0 s=0] key=28e464eb9944a6e7 src=11840B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math -DMOE_QT=50'
+ggml_opencl: cache HIT  [h=299 m=0 s=0] key=b1016637b33385dd src=11840B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math -DMOE_QT=5'
+ggml_opencl: cache HIT  [h=300 m=0 s=0] key=d2ef791c12724607 src=2293B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=301 m=0 s=0] key=2e81cb1b0024acc3 src=1105B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=302 m=0 s=0] key=fc2230b0cbeb8b0e src=6126B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=303 m=0 s=0] key=e8afb5b2c5bb4be8 src=17546B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=304 m=0 s=0] key=16916003b04583d7 src=5940B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=305 m=0 s=0] key=1c3d3de39cf4caf0 src=17190B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=306 m=0 s=0] key=d8deb3dbe86406cc src=8739B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=307 m=0 s=0] key=0c6deb4dacf2233c src=10105B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=308 m=0 s=0] key=12042806f98bc82b src=18146B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=309 m=0 s=0] key=8717ca1eeb073172 src=3259B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=310 m=0 s=0] key=9238e1f299b9a005 src=5283B opts='-cl-std=CL3.0 -cl-mad-enable  -DSIMDGROUP_WIDTH=64'
+ggml_opencl: cache HIT  [h=311 m=0 s=0] key=d4d9ddfe07d737e5 src=5399B opts='-cl-std=CL3.0 -cl-mad-enable  -DSIMDGROUP_WIDTH=64'
+ggml_opencl: cache HIT  [h=312 m=0 s=0] key=c7b16cf90602c9ae src=31302B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAT '
+ggml_opencl: cache HIT  [h=313 m=0 s=0] key=7448c61846588b0a src=27042B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAT '
+ggml_opencl: cache HIT  [h=314 m=0 s=0] key=5009001f5a1b2fb3 src=27042B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAT  -DQ6K_O4_GLOBAL'
+ggml_opencl: cache HIT  [h=315 m=0 s=0] key=61dbacce0a799c17 src=16556B opts='-cl-std=CL3.0 -cl-mad-enable '
+ggml_opencl: cache HIT  [h=316 m=0 s=0] key=0b965108ac02978a src=5951B opts='-cl-std=CL3.0 -cl-mad-enable '
+ggml_opencl: cache HIT  [h=317 m=0 s=0] key=5b05409566326323 src=10533B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=318 m=0 s=0] key=6ef760e621d04bb5 src=29348B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAST '
+ggml_opencl: cache HIT  [h=319 m=0 s=0] key=165ded15b7bc1c07 src=7601B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=320 m=0 s=0] key=4b945e7a133d0ddc src=9021B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=321 m=0 s=0] key=0c5d718165676180 src=14268B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=322 m=0 s=0] key=ed80a65f492035f9 src=11235B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DKQV '
+ggml_opencl: cache HIT  [h=323 m=0 s=0] key=99a5243c5118aabe src=11235B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=324 m=0 s=0] key=15cd8236f74febe2 src=7680B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_ROWS=4 -DC...'
+ggml_opencl: cache HIT  [h=325 m=0 s=0] key=709567861f2b03b5 src=7680B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_ROWS=4 -DC...'
+ggml_opencl: cache HIT  [h=326 m=0 s=0] key=e552ec0047b6721c src=11369B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_ROWS=4 -DC...'
+ggml_opencl: cache HIT  [h=327 m=0 s=0] key=4cb05ede4ecc9563 src=10520B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_ROWS=4 -DC...'
+ggml_opencl: cache HIT  [h=328 m=0 s=0] key=07e90639a06bd16b src=10520B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_ROWS=4 -DC...'
+ggml_opencl: cache HIT  [h=329 m=0 s=0] key=909a92c9f2900129 src=10520B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_Q_BIN=1 -D...'
+ggml_opencl: cache HIT  [h=330 m=0 s=0] key=c989b0d6da835dec src=10520B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_Q_BIN=1 -D...'
+ggml_opencl: cache HIT  [h=331 m=0 s=0] key=4e304d562949e45a src=13622B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_NSG=4'
+ggml_opencl: cache HIT  [h=332 m=0 s=0] key=4e304d562949e45a src=13622B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_NSG=4'
+ggml_opencl: cache HIT  [h=333 m=0 s=0] key=72ee0a130a77150e src=8736B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_ROWS=4 -DC...'
+ggml_opencl: cache HIT  [h=334 m=0 s=0] key=efe2cdeb1ca20e18 src=8736B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_ROWS=4 -DC...'
+ggml_opencl: cache HIT  [h=335 m=0 s=0] key=befab47b3a5640d8 src=15759B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_NSG=4'
+ggml_opencl: cache HIT  [h=336 m=0 s=0] key=befab47b3a5640d8 src=15759B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_NSG=4'
+ggml_opencl: cache HIT  [h=337 m=0 s=0] key=310433a459ecbde7 src=7184B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=338 m=0 s=0] key=463ce86adaa4432d src=39716B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=339 m=0 s=0] key=96a85ae79424c8be src=3095B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=340 m=0 s=0] key=df031b3632236c50 src=2513B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=341 m=0 s=0] key=9defba450f15ff88 src=7776B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=342 m=0 s=0] key=cbfd47e1c056290a src=7639B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=343 m=0 s=0] key=71d13e6aecdf6c72 src=10570B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=344 m=0 s=0] key=a59dad62fd392989 src=3994B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=345 m=0 s=0] key=5b2cae40f6c6ac26 src=8908B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=346 m=0 s=0] key=64c5626058289d3a src=25557B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -DDK=64 -DDV=64 -DGQA=4 -DROWS=256 -DNSG=8 -DSLOT=51904'
+ggml_opencl: fa_cache HIT ms=3 ok=1 tag=kernel_flash_attn_gmem
+ggml_opencl: cache HIT  [h=347 m=0 s=0] key=1f5d2b68b41faf89 src=10188B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -DDK=64 -DDV=64 -DR=2'
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem_decode
+ggml_opencl: cache HIT  [h=348 m=0 s=0] key=0b6fd3ec10832efd src=10188B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -DDK=64 -DDV=64 -DR=4'
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem_decode
+[
+  {
+    "build_commit": "b580dc116",
+    "build_number": 13642,
+    "cpu_info": "CPU",
+    "gpu_info": "QUALCOMM Adreno(TM) 840, Hexagon",
+    "backends": "OpenCL,HTP",
+    "model_filename": "/data/local/tmp/llmbench/models/mlboydaisuke_edge-llm-bench-files_LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf",
+    "model_type": "lfm2 1.2B Q4_0",
+    "model_size": 725871616,
+    "model_n_params": 1170340608,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 4,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": 99,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "GPUOpenCL",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 1024,
+    "n_gen": 0,
+    "n_depth": 0,
+    "test_time": "2026-12-31T12:46:01Z",
+    "avg_ns": 436543177,
+    "stddev_ns": 0,
+    "avg_ts": 2345.701534,
+    "stddev_ts": 0.000000,
+    "samples_ns": [ 436543177 ],
+    "samples_ts": [ 2345.7 ]
+  }
+]
+EXIT_CODE=0
+
+===LAUNCH 2/2 decode===
+GPUSTATE start max_clock_mhz 1300
+GPUSTATE start thermal_pwrlevel 0
+GPUSTATE start temp 31000
+GPUSTATE start freq_table_mhz 1300 1200 1100 1050 1000 902 826 726 646 578 500 461 422 382 342 282 222 191 160
+GPUSTATE start gpu_clock_stats 21121449920 1663561865 748892174 482891301 552442546 516867503 590112780 648677884 488334535 889573322 1780119304 1193357068 699935919 226818628 20839349 30021498 260752889 44956894 453529592
+BUSY 1798721282.614667 28009900 642252 17860148 3432509 302454 31111 - 754576 0 0:15257821 1:7672047 2:1761576 3:1563076 4:6196940 5:6443774 6:5722078 7:5661043
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+CPUTIME 1798721282.615739
+BESIDEOF 13953 llama-bench
+CPUPART /data/local/tmp/llmbench/engines/b13642-snapdragon/lib/libggml-cpu.so 
+GPUKERNELS libadreno-opencl-kernels.so
+VmHWM:	  378160 kB
+VmRSS:	  156500 kB
+RssAnon:	  121156 kB
+RssFile:	   34940 kB
+RssShmem:	     404 kB
+Cpus_allowed_list:	0-7
+BUSY 1798721283.693852 28009923 642252 17860236 3432512 302455 31111 78 754577 0 0:15257836 1:7672079 2:1761576 3:1563076 4:6196973 5:6443788 6:5722081 7:5661062
+VmHWM:	  378160 kB
+VmRSS:	  280816 kB
+RssAnon:	  226100 kB
+RssFile:	   54312 kB
+RssShmem:	     404 kB
+Cpus_allowed_list:	0-7
+BUSY 1798721284.221976 28009935 642252 17860268 3432514 302455 31111 95 754577 0 0:15257846 1:7672086 2:1761589 3:1563077 4:6196979 5:6443791 6:5722087 7:5661062
+VmHWM:	  378160 kB
+VmRSS:	  280944 kB
+RssAnon:	  226100 kB
+RssFile:	   54440 kB
+RssShmem:	     404 kB
+Cpus_allowed_list:	0-7
+BUSY 1798721284.741680 28009956 642252 17860283 3432517 302455 31111 131 754581 0 0:15257860 1:7672092 2:1761589 3:1563077 4:6196994 5:6443795 6:5722087 7:5661062
+VmHWM:	  378160 kB
+VmRSS:	  280944 kB
+RssAnon:	  226100 kB
+RssFile:	   54440 kB
+RssShmem:	     404 kB
+Cpus_allowed_list:	0-7
+BUSY 1798721285.267299 28009979 642252 17860303 3432520 302455 31111 168 754583 0 0:15257876 1:7672100 2:1761589 3:1563077 4:6197003 5:6443809 6:5722087 7:5661062
+VmHWM:	  378160 kB
+VmRSS:	  280940 kB
+RssAnon:	  226096 kB
+RssFile:	   54440 kB
+RssShmem:	     404 kB
+Cpus_allowed_list:	0-7
+BUSY 1798721285.790338 28010002 642252 17860322 3432524 302455 31111 205 754587 0 0:15257890 1:7672107 2:1761589 3:1563077 4:6197012 5:6443823 6:5722087 7:5661062
+VmHWM:	  378160 kB
+VmRSS:	  280940 kB
+RssAnon:	  226096 kB
+RssFile:	   54440 kB
+RssShmem:	     404 kB
+Cpus_allowed_list:	0-7
+BUSY 1798721286.318863 28010028 642252 17860337 3432527 302455 31111 242 754589 0 0:15257907 1:7672114 2:1761589 3:1563077 4:6197018 5:6443838 6:5722087 7:5661062
+VmHWM:	  378160 kB
+VmRSS:	  281068 kB
+RssAnon:	  226224 kB
+RssFile:	   54440 kB
+RssShmem:	     404 kB
+Cpus_allowed_list:	0-7
+BUSY 1798721286.846586 28010054 642252 17860352 3432530 302455 31111 279 754593 0 0:15257919 1:7672127 2:1761589 3:1563077 4:6197025 5:6443850 6:5722087 7:5661062
+VmHWM:	  378160 kB
+VmRSS:	  281068 kB
+RssAnon:	  226224 kB
+RssFile:	   54440 kB
+RssShmem:	     404 kB
+Cpus_allowed_list:	0-7
+BUSY 1798721287.376968 28010081 642252 17860367 3432534 302455 31111 317 754595 0 0:15257932 1:7672135 2:1761589 3:1563077 4:6197039 5:6443861 6:5722087 7:5661062
+VmHWM:	  378160 kB
+VmRSS:	  281068 kB
+RssAnon:	  226224 kB
+RssFile:	   54440 kB
+RssShmem:	     404 kB
+Cpus_allowed_list:	0-7
+BUSY 1798721287.897862 28010101 642252 17860386 3432538 302455 31111 354 754599 0 0:15257946 1:7672144 2:1761589 3:1563077 4:6197049 5:6443872 6:5722087 7:5661062
+VmHWM:	  378160 kB
+VmRSS:	  281068 kB
+RssAnon:	  226224 kB
+RssFile:	   54440 kB
+RssShmem:	     404 kB
+Cpus_allowed_list:	0-7
+BUSY 1798721288.422570 28010125 642253 17860400 3432541 302455 31111 391 754601 0 0:15257957 1:7672156 2:1761589 3:1563077 4:6197057 5:6443882 6:5722087 7:5661062
+VmHWM:	  378160 kB
+VmRSS:	  281068 kB
+RssAnon:	  226224 kB
+RssFile:	   54440 kB
+RssShmem:	     404 kB
+Cpus_allowed_list:	0-7
+BUSY 1798721288.949821 28010147 642253 17860417 3432544 302455 31111 428 754604 0 0:15257975 1:7672166 2:1761589 3:1563077 4:6197065 5:6443888 6:5722087 7:5661062
+VmHWM:	  378160 kB
+VmRSS:	  281068 kB
+RssAnon:	  226224 kB
+RssFile:	   54440 kB
+RssShmem:	     404 kB
+Cpus_allowed_list:	0-7
+BUSY 1798721289.479617 28010167 642253 17860437 3432547 302456 31111 465 754607 0 0:15257988 1:7672175 2:1761589 3:1563077 4:6197079 5:6443897 6:5722087 7:5661062
+VmHWM:	  378160 kB
+VmRSS:	  281068 kB
+RssAnon:	  226224 kB
+RssFile:	   54440 kB
+RssShmem:	     404 kB
+Cpus_allowed_list:	0-7
+BUSY 1798721290.008116 28010189 642253 17860450 3432551 302456 31111 502 754610 0 0:15258002 1:7672182 2:1761589 3:1563077 4:6197087 5:6443904 6:5722087 7:5661062
+VmHWM:	  378160 kB
+VmRSS:	  281068 kB
+RssAnon:	  226224 kB
+RssFile:	   54440 kB
+RssShmem:	     404 kB
+Cpus_allowed_list:	0-7
+BUSY 1798721290.537229 28010213 642254 17860469 3432554 302456 31111 540 754613 0 0:15258016 1:7672191 2:1761589 3:1563077 4:6197101 5:6443917 6:5722087 7:5661062
+VmHWM:	  378160 kB
+VmRSS:	  281164 kB
+RssAnon:	  226320 kB
+RssFile:	   54440 kB
+RssShmem:	     404 kB
+Cpus_allowed_list:	0-7
+BUSY 1798721291.062544 28010233 642254 17860489 3432558 302456 31111 577 754615 0 0:15258029 1:7672202 2:1761589 3:1563077 4:6197111 5:6443927 6:5722087 7:5661062
+VmHWM:	  378160 kB
+VmRSS:	  281164 kB
+RssAnon:	  226320 kB
+RssFile:	   54440 kB
+RssShmem:	     404 kB
+Cpus_allowed_list:	0-7
+BUSY 1798721291.592851 28010258 642254 17860510 3432564 302456 31111 613 754619 0 0:15258044 1:7672212 2:1761590 3:1563080 4:6197122 5:6443936 6:5722087 7:5661062
+GPUSTATE end max_clock_mhz 1300
+GPUSTATE end thermal_pwrlevel 0
+GPUSTATE end temp 53500
+GPUSTATE end freq_table_mhz 1300 1200 1100 1050 1000 902 826 726 646 578 500 461 422 382 342 282 222 191 160
+GPUSTATE end gpu_clock_stats 21129031212 1663561865 748892174 482891301 552442546 516867503 590112780 648677884 488334535 889573322 1780119304 1193357068 699935919 226818628 20839349 30021498 260752889 44956894 453529592
+BESIDE from 1798721282.545224 to 1798721292.104309
+BESIDE 13 2 - 85 [kcompactd0]
+BESIDE 15 4 - 98 [kswapd0]
+BESIDE 16 1 - 3042 system_server
+BESIDE 11 0 bench 13945 sh
+BESIDE bench 11
+===ENGINE_OUTPUT===
+ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
+
+ggml_opencl: device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml_opencl: default device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml-hex: Loading driver libcdsprpc.so
+ggml-hex: using CDSP domain: instance-id 0 id 1000 name 'nsp1000'
+ggml-hex: Hexagon backend (experimental) : allocating new registry : ndev 1
+ggml-hex: Hexagon Arch version v81, DMA64 enabled
+ggml-hex: device 0: HTP0 (phys=0, virt=0, domain=nsp1000:1000)
+ggml_opencl: kernel cache enabled at '/data/local/tmp/llmbench/engines/b13642-snapdragon/clcache' (GGML_OPENCL_KERNEL_CACHE_DIR=off to disable)
+ggml_opencl: cache HIT  [h=1 m=0 s=0] key=904c1bd106557d52 src=5228B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=2 m=0 s=0] key=ba6e7e013d0c1bc4 src=1631B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=3 m=0 s=0] key=e7bd23c1d0ca34c0 src=898B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=4 m=0 s=0] key=731cbab84b385ffd src=750B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=5 m=0 s=0] key=eed3ecc8b0504e90 src=298B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=6 m=0 s=0] key=ccbaa8c26fbe673f src=1482B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=7 m=0 s=0] key=fb6c0da3e989784a src=15445B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=8 m=0 s=0] key=54d176a661560940 src=110817B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=9 m=0 s=0] key=44f5190a3a53c4db src=834B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=10 m=0 s=0] key=ca69917d96d9a92a src=2520B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=11 m=0 s=0] key=2a290c7b178bb70d src=15936B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=12 m=0 s=0] key=9638efc6186f64c3 src=6895B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=13 m=0 s=0] key=6ee73070e72d5103 src=1611B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=14 m=0 s=0] key=c73e6a8940727646 src=1369B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=15 m=0 s=0] key=30205362fa823d15 src=1368B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=16 m=0 s=0] key=b657144c6b237726 src=2273B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=17 m=0 s=0] key=9c2b0f3e6cad5ba9 src=2289B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=18 m=0 s=0] key=30e02b6c5f71fac3 src=1755B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=19 m=0 s=0] key=2b2b23b888f26c22 src=6487B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=20 m=0 s=0] key=d833fdd2cc8227e9 src=7526B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=21 m=0 s=0] key=b87c56cc34442806 src=8416B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=22 m=0 s=0] key=7d9fc4e2aa5935fd src=8360B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=23 m=0 s=0] key=b39a10af21fcce36 src=10489B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=24 m=0 s=0] key=ead963f8f7004a28 src=5909B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=25 m=0 s=0] key=a7afdf2b8f72ae8f src=6677B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=26 m=0 s=0] key=9d69f3a56029d857 src=5980B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=27 m=0 s=0] key=4793133511f2ce51 src=7354B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=28 m=0 s=0] key=c87218289e4cd710 src=6954B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=29 m=0 s=0] key=29d1eaa4f146b81e src=7283B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=30 m=0 s=0] key=8264792fe5c4578b src=6988B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=31 m=0 s=0] key=aed5d00fa24c98ed src=7518B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=32 m=0 s=0] key=818697a1094c8958 src=5840B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=33 m=0 s=0] key=fcb5e96c8c64fbf0 src=6571B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DBK=16 -DLM_HALF=...'
+ggml_opencl: cache HIT  [h=34 m=0 s=0] key=dd257ec7c97a285e src=5702B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=35 m=0 s=0] key=9d94e9d4896d357c src=6734B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=36 m=0 s=0] key=195f84c3faffa66c src=7287B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DBK=16 -DLM_HALF=...'
+ggml_opencl: cache HIT  [h=37 m=0 s=0] key=4c1af061496f68a0 src=6550B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=38 m=0 s=0] key=33fc58fbf037a615 src=6365B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=39 m=0 s=0] key=66d035479d932791 src=9280B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=40 m=0 s=0] key=bfdbf40cf0b7c9f6 src=7343B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=41 m=0 s=0] key=922ef210b88747fc src=11284B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=42 m=0 s=0] key=361cfc0a642e6a77 src=3753B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=43 m=0 s=0] key=1a3a1276cc7440ca src=6185B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=44 m=0 s=0] key=3bd9d912dcb8d641 src=4451B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=45 m=0 s=0] key=58efdd2c512e5155 src=8107B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=46 m=0 s=0] key=140b3db1cd0ccf0e src=4884B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=47 m=0 s=0] key=b8c1c498077374e2 src=6613B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=48 m=0 s=0] key=0dcd4713c56ecdc2 src=4674B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=49 m=0 s=0] key=d47bcced3310ceb2 src=5569B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=50 m=0 s=0] key=a84d7ea7e46873e5 src=4102B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=51 m=0 s=0] key=f0630c991b494807 src=3469B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=52 m=0 s=0] key=6e88b46833108200 src=16743B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=53 m=0 s=0] key=f565a9acc031c941 src=25982B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=54 m=0 s=0] key=94e5875ea57ec892 src=4160B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=55 m=0 s=0] key=896feea343c228d5 src=5928B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=56 m=0 s=0] key=e87641188b687b29 src=4577B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=57 m=0 s=0] key=7e6581649a38d812 src=9091B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=58 m=0 s=0] key=ab0682e91661b522 src=16563B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=59 m=0 s=0] key=c1629fde7fed2fec src=16563B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DBN=8 -DTN=1 -DKE...'
+ggml_opencl: cache HIT  [h=60 m=0 s=0] key=2b7535fcdc61e5e7 src=7976B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTR=2 -DTC=16 -DK...'
+ggml_opencl: cache HIT  [h=61 m=0 s=0] key=f4ff65a0caccb6d6 src=5685B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=62 m=0 s=0] key=8f1bf6fed811d38d src=5752B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=63 m=0 s=0] key=5be7bee2e6635dc5 src=6068B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=64 m=0 s=0] key=a1908f82da380265 src=6121B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=65 m=0 s=0] key=060d49b3f3d61f46 src=4977B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=66 m=0 s=0] key=276e6a821a3366b9 src=5487B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=67 m=0 s=0] key=43c3a81b2d138dfe src=6069B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=68 m=0 s=0] key=77e704ba77a8181f src=6427B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=69 m=0 s=0] key=2f04a5302c7c8aed src=5403B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=70 m=0 s=0] key=e21564932e73a1d6 src=7010B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=71 m=0 s=0] key=ee0a4d62cec4df9d src=30188B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=72 m=0 s=0] key=cc0ee137555d12fe src=31914B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=73 m=0 s=0] key=10868364bda85206 src=17247B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=74 m=0 s=0] key=6e3c26ed0d3856b4 src=19099B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=75 m=0 s=0] key=df9df3909943a283 src=10648B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=76 m=0 s=0] key=eb267a9dcaee5bec src=12633B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=77 m=0 s=0] key=1ac215b76e788f84 src=27790B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=78 m=0 s=0] key=c43835a8d17f2596 src=34398B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=79 m=0 s=0] key=66be6cce6cb10776 src=47931B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=80 m=0 s=0] key=41823e40b885fc7e src=1400B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DSRC_TYPE=float'
+ggml_opencl: cache HIT  [h=81 m=0 s=0] key=07219fa61876d84f src=1400B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DSRC_TYPE=half'
+ggml_opencl: cache HIT  [h=82 m=0 s=0] key=c385ac83e1b320d5 src=29741B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=83 m=0 s=0] key=65eecfbd4ce7507c src=31725B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=84 m=0 s=0] key=c2ea245c5aecfb91 src=29741B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=85 m=0 s=0] key=ad0929deef0736f8 src=30213B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=86 m=0 s=0] key=09f197825aedd6f0 src=32012B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=87 m=0 s=0] key=6b303cc221a2561b src=44176B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=88 m=0 s=0] key=fc1d6b38fa0f3e40 src=10866B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=89 m=0 s=0] key=b10c8457f7ae0a89 src=12722B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=90 m=0 s=0] key=ddc63b42b2d9a3f7 src=27571B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=91 m=0 s=0] key=2a466f7eb4c6bb4d src=7497B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=92 m=0 s=0] key=40b4c52561d41775 src=9369B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=93 m=0 s=0] key=1103642ebb4e583e src=25311B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=94 m=0 s=0] key=1765632b08a97105 src=4168B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=95 m=0 s=0] key=eb96e020812a7c4f src=6276B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=96 m=0 s=0] key=2e20958f6d8e7d53 src=4145B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=97 m=0 s=0] key=3579dfa80b031522 src=3764B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=98 m=0 s=0] key=b337c4e9f63caebe src=5284B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=99 m=0 s=0] key=0a883390d91a61aa src=3802B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=100 m=0 s=0] key=55614876ca39614a src=5226B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=101 m=0 s=0] key=65ce20c459d2980a src=6193B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=102 m=0 s=0] key=c2a88090f88c109f src=978B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=103 m=0 s=0] key=58a7f76b8df9d6da src=13595B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=104 m=0 s=0] key=41489851ea3ea0e0 src=2124B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=105 m=0 s=0] key=10153f4f9f51f2de src=25064B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=106 m=0 s=0] key=3d774600e9a4c4aa src=3739B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=107 m=0 s=0] key=0811b2a66a6efac9 src=3221B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=108 m=0 s=0] key=35774c80671ee59e src=3132B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=109 m=0 s=0] key=e242797a7982df87 src=3135B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=110 m=0 s=0] key=75054e115638922f src=3187B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=111 m=0 s=0] key=c14c5dcb9dbdd479 src=9949B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=112 m=0 s=0] key=370f12655e3e1007 src=3807B opts='-cl-std=CL3.0 -cl-mad-enable -cl-finite-math-only '
+ggml_opencl: cache HIT  [h=113 m=0 s=0] key=5606a0499e7ee498 src=1374B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=114 m=0 s=0] key=165bd7ebbd147cd3 src=1414B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=115 m=0 s=0] key=0d90c8eff43bf4db src=3504B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=116 m=0 s=0] key=3f5813ac83cffd6c src=3807B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=117 m=0 s=0] key=94f213e236cd9869 src=2736B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DHC_VEC=1'
+ggml_opencl: cache HIT  [h=118 m=0 s=0] key=11beb0bef3dfa3e1 src=2736B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DHC_VEC=4'
+ggml_opencl: cache HIT  [h=119 m=0 s=0] key=6bb3e92ea8f21f7e src=3498B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=120 m=0 s=0] key=d85769d33c618d51 src=3990B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=121 m=0 s=0] key=d5cb4aaf32b9e6eb src=2939B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=122 m=0 s=0] key=f9ae45a1b67f254b src=3891B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=123 m=0 s=0] key=7931781292efe9a5 src=3272B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=124 m=0 s=0] key=63e73bf7206d337d src=1390B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=125 m=0 s=0] key=5d93b9f8021f0426 src=3114B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=126 m=0 s=0] key=00f037ba6207ca9c src=3426B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=127 m=0 s=0] key=fd1f50599bd82a85 src=3450B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=128 m=0 s=0] key=8607d0532cc20f5b src=3328B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=129 m=0 s=0] key=9685991945ee2138 src=3278B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=130 m=0 s=0] key=4af1b78814f5da0b src=1682B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=131 m=0 s=0] key=de741d6fd7d2bf98 src=4838B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=132 m=0 s=0] key=a7ae96fc6fa4a7bb src=3797B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=133 m=0 s=0] key=69f36b060e5a10a7 src=6735B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=134 m=0 s=0] key=29240cb3e12aa743 src=1472B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=135 m=0 s=0] key=ab93bf0f24bcceab src=20757B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=136 m=0 s=0] key=55549055470c2568 src=7029B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DUSE_FP16=1'
+ggml_opencl: cache HIT  [h=137 m=0 s=0] key=f2a95b49e041b583 src=7029B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=138 m=0 s=0] key=880c48ae22aae7d4 src=6696B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=139 m=0 s=0] key=9e357085126c66bb src=3910B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=140 m=0 s=0] key=3ea20f69af8513da src=8367B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=141 m=0 s=0] key=d02986d115a15dd2 src=8314B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=142 m=0 s=0] key=cecc12ef36affe89 src=1835B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=143 m=0 s=0] key=1090215859c4827b src=15706B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=144 m=0 s=0] key=1a7821590cd0e00f src=15706B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DSSM_R=4 -DSSM_KN...'
+ggml_opencl: cache HIT  [h=145 m=0 s=0] key=6175ccc5bf6091d4 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=16 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=146 m=0 s=0] key=6a2db8169994095e src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=16 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=147 m=0 s=0] key=7fb3744c0e14d414 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=16 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=148 m=0 s=0] key=8fe7c7b33a5dfd1e src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=16 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=149 m=0 s=0] key=07072d33b26c073b src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=16 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=150 m=0 s=0] key=2be9c4541516b3d8 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=16 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=151 m=0 s=0] key=5d4e877e12179d26 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=16 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=152 m=0 s=0] key=681979b3b67b2dab src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=16 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=153 m=0 s=0] key=928ae0116ca9dc5f src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=32 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=154 m=0 s=0] key=b84c810f6b57c960 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=32 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=155 m=0 s=0] key=1a27061d68679aa1 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=32 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=156 m=0 s=0] key=46ee7483b0cf81d9 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=32 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=157 m=0 s=0] key=06f0000a4de7ef60 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=32 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=158 m=0 s=0] key=fdbd7d7eed94183f src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=32 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=159 m=0 s=0] key=5815530df8408b9a src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=32 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=160 m=0 s=0] key=5d5b23e40d9f3ec5 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=32 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=161 m=0 s=0] key=0aeb89139e9d905c src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=64 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=162 m=0 s=0] key=e1706529aef9cc40 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=64 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=163 m=0 s=0] key=3d0d13928ca0262a src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=64 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=164 m=0 s=0] key=d3dc0477695b02fd src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=64 -DKDA=0 -...'
+ggml_opencl: cache HIT  [h=165 m=0 s=0] key=855483e3365664bd src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=64 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=166 m=0 s=0] key=b74ca8cd9b19a118 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=64 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=167 m=0 s=0] key=344565d09dcef8a5 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=64 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=168 m=0 s=0] key=e5f792866bc9b0a7 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=64 -DKDA=1 -...'
+ggml_opencl: cache HIT  [h=169 m=0 s=0] key=a0c68af37711f602 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=128 -DKDA=0 ...'
+ggml_opencl: cache HIT  [h=170 m=0 s=0] key=58452a57733f2419 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=128 -DKDA=0 ...'
+ggml_opencl: cache HIT  [h=171 m=0 s=0] key=d0ba4136363ad474 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=128 -DKDA=0 ...'
+ggml_opencl: cache HIT  [h=172 m=0 s=0] key=2b77ca3ed6c39f57 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=128 -DKDA=0 ...'
+ggml_opencl: cache HIT  [h=173 m=0 s=0] key=bf5017beecfa9335 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=128 -DKDA=1 ...'
+ggml_opencl: cache HIT  [h=174 m=0 s=0] key=61ccc5b9a556d103 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=128 -DKDA=1 ...'
+ggml_opencl: cache HIT  [h=175 m=0 s=0] key=f9bca7c65c6e8b55 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=128 -DKDA=1 ...'
+ggml_opencl: cache HIT  [h=176 m=0 s=0] key=656dca29bdde5a32 src=14197B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=128 -DKDA=1 ...'
+ggml_opencl: cache HIT  [h=177 m=0 s=0] key=6b1754210693173c src=20962B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DS_V=128 -DNCOL=8'
+ggml_opencl: cache HIT  [h=178 m=0 s=0] key=e480ba0c5e2d4208 src=3775B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=179 m=0 s=0] key=37956c237a3306e2 src=6994B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=180 m=0 s=0] key=0910164c0f1474a4 src=3858B opts='-cl-std=CL3.0 -DMASK_F16=1'
+ggml_opencl: cache HIT  [h=181 m=0 s=0] key=0b1708f65a4ff310 src=3858B opts='-cl-std=CL3.0 -DMASK_F16=0'
+ggml_opencl: cache HIT  [h=182 m=0 s=0] key=36db7b69373bc97a src=609B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=183 m=0 s=0] key=549fb414f54b9424 src=4824B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=184 m=0 s=0] key=2e9059d99b48a8e1 src=3118B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=185 m=0 s=0] key=e791278252b4edf4 src=3911B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=186 m=0 s=0] key=1f486eeee2f02d0c src=2942B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=187 m=0 s=0] key=d36d5bbc0ef017c4 src=3901B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=188 m=0 s=0] key=8705ac9bc560d65d src=8844B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=189 m=0 s=0] key=1026f3f244d9a841 src=4237B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=190 m=0 s=0] key=e49e2ba7dbfb2efb src=17938B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=191 m=0 s=0] key=9d268e9aa4182644 src=4821B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=192 m=0 s=0] key=48d2212efa33be82 src=6863B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=193 m=0 s=0] key=9dfb84df42677bb2 src=5930B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=194 m=0 s=0] key=12a9125a58b527d0 src=6040B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=195 m=0 s=0] key=0e20581b212974f7 src=5013B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=196 m=0 s=0] key=e4863d94c05e7d8a src=3023B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=197 m=0 s=0] key=7f7a9aabb0d2ef8f src=6678B opts='-cl-std=CL3.0 -cl-mad-enable  -DSIMDGROUP_WIDTH=64'
+ggml_opencl: cache HIT  [h=198 m=0 s=0] key=01ebf2af222f42ef src=2840B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=199 m=0 s=0] key=67f2fa446f9f4499 src=5473B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=200 m=0 s=0] key=453cae61d8e397e1 src=5473B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=201 m=0 s=0] key=60c916c2c19f7e88 src=6454B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=202 m=0 s=0] key=47f945da77ae8a8a src=6454B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=203 m=0 s=0] key=91452e0660556395 src=4507B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=204 m=0 s=0] key=8165f4013ef39256 src=4507B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=205 m=0 s=0] key=026355c02df79983 src=2621B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=206 m=0 s=0] key=4c639d22a4e26e32 src=2614B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DQ2_0_MV_WIDE=0'
+ggml_opencl: cache HIT  [h=207 m=0 s=0] key=4322d4c0d568be47 src=2614B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DQ2_0_MV_WIDE=1'
+ggml_opencl: cache HIT  [h=208 m=0 s=0] key=9b6d0b30c2983d16 src=31533B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=209 m=0 s=0] key=a2022716ba527614 src=31533B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=210 m=0 s=0] key=d0641027ecfe5e18 src=18707B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=211 m=0 s=0] key=e34a2d1b86488ca4 src=18707B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=212 m=0 s=0] key=0851aeddf4fe1593 src=12135B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=213 m=0 s=0] key=a3f7a55c89af9d40 src=12135B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=214 m=0 s=0] key=b8d1446bc3c2627b src=9989B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=215 m=0 s=0] key=d82ec188b5c54ea7 src=10356B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DIQ2_XXS_MV_NSG=4'
+ggml_opencl: cache HIT  [h=216 m=0 s=0] key=647ead9c1c1dcedc src=16428B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=217 m=0 s=0] key=9058773ba585ec21 src=17283B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DIQ2_XS_MV_NSG=4'
+ggml_opencl: cache HIT  [h=218 m=0 s=0] key=020f4e009017dc1d src=29278B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=219 m=0 s=0] key=2d95fdcd4556fee8 src=30100B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DIQ2_S_MV_NSG=8'
+ggml_opencl: cache HIT  [h=220 m=0 s=0] key=9d2d3e159bb61826 src=30902B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=221 m=0 s=0] key=5e73ee734fda6931 src=30902B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=222 m=0 s=0] key=64c11d7c34d2d611 src=28832B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=223 m=0 s=0] key=a35102af478fa884 src=29538B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DIQ1_S_MV_NSG=4'
+ggml_opencl: cache HIT  [h=224 m=0 s=0] key=de4cbcd27c2bf26e src=31416B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=225 m=0 s=0] key=f74aa17d0d9a55a9 src=31416B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=226 m=0 s=0] key=b7888915e2649690 src=29504B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=227 m=0 s=0] key=90dadefc49dbbfcd src=30687B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DIQ1_M_MV_NSG=4'
+ggml_opencl: cache HIT  [h=228 m=0 s=0] key=434d8ec39630d3dc src=12390B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=229 m=0 s=0] key=21371f85be9ad1de src=12390B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=230 m=0 s=0] key=644ba82f98e5c667 src=9905B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=231 m=0 s=0] key=8d75ed03cdaf80ed src=10837B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DIQ3_S_MV_NSG=4'
+ggml_opencl: cache HIT  [h=232 m=0 s=0] key=6a83db44339b9f42 src=8710B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=233 m=0 s=0] key=0d1f4cf61f4bdfaf src=8710B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=234 m=0 s=0] key=5ef2a6231fe4acd0 src=6619B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=235 m=0 s=0] key=fc3a5e278add982d src=7259B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DIQ3_XXS_MV_NSG=4'
+ggml_opencl: cache HIT  [h=236 m=0 s=0] key=e1fe712c7c4cb303 src=5173B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=237 m=0 s=0] key=b0f67e7bfa54f4e2 src=5173B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=8'
+ggml_opencl: cache HIT  [h=238 m=0 s=0] key=fe9e2a5bd96f15e5 src=3523B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=239 m=0 s=0] key=82313c923b183e49 src=3243B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DIQ4_XS_MV_NSG=8'
+ggml_opencl: cache HIT  [h=240 m=0 s=0] key=86e6931947b6136f src=3420B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=241 m=0 s=0] key=1e69b802565bf3c8 src=9223B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DQ3_K_MV_R=2 -DQ3...'
+ggml_opencl: cache HIT  [h=242 m=0 s=0] key=3dcfd0689401634d src=8159B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DQ2_K_MV_R=4 -DQ2...'
+ggml_opencl: cache HIT  [h=243 m=0 s=0] key=58dfeb5c7611385e src=22301B opts='-cl-std=CL3.0 -cl-mad-enable  -DSIMDGROUP_WIDTH=64 -DVECTOR_SUB_GROUP_BROADCAST '
+ggml_opencl: cache HIT  [h=244 m=0 s=0] key=bfaaf6bd35783614 src=16486B opts='-cl-std=CL3.0 -cl-mad-enable  -DLINE_STRIDE_A=2048  -DBLOCK_STRIDE_A=16384  -DSIMDGROUP_WIDTH=64 -DVECTOR_SUB_GROUP_BROA...'
+ggml_opencl: cache HIT  [h=245 m=0 s=0] key=bfaaf6bd35783614 src=16486B opts='-cl-std=CL3.0 -cl-mad-enable  -DLINE_STRIDE_A=2048  -DBLOCK_STRIDE_A=16384  -DSIMDGROUP_WIDTH=64 -DVECTOR_SUB_GROUP_BROA...'
+ggml_opencl: cache HIT  [h=246 m=0 s=0] key=c39d333f5cd1b74f src=16486B opts='-cl-std=CL3.0 -cl-mad-enable  -DLINE_STRIDE_A=5504  -DBLOCK_STRIDE_A=44032  -DSIMDGROUP_WIDTH=64 -DVECTOR_SUB_GROUP_BROA...'
+ggml_opencl: cache HIT  [h=247 m=0 s=0] key=3b30521908273538 src=16486B opts='-cl-std=CL3.0 -cl-mad-enable  -DLINE_STRIDE_A=16000  -DBLOCK_STRIDE_A=128000  -DSIMDGROUP_WIDTH=64 -DVECTOR_SUB_GROUP_BR...'
+ggml_opencl: cache HIT  [h=248 m=0 s=0] key=e91bd247e1d6f565 src=6141B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=249 m=0 s=0] key=43581040e4e19e92 src=8497B opts='-cl-std=CL3.0 -cl-mad-enable  -DSIMDGROUP_WIDTH=64'
+ggml_opencl: cache HIT  [h=250 m=0 s=0] key=33bf65524a5de3b1 src=4839B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=251 m=0 s=0] key=55f436f2c12f18ab src=21858B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAT '
+ggml_opencl: cache HIT  [h=252 m=0 s=0] key=ddb4099e9f5e3f09 src=5728B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=253 m=0 s=0] key=0c0ce4a8e2859d7a src=9723B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=254 m=0 s=0] key=12c176fb3534c519 src=21771B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAST '
+ggml_opencl: cache HIT  [h=255 m=0 s=0] key=5174dd5a912dc352 src=5893B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=256 m=0 s=0] key=4d9c7d8a559ed2cb src=22605B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAST '
+ggml_opencl: cache HIT  [h=257 m=0 s=0] key=49df6e007a748a9c src=5600B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=258 m=0 s=0] key=e1d48c080836d7e3 src=5874B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=259 m=0 s=0] key=e5118fc347a1c969 src=9601B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=260 m=0 s=0] key=36b1a0293df9d53b src=18657B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAST '
+ggml_opencl: cache HIT  [h=261 m=0 s=0] key=7455df1e4ca3702a src=3869B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=262 m=0 s=0] key=cfe70796c4798a50 src=16931B opts='-cl-std=CL3.0 -cl-mad-enable  -DSIMDGROUP_WIDTH=64 -DVECTOR_SUB_GROUP_BROADCAT '
+ggml_opencl: cache HIT  [h=263 m=0 s=0] key=59050dc42b6a7249 src=19198B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=264 m=0 s=0] key=873590685b6ed614 src=16795B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=32'
+ggml_opencl: cache HIT  [h=265 m=0 s=0] key=57d4530d03ba0b88 src=16795B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DTILESIZE_N=16'
+ggml_opencl: cache HIT  [h=266 m=0 s=0] key=4847c9343301bba5 src=12288B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=267 m=0 s=0] key=332a54bd21fb6e47 src=11548B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=268 m=0 s=0] key=1488324715eb61cf src=9979B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=269 m=0 s=0] key=439f56f6302e94a5 src=3370B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=270 m=0 s=0] key=e1cd3c926e4e930d src=47165B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAST '
+ggml_opencl: cache HIT  [h=271 m=0 s=0] key=d8eb3aaf1382442c src=4608B opts='-cl-std=CL3.0 -cl-mad-enable '
+ggml_opencl: cache HIT  [h=272 m=0 s=0] key=8f3e2d462b651cab src=7942B opts='-cl-std=CL3.0 -cl-mad-enable  -DSIMDGROUP_WIDTH=64'
+ggml_opencl: cache HIT  [h=273 m=0 s=0] key=639a03627e15013c src=20607B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAST '
+ggml_opencl: cache HIT  [h=274 m=0 s=0] key=9cab948f86d70e27 src=8521B opts='-cl-std=CL3.0 -cl-mad-enable '
+ggml_opencl: cache HIT  [h=275 m=0 s=0] key=cfc55af435f1cbc2 src=4422B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=276 m=0 s=0] key=114b6f4390e153fe src=16332B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=277 m=0 s=0] key=60017087b4ae99a0 src=5977B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=278 m=0 s=0] key=b7c47301087fcca8 src=6315B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=279 m=0 s=0] key=841a202d90c1d630 src=4250B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=280 m=0 s=0] key=26a4031e07faca2f src=16266B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=281 m=0 s=0] key=86de2be21150ec6a src=10424B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=282 m=0 s=0] key=625c8f296b62f444 src=10396B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=283 m=0 s=0] key=eca3274d85edb89c src=4733B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=284 m=0 s=0] key=4d2b9bce0a5fbb85 src=16987B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=285 m=0 s=0] key=cb27e89843d78099 src=4909B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=286 m=0 s=0] key=5f36f74d87f9f0a4 src=17069B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=287 m=0 s=0] key=7d086702801f199b src=9603B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=288 m=0 s=0] key=55bd338468254bc9 src=16366B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=289 m=0 s=0] key=92bd7a4bdff04776 src=15571B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=290 m=0 s=0] key=3e5dde427cd05e6a src=15571B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math -DMOE_RB2'
+ggml_opencl: cache HIT  [h=291 m=0 s=0] key=8be13ea7f3d38731 src=8410B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=292 m=0 s=0] key=f4d0569345d3ae15 src=13366B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=293 m=0 s=0] key=41b1e4735b68d009 src=13366B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math -DMOE_Q41'
+ggml_opencl: cache HIT  [h=294 m=0 s=0] key=b77153f8b56dfb92 src=13366B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math -DMOE_RB2'
+ggml_opencl: cache HIT  [h=295 m=0 s=0] key=c1e7b251d73ab387 src=13366B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math -DMOE_RB2 -DMOE_Q41'
+ggml_opencl: cache HIT  [h=296 m=0 s=0] key=6fe9b52e2934856a src=7198B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=297 m=0 s=0] key=1273cae11d6c2e29 src=11840B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math -DMOE_QT=80'
+ggml_opencl: cache HIT  [h=298 m=0 s=0] key=28e464eb9944a6e7 src=11840B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math -DMOE_QT=50'
+ggml_opencl: cache HIT  [h=299 m=0 s=0] key=b1016637b33385dd src=11840B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math -DMOE_QT=5'
+ggml_opencl: cache HIT  [h=300 m=0 s=0] key=d2ef791c12724607 src=2293B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=301 m=0 s=0] key=2e81cb1b0024acc3 src=1105B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=302 m=0 s=0] key=fc2230b0cbeb8b0e src=6126B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=303 m=0 s=0] key=e8afb5b2c5bb4be8 src=17546B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=304 m=0 s=0] key=16916003b04583d7 src=5940B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=305 m=0 s=0] key=1c3d3de39cf4caf0 src=17190B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=306 m=0 s=0] key=d8deb3dbe86406cc src=8739B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=307 m=0 s=0] key=0c6deb4dacf2233c src=10105B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=308 m=0 s=0] key=12042806f98bc82b src=18146B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=309 m=0 s=0] key=8717ca1eeb073172 src=3259B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=310 m=0 s=0] key=9238e1f299b9a005 src=5283B opts='-cl-std=CL3.0 -cl-mad-enable  -DSIMDGROUP_WIDTH=64'
+ggml_opencl: cache HIT  [h=311 m=0 s=0] key=d4d9ddfe07d737e5 src=5399B opts='-cl-std=CL3.0 -cl-mad-enable  -DSIMDGROUP_WIDTH=64'
+ggml_opencl: cache HIT  [h=312 m=0 s=0] key=c7b16cf90602c9ae src=31302B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAT '
+ggml_opencl: cache HIT  [h=313 m=0 s=0] key=7448c61846588b0a src=27042B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAT '
+ggml_opencl: cache HIT  [h=314 m=0 s=0] key=5009001f5a1b2fb3 src=27042B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAT  -DQ6K_O4_GLOBAL'
+ggml_opencl: cache HIT  [h=315 m=0 s=0] key=61dbacce0a799c17 src=16556B opts='-cl-std=CL3.0 -cl-mad-enable '
+ggml_opencl: cache HIT  [h=316 m=0 s=0] key=0b965108ac02978a src=5951B opts='-cl-std=CL3.0 -cl-mad-enable '
+ggml_opencl: cache HIT  [h=317 m=0 s=0] key=5b05409566326323 src=10533B opts='-cl-std=CL3.0 -cl-mad-enable  -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=318 m=0 s=0] key=6ef760e621d04bb5 src=29348B opts='-cl-std=CL3.0 -cl-mad-enable  -DVECTOR_SUB_GROUP_BROADCAST '
+ggml_opencl: cache HIT  [h=319 m=0 s=0] key=165ded15b7bc1c07 src=7601B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=320 m=0 s=0] key=4b945e7a133d0ddc src=9021B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=321 m=0 s=0] key=0c5d718165676180 src=14268B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=322 m=0 s=0] key=ed80a65f492035f9 src=11235B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DKQV '
+ggml_opencl: cache HIT  [h=323 m=0 s=0] key=99a5243c5118aabe src=11235B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=324 m=0 s=0] key=15cd8236f74febe2 src=7680B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_ROWS=4 -DC...'
+ggml_opencl: cache HIT  [h=325 m=0 s=0] key=709567861f2b03b5 src=7680B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_ROWS=4 -DC...'
+ggml_opencl: cache HIT  [h=326 m=0 s=0] key=e552ec0047b6721c src=11369B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_ROWS=4 -DC...'
+ggml_opencl: cache HIT  [h=327 m=0 s=0] key=4cb05ede4ecc9563 src=10520B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_ROWS=4 -DC...'
+ggml_opencl: cache HIT  [h=328 m=0 s=0] key=07e90639a06bd16b src=10520B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_ROWS=4 -DC...'
+ggml_opencl: cache HIT  [h=329 m=0 s=0] key=909a92c9f2900129 src=10520B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_Q_BIN=1 -D...'
+ggml_opencl: cache HIT  [h=330 m=0 s=0] key=c989b0d6da835dec src=10520B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_Q_BIN=1 -D...'
+ggml_opencl: cache HIT  [h=331 m=0 s=0] key=4e304d562949e45a src=13622B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_NSG=4'
+ggml_opencl: cache HIT  [h=332 m=0 s=0] key=4e304d562949e45a src=13622B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_NSG=4'
+ggml_opencl: cache HIT  [h=333 m=0 s=0] key=72ee0a130a77150e src=8736B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_ROWS=4 -DC...'
+ggml_opencl: cache HIT  [h=334 m=0 s=0] key=efe2cdeb1ca20e18 src=8736B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_ROWS=4 -DC...'
+ggml_opencl: cache HIT  [h=335 m=0 s=0] key=befab47b3a5640d8 src=15759B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_NSG=4'
+ggml_opencl: cache HIT  [h=336 m=0 s=0] key=befab47b3a5640d8 src=15759B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math -DCOOPK_NSG=4'
+ggml_opencl: cache HIT  [h=337 m=0 s=0] key=310433a459ecbde7 src=7184B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=338 m=0 s=0] key=463ce86adaa4432d src=39716B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=339 m=0 s=0] key=96a85ae79424c8be src=3095B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=340 m=0 s=0] key=df031b3632236c50 src=2513B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=341 m=0 s=0] key=9defba450f15ff88 src=7776B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=342 m=0 s=0] key=cbfd47e1c056290a src=7639B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=343 m=0 s=0] key=71d13e6aecdf6c72 src=10570B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=344 m=0 s=0] key=a59dad62fd392989 src=3994B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=345 m=0 s=0] key=5b2cae40f6c6ac26 src=8908B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+ggml_opencl: cache HIT  [h=346 m=0 s=0] key=64c5626058289d3a src=25557B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -DDK=64 -DDV=64 -DGQA=4 -DROWS=256 -DNSG=8 -DSLOT=51904'
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem
+ggml_opencl: cache HIT  [h=347 m=0 s=0] key=1f5d2b68b41faf89 src=10188B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -DDK=64 -DDV=64 -DR=2'
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem_decode
+ggml_opencl: cache HIT  [h=348 m=0 s=0] key=0b6fd3ec10832efd src=10188B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -DDK=64 -DDV=64 -DR=4'
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem_decode
+[
+  {
+    "build_commit": "b580dc116",
+    "build_number": 13642,
+    "cpu_info": "CPU",
+    "gpu_info": "QUALCOMM Adreno(TM) 840, Hexagon",
+    "backends": "OpenCL,HTP",
+    "model_filename": "/data/local/tmp/llmbench/models/mlboydaisuke_edge-llm-bench-files_LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf",
+    "model_type": "lfm2 1.2B Q4_0",
+    "model_size": 725871616,
+    "model_n_params": 1170340608,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 4,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": 99,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "GPUOpenCL",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 0,
+    "n_gen": 256,
+    "n_depth": 1024,
+    "test_time": "2026-12-31T12:48:03Z",
+    "avg_ns": 3799586639,
+    "stddev_ns": 5779082,
+    "avg_ts": 67.375828,
+    "stddev_ts": 0.102465,
+    "samples_ns": [ 3795500676, 3803672603 ],
+    "samples_ts": [ 67.4483, 67.3034 ]
+  }
+]
+EXIT_CODE=0
