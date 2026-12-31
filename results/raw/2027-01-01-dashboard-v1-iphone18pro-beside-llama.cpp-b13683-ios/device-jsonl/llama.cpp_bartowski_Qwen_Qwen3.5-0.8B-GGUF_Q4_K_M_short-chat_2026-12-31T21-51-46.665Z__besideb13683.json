@@ -1,0 +1,87 @@
+{
+  "conditions": {
+    "chatTemplate": "jinja",
+    "contextTokensAllocated": 2048,
+    "flashAttn": "auto, set to enabled",
+    "passState": "after a full pass",
+    "run": 3,
+    "thinking": false
+  },
+  "device": {
+    "appBuild": "20261227.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13683-xcframework.zip",
+  "engineVersion": "b13683",
+  "id": "6DC36E46-FAC0-47F6-8039-DA3B5A289771",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 142.72747929322543,
+    "decodeTokensPerSecondWallClock": 141.62900663906814,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 42,
+    "generatedTokenCount": 128,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 6.942033767700195,
+    "interTokenLatencyP95MS": 7.732033729553223,
+    "interTokenLatencyP99MS": 8.836984634399414,
+    "memoryAfterGenerationMB": 232.31510162353516,
+    "memoryAfterLoadMB": 240.22135162353516,
+    "memoryBaselineMB": 240.22135162353516,
+    "memoryFinalResidentMB": 871.140625,
+    "memoryMedianMB": 232.51822662353516,
+    "memoryMedianResidentMB": 871.28125,
+    "memoryPeakDuringDecodeMB": 240.25260162353516,
+    "memoryPeakResidentMB": 871.390625,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 23,
+    "promptTokensPerSecond": 583.8166771061224,
+    "promptTokensPerSecondWallClock": 546.6950699456246,
+    "stopReason": "length",
+    "streamedChunkCount": 128,
+    "totalGenerationTimeSeconds": 0.9387840032577515
+  },
+  "model": {
+    "displayName": "Qwen 3.5 0.8B Q4_K_M (GGUF)",
+    "hfFilePatterns": [
+      "Qwen_Qwen3.5-0.8B-Q4_K_M.gguf"
+    ],
+    "hfRepoId": "bartowski/Qwen_Qwen3.5-0.8B-GGUF",
+    "id": "bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M",
+    "onDiskSizeMB": 560,
+    "parameterCountB": 0.8,
+    "primaryFile": "Qwen_Qwen3.5-0.8B-Q4_K_M.gguf",
+    "quantization": "Q4_K_M",
+    "sha256": "fb044e93939a70469c905781334f5de1e6c8b608ced6cbc8c9249bd4127d9526"
+  },
+  "modelRevision": "f36b1ea49a332ede8fe5f389bbf5b3575ef71f48",
+  "outputSample": "**On-device AI** is a technology where artificial intelligence (AI) models run directly on your computer or phone, rather than sending their data to a cloud server.\n\nHere is a simple breakdown of how it works and why it matters:\n\n### 1. The Core Difference\n*   **Cloud AI:** Your data is sent to a server in the cloud. The server processes the data, runs the AI, and then sends the results back to you. This is great for big data analysis but can be slow and expensive.\n*   **On-device AI:** Your data stays on your device. The AI runs locally, processes",
+  "parameters": {
+    "maxTokens": 128,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runSource": "coldRun order",
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "short-chat",
+  "timestamp": "2026-12-31T21:51:46Z",
+  "unit": "ce025995e6"
+}

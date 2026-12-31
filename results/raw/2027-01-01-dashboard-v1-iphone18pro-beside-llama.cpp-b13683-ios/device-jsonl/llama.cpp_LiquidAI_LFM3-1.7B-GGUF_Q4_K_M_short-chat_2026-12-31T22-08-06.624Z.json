@@ -1,0 +1,87 @@
+{
+  "conditions": {
+    "chatTemplate": "jinja",
+    "contextTokensAllocated": 2048,
+    "flashAttn": "auto, set to enabled",
+    "passState": "first pass",
+    "run": 1,
+    "thinking": "template-default"
+  },
+  "device": {
+    "appBuild": "20261226.1",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "E166658C-1171-4DC6-AAAB-FD9C5745F6B5",
+  "metrics": {
+    "batteryDeltaPercent": 0,
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeRateRollingWindow": [],
+    "decodeTokensPerSecond": 88.12987064365295,
+    "decodeTokensPerSecondWallClock": 87.44177947157041,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 61,
+    "generatedTokenCount": 128,
+    "harnessStamp": "2026-07-30-protocol-r4+llama-swa-window",
+    "initialThermalState": "nominal",
+    "interTokenLatencyP50MS": 11.322021484375,
+    "interTokenLatencyP95MS": 12.269020080566406,
+    "interTokenLatencyP99MS": 12.455940246582031,
+    "loadTimeSeconds": 0.33017098903656006,
+    "memoryAfterGenerationMB": 216.45609283447266,
+    "memoryAfterLoadMB": 198.3466033935547,
+    "memoryBaselineMB": 69.47061920166016,
+    "memoryFinalResidentMB": 1360.46875,
+    "memoryMedianMB": 216.42484283447266,
+    "memoryMedianResidentMB": 1360.453125,
+    "memoryPeakDuringDecodeMB": 216.44046783447266,
+    "memoryPeakResidentMB": 1360.46875,
+    "peakThermalState": "nominal",
+    "promptTokenCount": 21,
+    "promptTokensPerSecond": 344.73731506849316,
+    "promptTokensPerSecondWallClock": 341.60802511630254,
+    "stopReason": "length",
+    "streamedChunkCount": 128,
+    "totalGenerationTimeSeconds": 1.513890027999878
+  },
+  "model": {
+    "displayName": "LFM3-1.7B Q4_K_M (GGUF)",
+    "hfFilePatterns": [
+      "LFM3-1.7B-Q4_K_M.gguf"
+    ],
+    "hfRepoId": "LiquidAI/LFM3-1.7B-GGUF",
+    "id": "LiquidAI/LFM3-1.7B-GGUF/Q4_K_M",
+    "onDiskSizeMB": 1100,
+    "parameterCountB": 1.7,
+    "primaryFile": "LFM3-1.7B-Q4_K_M.gguf",
+    "quantization": "Q4_K_M",
+    "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4"
+  },
+  "modelRevision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+  "outputSample": "The user asks for a simple explanation of \"on-device AI\". This is a straightforward definition question. I need to give a clear, non-technical explanation. On-device AI refers to AI models that run locally on a device (like a phone, laptop, etc.) rather than in the cloud. Key points: it means the AI processes data right on the device, not sending it to remote servers. This offers privacy, speed, and offline capability. I'll keep it simple and concrete. I'll avoid jargon. Let me structure: define, contrast with cloud-based, highlight benefits.</think>**On-device",
+  "parameters": {
+    "maxTokens": 128,
+    "temperature": 0,
+    "topP": 1
+  },
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "short-chat",
+  "timestamp": "2026-12-31T22:08:06Z",
+  "unit": "ce025995e6"
+}

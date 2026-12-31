@@ -1,0 +1,157 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2027-01-01T07:21:42+09:00",
+ "written_by": "scripts/session_check.py 232c9069f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "We need to parse the user's request. The user gave a block of text: \"[0] Lorem ipsum ...\", then repeated blocks [1] to [17] all identical filler text. The user…",
+   "run_rules": {
+    "0D576F3D-8D8A-457E-846A-A61C231F6CF4": [],
+    "17374892-4450-4BE0-92AC-E89BA0357B49": [],
+    "32E45DBD-6332-40ED-AE38-0F6854B58845": [],
+    "4382210F-60A8-441C-A5E3-88C91343E3E3": [],
+    "6B4214AD-2131-413F-9FCB-72D707230047": [],
+    "C3A92DF7-4CF0-48F9-BEDD-BCA579431CF6": [],
+    "CCA60656-B18D-481A-91EE-6F0061323EDB": [],
+    "EDF19E6D-043B-4091-B6CB-DA25769B54A3": []
+   }
+  },
+  "llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 (b13683)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "We need to parse the user's request. The user gave a block of text: \"[0] Lorem ipsum ...\", then repeated blocks [1] to [17] all identical filler text. The user…",
+   "run_rules": {
+    "079317E1-54C8-4DC1-AA59-801CE0066E2D": [],
+    "7C1A818D-E86D-4892-BDEF-BF13AA17EF51": [],
+    "8523B4D8-7204-4D42-BAF4-D9F83645B02C": [],
+    "9B609000-374D-4C64-B987-618D5C6E0BE0": [],
+    "AF724E5F-5964-4B93-B6EA-4D8ADA0E3A7E": [],
+    "BF94818F-7B4F-4A33-A067-73CBD36F0FF8": [],
+    "CC150D5A-977F-430F-8C01-20384D2D257D": [],
+    "FAFCF9EC-9377-4BF9-A1DB-54F1BF96F3E1": []
+   }
+  },
+  "llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "The user asks for a simple explanation of \"on-device AI\". This is a straightforward definition question. I need to give a clear, non-technical explanation. On-…",
+   "run_rules": {
+    "508B7FD5-BB75-40D5-8E8E-C5E4BC7F07EF": [],
+    "59A2454E-D3FA-4C52-A44D-7B139858572D": [],
+    "64A6E5D5-432B-49F8-972A-30FA8999CBE0": [],
+    "7B444934-101C-42F6-967B-34D827F73AB5": [],
+    "D05BDB29-03E1-410B-80AB-886E59A719EE": [],
+    "D4D24E50-F914-4711-9526-DA4815A15A98": [],
+    "D6761720-2B0D-4645-AE54-1798B2E8B7EE": [],
+    "E166658C-1171-4DC6-AAAB-FD9C5745F6B5": []
+   }
+  },
+  "llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M short-chat (b13683)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "The user asks for a simple explanation of \"on-device AI\". This is a straightforward definition question. I need to give a clear, non-technical explanation. On-…",
+   "run_rules": {
+    "80CF9E61-ADB0-492F-AB40-8D2242AD3157": [],
+    "83922C2F-4131-4823-9B0D-95BA91475CA9": [],
+    "A707082F-E27E-4373-B0B2-9FF6908E1E92": [],
+    "C4B0D107-4F7B-4535-AB7E-2598779C0CC2": [],
+    "CE2F3ED2-F2C3-42DB-9818-18DF5E29AE42": [],
+    "DC21DD08-6CB1-4024-9849-AAC42014E04F": [],
+    "F29CAF14-F7BB-4C06-A746-647D6C1CA0EF": [],
+    "FFDE1CE4-43E5-4C1B-A563-A8C9956E8D3A": []
+   }
+  },
+  "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Real-time Neural Translation** A cloud model might translate text into a different language, but a phone's AI can instantly translate it into your native …",
+   "run_rules": {
+    "07644DB1-FBD0-4C07-BF16-A496C00469C5": [],
+    "279326DA-CE45-4105-8B2C-1E1A8B74B298": [],
+    "44C3F1D5-FD0B-4BA3-BD2C-AECFDF2F09C4": [],
+    "4623ED2F-7931-4AC1-A9BF-4135BFED4097": [],
+    "7FB3D719-AEF7-447A-A44B-A8780C72295B": [],
+    "AD217916-D933-4CA4-AB38-C8D2D54F0004": [],
+    "B663086E-EECF-4D8F-BD7A-8E4FDB87434D": [],
+    "ED50DD03-9A12-4718-81AC-46A4BFC27EA4": []
+   }
+  },
+  "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 (b13683)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "1. **Real-time Neural Translation** A cloud model might translate text into a different language, but a phone's AI can instantly translate it into your native …",
+   "run_rules": {
+    "07872355-A782-4053-B7DC-FB3D68324745": [],
+    "11772BA9-3004-4E1D-A10A-8AF7F631289C": [],
+    "11AE91F1-4859-4211-8DA7-414D664459EE": [],
+    "16CD6108-F042-46E6-B79F-6485AEA7CFBB": [],
+    "34765942-6CA0-45CB-8D55-5F8D327900CF": [],
+    "99DE678F-8920-43AB-A1A2-0E53F29ADFE3": [],
+    "ACD7D3B9-EDF0-464C-8EC7-39A271F8A28A": [],
+    "C1555B1E-A5E5-456E-862D-416944E0D766": []
+   }
+  },
+  "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "**On-device AI** is a technology where artificial intelligence (AI) models run directly on your computer or phone, rather than sending their data to a cloud se…",
+   "run_rules": {
+    "05491AD1-8537-4115-B490-8583AE4D5183": [],
+    "3FF57B06-3980-45A1-B69D-1ABD5E4DEBD6": [],
+    "71418DA5-ABE6-49E2-8839-FA47693C0305": [],
+    "71C48E1F-735D-4959-A4AC-8AD63402F0B3": [],
+    "7A153A9D-65B5-4594-B5A3-3DA2B35BB053": [],
+    "8CB491AF-3143-4397-8D0F-3D759F292DDE": [],
+    "BF5650EB-D10F-4FAC-9E35-12E20A52966C": [],
+    "D7D6D805-BB8D-4A3B-A5F4-E93AE4BEA5DC": []
+   }
+  },
+  "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M short-chat (b13683)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 8,
+   "runs_off": 0,
+   "detail": "8 of 8 replies pass the screen",
+   "sample": "**On-device AI** is a technology where artificial intelligence (AI) models run directly on your computer or phone, rather than sending their data to a cloud se…",
+   "run_rules": {
+    "0AF3D22E-0A24-44C9-B4C9-B85F36606D67": [],
+    "26C55802-3E90-408C-BAC0-F13BE1DB2790": [],
+    "6DC36E46-FAC0-47F6-8039-DA3B5A289771": [],
+    "A16A40FF-E19E-46CA-9A86-8274CEE4AC65": [],
+    "BDE9905C-00CC-442D-8B43-AFABDE0FA9E1": [],
+    "C0D99926-8C7D-48F8-9797-E292600C5655": [],
+    "CBD67DC2-CC9B-4CFF-AF1F-7C4E22527D73": [],
+    "E2ED54A5-2A91-473B-A3A7-73402B951F59": []
+   }
+  }
+ }
+}

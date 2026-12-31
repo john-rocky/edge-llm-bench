@@ -1,0 +1,5 @@
+LEFT OUT llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat beside=b13683: no time for its four launches
+PAIR llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M short-chat beside=b13683: decode 140.5 -> 142.4 tok/s (+1.3 %; between a version's own launches: -0.8 % and -0.1 %), old new new old, 6 and 6 warm runs
+PAIR llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 beside=b13683: decode 137.4 -> 138.4 tok/s (+0.7 %; between a version's own launches: -0.0 % and -0.1 %), old new new old, 6 and 6 warm runs
+PAIR llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M short-chat beside=b13683: decode 87.9 -> 87.8 tok/s (-0.0 %; between a version's own launches: -0.2 % and -0.2 %), old new new old, 6 and 6 warm runs
+PAIR llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 beside=b13683: decode 86.5 -> 86.4 tok/s (-0.1 %; between a version's own launches: -0.1 % and +0.0 %), old new new old, 6 and 6 warm runs

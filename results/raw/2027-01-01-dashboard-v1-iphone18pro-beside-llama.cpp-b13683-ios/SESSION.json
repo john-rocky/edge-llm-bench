@@ -1,0 +1,21 @@
+{
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1",
+ "phase": "payload",
+ "platform": "iphone",
+ "device_key": "iphone18pro",
+ "device_display": "iPhone 18 Pro",
+ "device_identifier": "iPhone19,2",
+ "campaign": "results/raw/2027-01-01-dashboard-v1-iphone18pro-beside-llama.cpp-b13683-ios",
+ "cells": "matrices/iphone-beside-v1.cells",
+ "beside": "llama.cpp=b13683",
+ "admitted": true,
+ "reason": "Every row stands between two launches of the pinned version that agree.",
+ "own_anchor": "Every row stands between two launches of the pinned version that agree.",
+ "cells_expected": 4,
+ "cells_with_records": 4,
+ "started": "2027-01-01 06:33:31",
+ "ended": "2027-01-01 07:10:34",
+ "verdict": "COMPLETED",
+ "runner_exit": 0
+}
