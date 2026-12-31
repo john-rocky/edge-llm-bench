@@ -592,7 +592,9 @@ class TheTableOfThisRepository(unittest.TestCase):
         with open(os.path.join(forms.ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
             schedule = json.load(fh)
         with open(os.path.join(forms.ROOT, "results", "summary", "device-runs.csv"), encoding="utf-8", newline="") as fh:
-            models = {one_model(board.logical_model(m).split(" (")[0]) for m in {r["model_id"] for r in csv.DictReader(fh)}}
+            measured = {r["model_id"] for r in csv.DictReader(fh)}
+        # a model without a short name of its own is named by its repository, and its runs by the files in it
+        models = {one_model(board.logical_model(m).split(" (")[0]) for m in measured | {"/".join(m.split("/")[:2]) for m in measured}}
         shown = {d["display"] for d in schedule["devices"].values()}
         for x in lines:
             self.assertLessEqual(set(x["devices"] or ()), shown, x["id"])
