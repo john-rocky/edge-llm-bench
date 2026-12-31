@@ -115,3 +115,5 @@ engine-stamp	2026-12-16-dashboard-v1-s26-anchor-android	android llama.cpp: stamp
 engine-stamp	2026-12-16-dashboard-v1-s26-ort-android	android llama.cpp: stamps b11721 x3	072f2010d	The Galaxy S26 measured llama.cpp b11721 at 05:30 on 2026-12-16, the version listed for Android at that hour. b12986 was listed later that day, dated from 2026-12-16 on, and the phone got its files that day.
 verdict	2026-12-31-dashboard-v1-iphone18pro-k-ios	verdict TIMEOUT	c4102bb7	the time limit ended the run before its last rows; the rows measured before it stand
 partial	2026-12-31-dashboard-v1-iphone18pro-k-ios	re:^41 of 43 cells with records	c4102bb7	the time limit ended the run before its last rows; the others are measured in a later run
+sitting-time	2026-12-31-dashboard-v1-iphone18pro-m5w4-anchor-ios	re:its records span [12]:	ad7d1f83	three runs one after another wrote into this folder; its session file has the times of the last one
+sitting-time	2026-12-31-dashboard-v1-iphone18pro-m5w4-ios	re:its records span [12]:	ad7d1f83	three runs one after another wrote into this folder; its session file has the times of the last one
