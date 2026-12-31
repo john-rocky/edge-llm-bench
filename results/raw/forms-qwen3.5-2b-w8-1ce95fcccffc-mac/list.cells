@@ -1,8 +1,6 @@
 mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=qwen3.5-2b-w8-native
 mac litert-lm litert-community/Qwen3.5-2B native-benchmark-1024x256 runs=4 context-tokens=2048 turns=qwen3.5-2b-w8-native
 mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=qwen3.5-2b-w8-native
-mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_mac_gpu_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=qwen3.5-2b-w8-native
 mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=qwen3.5-2b-w8-text
 mac litert-lm litert-community/Qwen3.5-2B long-context-1024-gen256 runs=4 context-tokens=2048 turns=qwen3.5-2b-w8-text
 mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=qwen3.5-2b-w8-text
-mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_mac_gpu_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=qwen3.5-2b-w8-text
