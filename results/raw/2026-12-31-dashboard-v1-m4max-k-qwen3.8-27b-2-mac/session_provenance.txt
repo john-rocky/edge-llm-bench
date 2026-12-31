@@ -1,0 +1,6 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-31 09:24:37
+cells: matrices/rungs/m4max-k-qwen3.8-27b-2.cells
+turns: qwen3.8-27b-w4-forced rows=3 launches-per-row=2 gate=off
