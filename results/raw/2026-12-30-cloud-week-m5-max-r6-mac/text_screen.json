@@ -1,0 +1,152 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T01:33:53+00:00",
+ "written_by": "scripts/session_check.py a7460f5a5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Privacy Preservation** On-device AI processes sensitive data locally within the phone's memory, ensuring that personal conversations, photos, an…",
+   "run_rules": {
+    "2A3C9FE3-4E27-4A16-901A-8EA80ED6E22F": [],
+    "51B614A6-7CFD-4234-B61E-7A84BA5B02F1": [],
+    "A4E05542-1770-4571-9BFA-1DD02F1B630C": [],
+    "BC46D5AA-AE95-40A5-ABFC-0C4995F63003": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 long-context-3072-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Privacy Preservation** On-device AI processes sensitive data locally within the phone's memory, ensuring that personal conversations, photos, an…",
+   "run_rules": {
+    "2935AA90-C867-4FC9-AD75-4E6E6197EF76": [],
+    "697D8BBC-28D1-4B0C-A89C-0F981A055FC8": [],
+    "6CC750E3-0F0B-45F8-B219-DE924DCC9BB0": [],
+    "DD189B6C-E113-473E-8A82-F44F9A928307": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "**On-device AI** is a way of running artificial intelligence directly on your personal device (like your phone, laptop, or smartwatch) instead of sending your …",
+   "run_rules": {
+    "11FEEFFB-DB0B-4C40-A5D2-61F25EB98DCA": [],
+    "1518D0D2-57FA-448E-9599-8F0AA402F1F1": [],
+    "5DA4E66F-3843-4353-B2EC-70058CEB17A0": [],
+    "DF2D44C2-74D2-45E9-98F1-25269AE8B731": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time voice recognition allows a phone to transcribe spoken words into text instantly while the user is talking, enabling features like live captioning …",
+   "run_rules": {
+    "0E15AD60-CCC1-47C9-B459-52ED8651737D": [],
+    "24C0A989-A024-46D5-BFAB-E26E4721AFD8": [],
+    "2DE3817E-CBBF-4B44-81DD-41C3860B3375": [],
+    "31852DC0-B2E7-4493-8AE4-EC9B908521A3": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf long-context-3072-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time voice recognition and synthesis On-device AI allows smartphones to process speech directly within the device, enabling instant transcription and n…",
+   "run_rules": {
+    "226D1F5A-649B-4C15-9D4F-EDE328BD547C": [],
+    "85303CF0-50D8-4894-97CB-B9B160EA784D": [],
+    "F1863C6E-A5FA-40AA-9D74-CF4BF74FC857": [],
+    "FB31C8C0-76A3-4A5E-BD8E-8ECBFFD672D0": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "**On-device AI** (also known as Edge AI) means running artificial intelligence directly on your phone, laptop, or smart speaker, rather than sending your data …",
+   "run_rules": {
+    "32FF6F7B-AC25-45CD-80FE-8DE648BF59CF": [],
+    "6F5A6A96-BD2D-4410-B375-FC943E0FCEFF": [],
+    "88B4F8BC-3C55-44E3-8A58-1832F7EE376E": [],
+    "A6833CB7-7DBC-4075-AB31-1C1B9B21845C": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "67E269B8-F1DF-4116-9010-F16C960A0DDB": [],
+    "83A49783-B7F5-43BD-B9D5-3CAC9D8C7F88": [],
+    "8AAD1148-5C71-468A-A565-8B2F1317EDC4": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-4B-MLX-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Instant Privacy Preservation** On-device AI processes sensitive data locally, ensuring that personal messages, photos, and voice recordings never leave th…",
+   "run_rules": {
+    "0A360C22-1B95-44E1-AEC2-BE27E6CCE632": [],
+    "3C5B896F-E2BB-47ED-B279-D7102EF6B469": [],
+    "51048EE6-76CB-49D0-882F-7EF763B19CA6": [],
+    "B30CBF79-1457-4EC3-81EA-E43ACE16F03E": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-4B-MLX-4bit long-context-3072-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Instant Privacy Preservation** On-device AI processes sensitive data locally, ensuring that personal messages, photos, and voice recordings never leave th…",
+   "run_rules": {
+    "52B72AA2-54E9-44C6-B1F2-0997BA2F781F": [],
+    "655A1E39-3DF6-4161-B5F5-A304DA558849": [],
+    "662EC14F-B516-4480-BF6B-EDD1B2D765A3": [],
+    "6A70A91B-85CB-4414-8B66-B747213B8AAB": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-4B-MLX-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "**On-device AI** (also known as **Edge AI**) means running artificial intelligence directly on your phone, laptop, or car, rather than sending your data to a d…",
+   "run_rules": {
+    "076BEF9D-75FF-4E0C-BAD2-99094DFD89D9": [],
+    "0B7EB403-51AA-4696-B2F3-73CA343BDC80": [],
+    "31BDB625-ABA6-4665-8841-D294BA7322F9": [],
+    "4FF02C5B-1A63-459C-AB90-5DDFC4CA6CA8": []
+   }
+  }
+ }
+}

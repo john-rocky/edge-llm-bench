@@ -1,0 +1,110 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T01:33:50+00:00",
+ "written_by": "scripts/session_check.py a7460f5a5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. On-device AI can process voice commands and transcribe speech in real-time without sending audio data to a remote server, ensuring complete privacy for sens…",
+   "run_rules": {
+    "1C354A2D-D6DA-432A-A841-D9B7ED086F0B": [],
+    "7AD75845-176D-48F7-99D9-9F0130AC451A": [],
+    "91B969BC-DF92-43D8-9D1E-84FE02108EEC": [],
+    "B7F01ABA-37EF-4C99-8516-C0919F761681": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0200 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "**On-device AI** simply means that artificial intelligence runs **directly on your phone, laptop, or tablet**, rather than sending your data to a distant cloud…",
+   "run_rules": {
+    "02E8D8B7-0D39-4C7D-A429-DD223494D31B": [],
+    "36305D03-67F0-4F5F-A906-1474E2100296": [],
+    "3D97731E-5DC0-434E-AD1A-7234CC2F1926": [],
+    "AB0CCB73-F15C-4451-8AD3-BF6FAE7C2056": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. On-device AI can process voice commands and transcribe speech in real-time without sending audio data to a remote server, ensuring complete privacy for sens…",
+   "run_rules": {
+    "0712E045-C215-41AC-B366-BF0FAB9EB85F": [],
+    "6152B762-7100-4529-8396-2DF5D95B0381": [],
+    "B4D3F154-51F8-4E8C-ACB5-0FF89AB939C2": [],
+    "CC14E2AA-1050-4465-A732-492000FA40E6": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0 short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "**On-device AI** simply means that artificial intelligence runs **directly on your phone, laptop, or tablet**, rather than sending your data to a distant cloud…",
+   "run_rules": {
+    "0A849100-0F5A-4B7B-AF3E-55D5E32E4FDD": [],
+    "36E28D57-6502-4B63-82A3-E489EB080113": [],
+    "7715A09B-066A-4757-8C72-7CF15A6A36E0": [],
+    "AFE25F70-9352-4773-87FF-FA86E6ADB903": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "B12F0ABD-2D0D-4C65-AD4F-7E20E1947168": [],
+    "B7323A96-85DA-47BB-A1B6-219F3C739EC6": [],
+    "E243EBE7-B0A9-4F15-A087-3E53954C63C7": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-9B-MLX-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. On-device AI can process voice commands and transcribe speech in real-time without sending audio data to a remote server, ensuring complete privacy for sens…",
+   "run_rules": {
+    "54D22BEB-64D7-4166-B9AB-6265E7979DA2": [],
+    "89797F58-C08E-4977-A5DB-519E025E73D0": [],
+    "CDE61E18-67CF-4143-9C89-481A0400620D": [],
+    "F8DBEA3F-41A8-4D5E-AD38-23A38EEDF2DF": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-9B-MLX-8bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "**On-device AI** simply means that artificial intelligence runs **directly on your phone, laptop, or tablet**, rather than sending your data to a distant cloud…",
+   "run_rules": {
+    "2371CA93-3B3F-45A8-A997-FF9D248A3621": [],
+    "41BADFA1-BCA0-403E-82D6-8EF394C36731": [],
+    "630261D5-E31E-4259-BC6D-E5F728AEED6A": [],
+    "D3CBC7CA-DC6C-4942-A2D6-66CEFDA80FC6": []
+   }
+  }
+ }
+}

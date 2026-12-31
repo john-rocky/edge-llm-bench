@@ -1,0 +1,321 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T01:33:26+00:00",
+ "written_by": "scripts/session_check.py a7460f5a5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-16384-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time offline transcription allows your phone to convert spoken words into text without an internet connection. This ensures that your private conversat…",
+   "run_rules": {
+    "47084CAF-6DFB-4096-8BED-B55FC3DEB88A": [],
+    "646FE736-A8F0-45A1-9C21-C7DFFC061BE1": [],
+    "B712F9D4-356D-4014-AE21-D17EB6EBBDE0": [],
+    "BD8196D0-BE7F-4F1E-BDFC-1D209EAF0A8F": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-3072-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time transcription allows a device to convert speech into text instantly without an internet connection. This ensures that private conversations remain…",
+   "run_rules": {
+    "63BC188C-420C-465A-8FAC-E2ACEC058F97": [],
+    "72986E26-54AD-4997-B0EF-8130808363F7": [],
+    "8635C558-1D2A-4D6C-BCBB-867C605CD58E": [],
+    "FC7FBCC7-DFC9-47D5-912F-8BA34CD3AF37": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-32768-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time offline transcription allows for live captioning of meetings or videos without an internet connection. This ensures that users can understand spok…",
+   "run_rules": {
+    "03A21402-A6AB-4F25-8652-C50194A3CA81": [],
+    "566AC433-16D4-4F16-ADC9-CDB75EE6267D": [],
+    "B710C72E-F155-454F-A1F7-EC0BB25BD9B3": [],
+    "F5936CFE-4A9D-4F56-9DA9-C57192C2EF21": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-8192-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time biometric authentication relies on local processing to match fingerprint or facial data against stored templates. Using an on-device model ensures…",
+   "run_rules": {
+    "C21A723C-80DF-4A14-A11F-5CE29FEFDF85": [],
+    "C4ED29DC-51B8-475D-97A5-527A5CA3F1A7": [],
+    "D0138F16-AB9F-4AA4-9110-F7D1137F5FBB": [],
+    "E3534CBB-903F-4D8A-81FB-273909F62C2D": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time voice translation during phone calls. Because the processing happens on the local hardware, your conversation remains private and occurs without n…",
+   "run_rules": {
+    "3DB92921-6176-40F6-957B-3B6545EB77C2": [],
+    "6BA706B3-16B1-49C8-B9F7-79D25FB9116C": [],
+    "6F01D1BB-E85A-47B8-971F-4F57DDFA842D": [],
+    "9A76C18E-347A-4AF1-8958-25F1470AE65D": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu long-context-16384-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. On-device AI allows for real-time transcription of voice memos without requiring an internet connection. This ensures that private conversations remain loca…",
+   "run_rules": {
+    "D822E8C3-036F-4463-B9B8-AA347054C8BC": [],
+    "EBBD84C2-89C2-4623-ABC8-43409A4BB9B7": [],
+    "F694348A-C41C-47C8-93BC-F0A19EA292FB": [],
+    "F9D440A6-E913-4088-BD66-1D21402E1365": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu long-context-3072-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time voice translation during phone calls. The processing occurs locally on the phone's NPU, ensuring conversation flows without the lag of round-trip …",
+   "run_rules": {
+    "3A8D3598-28D4-4245-8786-A186EC1E9CA6": [],
+    "3E8CE91D-F3AB-44FD-B3AD-FC34B1C699CB": [],
+    "4345C8E8-D908-4EFA-838E-4F161C4B81B7": [],
+    "C43670AE-439C-4345-BC76-7AE7F5421B2D": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu long-context-32768-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. On-device AI enables real-time voice translation during phone calls without needing an active data connection. This ensures that your private conversations …",
+   "run_rules": {
+    "4161EAF5-CBC6-4996-8470-358941D8D095": [],
+    "938AD2F2-E914-44B4-AEB4-447EE7464B9D": [],
+    "A156CB32-2F31-48BF-9BD7-02A00FD07529": [],
+    "D40B0821-52A9-4FBA-8DD3-46EA0E3D7424": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu long-context-8192-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Offline Text Summarization: On-device AI can process and condense long documents even when you are in airplane mode or in areas with no cellular signal. Thi…",
+   "run_rules": {
+    "5D6498A0-422F-4064-A4D7-92BFDEAD0B35": [],
+    "632CEF3C-D3CC-4AC8-8FF8-1E0799C8DB90": [],
+    "72E4751A-896D-44A3-A41E-BA1CC8633D4B": [],
+    "D17E6238-7F7B-49A5-A1C1-10A27898992C": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "To understand **on-device AI**, it helps to first understand how most AI (like ChatGPT) works today. ### The Old Way: \"Cloud AI\" Imagine you have a very smart …",
+   "run_rules": {
+    "481318F9-86AC-4C73-95E9-97C4C6353300": [],
+    "4BBD15A2-101A-442B-9654-E963E40B40C2": [],
+    "638E0392-AD4E-42E0-96AF-5EAE8EE2EC70": [],
+    "70A720E9-73F3-4136-9C4E-9F5CAC481C0B": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time transcription can occur without an internet connection, allowing for private and immediate text generation during live conversations. This ensures…",
+   "run_rules": {
+    "0B96DDEF-69F5-44B9-ABB1-8B45F85BD7F8": [],
+    "29D19F25-26E5-4430-929A-B822C3C3129C": [],
+    "79816892-00AB-4618-999A-18DB4E64B50F": [],
+    "E54CA0AC-68FA-41AB-B59B-C2E7351C48D2": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-16384-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time transcription of live conversations can occur without any internet connection. This ensures that sensitive discussions remain private and are neve…",
+   "run_rules": {
+    "05F5FAE8-281D-4411-B7A7-FAC1EF8ECADD": [],
+    "8ED56338-ADC4-4B23-ADA4-25D769A546EB": [],
+    "9B791DCF-EF9F-4CA2-A77E-0954D0244062": [],
+    "E25B4CBE-EA6F-43E2-A65A-94AFFF06D6D8": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-3072-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time transcription can occur without an internet connection, ensuring privacy for sensitive meetings. This allows users to capture every word of a conv…",
+   "run_rules": {
+    "AB83FADE-7976-4656-89C1-8E416AE8C9FB": [],
+    "C3AE6DC7-FCA9-44FF-B9FE-CBC36786CDAA": [],
+    "EF4AD706-9C5C-42FD-9240-37A6C7540091": [],
+    "F2DAE6DF-A4A1-49D1-81C6-3C4B11E5CA29": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-32768-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time transcription can occur without an internet connection, allowing users to record and analyze meetings in remote areas. This ensures that sensitive…",
+   "run_rules": {
+    "1C59E1BB-DD6A-47BD-9829-8D94F0FB68D5": [],
+    "51E13DF6-2682-48BB-AF60-C386C14C0319": [],
+    "63139D15-A5F6-4330-A758-2E8698A0DA28": [],
+    "8E6AFA7B-103D-496C-9D7E-816740068C98": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-8192-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time transcription of live conversations can occur without any data leaving the device. This ensures that sensitive discussions remain private and are …",
+   "run_rules": {
+    "A1640B4B-6426-44DF-A38D-B81C6BB94345": [],
+    "D74EA47F-2CBC-472C-A48B-E82FA1EF2E8A": [],
+    "E75301EC-7FEA-4567-A9D4-F0F8BB29887D": [],
+    "EA8F6424-7E5C-4603-8ADA-4256AE3AFA95": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "To understand **on-device AI**, it helps to first understand how AI usually works. ### The Old Way: The \"Cloud\" Method Imagine you ask a smart assistant a ques…",
+   "run_rules": {
+    "08D70702-5836-46DF-96DF-857E47BE02E0": [],
+    "7FEFDA9F-2CEC-4742-8A92-90936651BD98": [],
+    "ADEEAF17-8D46-421B-9A3E-479C900047DA": [],
+    "D5FFDB7D-B0E1-4000-862E-0B61BE520CE7": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time voice translation can occur without an active internet connection to facilitate immediate communication. This ensures that travelers can communica…",
+   "run_rules": {
+    "2CC06F72-531F-4D83-8DD1-6032685FB46D": [],
+    "3201155A-2CFD-435B-8359-EC963B76EEE0": [],
+    "A0ACBBB5-48CC-482F-9BED-435147976E90": [],
+    "FA947D42-A239-4FBD-BB2E-7E092D2FE7C1": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-16384-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time transcription of voice memos can occur without an internet connection. This ensures that sensitive conversations remain private and are never uplo…",
+   "run_rules": {
+    "71D8DE8F-4E77-4AE9-B3D0-D7ED63522F04": [],
+    "CBFBE76A-5A20-41D3-9D76-46551C41E31E": [],
+    "CE9D0748-9C8D-4103-A177-E09C1B5D4201": [],
+    "F60ABFBF-6138-42D9-AD2B-10D1FE1A1B57": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-3072-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time voice translation can occur without an internet connection to facilitate immediate communication in remote areas. This ensures that travelers can …",
+   "run_rules": {
+    "06A83849-9B8C-4349-B1F8-895CBE8BBC01": [],
+    "43497201-7C6B-442E-BAA5-06B281B78970": [],
+    "72B318C2-6348-4BAC-9EBF-2E1B04396D10": [],
+    "F09DD05A-CE2F-47F5-8EBF-7EA54C6C0C28": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-32768-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time voice translation can occur without an internet connection to facilitate immediate communication in remote areas. This ensures that travelers can …",
+   "run_rules": {
+    "2102EFBB-7E98-47B3-AFD6-CB1FB3589D04": [],
+    "BBED4A5C-35EC-4C4F-9C07-4108F6182313": [],
+    "C923BD1E-1E3E-47EA-93CB-B711CC675992": [],
+    "D621FF98-15E0-41DD-8409-7506178A8473": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-8192-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time voice translation can occur without an active internet connection to facilitate immediate communication. This ensures that travelers can communica…",
+   "run_rules": {
+    "011265E1-C7BA-4CF1-9453-0017D1127DA2": [],
+    "38E91FDF-C227-446A-8B8E-02FD72407B81": [],
+    "A1DAB439-166A-4537-96F3-0198DC533F07": [],
+    "AE91BFE5-F636-4E74-8324-28BE7B8B7512": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "To understand **on-device AI**, it helps to first understand how AI usually works. ### The Old Way: The \"Cloud\" Method Normally, when you ask an AI a question …",
+   "run_rules": {
+    "500F73DE-66CB-437A-A96C-56B1CD8BA40D": [],
+    "6D858670-21AF-49B9-B448-60D51054AF1E": [],
+    "BC5FB108-B23B-4D6E-8D3D-5539F8318C23": [],
+    "C008F1A6-7658-4D3C-80F1-51B1EAB1A1BE": []
+   }
+  }
+ }
+}

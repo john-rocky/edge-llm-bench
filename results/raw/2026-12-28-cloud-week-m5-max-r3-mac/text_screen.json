@@ -1,0 +1,194 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T01:33:37+00:00",
+ "written_by": "scripts/session_check.py a7460f5a5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/gemma-4-31B-it-litert-lm/gemma-4-31B-it-gpu long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Offline Translation. On-device AI allows users to translate text and speech without an internet connection. This is critical for travelers in remote areas w…",
+   "run_rules": {
+    "1B8C0505-27BB-40AC-8082-E8BC93FBAEF8": [],
+    "9FEA0F64-7999-4B74-B671-FA88D862F960": [],
+    "F33F6BD1-7C01-43B2-BCE1-9547CF6F165F": [],
+    "FAA352CB-1609-43E1-BCCB-8EA2EEE7E755": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-31B-it-litert-lm/gemma-4-31B-it-gpu long-context-3072-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Offline Translation. On-device AI allows users to translate text and speech without an internet connection. This is critical for travelers in remote areas w…",
+   "run_rules": {
+    "292EF6B3-BCE2-4724-9D60-113D7FC518BF": [],
+    "622B57D4-761D-4536-8DDC-FBA337BEE0B6": [],
+    "87DDF8CC-4C8A-47C6-8B01-B8FB14F5FCF7": [],
+    "9D935483-0EDB-4AE6-AE6B-3A183ADDD7B7": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-31B-it-litert-lm/gemma-4-31B-it-gpu long-context-8192-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Offline Translation. On-device AI allows users to translate text and speech without an internet connection. This is critical for travelers in remote areas w…",
+   "run_rules": {
+    "2E84E87E-B97E-4D31-B6F0-F92C15065EA4": [],
+    "CFC8575B-F5DE-4BFF-A790-BA70410428FA": [],
+    "D4B2A1DC-D6E4-4EA1-9B71-B652C20004DF": [],
+    "EE81C71D-EAE3-4009-AD57-1370CFE3C7A1": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-31B-it-litert-lm/gemma-4-31B-it-gpu short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "In simple terms, **on-device AI** means that the \"brain\" of the AI is living directly on your phone, laptop, or tablet, rather than on a giant computer (a serv…",
+   "run_rules": {
+    "98450279-51EC-485C-A2C1-03EEB8ADC246": [],
+    "989CCED7-F08C-4E60-8580-F92886BF6717": [],
+    "C452C32D-5A05-4E76-8ECB-75F1E2C80956": [],
+    "C679C52F-A0A4-4BA4-A78C-33EF68025C33": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q4_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Offline Translation. On-device AI allows users to translate text and speech without an internet connection. This ensures communication is possible in remote…",
+   "run_rules": {
+    "54D71BF5-05A7-41D4-AC94-604FF25AAE06": [],
+    "9D2394DB-49C5-4F20-907D-CDF5EF9BAF68": [],
+    "F73F839F-4819-4DFF-9AE9-92C38AF7D449": [],
+    "FF86F802-BC55-4248-9744-5609102C9245": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q4_0 long-context-3072-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Offline Translation. On-device AI can translate text and speech without an internet connection. This ensures travelers can communicate in remote areas where…",
+   "run_rules": {
+    "3863DFB1-C852-427A-9D17-787BA78D9657": [],
+    "97940AF6-7E32-4185-AD47-3DE70E9C1C0B": [],
+    "9FD7A17F-20F6-45A3-90BF-581E5B00B404": [],
+    "FA3D8E09-5998-444C-924A-06EB2F7D839E": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q4_0 long-context-8192-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Offline Translation. On-device AI can translate text and speech without an internet connection. This ensures travelers can communicate in remote areas where…",
+   "run_rules": {
+    "6C1E04A8-459C-41F1-868E-D8CE0B6F1D76": [],
+    "C3F8B34F-1E95-44A7-B591-1E6718253A81": [],
+    "EB36D9E4-75DE-4418-A070-9B19412A9483": [],
+    "EB89C9ED-3D92-4850-AD27-9C851770EC15": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q4_0 short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "In simple terms, **on-device AI** means that the \"brain\" of the artificial intelligence is living directly on your gadget (your phone, laptop, or smartwatch) r…",
+   "run_rules": {
+    "23EF6C59-48D2-4943-878D-6922BF894A8E": [],
+    "330B02B0-DBF1-4648-AB4B-FA01D2B76DED": [],
+    "AA4B4980-66FD-4527-ABD9-9AD91C9CC6C8": [],
+    "B1BE6696-531B-4E30-9E81-E86D85F14158": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "376C1DDF-156F-4FFA-B3E0-5BE861097DED": [],
+    "9EAD8B82-FE6E-4FBA-9441-BA290B436C97": [],
+    "E53884DC-F628-4A12-AE11-11F81FA69074": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-31b-it-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Local biometric authentication allows the phone to verify your identity using facial or fingerprint data without sending sensitive biological markers to a s…",
+   "run_rules": {
+    "169800C5-E799-482B-A481-2D0E1448B741": [],
+    "4C42C01E-FB10-40CE-B2E8-FBCA9F165612": [],
+    "A31BB83F-3AB7-4373-8E52-46FC2A94ADFC": [],
+    "D1FA63C8-9FB8-44B3-861E-136260147120": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-31b-it-4bit long-context-3072-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Local biometric authentication allows the phone to verify your identity using facial or fingerprint data stored in a secure enclave. This ensures that sensi…",
+   "run_rules": {
+    "4F18876B-DE7A-4F67-A1AB-695BE46C78F0": [],
+    "946FAEB2-AA7C-4E31-90EB-08EFD3B0001F": [],
+    "A91E448E-C34A-467C-BB36-2077EC84DDEC": [],
+    "FEE5F615-A932-43BC-94DE-CA67DAA4448C": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-31b-it-4bit long-context-8192-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Local biometric authentication allows the phone to verify your identity using facial or fingerprint data stored in a secure enclave. This ensures that sensi…",
+   "run_rules": {
+    "163E9F69-D4D0-4A35-B97F-D590F41E0C92": [],
+    "659D884F-3CB0-4FC9-8713-234E8F805E9D": [],
+    "C31A2D55-0E72-4F77-B325-73CFEEC6DFB7": [],
+    "EF187B29-7815-46CF-9341-ED9247BA4CCF": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-31b-it-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "In simple terms, **on-device AI** means that the \"brain\" of the artificial intelligence is located directly on your gadget (like your phone, laptop, or smartwa…",
+   "run_rules": {
+    "026588B8-FFA2-4B78-B18F-13D98F63FA6B": [],
+    "3F3F9A4C-5B1F-4204-9141-4B50BF8683FF": [],
+    "56046EE4-C9EA-4451-A033-00657E5FD189": [],
+    "9049DF56-E895-4582-B45E-337FB30F4D63": []
+   }
+  }
+ }
+}

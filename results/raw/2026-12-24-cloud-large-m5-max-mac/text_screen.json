@@ -1,0 +1,158 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T01:33:26+00:00",
+ "written_by": "scripts/session_check.py a7460f5a5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3.8-27B/wi4b32_32k long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "The user wants me to list 25 distinct things that on-device AI (running locally on a phone) can do that a cloud model cannot, with two full sentences of explan…",
+   "run_rules": {
+    "068BC064-1E6F-4E34-A68B-7A1B353C456B": [],
+    "0693C9B2-1BF1-4A38-B673-54FD4E681CF9": [],
+    "333D217B-B51F-4DC5-815C-3BDA2DA080C0": [],
+    "41B6A764-364B-457A-AD43-E73138D2977B": [],
+    "4A8AF038-D4E4-45BA-AEAB-D1C8003F4602": [],
+    "5B57D778-DF2A-4E8A-9395-F556E7B6C03B": [],
+    "87FEEE14-6602-4404-870B-C2538B48D6D5": [],
+    "989820A2-D229-4FC5-B203-4608B3BBC3A0": [],
+    "B5E8759A-9153-4978-91B6-FDBCF8757215": [],
+    "BD8E67CA-566E-461B-A36A-DF6AF869A071": [],
+    "EB6530C1-2814-492D-A9F3-D3103D859DFE": [],
+    "FEB7B170-8E29-4E6E-AD22-0147B735684D": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. Real-time transcription of private phone calls. The data never leaves the device, ensuring that sensitive conversations remain completely confidential. A cl…",
+   "run_rules": {
+    "1632587D-9C3C-4E4C-BD83-41F09B1E2453": [],
+    "2D58A44D-44CD-4ADD-8B37-C4CF1535DD2B": [],
+    "4F7F6100-D1EB-47E5-931A-8BAA14091167": [],
+    "54929CD4-4850-48EE-A5B9-6A11B5722DE5": [],
+    "98943561-39AD-4118-80E2-7AD806FA67C1": [],
+    "98F0CB8A-B284-4DFB-B9AF-B7FE5B7A95F6": [],
+    "C0A2C0E2-9CBA-4C1C-A25E-72D8771C9F55": [],
+    "C66D734C-627A-4110-A5C2-45478E897D6B": [],
+    "DCE7A66F-8552-4C82-AB0B-7A513C56E62E": [],
+    "E532746C-DC4E-41E7-9173-939E6CF06287": [],
+    "F4128BC4-0032-4494-B372-56A38F32057B": [],
+    "FBE80BBE-B176-48CC-A8BA-E6B4EAA69BF8": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "We need answer user's request. Need produce final: list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give e…",
+   "run_rules": {
+    "0047113A-435E-4F75-85E7-28393176B5AE": [],
+    "36F02FAF-D467-43C1-935C-32D68499AC18": [],
+    "60D6EA8D-0A79-43EE-AE39-900B7DC69FE9": [],
+    "68FFC2EB-81E1-4428-86DA-7E1CBCD0E8C0": [],
+    "76824420-FE44-42FC-94D4-752610060A7E": [],
+    "80D4AB4B-0C05-4D12-BBDC-03B86C8F215C": [],
+    "B35AE827-9336-4605-A067-B2993003C214": [],
+    "C157E2E7-13CF-439E-AFBD-1D9E031CAEBA": [],
+    "D9020A8B-1818-4E7E-AFC5-A48D3213F83C": [],
+    "E67844CA-7A26-450A-AB2E-D88A4FDEBF1F": [],
+    "EBEDEBE5-365F-40D0-85F0-AB3B821BB115": [],
+    "EF001C17-6B6F-4E2E-93B0-D7D0AC60022B": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. Real-time transcription can occur without an internet connection, allowing for private and immediate text generation during live conversations. This ensures…",
+   "run_rules": {
+    "33B8F189-DA51-41CC-88F5-A927517FCAD5": [],
+    "3EEADBDC-D77F-4DFB-8C67-B85626AE5398": [],
+    "4A4993C0-41FE-47E3-A0CE-40A8E49CAA69": [],
+    "6846322D-7FD4-4C1E-ABC2-6DFD50CB5AF1": [],
+    "6855C1E8-0616-4FB2-A352-F8CB5AA86DDC": [],
+    "7461FB16-F517-440B-AF91-4ED03089366F": [],
+    "7E31C65A-200E-43C7-B8C7-5A8B979558A3": [],
+    "8514EA08-BFC9-4F8B-8D85-E988C15086B9": [],
+    "8CB87AD8-6C9D-4D6E-B636-EAF1040206C1": [],
+    "A00CBCF4-0849-4427-9EAC-54631B629EB4": [],
+    "C0D6FECC-C23B-41CE-BAB3-00467440EF5C": [],
+    "CAF0AF74-CEF7-4E9E-A03A-5A90712B9CCA": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "78E00ABA-7663-450B-8EBC-FEFDBF42DE26": [],
+    "8CC9CE7E-C7AB-4701-AAD4-46D1BA4369DC": [],
+    "E078CE12-9B39-483D-B18C-13FF7E323D1D": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.8-27B-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "We need answer user's request. Need produce final: 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and each two fu…",
+   "run_rules": {
+    "06C86947-75D1-4DCE-A2CD-1DB280077DD5": [],
+    "17D54E0F-7A3A-41D8-98D9-BFF113B68D15": [],
+    "19553CD5-122A-4D98-A6B6-DB1C43FE53E1": [],
+    "3E56098C-F5AC-43BF-8B73-A4CD1265B8DB": [],
+    "42240999-35B6-426D-A4B0-F57ECE020384": [],
+    "591E534B-CB8F-4107-B50A-7AB64F2968B9": [],
+    "64339A53-B85B-4483-B230-AEE6542D714D": [],
+    "72765C22-75D9-45C1-805B-4F1B28A9AC73": [],
+    "A30212F5-0887-419F-AB31-3E0A5414CC1A": [],
+    "B3B6B9CA-0690-4D23-BB24-1C48303CD332": [],
+    "B8BFB5E8-2142-44C4-AD8D-5F74BDB1BC09": [],
+    "E8952BC6-582C-41BF-9EFE-BA8092BE112C": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 12,
+   "runs_off": 0,
+   "detail": "12 of 12 replies pass the screen",
+   "sample": "1. Real-time voice translation can occur without an active internet connection to facilitate immediate communication. This ensures that travelers can communica…",
+   "run_rules": {
+    "1C05D544-DBFF-41D5-A8B7-35789F9CB6AD": [],
+    "22016002-34AD-40E4-BB31-57E1D911FFE4": [],
+    "5C921A33-CD97-4190-89E8-1CBF835ECD54": [],
+    "60A27AE1-9A5B-4B2E-B4AD-040574179504": [],
+    "6F5105D8-B713-45AF-B939-195FEEA986D8": [],
+    "732499FB-0A8C-48F8-B91E-3BD648270207": [],
+    "8DC17B62-EE0D-4A72-AF18-AE621298F3D8": [],
+    "8EAD6A73-6257-42B7-8193-1A358F1B3416": [],
+    "B354668A-89DD-4266-B67C-7512B6E62BF1": [],
+    "E56F1BE2-7B3C-4548-A636-0708887CD235": [],
+    "F08EB3FB-EBC4-4F9F-9E2B-05C82D2A122D": [],
+    "F2EDA588-DF97-4185-A2DB-C5385AAF28F4": []
+   }
+  }
+ }
+}

@@ -1,0 +1,15 @@
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-4B-MLX-4bit native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-4B-MLX-4bit long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-4B-MLX-4bit short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 short-chat runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 long-context-3072-gen256 backend=gpu runs=4 context-tokens=4096
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf long-context-3072-gen256 runs=4 context-tokens=4096
+mac mlx-swift mlx-community/Qwen3.5-4B-MLX-4bit long-context-3072-gen256 runs=4 context-tokens=4096
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200 native-benchmark-3072x256 backend=gpu runs=4 context-tokens=4096
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf native-benchmark-3072x256 runs=4 context-tokens=4096
+mac mlx-swift mlx-community/Qwen3.5-4B-MLX-4bit native-benchmark-3072x256 runs=4 context-tokens=4096

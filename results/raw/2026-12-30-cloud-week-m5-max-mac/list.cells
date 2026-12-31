@@ -1,0 +1,12 @@
+mac litert-lm litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it-gpu native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/gemma-4-12B-it-litert-lm native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp unsloth/gemma-4-12b-it-GGUF/gemma-4-12b-it-Q4_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-12B-it-4bit native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-9B-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/MiniCPM5-1B/MiniCPM5-1B_dynamic_wi8_afp32 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/MiniCPM5-1B-MLX-w4h8 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp openbmb/MiniCPM5-1B-GGUF/MiniCPM5-1B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/MiniCPM5-1B-8bit native-benchmark-1024x256 runs=4 context-tokens=2048

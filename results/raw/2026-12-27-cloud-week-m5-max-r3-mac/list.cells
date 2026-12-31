@@ -1,0 +1,7 @@
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat runs=4 context-tokens=2048 context-was=672
+mac mlx-swift mlx-community/gemma-4-e4b-it-4bit native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 runs=4
+mac mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat runs=4 context-tokens=2048 context-was=672

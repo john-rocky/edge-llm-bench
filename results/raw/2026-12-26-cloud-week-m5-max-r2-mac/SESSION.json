@@ -1,0 +1,137 @@
+{
+ "campaign": "results/raw/2026-12-26-cloud-week-m5-max-r2-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-26-cloud-week-m5-max-r2-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-26T17:02:10+00:00",
+ "ended": "2026-12-26T17:10:36+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 9,
+ "cells_with_records": 8,
+ "records": 35,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "partial",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "ed5e1ebde8949320d0a96459e483896de844aaf52e7e8dfcb61bc893f447e3ba"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "Granite 4.0 350M",
+    "rows": [
+     "mac litert-lm litert-community/granite-4.0-350m-litert-lm native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlx-community/granite-4.0-350m-8bit native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlx-community/granite-4.0-350m-8bit long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/granite-4.0-350m-litert-lm long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlx-community/granite-4.0-350m-8bit short-chat runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/granite-4.0-350m-litert-lm short-chat runs=4 context-tokens=2048",
+     "mac llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 short-chat runs=4 context-tokens=2048"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/granite-4.0-350m-litert-lm",
+      "repo": "litert-community/granite-4.0-350m-litert-lm",
+      "revision": "6f1e9bce89b174930a79de82d0dcdede708f8c34",
+      "file": "granite-4.0-350m_q8_ekv1280.litertlm",
+      "sha256": "c8e9a29493f62b7c44461fb36980987c4c1454c75e95f57ba0539a8edc9dce76",
+      "bytes": 468209584
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0",
+      "repo": "ibm-granite/granite-4.0-350m-GGUF",
+      "revision": "e9eb7109c8415b16669bb0a2207c151babc4d18a",
+      "file": "granite-4.0-350m-Q8_0.gguf",
+      "sha256": "9595dafb4ed15aa02512c8ea26188744192a6f09530eae0a2747bd3ada96cd36",
+      "bytes": 378138016
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/granite-4.0-350m-8bit",
+      "repo": "mlx-community/granite-4.0-350m-8bit",
+      "revision": "eb6deff30cdaa82dfa4214e6ffb62788d491854a",
+      "file": "",
+      "sha256": "41e6cfa4569045dc534096e6687e81b5ca5ab891010dcb2a9a1f05aadd907a86",
+      "bytes": 374530432
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/Qwen3-0.6B-4bit",
+      "repo": "mlx-community/Qwen3-0.6B-4bit",
+      "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+      "file": "",
+      "sha256": "ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00",
+      "bytes": 335450584
+     }
+    ]
+   }
+  ],
+  "rows_planned": 9,
+  "rows_without_number": [
+   {
+    "row": "mac litert-lm litert-community/granite-4.0-350m-litert-lm long-context-1024-gen256 runs=4 context-tokens=2048",
+    "reason": "this launch wrote the weight cache itself: firstEver"
+   }
+  ],
+  "rows_with_note": [
+   {
+    "row": "mac llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048",
+    "note": "the answer repeats itself in 4 of the 4 runs: read its speed only together with that"
+   },
+   {
+    "row": "mac mlx-swift mlx-community/granite-4.0-350m-8bit long-context-1024-gen256 runs=4 context-tokens=2048",
+    "note": "the answer repeats itself in 4 of the 4 runs: read its speed only together with that"
+   }
+  ],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl",
+   "release": {
+    "mode": "pinned",
+    "tag": ""
+   }
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

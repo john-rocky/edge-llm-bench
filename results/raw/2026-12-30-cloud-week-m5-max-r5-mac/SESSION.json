@@ -1,0 +1,91 @@
+{
+ "campaign": "results/raw/2026-12-30-cloud-week-m5-max-r5-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-30-cloud-week-m5-max-r5-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-30T18:33:05+00:00",
+ "ended": "2026-12-30T18:37:14+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 4,
+ "cells_with_records": 4,
+ "records": 16,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "complete",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "f1cd601f643cf6e1486de30a3172fc7572f3d95cb5ffb9d46bd4fbcae338d48f"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "Gemma 4 26B A4B",
+    "rows": [
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-7168x256 runs=4 context-tokens=8192",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-16384-gen256 runs=4 context-tokens=16384",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-15360x256 runs=4 context-tokens=16384",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-32768-gen256 runs=4 context-tokens=32768"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/gemma-4-26b-a4b-it-4bit",
+      "repo": "mlx-community/gemma-4-26b-a4b-it-4bit",
+      "revision": "0d77464eeb233a2da68ebf9d7dc4edaac7db956d",
+      "file": "",
+      "sha256": "a0dac12b3c2d32f3ec3162cb17044bd1fbbf4323c8e29d76cab47746c99226d6",
+      "bytes": 15341205776
+     }
+    ]
+   }
+  ],
+  "rows_planned": 4,
+  "rows_without_number": [],
+  "rows_with_note": [],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "",
+   "release": {
+    "mode": "pinned",
+    "tag": ""
+   }
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

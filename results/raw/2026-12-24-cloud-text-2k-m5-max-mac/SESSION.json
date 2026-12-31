@@ -1,0 +1,183 @@
+{
+ "campaign": "results/raw/2026-12-24-cloud-text-2k-m5-max-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-24-cloud-text-2k-m5-max-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-24T12:00:04+00:00",
+ "ended": "2026-12-24T13:07:55+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 70,
+ "cells_with_records": 70,
+ "records": 299,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "text-2k",
+  "state": "complete",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "19cd8064bcef1b11f8c9a6d83d0ef67e9c705e7dc8597cce5a65c5614b1c9213"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "Qwen3-0.6B",
+    "rows": [
+     "mac mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-2048-gen256 runs=4 context-tokens=2304",
+     "mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-2048-gen256 runs=4 context-tokens=2304",
+     "mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-2048-gen256 runs=4 context-tokens=2304",
+     "mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-2048-gen256 runs=4 context-tokens=4096",
+     "mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-2048-gen256 runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-2048-gen256 runs=4 context-tokens=8192",
+     "mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-2048-gen256 runs=4 context-tokens=8192",
+     "mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-2048-gen256 runs=4 context-tokens=8192",
+     "mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-2048-gen256 runs=4 context-tokens=8192",
+     "mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-2048-gen256 runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-2048-gen256 runs=4 context-tokens=4096",
+     "mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-2048-gen256 runs=4 context-tokens=2304",
+     "mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-2048-gen256 runs=4 context-tokens=2304",
+     "mac mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-2048-gen256 runs=4 context-tokens=2304"
+    ],
+    "state": "complete"
+   },
+   {
+    "name": "Qwen3-1.7B",
+    "rows": [
+     "mac mlx-swift mlx-community/Qwen3-1.7B-4bit long-context-2048-gen256 runs=4 context-tokens=2304",
+     "mac litert-lm litert-community/Qwen3-1.7B long-context-2048-gen256 runs=4 context-tokens=2304",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-2048-gen256 runs=4 context-tokens=2304",
+     "mac litert-lm litert-community/Qwen3-1.7B long-context-2048-gen256 runs=4 context-tokens=4096",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-2048-gen256 runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/Qwen3-1.7B long-context-2048-gen256 runs=4 context-tokens=8192",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-2048-gen256 runs=4 context-tokens=8192",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-2048-gen256 runs=4 context-tokens=8192",
+     "mac litert-lm litert-community/Qwen3-1.7B long-context-2048-gen256 runs=4 context-tokens=8192",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-2048-gen256 runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/Qwen3-1.7B long-context-2048-gen256 runs=4 context-tokens=4096",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-2048-gen256 runs=4 context-tokens=2304",
+     "mac litert-lm litert-community/Qwen3-1.7B long-context-2048-gen256 runs=4 context-tokens=2304",
+     "mac mlx-swift mlx-community/Qwen3-1.7B-4bit long-context-2048-gen256 runs=4 context-tokens=2304"
+    ],
+    "state": "complete"
+   },
+   {
+    "name": "Gemma 4 E2B",
+    "rows": [
+     "mac mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-2048-gen256-noref runs=4 context-tokens=2304",
+     "mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-2048-gen256-noref runs=4 context-tokens=2304",
+     "mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0 long-context-2048-gen256-noref runs=4 context-tokens=2304",
+     "mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-2048-gen256-noref runs=4 context-tokens=4096",
+     "mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0 long-context-2048-gen256-noref runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-2048-gen256-noref runs=4 context-tokens=8192",
+     "mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0 long-context-2048-gen256-noref runs=4 context-tokens=8192",
+     "mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0 long-context-2048-gen256-noref runs=4 context-tokens=8192",
+     "mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-2048-gen256-noref runs=4 context-tokens=8192",
+     "mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0 long-context-2048-gen256-noref runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-2048-gen256-noref runs=4 context-tokens=4096",
+     "mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0 long-context-2048-gen256-noref runs=4 context-tokens=2304",
+     "mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-2048-gen256-noref runs=4 context-tokens=2304",
+     "mac mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-2048-gen256-noref runs=4 context-tokens=2304"
+    ],
+    "state": "complete"
+   },
+   {
+    "name": "Qwen3-4B",
+    "rows": [
+     "mac mlx-swift mlx-community/Qwen3-4B-4bit long-context-2048-gen256 runs=4 context-tokens=2304",
+     "mac litert-lm litert-community/Qwen3-4B long-context-2048-gen256 runs=4 context-tokens=2304",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-2048-gen256 runs=4 context-tokens=2304",
+     "mac litert-lm litert-community/Qwen3-4B long-context-2048-gen256 runs=4 context-tokens=4096",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-2048-gen256 runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/Qwen3-4B long-context-2048-gen256 runs=4 context-tokens=8192",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-2048-gen256 runs=4 context-tokens=8192",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-2048-gen256 runs=4 context-tokens=8192",
+     "mac litert-lm litert-community/Qwen3-4B long-context-2048-gen256 runs=4 context-tokens=8192",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-2048-gen256 runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/Qwen3-4B long-context-2048-gen256 runs=4 context-tokens=4096",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-2048-gen256 runs=4 context-tokens=2304",
+     "mac litert-lm litert-community/Qwen3-4B long-context-2048-gen256 runs=4 context-tokens=2304",
+     "mac mlx-swift mlx-community/Qwen3-4B-4bit long-context-2048-gen256 runs=4 context-tokens=2304"
+    ],
+    "state": "complete"
+   },
+   {
+    "name": "Gemma 4 E4B",
+    "rows": [
+     "mac mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-2048-gen256-noref runs=4 context-tokens=2304",
+     "mac litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-2048-gen256-noref runs=4 context-tokens=2304",
+     "mac llama.cpp ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q4_0 long-context-2048-gen256-noref runs=4 context-tokens=2304",
+     "mac litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-2048-gen256-noref runs=4 context-tokens=4096",
+     "mac llama.cpp ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q4_0 long-context-2048-gen256-noref runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-2048-gen256-noref runs=4 context-tokens=8192",
+     "mac llama.cpp ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q4_0 long-context-2048-gen256-noref runs=4 context-tokens=8192",
+     "mac llama.cpp ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q4_0 long-context-2048-gen256-noref runs=4 context-tokens=8192",
+     "mac litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-2048-gen256-noref runs=4 context-tokens=8192",
+     "mac llama.cpp ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q4_0 long-context-2048-gen256-noref runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-2048-gen256-noref runs=4 context-tokens=4096",
+     "mac llama.cpp ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q4_0 long-context-2048-gen256-noref runs=4 context-tokens=2304",
+     "mac litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-2048-gen256-noref runs=4 context-tokens=2304",
+     "mac mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-2048-gen256-noref runs=4 context-tokens=2304"
+    ],
+    "state": "complete"
+   }
+  ],
+  "rows_planned": 70,
+  "rows_without_number": [],
+  "rows_with_note": [
+   {
+    "row": "mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-2048-gen256 runs=4 context-tokens=4096",
+    "note": "measured twice, and the second time the 3 counted runs were 21.8 % apart"
+   },
+   {
+    "row": "mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-2048-gen256 runs=4 context-tokens=8192",
+    "note": "measured twice, and the second time the 3 counted runs were 21.3 % apart"
+   },
+   {
+    "row": "mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-2048-gen256 runs=4 context-tokens=8192",
+    "note": "measured twice, and the second time the 3 counted runs were 21.5 % apart"
+   },
+   {
+    "row": "mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-2048-gen256 runs=4 context-tokens=4096",
+    "note": "measured twice, and the second time the 3 counted runs were 18.6 % apart"
+   }
+  ],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl"
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

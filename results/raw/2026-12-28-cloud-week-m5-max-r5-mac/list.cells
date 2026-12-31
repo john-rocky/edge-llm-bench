@@ -1,0 +1,3 @@
+mac litert-lm litert-community/gemma-4-31B-it-litert-lm/gemma-4-31B-it-gpu native-benchmark-64512x256 backend=gpu runs=4 cooldown=60 context-tokens=65536
+mac llama.cpp unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q4_0 native-benchmark-64512x256 runs=4 cooldown=60 context-tokens=65536
+mac mlx-swift mlx-community/gemma-4-31b-it-4bit native-benchmark-64512x256 runs=4 cooldown=60 context-tokens=65536

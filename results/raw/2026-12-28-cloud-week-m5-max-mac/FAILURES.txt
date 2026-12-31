@@ -1,0 +1,6 @@
+FAIL mlx-swift mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit native-benchmark-1024x256 ctx=2048 round=1
+FAIL mlx-swift mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit long-context-1024-gen256 ctx=2048 round=1
+FAIL mlx-swift mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit short-chat ctx=2048 round=1
+FAIL mlx-swift mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit native-benchmark-1024x256 ctx=2048 round=1
+FAIL mlx-swift mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit long-context-1024-gen256 ctx=2048 round=1
+FAIL mlx-swift mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit short-chat ctx=2048 round=1

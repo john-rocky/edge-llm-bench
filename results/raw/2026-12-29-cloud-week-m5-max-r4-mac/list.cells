@@ -1,0 +1,13 @@
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit short-chat runs=4 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-3072-gen256 runs=4 context-tokens=4096
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-3072x256 runs=4 context-tokens=4096
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-8192-gen256 runs=4 context-tokens=8192
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-7168x256 runs=4 context-tokens=8192
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-16384-gen256 runs=4 context-tokens=16384
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-15360x256 runs=4 context-tokens=16384
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-32768-gen256 runs=4 context-tokens=32768
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-31744x256 runs=4 context-tokens=32768
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-64512x256 runs=4 context-tokens=65536
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-130048x256 runs=4 context-tokens=131072

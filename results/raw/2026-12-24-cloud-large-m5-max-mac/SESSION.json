@@ -1,0 +1,114 @@
+{
+ "campaign": "results/raw/2026-12-24-cloud-large-m5-max-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-24-cloud-large-m5-max-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-24T09:23:45+00:00",
+ "ended": "2026-12-24T10:30:51+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 36,
+ "cells_with_records": 36,
+ "records": 147,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "large",
+  "state": "complete",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "6fc2dd2d27de4a8f9b785ef9c144ff2a65c01ab0d42b9623eb4f501642258b8c"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "Gemma 4 26B A4B",
+    "rows": [
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048"
+    ],
+    "state": "complete"
+   },
+   {
+    "name": "Qwen3.8 27B",
+    "rows": [
+     "mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac mlx-swift mlx-community/Qwen3.8-27B-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac mlx-swift mlx-community/Qwen3.8-27B-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac mlx-swift mlx-community/Qwen3.8-27B-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac mlx-swift mlx-community/Qwen3.8-27B-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac mlx-swift mlx-community/Qwen3.8-27B-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac mlx-swift mlx-community/Qwen3.8-27B-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048"
+    ],
+    "state": "complete"
+   }
+  ],
+  "rows_planned": 36,
+  "rows_without_number": [],
+  "rows_with_note": [],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl"
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

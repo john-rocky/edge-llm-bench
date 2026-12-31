@@ -1,0 +1,129 @@
+{
+ "campaign": "results/raw/2026-12-29-cloud-week-m5-max-r3-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-29-cloud-week-m5-max-r3-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-29T17:36:05+00:00",
+ "ended": "2026-12-29T17:56:49+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 15,
+ "cells_with_records": 15,
+ "records": 63,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "complete",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "02f9e5970bf6c896702ec9a32ee3e5aca70a6d78b7d309fd4a884059abec3c8e"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "Granite 4.2 8B",
+    "rows": [
+     "mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_mac_gpu_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlboydaisuke/granite-4.2-8b-MLX-w4e8 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlboydaisuke/granite-4.2-8b-MLX-w4e8 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_mac_gpu_v0200 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlboydaisuke/granite-4.2-8b-MLX-w4e8 short-chat runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_mac_gpu_v0200 short-chat runs=4 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_mac_gpu_v0200 long-context-3072-gen256 backend=gpu runs=4 context-tokens=4096",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf long-context-3072-gen256 runs=4 context-tokens=4096",
+     "mac mlx-swift mlboydaisuke/granite-4.2-8b-MLX-w4e8 long-context-3072-gen256 runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_mac_gpu_v0200 native-benchmark-3072x256 backend=gpu runs=4 context-tokens=4096",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf native-benchmark-3072x256 runs=4 context-tokens=4096",
+     "mac mlx-swift mlboydaisuke/granite-4.2-8b-MLX-w4e8 native-benchmark-3072x256 runs=4 context-tokens=4096"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/granite-4.2-8b/granite-4.2-8b_int4_mac_gpu_v0200",
+      "repo": "litert-community/granite-4.2-8b",
+      "revision": "f5158e8c2bb28b0ad555412c46db7cd9d0ce6dde",
+      "file": "granite-4.2-8b_int4_mac_gpu_v0200.litertlm",
+      "sha256": "5358fbd614088064b0daf651317d4151748e109c5c2ef2cf7e2dd0b76e6f19fa",
+      "bytes": 5141250048
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf",
+      "repo": "mlboydaisuke/edge-llm-bench-files",
+      "revision": "cca7f1c6c40a98b68901b36242ce2264d7a7d847",
+      "file": "granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf",
+      "sha256": "0e274ae407899818bdf08f0d62bd8408a41088e7cf8aaa2f89ffffe656de370b",
+      "bytes": 5155504320
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlboydaisuke/granite-4.2-8b-MLX-w4e8",
+      "repo": "mlboydaisuke/granite-4.2-8b-MLX-w4e8",
+      "revision": "4c86e66786f6b37a4aa566fd6d74b11b3e422bb6",
+      "file": "",
+      "sha256": "0e27564db8608fd13fdf51e23d63746c1cef2cc47db5360664cab93c123b501d",
+      "bytes": 5700829384
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/Qwen3-0.6B-4bit",
+      "repo": "mlx-community/Qwen3-0.6B-4bit",
+      "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+      "file": "",
+      "sha256": "ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00",
+      "bytes": 335450584
+     }
+    ]
+   }
+  ],
+  "rows_planned": 15,
+  "rows_without_number": [],
+  "rows_with_note": [],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl",
+   "release": {
+    "mode": "pinned",
+    "tag": ""
+   }
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

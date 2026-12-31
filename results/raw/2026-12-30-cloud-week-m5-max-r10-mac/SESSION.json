@@ -1,0 +1,165 @@
+{
+ "campaign": "results/raw/2026-12-30-cloud-week-m5-max-r10-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-30-cloud-week-m5-max-r10-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-30T20:21:21+00:00",
+ "ended": "2026-12-30T20:36:03+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 15,
+ "cells_with_records": 15,
+ "records": 63,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "complete",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "b365b54641a0e21fcab274d4cd6be2b6d6905cf43959f25c7a41d7a844be4ebf"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "LFM3-1.7B",
+    "rows": [
+     "mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 short-chat runs=4 context-tokens=2048 context-was=672",
+     "mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 short-chat runs=4 context-tokens=2048",
+     "mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 runs=4",
+     "mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit short-chat runs=4 context-tokens=2048 context-was=672",
+     "mac llama.cpp bartowski/LFM3-1.7B-GGUF/LFM3-1.7B-Q4_0 short-chat runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv4096 long-context-3072-gen256 backend=gpu runs=4 context-tokens=4096",
+     "mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 long-context-3072-gen256 runs=4 context-tokens=4096",
+     "mac mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit long-context-3072-gen256 runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv4096 native-benchmark-3072x256 backend=gpu runs=4 context-tokens=4096",
+     "mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 native-benchmark-3072x256 runs=4 context-tokens=4096",
+     "mac mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit native-benchmark-3072x256 runs=4 context-tokens=4096"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048",
+      "repo": "litert-community/LFM3-1.7B-LiteRT",
+      "revision": "338c7bc410631ca76b3e4d9f07fc005316c037e9",
+      "file": "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+      "sha256": "e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64",
+      "bytes": 1443627008
+     },
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048",
+      "repo": "litert-community/LFM3-1.7B-LiteRT",
+      "revision": "338c7bc410631ca76b3e4d9f07fc005316c037e9",
+      "file": "LFM3-1.7B_int4_gpu_ekv2048.litertlm",
+      "sha256": "b78c1171786072fe6a820df196392b7823822ab6206bb8df4113051642ecf7a0",
+      "bytes": 989282304
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "LiquidAI/LFM3-1.7B-MLX-4bit",
+      "repo": "LiquidAI/LFM3-1.7B-MLX-4bit",
+      "revision": "356383899812cb71b07f5a0620e0835d316aa3f4",
+      "file": "",
+      "sha256": "03559ad6746aed5ed62bd5e4fc92a6b9bcae40ad6e0bc595fe92644d2dbecf02",
+      "bytes": 973083386
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "bartowski/LFM3-1.7B-GGUF/LFM3-1.7B-Q4_0",
+      "repo": "bartowski/LFM3-1.7B-GGUF",
+      "revision": "9693095706f068e826377eaf576263ebeda926df",
+      "file": "LFM3-1.7B-Q4_0.gguf",
+      "sha256": "403eece15abd461b20d4b6a951a4bad2c00f90d625481df19c6af4b22161c765",
+      "bytes": 1057971776
+     },
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv4096",
+      "repo": "litert-community/LFM3-1.7B-LiteRT",
+      "revision": "338c7bc410631ca76b3e4d9f07fc005316c037e9",
+      "file": "LFM3-1.7B_int8_ekv4096.litertlm",
+      "sha256": "dfbf080c8ffeb3caf48d7da7e8ceeb4f0fb1caf254975bfcf8e69afddc11d8d2",
+      "bytes": 1801617408
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0",
+      "repo": "LiquidAI/LFM3-1.7B-GGUF",
+      "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+      "file": "LFM3-1.7B-Q8_0.gguf",
+      "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
+      "bytes": 1846238496
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "LiquidAI/LFM3-1.7B-MLX-8bit",
+      "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+      "revision": "a796259df26f811fd81532417a069dff105a47bd",
+      "file": "",
+      "sha256": "eaf8d22e42800e0f1def3faa47ccfa0a5b6671e72be5ad17a94076768064a700",
+      "bytes": 1837290805
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/Qwen3-0.6B-4bit",
+      "repo": "mlx-community/Qwen3-0.6B-4bit",
+      "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+      "file": "",
+      "sha256": "ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00",
+      "bytes": 335450584
+     }
+    ]
+   }
+  ],
+  "rows_planned": 15,
+  "rows_without_number": [],
+  "rows_with_note": [],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl",
+   "release": {
+    "mode": "pinned",
+    "tag": ""
+   }
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

@@ -1,0 +1,138 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T01:33:55+00:00",
+ "written_by": "scripts/session_check.py a7460f5a5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/gemma-4-12B-it-litert-lm long-context-16384-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Camera Processing without Latency.** Because the data does not travel to a server and back, the phone can perform instant high-frame-rate image …",
+   "run_rules": {
+    "3277B1C0-1AAE-4413-9218-CD2B23E2B0B1": [],
+    "83B4A45C-0F9F-4516-8B5F-165383440860": [],
+    "AE6866EF-217E-49AC-BEC3-DC3365312644": [],
+    "BE9E06C6-4962-474F-A276-83996FA10B32": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-12B-it-litert-lm long-context-32768-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Privacy for Personal Conversations.** On-device AI can process and transcribe private voice memos or personal calls without sending audio data t…",
+   "run_rules": {
+    "2232043E-53DC-4CC0-8BE5-BD74B92EB847": [],
+    "5FFA7A4C-11A3-48EE-8A4D-ADC4067753B6": [],
+    "91B7B68A-6BF0-4B5A-9ED4-9D3084A727EF": [],
+    "DB876B23-D96C-4890-AF33-CE4D304A594B": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it-gpu long-context-16384-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Access private local files.** On-device AI can scan and analyze documents, spreadsheets, and photos stored in secure local folders without ever uploading …",
+   "run_rules": {
+    "06073437-8735-4385-93E0-ACAA7EE701F1": [],
+    "086D8032-2D0C-49D2-B874-17FAFFFD24C2": [],
+    "36424147-9B26-4D5E-8851-A4A4598AE0C2": [],
+    "9C210604-AD6E-485A-89E9-B652A38D91F2": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it-gpu long-context-32768-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Instant Latency Processing.** On-device AI provides immediate responses because the data does not have to travel to a remote server and back. This is crit…",
+   "run_rules": {
+    "49522846-E0D3-45B7-A564-E1DF8B298D35": [],
+    "4EC03618-7901-49AE-BC51-688C399D801C": [],
+    "5D4E1D7A-5580-4E92-803F-1821C0C4177D": [],
+    "B42E1A44-9B7B-4C56-9D93-1250E76802E2": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-12b-it-GGUF/gemma-4-12b-it-Q4_0 long-context-16384-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Latency for Interaction.** On-device AI can process commands instantly because it does not have to travel to a remote server and back. This allo…",
+   "run_rules": {
+    "48A41CA8-34A3-4432-A093-521729F6699B": [],
+    "566B3B46-6022-4F57-AAC5-DCBB299213C7": [],
+    "E6595D3D-A9C4-424A-AACE-B8ABEF3E984F": [],
+    "FD3A7253-1C91-454C-A0D0-B94346BB0C97": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-12b-it-GGUF/gemma-4-12b-it-Q4_0 long-context-32768-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Latency for Interaction.** On-device AI processes data instantly because it does not have to travel to a remote server and back. This allows for…",
+   "run_rules": {
+    "5E3384A0-6812-4D98-8C49-8C4011DE336A": [],
+    "7C344A72-E4AE-450C-8FBD-AB003E04A773": [],
+    "AB603420-E674-4AB9-B145-AF7EF2D26A5A": [],
+    "F1391EDF-30F3-403E-9F79-1A63AA88A1C2": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "91F7EF55-2625-42E2-9F7C-F0E58EC808ED": [],
+    "9E01C25F-6015-49BD-93AE-56C036095967": [],
+    "AE3B466C-EB7F-4F50-9BA7-2F6ACF6002B2": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-12B-it-4bit long-context-16384-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Latency-Free Interaction.** On-device AI can process inputs and provide immediate feedback without the delay of sending data to a server and bac…",
+   "run_rules": {
+    "03A8183E-5B5B-42CF-A6C2-EFA16EFC08A2": [],
+    "A4D5911F-52D2-4151-91EE-3A3BF120DBCB": [],
+    "A729CDAB-7B41-45BC-B57C-6119F66906B1": [],
+    "DF43C5F3-945E-4BFF-8472-DFD00AFE6892": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-12B-it-4bit long-context-32768-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Latency Processing.** On-device AI can process inputs and provide immediate feedback without the delay of sending data to a server. This is crit…",
+   "run_rules": {
+    "41380949-818B-4D76-9C3F-AFC02DF88FDD": [],
+    "4226316E-521C-49C7-A841-620D2F06DD62": [],
+    "44288818-1A4D-4452-9E25-BD308BBFE641": [],
+    "ABD0A55B-DC75-495F-9618-21AC5A323231": []
+   }
+  }
+ }
+}

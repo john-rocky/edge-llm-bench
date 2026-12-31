@@ -1,0 +1,318 @@
+mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e2b-it-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e2b-it-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e2b-it-8bit short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 short-chat runs=4 context-tokens=2048
+mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 short-chat runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift Qwen/Qwen3-0.6B-MLX-4bit native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift Qwen/Qwen3-0.6B-MLX-4bit long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift Qwen/Qwen3-0.6B-MLX-4bit short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat runs=4 context-tokens=2048
+mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3-1.7B short-chat runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200 short-chat runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.8-27B-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.8-27B-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.8-27B-4bit short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Muse-Glimmer-1.5-30B/muse-glimmer-1.5-30b native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp meta-models/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp meta-models/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Muse-Glimmer-1.5-30B/muse-glimmer-1.5-30b long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Muse-Glimmer-1.5-30B/muse-glimmer-1.5-30b short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp meta-models/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K short-chat runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift meta-models/Muse-Glimmer-1.5-30B native-benchmark-1024x256 exclude=the-answer-check-of-its-file-with-the-same-bits-has-not-run-yet context-tokens=2048
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_int8 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift thinkingmachines/Inkling-2-Mini native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
+mac litert-lm litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B/NVIDIA-Nemotron-3.5-Bolt-E4B_int4 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B/NVIDIA-Nemotron-3.5-Bolt-E4B_int4 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B/NVIDIA-Nemotron-3.5-Bolt-E4B_int4 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp prism-ml/Ternary-Bonsai-2-2B-gguf native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
+mac mlx-swift prism-ml/Ternary-Bonsai-2-2B-gguf native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
+mac litert-lm mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift IFM/K2-Horizon-7B native-benchmark-1024x256 exclude=the-pinned-MLX-has-no-code-for-k2-horizon-which-is-the-type-of-mlx-community-K2-Horizon-7B-8bit context-tokens=2048
+mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift ornith-ai/Ornith-1.5-9B-MLX-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift ornith-ai/Ornith-1.5-9B-MLX-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift ornith-ai/Ornith-1.5-9B-MLX-8bit short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0200 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4e8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4e8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4e8 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/granite-4.2-8b-MLX-w4e8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/granite-4.2-8b-MLX-w4e8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/granite-4.2-8b-MLX-w4e8 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int4_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/LFM2.5-2.6B-MLX-w4h8 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/LFM2.5-2.6B-MLX-w4h8 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int4_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/LFM2.5-2.6B-MLX-w4h8 short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int4_v0200 short-chat runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/G9v3-3B native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/G9v3-3B-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/G9v3-3B-MLX-w4h8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/G9v3-3B long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/G9v3-3B-MLX-w4h8 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/G9v3-3B short-chat runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/Nanbeige4.2-3B/model native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Nanbeige4.2-3B/model long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Nanbeige4.2-3B/model short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp Nanbeige/Nanbeige4.2-3B native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
+mac mlx-swift Nanbeige/Nanbeige4.2-3B native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
+mac litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM2.5-230M-GGUF/LFM2.5-230M-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM2.5-230M-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM2.5-230M-GGUF/LFM2.5-230M-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM2.5-230M-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int8_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM2.5-230M-MLX-8bit short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int8_v0200 short-chat runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM2.5-230M-GGUF/LFM2.5-230M-Q8_0 short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/gemma-4-12B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/gemma-4-12b-it-GGUF/gemma-4-12b-it-Q4_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-12B-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/gemma-4-12b-it-GGUF/gemma-4-12b-it-Q4_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-12B-it-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/gemma-4-12B-it-litert-lm long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-12B-it-4bit short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/gemma-4-12B-it-litert-lm short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/gemma-4-12b-it-GGUF/gemma-4-12b-it-Q4_0 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32 native-benchmark-1024x256 runs=4 context-tokens=2048 exclude=litertlm-static-max-num-tokens-1024-rejects-the-1024-token-prompt
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/MiniCPM5-1B-MLX-w4h8 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/MiniCPM5-1B-MLX-w4h8 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32 long-context-1024-gen256 runs=4 context-tokens=2048 exclude=litertlm-static-max-num-tokens-1024-rejects-the-1024-token-prompt
+mac mlx-swift mlboydaisuke/MiniCPM5-1B-MLX-w4h8 short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32 short-chat runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048
+mac litert-lm mlboydaisuke/Qwen3.6-27B-LiteRT/Qwen3.6-27B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/Qwen3.6-27B-GGUF/Qwen3.6-27B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.6-27B-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/Qwen3.6-27B-GGUF/Qwen3.6-27B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.6-27B-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm mlboydaisuke/Qwen3.6-27B-LiteRT/Qwen3.6-27B_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.6-27B-8bit short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm mlboydaisuke/Qwen3.6-27B-LiteRT/Qwen3.6-27B_int8 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/Qwen3.6-27B-GGUF/Qwen3.6-27B-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200 short-chat runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite/gemma-4-E4B-it-ropecomposite native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e4b-it-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e4b-it-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite/gemma-4-E4B-it-ropecomposite long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e4b-it-8bit short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite/gemma-4-E4B-it-ropecomposite short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-2B-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-2B-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-2B-8bit short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-9B/Qwen3.5-9B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/Qwen3.5-9B-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-9B/Qwen3.5-9B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/Qwen3.5-9B-MLX-w4h8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/Qwen3.5-9B-MLX-w4h8 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0200 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-9B/Qwen3.5-9B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8 short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_v0200 short-chat runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8 short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200 short-chat runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp allenai/Olmo-3-7B-Think native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
+mac mlx-swift allenai/Olmo-3-7B-Think native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
+mac litert-lm litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mistralai/Ministral-3-3B-Instruct-2512 native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
+mac mlx-swift mistralai/Ministral-3-3B-Instruct-2512 native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
+mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Falcon-H1R-7B/Falcon-H1R-7B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp tiiuae/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp tiiuae/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Falcon-H1R-7B/Falcon-H1R-7B_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Falcon-H1R-7B/Falcon-H1R-7B_int8 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp tiiuae/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift tiiuae/Falcon-H1R-7B native-benchmark-1024x256 exclude=the-answer-check-of-its-file-with-the-same-bits-has-not-run-yet context-tokens=2048
+mac litert-lm litert-community/granite-4.0-350m-litert-lm native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/granite-4.0-350m-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/granite-4.0-350m-8bit long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/granite-4.0-350m-litert-lm long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/granite-4.0-350m-8bit short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/granite-4.0-350m-litert-lm short-chat runs=4 context-tokens=2048
+mac llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/NVIDIA-Nemotron-Nano-9B-v2-MLX-w8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/NVIDIA-Nemotron-Nano-9B-v2-MLX-w8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/NVIDIA-Nemotron-Nano-9B-v2-MLX-w8 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int8 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift Qwen/Qwen3-4B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift Qwen/Qwen3-4B-MLX-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3-4B long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift Qwen/Qwen3-4B-MLX-4bit short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3-4B short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf short-chat runs=4 cooldown=60 context-tokens=2048

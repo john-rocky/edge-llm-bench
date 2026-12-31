@@ -1,0 +1,120 @@
+{
+ "campaign": "results/raw/2026-12-29-cloud-week-m5-max-r7-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-29-cloud-week-m5-max-r7-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-29T19:53:10+00:00",
+ "ended": "2026-12-29T20:37:36+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 6,
+ "cells_with_records": 6,
+ "records": 27,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "complete",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "8d3e0fdd8f0d5bc8c35cb06e816b709823121f6d4180f61da099538c94ebad28"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "Qwen3.8 27B",
+    "rows": [
+     "mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k long-context-32768-gen256 backend=gpu runs=4 cooldown=60 context-tokens=32768",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf long-context-32768-gen256 runs=4 cooldown=60 context-tokens=32768",
+     "mac mlx-swift mlx-community/Qwen3.8-27B-4bit long-context-32768-gen256 runs=4 cooldown=60 context-tokens=32768",
+     "mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k native-benchmark-31744x256 backend=gpu runs=4 cooldown=60 context-tokens=32768",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf native-benchmark-31744x256 runs=4 cooldown=60 context-tokens=32768",
+     "mac mlx-swift mlx-community/Qwen3.8-27B-4bit native-benchmark-31744x256 runs=4 cooldown=60 context-tokens=32768"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/Qwen3.8-27B/wi4b32_32k",
+      "repo": "litert-community/Qwen3.8-27B",
+      "revision": "0fa1c11295eafa5d25f0994493a49fe911042780",
+      "file": "Qwen3.8-27B_wi4b32_32k.litertlm",
+      "sha256": "94867fc29ccf3e1fe422ddede11f6c858ec063af181ce59251fc602c3e99ded6",
+      "bytes": 15169077248
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf",
+      "repo": "mlboydaisuke/edge-llm-bench-files",
+      "revision": "cb4d5877f7cf7df7dbc326666ed4eaf124fd7bc9",
+      "file": "Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf",
+      "sha256": "b52506a168e28ee1f038437acf25d503330f84e9b7a865037763034d7a753a87",
+      "bytes": 15388066016
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/Qwen3.8-27B-4bit",
+      "repo": "mlx-community/Qwen3.8-27B-4bit",
+      "revision": "b935172e4bb5dcd0543774a34748fb92422e3027",
+      "file": "",
+      "sha256": "34e53093d6a2cefaa703096486147fa5144de2c24aa704f5326e3e65efd0696e",
+      "bytes": 16054541349
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/Qwen3-0.6B-4bit",
+      "repo": "mlx-community/Qwen3-0.6B-4bit",
+      "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+      "file": "",
+      "sha256": "ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00",
+      "bytes": 335450584
+     }
+    ]
+   }
+  ],
+  "rows_planned": 6,
+  "rows_without_number": [],
+  "rows_with_note": [],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl",
+   "release": {
+    "mode": "pinned",
+    "tag": ""
+   }
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

@@ -1,0 +1,2 @@
+FAIL litert-lm litert-community/gemma-4-31B-it-litert-lm/gemma-4-31B-it-gpu native-benchmark-64512x256 backend=gpu ctx=65536 round=1
+FAIL litert-lm litert-community/gemma-4-31B-it-litert-lm/gemma-4-31B-it-gpu native-benchmark-64512x256 backend=gpu ctx=65536 round=1

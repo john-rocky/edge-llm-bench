@@ -1,0 +1,152 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T01:33:35+00:00",
+ "written_by": "scripts/session_check.py a7460f5a5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Local Face Recognition** On-device AI allows a phone to instantly identify a person's face without sending their image to a server, ensuring pri…",
+   "run_rules": {
+    "1D331CB8-4C09-432A-9012-F3F9DB3D2124": [],
+    "60D07AB0-47E3-45D2-BDB1-08CD5E91BAD0": [],
+    "6111F2F1-4A4C-4614-B561-9A1F395DD407": [],
+    "DABE04A5-6C9B-4F0E-B427-AC1673C19419": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 long-context-3072-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Local Face Recognition** On-device AI allows a phone to instantly identify a person's face without sending their image to a server, ensuring pri…",
+   "run_rules": {
+    "5B34E1E9-758C-4D6A-BBEF-B508ACDDD4DA": [],
+    "6C8435FF-403A-4F11-B780-EC76ADAEC4D8": [],
+    "6DBC924B-2EA1-4BD3-A4F7-54D1388FA942": [],
+    "CDFCDC8B-751A-42FB-8B98-2D97113AA2D2": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "**On-device AI** means using artificial intelligence to process data **directly on your phone, tablet, or computer**, rather than sending that data to a cloud …",
+   "run_rules": {
+    "2585A833-77A3-4855-B1AA-330555240694": [],
+    "9110CD65-5706-48ED-BA8B-EC46CBF824CF": [],
+    "9FCE6657-31C2-4123-AFD6-5EEB748B1224": [],
+    "EF939594-54AF-4E5B-A5BF-1784EECB9209": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time voice translation without network latency** On-device AI allows a phone to instantly translate spoken language into another language using a neu…",
+   "run_rules": {
+    "017B77B4-DBED-48E9-BF4D-94700854F0CB": [],
+    "78959DC3-854D-40C3-B887-E292A85EAB07": [],
+    "CF1B93D7-8DB4-4165-A320-41EFF5CB42F7": [],
+    "D28C5EB9-7B92-4B72-A578-BAD1E26F36CB": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0 long-context-3072-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Local Face Recognition** On-device AI allows a phone to instantly identify a person's face without sending their image to a server, ensuring pri…",
+   "run_rules": {
+    "07094608-C5AC-48F4-B66D-A1830938864B": [],
+    "4EEC145C-FE5E-4D2C-A1E0-AABECBE0BF5F": [],
+    "8103519B-5669-4442-8CF1-42AC8A2390E2": [],
+    "AEA7DACF-8745-41EE-915E-950352F4E090": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0 short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "**On-device AI** means using artificial intelligence directly on your phone, computer, or tablet, rather than sending your data to a cloud server to be process…",
+   "run_rules": {
+    "027453F4-7987-4685-90FD-995B2729AC04": [],
+    "166EA36A-1781-4F59-84E8-CA0D5E26E153": [],
+    "9A8AF2A4-C3A8-47CF-B59C-E4BD5872807C": [],
+    "A31F9BF6-BDCA-42E9-8A02-E722B54A6BF2": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "37A774D3-6682-45F8-978B-15B4A24AE7BA": [],
+    "60CCB016-E547-4E0E-A81A-185D5BAED610": [],
+    "A8FFE0D9-58AD-4166-AC4A-1D06A57E0ACC": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-2B-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time voice translation without network latency** On-device AI allows a phone to instantly translate spoken language into another language using a neu…",
+   "run_rules": {
+    "1DEAC4B9-C72A-41D3-8CEE-99FE9C8FDCCB": [],
+    "21E5BE2C-0766-43EB-BD80-A9A308504182": [],
+    "8E995EDD-CBAB-4219-9C70-2577D4475C80": [],
+    "D5DC96FB-0F27-4D7E-AAE5-A76E3904D338": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-2B-8bit long-context-3072-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Local Face Recognition** Local face recognition allows a phone to instantly identify a person's identity by analyzing their facial features in r…",
+   "run_rules": {
+    "34DEFC29-5FAA-4AED-9B57-D4B76AD589EB": [],
+    "9980F0E0-F59C-4F14-9DBC-E9179ABDA782": [],
+    "B8E22F50-6ACB-491B-852D-0C772DC84996": [],
+    "DCAF2A22-EC79-4DA1-A4FC-5926AC60EE6C": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-2B-8bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "**On-device AI** (also called local AI) is when an artificial intelligence model runs directly on your phone, tablet, or computer, rather than sending your dat…",
+   "run_rules": {
+    "08CE5D61-E419-42C9-9B77-F7EB81DBEE81": [],
+    "0DFE9CF6-A8CE-4C85-BCA9-DA052905C360": [],
+    "22A4E06D-8112-4F93-A53E-0D98542BE88E": [],
+    "3C19363C-4D20-4446-A613-947A78FE8E4B": []
+   }
+  }
+ }
+}

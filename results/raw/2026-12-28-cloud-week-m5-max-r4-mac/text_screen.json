@@ -1,0 +1,110 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T01:33:38+00:00",
+ "written_by": "scripts/session_check.py a7460f5a5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/gemma-4-31B-it-litert-lm/gemma-4-31B-it-gpu long-context-16384-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Offline translation. On-device AI allows users to translate text and speech in real-time without an internet connection. This is essential for travelers in …",
+   "run_rules": {
+    "2AC7D232-BB45-4F21-8419-99287099FDB7": [],
+    "7794552B-BAF2-459C-911D-3E802D8BCF3C": [],
+    "A88CC91C-B17E-479A-921C-AB33B13F8701": [],
+    "EAF2F93C-0646-4EF8-997F-F12AFAEE1F88": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-31B-it-litert-lm/gemma-4-31B-it-gpu long-context-32768-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Instant Offline Translation**. On-device AI can translate text and speech without an internet connection. This allows travelers to communicate in remote a…",
+   "run_rules": {
+    "02714AE1-C5A1-4609-8745-9292FED37AA6": [],
+    "893975B6-3338-4659-A535-51A7E64D45AE": [],
+    "A1A073ED-DEF0-49C4-813F-51B143707EBD": [],
+    "EE782546-C767-4C09-BA00-B28FC6E1D85E": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q4_0 long-context-16384-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Local biometric authentication allows the phone to verify identity without sending sensitive facial or fingerprint data to a server. This ensures that priva…",
+   "run_rules": {
+    "3C7C2A9B-B669-48C5-BD19-A5C7A2C8A33C": [],
+    "443692CC-77DB-4BBC-9CBC-D6283771F00D": [],
+    "77A10DD7-F5D1-4BFC-89C8-DBCD20BA1126": [],
+    "903396B7-5F0A-4559-AC0B-BA3BC54FD698": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q4_0 long-context-32768-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Instant Offline Translation.** On-device AI can translate text and speech without an internet connection. This ensures travelers can communicate in remote…",
+   "run_rules": {
+    "00C5EFE0-237C-414D-83A0-ADE40DCAD265": [],
+    "3FB185FD-A945-4F45-B15F-AD1FABFB7D2B": [],
+    "602807F3-40F4-4461-9D56-4878FDFC1B5C": [],
+    "F3D6FF9A-017E-4DBE-8EC9-33349CCEC26C": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "854AE623-0E60-4C67-88DE-B90778750F60": [],
+    "C4C47D6C-8E88-4810-A299-ED2B90F14A4A": [],
+    "FA5FD1EB-1CC6-4B83-8B97-4F7B82F70A28": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-31b-it-4bit long-context-16384-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Local biometric authentication allows the phone to verify your identity using facial or fingerprint data without sending sensitive biological markers to a s…",
+   "run_rules": {
+    "159FF0D2-9EF8-4955-B26C-0FA79CEFB51D": [],
+    "9920C84B-6C57-49F3-90D1-59F28942E6B0": [],
+    "9E15FFBF-D4DD-47C9-9596-708DC2C44D1C": [],
+    "D891F04D-FEF7-4A53-A203-30E02F9EE838": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-31b-it-4bit long-context-32768-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Local data privacy is guaranteed because sensitive information never leaves the device. This ensures that personal photos and messages are not uploaded to a…",
+   "run_rules": {
+    "0275C2A1-2941-4B43-BE18-4033DCCE3264": [],
+    "342E655B-E0A6-4D7B-A612-9939E615052D": [],
+    "6001ECD9-8D63-414F-AF10-6634B059E1A2": [],
+    "76A9584B-681D-4F6B-893D-17CD8FD386BB": []
+   }
+  }
+ }
+}

@@ -1,0 +1,160 @@
+{
+ "campaign": "results/raw/2026-12-30-cloud-week-m5-max-r9-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-30-cloud-week-m5-max-r9-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-30T20:10:49+00:00",
+ "ended": "2026-12-30T20:21:11+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 8,
+ "cells_with_records": 8,
+ "records": 35,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "complete",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "30a6e0c814231f3d1574f1a2fb167f670da85b266b39918471e5210876f52103"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "Xiaomi-OCR-0",
+    "rows": [
+     "mac litert-lm litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1 long-context-1024-gen256 runs=4 context-tokens=2048"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1",
+      "repo": "litert-community/Xiaomi-OCR-0",
+      "revision": "fb538a3b66fd451b18a5f88a5c367fcfdacd1070",
+      "file": "Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm",
+      "sha256": "5ed8ab74ec36d2c78267c1e676eb32d888d826df469df78955e42cec46fb5b94",
+      "bytes": 1272053760
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/Qwen3-0.6B-4bit",
+      "repo": "mlx-community/Qwen3-0.6B-4bit",
+      "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+      "file": "",
+      "sha256": "ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00",
+      "bytes": 335450584
+     }
+    ]
+   },
+   {
+    "name": "Hy-MT3-1.8B",
+    "rows": [
+     "mac litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200",
+      "repo": "litert-community/Hy-MT3-1.8B",
+      "revision": "df61635c9b4b695af768b0aeacc91d131dd0dd7e",
+      "file": "Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm",
+      "sha256": "2ad0c8131cc54f07eb475d77fe28392ce97fb8c7e06388af7faf59e093a35fb4",
+      "bytes": 1828622336
+     }
+    ]
+   },
+   {
+    "name": "MiniCPM-OCR-1.0",
+    "rows": [
+     "mac litert-lm litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200",
+      "repo": "litert-community/MiniCPM-OCR-1.0",
+      "revision": "fc072864494c20c3127d9ef87331685e08377de9",
+      "file": "MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm",
+      "sha256": "0cf5d2ea35ed20ff9e8f337c47b825ac4d79008eff1c8b80ba16c3c9917fc6e7",
+      "bytes": 1954926592
+     }
+    ]
+   },
+   {
+    "name": "LFM3-VL-2B",
+    "rows": [
+     "mac litert-lm litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210 long-context-1024-gen256 runs=4 context-tokens=2048"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210",
+      "repo": "litert-community/LFM3-VL-2B-LiteRT",
+      "revision": "af923050a44b64e9764720364ee050846e7c24aa",
+      "file": "LFM3-VL-2B_int4_gpu_composite_v0210.litertlm",
+      "sha256": "4b62a593fc63e2ca7b52c62dd52f15d45bff40bb7912336d198f4bde79ddf15d",
+      "bytes": 2083880960
+     }
+    ]
+   }
+  ],
+  "rows_planned": 8,
+  "rows_without_number": [],
+  "rows_with_note": [
+   {
+    "row": "mac litert-lm litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1 long-context-1024-gen256 runs=4 context-tokens=2048",
+    "note": "the answer repeats itself in 4 of the 4 runs: read its speed only together with that"
+   }
+  ],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl",
+   "release": {
+    "mode": "pinned",
+    "tag": ""
+   }
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

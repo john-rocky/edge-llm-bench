@@ -1,0 +1,149 @@
+{
+ "campaign": "results/raw/2026-12-26-cloud-week-m5-max-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-26-cloud-week-m5-max-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-26T00:38:08+00:00",
+ "ended": "2026-12-26T01:02:00+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 27,
+ "cells_with_records": 18,
+ "records": 75,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "partial",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "ed5e1ebde8949320d0a96459e483896de844aaf52e7e8dfcb61bc893f447e3ba"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "Qwen3.5 0.8B",
+    "rows": [
+     "mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 short-chat runs=4 context-tokens=2048 context-was=672",
+     "mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 runs=4",
+     "mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit short-chat runs=4 context-tokens=2048 context-was=672",
+     "mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 long-context-1024-gen256 backend=cpu runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 short-chat backend=cpu runs=4 context-tokens=2048",
+     "mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_0 short-chat runs=4 context-tokens=2048"
+    ],
+    "state": "complete"
+   },
+   {
+    "name": "LFM2.5-350M (Q4_K_M)",
+    "rows": [
+     "mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit short-chat runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200 short-chat runs=4 context-tokens=2048",
+     "mac llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 short-chat runs=4 context-tokens=2048"
+    ],
+    "state": "complete"
+   },
+   {
+    "name": "Granite 4.0 350M",
+    "rows": [
+     "mac litert-lm litert-community/granite-4.0-350m-litert-lm native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlx-community/granite-4.0-350m-8bit native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlx-community/granite-4.0-350m-8bit long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/granite-4.0-350m-litert-lm long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlx-community/granite-4.0-350m-8bit short-chat runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/granite-4.0-350m-litert-lm short-chat runs=4 context-tokens=2048",
+     "mac llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 short-chat runs=4 context-tokens=2048"
+    ],
+    "state": "left",
+    "reason": "ended (Cut)"
+   }
+  ],
+  "rows_planned": 27,
+  "rows_without_number": [
+   {
+    "row": "mac litert-lm litert-community/granite-4.0-350m-litert-lm native-benchmark-1024x256 runs=4 context-tokens=2048",
+    "reason": "ended (Cut)"
+   },
+   {
+    "row": "mac llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048",
+    "reason": "ended (Cut)"
+   },
+   {
+    "row": "mac mlx-swift mlx-community/granite-4.0-350m-8bit native-benchmark-1024x256 runs=4 context-tokens=2048",
+    "reason": "ended (Cut)"
+   },
+   {
+    "row": "mac llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048",
+    "reason": "ended (Cut)"
+   },
+   {
+    "row": "mac mlx-swift mlx-community/granite-4.0-350m-8bit long-context-1024-gen256 runs=4 context-tokens=2048",
+    "reason": "ended (Cut)"
+   },
+   {
+    "row": "mac litert-lm litert-community/granite-4.0-350m-litert-lm long-context-1024-gen256 runs=4 context-tokens=2048",
+    "reason": "ended (Cut)"
+   },
+   {
+    "row": "mac mlx-swift mlx-community/granite-4.0-350m-8bit short-chat runs=4 context-tokens=2048",
+    "reason": "ended (Cut)"
+   },
+   {
+    "row": "mac litert-lm litert-community/granite-4.0-350m-litert-lm short-chat runs=4 context-tokens=2048",
+    "reason": "ended (Cut)"
+   },
+   {
+    "row": "mac llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 short-chat runs=4 context-tokens=2048",
+    "reason": "ended (Cut)"
+   }
+  ],
+  "rows_with_note": [],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl"
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

@@ -1,0 +1,82 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T01:33:35+00:00",
+ "written_by": "scripts/session_check.py a7460f5a5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Muse-Glimmer-1.5-30B/muse-glimmer-1.5-30b long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to parse the instruction. User says: [0] Lorem ipsum ... [17] Lorem ipsum... The numbered blocks above are filler text and carry no information; do not…",
+   "run_rules": {
+    "210669C2-E2E7-4873-8CA9-F1401ABDA52B": [],
+    "964D7AEE-38FA-4E81-B7D9-5F1927F5B0D9": [],
+    "E1EDE65B-0FE1-49AE-9041-5ED92F2EA820": [],
+    "F7782B8C-3A5F-4149-8E19-8B9B6C6E184E": []
+   }
+  },
+  "litert-lm litert-community/Muse-Glimmer-1.5-30B/muse-glimmer-1.5-30b short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to explain what on-device AI means in simple terms. The user request is straightforward. Probably we need to give a simple explanation. Possibly user w…",
+   "run_rules": {
+    "0F570726-4FCD-428A-B7FF-FF240FC0FEE5": [],
+    "52A77714-05E3-49F9-A2E4-58700B9C5E64": [],
+    "8D689A55-A4AE-481C-9FF1-230B77BBC4FC": [],
+    "9E1FCBDC-CC61-4281-84F7-A9A1EBB510C1": []
+   }
+  },
+  "llama.cpp meta-models/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "to=self<|message|>We need to parse task. User prompt: [0] Lorem ipsum ... filler ... [17] Lorem ipsum ... The numbered blocks above are filler text and carry n…",
+   "run_rules": {
+    "171E42B9-C0CB-4BE5-A240-BFB99AF6A356": [],
+    "C256677F-8369-4F26-813D-7FEFA75D1EB0": [],
+    "D27A1CA3-B6BB-4DF4-832F-53585706A730": [],
+    "D2CB1FC6-E6FA-4721-9920-7EA5F4CA0536": []
+   }
+  },
+  "llama.cpp meta-models/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "to=self<|message|>We need to explain what on-device AI means in simple terms. User prompt: \"Explain what on-device AI means in simple terms.\" We need to respon…",
+   "run_rules": {
+    "44F64829-2F44-47AE-8517-FC6BE5225D2C": [],
+    "A9D58EC1-3A19-46D9-9096-E0E37F92B428": [],
+    "E5422488-2C6D-4918-B296-DB6201F65EDB": [],
+    "F00E51CC-15DD-4B7F-99F4-ED31949254C7": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "56AE8582-D31D-4981-986F-ECC107EE7FFD": [],
+    "5CDA733A-17BF-4B7D-8FA3-EF3E37D157E8": [],
+    "93677490-AAEC-4E67-8E1B-CA6E506FBF0F": []
+   }
+  }
+ }
+}

@@ -1,0 +1,250 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T01:33:50+00:00",
+ "written_by": "scripts/session_check.py a7460f5a5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/gemma-4-12B-it-litert-lm long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time latency for interaction.** On-device models process inputs instantly because data does not need to travel to a remote server and back. This allo…",
+   "run_rules": {
+    "0F7DC408-2769-4F42-833D-C88A0E637E75": [],
+    "549E5418-1720-4955-8911-82C8C300FC10": [],
+    "584B45C2-D65F-416F-9DC0-D76A73A5C23C": [],
+    "6FF0E969-3329-4A0B-9598-E7C00383081B": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-12B-it-litert-lm long-context-3072-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Processing of Local Data.** On-device AI can process data instantly without sending it over a network. This ensures that operations like real-ti…",
+   "run_rules": {
+    "2AD407C9-AA0A-4322-A7D5-EC0143377C59": [],
+    "2D347265-7526-4E34-AF75-6E09600DE89A": [],
+    "5348126E-A6B4-49F7-B0FB-DCAB4BBE857D": [],
+    "693C9603-C05C-4D52-8FFE-7FD91273C94B": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-12B-it-litert-lm long-context-8192-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time camera processing with zero latency.** Since the data does not have to travel to a server and back, the phone can adjust image parameters instan…",
+   "run_rules": {
+    "388FA3A9-4253-4F6D-A32F-822A339F043C": [],
+    "45D199AF-5EE9-4AD9-ABC1-6675C5C54B66": [],
+    "9D97420E-50F9-41E8-A593-DCC2F0F6DE54": [],
+    "F1745F4C-4E70-405B-9245-BBB5088EBB4A": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-12B-it-litert-lm short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "To understand **on-device AI**, it helps to first think about how most AI (like ChatGPT or Google Gemini) usually works. ### The Old Way: Cloud AI Normally, wh…",
+   "run_rules": {
+    "34927A69-3E37-4E0A-BC77-6105A47357D6": [],
+    "65C73DD8-B169-48D3-A527-91D89F8E2EF8": [],
+    "8A5BB7E0-027A-4DF2-A213-BC5ECE89126B": [],
+    "C52C7661-0395-49D9-BD49-08F4B174C3C5": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it-gpu long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Instant Latency Processing.** On-device AI provides immediate responses because the data does not have to travel to a server and back. This allows for rea…",
+   "run_rules": {
+    "4BAB5B9F-73F4-4BE1-A2BB-E09DA07D8632": [],
+    "86DA9796-1572-4CBD-A0EA-4F9D3648FD64": [],
+    "9EBB2755-613E-4EE8-B612-98CA39981787": [],
+    "D8795D07-AB03-4484-BFBD-E79BFF7E2697": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it-gpu long-context-3072-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Instant Latency Processing.** On-device AI provides immediate responses because the data does not have to travel to a server and back. This allows for rea…",
+   "run_rules": {
+    "247EBC90-2F9A-4195-8C96-5882C6F78619": [],
+    "63046BA4-A530-483D-86F0-DACF0E723CA3": [],
+    "745D03C8-0204-446A-A2D1-3C2AAF45EB42": [],
+    "87CD174D-C12A-4851-A3F7-6458EE2CC727": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it-gpu long-context-8192-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Instant Latency Processing.** On-device AI provides immediate responses because the data does not have to travel to a server and back. This allows for rea…",
+   "run_rules": {
+    "4472B35E-FE04-4FF0-9F5A-E0F84F1895EB": [],
+    "80E661F2-396E-4C95-B10C-18C808912696": [],
+    "9FB6531E-192A-4CB4-A6C1-2493C47971B4": [],
+    "AB32D981-8037-47ED-B813-3F486D839837": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it-gpu short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "To understand **on-device AI**, it helps to first understand how most AI works right now. ### The Old Way: Cloud AI When you use tools like ChatGPT, Google Tra…",
+   "run_rules": {
+    "23E2E9F9-A62F-4488-9E7C-CC7F6D33C89A": [],
+    "3BA62675-9F11-455E-B753-9E3A87A95DD3": [],
+    "54E3F1A7-A0CF-4168-B2DC-90C433B7EA6C": [],
+    "B2B67BE4-E786-45E3-9459-71EE55591317": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-12b-it-GGUF/gemma-4-12b-it-Q4_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Latency for Motion Control.** On-device AI can process sensor data and provide immediate feedback for tasks like AR overlays or gaming. Because …",
+   "run_rules": {
+    "080EEB56-9198-483A-9783-21B539C49776": [],
+    "14430025-2ECA-4579-8ADB-F444A06CCDDB": [],
+    "5A1833FE-8AD7-4235-A2F9-85DE47366EC0": [],
+    "A3DC0E24-3580-4E18-8EEE-6081B515E2BB": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-12b-it-GGUF/gemma-4-12b-it-Q4_0 long-context-3072-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Latency for Interaction.** On-device AI processes data instantly because it does not have to travel to a remote server and back. This allows for…",
+   "run_rules": {
+    "050BD35C-6F9D-462C-8CD7-7C782C803F01": [],
+    "75AA3E82-9EDC-4A87-A132-5DF55B6E505B": [],
+    "A048CEBE-3566-4597-9B07-B351E3E41798": [],
+    "F26BEED2-7380-441E-94D6-3D6401F8A33C": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-12b-it-GGUF/gemma-4-12b-it-Q4_0 long-context-8192-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Latency for Interaction.** On-device AI processes data instantly because it does not have to travel to a remote server and back. This allows for…",
+   "run_rules": {
+    "00A24F1F-E329-4CC5-87FF-6999429921F2": [],
+    "1E9B6674-7382-44F8-B4DF-EFD0ADD714AA": [],
+    "79397F37-3083-4883-A564-7861B2FB0F4E": [],
+    "C6BB998C-3DD8-4A5E-BADE-64C56E910B9D": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-12b-it-GGUF/gemma-4-12b-it-Q4_0 short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "To understand **on-device AI**, it helps to first understand how most AI (like ChatGPT or Google Gemini) usually works. ### The Old Way: Cloud AI Normally, whe…",
+   "run_rules": {
+    "11A64136-9BFC-4657-A713-92D759179B99": [],
+    "237B0F7A-6959-4A15-985E-4CF5033A4672": [],
+    "B7C30FD9-5AA7-4C25-8E9D-6B25028AEE4D": [],
+    "DD3A30A3-533F-4A30-AAD5-E57ED5CBF823": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "4FF8EFD7-CF83-453D-898D-C8AACF1692AF": [],
+    "74ADAC38-34D4-4031-B47D-CAE703119763": [],
+    "C5CC1CD9-DDAF-41ED-887E-86BC52E3BE6B": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-12B-it-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Latency Processing.** On-device AI can process inputs and provide immediate feedback without the delay of sending data to a server. This is crit…",
+   "run_rules": {
+    "5D729259-1F5E-4FB6-8FC9-D2DDAB8F061B": [],
+    "6F29525E-3691-421A-885D-C703D327F188": [],
+    "BF70B1B4-A63E-4BCB-A9B4-6EDC29A3A746": [],
+    "CA4D511A-165B-4CB8-80CA-ECD1B5C5D988": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-12B-it-4bit long-context-3072-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Latency-Free Interaction.** On-device AI can process inputs and provide immediate feedback without the delay of sending data to a server and bac…",
+   "run_rules": {
+    "1FCEED70-533F-45EE-8CE8-4143E2D58EE9": [],
+    "2FD6B7A1-39E1-4B3B-9C8D-24227272825E": [],
+    "5F8A4629-5C19-45BC-96A7-9E84FF9D4F7D": [],
+    "662D8624-F05B-4068-95DD-06A228D071C3": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-12B-it-4bit long-context-8192-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Latency Response.** On-device AI can process inputs and provide immediate feedback without the delay of sending data to a server. This is critic…",
+   "run_rules": {
+    "15AFB6E2-89B2-4B92-8DE3-0C9646B23F88": [],
+    "40C91C7B-3E62-4219-BB33-5AC021613F5E": [],
+    "61C2BA80-D66E-4900-9AD6-1889D2BC83C0": [],
+    "C0697838-60A0-44A7-8F4E-6C6715B249AE": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-12B-it-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "To understand **on-device AI**, it helps to first understand how most AI (like ChatGPT or Google Gemini) usually works. ### The Standard Way: \"Cloud AI\" Normal…",
+   "run_rules": {
+    "1141D2E1-BC12-4004-8A45-CE24730282A2": [],
+    "33F508D5-448D-4BB9-8430-31C0D3D1AE2F": [],
+    "CEDEB306-A2CB-414D-B7FD-754F3AECB14A": [],
+    "D08CA42C-06CA-495F-B8AA-855CE089F268": []
+   }
+  }
+ }
+}

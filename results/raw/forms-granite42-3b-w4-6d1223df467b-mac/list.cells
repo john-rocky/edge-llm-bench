@@ -1,0 +1,6 @@
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=granite42-3b-w4-native
+mac litert-lm litert-community/granite-4.2-3b native-benchmark-1024x256 runs=4 context-tokens=2048 turns=granite42-3b-w4-native
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_mac_gpu_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=granite42-3b-w4-native
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=granite42-3b-w4-text
+mac litert-lm litert-community/granite-4.2-3b long-context-1024-gen256 runs=4 context-tokens=2048 turns=granite42-3b-w4-text
+mac litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int4_mac_gpu_v0200 long-context-1024-gen256 runs=4 context-tokens=2048 turns=granite42-3b-w4-text

@@ -1,0 +1,27 @@
+mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 short-chat runs=4 context-tokens=2048 context-was=672
+mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 runs=4
+mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit short-chat runs=4 context-tokens=2048 context-was=672
+mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 long-context-1024-gen256 backend=cpu runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 short-chat backend=cpu runs=4 context-tokens=2048
+mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_0 short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200 short-chat runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/granite-4.0-350m-litert-lm native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/granite-4.0-350m-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/granite-4.0-350m-8bit long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/granite-4.0-350m-litert-lm long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/granite-4.0-350m-8bit short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/granite-4.0-350m-litert-lm short-chat runs=4 context-tokens=2048
+mac llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 short-chat runs=4 context-tokens=2048

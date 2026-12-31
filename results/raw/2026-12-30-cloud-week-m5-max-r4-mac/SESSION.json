@@ -1,0 +1,123 @@
+{
+ "campaign": "results/raw/2026-12-30-cloud-week-m5-max-r4-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-30-cloud-week-m5-max-r4-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-30T18:21:55+00:00",
+ "ended": "2026-12-30T18:32:48+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 9,
+ "cells_with_records": 9,
+ "records": 39,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "complete",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "0ca849110279411476673b9af4da6ea452f1f5fb5ee0236d016259bb0fdc08e6"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "Qwen3.5 9B",
+    "rows": [
+     "mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlx-community/Qwen3.5-9B-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac llama.cpp unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac llama.cpp unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0 short-chat runs=4 context-tokens=2048",
+     "mac mlx-swift mlx-community/Qwen3.5-9B-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlx-community/Qwen3.5-9B-MLX-8bit short-chat runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0200 short-chat runs=4 context-tokens=2048"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0200",
+      "repo": "litert-community/Qwen3.5-9B",
+      "revision": "025ba70a298991ab5f9cfc7f372cd8ec50dd9b9c",
+      "file": "Qwen3.5-9B_int8_gpu_composite_v0200.litertlm",
+      "sha256": "ffb51b359d28bc024b2da0fd7197e5ad8f7d8b491c68cbe3ec150da1852ca798",
+      "bytes": 9168748544
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0",
+      "repo": "unsloth/Qwen3.5-9B-GGUF",
+      "revision": "3885219b6810b007914f3a7950a8d1b469d598a5",
+      "file": "Qwen3.5-9B-Q8_0.gguf",
+      "sha256": "809626574d0cb43d4becfa56169980da2bb448f2299270f7be443cb89d0a6ae4",
+      "bytes": 9527502048
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/Qwen3.5-9B-MLX-8bit",
+      "repo": "mlx-community/Qwen3.5-9B-MLX-8bit",
+      "revision": "84f7c2deea248d8df56240f88102def51c7ed5d6",
+      "file": "",
+      "sha256": "3288a4280db4e097ab577687582b7956eff08c5aa7bc38fe71ce5ee3436181dc",
+      "bytes": 10426592423
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/Qwen3-0.6B-4bit",
+      "repo": "mlx-community/Qwen3-0.6B-4bit",
+      "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+      "file": "",
+      "sha256": "ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00",
+      "bytes": 335450584
+     }
+    ]
+   }
+  ],
+  "rows_planned": 9,
+  "rows_without_number": [],
+  "rows_with_note": [],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl",
+   "release": {
+    "mode": "pinned",
+    "tag": ""
+   }
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

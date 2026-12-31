@@ -1,0 +1,152 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T01:33:54+00:00",
+ "written_by": "scripts/session_check.py a7460f5a5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int8_mac_gpu_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user has given me a bunch of filler text blocks labeled [0] through [17], which are all identical Lorem ipsum paragraphs. They explicitly say these a…",
+   "run_rules": {
+    "5FDC0F24-2B5C-4004-8C74-82747A23A489": [],
+    "64553464-1103-4971-A104-DF03E87C10B9": [],
+    "A3C8C19E-27F1-4AC9-8FEB-1A16590C2D3E": [],
+    "C7244398-1DF6-46F9-A3C3-5E67FFBE7B70": []
+   }
+  },
+  "litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int8_mac_gpu_v0200 long-context-3072-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user has given me a bunch of filler text blocks labeled [0] through [40], which they explicitly say carry no information and I shouldn't summarize or…",
+   "run_rules": {
+    "3E2A13B6-90E0-4DC6-8740-B86274385646": [],
+    "72EF8A78-8F13-4F6E-ACBF-F94AEDCFA97B": [],
+    "7885388D-D35B-4B00-A425-27B8E22C4F92": [],
+    "CAFFC0B4-45A2-4350-81E6-94FF38331BD3": []
+   }
+  },
+  "litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int8_mac_gpu_v0200 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user asked me to explain \"on-device AI\" in simple terms. They probably want a clear, everyday explanation without tech jargon. Maybe they heard the t…",
+   "run_rules": {
+    "29EFF43D-809D-41A8-BE75-848618A9EB2E": [],
+    "5666CD06-EA58-43EB-9E4D-2ABECB39DD57": [],
+    "5BD190E8-5088-474F-98AD-269ED387795B": [],
+    "AC77C477-E18B-4AB7-A359-4352B71E867C": []
+   }
+  },
+  "llama.cpp ibm-granite/granite-4.2-3b-GGUF/granite-4.2-3b-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user has given me a bunch of filler text blocks labeled [0] through [17], which they explicitly say carry no information and I shouldn't summarize or…",
+   "run_rules": {
+    "546E16D4-98F9-4D05-8BF8-AC58ADAAB48A": [],
+    "8EB98F7E-CDC4-4551-9C57-4FE686DF36CC": [],
+    "D1E865BA-2B58-4C34-BD6D-15726047358C": [],
+    "DE4BAD80-8AC7-4EF6-BD6E-A397F68E58EE": []
+   }
+  },
+  "llama.cpp ibm-granite/granite-4.2-3b-GGUF/granite-4.2-3b-Q8_0 long-context-3072-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user has shared a bunch of filler text blocks labeled [0] through [40], all identical Lorem ipsum content. They specifically say these are filler and…",
+   "run_rules": {
+    "00EF8A4E-0B98-45FD-8B15-2BBC4644DC81": [],
+    "1B3825EA-7859-4ABB-8FEC-10FC4DB2516C": [],
+    "2A87DA28-9504-4314-82F1-5B61622D6B0C": [],
+    "BF4AB6EB-2B3F-460A-B3FC-50E5045DF361": []
+   }
+  },
+  "llama.cpp ibm-granite/granite-4.2-3b-GGUF/granite-4.2-3b-Q8_0 short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user asked me to explain \"on-device AI\" in simple terms. They probably want a clear, everyday explanation without tech jargon. Maybe they heard the t…",
+   "run_rules": {
+    "245A1057-C600-4AB1-87E4-F7CA423B9646": [],
+    "7F7C11C5-EE17-48A5-99F1-CC61180620E1": [],
+    "9B2720D7-8955-403F-8A8C-CA64E7E76901": [],
+    "DA0F2664-9C06-4D55-A77A-E76B20B1E213": []
+   }
+  },
+  "mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w8 long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user has given me a bunch of filler text blocks labeled [0] through [17], which are all identical Lorem ipsum paragraphs. They explicitly say these a…",
+   "run_rules": {
+    "481E4CFA-6023-4DF4-9F57-B3FE0377D522": [],
+    "705C68B9-649A-4CBA-BF9B-2534DA467F18": [],
+    "EBA0FE30-F851-44D6-BDF0-6D8DB700F320": [],
+    "ED624B12-A19E-470D-A659-93F95FC1BB20": []
+   }
+  },
+  "mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w8 long-context-3072-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user has given me a bunch of filler text blocks labeled [0] through [40], which they explicitly say carry no information and I shouldn't summarize or…",
+   "run_rules": {
+    "7EA7E50C-A353-47E1-9A03-09A029F6E1F6": [],
+    "9BA66535-A0B3-42E0-93DB-41D3CEF82840": [],
+    "C5E48D16-F544-43E5-B25A-684D63C4C0B0": [],
+    "DAEA8D42-2B57-4A73-8A24-E4A275456468": []
+   }
+  },
+  "mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w8 short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user asked me to explain \"on-device AI\" in simple terms. They probably want a clear, everyday explanation without tech jargon. Maybe they heard the t…",
+   "run_rules": {
+    "7ABAC1FC-6A7C-43BB-91EE-D037E0BE030E": [],
+    "922A3AD8-5647-4997-8F36-2374DD7B0A88": [],
+    "9D37A753-EB9C-4D64-9AB2-BBAF4C657202": [],
+    "C80E9558-8DAC-44D5-B105-BD70B374763A": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "20BC4656-3885-48D8-A7C4-31A17033AC64": [],
+    "3155562D-82F1-427C-A008-DCEBF37EC5C8": [],
+    "A4CB0B79-B985-4350-8B4E-E97082F72FF8": []
+   }
+  }
+ }
+}

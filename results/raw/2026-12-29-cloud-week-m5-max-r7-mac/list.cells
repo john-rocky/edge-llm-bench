@@ -1,0 +1,6 @@
+mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k long-context-32768-gen256 backend=gpu runs=4 cooldown=60 context-tokens=32768
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf long-context-32768-gen256 runs=4 cooldown=60 context-tokens=32768
+mac mlx-swift mlx-community/Qwen3.8-27B-4bit long-context-32768-gen256 runs=4 cooldown=60 context-tokens=32768
+mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k native-benchmark-31744x256 backend=gpu runs=4 cooldown=60 context-tokens=32768
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf native-benchmark-31744x256 runs=4 cooldown=60 context-tokens=32768
+mac mlx-swift mlx-community/Qwen3.8-27B-4bit native-benchmark-31744x256 runs=4 cooldown=60 context-tokens=32768

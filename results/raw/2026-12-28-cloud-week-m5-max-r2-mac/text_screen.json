@@ -1,0 +1,82 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T01:33:36+00:00",
+ "written_by": "scripts/session_check.py a7460f5a5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_int8 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<|message_model|>The user asks: list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full se…",
+   "run_rules": {
+    "14A53252-FD1A-4910-8514-B900B0959176": [],
+    "6622B222-3EB0-4356-9D92-FDA58681CF1D": [],
+    "6DA3A4D5-E8D1-475F-8477-D2B99ED4103C": [],
+    "DD700839-DBC7-4BA8-9290-84E7054CAE00": []
+   }
+  },
+  "litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_int8 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<|message_model|>The user asks for a simple explanation of on-device AI. Need answer concise, clear. Need ensure no hidden CoT in final. Explain: AI running di…",
+   "run_rules": {
+    "6A6B51F1-0E6E-4BB5-8879-D2BF30C35BF9": [],
+    "87770D83-3A3A-453E-A892-8CD3DCD718F7": [],
+    "BC7CA88F-F5ED-4B6A-8164-DFD9EEF77268": [],
+    "C56E968A-9AD1-43BA-AD50-EB894B1949E9": []
+   }
+  },
+  "llama.cpp ggml-org/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "The user asks: list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explan…",
+   "run_rules": {
+    "50AD6A38-E2CB-426A-9B9E-F162B48E64D7": [],
+    "97B9E3DD-1AF3-4325-8689-B574315EFF7D": [],
+    "B2DDD30D-5A78-48D0-84A3-219E14AC6C4E": [],
+    "E0DBE6B2-9A49-4B79-BED1-B029030888E4": []
+   }
+  },
+  "llama.cpp ggml-org/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q8_0 short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "The user asks for a simple explanation of on-device AI. Need answer concise, clear. Need ensure no hidden CoT in final. Explain: AI running directly on user's …",
+   "run_rules": {
+    "0D8B5A6B-9421-46FD-9A10-39789C4C24E0": [],
+    "37BE93AD-B383-41F3-AE6E-50DF05D6D78B": [],
+    "5922850A-6631-4DC8-AC8D-1A66760A5518": [],
+    "9CDF6AA7-4B3B-4A8A-88D7-BA9254BDEA9B": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "058B88CA-D677-4F46-BAD7-829DE584D92F": [],
+    "A6FA3F82-9D46-4DAE-B31F-9E5C13A94DBE": [],
+    "B9588D0D-BFB0-42F3-BEA6-80E2B8FA35F6": []
+   }
+  }
+ }
+}

@@ -1,0 +1,175 @@
+{
+ "campaign": "results/raw/2026-12-27-cloud-week-m5-max-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-27-cloud-week-m5-max-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-27T17:02:49+00:00",
+ "ended": "2026-12-27T19:10:15+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 48,
+ "cells_with_records": 48,
+ "records": 204,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "complete",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "a23188e539a30205dfa4a81b67dcb0f70d4952d7c26ababde83614204dd60b7a"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "Gemma 4 26B A4B",
+    "rows": [
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu native-benchmark-1024x256 runs=4 context-tokens=2048 native-prompt=text",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-1024x256 runs=4 context-tokens=2048",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu long-context-1024-gen256 runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu short-chat runs=4 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf short-chat runs=4 context-tokens=2048",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit short-chat runs=4 context-tokens=2048",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu long-context-3072-gen256 backend=gpu runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-3072-gen256 backend=gpu runs=4 context-tokens=4096",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-3072-gen256 runs=4 context-tokens=4096",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-3072-gen256 runs=4 context-tokens=4096",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-3072x256 runs=4 context-tokens=4096",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf native-benchmark-3072x256 runs=4 context-tokens=4096",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-3072x256 backend=gpu runs=4 context-tokens=4096 native-prompt=text",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu native-benchmark-3072x256 backend=gpu runs=4 context-tokens=4096 native-prompt=text",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu long-context-8192-gen256 backend=gpu runs=4 context-tokens=8192",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-8192-gen256 backend=gpu runs=4 context-tokens=8192",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-8192-gen256 runs=4 context-tokens=8192",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-8192-gen256 runs=4 context-tokens=8192",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-7168x256 runs=4 context-tokens=8192",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf native-benchmark-7168x256 runs=4 context-tokens=8192",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-7168x256 backend=gpu runs=4 context-tokens=8192 native-prompt=text",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu native-benchmark-7168x256 backend=gpu runs=4 context-tokens=8192 native-prompt=text",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu long-context-16384-gen256 backend=gpu runs=4 context-tokens=16384",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-16384-gen256 backend=gpu runs=4 context-tokens=16384",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-16384-gen256 runs=4 context-tokens=16384",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-16384-gen256 runs=4 context-tokens=16384",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-15360x256 runs=4 context-tokens=16384",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf native-benchmark-15360x256 runs=4 context-tokens=16384",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-15360x256 backend=gpu runs=4 context-tokens=16384 native-prompt=text",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu native-benchmark-15360x256 backend=gpu runs=4 context-tokens=16384 native-prompt=text",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu long-context-32768-gen256 backend=gpu runs=4 context-tokens=32768",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-32768-gen256 backend=gpu runs=4 context-tokens=32768",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-32768-gen256 runs=4 context-tokens=32768",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-32768-gen256 runs=4 context-tokens=32768",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-31744x256 runs=4 context-tokens=32768",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf native-benchmark-31744x256 runs=4 context-tokens=32768",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-31744x256 backend=gpu runs=4 context-tokens=32768 native-prompt=text",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu native-benchmark-31744x256 backend=gpu runs=4 context-tokens=32768 native-prompt=text",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu native-benchmark-64512x256 backend=gpu runs=4 context-tokens=65536 native-prompt=text",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-64512x256 backend=gpu runs=4 context-tokens=65536 native-prompt=text",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf native-benchmark-64512x256 runs=4 context-tokens=65536",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-64512x256 runs=4 context-tokens=65536",
+     "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-130048x256 runs=4 context-tokens=131072",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf native-benchmark-130048x256 runs=4 context-tokens=131072",
+     "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu native-benchmark-130048x256 backend=gpu runs=4 context-tokens=131072 native-prompt=text"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu",
+      "repo": "litert-community/gemma-4-26B-A4B-it-litert-lm",
+      "revision": "788bd329d7d49457da2750fc83897fb99abce641",
+      "file": "gemma-4-26B-A4B-it-gpu.litertlm",
+      "sha256": "c0d6500d13c161da70fb6c2e3e98219172ef7d19a90577a7a33fb6d4579f9ba8",
+      "bytes": 16655429236
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf",
+      "repo": "mlboydaisuke/edge-llm-bench-files",
+      "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294",
+      "file": "gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf",
+      "sha256": "fd92d3dd3b149f816dac246527ef8848cfd4bba286f8625509ea2344e505b137",
+      "bytes": 14249047136
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/gemma-4-26b-a4b-it-4bit",
+      "repo": "mlx-community/gemma-4-26b-a4b-it-4bit",
+      "revision": "0d77464eeb233a2da68ebf9d7dc4edaac7db956d",
+      "file": "",
+      "sha256": "a0dac12b3c2d32f3ec3162cb17044bd1fbbf4323c8e29d76cab47746c99226d6",
+      "bytes": 15341205776
+     },
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/gemma-4-26B-A4B-it-litert-lm",
+      "repo": "litert-community/gemma-4-26B-A4B-it-litert-lm",
+      "revision": "788bd329d7d49457da2750fc83897fb99abce641",
+      "file": "gemma-4-26B-A4B-it.litertlm",
+      "sha256": "458a7fef09df6f761e8319d6114db2993f0d858b5adc536b93bf8b51a597bc7e",
+      "bytes": 16906960896
+     }
+    ]
+   }
+  ],
+  "rows_planned": 48,
+  "rows_without_number": [],
+  "rows_with_note": [
+   {
+    "row": "mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-130048x256 runs=4 context-tokens=131072",
+    "note": "measured twice, and the second time the Mac was already hot when a run began"
+   },
+   {
+    "row": "mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf native-benchmark-130048x256 runs=4 context-tokens=131072",
+    "note": "measured twice, and the second time the Mac was already hot when a run began"
+   },
+   {
+    "row": "mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu native-benchmark-130048x256 backend=gpu runs=4 context-tokens=131072 native-prompt=text",
+    "note": "measured twice, and the second time the Mac was already hot when a run began"
+   }
+  ],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "",
+   "release": {
+    "mode": "pinned",
+    "tag": ""
+   }
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

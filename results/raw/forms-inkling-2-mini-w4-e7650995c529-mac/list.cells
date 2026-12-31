@@ -1,0 +1,6 @@
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_gpu native-benchmark-1024x256 runs=4 context-tokens=2048 turns=inkling-2-mini-w4-native native-prompt=text
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu native-benchmark-1024x256 runs=4 context-tokens=2048 turns=inkling-2-mini-w4-native native-prompt=text
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_gpu native-benchmark-1024x256 runs=4 context-tokens=2048 turns=inkling-2-mini-w4-native native-prompt=text
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_gpu long-context-1024-gen256 runs=4 context-tokens=2048 turns=inkling-2-mini-w4-text
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu long-context-1024-gen256 runs=4 context-tokens=2048 turns=inkling-2-mini-w4-text
+mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_gpu long-context-1024-gen256 runs=4 context-tokens=2048 turns=inkling-2-mini-w4-text

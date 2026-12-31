@@ -1,0 +1,122 @@
+{
+ "campaign": "results/raw/2026-12-28-cloud-week-m5-max-r5-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-28-cloud-week-m5-max-r5-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-28T20:38:34+00:00",
+ "ended": "2026-12-28T21:08:35+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 3,
+ "cells_with_records": 2,
+ "records": 11,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "partial",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "c1aa61afab9300a239bc3753f5b7e8ec175b8ca86535988e19730682fa79bcf8"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "Gemma 4 31B",
+    "rows": [
+     "mac litert-lm litert-community/gemma-4-31B-it-litert-lm/gemma-4-31B-it-gpu native-benchmark-64512x256 backend=gpu runs=4 cooldown=60 context-tokens=65536",
+     "mac llama.cpp unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q4_0 native-benchmark-64512x256 runs=4 cooldown=60 context-tokens=65536",
+     "mac mlx-swift mlx-community/gemma-4-31b-it-4bit native-benchmark-64512x256 runs=4 cooldown=60 context-tokens=65536"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/gemma-4-31B-it-litert-lm/gemma-4-31B-it-gpu",
+      "repo": "litert-community/gemma-4-31B-it-litert-lm",
+      "revision": "186f98b1433bff6a2e53acc57cd76a6531821d23",
+      "file": "gemma-4-31B-it-gpu.litertlm",
+      "sha256": "637f04f465ed1d3210cedeabce124b8e12fb660c76e2755f53793430700e31d2",
+      "bytes": 20129961588
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q4_0",
+      "repo": "unsloth/gemma-4-31B-it-GGUF",
+      "revision": "c1ac76e99d5513b141e8adde7288b85c3f9c32ec",
+      "file": "gemma-4-31B-it-Q4_0.gguf",
+      "sha256": "5c558b9b009e3ee69bde43e2b98a45d1f5afd316b9fbf447edd2ad4945a187bc",
+      "bytes": 17338248128
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/gemma-4-31b-it-4bit",
+      "repo": "mlx-community/gemma-4-31b-it-4bit",
+      "revision": "696d436c404745a59f30e4939a658162b0a9e57f",
+      "file": "",
+      "sha256": "d40654a5fa01f5767cad349c3dc42921192475d66ad7fc42d2d3fa970bfedf10",
+      "bytes": 18412016676
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/Qwen3-0.6B-4bit",
+      "repo": "mlx-community/Qwen3-0.6B-4bit",
+      "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+      "file": "",
+      "sha256": "ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00",
+      "bytes": 335450584
+     }
+    ]
+   }
+  ],
+  "rows_planned": 3,
+  "rows_without_number": [
+   {
+    "row": "mac litert-lm litert-community/gemma-4-31B-it-litert-lm/gemma-4-31B-it-gpu native-benchmark-64512x256 backend=gpu runs=4 cooldown=60 context-tokens=65536",
+    "reason": "error: engine(LiteRTLM.LiteRTLMError.EngineError.failedToCreateEngine(\"litert_lm_engine_create failed with status 13: INTERNAL: RET_CHECK failure (third_party/odml/infra/genai/inference/ml_drift/llm/llm_metal_runner.mm:197) llm_runner->model_->Init(llm_config, num_output_heads, std::move(tensor_load"
+   }
+  ],
+  "rows_with_note": [],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl",
+   "release": {
+    "mode": "pinned",
+    "tag": ""
+   }
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

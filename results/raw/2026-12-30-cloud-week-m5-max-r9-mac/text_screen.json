@@ -1,0 +1,92 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T01:33:55+00:00",
+ "written_by": "scripts/session_check.py a7460f5a5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time image generation** – A phone can instantly generate and display a new image or video scene directly on the device, without needing to download o…",
+   "run_rules": {
+    "7AB7DC42-CD18-437D-8DE8-6E94B9B7B450": [],
+    "8055FED9-6B79-4D56-8C65-526D41E17259": [],
+    "A341E3CF-1B1A-4096-9FD4-407DD278C196": [],
+    "A72B1087-B7CD-41FA-B77C-3A019FA10606": []
+   }
+  },
+  "litert-lm litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to parse the user request. The user says: \"[0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a…",
+   "run_rules": {
+    "4F876394-4DDB-4852-9A43-4BD9EA3FF0E9": [],
+    "9C2D0B80-59D6-4A0E-B809-8D9F3D0381AD": [],
+    "BB9CDCA8-E0FF-4094-A8C0-6A14F2932F95": [],
+    "F3E38E0F-196B-4B43-B8D0-BADE64BBE6E6": []
+   }
+  },
+  "litert-lm litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. A phone can access private Wi-Fi networks without a network connection, which a cloud-based service cannot provide. 2. It can perform real-time machine lear…",
+   "run_rules": {
+    "00716B2D-353E-46C6-A7F2-B2FDD7234172": [],
+    "1B968136-FC32-48C3-B36B-0D67594ECDBC": [],
+    "72A3F6F8-E870-4937-BEE2-7B0A071EB35C": [],
+    "AD9AFAB2-7248-4B58-B27B-F13B1BF51625": []
+   }
+  },
+  "litert-lm litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-loop"
+   ],
+   "runs": 4,
+   "runs_off": 4,
+   "detail": "4 of 4 replies a repetition loop",
+   "sample": "1. 手机可以实时查看视频通话，无需等待。 2. 手机可以实时查看视频通话，无需等待。 3. 手机可以实时查看视频通话，无需等待。 4. 手机可以实时查看视频通话，无需等待。 5. 手机可以实时查看视频通话，无需等待。 6. 手机可以实时查看视频通话，无需等待。 7. 手机可以实时查看视频通话，无需等待。 8. 手机…",
+   "run_rules": {
+    "1CD195FA-E38E-4D6C-ADC2-D0607E11BE77": [
+     "reply-loop"
+    ],
+    "25ADC7AD-2F70-4617-A0DF-097EA52FCA05": [
+     "reply-loop"
+    ],
+    "346CB606-286E-436A-9DA5-718E8E985A7F": [
+     "reply-loop"
+    ],
+    "422CA676-5405-4C2A-87E8-E49BDFBDBE0C": [
+     "reply-loop"
+    ]
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "4B9B6CB2-75A0-4C9E-946D-0E9C927BABE5": [],
+    "76295ADE-8845-4B41-81BE-6903919B4A37": [],
+    "D2B7E8F6-FB0C-4924-9C58-FA478211723C": []
+   }
+  }
+ }
+}

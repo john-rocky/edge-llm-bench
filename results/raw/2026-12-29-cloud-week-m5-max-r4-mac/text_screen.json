@@ -1,0 +1,97 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T01:33:45+00:00",
+ "written_by": "scripts/session_check.py a7460f5a5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time voice translation can occur without an internet connection to facilitate immediate communication in remote areas. This ensures that travelers can …",
+   "run_rules": {
+    "076D3616-2669-4931-9D71-E527BB0EDCB4": [],
+    "3F0C27BC-FA77-4263-8588-CC011A294BEF": [],
+    "4C15B249-285C-4DE4-8CFC-6AFFFDCCD06D": [],
+    "F620A9E5-F9F0-45AC-930E-5C5051C53E9D": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-16384-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time transcription of voice memos can occur without an internet connection. This ensures that sensitive conversations remain private and are never uplo…",
+   "run_rules": {
+    "4FD7FB32-790F-46DD-B64A-8C72F9A64ACC": [],
+    "7935ED57-7800-4BF6-8380-62A95BC4D950": [],
+    "961379A2-C24C-44E1-B8E9-25C766679581": [],
+    "F9BAEA89-8454-4811-BCC3-768F7F861056": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-3072-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time voice translation can occur without an internet connection to facilitate immediate communication in remote areas. This ensures that travelers can …",
+   "run_rules": {
+    "754158F5-2963-4DAC-929F-653991208B11": [],
+    "8A5A83E5-7135-4E64-8481-C676C2B86458": [],
+    "8FD27561-14A8-44DB-807D-9D2C7AFA2E1C": [],
+    "B901868B-B407-4766-9112-4597B0C15631": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-32768-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time voice translation can occur without an internet connection to facilitate immediate communication in remote areas. This ensures that travelers can …",
+   "run_rules": {
+    "5162ACBA-1826-4DBF-B813-5062EA14FE8F": [],
+    "56B93A7F-3047-43E3-AADB-8130EAD4D9DC": [],
+    "67715DCE-E5D9-4B4E-95D9-F75BAEFCB498": [],
+    "A4D7750B-1966-448B-9643-ACF6A01FCE20": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-8192-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time transcription of voice memos can occur without an internet connection. This ensures that sensitive conversations remain private and are never uplo…",
+   "run_rules": {
+    "37BBF29C-3F9C-42BD-9E4A-3DF9FA6801C5": [],
+    "53731B34-88A9-4AF8-A07F-C3D86C4D82FE": [],
+    "5B730BDF-218F-48D4-A76C-61C75990AFB5": [],
+    "DEC488BE-D0FE-4183-8681-6607FED9BF01": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "To understand **on-device AI**, it helps to first understand how AI usually works. ### The Old Way: The \"Cloud\" Method Normally, when you ask an AI a question …",
+   "run_rules": {
+    "0AD04200-6057-4EE9-A736-48A60F515546": [],
+    "28819A61-BE4E-489F-A043-725BC0AAD8BB": [],
+    "A7C35512-C9D3-4ED9-A42A-FE0033922AAA": [],
+    "AB54671E-B574-4F91-8DCB-F707BB1BDEDC": []
+   }
+  }
+ }
+}

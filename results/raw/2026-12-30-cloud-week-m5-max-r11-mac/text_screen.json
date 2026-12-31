@@ -1,0 +1,54 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T01:33:47+00:00",
+ "written_by": "scripts/session_check.py a7460f5a5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Local voice recognition** On-device AI can process spoken commands directly within the phone's microphone and neural engine, eliminating the need to trans…",
+   "run_rules": {
+    "2275E33A-AF77-4B82-83EC-3060DE1039A8": [],
+    "AD7C1BFF-6327-40C9-9D46-1BBEED735F3A": [],
+    "B105D48A-8107-4BF6-8837-63B0EFB7D9B6": [],
+    "F2E811C5-BE52-48DE-A3BE-BCB2B7A5F0EB": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Local voice recognition** On-device AI can process spoken commands directly within the phone's microphone and neural engine, eliminating the need to trans…",
+   "run_rules": {
+    "2420FAEE-4A2A-493C-A703-66C00372C19B": [],
+    "56487718-2C92-4348-9E5F-27A4E2AC1735": [],
+    "90BE779B-E80E-4808-BEA8-B9FF8CDABB59": [],
+    "F9341A6B-925A-4D09-9023-89AB6FD687C1": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "09403042-410D-4067-8A25-5DBB9BF7E1D7": [],
+    "A5705243-12DE-4BDB-B257-D9E042835230": [],
+    "B7A7A78B-BB7D-41E8-B2CD-8BFA76CA5DE6": []
+   }
+  }
+ }
+}

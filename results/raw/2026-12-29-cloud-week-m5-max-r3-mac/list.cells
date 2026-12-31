@@ -1,0 +1,15 @@
+mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_mac_gpu_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/granite-4.2-8b-MLX-w4e8 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/granite-4.2-8b-MLX-w4e8 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_mac_gpu_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/granite-4.2-8b-MLX-w4e8 short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_mac_gpu_v0200 short-chat runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_mac_gpu_v0200 long-context-3072-gen256 backend=gpu runs=4 context-tokens=4096
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf long-context-3072-gen256 runs=4 context-tokens=4096
+mac mlx-swift mlboydaisuke/granite-4.2-8b-MLX-w4e8 long-context-3072-gen256 runs=4 context-tokens=4096
+mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_mac_gpu_v0200 native-benchmark-3072x256 backend=gpu runs=4 context-tokens=4096
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf native-benchmark-3072x256 runs=4 context-tokens=4096
+mac mlx-swift mlboydaisuke/granite-4.2-8b-MLX-w4e8 native-benchmark-3072x256 runs=4 context-tokens=4096

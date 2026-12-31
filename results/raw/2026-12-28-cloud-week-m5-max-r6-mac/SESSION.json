@@ -1,0 +1,123 @@
+{
+ "campaign": "results/raw/2026-12-28-cloud-week-m5-max-r6-mac",
+ "phase": "payload",
+ "cells": "results/raw/2026-12-28-cloud-week-m5-max-r6-mac/list.cells",
+ "device_key": "cloud-week-m5-max",
+ "device_display": "Mac Studio (M5 Max)",
+ "device_identifier": "Mac17,14",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-28T21:08:40+00:00",
+ "ended": "2026-12-28T21:53:23+00:00",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "cloud-week on a Mac of its own: no session anchor; each launch waited for a quiet Mac, and disturbed ones were made again",
+ "anchor": null,
+ "runner_exit": 0,
+ "cells_expected": 9,
+ "cells_with_records": 9,
+ "records": 39,
+ "cloud_week": {
+  "schema": "cloud-week-session.v1",
+  "run": "0001",
+  "state": "complete",
+  "interrupted": false,
+  "list": {
+   "file": "list.cells",
+   "sha256": "3412e0b08020369a33a812910c790ee757e3769bc9d20d30ba5d453a179992e1"
+  },
+  "engines": {
+   "litert-lm": [
+    "v0.21.0"
+   ],
+   "llama.cpp": [
+    "b13368"
+   ],
+   "mlx-swift": [
+    "ca661dc6885f8603e911746838b60d312439a368"
+   ]
+  },
+  "jobs": [
+   {
+    "name": "Qwen3.8 27B",
+    "rows": [
+     "mac litert-lm litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac mlx-swift mlboydaisuke/Qwen3.8-27B-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 cooldown=60 context-tokens=2048",
+     "mac mlx-swift mlboydaisuke/Qwen3.8-27B-MLX-w4h8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac mlx-swift mlboydaisuke/Qwen3.8-27B-MLX-w4h8 short-chat runs=4 cooldown=60 context-tokens=2048",
+     "mac litert-lm litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048",
+     "mac litert-lm litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4 short-chat runs=4 cooldown=60 context-tokens=2048"
+    ],
+    "state": "complete",
+    "model_files": [
+     {
+      "runtime": "litert-lm",
+      "model_id": "litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4",
+      "repo": "litert-community/Qwen3.8-27B",
+      "revision": "0fa1c11295eafa5d25f0994493a49fe911042780",
+      "file": "Qwen3.8-27B_mixed_int4.litertlm",
+      "sha256": "c3a33a2c17b57d198849adda94298728375e4d30d5fa522b03e8a5ccb620032e",
+      "bytes": 15379595264
+     },
+     {
+      "runtime": "llama.cpp",
+      "model_id": "mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf",
+      "repo": "mlboydaisuke/edge-llm-bench-files",
+      "revision": "cb4d5877f7cf7df7dbc326666ed4eaf124fd7bc9",
+      "file": "Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf",
+      "sha256": "1ff7b1023e6d081863ab33e93da5eaf05d8ac90c3131cb40d181e1fbff735270",
+      "bytes": 16659464416
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlboydaisuke/Qwen3.8-27B-MLX-w4h8",
+      "repo": "mlboydaisuke/Qwen3.8-27B-MLX-w4h8",
+      "revision": "86c37b8b25b8277aea1913ff111863ca92af56ee",
+      "file": "",
+      "sha256": "c0027b0da1999903d89095ad4bacacf07c76ca99cedf3c0ff45eeb9174c95be5",
+      "bytes": 18085278184
+     },
+     {
+      "runtime": "mlx-swift",
+      "model_id": "mlx-community/Qwen3-0.6B-4bit",
+      "repo": "mlx-community/Qwen3-0.6B-4bit",
+      "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+      "file": "",
+      "sha256": "ddd2c786225f414a1cc2ae9342d9e4eaf785604b08b0fde9f083cf8a2f3b7c00",
+      "bytes": 335450584
+     }
+    ]
+   }
+  ],
+  "rows_planned": 9,
+  "rows_without_number": [],
+  "rows_with_note": [],
+  "mac": {
+   "model": "Mac17,14",
+   "chip": "Apple M5 Max",
+   "macos": "27.3.1",
+   "memory_gb": 64,
+   "quiet_rules": {
+    "start_cpu_cores": 0.5,
+    "start_gpu_percent": 2,
+    "start_idle_seconds": 120,
+    "drop_cpu_cores": 2.25,
+    "drop_gpu_percent": 5,
+    "drop_swapped_mb": 100,
+    "strict": 0,
+    "beside_cores": 0.0,
+    "most_cores": 4.5
+   },
+   "anchor": "mlx-swift_mlx-community_Qwen3-0_6B-4bit_short-chat.jsonl",
+   "release": {
+    "mode": "pinned",
+    "tag": ""
+   }
+  }
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

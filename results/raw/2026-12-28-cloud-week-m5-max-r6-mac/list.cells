@@ -1,0 +1,9 @@
+mac litert-lm litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/Qwen3.8-27B-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/Qwen3.8-27B-MLX-w4h8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/Qwen3.8-27B-MLX-w4h8 short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4 short-chat runs=4 cooldown=60 context-tokens=2048

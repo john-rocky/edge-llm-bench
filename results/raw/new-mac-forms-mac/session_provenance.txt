@@ -1,0 +1,24 @@
+ProductName:		macOS
+ProductVersion:		27.3.1
+BuildVersion:		26C91
+session start 2026-12-30 13:30:50
+cells: matrices/new-mac-forms.cells
+turns: q06-native rows=6 launches-per-row=2 gate=off
+turns: q06-text rows=4 launches-per-row=2 gate=off
+turns: q35-native rows=6 launches-per-row=2 gate=off
+turns: q35-text rows=3 launches-per-row=2 gate=off
+turns: q17-native rows=6 launches-per-row=2 gate=off
+turns: q17-text rows=4 launches-per-row=2 gate=off
+turns: q17-text-w8 rows=3 launches-per-row=2 gate=off
+turns: lfm3-native rows=5 launches-per-row=2 gate=off
+turns: lfm3-text rows=3 launches-per-row=2 gate=off
+turns: mini-native rows=6 launches-per-row=2 gate=off
+turns: mini-text rows=3 launches-per-row=2 gate=off
+turns: e2b-native rows=6 launches-per-row=2 gate=off
+turns: e2b-text rows=3 launches-per-row=2 gate=off
+turns: e4b-native rows=6 launches-per-row=2 gate=off
+turns: e4b-text rows=3 launches-per-row=2 gate=off
+core-ai bundle core-ai/qwen3-0.6b-macos-4bit: files/core-ai/qwen3_0_6b_4bit_dynamic main=qwen3_0_6b_4bit_dynamic.aimodel main.hash=9752caf7f72d1d38e2f3e63409f70312f6791ca6772bbace4a0b364905fed8b8 asset_bytes=335678281 compiled=2026-06-11T18:59:02.590957+09:00
+core-ai bundle core-ai/qwen3-0.6b-macos-4bit: files/core-ai/qwen3_0_6b_4bit_dynamic main=qwen3_0_6b_4bit_dynamic.aimodel main.hash=9752caf7f72d1d38e2f3e63409f70312f6791ca6772bbace4a0b364905fed8b8 asset_bytes=335678281 compiled=2026-06-11T18:59:02.590957+09:00
+core-ai bundle core-ai/qwen3-1.7b-macos-4bit: files/core-ai/qwen3_1_7b_4bit_dynamic main=qwen3_1_7b_4bit_dynamic.aimodel main.hash=61e2cc9d9d63b483968b5e91c208d12b256e505636ea6743e022aae153cf9263 asset_bytes=968500922 compiled=2026-09-18T22:54:37.797192-03:00
+core-ai bundle core-ai/qwen3-1.7b-macos-4bit: files/core-ai/qwen3_1_7b_4bit_dynamic main=qwen3_1_7b_4bit_dynamic.aimodel main.hash=61e2cc9d9d63b483968b5e91c208d12b256e505636ea6743e022aae153cf9263 asset_bytes=968500922 compiled=2026-09-18T22:54:37.797192-03:00

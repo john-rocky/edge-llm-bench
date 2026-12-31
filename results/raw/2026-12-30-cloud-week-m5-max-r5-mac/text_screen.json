@@ -1,0 +1,41 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T01:33:53+00:00",
+ "written_by": "scripts/session_check.py a7460f5a5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-16384-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time transcription of voice memos can occur without an internet connection. This ensures that sensitive conversations remain private and are never uplo…",
+   "run_rules": {
+    "43ED0376-A4C7-4C5F-AF35-E799E052C6AC": [],
+    "5440A709-593F-499D-B35A-B233553098EC": [],
+    "6AD3A483-6A80-48B8-9A65-45C03D46129D": [],
+    "935BEAE5-8BE2-4B05-88C8-647CA5813D84": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-32768-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time voice translation can occur without an internet connection to facilitate immediate communication in remote areas. This ensures that travelers can …",
+   "run_rules": {
+    "629ACEF3-3EA5-429B-8F52-328A86D34D85": [],
+    "88980FCF-BF6C-4404-86FC-609E75D553A7": [],
+    "F14AE965-3340-4416-B369-25C7B5F61D38": [],
+    "F636ADBF-F9B1-4FE0-8E5E-F95A5F359F2F": []
+   }
+  }
+ }
+}

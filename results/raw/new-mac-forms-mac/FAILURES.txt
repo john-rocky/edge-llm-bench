@@ -1,0 +1,12 @@
+FAIL core-ai core-ai/qwen3-0.6b-macos-4bit native-benchmark-1024x256 (first load, exit 1): error: modelNotInCatalog("core-ai/qwen3-0.6b-macos-4bit")
+FAIL core-ai core-ai/qwen3-0.6b-macos-4bit native-benchmark-1024x256 (first load, exit 1): error: modelNotInCatalog("core-ai/qwen3-0.6b-macos-4bit") (not tried again)
+FAIL onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX long-context-1024-gen256 backend=webgpu ctx=2048 round=1
+FAIL onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX long-context-1024-gen256 backend=webgpu ctx=2048 round=2
+FAIL core-ai core-ai/qwen3-1.7b-macos-4bit native-benchmark-1024x256 (first load, exit 1): error: modelNotInCatalog("core-ai/qwen3-1.7b-macos-4bit")
+FAIL core-ai core-ai/qwen3-1.7b-macos-4bit native-benchmark-1024x256 (first load, exit 1): error: modelNotInCatalog("core-ai/qwen3-1.7b-macos-4bit") (not tried again)
+FAIL onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX long-context-1024-gen256 backend=webgpu ctx=2048 round=1
+FAIL onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX long-context-1024-gen256 backend=webgpu ctx=2048 round=2
+FAIL mlx-lm LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 backend= ctx= round=1
+FAIL mlx-lm LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 backend= ctx= round=1
+FAIL mlx-lm LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 backend= ctx= round=2
+FAIL mlx-lm LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 backend= ctx= round=2

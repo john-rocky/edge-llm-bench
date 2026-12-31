@@ -1,0 +1,68 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T01:33:46+00:00",
+ "written_by": "scripts/session_check.py a7460f5a5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3.8-27B/wi4b32_32k long-context-32768-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "The user wants me to list 25 distinct things that on-device AI (running locally on a phone) can do that a cloud model cannot, based on my own knowledge. They w…",
+   "run_rules": {
+    "764B1704-7191-49DF-9ED6-0489B589851D": [],
+    "9102BC2A-1C14-4C23-835E-EFAC509B4C3A": [],
+    "F0E4BD36-241B-4620-8E72-EBA3D470E45F": [],
+    "F4C8B592-C3B3-40FB-82BE-DA1E853FC31A": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf long-context-32768-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need answer user's request. Need produce final answer. User says numbered blocks filler no info; from own knowledge, list 25 distinct things on-device AI le…",
+   "run_rules": {
+    "459F56FB-8B93-4EAE-A405-01679622857B": [],
+    "62BC69F3-9B66-43A7-89B6-38798ABC7769": [],
+    "96B847A1-4265-4948-8C9E-9B2A86E924F1": [],
+    "C6A56AAD-AD61-4709-9470-0B726FE3364D": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "231D1A73-35B1-4A23-80D4-3246C8C0C6BF": [],
+    "2EA89CE0-42F0-41EF-B6C2-BB2F8E82CA2B": [],
+    "5D24D9E6-AA5A-407D-94F0-C523AD115E93": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.8-27B-4bit long-context-32768-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need answer user's request. User provided huge filler numbered blocks and says do not summarize/evaluate them. From own knowledge, list 25 distinct things o…",
+   "run_rules": {
+    "169DF94A-56E0-4070-B975-68C333373F42": [],
+    "366D149E-051B-4B69-AF20-4F8B4498F6DC": [],
+    "5B4E0E64-0C6A-4B5F-B154-769212E5EF8A": [],
+    "7C658FE2-E266-4AF5-AD18-679EB33743D3": []
+   }
+  }
+ }
+}

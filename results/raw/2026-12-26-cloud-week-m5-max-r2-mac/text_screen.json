@@ -1,0 +1,126 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-31T01:33:24+00:00",
+ "written_by": "scripts/session_check.py a7460f5a5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/granite-4.0-350m-litert-lm short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "I'm an AI language model, and I'm here to help you. How can I assist you today?",
+   "run_rules": {
+    "39C86CF3-D2C7-403B-AD80-5CB91A272205": [],
+    "7CFA5FA8-C107-4430-B3A0-75FCFBADBC8A": [],
+    "8B9976DC-27C7-42C7-A14D-576C3F7CC7D1": [],
+    "B8416679-8703-400A-90EE-646BD6529A00": []
+   }
+  },
+  "llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-loop",
+    "reply-off-task"
+   ],
+   "runs": 4,
+   "runs_off": 4,
+   "detail": "4 of 4 replies a repetition loop; 4 of 4 replies name none of the prompt's subject terms (sample: '1. Assist with tasks such as language translation, voice co…')",
+   "sample": "1. Assist with tasks such as language translation, voice commands, and virtual assistants. 2. Provide information and answer questions based on stored knowledg…",
+   "run_rules": {
+    "51472963-6E59-481D-B846-658E9D26629A": [
+     "reply-loop",
+     "reply-off-task"
+    ],
+    "7F48362B-911C-4D39-94B9-4EE0F1725834": [
+     "reply-loop",
+     "reply-off-task"
+    ],
+    "9D613BDA-924D-4FB2-870E-DDC1E2B1B427": [
+     "reply-loop",
+     "reply-off-task"
+    ],
+    "D1BFA1F1-8F78-4869-B14F-8B1D2DC0DECD": [
+     "reply-loop",
+     "reply-off-task"
+    ]
+   }
+  },
+  "llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "On-device AI refers to the use of artificial intelligence technology that operates directly on a user's device, without being sent to a central server. This me…",
+   "run_rules": {
+    "35439153-0716-4A0D-A02A-236D0C68AA00": [],
+    "4DE918C5-D984-48AA-A60F-A1E0260A48D0": [],
+    "734C38FD-0B4A-4A4F-B1D3-CE0A73DC80B7": [],
+    "8F7D0691-F12D-4594-B34C-ADB3B0A6AD8E": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "0E7038CE-70E3-439F-88D4-E599ED8A7FD9": [],
+    "4160B745-C36D-4C5D-9384-21F50E85369C": [],
+    "AEE2C355-CF25-4BBE-AA2C-3A2DD156F921": []
+   }
+  },
+  "mlx-swift mlx-community/granite-4.0-350m-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-loop",
+    "reply-off-task"
+   ],
+   "runs": 4,
+   "runs_off": 4,
+   "detail": "4 of 4 replies a repetition loop; 4 of 4 replies name none of the prompt's subject terms (sample: '1. Assist with language translation between languages. 2. P…')",
+   "sample": "1. Assist with language translation between languages. 2. Provide information and answer questions based on the data stored on the device. 3. Assist with tasks…",
+   "run_rules": {
+    "3BCFFD35-2F9E-44C3-BC46-9352A31248F4": [
+     "reply-loop",
+     "reply-off-task"
+    ],
+    "D46101D0-4BF1-4223-A93B-331A476B5937": [
+     "reply-loop",
+     "reply-off-task"
+    ],
+    "DD9FCBC7-4136-49CB-A671-61672623BCF0": [
+     "reply-loop",
+     "reply-off-task"
+    ],
+    "F4F5F5E3-0726-407B-A09F-800143EF50AE": [
+     "reply-loop",
+     "reply-off-task"
+    ]
+   }
+  },
+  "mlx-swift mlx-community/granite-4.0-350m-8bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "On-device AI refers to the use of artificial intelligence technology that operates directly on a device, such as a smartphone or tablet, without being connecte…",
+   "run_rules": {
+    "8EFCF646-3248-43BC-A2A3-28BD7BA60EF3": [],
+    "C8A0C5FF-D59C-4772-916C-05A7E5DC43C6": [],
+    "DB45A088-E2E5-4B05-9E7A-A23A7E37C59D": [],
+    "E05FE6DB-D82D-4BB1-A0B5-F763D25A4A2B": []
+   }
+  }
+ }
+}
