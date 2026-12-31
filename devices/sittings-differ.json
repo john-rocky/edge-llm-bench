@@ -147,8 +147,8 @@
    "place": "GPU",
    "task": "long-context-1024-gen256",
    "state": "counted",
-   "pairs": 363,
-   "programs": 123,
+   "pairs": 385,
+   "programs": 124,
    "counted": "2026-12-31",
    "largest": {
     "decode_tps": 6.3,
@@ -162,7 +162,7 @@
     "task_ms": 5.2,
     "ttft_ms": 16.2
    },
-   "decode_tps": 4.5,
+   "decode_tps": 4.7,
    "prefill_tps": 8.6,
    "task_ms": 3.9,
    "ttft_ms": 11.2
@@ -197,33 +197,33 @@
    "place": "GPU",
    "task": "long-context-8192-gen256",
    "state": "counted",
-   "pairs": 5,
+   "pairs": 32,
    "programs": 5,
    "counted": "2026-12-31",
    "largest": {
-    "decode_tps": 2.3,
-    "prefill_tps": 0.3,
-    "task_ms": 1.1,
-    "ttft_ms": 0.3
+    "decode_tps": 6.0,
+    "prefill_tps": 1.1,
+    "task_ms": 3.2,
+    "ttft_ms": 1.1
    },
    "wide": {
-    "decode_tps": 2.3,
-    "prefill_tps": 0.3,
-    "task_ms": 1.1,
-    "ttft_ms": 0.3
+    "decode_tps": 6.0,
+    "prefill_tps": 1.1,
+    "task_ms": 3.2,
+    "ttft_ms": 1.1
    },
-   "decode_tps": 2.3,
-   "prefill_tps": 0.3,
-   "task_ms": 1.1,
-   "ttft_ms": 0.3
+   "decode_tps": 6.0,
+   "prefill_tps": 1.1,
+   "task_ms": 3.2,
+   "ttft_ms": 1.1
   },
   {
    "device": "Mac16,9",
    "place": "GPU",
    "task": "native-benchmark-1024x256",
    "state": "counted",
-   "pairs": 192,
-   "programs": 97,
+   "pairs": 206,
+   "programs": 103,
    "counted": "2026-12-31",
    "largest": {
     "decode_tps": 8.9,
@@ -347,7 +347,7 @@
    "place": "GPU",
    "task": "short-chat",
    "state": "counted",
-   "pairs": 34429,
+   "pairs": 35399,
    "programs": 67,
    "counted": "2026-12-31",
    "largest": {
@@ -892,7 +892,7 @@
    "place": "GPU",
    "task": "short-chat",
    "state": "counted",
-   "pairs": 2421,
+   "pairs": 2479,
    "programs": 20,
    "counted": "2026-12-31",
    "largest": {
