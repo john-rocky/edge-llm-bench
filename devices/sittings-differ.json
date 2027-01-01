@@ -8,7 +8,7 @@
    "state": "counted",
    "pairs": 21,
    "programs": 21,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 4.2,
     "prefill_tps": 1.3,
@@ -33,7 +33,7 @@
    "state": "first",
    "pairs": 13,
    "programs": 13,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 3.6,
     "prefill_tps": 3.0,
@@ -58,7 +58,7 @@
    "state": "counted",
    "pairs": 15,
    "programs": 15,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 1.1,
     "task_ms": 1.0,
@@ -80,7 +80,7 @@
    "state": "first",
    "pairs": 10,
    "programs": 10,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 1.0,
     "task_ms": 0.9,
@@ -102,7 +102,7 @@
    "state": "counted",
    "pairs": 63,
    "programs": 11,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 12.9,
     "prefill_tps": 13.3,
@@ -127,7 +127,7 @@
    "state": "counted",
    "pairs": 70,
    "programs": 13,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 9.4,
     "task_ms": 9.2,
@@ -149,7 +149,7 @@
    "state": "counted",
    "pairs": 385,
    "programs": 124,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 6.3,
     "prefill_tps": 10.3,
@@ -174,7 +174,7 @@
    "state": "counted",
    "pairs": 17,
    "programs": 10,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 3.1,
     "prefill_tps": 2.0,
@@ -199,7 +199,7 @@
    "state": "counted",
    "pairs": 32,
    "programs": 5,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 6.0,
     "prefill_tps": 1.1,
@@ -224,7 +224,7 @@
    "state": "counted",
    "pairs": 210,
    "programs": 104,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 8.9,
     "prefill_tps": 3.3,
@@ -249,7 +249,7 @@
    "state": "counted",
    "pairs": 14,
    "programs": 14,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 3.0,
     "prefill_tps": 2.1,
@@ -274,7 +274,7 @@
    "state": "counted",
    "pairs": 8,
    "programs": 8,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 3.5,
     "prefill_tps": 0.4,
@@ -299,7 +299,7 @@
    "state": "counted",
    "pairs": 10,
    "programs": 10,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 2.3,
     "prefill_tps": 7.2,
@@ -324,7 +324,7 @@
    "state": "counted",
    "pairs": 14,
    "programs": 14,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 7.3,
     "prefill_tps": 2.4,
@@ -347,9 +347,9 @@
    "place": "GPU",
    "task": "short-chat",
    "state": "counted",
-   "pairs": 35780,
+   "pairs": 36166,
    "programs": 67,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 28.6,
     "task_ms": 25.9,
@@ -371,7 +371,7 @@
    "state": "counted",
    "pairs": 16,
    "programs": 6,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 3.7,
     "prefill_tps": 5.0,
@@ -396,7 +396,7 @@
    "state": "counted",
    "pairs": 15,
    "programs": 7,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 3.5,
     "prefill_tps": 3.9,
@@ -421,7 +421,7 @@
    "state": "counted",
    "pairs": 57,
    "programs": 47,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 1.9,
     "prefill_tps": 7.2,
@@ -446,7 +446,7 @@
    "state": "counted",
    "pairs": 175,
    "programs": 63,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 1.3,
     "prefill_tps": 3.3,
@@ -471,7 +471,7 @@
    "state": "counted",
    "pairs": 1320,
    "programs": 38,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 2.9,
     "task_ms": 2.7,
@@ -491,9 +491,9 @@
    "place": "GPU",
    "task": "long-context-1024-gen256",
    "state": "counted",
-   "pairs": 85,
-   "programs": 15,
-   "counted": "2027-01-01",
+   "pairs": 91,
+   "programs": 16,
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 44.0,
     "prefill_tps": 57.7,
@@ -516,9 +516,9 @@
    "place": "GPU",
    "task": "long-context-1024-gen256",
    "state": "first",
-   "pairs": 87,
-   "programs": 16,
-   "counted": "2027-01-01",
+   "pairs": 93,
+   "programs": 17,
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 13.5,
     "prefill_tps": 97.3,
@@ -541,9 +541,9 @@
    "place": "GPU",
    "task": "native-benchmark-1024x256",
    "state": "counted",
-   "pairs": 25,
+   "pairs": 27,
    "programs": 14,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 1.7,
     "prefill_tps": 2.4,
@@ -568,7 +568,7 @@
    "state": "first",
    "pairs": 28,
    "programs": 7,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 13.8,
     "prefill_tps": 3.1,
@@ -591,9 +591,9 @@
    "place": "GPU",
    "task": "short-chat",
    "state": "counted",
-   "pairs": 301,
-   "programs": 2,
-   "counted": "2027-01-01",
+   "pairs": 409,
+   "programs": 4,
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 2.8,
     "task_ms": 2.6,
@@ -606,25 +606,25 @@
    },
    "decode_tps": 2.5,
    "task_ms": 2.4,
-   "ttft_ms": 12.4
+   "ttft_ms": 12.3
   },
   {
    "device": "SM-S942Q",
    "place": "GPU",
    "task": "short-chat",
    "state": "first",
-   "pairs": 1997,
-   "programs": 22,
-   "counted": "2027-01-01",
+   "pairs": 2105,
+   "programs": 24,
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 31.9,
     "task_ms": 31.6,
-    "ttft_ms": 30.0
+    "ttft_ms": 76.4
    },
    "wide": {
     "decode_tps": 31.9,
     "task_ms": 31.6,
-    "ttft_ms": 30.0
+    "ttft_ms": 76.4
    },
    "decode_tps": 11.0,
    "task_ms": 10.8,
@@ -637,7 +637,7 @@
    "state": "first",
    "pairs": 65,
    "programs": 5,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 28.7,
     "task_ms": 28.5
@@ -656,7 +656,7 @@
    "state": "counted",
    "pairs": 15,
    "programs": 14,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 4.7,
     "prefill_tps": 1.8,
@@ -681,7 +681,7 @@
    "state": "first",
    "pairs": 15,
    "programs": 7,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 17.6,
     "prefill_tps": 18.8,
@@ -706,7 +706,7 @@
    "state": "counted",
    "pairs": 23,
    "programs": 15,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 3.2,
     "task_ms": 2.5,
@@ -728,7 +728,7 @@
    "state": "first",
    "pairs": 23,
    "programs": 15,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 34.1,
     "task_ms": 32.5,
@@ -750,7 +750,7 @@
    "state": "counted",
    "pairs": 5,
    "programs": 18,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 2.1,
     "prefill_tps": 2.4,
@@ -775,7 +775,7 @@
    "state": "first",
    "pairs": 5,
    "programs": 5,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 5.7,
     "prefill_tps": 8.0,
@@ -800,7 +800,7 @@
    "state": "counted",
    "pairs": 6,
    "programs": 6,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 2.7,
     "task_ms": 2.7,
@@ -822,7 +822,7 @@
    "state": "first",
    "pairs": 6,
    "programs": 6,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 2.3,
     "task_ms": 2.3,
@@ -844,7 +844,7 @@
    "state": "counted",
    "pairs": 7,
    "programs": 5,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 4.5,
     "prefill_tps": 5.6,
@@ -869,7 +869,7 @@
    "state": "first",
    "pairs": 7,
    "programs": 5,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 2.8,
     "prefill_tps": 10.1,
@@ -894,7 +894,7 @@
    "state": "counted",
    "pairs": 597,
    "programs": 3,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 11.2,
     "task_ms": 11.8,
@@ -916,7 +916,7 @@
    "state": "counted",
    "pairs": 108,
    "programs": 45,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 1.3,
     "prefill_tps": 2.6,
@@ -941,7 +941,7 @@
    "state": "counted",
    "pairs": 119,
    "programs": 44,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 2.0,
     "prefill_tps": 2.3,
@@ -966,7 +966,7 @@
    "state": "counted",
    "pairs": 2719,
    "programs": 23,
-   "counted": "2027-01-01",
+   "counted": "2027-01-02",
    "largest": {
     "decode_tps": 3.6,
     "task_ms": 3.9,
