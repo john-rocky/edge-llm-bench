@@ -92,7 +92,7 @@ def main(argv=None, *, helper_rows=None):
     parser = argparse.ArgumentParser(prog="bench", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     page = sub.add_parser("page", help="one HTML file: the newest numbers, their history, what changed")
-    page.add_argument("--out", metavar="FILE", help="default: DIR/page/index.html")
+    page.add_argument("--out", metavar="FILE", help="default: DIR/page/index.html; without --results, .dashboard/history/index.html in this checkout")
     page.add_argument("--include", metavar="FILE", help="an HTML fragment to show at the end of the page")
     text = sub.add_parser("digest", help="at most five lines for a chat, and changes.json")
     text.add_argument("--out", metavar="DIR", help="default: DIR/page")

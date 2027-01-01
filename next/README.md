@@ -1,7 +1,7 @@
 # One table from every record
 
 This folder turns the speed records of the bench into one page. A row is one model on one processor,
-with one task and one condition. The runtimes stand side by side in it. You need Git and Python 3.9 or newer, about 1.5 GB of disk space, and nothing else: no model, no phone, no `setup`. On Windows, use PowerShell and type `python` for `python3`, in printed commands too.
+with one task and one condition. The runtimes stand side by side in it. You need Git and Python 3.9 or newer, about 1.5 GB of disk space, and nothing else: no model, no phone, no `setup`. On Windows, use PowerShell and type `py -3` or `python` for `python3`, in printed commands too.
 
 ```sh
 git clone --depth 1 -c core.longpaths=true https://github.com/john-rocky/edge-llm-bench
@@ -9,17 +9,24 @@ cd edge-llm-bench
 python3 next/make.py --records results/raw --out mine/page
 ```
 
+A clone made with the lines of the front page has no raw records, and the command says `results/raw is not a directory`. Type these two lines there first, then the last line above:
+
+```sh
+git config core.longpaths true
+git sparse-checkout disable
+```
+
 Then open `mine/page/index.html` in a browser. Run all commands of this guide in the top folder of the clone.
 
-If you have a clone already and the command says that `results/raw is not a directory`, the clone was made without the raw records. `git sparse-checkout disable` downloads them (about 1 GB on disk). On Windows, run `git config core.longpaths true` before it, because some of the records have long names. To put your runs beside the published numbers, give both folders in one command.
+The second line downloads the records (about 1 GB on disk) and prints nothing while it works. To put your runs beside the published numbers, give both folders in one command.
 
 ```sh
 python3 next/make.py --records results/raw --records mine/results --out mine/page
 ```
 
 At a terminal the command reports
-each stage and prints the page path when it finishes. All public records take about ten minutes to read. Where Node is
-installed, the page is then drawn and checked in every state, which can take another hour. For a first look, give one folder of `results/raw`.
+each stage and prints the page path when it finishes. All public records took four minutes to read on a desktop PC (Ryzen 7 5800X) and 13 on a Windows laptop (Core Ultra 9 386H). When the output goes to a file, nothing is printed until the end. Where Node is
+installed, the page is then drawn and checked in every state, which can take another hour. For a first look, give one folder of `results/raw`, for example `--records results/raw/2026-12-25-windows-package-turns-q06`: that takes seconds.
 
 Keep the folders outside one another and separate from `--out`.
 The order in which you type them changes no number. The records of this checkout’s `results/raw`

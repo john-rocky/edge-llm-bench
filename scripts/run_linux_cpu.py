@@ -586,7 +586,8 @@ def gate(max_wait, now=False, cores=USUAL_THREADS, first=True, patience=0):
             if quiet:
                 until = (until or f"It waits {compare_screen.pause(limit)} for less, ") + "then it measures all the same"
             else:
-                until = f"{until}it gives up at {ends:%H:%M}" if until else f"It waits until {ends:%H:%M} at most"
+                until = f"{until}it gives up at {ends:%H:%M}" if until else (
+                    f"It waits until {ends:%H:%M} at most. To measure at once, stop with Ctrl-C and add --now: the numbers are then marked as no result")
             program_names.hide([p for p in programs if p[1] >= 0.1])
             print(f"waiting for a quiet machine: {beside_words(busy, programs) if quiet else f'{what}. {limits}'} {until}.", flush=True)
             told = waited

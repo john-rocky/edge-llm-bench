@@ -1,6 +1,6 @@
 # Measure your own model, file or runtime
 
-Start in the top folder of [a clone](../README.md#compare-one-model-on-your-own-machine) with Python 3.9 or newer. On Windows, use PowerShell and type `python` for `python3`, in printed commands too. LiteRT-LM and MLX come as Python
+Start in the top folder of [a clone](../README.md#compare-one-model-on-your-own-machine) with Python 3.9 or newer. On Windows, use PowerShell and type `py -3` or `python` for `python3`, in printed commands too. LiteRT-LM and MLX come as Python
 packages that ask for 3.11 or newer: the runner takes one that is installed beside yours.
 An id is the short name you type, a label the name in the table. Your entries go in `mine/lists`, one JSON object a line. `# network` marks a command that downloads. In zsh, the shell of a Mac, run `setopt interactivecomments` before you paste one.
 

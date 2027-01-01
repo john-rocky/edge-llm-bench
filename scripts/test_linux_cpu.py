@@ -264,7 +264,7 @@ class LinuxTest(unittest.TestCase):
         self.assertEqual(waited, 201)
         self.assertEqual(len(said), 4)
         self.assertRegex(said[0], r"machine: its load is 20\.0, 23\.0 of its 24 processor threads are busy \(another app 22\.4, bash "
-                                  r"0\.6\)\. Quiet is a load of 2 and 0\.8 busy threads at most\. Which programs they are: other-programs\.local\.txt in the run's folder\. It waits until \d\d:\d\d at most\.$")
+                                  r"0\.6\)\. Quiet is a load of 2 and 0\.8 busy threads at most\. Which programs they are: other-programs\.local\.txt in the run's folder\. It waits until \d\d:\d\d at most\. To measure at once, stop with Ctrl-C and add --now: the numbers are then marked as no result\.$")
         for line, load, minute in zip(said[1:3], (26, 32), (1, 2)):
             self.assertRegex(line, rf"its load is {load}\.0, .* Waited {minute} of 60 minutes; it gives up at \d\d:\d\d\.$")
         self.assertRegex(said[3], r"machine: its load is 3\.5, it is still falling, and no program uses much of the processor now\. "
@@ -301,7 +301,7 @@ class LinuxTest(unittest.TestCase):
                 self.assertEqual((launch["quietHost"], waited, len(printed)), (True, 1, 1))
                 self.assertEqual(self.gate([(1, share)], now=True)[2], 1)
                 said = [line for line in self.gate([(9, 7)] * 9 + [(1, share)] * 30)[1] if not line.startswith("load average ")]
-                self.assertRegex(said[0], r"its load is 9\.0, .* It waits until \d\d:\d\d at most\.$")     # busy first, then this
+                self.assertRegex(said[0], r"its load is 9\.0, .* It waits until \d\d:\d\d at most\. To measure at once, stop with Ctrl-C and add --now: the numbers are then marked as no result\.$")     # busy first, then this
                 self.assertRegex(said[2], r"other programs take .* Waited 2 of 5 minutes; then it measures all the same\.$")
                 self.assertRegex(said[-1], "^quiet enough for a speed: ")
                 launch, printed, waited = self.gate([(1, share), (1, share), (1, beside - 0.1)])

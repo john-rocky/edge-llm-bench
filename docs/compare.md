@@ -317,7 +317,11 @@ For a comparison that was stopped it says after how many measurements. There is 
 You need Windows 10 or 11 on an Intel or AMD processor, [Git](https://git-scm.com/downloads/win) and 64-bit
 [Python](https://www.python.org/downloads/windows/) 3.11 or newer. Nothing is built, and you need no administrator
 rights. llama.cpp also needs Microsoft's Visual C++ runtime, which most PCs have. Where it is missing, `setup` stops and
-names its installer, which does ask for administrator rights. Type these lines in PowerShell or in a cmd window:
+names its installer, which does ask for administrator rights.
+
+Choose first: to hear which engine is faster on the CPU, type `--threads 8` at the end of the last line. Without it each engine
+takes its own number of threads, and the report names no faster engine there. Take a smaller number on a PC with fewer than
+8 cores. The GPU is not affected. Then type these lines in PowerShell or in a cmd window:
 
 ```
 git clone --depth 1 --filter=blob:none --sparse https://github.com/john-rocky/edge-llm-bench
@@ -327,13 +331,20 @@ cd edge-llm-bench
 .\bench.cmd compare Qwen/Qwen3-0.6B --set w4
 ```
 
+The report is printed in the same window. The line above it, `This report again:`, has the command that prints it once more.
+
+How to read it: the report says who is faster on the GPU and who on the CPU, each for reading the prompt and for writing the
+answer. It names no winner for the whole PC. To pick one, take the highest number under `Warm decode tok/s` when you wait for
+long answers, and under `Warm prefill tok/s` when you send long texts, from any row without `(rough)` or `(not ranked)`.
+When the last line begins with `Not all checks passed`, it names the rows that it is about. The others stand.
+
 `setup` downloads LiteRT-LM's Python package and the llama.cpp programs, checks them, and unpacks them in the checkout.
 That is 89 MB, and 656 MB more when the PC has an NVIDIA GPU. `--fetch` downloads 772 MB of model files to
 `.cache\huggingface` in your user folder. Unpacked, the programs take 0.2 GB, or 1.1 GB with an NVIDIA GPU. The last
-line measures and prints the report.
+line measures and prints the report. Until `setup` has run, the checkout has no `docs` and no `next` folder.
 
-On a laptop with an RTX 5080 Laptop GPU, `setup` took 80 seconds, `--fetch` 31 seconds and the last line 17 minutes. On a
-busy PC the last line takes longer. Two words at its end make it shorter:
+On a laptop with an RTX 5080 Laptop GPU, `setup` took 80 seconds, `--fetch` 31 seconds and the last line 17 minutes. The time
+still to go is printed after the first four starts. On a busy PC the last line takes longer. Two words at its end make it shorter:
 
 - `--quick` starts each engine once for a task instead of three times. That report has the numbers and does not say who is
   faster.
