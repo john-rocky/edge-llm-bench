@@ -3502,7 +3502,9 @@ weekly run's Actions page on GitHub.
 ## Renewing comparison lines
 
 Run `./bench lines` after adding records. It builds a fresh summary for the count and
-replaces the tables together. `./bench lines --check` leaves them alone and exits
+replaces the tables together. After counting `scripts/data/version_moves.json`, it runs
+`next/tools/first_swings.py` to renew `next/lists/swings.jsonl`, keeping lines added by hand.
+If that step fails, all the old tables stay in place. `./bench lines --check` leaves them alone and exits
 1 for a missing line or one more than 10% too narrow, 2 on failure. Check both sets
 it names before deciding whether one belongs in `devices/conditions-left-out.tsv`.
 
@@ -3515,7 +3517,7 @@ It is off by default. Once the morning check has started the heartbeat, the rene
 waits until no measurement holds the host, takes the post lock and counts committed records.
 It does not wait for a session that runs from this checkout. The records of that session
 count from the next morning on.
-With `push_bench` on, it sends the device systems and the six tables in a separate commit, and
+With `push_bench` on, it sends the device systems, the seven comparison tables and `next/lists/swings.jsonl` in one commit, and
 the new addresses in another one with a push of its own: a push hook that refuses an address holds
 no table back. Where `origin/main` holds commits that this checkout lacks, as while a session runs from
 it, the records and the code of `origin/main` count, and the commit goes onto it alone: nothing changes
@@ -3524,12 +3526,13 @@ by an interruption. The next morning counts again. The daily import of cloud wee
 (`--take-weeks`) starts the same renewal when it has taken one in.
 
 The count takes some minutes of a whole computer. Another one can do it, for example after every push of records: run
-`python3 scripts/renew_lines.py --morning` there in a checkout of main, bring the tables back in a folder, under their own paths, and run
+`python3 scripts/renew_lines.py --morning` there in a checkout of main, bring every file in `renew_lines.TABLES`
+(including `next/lists/swings.jsonl` and `models/public-files.tsv`) back in a folder under its own path, and run
 `python3 scripts/send_tables.py DIR COMMIT` here. They go onto main alone, and only while it still has the tables that they were
 counted from. `--dry-run` sends nothing.
 
 For records of your own, run `./bench lines --results DIR`. The folder must hold
-`raw/` and `summary/device-runs.csv`. Keep that summary current. The six files go
-beside `raw/` under their usual names. The page, digest and pair comparisons use
+`raw/` and `summary/device-runs.csv`. Keep that summary current. The seven files go
+beside `raw/` under their usual names. The shared swings list stays as it is. The page, digest and pair comparisons use
 them for devices without repository lines. For example, run `./bench page --results DIR`
 or `python3 scripts/pair_orders.py --summary DIR/summary/device-runs.csv`.

@@ -21,11 +21,13 @@ import public_files
 ROOT = Path(__file__).resolve().parents[1]
 SYSTEMS = "methodology/device-systems.tsv"
 COST = "devices/beside-cost.tsv"
+MOVES = "scripts/data/version_moves.json"
+SWINGS = "next/lists/swings.jsonl"
 LINES = ("devices/conditions-differ.tsv", "devices/collapsed-replies.tsv", "devices/sittings-differ.json",
-         "methodology/widths.tsv", "scripts/data/memory_moves.json", "scripts/data/version_moves.json", COST)
+         "methodology/widths.tsv", "scripts/data/memory_moves.json", MOVES, COST)
 ADDRESSES = "models/public-files.tsv"     # an order needs both files in reach of every reader, so a new file needs its line
 ASK_S = 300         # for all questions about them: what has no answer by then is asked the next time
-TABLES = (SYSTEMS, *LINES, ADDRESSES)
+TABLES = (SYSTEMS, *LINES, SWINGS, ADDRESSES)
 UNCHANGED = "No lines or orders changed."
 # Tables of what was seen, without a limit. The last day of a system changes every night and moves no count.
 SEEN = {"collapsed-replies.tsv": "campaign device runtime release model_id model_file task", "device-systems.tsv": "platform device first_day os_version os_build security_patch gpu_driver",
@@ -129,6 +131,8 @@ def lines(path):
     if not path.exists():
         return {}
     with path.open(encoding="utf-8", newline="") as f:
+        if path.name == "swings.jsonl":
+            return {(r["id"],): (r["percent"], "") for r in map(json.loads, (line for line in f if line.strip()))}
         rows = json.load(f) if path.suffix == ".json" else list(csv.DictReader((line for line in f if not line.startswith("#")), delimiter="\t"))
     out = {}
     if path.name == "conditions-differ.tsv":
@@ -273,6 +277,13 @@ def renew(work, check, morning=False, folder=None):
         if folder and script in ("count_sittings_differ.py", "widths.py"):
             args.append("--own")
         remember(run(work, script, "--sources", *args))
+    if not folder:
+        # first_swings keeps a person's lines and replaces only its own.
+        lists = (work / SWINGS).parent
+        lists.mkdir(parents=True)
+        if (ROOT / SWINGS).exists():
+            shutil.copyfile(ROOT / SWINGS, work / SWINGS)
+        run(work, ROOT / "next/tools/first_swings.py", "--moves", work / MOVES, "--lists", lists)
     files = [(ROOT / f, work / f) for f in (LINES if folder else TABLES)]
     if folder:
         # Read the new files through the same selection as the page, keeping the shared ones intact.

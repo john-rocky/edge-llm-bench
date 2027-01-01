@@ -36,7 +36,7 @@ class Renew(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        for folder in ("scripts", "methodology", "devices"):
+        for folder in ("scripts", "methodology", "devices", "next"):
             shutil.copytree(lines.ROOT / folder, self.root / folder, ignore=shutil.ignore_patterns("__pycache__"))
         for name in ("android", "models", "matrices", "ops", "prompts", "environment.lock.json", "schema", "bench"):
             (self.root / name).symlink_to(lines.ROOT / name)
@@ -212,6 +212,27 @@ class Renew(unittest.TestCase):
         self.assertNotIn("org/", report)
         self.assertEqual(table.read_text().splitlines(), now)
 
+    def test_swings_follow_the_new_count(self):
+        path = self.root / "next/lists/swings.jsonl"
+        hand = '{"id":"mine","machine":"*","percent":9}\n'
+        path.write_text(hand)
+        moves = dict(places=[], thin=[dict(machine="Mac", processor="GPU", metric="decode", limit=17)])
+        counter = self.root / "scripts/count_moves.py"
+        counter.write_text(counter.read_text().replace("sys.exit(main())", f"changed.MOVES.write_text({json.dumps(moves)!r})"))
+        before = self.tables()
+        self.assertIn("swings.jsonl", self.command("--check", code=1))
+        self.assertEqual(self.tables(), before)
+        self.command("--morning")
+        self.assertTrue(path.read_text().startswith(hand))
+        self.assertEqual({r["id"]: r["percent"] for r in map(json.loads, path.read_text().splitlines())},
+                         {"mine": 9, "* gpu decode_tps": 17, "kind:Mac gpu decode_tps": 17})
+
+    def test_swings_failure_leaves_all_tables_alone(self):
+        before = self.tables()
+        (self.root / "next/tools/first_swings.py").write_text('raise SystemExit("bad list")')
+        self.assertIn("first_swings.py", self.command("--morning", code=2))
+        self.assertEqual(self.tables(), before)
+
     def test_failure(self):
         before = self.tables()
         (self.root / "scripts/count_moves.py").write_text('raise SystemExit("broken count")')
@@ -232,7 +253,7 @@ class Sending(unittest.TestCase):
         self.table = Path(self.top, lines.LINES[0])
         for path in lines.TABLES:
             file = Path(self.top, path)
-            file.parent.mkdir(exist_ok=True)
+            file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text("old")
         Path(self.top, "scripts/renew_lines.py").write_text(
             f"from pathlib import Path\nPath('{lines.LINES[0]}').write_text('fresh')\nprint('renewed')")
@@ -632,6 +653,8 @@ class Morning(unittest.TestCase):
                 put(name, "old")
             put("scripts/renew_lines.py", """from pathlib import Path
 Path('devices/conditions-differ.tsv').write_text('fresh')
+Path('next/lists/swings.jsonl').write_text('fresh')
+Path('next/lists/other.jsonl').write_text('leave behind')
 print('A wider line from night-a and night-b. Lost lead for A.')
 """)
             git("add", ".")
@@ -655,7 +678,7 @@ print('A wider line from night-a and night-b. Lost lead for A.')
                 gate.assert_called_once()
                 sent.assert_called_once()
             self.assertEqual(git("rev-parse", "HEAD^"), posted)
-            self.assertEqual(git("diff", "--name-only", "HEAD^", "HEAD"), lines.LINES[0])
+            self.assertEqual(git("diff", "--name-only", "HEAD^", "HEAD").splitlines(), [lines.LINES[0], "next/lists/swings.jsonl"])
             self.assertEqual(git("diff", "--cached", "--name-only"), "other")
             self.assertTrue(post.results_commit(tmp, "HEAD"))
             self.assertIsNone(post.ranks_runtimes(tmp, ["HEAD"]))
