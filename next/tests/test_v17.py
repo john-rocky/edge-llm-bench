@@ -148,6 +148,13 @@ class Changes(unittest.TestCase):
         self.build(run("a"), run("b", "ash"), run("c", hour=20, unit="red", speed=44.9))
         self.assertEqual(self.pick("day")["source"], "a.json")
         self.assertIn(dict(text="newer that day on another unit: 44.90", measure=REPLY), self.cells["reed"]["beside"]["day"])
+        # The note speaks of one measure: it is newer than the number shown of that measure, and nothing is said where none is shown.
+        self.build(run("a", speed=None), run("b", "ash"), run("c", hour=20, unit="red", speed=44.9))
+        self.assertNotIn("newer that day", str(self.cells["reed"].get("beside")))
+        self.lists["runtimes"]["reed"]["counted_apart"] = ["p", "q"]
+        self.build(run("a", hour=11, speed=70, total=100, program="p"), run("b", "ash"),
+                   run("c", hour=12, speed=80, total=100, program="p", unit="red"), run("d", hour=13, speed=90, total=110, program="q"))
+        self.assertNotIn("newer that day", str(self.cells["reed"].get("beside")))
 
     def test_never_looser(self):
         a, b = run("a", speed=20), run("b", "ash", context=1500)

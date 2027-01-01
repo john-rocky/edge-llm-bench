@@ -39,7 +39,7 @@ def beside(table, pick, pool, selected, spec, choice):
         if spec.get("one_day"):
             newer_set = (o for o in pool if selection.newer_set(o, n))
             other = output.other_group(n, newer_set, spec["apart"], measures)
-            if other:
+            if other and pick.get(other[0]) is n:       # said beside the number of that measure alone: another one can be of a later set
                 words[12, other[1]] = [other[0]]
         else:
             if table.orders or spec["pick"] != "fastest":       # in Fastest, that another number is faster is said by an order alone
