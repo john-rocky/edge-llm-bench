@@ -1,6 +1,6 @@
 """Short nights with the local publishers, clocks and engines of test_source."""
 import hashlib, io, json, os, shutil, sys, unittest
-from contextlib import redirect_stdout, redirect_stderr
+from contextlib import ExitStack, redirect_stdout, redirect_stderr
 from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -80,6 +80,130 @@ class Space(unittest.TestCase):
             self.disk.free -= 1
             with self.assertRaises(ValueError): nights.room(self.doc,self.args)
         self.assertEqual(before,inventory(self.root))
+
+
+class OldDownloads(unittest.TestCase):
+    def exercise(self,case,short=6,remove=()):
+        with ExitStack() as stack:
+            root = Path(stack.enter_context(TemporaryDirectory())).resolve()
+            cache = root/"cache"
+            stack.enter_context(patch.dict(os.environ,BENCH_CACHE=str(cache),BENCH_KEEP_FREE="5",
+                                          BENCH_KEEP_FILES="1" if case=="keep" else ""))
+            stack.enter_context(patch.object(run.places,"LOCKS",root/"locks"))
+            with fetch.hold_all(): pass
+            program = cache/"releases"/"program"
+            program.parent.mkdir(parents=True)
+            program.write_bytes(b"program")
+            files, slots = {}, {}
+            for i,key in enumerate(("current","old","next","last")):
+                src = "hf:example/model/"+key
+                if key=="old" and case=="root": src = "hf:example/model/"
+                if key=="old" and case in ("folder","missing member","unfinished folder"): src += "/"
+                files[key] = {"from":src,"bytes":6}
+                slot = slots[key] = fetch._slot(src,"main")
+                with fetch._lock(slot):
+                    path = slot/("model" if src=="hf:example/model/" else key)
+                    if src.endswith("/"): path = path/"weights"
+                    path.parent.mkdir(parents=True)
+                    path.write_bytes(b"" if case=="empty" and key=="old" else b"weight")
+                    fetch._remember(path,fetch._stamp(path))
+                    if src.endswith("/") and case!="unfinished folder": fetch._remember(path.parent)
+            old = slots["old"]/"old"
+            if case=="stranger": (old.parent/"other").write_bytes(b"letter")
+            if case=="changed": old.write_bytes(b"changed")
+            if case=="replaced":
+                copy = root/"new"
+                copy.write_bytes(old.read_bytes())
+                os.replace(copy,old)
+            if case=="link": (old.parent/"link").symlink_to(program)
+            if case=="hard link": os.link(old,root/"also")
+            if case=="half":
+                part = old.with_suffix(".part")
+                part.write_bytes(b"some")
+                fetch._remember(part,fetch._stamp(part))
+            if case=="locked": stack.enter_context(fetch._lock(old.parent))
+            if case=="named": files["mine"] = {"from":str(old.parent)}
+            if case=="companion": files["current"]["with"] = {"draft":files["old"]["from"]}
+            if case=="busy": stack.enter_context(fetch.hold_all())
+            for i,p in enumerate(slots.values()): os.utime(p,(10+i,10+i))
+            before = inventory(root)
+            def disk(path):
+                if case=="other order" and not starts: return SimpleNamespace(free=10**12)
+                return SimpleNamespace(free=5*10**9+6*sum(not p.exists() and not (k=="old" and case=="empty") for k,p in slots.items()))
+            def answer(url,**kw):
+                if "/tree/" in url:
+                    self.assertFalse(kw.get("head"))
+                    member = "weights" if case=="root" else "old/weights"
+                    return json.dumps([] if case=="missing member" else [dict(type="file",path=member,size=6)])
+                self.assertTrue(kw["head"])
+                if url.endswith("/old"):
+                    if case=="404": raise ValueError("HTTP 404")
+                    if case=="timeout": raise TimeoutError()
+                    if case=="empty": return 0
+                return 6
+            asks = stack.enter_context(patch.object(fetch,"look",side_effect=answer))
+            stack.enter_context(patch.object(shutil,"disk_usage",side_effect=disk))
+            book = dict(files=files,runtimes={"one":dict(programs={MAC:{}})},tasks={CHAT:{}})
+            def row(key):
+                lines = dict(book,files={key:files[key]},machine={},facts={})
+                doc = dict(platform=MAC,lines=lines,days={"one":{"1":None}})
+                q = dict(runtime="one",file=key,model=key,task=CHAT,processor="cpu",settings={},conditions={},release="1")
+                return nights.Row(7,{("one",None,key):(doc,dict(asked=q,launches=[{}]))},tags={"one":{"1":None}})
+            rows = {"first":row("current")}
+            jobs = [("new","first",None,None)]
+            if case=="later":
+                rows["later"] = row("old")
+                jobs.append(("new","later",None,None))
+            if case=="open":
+                prior = dict(id="order",cause=dict(old=None),wanted=row("old").plan())
+                jobs.append(("open","other",None,prior))
+            opened = None
+            if case=="other order":
+                # An order that is open, but has no turn tonight, needs a file when the second row of the night lacks room.
+                opened = lambda: [row("old").plan()]
+                rows = {"before":row("last"),**rows}
+                jobs.insert(0,("new","before",None,None))
+            for module,name,value in ((fetch,"needed",{}),(releases,"needed",{program:(None,short)}),
+                                      (week,"cost",1),(week,"build_time",None),(week,"place",[]),(week,"order",{}),
+                                      (nights,"build_here",None),(nights,"prepare",row("current").plan()),(run,"find_again",{})):
+                stack.enter_context(patch.object(module,name,return_value=value))
+            now = week.now()
+            a = SimpleNamespace(on=None,dry_run=case=="dry",start=now,end=now+timedelta(hours=1))
+            ans, starts = dict(waiting=[],given_up=[]), []
+            def start(*args):
+                starts.append(args)
+                return True
+            nights.schedule(a,book,MAC,rows,jobs,0,{},None,start,ans,opened=opened)
+            gone = [slots[k].relative_to(root) for k in remove]
+            self.assertEqual([x for x in before if not any(p in x[0].parents for p in gone)],inventory(root))
+            self.assertEqual(len(starts),len(jobs) if remove or not short else 0,ans)
+            if remove:
+                line, = [s for s in a.summary if slots[remove[0]].name in s]
+                for k in remove: self.assertIn(slots[k].name,line)
+                self.assertIn(fetch.units(6*len(remove)),line)
+            urls = [call.args[0] for call in asks.call_args_list]
+            self.assertEqual(len(set(urls)),len(urls))
+            if case in ("404","timeout","missing member","folder"): self.assertEqual(len(urls),1+int(case!="folder"))
+            if case=="too small": self.assertTrue(urls)
+            if case in ("enough","keep","dry","busy"): self.assertFalse(urls)
+
+    def test_oldest_first(self):
+        self.exercise("enough",0)
+        self.exercise("two",7,("old","next"))
+        self.exercise("folder",6,("old",))
+        self.exercise("root",6,("old",))
+
+    def test_nothing_if_too_small(self):
+        self.exercise("too small",19)
+
+    def test_leave_whole_slots(self):
+        for case in ("stranger","changed","replaced","link","hard link","half","unfinished folder","later",
+                     "open","other order","locked","named","companion","404","timeout","missing member","empty"):
+            with self.subTest(case): self.exercise(case,remove=("next",))
+
+    def test_when_to_clean(self):
+        for case in ("keep","dry","busy","night"):
+            with self.subTest(case): self.exercise(case,remove=("old",) if case=="night" else ())
 
 
 class Night(unittest.TestCase):
@@ -1849,6 +1973,30 @@ class Night(unittest.TestCase):
             self.assertIn("publisher unavailable",self.said)
         doc, = self.night(7)
         self.assertEqual(2,len(self.tags(doc)))
+
+    def test_cleanup_in_the_nightly_list(self):
+        source = "https://example.org/older"
+        self.book["files"]["older"] = dict(id="older",model="other",kind="mlx",bytes=3,**{"from":source})
+        slot = fetch._slot(source,"main")
+        with fetch._lock(slot):
+            slot.mkdir(parents=True)
+            path = slot/"older"
+            path.write_bytes(b"old")
+            fetch._remember(path,fetch._stamp(path))
+        before = inventory(slot)
+        def disk(p):
+            return SimpleNamespace(free=5*10**9+(0 if path.exists() else 3))
+        with patch.dict(os.environ,BENCH_KEEP_FREE="5",BENCH_KEEP_FILES=""), patch.object(shutil,"disk_usage",disk), \
+                patch.object(fetch,"look",return_value=3) as ask, \
+                patch.object(fetch,"needed",return_value={self.lab.model:(None,3)}):
+            self.night(1,"--dry-run",error=None)
+            self.night(1,"--runtime","mlx","--model",MODEL,"--task",CHAT,error=None)
+            self.assertEqual(before,inventory(slot))
+            ask.assert_not_called()
+            self.assertTrue(self.night(2),self.said)
+            self.assertEqual([],inventory(slot))
+            self.assertEqual(1,len([s for s in self.said.splitlines() if slot.name in s]))
+            self.assertEqual(ask.call_count,1)
 
     def test_time_and_disk(self):
         self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])

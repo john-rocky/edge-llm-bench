@@ -188,6 +188,11 @@ class _Redirect(HTTPRedirectHandler):
 
 sitting = ContextVar('temporary folder of this sitting', default=None)
 
+class NoRoom(ValueError):
+    def __init__(self, path, size, keep, free):
+        self.missing = size + keep * 1e9 - free
+        super().__init__(f'{path} needs {size} bytes plus {keep:g} GB, {free} bytes free. Run python3 next/fetch.py clean')
+
 def _room(path, size, *, kept=0):
     free, keep = shutil.disk_usage(path.parent).free, float(os.getenv('BENCH_KEEP_FREE') or 5)
     small = min(5, keep)
@@ -197,7 +202,7 @@ def _room(path, size, *, kept=0):
         # On one disk we need the larger of the two totals, before and during the sitting.
         size, keep = size + kept, small
     if free < size + keep * 1e9:
-        raise ValueError(f'{path} needs {size} bytes plus {keep:g} GB, {free} bytes free. Run python3 next/fetch.py clean')
+        raise NoRoom(path, size, keep, free)
 
 allowance = ContextVar('download allowance', default=None)
 
@@ -280,7 +285,7 @@ def _receive(response, start, last, part, size):
                 raise ValueError(f'Received {done} bytes, expected {want}. Retry the download.')
         return digest.hexdigest() if part else out.getvalue()
 
-def look(address, first=None, last=None, *, part=None, size=None, info=None, head=False):
+def look(address, first=None, last=None, *, part=None, size=None, info=None, head=False, attempts=3):
     url, redirects, req = urlsplit(address), _Redirect(), Request(address, method='HEAD' if head else None)
     if url.scheme != 'https' or not url.hostname:
         raise ValueError('Use an HTTPS address.')
@@ -291,7 +296,7 @@ def look(address, first=None, last=None, *, part=None, size=None, info=None, hea
             req.add_unredirected_header('Authorization', 'Bearer ' + auth)
     if first is not None or last is not None:
         req.add_header('Range', f"bytes={first or 0}-{last if last is not None else ''}")
-    for attempt in range(3):
+    for attempt in range(attempts):
         try:
             with build_opener(redirects).open(req, timeout=60) as response:
                 if info is not None:
@@ -306,12 +311,12 @@ def look(address, first=None, last=None, *, part=None, size=None, info=None, hea
                 return _hash(part).hexdigest()      # all of it was there, and only the name was missing
             if e.code in (401, 403) and url.hostname == 'huggingface.co':
                 raise ValueError(f'Ask for access at {HUB}/{"/".join(repo)} and set HF_TOKEN.') from None
-            if attempt == 2 or e.code < 500 and e.code != 429:
+            if attempt + 1 == attempts or e.code < 500 and e.code != 429:
                 raise ValueError(f'{url.path} returned HTTP {e.code}. Check the address and retry.') from None
         except KeyboardInterrupt:
             raise ValueError(f'{url.path} interrupted. Run the same command to resume.') from None
         except (http.client.HTTPException, OSError) as e:
-            if part and part.exists() or attempt == 2:
+            if part and part.exists() or attempt + 1 == attempts:
                 raise ValueError(f'{url.path} stopped ({type(e).__name__}). Check disk and network and retry.') from None
         time.sleep(attempt + 1)
 
@@ -513,6 +518,11 @@ def _parts(name):
     m = re.fullmatch(r'(.*-)\d{5}(-of-(\d{5})\.gguf)', name)
     return [f'{m[1]}{i:05d}{m[2]}' for i in range(1, int(m[3]) + 1)] if m else [name]
 
+def _address(repo, rev, name, tree=False):
+    if tree:
+        return f'{HUB}/api/models/{repo}/tree/{rev}/{quote(name.rstrip("/"))}?recursive=true'
+    return f'{HUB}/{repo}/resolve/{rev}/{quote(name)}'
+
 def _locate(entry, info):
     src, rev, mark = entry['from'], entry.get('revision') or 'main', whole_pin(entry)
     if not src.startswith(('https:', 'hf:')):
@@ -528,7 +538,7 @@ def _locate(entry, info):
         with contextlib.suppress(ValueError):
             if path.exists() and _whole(path) and (not mark or mark_of(path, mark, kind=entry.get("kind")) == mark):
                 return path, None
-        url = f'{HUB}/{org}/{model}/resolve/{quote(rev, safe="")}/{quote(name)}'
+        url = _address(f'{org}/{model}', quote(rev, safe=""), name)
     else:
         url, name = src, unquote(urlsplit(src).path)
     leaf = Path(name).name or 'model'
@@ -553,7 +563,7 @@ def _downloads(entry, root, url, info):
         return {root.with_name(p): (url.replace(quote(root.name), quote(p)), entry.get('bytes') if len(parts) == 1 else None) for p in parts}
     org, model, sub = src[3:].split('/', 2)
     repo, rev = f'{org}/{model}', quote(entry.get('revision') or 'main', safe='')
-    url = f'{HUB}/api/models/{repo}/tree/{rev}/{quote(sub.rstrip("/"))}?recursive=true'
+    url = _address(repo, rev, sub, tree=True)
     files = {}
     while url:
         for item in json.loads(look(url, info=info)):
@@ -675,16 +685,19 @@ def _one(entry, told, details):
 def _entries(entry):
     return {'file': entry, **{k: {'from': v} for k, v in entry.get('with', {}).items() if k != 'file'}}
 
+def _slots(item):
+    # A pinned request may reuse the copy fetched under the name alone.
+    src, rev = item['from'], item.get('revision') or 'main'
+    if src.startswith(('https:', 'hf:')):
+        return dict.fromkeys((_slot(src, rev), _slot(src, rev, whole_pin(item))))
+    return ()
+
 def fetch(entry, told=print, *, details=None):
     result = {}
     for k, item in _entries(entry).items():
-        src = item['from']
         with contextlib.ExitStack() as locks:
-            if src.startswith(('https:', 'hf:')):
-                rev = item.get('revision') or 'main'
-                # A pinned request may reuse the copy fetched under the name alone.
-                for slot in dict.fromkeys((_slot(src, rev), _slot(src, rev, whole_pin(item)))):
-                    locks.enter_context(_lock(slot))
+            for slot in _slots(item):
+                locks.enter_context(_lock(slot))
             result[k] = _one(item, told, details or {})
     return result
 
@@ -697,7 +710,7 @@ def _own(slot):
     told = _told(slot)
     return {slot / name: (slot / name).stat().st_size for name, stamp in told.items() if stamp and stamp[0] != 'part' and _ours(slot / name, told)}
 
-def _clear(slot):
+def _clear(slot, announce=True):
     """Take away what is its own, and give the bytes."""
     told, own, freed, stuck, late = _told(slot), _own(slot), 0, set(), []
     for name in [n for n, stamp in told.items() if own and stamp is None and (slot / n).is_dir()]:
@@ -731,12 +744,76 @@ def _clear(slot):
         parts = ''.join(f' {p.name!r}' for p in rest if p.suffix == '.part')
         print(f'{slot} keeps {len(rest)} files that this program cannot prove to be its own.{parts} '
               'Check files with old, missing or changed stamps and delete unwanted copies by hand.')
-    elif not slot.exists():
+    elif announce and not slot.exists():
         print(f'{slot.name} removed')
     return freed
 
 def units(n):
     return f'{n / 1e9:.1f} GB' if n >= 1e8 else f'{n / 1e6:f}'.rstrip('0').rstrip('.') + ' MB'
+
+def _complete(slot):
+    """Reject the entire slot on a link, an unreadable directory or an unfinished or unmarked file."""
+    if slot.resolve() != slot or not slot.is_dir(): return
+    own = _own(slot)
+    if not any(own.values()): return
+    def contents(folder):
+        for path in folder.iterdir():
+            if path.is_symlink() or path.resolve() != path: raise ValueError
+            if path.is_dir(): yield from contents(path)
+            elif path != slot / FETCHED: yield single(path)
+    if set(contents(slot)) != own.keys() or any(p.name.endswith('.part') for p in own): return
+    return own
+
+def _offered(item, slot, own):
+    """One request. If one page cannot account for the whole download, keep it."""
+    src = item['from']
+    if src.startswith('hf:'):
+        org, model, name = src[3:].split('/', 2)
+        url = _address(f'{org}/{model}', quote(item.get('revision') or 'main', safe=''), name, tree=src.endswith('/'))
+        if src.endswith('/'):
+            folder = slot / (Path(name).name or 'model')
+            if not folder.is_dir() or not _whole(folder) or any(folder not in p.parents for p in own): return False
+            tree = json.loads(look(url, attempts=1))
+            sizes = {f['path']: f['size'] for f in tree if f['type'] == 'file'}
+            return all(sizes.get(name + p.relative_to(folder).as_posix()) == n for p,n in own.items())
+    else:
+        url, name = src, unquote(urlsplit(src).path)
+    path = slot / (Path(name).name or 'model')
+    return own.keys() == {path} and _whole(path) and look(url, head=True, attempts=1) == own[path]
+
+def make_room(missing, entries, needed, named, answers):
+    """Keep the locks from selection through removal. Nothing goes unless enough can go."""
+    root = _root().absolute() / 'files'
+    if root.resolve() != root or not root.is_dir(): return
+    protected = {slot for f in needed for item in _entries(f).values() for slot in _slots(item)}
+    for name in named:
+        path = Path(name).expanduser()
+        for p in (path.absolute(), path.resolve()):
+            if p == root or p in root.parents: return
+            if root in p.parents: protected.add(root / p.relative_to(root).parts[0])
+    known = {slot:item for f in entries for item in _entries(f).values() for slot in _slots(item)}
+    slots = [p for p in root.iterdir() if p in known and p not in protected and not p.is_symlink() and p.resolve() == p]
+    chosen, total = {}, 0
+    with hold_all(), contextlib.ExitStack() as locks:
+        for slot in sorted(slots, key=os.path.getmtime):
+            try:
+                with contextlib.ExitStack() as lock:
+                    lock.enter_context(_lock(slot, 0))
+                    own = _complete(slot)
+                    if not own or slot.stat().st_dev != root.parent.stat().st_dev: continue
+                    if slot not in answers:
+                        answers[slot] = None
+                        if _offered(known[slot], slot, own): answers[slot] = own
+                    if answers[slot] != own: continue
+                    locks.enter_context(lock.pop_all())
+                    chosen[slot] = own
+                    total += sum(own.values())
+                    if total >= missing: break
+            except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, http.client.HTTPException):
+                continue
+        if total < missing or any(_complete(p) != own for p,own in chosen.items()): return
+        removed = {p.name:_clear(p, announce=False) for p in chosen}
+        return f"Removed {', '.join(k for k,n in removed.items() if n)} ({units(sum(removed.values()))})"
 
 def main():
     from read_lists import read

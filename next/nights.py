@@ -1,5 +1,5 @@
 """One sitting per table row. Only a trial separates a runtime from its neighbours."""
-import io, json, sys, tempfile
+import io, json, os, sys, tempfile
 from collections import Counter, defaultdict
 from contextlib import redirect_stderr
 from dataclasses import dataclass, field
@@ -639,7 +639,7 @@ class Unavailable(ValueError):
         super().__init__(f"{runtime}: {why}")
 
 
-def room(doc, a):
+def room(doc, a, clean=None):
     """Count uncached files once, including companions and unfinished downloads."""
     import fetch, releases, week
     dry = a.dry_run
@@ -676,7 +676,16 @@ def room(doc, a):
         if kept and tmp.stat().st_dev != folder.stat().st_dev:
             fetch._room(tmp/"sitting",0,kept=kept)
             kept = 0
-        if size or kept: fetch._room(folder/"downloads",size,kept=kept)
+        if not (size or kept): return
+        try:
+            fetch._room(folder/"downloads",size,kept=kept)
+        except fetch.NoRoom as shortage:
+            if dry or not clean or os.getenv("BENCH_KEEP_FILES")=="1": raise
+            try: removed = clean(shortage.missing)
+            except (OSError,ValueError,RuntimeError): removed = None
+            if not removed: raise
+            a.summary.append(removed)
+            fetch._room(folder/"downloads",size,kept=kept)
 
 
 def phone_build(spec):
@@ -841,7 +850,12 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
     state,saved = saved_queue(saved,say)
     pending,expected,late = due(rows,previous,status,dates,oldest,today,state,ans["given_up"],ans["waiting"],
                                 lambda tags:together[id(tags)],scores,a.start,review,seen)
-    schedule(a,book,host,rows,pending,late,times,saved,start,ans,state.get("windows",{}),latest,retire,scores)
+    def opened():
+        yield from getattr(a,"other_orders",())
+        for group in orders.values():
+            for o in group:
+                if status(o)=="open": yield o["wanted"]
+    schedule(a,book,host,rows,pending,late,times,saved,start,ans,state.get("windows",{}),latest,retire,scores,opened)
     comparisons = []
     for (name,new,cpus),line in scopes.items():
         releases_here = {tag for (n,p,b),choices in places.items() if n==name and new in choices for tag in choices}
@@ -956,8 +970,8 @@ def failures(o,scores,ans):
     return set()
 
 
-def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=None, latest=None, retire=None, scores=None):
-    import releases, week
+def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=None, latest=None, retire=None, scores=None, opened=None):
+    import fetch, releases, week
     waiting = ans["waiting"]
     total = max(0,(a.end-a.start).total_seconds())
     today = standard.night(a.start)
@@ -984,6 +998,24 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
                 window.queue = [held for held in window.queue if held!=list(job[1:3])]
                 yield job
     count = Counter(job[0] for job in jobs)
+    pending_rows = Counter(k for _,k,_,_ in jobs)
+    answers = {}
+    def clean(missing):
+        needed, named = [], run.handed_over(book)
+        def protect(w,r):
+            q = r["asked"]
+            f = w["lines"]["files"][q["file"]]
+            needed.append(f)
+            if q.get("file_mark"): needed.append(fetch.planned(f,q["file_mark"]))
+        for i,row in rows.items():
+            if pending_rows[i]:
+                for cells in (row.cells,*row.trials.values()):
+                    for w,r in cells.values(): protect(w,r)
+        orders = opened() if opened else (o["wanted"] for reason,_,_,o in jobs if reason=="open")
+        for w in (doc,*orders):
+            named.extend(run.handed_over(w["lines"]))
+            for r in w["rows"]: protect(w,r)
+        return fetch.make_room(missing,book["files"].values(),needed,named,answers)
     retries = Counter(k for reason,k,_,o in jobs if reason=="open" and not o["cause"]["old"])
     def part(k,w,r): return k,r["asked"]["runtime"],build_of(w,r["asked"])
     def after_retry(k):
@@ -1075,7 +1107,7 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
             else: doc = w
             while True:
                 try:
-                    room(doc,a)
+                    room(doc,a,clean)
                     if not a.dry_run: build_here(doc,a)
                     break
                 except Unavailable as why:
@@ -1105,6 +1137,7 @@ def schedule(a, book, host, rows, jobs, late, times, saved, start, ans, windows=
             first_run = first_run or ran
             finished = a.dry_run or start(o,reason=="open")
             if finished:
+                pending_rows[k] -= 1
                 measured = True
                 for r in w["rows"]: latest[part(k,w,r)] = today
                 if retry: after_retry(k)

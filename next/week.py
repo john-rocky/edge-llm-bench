@@ -700,6 +700,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
     if "nights" in lists: import nights
     if listed:
         import run
+        a.other_orders = []
         if not hasattr(a,"start"): a.start = now()
         if a.end is None: a.end = a.start+timedelta(minutes=270)
         device = iphone.phone(a.on,True) if a.on else run.Here()
@@ -859,9 +860,12 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                 data = read(p)
                 if data.get("retired"): continue
                 o = {k:v for k,v in data.items() if k in ("form","id","made","why","cause","wanted")}
+                if listed and (o["wanted"].get("platform",host)!=host or not ours(o["wanted"])):
+                    a.other_orders.append(o["wanted"])
+                    continue
                 if o["wanted"].get("platform",host)!=host: continue
                 if host=="ios-arm64" and o["wanted"]["unit"]!=iphone.unit(a.on): continue
-                if listed and not ours(o["wanted"]) or not listed and "row" in o["cause"]: continue
+                if not listed and "row" in o["cause"]: continue
                 validate(o)
                 seats[o["id"]] = []
                 paths[o["id"]] = p
