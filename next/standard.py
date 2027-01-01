@@ -262,6 +262,16 @@ def speaks(m,*numbers):
     return m!="prefill_tps" or not any(SHORT in n.get("asides",()) for n in numbers)
 
 
+# Words of the list `asides`: something else kept this computer busy while the number was timed.
+COMPANY = {"another program used the GPU","another program used the GPU for * of the time","other programs kept the machine busy",
+           "other programs ran beside it","other programs used up to * processor cores beside it"}
+
+
+def disturbed(lists,n):
+    import read_lists
+    return any((read_lists.aside_of(lists,t) or {}).get("id") in COMPANY for t in n.get("asides",()))
+
+
 def margin(lists,machines,row,m,speed):
     """The difference that the page still calls the same speed."""
     machine = machines.get(row["machine"],dict(id=row["machine"]))
@@ -279,13 +289,17 @@ def agree(first,second):
 def outcome(lists,machines,row,p,a,b,changes,again):
     """What this comparison alone says, including a refusal the page may later stop showing."""
     m = p["measure"]
-    if p["call"]=="slower" or (p["new"],m) in changes: return "slower"
-    if m!="memory_mb" and (not p.get("in_turns") or a["day"]!=b["day"]): return "not in turns"
     x,y = (n["values"].get(m,{}).get("v") for n in (a,b))
-    if not x or not y: return "missing numbers"
-    if m in SPEEDS:
+    lost = slow = p["call"]=="slower" or (p["new"],m) in changes
+    if m in SPEEDS and x and y:
         x,y = Fraction(str(x)),Fraction(str(y))
-        if x-y>margin(lists,machines,row,m,y): return "slower"
+        slow = slow or x-y>margin(lists,machines,row,m,y)
+        # Another program beside the older release alone can hide a loss, and beside the newer one alone it can look like one.
+        if disturbed(lists,a)!=disturbed(lists,b) and slow==disturbed(lists,b): return "another program ran beside one of the two releases"
+    if lost: return "slower"
+    if m!="memory_mb" and (not p.get("in_turns") or a["day"]!=b["day"]): return "not in turns"
+    if not x or not y: return "missing numbers"
+    if slow: return "slower"
     # The page also asks for another run after a fall from one day to the next. Runs in turns on that day already answered that.
     if p["new"] in again and p["call"]=="open": return "watch asks again"
     if any(n.get("checked") is False for n in (a,b)): return "broken"

@@ -325,6 +325,27 @@ class Verdict(unittest.TestCase):
                 self.assertEqual(winner,new)
                 self.assertIn(word or "",why or "")
 
+    def test_another_program_beside_one_release(self):
+        """It can hide a loss of the newer release, or look like one. Neither run counts. The opposite results stand, and so does a program beside both."""
+        word = "another program used the GPU"
+        self.book["asides"] = read_lists.read(HERE/"lists")["asides"]
+        self.assertLessEqual(standard.COMPANY,self.book["asides"].keys())
+        for day in (5,6): self.night(day)
+        line = standard.for_place(self.book,"rt","box","2027-01-01")
+        for beside,speed,winner,why in ((("v1",),100,None,"another program ran beside one"),(("v2",),80,None,"another program ran beside one"),
+                (("v1",),80,None,"slower on"),(("v2",),100,"v2",""),(("v1","v2"),100,"v2",""),(("v1","v2"),80,None,"slower on")):
+            with self.subTest(beside=beside,speed=speed):
+                view = test_watch.fixture(self.rows,spread=None)
+                for n in view["numbers"].values():
+                    last = n["session"]==self.orders[-1]["debt"]["g"]["by"]
+                    v = speed if last and n["release"]=="v2" else 100
+                    for one in n["watch"]["launches"]: one["values"][test_watch.SPEED] = v
+                    n.update(values={test_watch.SPEED:dict(v=v)},asides=[word]*(last and n["release"] in beside))
+                for s in self.scores.values(): s.pop("checks",None)
+                new,said = standard.judge(self.book,line,self.orders,self.scores,view,watch.watch(view,self.book))
+                self.assertEqual(winner,new,said)
+                self.assertIn(why,said or "")
+
     def test_a_good_run_after_a_loss_is_not_called_slow(self):
         self.night(5,80)
         self.assertTrue(self.decide()[1].split(": ",1)[1].startswith("slower on main"),self.decide()[1])

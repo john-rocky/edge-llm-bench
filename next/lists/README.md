@@ -415,6 +415,8 @@ Both runs must use the current file revision, prompt, reply count and launch set
 If either release fails to run, the row still needs two good comparisons. A selection tries it again.
 Different rows can pass in different runs. Both releases must finish in turns with speeds for the first and later replies
 they give, no wrong answer, no slowdown beyond the page width and no request from the watch to measure again.
+A run does not count when another program ran beside the older release alone and the newer one is not slower, or beside the newer one
+alone and that one is slower. The next night measures both again.
 If only the new release misses the topic of the question in a counted reply, the trial stops for you to check the answers.
 If they are right, add a dated line for that release. Otherwise the next release takes its turn.
 If both releases miss the topic on that row in the same run, the warning does not decide the comparison.
