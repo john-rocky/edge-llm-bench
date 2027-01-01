@@ -247,6 +247,29 @@ class Table(unittest.TestCase):
 
 
 class Choices(Table):
+    def test_package_words(self):
+        entry = self.lists["runtimes"]["reed"]
+        entry["programs"] = {"linux-x64": dict(python=["reed", "read", "helper"])}
+        x = run("one", order=None)
+        before = self.table(x, run("two", runtime="ash"))
+        x["packages"] = {"helper":"5", "other":"3", "read":"2", "reed":"1"}
+        self.table(x, run("two", runtime="ash"))
+        words = self.nums[self.where["one"][0]]["words"]
+        self.assertEqual(words[:3], ["not a release", "with read 2", "with helper 5"])
+        self.assertEqual(self.nums[self.where["one"][0]].pop("packages"), {"reed":"1", "read":"2", "helper":"5"})
+        for beside in self.cell()["beside"].values():
+            self.assertEqual(beside[:3], words[:3])
+            del beside[1:3]
+        del words[1:3]
+        self.assertEqual(before, serialized((self.view, self.pairs, self.where)))
+
+    def test_package_order(self):
+        self.lists["runtimes"]["reed"]["programs"] = {"linux-x64": dict(python=["reed", "read"])}
+        self.table(run("old", speed=100, packages={"reed":"1", "read":"2"}),
+                   run("new", release=2, day=D2, passes=[sample(10)], packages={"reed":"2", "read":"3"}))
+        words = self.words("fastest")
+        self.assertEqual(words[words.index("older release")+1], "with read 2")
+
     def test_alone(self):
         # A solitary runtime has neither a pair nor a winner.
         self.table(run("a"))

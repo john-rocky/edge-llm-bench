@@ -1368,6 +1368,7 @@ function changeLine({ entry, index, row, unsettled }, away, ctx) {
   const parts = [
     esc(ctx.models.get(row.model).label), esc(ctx.conditions.get(row.condition).label),
     esc(runtime.label) + (entry.variant ? ", " + esc(entry.variant) : ""),
+    ...(entry.facts?.packages ? [entry.facts.packages.map(esc).join(" → ")] : []),
     `${esc(label(measure))} ${point(entry.from, entry.from_value)} → ${point(entry.to, entry.to_value)}` + (entry.clock ? " " + words[entry.clock + "Clock"] : ""),
     `${percentage(entry.percent)}% ${esc(entry.word ?? words[entry.way])}` + (entry.shown === false ? ", " + words.notShown : "")
   ];

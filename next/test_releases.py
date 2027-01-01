@@ -45,7 +45,7 @@ class Releases(unittest.TestCase):
         self.root = Path(temp.name).resolve()      # a Mac keeps temporary files behind a link
         self.index = self.root / "releases.json"
         self.cache = self.root / "cache"
-        env = patch.dict(os.environ, BENCH_CACHE=str(self.cache), GITHUB_TOKEN="", GH_TOKEN="")
+        env = patch.dict(os.environ, BENCH_CACHE=str(self.cache), BENCH_MINE=str(self.root / "lists"), GITHUB_TOKEN="", GH_TOKEN="")
         env.start()
         self.addCleanup(env.stop)
         self.entry = dict(id="example-engine", releases=self.index.as_uri(),
@@ -102,6 +102,136 @@ class Releases(unittest.TestCase):
             self.assertEqual(get.call_args.args[0].full_url, "https://pypi.org/pypi/example-engine/json")
             with self.assertRaisesRegex(ValueError, "Wrong SHA-256 for example-1-any.zip"):
                 self.fetch("1")
+
+    def several(self):
+        """The engine computes and alpha-run starts it."""
+        def up(hour, **more):
+            return [dict(filename="any.whl", url="https://example.org/any.whl", digests=dict(sha256="0" * 64), upload_time_iso_8601=hour, **more)]
+        self.pages = {
+            "alpha": {"1.0": up("2025-01-02T10:00:00Z"), "1.1": up("2025-01-05T10:00:00Z"), "1.2": up("2025-01-18T09:00:00Z")},
+            "alpha-run": {"2.0": up("2025-01-01T08:00:00Z"), "2.1": up("2025-01-07T23:59:59.500000Z") + up("2025-01-09T10:00:00Z"),
+                          "2.2rc1": up("2025-01-06T10:00:00Z"), "2.2": up("2025-01-08T00:00:01Z"), "2.3": up("2025-01-20T10:00:00Z", yanked=True),
+                          "1.9.1": up("2025-01-20T11:00:00Z"), "2.4": up("2025-01-21T00:00:01Z"), "2.5": []}}
+        self.entry["releases"] = "pypi:alpha"
+        self.entry["programs"][HERE] = dict(python=["alpha", "alpha-run"], program="python")
+        (self.root / "lists").mkdir()
+        (self.root / "lists/runtimes.jsonl").write_text(json.dumps(dict(self.entry, label="Alpha", kinds=["test"], run=["{program}", "{file}"], reads={"reply":"stdout"})))
+        stand = patch.object(r, "urlopen", lambda req, **kw: response(dict(releases=self.pages[req.full_url.split("/")[-2]])))
+        stand.start()
+        self.addCleanup(stand.stop)
+        return self.entry["programs"][HERE]
+
+    def test_the_other_packages(self):
+        """Each comes at its highest final version when the second day after the release is over, so the answer is the same on every later day."""
+        spec = self.several()
+        self.assertEqual(["1.2", "1.1", "1.0"], [v.name for v in r.known(self.entry)])
+        self.assertEqual({"1.0": "2.0", "1.1": "2.1", "1.2": "2.3"}, {v.name: r.companions(spec, v.name, v.day)["alpha-run"] for v in r.known(self.entry)})
+        del self.pages["alpha-run"]["2.0"]
+        with self.assertRaisesRegex(r.BadRelease, "alpha-run had no final version.*alpha 1.0"):
+            r.companions(spec, "1.0", "2025-01-02")
+        self.assertEqual({}, r.companions(dict(python="alpha-run"), "9", "2025-01-02"))
+
+    def test_a_release_waits_for_its_other_packages(self):
+        """Until they are settled the release before is the newest, and nobody can install a set that another computer would not get."""
+        self.several()
+        midnight = 1737417600      # 2025-01-21 00:00 UTC
+        for now, there in ((midnight - 1, False), (midnight, True)):
+            with self.subTest(there=there), patch.object(r, "time", lambda: now):
+                self.assertEqual([there, True, True], [v.there for v in r.known(self.entry, platform=HERE)])
+                self.assertEqual("1.2" if there else "1.1", r.newest(r.catalog(self.entry), self.entry, HERE))
+                if there:
+                    self.assertTrue(r.needed(self.entry, "1.2", HERE))
+                    continue
+                with self.assertRaisesRegex(ValueError, "1.2.*settled on 2025-01-21"):
+                    r.needed(self.entry, "1.2", HERE)
+                with patch.object(subprocess, "run") as start, self.assertRaisesRegex(ValueError, "alpha 1.2.*settled on 2025-01-21"):
+                    r.fetch(self.entry, "1.2", HERE)
+                start.assert_not_called()
+
+    def test_install_several_packages(self):
+        """A folder of an earlier entry has the number of the other package. It is put aside and made anew."""
+        def wheel(name, version, requires=""):
+            stem = name.replace("-", "_")
+            with zipfile.ZipFile(self.root / f"{stem}-{version}-py3-none-any.whl", "w") as z:
+                info = f"{stem}-{version}.dist-info/"
+                z.writestr(info + "WHEEL", "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n")
+                z.writestr(info + "METADATA", f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n{requires}\n")
+                z.writestr(info + "RECORD", "")
+        spec = self.several()
+        for name, page in self.pages.items():
+            for version in page: wheel(name, version, "Requires-Dist: alpha\n" * (name == "alpha-run"))
+        wheel("alpha-run", "1.1", "Requires-Dist: alpha\n")
+        start, asked = subprocess.run, []
+        def without_network(args, **kw):
+            """The files of this folder have no hour, and the newer pip would come from the network."""
+            asked.append(list(map(str, args[4:])))
+            if "pip==26.3.1" in args: return
+            if "--uploaded-prior-to" in args: args = args[:(n := args.index("--uploaded-prior-to"))] + args[n+2:]
+            return start(args, **kw)
+        with patch.object(subprocess, "run", without_network), patch.dict(os.environ, PIP_NO_INDEX="1", PIP_FIND_LINKS=self.root.as_uri(), PIP_DISABLE_PIP_VERSION_CHECK="1"), \
+                patch.object(r, "pythons", return_value=[[sys.executable]]), contextlib.redirect_stderr(io.StringIO()) as err:
+            before = dict(self.entry, releases="pypi:alpha-run", programs={HERE: dict(python="alpha-run", program="python")})
+            self.pages["alpha-run"]["1.1"] = self.pages["alpha-run"]["2.0"]
+            folder = r.fetch(before, "1.1", HERE)
+            self.assertEqual({"alpha": "1.2", "alpha-run": "1.1"}, r.installed(spec, folder))
+            self.assertEqual({}, r.needed(before, "1.1", HERE))
+            pin = folder.parent / "requirements.txt"
+            pin.write_text("alpha==1.2\nalpha-run==1.1\n", encoding="utf-8")
+            self.assertEqual({folder.parent / "alpha", folder.parent / "alpha-run"}, set(r.needed(self.entry, "1.1", HERE)))
+            self.assertEqual(folder, r.fetch(self.entry, "1.1", HERE))
+            self.assertEqual({"alpha": "1.1", "alpha-run": "2.1"}, r.installed(spec, folder))
+            self.assertEqual({}, r.needed(self.entry, "1.1", HERE))
+            self.assertIn("holds other packages than those of 1.1", err.getvalue())
+            self.assertEqual([["pip==26.3.1"], ["--retries", "2", "--timeout", "30", "alpha==1.1", "alpha-run==2.1", "--uploaded-prior-to", "2025-01-08T00:00:00+00:00"]], asked[-2:])
+            self.assertEqual(1, len(list(folder.parent.glob("old-*/program"))))
+            self.assertEqual(1, len(list(folder.parent.glob("old-*/requirements.txt"))))
+            said = err.getvalue()
+            self.assertEqual(folder, r.fetch(self.entry, "1.1", HERE))
+            r.set_aside(folder)
+            r.fetch(self.entry, "1.1", HERE)
+            self.assertEqual({"alpha": "1.1", "alpha-run": "2.1"}, r.installed(spec, folder))
+            self.assertNotIn("holds other", err.getvalue()[len(said):])
+            self.assertIn("-c", asked[-1])      # the list of the first installation names every version
+            self.assertNotIn("--uploaded-prior-to", asked[-1])
+            # Somebody put another alpha-run beside the right alpha.
+            python = r.script(folder, "python")
+            start([python, "-m", "pip", "install", "--quiet", "--no-deps", "alpha-run==1.1"], check=True)
+            self.assertEqual({"alpha": "1.1", "alpha-run": "1.1"}, r.installed(spec, folder))
+            self.assertTrue(r.needed(self.entry, "1.1", HERE))
+            r.fetch(self.entry, "1.1", HERE)
+            self.assertEqual({"alpha": "1.1", "alpha-run": "2.1"}, r.installed(spec, folder))
+            # Even with a good folder the list can belong to a different installation.
+            saved = pin.read_bytes()
+            pin.write_bytes(saved.replace(b"==2.1", b"==1.1"))
+            self.assertTrue(r.needed(self.entry, "1.1", HERE))
+            r.fetch(self.entry, "1.1", HERE)
+            self.assertEqual(saved, pin.read_bytes())
+            self.assertEqual(2, len(list(folder.parent.glob("old-*/requirements.txt"))))
+            # A set that pip refuses leaves nothing but its log, and the sentence has both versions.
+            wheel("alpha-run", "2.3", "Requires-Dist: alpha<1\n")
+            with self.assertRaisesRegex(r.BadRelease, "alpha 1.2 and alpha-run 2.3 cannot be installed together"):
+                r.fetch(self.entry, "1.2", HERE)
+            self.assertEqual(folder, r.fetch(self.entry, None, HERE))
+            self.assertEqual({"pip.log", "tries"}, {p.name for p in r.slot(self.entry, "1.2", HERE).iterdir()})
+
+    def test_a_version_withdrawn_later(self):
+        """Withdrawing the first file moves neither the day nor the cutoff."""
+        spec = self.several()
+        before = {v.name: (v.day, r.companions(spec, v.name, v.day)) for v in r.known(self.entry)}
+        self.pages["alpha"]["1.2"] += [dict(self.pages["alpha"]["1.2"][0], upload_time_iso_8601="2025-01-25T09:00:00Z")]
+        self.pages["alpha"]["1.2"][0]["yanked"] = self.pages["alpha-run"]["2.1"][0]["yanked"] = True
+        self.assertEqual(before, {v.name: (v.day, r.companions(spec, v.name, v.day)) for v in r.known(self.entry)})
+
+    def test_an_answer_from_before_the_hour(self):
+        """One run reads the releases before midnight and settles the set after it."""
+        spec = self.several()
+        with r.one_run():
+            self.assertEqual({"alpha-run": "2.1"}, r.companions(spec, "1.1", "2025-01-05"))
+            self.pages["alpha-run"]["2.1.1"] = [dict(self.pages["alpha-run"]["2.1"][0], upload_time_iso_8601="2025-01-07T23:59:59.900000Z")]
+            self.assertEqual({"alpha-run": "2.1.1"}, r.companions(spec, "1.1", "2025-01-05"))
+
+            with patch.object(r, "urlopen", side_effect=OSError), self.assertRaisesRegex(ValueError, "Cannot read"):
+                r.companions(spec, "1.1", "2025-01-05")
 
     def test_order(self):
         names = ["older", "v0.21.0", "2.1.0rc1", "b13642", "newer", "10"]
@@ -786,18 +916,21 @@ class Releases(unittest.TestCase):
         self.entry["programs"][HERE] = dict(python="example-engine", program="example")
         self.write([dict(tag_name="v1")])
         old = "ERROR: Ignored the following versions that require a different python version: 1 Requires-Python >=3.11; 2 Requires-Python >=3.12\n"
-        none = "ERROR: No matching distribution found for example-engine==1\n"
+        none = ("ERROR: Could not find a version that satisfies the requirement example-engine==1 (from versions: 0.9)\n"
+                "ERROR: No matching distribution found for example-engine==1\n")
+        plain, network = r"Cannot install example-engine==1\. See .*pip\.log", r"example-engine==1\. Check the network\. See .*pip\.log"
         other = "ERROR: Package 'example-engine' requires a different Python: 3.9.25 not in '>=3.11'\n"
         slow = "WARNING: Retrying (Retry(total=1)) after connection broken\n" + none
         for says, installed, tried, error in [
                 ({"this": old + none, "other": ""}, "other", ["this", "other"], None),
                 ({"this": other, "other": ""}, "other", ["this", "other"], None),
-                ({"this": other, "other": none}, None, ["this", "other"], r"asks for Python >=3\.11, this is \d[\w.]+, and no other Python here takes it\. See .*pip\.log"),
+                ({"this": other, "other": none}, None, ["this", "other"], plain),
                 ({"this": None, "other": ""}, "other", ["this", "other"], None),        # a Python without venv
                 ({"this": none, "other": old, "third": ""}, "third", ["this", "other", "third"], None),
-                ({"this": old + none, "other": none}, None, ["this", "other"], r"asks for Python >=3\.11, this is \d[\w.]+, and no other Python here takes it\. See .*pip\.log"),
-                ({"this": slow, "other": ""}, None, ["this"], r"example-engine==1\. See .*pip\.log"),
-                ({"this": "a library is missing\n", "other": ""}, None, ["this"], r"example-engine==1\. See .*pip\.log")]:
+                ({"this": none, "other": slow}, None, ["this", "other"], network),
+                ({"this": none, "other": old + none}, None, ["this", "other"], plain),
+                ({"this": slow, "other": ""}, None, ["this"], network),
+                ({"this": "a library is missing\n", "other": ""}, None, ["this"], plain)]:
             shutil.rmtree(self.cache, ignore_errors=True)
             began = []
             def run(args, check, stdout, stderr):
@@ -816,7 +949,7 @@ class Releases(unittest.TestCase):
                     patch.object(subprocess, "run", side_effect=run), contextlib.redirect_stderr(io.StringIO()) as err:
                 if error:
                     with self.assertRaisesRegex(ValueError, error): self.fetch()
-                    self.assertIn(says["this"].splitlines()[-1], err.getvalue())
+                    self.assertEqual(says[tried[-1]], err.getvalue())
                     log = (r.slot(self.entry, "v1", HERE) / "pip.log").read_text(encoding="utf-8")
                     self.assertEqual("".join([says["this"], *(f"\n{name}:\n{says[name]}" for name in tried[1:])]), log)
                 else:

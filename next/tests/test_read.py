@@ -30,7 +30,7 @@ APPLE = 'mlx'+'-swift'
 def record(**change):
     return dict({'runtime':'future','engineVersion':'v0.21.0','task':'short-chat',
                  'model':dict(id='new/model',file='weights.bin',quantization='Q4_K_M'),
-                 'timestamp':'2026-03-03T11:00:00.1+0530',
+                 'timestamp':'2026-03-03T11:00:00+05:30',
                  'device':dict(systemName='New OS',modelIdentifier='new-machine',systemBuild='a'),
                  'conditions':dict(processor='tensor-grid',contextTokens=2048),
                  'metrics':dict(promptTokenCount=80,generatedTokenCount=41,
@@ -250,6 +250,127 @@ class Reader(unittest.TestCase):
         a,b=self.load(record(timestamp=when),record(timestamp='2026-03-02T22:00Z'))
         self.assertEqual((a['day'],a['start']),('2026-03-01',when+'Z'))
         self.assertIn('offset',' '.join(a['notes']))
+
+    def test_package_identity(self):
+        wrong = 'mlx 0.33.0 + mlx-lm 0.32.3'
+        right = 'mlx 0.33.0 + mlx-lm 0.32.2'
+        old = record(runtime='mlx-lm', engineVersion='0.33.0', engineArtifact=wrong)
+        cases = {
+            'twice': dict(old, engineArtifact=wrong+' + mlx-lm 0.32.2'),
+            'spaces': dict(old, engineArtifact='mlx-lm  \t0.32.3 + '+right),
+            'artifact': dict(old, engineArtifact=right, engine_artifact=wrong),
+            'details': dict(old, engineArtifact=right, details=dict(engine_artifact=wrong)),
+            'packages': modern(id='example/3', runtime='mlx', program='mlx-lm', release='0.33.0',
+                               packages={'mlx':'0.33.0','mlx-lm':'0.32.2','MLX__lm':'0.32.3'}),
+            'override': dict(old, engineVersion='mlx:0.33.0', program='other'),
+            'normalized': dict(old, engineArtifact='mlx 0.33.0 + MLX_LM 0.32.3 + mlx-lm 0.32.2'),
+            'wheel': dict(old, engineArtifact=wrong+' + file.whl'),
+            'fields': dict(old, engineArtifact='mlx 0.33.0 + mlx-lm 0.32.2', conditions=dict(old.get('conditions') or {}, engines={'mlx':'0.33.0','mlx-lm':'0.32.3'})),
+            'alias': dict(old, program='mlx_lm.generate'),
+            'arm': dict(old, runtime='mlx_lm.generate'),
+            'runner': modern(runtime='mlx', program='mlx_lm.generate', release='0.33.0',
+                             packages={'mlx':'0.33.0','mlx-lm':'0.32.3'}),
+            'both': modern(id='example/2', launch='r3', runtime='mlx', program='mlx-lm', release='0.33.0',
+                           packages={'mlx':'0.33.0','mlx-lm':'0.32.2'}, engine_artifact=wrong+' + mlx-lm 0.32.2'),
+        }
+        for case, row in cases.items():
+            self.put(case+'.json', row)
+        self.put('script.json', modern(id='example/4', runtime='mlx', program='mlx_replies.py', release='0.33.0'))
+        found, inputs = read(self.root, read_lists.read(LISTS))
+        omitted = {Path(x['source']).stem:x['why'] for x in inputs if x['went']=='left-out'}
+        for name in cases:
+            with self.subTest(name=name):
+                self.assertIn('mlx-lm 0.32.3', omitted.get(name,''))
+                self.assertIn('mlx-lm 0.32.2', omitted[name])
+        self.assertIn('does not name', omitted.get('script',''))
+        self.assertFalse(found)
+
+    def test_swift_packages(self):
+        row = modern(runtime='mlx', program='mlx-swift', release='0.33.0',
+                     packages={'mlx':'0.33.0','mlx-lm':'0.33.1'})
+        lists = read_lists.read(LISTS)
+        launch, = self.load(row, lists=lists)
+        self.assertFalse(read_lists.package_set(lists, launch))
+
+    def test_other_packages(self):
+        lists = read_lists.read(LISTS)
+        tag = '0.33.0'
+        right = {'mlx':tag, 'mlx-lm':'0.32.2'}
+        old = record(runtime='mlx-lm', engineVersion=tag)
+        new = modern(runtime='mlx', program='mlx-lm', release=tag)
+        good = dict(old, engineArtifact='mlx 0.33.0 + mlx-metal 0.33.0 + mlx-lm 0.32.2',
+                    packages={'MLX_LM':'0.32.2', 'mlx_metal':'0.33.1'})
+        self.put('good.json', good)
+        self.put('other.json', dict(new, packages=dict(right, **{'mlx-lm':'0.32.1'})))
+        self.put('alone.json', dict(old, engineArtifact='mlx 0.33.0 + mlx-lm 0.32.3'))
+        self.put('partial.json', dict(old, engineArtifact='mlx-lm 0.32.2'))
+        self.put('missing.json', dict(new, id='missing'))
+        self.put('early.json', dict(new, id='early', release='0.34.0', packages=dict(right, mlx='0.34.0')))
+        found, inputs = read(self.root, lists)
+        omitted = {Path(x['source']).stem:x['why'] for x in inputs if x['went']=='left-out' and not x['to']}
+        self.assertEqual(set(omitted), {'other','alone','missing','partial','early'})
+        for name,version in [('other','0.32.1'), ('alone','0.32.3')]:
+            self.assertIn('mlx-lm '+version, omitted[name])
+            self.assertIn('mlx-lm 0.32.2', omitted[name])
+            self.assertIn('mlx 0.33.0', omitted[name])
+        for name in ('missing','partial'):
+            self.assertIn('does not name', omitted[name])
+        self.assertIn('no settled packages', omitted['early'])
+        self.assertIn('python3 -B next/releases.py packages mlx --release 0.34.0 --into next/lists/packages.jsonl', omitted['early'])
+        self.assertEqual([x['packages'] for x in found], [right])
+        lists.pop('packages')
+        found, inputs = read(self.root, lists)
+        self.assertEqual([], found)
+        self.assertTrue(all('no settled packages' in x['why'] for x in inputs))
+
+    def test_mlx_releases(self):
+        """The two record formats count the same engine releases. Only the script belongs in the way."""
+        from next.choose import choose
+        from next.check.table import faults
+        from next.for_page import place
+        from next.read import went
+        from next.watch import watch
+        lists = read_lists.read(LISTS)
+        version = '0.32.2'
+        for tag in ('0.32.5','0.33.0'):
+            artifact = 'mlx '+tag+' + mlx-metal '+tag+ ' + mlx-lm '+version
+            d = record(runtime='mlx-lm',engineVersion=tag,engineArtifact=artifact)
+            d['conditions']['processor'] = 'gpu'
+            d['device'].update(systemName='macOS',modelIdentifier='Mac16,9')
+            d['model']['sha256'] = '1'*64
+            self.put(tag+'.json',d)
+            self.put('new'+tag+'.json', modern(id=tag,runtime='mlx',program='mlx-lm',release=tag,builds=[tag],
+                     packages={'mlx':tag,'mlx-lm':version},way={'runner':'next/run.py','program':'mlx_replies.py'},
+                     machine='Mac16,9',processor='gpu',model='new/model',task='short-chat',file={'mark':'sha256:'+'1'*64},
+                     conditions=dict(bits='4',reply='first'),settings={},context=2048,
+                     passes=[dict(n=1,role='first',counts=True,prompt_tokens=80,reply_tokens=41,
+                                  values={k:dict(v=v,how='timed') for k,v in [('decode_tps',21),('ttft_ms',700),('prefill_tps',110)]})]))
+        listed, = (r for r in lists['releases'].values() if r['runtime']=='mlx' and r['order']==[0,33,0])
+        self.put('by-hash.json',dict(d,runtime='mlx-swift',engineVersion=listed['release']))
+        xs,records = read(self.root,lists)
+        view,pairs,where = choose(xs,lists,made=dict(at='2026-03-03T11:00:00Z'))
+        self.assertEqual([],faults(xs,lists,view,pairs,list(went(records,where)),where=where,records=records,today=False))
+        number = next(n for n in view['numbers'].values() if n['program']=='mlx-lm')
+        with mock.patch.dict(number, packages={'mlx':number['release'], 'mlx-lm':'0.32.1'}):
+            errors = faults(xs,lists,view,pairs,list(went(records,where)),where=where,records=records,today=False)
+            self.assertIn('packages', str(errors))
+        row, = view['rows']
+        numbers = place(view,lists,pairs)['numbers']
+        top = [numbers[str(i)] for i in row['cells']['mlx']['all']]
+        self.assertEqual([n['order'] for n in top],[[0,33,0]]*2+[[0,32,5]]*2+[[0,33,0]])
+        self.assertCountEqual([n['label'] for n in top],['0.33.0']+['py 0.33.0']*2+['py 0.32.5']*2)
+        w = watch(view,lists)
+        line, = (c for c in w['meta']['compared'] if c.get('program')=='mlx-lm')
+        self.assertEqual((line['program'],line['release']),('mlx-lm','0.33.0'))
+        ids = {int(i) for i,n in numbers.items() if n['session']=='example'}
+        self.assertTrue(any({p['old'],p['new']}==ids for p in w['pairs']))
+        self.assertIn(dict(text='with mlx-lm 0.32.2', details=True),
+                      place(view,lists,pairs)['rows'][0]['cells']['mlx']['beside']['newest'])
+        for n in top:
+            version = '0.32.2' if n['program']=='mlx-lm' else None
+            if version:
+                self.assertEqual(n['packages'], {'mlx':n['release'], 'mlx-lm':version})
+            self.assertEqual([s for s in n['words'] if s.startswith('with ')],['with mlx-lm '+version] if version else [])
 
     def test_release(self):
         rows=[dict(runtime='future',release='60bd0d78',order=[0,3,1,3],day='2026-01-01',label='tag')]

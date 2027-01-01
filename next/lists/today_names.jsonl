@@ -1,6 +1,8 @@
 {"id":"litert-lm android cpu ynnpack","runtime":"litert-lm","platform":"android","processor":"cpu","when":{"cpuKernels":"ynnpack"},"name":"litert-lm-cpu-ynnpack"}
 {"id":"litert-lm mac cpu ynnpack","runtime":"litert-lm","platform":"mac","processor":"cpu","when":{"cpuKernels":"ynnpack"},"name":"litert-lm-cpu-ynnpack"}
 {"id":"mlx mac gpu python","runtime":"mlx","platform":"mac","processor":"gpu","when":{"program":"mlx_lm.generate"},"name":"mlx-lm"}
+{"id":"mlx mac gpu replies","runtime":"mlx","platform":"mac","processor":"gpu","when":{"program":"mlx_replies.py"},"name":"mlx-lm"}
+{"id":"mlx mac gpu mlx-lm","runtime":"mlx","platform":"mac","processor":"gpu","when":{"program":"mlx-lm"},"name":"mlx-lm"}
 {"id":"litert-lm windows cpu 8 threads","runtime":"litert-lm","platform":"windows","processor":"cpu","when":{"threads":8},"name":"litert-lm-cpu-threads8"}
 {"id":"litert-lm windows cpu 16 threads","runtime":"litert-lm","platform":"windows","processor":"cpu","when":{"threads":16},"name":"litert-lm-cpu-threads16"}
 {"id":"anemll ios gpu","runtime":"anemll","platform":"ios","processor":"gpu","name":"anemll"}

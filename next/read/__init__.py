@@ -162,9 +162,10 @@ def one(path, d, entry, campaign, session, files, root):
         if not draft.get(NAME): draft.pop(NAME, None)
     program = re.sub(r'-(?:threads\d+|[xy]nnpack)$','',arm)
     exe = re.match(r'([^ /\\]+\.exe|litert_lm_advanced_main|asr_runner|llama_main)\b', word(d.get('engineArtifact')))
-    if exe or '.whl' in word(d.get('engineArtifact')): program += ' ' + (exe[1] if exe else 'package')
-    elif '-pregpu' in word(c.get('engineBuild')): program += ' pregpu'
-    elif c.get('enginePackage'): program += ' package'
+    if (family, program) not in files.tables['aliases']:
+        if exe or '.whl' in word(d.get('engineArtifact')): program += ' ' + (exe[1] if exe else 'package')
+        elif '-pregpu' in word(c.get('engineBuild')): program += ' pregpu'
+        elif c.get('enginePackage'): program += ' package'
     package = re.fullmatch(r'([\w.-]+):v?(\d+(?:\.\d+)+)',release)
     if package:
         program,release=package[1],'v'+package[2]
@@ -508,14 +509,21 @@ def _read(root, lists, public, originals, copies):
                 key=names.of(e[SOURCE])
                 out,said,no_launch=wrong.mended(d)
                 if not public_names(out,e,flat(mapping(out.get(SETTINGS))),tables): continue
+                out = out.copy()
                 if said: wrong.lost(d,out)
                 if not word(out.get(SET)):       # as a record of the older tools: without a name of its set it is one of its machine and date
                     out=dict(out,**{SET:' '.join(filter(None,(word(out.get(MACHINE)),word(out.get(START))[:10])))})
+                if why := lists_api.package_error(tables,out,d):
+                    e.update({WENT:LEFT,WHY:why,CONTENT:[d]})
+                    continue
                 fresh.append((key,e,out,(list(said.values()),no_launch)))
             else:
                 d,said,no_launch=wrong.mended(d)
                 row=one(path,d,*args[2:],files,root)
                 if not public_names(row,e,row[SETTINGS],tables): continue
+                if why := lists_api.package_error(tables,row,d):
+                    e.update({WENT:LEFT,WHY:why,CONTENT:[d]})
+                    continue
                 row[NOTES].extend(said.values())
                 if no_launch: row[BROKEN]=no_launch
                 for p in row[PASSES]:

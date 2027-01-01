@@ -163,13 +163,13 @@ class Table:
         for i, signature in enumerate(order, 1):
             cell, group = signature[0], groups[signature]
             group.sort(key=lambda t: clock(t[0]))
-            n = measurements.aggregate(group, i, self.catalog["machine"][cell[0]],
-                                       self.lists.get("answers", {}), self.catalog["measure"]) | dict(asked=self.catalog["task"][group[0][0]["task"]].get("tokens"))
+            n = measurements.aggregate(group, i, self.catalog["machine"][cell[0]], self.lists.get("answers", {}), self.catalog["measure"])
+            n.update(asked=self.catalog["task"][group[0][0]["task"]].get("tokens"), packages=read_lists.package_set(self.lists, group[0][0]))
             n["counted_by"] = n["program"] if n["program"] in self.catalog["runtime"][n["runtime"]].get("counted_apart", ()) else None
             n["asides"] = [*n["asides"], *([] if self.orders else output.told_of(n))]
             n["asides"] = [w["word"] for w in self.words(n)]
-            n["words"] = [word for _, word in output.words(n, self.words(n), self.catalog["measure"])]
             n.update(first_id=min(x["id"] for x, *_ in group), condition=cell[-2], uncoloured=[] if self.orders else output.uncoloured(n, self.words(n)))
+            n["words"] = list(output.words(n, self.words(n), self.catalog["measure"]))
             self.view["numbers"][str(i)] = n
             rows[cell[:-1]].append(n)
             self.available[cell[:2]].add(cell[-1])

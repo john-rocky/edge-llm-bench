@@ -1951,6 +1951,13 @@ class DrawnTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("places compared saw 0", said.replace("'", ""))
 
+    def test_change_packages(self):
+        data = fixture(True)
+        names = ["mlx 1 with mlx-lm 2", "mlx 3 with mlx-lm 4"]
+        data["changes"][0].update(variant="build: metal", facts=dict(packages=names))
+        self.plant([(" → ".join(names), " → ".join(reversed(names)), "change 0 text")],
+                   data, changes=True, compare="ab")
+
     def test_change_scope_and_warning(self):
         data = fixture(True)
         data["changes"][0]["in_turns"] = False

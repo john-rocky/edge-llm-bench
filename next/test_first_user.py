@@ -178,7 +178,7 @@ class FirstUser(unittest.TestCase):
         book = type("Book", (dict,), {"faults": [], "where": lambda self, *a: "runtimes.jsonl:1"})(runtimes=entries)
         page = {"1.2.0": [None, {}]}
         with patch.object(releases, "catalog", return_value=page), patch.object(releases, "newest", return_value="1.2.0"), \
-                patch.object(releases, "archives", return_value=[("one.zip",)]), patch("read_lists.read", return_value=book), \
+                patch.object(releases, "archives", return_value=[("one.zip",)]), patch.object(releases.read_lists, "read", return_value=book), \
                 patch.object(sys, "argv", ["releases.py", "check", "--platform", "linux-x64"]), \
                 patch("builtins.print", side_effect=lambda *a, **k: lines.append(" ".join(map(str, a)))):
             releases.main()

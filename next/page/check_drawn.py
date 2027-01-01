@@ -2244,6 +2244,8 @@ def check_change(report, cat, words, line, i, elsewhere):
     parts.append(labels["runtime"][rid])
     if variant:
         parts.append(variant)
+    if packages := c.get("facts", {}).get("packages"):
+        parts.append(" → ".join(packages))
     parts.append(measures[mid]["label"])
     prefix = r"(?: · |, | )".join(re.escape(clean(x)) for x in parts)
     unit = re.escape(clean(measures[mid].get("unit", "")))

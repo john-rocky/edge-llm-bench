@@ -4,7 +4,7 @@ Use one UTF-8 JSON object per line. Blank lines and lines starting with `#` are 
 Order is display order, and the page sets the first runtime beside each other one. Run `python3 next/read_lists.py check` to see which lines need attention.
 
 Put personal entries in `mine/lists` at the repository root or set `BENCH_MINE` to another folder.
-The same key replaces a whole entry in place. Use `{"id":"example-engine","out":true}` to hide it.
+The same key replaces a whole entry in place, except in `packages.jsonl`, where the first set and pip version for a release are permanent. Use `{"id":"example-engine","out":true}` to hide an ordinary entry.
 For a key with several fields, include them all. The table in `read_lists.py` gives the fields in key order.
 
 A missing list has no key in the result of `read()`. A bad field leaves out the whole entry, or only itself where the entry can stand without it, and
@@ -13,6 +13,9 @@ for the same mark in a shared list with different models or matching facts and c
 A field without a meaning here is kept and named once in `.notes`. For repairs, `read(broken="keep")`
 includes these errors in `.faults` and keeps the first entry for a repeated key.
 `add_line` and `remove_line` can edit a good entry while another line is broken.
+
+For Python programs with several packages, `week`, `fetch` and `run` save missing sets in the personal `packages.jsonl` once it is 00:00 UTC on the third day after the engine's first upload date, using the highest final companion versions uploaded by then.
+Before each offline page build, run `python3 -B next/releases.py packages mlx --into next/lists/packages.jsonl` with network access to fill gaps among the ten newest releases, then rebuild to include records that lacked a line.
 
 ## Models and files
 

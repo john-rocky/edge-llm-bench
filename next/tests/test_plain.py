@@ -119,6 +119,11 @@ class Fastest(Plain):
         for orders in (False, True):
             self.assertEqual(self.shown(xs, orders=orders)[REPLY], "b")
 
+    def test_a_package_is_no_remark(self):
+        """Of two that print the same speed the newer one is shown, whatever packages ran it."""
+        self.lists["runtimes"]["reed"]["programs"] = {"linux-x64": dict(python=["reed", "read", "helper"])}
+        self.assertEqual(self.shown([run("old", speed=40, packages={"reed": "1"}), run("new", speed=40, packages={"reed": "2", "read": "3", "helper": "5"}, release=2, day="2026-02-02")])[REPLY], "new")
+
     def test_two_programs_that_print_the_same_speed(self):
         self.lists["runtimes"]["reed"]["counted_apart"] = ["read", "other"]
         self.lists["measures"][REPLY]["digits"] = 1

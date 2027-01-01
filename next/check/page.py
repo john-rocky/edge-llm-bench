@@ -250,6 +250,8 @@ def sections(replay, key, ref, mixed):
             pool.newer_set(n),
             failed and "a newer release is not shown: its file failed the check of its answers",
             newer and not complete and "a newer release has no complete set yet"], ms)
+        for i, word in enumerate(n.companions, 1):
+            releases[i / (len(n.companions) + 1),word].extend(ms)
         aside_words = aside_texts(b, n, asides, ms, details)
         collect(details, [
             view.get("one_day") and elsewhere(b,n,view),

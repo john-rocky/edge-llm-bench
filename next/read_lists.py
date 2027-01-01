@@ -37,6 +37,7 @@ _LISTS = {
     "answers": ("mark", {"ok": bool}),
     "reasons": ("machine processor runtime model", {"text": str}),
     "releases": ("runtime release", {}),
+    "packages": ("runtime release", {"packages": dict, "pip": str}),
     "sets": ("set", {}),
     "options": ("id", {"value": object}),
     "notes": ("title", {"text": str}),
@@ -162,6 +163,20 @@ def release_of(lists, runtime, text):
             return release_text(match[1]), line["build"]
     return release_text(text), None
 
+def package_names(entry, record=None):
+    """The engine first, then the packages that run it."""
+    names = next((names for spec in entry.get("programs", {}).values()
+                  if len(names := engines.packages(spec)) > 1), ())
+    if record and entry.get("counted_apart") and record.get("program") not in set(names).intersection(entry["counted_apart"]):
+        return ()
+    return names
+
+def package_set(lists, record):
+    """Only listed packages, in the order of the runtime entry."""
+    entry = lists.get("runtimes", {}).get(record["runtime"], {})
+    found = record.get("packages")
+    return {p: found[p] for p in package_names(entry, record) if p in found} if isinstance(found, dict) else {}
+
 def _value(v):
     v = int(v) if isinstance(v, float) and v.is_integer() else v
     return str(v).lower() if isinstance(v, (int, float)) else v
@@ -172,7 +187,7 @@ def _signature(facts):
 def _names(values):
     return isinstance(values, list) and all(isinstance(v, str) and v for v in values)
 
-def _fields(row, needed):
+def _fields(row, needed, name=None):
     for field, kind in needed.items():
         v = row.get(field)
         valid = type(v) in kind if isinstance(kind, tuple) else isinstance(v, kind)
@@ -180,6 +195,8 @@ def _fields(row, needed):
             word = "invalid" if field in row else "missing"
             use = {str: "text", list: "a list", dict: "an object", bool: "true or false",
                    object: "a value", (int, float): "a number"}
+            if name == "packages":
+                raise ValueError(f'Give "{field}" {use[kind]}.')
             raise ValueError(f'{word} {field}. Give "{field}" {use[kind]}.')
 
 def _check_key(name, key):
@@ -244,7 +261,12 @@ def told_about_thinking(model, runtime):
     return say.get(runtime) if isinstance(say, dict) else say
 
 def _check(name, row, needed):
-    _fields(row, needed)
+    _fields(row, needed, name)
+    if name == "packages":
+        versions = row["packages"]
+        if len(versions) < 2 or not all(isinstance(v, str) and re.fullmatch(r"\d[\w.+!-]*", v)
+                                        for v in [row["pip"], *versions.values()]):
+            raise ValueError("Give a version for pip and each package.")
     if name == "machines" and (type(row.get("replies", 1)) is not int or row.get("replies", 1) < 1):
         raise ValueError('invalid replies. Give a positive whole number such as "replies": 2.')
     if name == "machines" and not (type(row.get("rest", 0)) in (int, float) and 0 <= row.get("rest", 0) < float("inf")):
@@ -437,10 +459,10 @@ class Lists(dict):
         file = self["files"][file] if isinstance(file, str) else file
         return [r for r in self.get("runtimes", {}).values() if file["kind"] in r["kinds"]]
 
-    def _load(self, path, data):
-        single = path.suffix == ".json"
+    def _load(self, path, data, name=None):
+        single = not name and path.suffix == ".json"
         shipped = _HERE / "lists" in path.parents
-        name = "runtimes" if single else path.stem
+        name = name or ("runtimes" if single else path.stem)
         rows = self.setdefault(name, {})
         fields, needed = _LISTS.get(name, _BY_ID)
         keys = dict.fromkeys(fields.split(), str)
@@ -461,10 +483,14 @@ class Lists(dict):
                     row = decoder.decode(text)
                 if not isinstance(row, dict):
                     raise BrokenList(f"column {len(text)-len(text.lstrip())+1} needs a JSON object. Use braces.")
-                _fields(row, keys)
+                _fields(row, keys, name)
                 key = key_of(name, row)
                 if name == "releases":
                     key = self._spelled.setdefault((key[0], release_text(key[1])), key)
+                if name == "packages":
+                    key = key[0], release_text(key[1])
+                    if row.get("out") or key in rows and any(rows[key][0][1].get(k) != row.get(k) for k in ("pip", "packages")):
+                        raise BrokenList(f"The packages and pip for {key!r} cannot be changed.")
                 if single and key != path.stem:
                     raise ValueError(f'wrong runtime id. Use "id":"{path.stem}".')
                 _check_key(name, key)
@@ -506,6 +532,11 @@ class Lists(dict):
         self.faults.append(fault)
 
     def _problem(self, name, row, at, patterns):
+        if name == "packages":
+            names = package_names(self.get("runtimes", {}).get(row["runtime"], {}))
+            if set(names) != row["packages"].keys() or row["packages"][names[0]] != release_text(row["release"]):
+                return f"{at}: Give the listed packages of {row['runtime']} with the engine at {row['release']}."
+            return
         for target, key in _references(name, row):
             ref = self.get(target, {}).get(key)
             if ref is None:
@@ -563,7 +594,7 @@ class Lists(dict):
                 if name in ("machines", "runtimes") and (why := engines.default_error(row, self.get("runtimes", {}) if name == "machines" else None)):
                     self.faults.append(f"{at}: {why}")
                     continue
-                if name in ("columns", "files", "tasks", "forms", "cautions", "bounds", "asides") and (error := self._problem(name, row, at, patterns)):
+                if name in ("columns", "files", "tasks", "forms", "cautions", "bounds", "asides", "packages") and (error := self._problem(name, row, at, patterns)):
                     self.faults.append(error)
                     continue
                 rows[key], self._locations[name, key] = row, at
@@ -575,7 +606,7 @@ class Lists(dict):
 
     def _validate(self):
         patterns = {}
-        for name in sorted(self, key=lambda name: name in ("columns", "files", "cautions", "bounds", "asides", "machines")):        # what a line names is there before it
+        for name in sorted(self, key=lambda name: name in ("columns", "files", "cautions", "bounds", "asides", "machines", "packages")):        # what a line names is there before it
             if name != "forms":
                 self._keep_good(name, patterns)
         columns = self.get("columns", {})
@@ -789,6 +820,37 @@ def _replace(path, data):
         Path(tmp.name).replace(path)
     finally:
         Path(tmp.name).unlink(missing_ok=True)
+
+def append_packages(path, lines, runtimes, tell=print):
+    """Keep earlier lines byte for byte, including ones written during lookup."""
+    def show(line):
+        return ", ".join(f"{p} {v}" for p, v in line["packages"].items()) + ", pip " + line["pip"]
+    def checked(data):
+        book = Lists()
+        book._local, book._slots = {}, {}
+        book._load(path, data, "packages")
+        book["runtimes"] = runtimes
+        book._keep_good("packages", {})
+        if book.faults:
+            raise BrokenList(book.faults[0])
+        return book["packages"]
+    with _locked(path.parent):
+        data = path.read_bytes() if path.exists() else b""
+        saved = checked(data)
+        more, changed = [], {}
+        for line in lines:
+            key = line["runtime"], release_text(line["release"])
+            if key not in saved:
+                more.append(json.dumps(line) + "\n")
+            elif any(saved[key][k] != line[k] for k in ("packages", "pip")):
+                changed[key] = saved[key]
+                tell(f"The sets differ. Keeping {show(saved[key])} instead of {show(line)}")
+        if more:
+            gap = b"\n" if data and not data.endswith(b"\n") else b""
+            result = data + gap + "".join(more).encode()
+            checked(result)
+            _replace(path, result)
+        return changed
 
 def add_line(folder, name, entry):
     return add_lines(folder, [(name, entry)])[0]

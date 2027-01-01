@@ -5,10 +5,10 @@
   "kinds": [
     "mlx"
   ],
-  "releases": "pypi:mlx-lm",
+  "releases": "pypi:mlx",
   "programs": {
     "mac-arm64": {
-      "python": "mlx-lm",
+      "python": ["mlx", "mlx-lm"],
       "program": "python",
       "environment": {
         "HF_HUB_OFFLINE": "1",

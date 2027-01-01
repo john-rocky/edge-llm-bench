@@ -4,9 +4,9 @@ import re
 from functools import lru_cache
 from pathlib import Path
 try:
-    from .. import read_lists
+    from .. import engines, read_lists
 except ImportError:
-    import read_lists
+    import engines, read_lists
 
 read = read_lists.read
 
@@ -66,10 +66,17 @@ def index(lists):
     tables['_notes']=getattr(lists,'notes',[])
     tables['sets'] = {x['set']:x for x in entries(lists,'sets')}
     tables['releases'] = {(x['runtime'],x['release']):x for x in entries(lists,'releases')}
+    tables['packages'] = {(x['runtime'],read_lists.release_text(x['release'])):x for x in entries(lists,'packages')}
     tables['devices'] = {k:x for x in entries(lists,'machines') for k in x.get('also',[])}
     tables['devices'].update({x['id']:x for x in entries(lists,'machines')})
     tables['arms'] = {k:(x['id'],v) for x in entries(lists,'runtimes') for k,v in x.get('also',{}).items()}
     tables['engines'] = {x['id']:x for x in entries(lists,'runtimes')}
+    tables['aliases'] = {(rt, p):p for rt, entry in tables['engines'].items() for p in read_lists.package_names(entry)}
+    for line in entries(lists,'today_names'):
+        rt, name = line.get('runtime'), line.get('name')
+        if (rt,name) in tables['aliases'] and (alias := line.get('when',{}).get('program')):
+            tables['aliases'][rt,alias] = name
+            tables['arms'].setdefault(alias, (rt,line.get('processor')))
     tables['extra_files'] = {x['mark']:x for x in entries(lists,'files-more')}
     if hasattr(lists,'file_of'):
         tables['find'] = lists.file_of
@@ -82,6 +89,44 @@ def index(lists):
         tables['find'] = names.get
     tables['model_of'] = getattr(lists,'model_of',lambda key:None)
     return tables
+
+
+def package_error(tables, record, original):
+    """Check each record before any passes are joined into a launch."""
+    runtime = record.get('runtime')
+    entry = tables['engines'].get(runtime, {})
+    arm, aliases = record.get('_', {}).get('arm'), tables['aliases']
+    if name := (arm != runtime and aliases.get((runtime, arm))) or aliases.get((runtime, record.get('program'))):
+        record['program'] = name
+    names = read_lists.package_names(entry, record)
+    if not names:
+        return
+    tag = read_lists.release_text(record.get('release'))
+    line = tables['packages'].get((runtime, tag))
+    if not line:
+        return (f"{runtime} {tag} has no settled packages yet. "
+                f"Run python3 -B next/releases.py packages {runtime} --release {tag} --into next/lists/packages.jsonl and rebuild.")
+    listed = set(map(engines.package_name, names))
+    said = []
+    for source in (original, original.get('details')):
+        if isinstance(source, dict):
+            for key in ('engineArtifact', 'engine_artifact'):
+                said.extend(re.findall(r'(?<![\w.-])([\w.-]+)\s+(\d[\w.+!-]*)', str(source.get(key))))
+    for versions in (original.get('packages'), (original.get('conditions') or {}).get('engines')):
+        if isinstance(versions, dict):
+            said.extend(versions.items())
+    try:
+        versions = engines.package_versions((p,v) for p,v in said if engines.package_name(p) in listed)
+    except ValueError as why:
+        return str(why)
+    found = {p:versions.get(engines.package_name(p)) for p in names}
+    if not all(isinstance(v,str) and v for v in found.values()):
+        return f"The record does not name all the packages of {runtime} {tag}."
+    if found != line['packages']:
+        def show(versions):
+            return ' and '.join(f"{p} {versions[p]}" for p in names)
+        return f"The record names {show(found)} but {runtime} {tag} uses {show(line['packages'])}."
+    record['packages'] = found
 
 
 def complete(tables,row):

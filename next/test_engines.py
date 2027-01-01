@@ -632,10 +632,23 @@ class Entries(unittest.TestCase):
                                "--cpu_threads", "4"], {}), engines.command(entry, "/run", values, {"threads": 4}, "cpu"))
             self.assertIsNone(engines.ran_on(entry, "cpu", log("executorch-stats"), b""))
 
+    def test_several_packages(self):
+        entry = self.entry("mlx")
+        def faults(releases, python):
+            spec = dict(entry["programs"]["mac-arm64"], python=python)
+            return [f for f in map(str, engines.faults_of(dict(entry, releases=releases, programs={"mac-arm64": spec}), "entry")) if "python" in f]
+        self.assertEqual([], faults("pypi:mlx", ["mlx", "mlx-lm"]))
+        self.assertEqual([], faults({"from": "pypi:mlx"}, ["mlx", "mlx-lm"]))
+        self.assertEqual(["mlx-lm"], engines.packages(dict(python="mlx-lm")))
+        self.assertEqual([], faults("pypi:mlx-lm", "mlx-lm"))
+        for releases, python in (("pypi:mlx-lm", ["mlx", "mlx-lm"]), ("pypi:mlx", ["mlx", "mlx"]), ("pypi:mlx", []), ("pypi:mlx", ["mlx", 3])):
+            with self.subTest(releases, python=python):
+                self.assertTrue(faults(releases, python))
+
     def test_mlx(self):
         entry = self.entry("mlx")
-        self.assertEqual("pypi:mlx-lm", entry["releases"])
-        self.assertEqual(("mlx-lm", "python"), tuple(entry["programs"]["mac-arm64"][k] for k in ("python", "program")))
+        self.assertEqual("pypi:mlx", entry["releases"])
+        self.assertEqual((["mlx", "mlx-lm"], "python"), tuple(entry["programs"]["mac-arm64"][k] for k in ("python", "program")))
         values = dict(file="Example 2B", program="python", prompt_file="{tokens}", tokens=40, draft="draft file", replies=5)
         self.assertNotIn("context", entry["settings"])
         settings = dict(draft=True, kv_cache=4, thinking=False)

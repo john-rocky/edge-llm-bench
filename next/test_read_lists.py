@@ -45,6 +45,28 @@ class Folder(unittest.TestCase):
 
 
 class Reader(Folder):
+    def test_packages(self):
+        names = {"mlx":"1", "mlx-lm":"2"}
+        line = dict(runtime="mlx", release="1", packages=names, pip="26.3.1")
+        self.put("runtimes", json.loads((HERE / "lists/runtimes/mlx.json").read_bytes()))
+        for bad in [dict(line, pip=""), dict(line, pip=1), dict(line, packages=[]),
+                    *(dict(line, packages=p) for p in ({"mlx":"1"}, dict(names, mlx="2"),
+                                                       dict(names, extra="1"), {"mlx":"1","mlx-lm":2}))]:
+            with self.subTest(bad=bad):
+                self.put("packages", bad)
+                book = bench.read(self.root)
+                self.assertEqual({}, book["packages"])
+                self.assertEqual(1, len(book.faults))
+                self.assertIn("packages.jsonl:1:", book.faults[0])
+                self.assertNotIn(". Give", book.faults[0])
+        self.put("packages", line)
+        self.put("packages", line, folder=self.mine)
+        self.assertEqual(line, bench.read(self.root, self.mine)["packages"]["mlx","1"])
+        for bad in (dict(line, packages={"mlx":"1","mlx-lm":"3"}), dict(line, release="v1", pip="25")):
+            self.put("packages", bad, folder=self.mine)
+            with self.assertRaisesRegex(bench.BrokenList, "packages.jsonl:1"):
+                bench.read(self.root, self.mine)
+
     def test_measure_digits(self):
         invalid = [None, [], [[1, 0]], [[0, 1], [0, 2]], [[1, 1], [2, 1], [0, 0]],
                    [[False, 1]], [[0]], [["0", 2]], [1], [[0, 0, 2]]]

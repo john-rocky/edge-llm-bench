@@ -37,7 +37,10 @@ def metadata(x, lists):
 def instant(x):
     if not x.get("start"):
         return float("-inf")
-    d = datetime.fromisoformat(x["start"].replace("Z", "+00:00"))
+    try:
+        d = datetime.fromisoformat(x["start"].replace("Z", "+00:00"))
+    except ValueError:  # Python 3.9 needs help with times such as 11:00:00.1+0530.
+        d = datetime.strptime(x["start"], "%Y-%m-%dT%H:%M:%S.%f%z")
     return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp()
 
 def aggregate(xs, samples):
@@ -147,6 +150,7 @@ def number_words(book,n):
     words.extend(book.measures[m]["label"]+": "+text for m,items in n.clocks.items() for text in items)
     words.extend(book.measures[m]["label"]+": "+n.incomplete[m] for m in book.measures
                  if m in n.incomplete and n.incomplete[m] != n.short)
+    words.extend(n.companions)
     words.extend(book.aside_text(k) for k in n.asides)
     if n.x.get("draft"):
         words.append(helper(n.x["draft"]))
@@ -249,7 +253,10 @@ class Number:
                                       for m in book.aside(w).get("measures", self.values)}
         self.mixed = mixture(x["file"].get("mix"), (x.get("conditions") or {}).get("bits"))
         self.labels = width_labels(xs)
-        self.words = number_words(book,self)
+        packages = read_lists.package_set(book.lists, x)
+        self.companions = [f"with {p} {v}" for p,v in list(packages.items())[1:]]
+        words = number_words(book,self)
+        self.words = [w for w in words if w not in self.companions]
         self.data = {k:x[k] for k in ("runtime","release","day","settings","program","unit","system","context",
                                        "draft","conditions","purpose","prompt","command") if k in x}
         # Older launches may have a start without supplying a reader date.
@@ -267,9 +274,9 @@ class Number:
         for value in display.values():
             if "order" in value:
                 value["order"] = {k:printed(v) for k,v in value["order"].items()}
-        self.data.update(session=x.get("set"), known={k:v for k,v in known.items() if v=="name"},
+        self.data.update(packages=packages, session=x.get("set"), known={k:v for k,v in known.items() if v=="name"},
                          runs=len(xs), passes=passes, records=record_count,
-                         source=(book.options.get("source_base") or "")+self.paths[0], notes=self.notes, words=self.words, asides=list(self.asides), watch=watch, values=display, reply_tokens=printed(self.reply),
+                         source=(book.options.get("source_base") or "")+self.paths[0], notes=self.notes, words=words, asides=list(self.asides), watch=watch, values=display, reply_tokens=printed(self.reply),
                          complete=not self.short, launches=self.ids, answers=text, labels=self.labels)
         self.data["uncoloured"] = uncoloured(book, self)
         self.data = {k:v for k,v in self.data.items() if present(v)}

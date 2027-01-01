@@ -1460,6 +1460,8 @@ def reply_counts_first_token(d):
     rate, tokens, wall = (m.get(k) for k in ("decodeTokensPerSecond", "generatedTokenCount", "decodeTokensPerSecondWallClock"))
     if not (rate and tokens and tokens > 1) or task.startswith("endurance"):
         return False
+    if runtime.startswith("mlx") and (d.get("provenance") or {}).get("harness") == "next/run.py":
+        return False        # the programs of next/programs count the steps themselves
     if platform_of(d) in ("mac", "ios"):
         if runtime.startswith("llama.cpp-drafter-"):  # llama-server already divides N - 1 by the time between tokens
             return False

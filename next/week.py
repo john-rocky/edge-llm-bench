@@ -110,14 +110,15 @@ def speed(name,o,again,watch,view,lists):   # Summarize the speed comparison for
         a,b = (numbers[str(p[k])]["values"].get(p["measure"],{}).get("v") for k in ("old","new"))
         if not (a and b): continue
         sure = p["call"] in ("slower","faster")     # For the first available measure, prefer the largest confirmed change, then use page order.
-        found.append((kinds[p["measure"]],not sure,-abs(p["pct"] or 0)*sure,rows[p["row"]],p["call"],a,b))
+        found.append((kinds[p["measure"]],not sure,-abs(p["pct"] or 0)*sure,rows[p["row"]],p["call"],a,b,p.get("packages",[])))
     if not found: return f"{name} {old} -> {new}: no usable comparison for these releases on this machine"
-    at,_,move,row,way,a,b = min(found); m,r = view["measures"][at],view["rows"][row]
+    at,_,move,row,way,a,b,packages = min(found); m,r = view["measures"][at],view["rows"][row]
+    versions = " -> ".join(packages) if packages else f"{name} {old} -> {new}"
     more = len({f[3] for f in found if f[0]==at})-1
     said = (f"{-move:.0f} percent {way}" if way in ("slower","faster") else
             "too small a move to report" if way=="small" else "not decided")
     where = ", ".join((m["label"],r["model"],r["task"],r["processor"]))+f"; {more} more in watch.json"*bool(more)
-    return f"{name} {old} -> {new}: {shown(a)} -> {shown(b)} {m['unit']}, {said} ({where})"
+    return f"{versions}: {shown(a)} -> {shown(b)} {m['unit']}, {said} ({where})"
 def machine(stack, serial):   # the lock that run.py holds while it measures
     import places
     try: stack.enter_context(places.hold(serial or "here"))
@@ -300,24 +301,42 @@ def wished(name,entry,last,orders,cutoff,a,on,lists,idle,say,waiting):
         except Exception as exc: idle.append(f"{name} {old} -> {new} not once more, {exc}")
     if lost: say.append(f"{name}: {len(lost)} not once more, run.py cannot measure "+lost[0]+", ..."*(len(lost)>1))
     return o
-def discover(name,entry,last,orders,cutoff,args,lists,idle,a,host,waiting,builds,seats_open,say):
+def discover(name,entry,last,orders,cutoff,args,lists,idle,a,host,waiting,builds,status,say):
     import engines, releases
     old,extra,rank,source = last and last["cause"]["new"],"",None,entry.get("releases")
     key = lambda t: one(lists,name,t)
     if source:
-        with ThreadPool(1) as pool: known = pool.apply_async(releases.known,(entry,None,host,builds)).get(NET)
+        spec = entry["programs"][host]
+        several = len(engines.packages(spec))>1
+        def tell(why): say.append(f"{name}: {why}")
+        options = dict(book=lists,dry=a.dry_run,tell=tell) if several else {}
+        with ThreadPool(1) as pool: known = pool.apply_async(releases.known,(entry,None,host,builds),options).get(NET)
         early = isinstance(source,dict) and source.get("early")      # as run.py takes them
         known = [r for r in known if early or not r.early]
         if not known: raise ValueError(name+" has no releases")
         line = lambda r: lists.get("releases",{}).get((name,r.name))
         order_of = lambda r: line(r).get("order") if line(r) else r.order       # what a list says goes before the name
         known.sort(key=lambda r: order_of(r) or [],reverse=True)
-        top = next((n for n,r in enumerate(known) if r.there),len(known))
-        if top: extra = f" ({', '.join(r.name for r in known[:top])} has no files for {host} yet)"
-        if top==len(known): return waiting.append(dict(what=name,why=extra[2:-1]))
+        if several:
+            with ExitStack() as hold:
+                if not a.dry_run: machine(hold,a.on)
+                try: chosen,_ = releases.first_usable(entry,known,host,tell,install=not a.dry_run)
+                except releases.BadRelease as why: return waiting.append(dict(what=name,why=str(why)))
+            top = known.index(chosen)
+            for note in chosen.notes: tell(note)
+            live = {key(r.name):r for r in known if r.there}
+            if old and key(old) not in live:
+                if not any(key(old)==key(r.name) for r in known): tell(f"{old} has no live files")
+                last = next((o for o in reversed(orders) if "again" not in o["cause"]
+                             and key(o["cause"]["new"]) in live and status(o)=="done"),None)
+                old = last and last["cause"]["new"]
+        else:
+            top = next((n for n,r in enumerate(known) if r.there),len(known))
+            if top: extra = f" ({', '.join(r.name for r in known[:top])} has no files for {host} yet)"
+            if top==len(known): return waiting.append(dict(what=name,why=extra[2:-1]))
         new,rank,tags = known[top].name,order_of(known[top]),[r.name for r in known]; keys = [*map(key,tags)]
         wait = orders[-1]["cause"] if orders else {}
-        if wait.get("rank") and rank and wait["rank"]>rank and "again" not in wait and seats_open(orders[-1]):
+        if wait.get("rank") and rank and wait["rank"]>rank and "again" not in wait and status(orders[-1])=="open":
             return idle.append(f"{name} {wait['new']} waits{extra}")
         if old and key(new)!=key(old):
             prev = last["cause"]["rank"]
@@ -334,6 +353,10 @@ def discover(name,entry,last,orders,cutoff,args,lists,idle,a,host,waiting,builds
         if not left: return idle.append(f"{name} {new[:19]}{extra}")
         old = last["cause"]["old"]
     elif not source or not young: old = None
+    if source and several and old:
+        if key(old) not in live: old = None
+        else:
+            for note in live[key(old)].notes: tell(note)
     same = lambda c: "again" not in c and [key(c["new"]),key(c["old"]),c.get("only",[])]==[key(new),key(old),left]
     if any(same(o["cause"]) and stamp(o["made"])>cutoff for o in orders): return idle.append(f"{name} {new}{extra}")
     pick = (["--file",*left] if left else [])+(["--release",*filter(None,[old,new])] if source else [])
@@ -371,6 +394,10 @@ def tick(a,ans,say,idle,moved,stack):
         if "debt" not in o: o["debt"] = checked(plan.owed(o["wanted"],fs))
         states = {v["state"] for v in o["debt"].values()}
         if states=={"done"}: return "done"
+        entry = o["wanted"]["lines"]["runtimes"].get(o["cause"]["runtime"], {})
+        if len(engines.packages(entry.get("programs",{}).get(host,{})))>1:
+            import releases
+            if why := releases.stopped(entry,o["cause"],host): o["stop"] = why
         if len(fs)>=6: o["stop"] = "6 sittings"
         if stamp(o["made"])<=cutoff: o["stop"] = "28 days old"
         return "open" if states & {"owed","busy"} and not o.get("stop") else "given_up"
@@ -438,12 +465,16 @@ def tick(a,ans,say,idle,moved,stack):
             if a.model and hasattr(lists,"files_for") and not any(lists.files_for(name,m) for m in a.model): continue
             if group and seats[group[-1]["id"]] and status(group[-1])=="open": continue
             last = next((o for o in reversed(group) if "again" not in o["cause"] and status(o)=="done"),None)
-            o = discover(name,entry,last,group,cutoff,args,lists,idle,a,host,ans["waiting"],builds,
-                         lambda x: status(x)=="open",say)
+            o = discover(name,entry,last,group,cutoff,args,lists,idle,a,host,ans["waiting"],builds,status,say)
             # a wish takes the place of no order that waits, and what this start measured is not in the page yet
             if not o and not (group and status(group[-1])=="open") and not any(x["id"] in fresh for x in group):
                 o = wished(name,entry,last,group,cutoff,a,on,lists,idle,say,ans["waiting"])
             if not o: continue
+            if len(engines.packages(entry["programs"][host]))>1:
+                import releases
+                if why := releases.stopped(entry,o["cause"],host):
+                    idle.append(f"{name}: {why}")
+                    continue
             if not dry:
                 p = store/(o["made"].replace(":","")+"-"+o["id"]+".json")
                 part = p.with_suffix(".part"); part.write_text(json.dumps(o),encoding="utf8")

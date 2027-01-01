@@ -108,6 +108,12 @@ class NewRecords(unittest.TestCase):
             self.assertEqual(row['details'][k], d[k])
         self.assertNotIn('form', row)
 
+    def test_the_script_of_a_package(self):
+        packages = {'mlx':'0.33.0', 'mlx-lm':'0.32.2'}
+        way = dict(program='mlx_replies.py')
+        row = one(record(program='mlx-lm', packages=packages, way=way))
+        self.assertEqual((row['program'],row['way'],row['packages']), ('mlx-lm',way,packages))
+
     def test_rounds(self):
         data = ten()
         snapshot = copy.deepcopy((data,TABLES))

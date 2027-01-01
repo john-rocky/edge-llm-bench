@@ -480,6 +480,46 @@ class Garden(unittest.TestCase):
                 except ChildProcessError: pass
 
 class Cases(Garden):
+    def test_mlx(self):
+        """Only a settled set that pip accepts can get an order."""
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        import releases, week
+        mine = patch.dict(os.environ,BENCH_MINE=str(self.home/"lists"))
+        mine.start()
+        self.addCleanup(mine.stop)
+        entry = read(HERE/"lists/runtimes/mlx.json")
+        pages = {"mlx": {"0.32.3": "09-29T00:14", "0.32.4": "10-14T21:15", "0.32.5": "11-25T05:32", "0.33.0": "12-18T07:27"},
+                 "mlx-lm": {"0.32.0": "10-01T04:44", "0.32.1": "10-15T21:22", "0.32.2": "10-16T02:49",
+                            "0.32.3": "10-17T00:30", "0.33.1": "12-22T09:00", "0.34rc1": "12-23T12:00"}}
+        def request(url, **kw):
+            return dict(releases={v:[dict(filename="a.whl", url="", upload_time_iso_8601="2026-"+t+":00Z", yanked=v=="0.32.2")]
+                                  for v,t in pages[url.split("/")[-2]].items() if t[:5]<=day})
+        def fetch(entry, release, platform, again=False):
+            name = release.name
+            if name in refused: raise releases.BadRelease(f"mlx {name} and mlx-lm 0.32.3 cannot be installed together")
+        def plan(cmd, *args):
+            return dict(rows=[dict(id="r",asked=dict(release=cmd[-1]))],base=[]),[],[]
+        for day,refused,new in (("10-16", [], "0.32.3"), ("10-17", [], "0.32.4"), ("11-27", [], "0.32.4"), ("11-28", [], "0.32.5"),
+                                ("12-20", [], "0.32.5"), ("12-21", [], "0.33.0"), ("12-31", [], "0.33.0"),
+                                ("12-31", ["0.33.0"], "0.32.5"), ("12-31", pages["mlx"], None)):
+            now = datetime.datetime.fromisoformat("2026-"+day).replace(tzinfo=datetime.timezone.utc).timestamp()
+            with self.subTest(day,refused=refused), patch.object(releases,"request",request), patch.object(releases,"time",lambda:now), \
+                    patch.object(releases,"fetch",fetch), patch.object(week,"machine"), patch.object(week,"planned",plan), patch.object(week,"validate"):
+                waiting,say = [],[]
+                o = week.discover("mlx",entry,None,[],0,[],{},[],SimpleNamespace(on=None,dry_run=False,results=self.results),"mac-arm64",waiting,[None],None,say)
+                self.assertEqual(new, o and o["cause"]["new"])
+                if refused:
+                    self.assertIn("mlx: mlx 0.33.0 and mlx-lm 0.32.3 cannot be installed together", say)
+                if not new:
+                    self.assertEqual([dict(what="mlx",why="none of its releases can be installed here")],waiting)
+                    continue
+                self.assertEqual(new=="0.32.4", any("mlx-lm 0.32.2" in s and "withdrawn" in s for s in say))
+                late = {"0.32.3":"0.32.2 of 2026-10-16","0.32.4":"0.32.3 of 2026-10-17"}.get(new)
+                if day=="12-31": late = "0.33.1 of 2026-12-22"
+                self.assertEqual(bool(late), any("came after" in s for s in say))
+                if late: self.assertTrue(any(f"mlx-lm {late} came after {new}" in s for s in say),say)
+
     def test_first(self):
         a = self.go(names=["pear","nut"], tags=["v2","v1"], move=True, code=10)
         self.assertEqual(a["measured"], ["s000","s001"])

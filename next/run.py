@@ -215,6 +215,22 @@ def for_one(words, rid, *without):
 
 def versions(entry, a, where, platform, builds):
     source = entry.get("releases")
+    spec = entry.get("programs", {}).get(platform, {})
+    if source and not a.dry_run and len(engines.packages(spec)) > 1:
+        names = a.release or ["newest"]
+        install = "newest" in names and not a.plan_only and bool(a.download)
+        choices = releases.known(entry, None, platform, builds, dry=not install, tell=say, names=names)
+        try:
+            newest = getattr(a, "installed", {}).get(entry["id"])
+            if isinstance(newest, Exception): raise newest
+            if "newest" in names and not newest:
+                newest = releases.first_usable(entry, choices, platform, say, install=False)[0]
+                if install and hasattr(a, "to_install"):
+                    a.to_install[entry["id"]] = entry, [r for r in choices if r.there]
+            picked = [newest if tag == "newest" else releases.requested(choices, tag) for tag in names]
+        except ValueError as why:
+            raise SelectionError(str(why)) from None
+        return {r.name: r.display_day or r.day for r in picked}
     try:
         known = releases.known(entry, None, platform, builds) if not a.dry_run and (source or "version" in entry) else []
     except (ValueError, OSError):
@@ -241,7 +257,7 @@ def versions(entry, a, where, platform, builds):
         tags = [newest]
     if source and not a.dry_run and None in tags:
         raise ValueError(f"{where}: no stable release. Try --release with a tag")
-    return {tag: next((r.day for r in found.values() if r.name == tag), None) for tag in tags}
+    return {tag: next((r.display_day or r.day for r in found.values() if r.name == tag), None) for tag in tags}
 
 def kind_unsaid(at, engine, settings, draft):
     """The sentence for a draft whose kind nobody says, where the program has to be told it."""
@@ -979,6 +995,8 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
         if word.startswith("{programs}/"):
             name = Path(word).name
             break
+    packages = engines.packages(spec)
+    counted = next((p for p in packages if p in entry.get("counted_apart", ())), name)
     way = {"runner": "next/run.py", "program": name, "release file": "a path" if own else " + ".join(releases.names_of(spec, "{release}")) if "archive" in spec else "a package",
            "prompt version": task.get("version") or "original"}
     if chat is not None:
@@ -997,12 +1015,14 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
         beside["during"] = {"clock_limit": lowest}
     record.update(start=start, state=dict(before=before, after=after, **beside), command=command,
                   model=q["model"], task=q["task"], prompt=task.get("version") or "original", prompt_mark=prompt_mark,
-                  runtime=rid, program=name, program_mark=program_mark, builds=[program_mark], program_from="path" if own else "release",
+                  runtime=rid, program=counted, program_mark=program_mark, builds=[program_mark], program_from="path" if own else "release",
                   release=tag, order=list(map(int, re.findall(r"\d+", tag or ""))) or None,
                   release_day=datetime.fromtimestamp(path.stat().st_mtime).date().isoformat() if own else doc["days"][rid].get(tag),
                   file=info, draft=draft if q["conditions"]["draft"] else None,
                   conditions=q["conditions"], settings=fixed, way=way,
                   asked_context=told_length, context=record["context"] or told_length)     # a program may reserve more than it is asked for
+    if len(packages) > 1:
+        record["packages"] = releases.installed(spec, folder)
     return record, done
 
 def column_message(column, book):
@@ -1095,8 +1115,9 @@ def summary(folder, doc, state):
     at, here = folder.parent.absolute(), Path.cwd()
     print("Make the table: python3 next/make.py", add.join(["--records", (at.relative_to(here) if here in at.parents else at).as_posix(), "--out", "mine/page"]))
 
-def execute(a, place):
+def execute(a, place, installed=None):
     facts, book = place.facts(), read_lists.read()
+    a.to_install, a.installed = {}, installed or {}
     for note in itertools.chain(book.faults, read_lists.mine_notes(book)):
         say(note)
     folder, doc = (ready_plan(a, facts, place.platform, book) if a.again or a.plan
@@ -1151,6 +1172,15 @@ def execute(a, place):
         say(f"To fetch: {len(missing) - unsaid} files, {size / 1e9:g} GB" + (f", plus {unsaid} with unknown size" if unsaid else ""))
         if budget and (size > budget.left or unsaid and not a.download):
             raise SelectionError(f"That is more than {a.download:g} GB. Name a --model or a --file, or allow it with --download {max(1, math.ceil(size / 1e9))}")
+    # Only try pip once the known downloads fit. An older release can have different defaults.
+    changed = False
+    for rid, (entry, choices) in a.to_install.items():
+        if not any(q["runtime"] == rid and q["release"] == choices[0].name and key not in off for _, key, q in todo):
+            continue
+        try: a.installed[rid] = releases.first_usable(entry, choices, place.platform, say)[0]
+        except (ValueError, OSError) as error: a.installed[rid] = error
+        changed |= a.installed[rid] != choices[0]
+    if changed: return execute(a, place, a.installed)
     persistent, finished = False, 0
     script = Path(__file__).resolve()
     script = script.relative_to(Path.cwd()) if Path.cwd() in script.parents else script

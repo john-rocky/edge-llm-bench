@@ -265,8 +265,8 @@ class Choice:
             if release(n) > release(shown):     # failed and incomplete ones have a sentence of their own
                 return n["complete"] and n["checked"] is not False
             return release(n) == release(shown) and newer_set(n, shown)
-        has = set(map(self.said, shown["words"]))
-        unlike = lambda n: [w for w in n["words"] if self.said(w) not in has]
+        has = {self.said(w) for place, w in shown["words"] if place != output.PACKAGE}
+        unlike = lambda n: [w for place, w in n["words"] if place != output.PACKAGE and self.said(w) not in has]
         candidates = [n for n in ns if n is not shown and not any(n is o for o in others) and blocked(n) and unlike(n)]
         if fast and self.by_reply and F.SPEED in shown["values"]:
             speeds = {n["id"]: n["values"].get(F.SPEED, {}).get("v", 0) for n in candidates}

@@ -148,6 +148,26 @@ def main_rows(doc, name="pairs"):
 
 
 class WatchTests(unittest.TestCase):
+    def test_package_change(self):
+        from week import sentence
+        v, book = fixture([[2, 100], [2, 100], [3, 90], [3, 90]]), lists()
+        book["runtimes"]["rt"]["programs"] = {"mac-arm64": dict(python=["engine", "runner"])}
+        before = watch(v, book)
+        for n in v["numbers"].values():
+            n["packages"] = dict(engine=n["release"][1:], runner="4")
+        self.assertEqual(before, watch(v, book))
+        for n in v["numbers"].values():
+            if n["release"] == "v3": n["packages"]["runner"] = "5"
+        after = watch(v, book)
+        change, = after["changes"]
+        self.assertEqual((change["from"], change["to"]), (2, 4))
+        for text in ("engine 2 with runner 4", "engine 3 with runner 5"):
+            self.assertIn(text, sentence(change))
+            self.assertIn(text, str(main_rows(after)))
+        del v["numbers"]["4"]
+        v["rows"][0]["cells"]["rt"].update(all=[1, 2, 3], show=dict(newest={SPEED:3}))
+        self.assertEqual(change["facts"]["packages"], watch(v, book)["meta"]["unsettled"][0]["facts"]["packages"])
+
     def test_initial_lists(self):
         for path, data in initial():
             self.assertEqual(path.read_bytes(), data)

@@ -670,6 +670,7 @@ class ReplySpeed(unittest.TestCase):
         self.assertFalse(build_summary.reply_counts_first_token(d))
         self.assertFalse(build_summary.reply_counts_first_token(dict(d, runtime="mlx-swift")))
         self.assertTrue(build_summary.reply_counts_first_token(dict(d, runtime="core-ai")))       # it hands the stop token out and counts it
+        self.assertFalse(build_summary.reply_counts_first_token(dict(d, runtime="mlx-lm", provenance={"harness": "next/run.py"})))      # counted in steps already
         for runtime in ("mlx-lm", "mlx-vlm-drafter-off", "mlx-vlm-drafter-on"):                    # they count the stop token
             self.assertTrue(build_summary.reply_counts_first_token(dict(d, runtime=runtime)), runtime)
         d["metrics"]["stopReason"] = "length"

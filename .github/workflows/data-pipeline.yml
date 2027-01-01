@@ -1203,6 +1203,9 @@ jobs:
       - name: Release selection handles missing builds and chooses compatible packages.
         if: ${{ !cancelled() }}
         run: python next/test_releases.py
+      - name: Python releases settle their packages before installation and measurement.
+        if: ${{ !cancelled() }}
+        run: python next/test_packages.py
       - name: The runner checks model parts, starts engines and stops overdue processes.
         if: ${{ !cancelled() }}
         run: python next/test_run.py

@@ -1779,6 +1779,24 @@ class PageTests(unittest.TestCase):
             self.assertEqual(len(place.find("button", "data-star")), 1)
             self.assertFalse(place.find("small"))
 
+    def test_packages(self):
+        self.view = extended()
+        names = ["mlx 0.32.3 with mlx-lm 0.32.0", "mlx 0.33.0 with mlx-lm 0.32.2"]
+        self.view["changes"][0]["facts"] = dict(packages=names)
+        self.view["numbers"]["0"].update(words=["answers not checked", "with mlx-lm 0.32.2"], packages={"mlx":"0.33.0","mlx-lm":"0.32.2"})
+        words = ["older release", "with mlx-lm 0.32.2", "a newer release has no complete set yet"]
+        row = next(r for r in self.view["rows"] if r["id"] == "z")
+        row["cells"]["z"]["beside"]["now"] = [dict(text=w, details=True) for w in words]
+        result = self.draw(changes=True, open=["z"])
+        line = result.find("button", "data-change")[0].text
+        for name in names:
+            self.assertIn(name, line)
+        cell = result.places()["z", "z"]
+        self.assertIn(" · ".join(words), cell.attrs["title"])
+        self.assertNotIn("answers not checked", cell.attrs["title"])
+        self.assertIn("with mlx-lm 0.32.2", result.find("tr", "data-details")[0].text)
+        self.assertFalse(cell.find("button", "data-star"))
+
     def test_changes(self):
         self.view = extended()
         result = self.draw()

@@ -356,7 +356,7 @@ class Audit:
     def check_number(self, n, obj, links, watched):
         loc = self.at(n)
         fields = ("runtime","release","label","day","began","settings","program","unit","system","context","draft",
-                  "conditions","purpose","prompt","command","session","known","runs","passes","records",
+                  "conditions","purpose","prompt","command","session","known","runs","passes","records","packages",
                   "source","notes","answers","words","labels","order","checked","asides","reply_tokens","uncoloured")
         for k in fields:
             self.check(loc,k,obj.get(k,ABSENT),n.data.get(k,ABSENT))

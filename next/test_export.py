@@ -108,6 +108,7 @@ class Export(unittest.TestCase):
 
     def test_one_runtime_with_two_programs_or_thread_counts(self):
         cases = [("macOS 27.0", "mlx", "gpu", "mlx_lm.generate", {}, "mlx-lm"),
+                 ("macOS 27.0", "mlx", "gpu", "mlx-lm", {}, "mlx-lm"),
                  ("macOS 27.0", "mlx", "gpu", "another", {}, "mlx-swift"),
                  ("Windows 11", "litert-lm", "cpu", "p", {"threads": 4}, "litert-lm-cpu"),
                  ("Windows 11", "litert-lm", "cpu", "p", {"threads": 8}, "litert-lm-cpu-threads8"),

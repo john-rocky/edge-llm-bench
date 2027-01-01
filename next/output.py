@@ -9,6 +9,7 @@ import re
 F = import_module((__package__ + "." if __package__ else "") + "fields")
 measurements = import_module((__package__ + "." if __package__ else "") + "measurements")
 read_lists = import_module((__package__ + "." if __package__ else "") + "read_lists")
+PACKAGE = 7.5
 
 
 @lru_cache(maxsize=4096)
@@ -36,6 +37,7 @@ def display(n, names):
     hidden = ("history_rep", "required", "first_id", "known", "id", "condition", "machine", "processor",
               "model", "task", "start", "order", "complete", "told", "counted_by", "apart", "ran_on", "asked")
     result = {k: v for k, v in n.items() if k not in hidden and v not in (None, {}, [], "")}
+    if n["words"]: result["words"] = [word for _, word in n["words"]]
     result["order"] = n["order"]
     result["release"] = n["release"] or "not told"
     known = {k: origin for k, origin in n["known"].items() if origin == "name"}
@@ -236,8 +238,7 @@ def words(n, asides, measures, adjacent=False):
         yield 1, measurements.warning(n, n["required"])
     if n["file"].get("public") is False:
         yield 2, "file not public"
-    mix = shares(n["file"].get("mix") or "", str((n["conditions"] or {}).get("bits")))
-    if mix:
+    if mix := shares(n["file"].get("mix") or "", str((n["conditions"] or {}).get("bits"))):
         yield 2.5, mix
     if n.get("labels"):
         yield 2.6, F.TOLD_WIDTH
@@ -259,6 +260,8 @@ def words(n, asides, measures, adjacent=False):
             warning = measurements.warning(n["values"][m], n["required"])
             if warning and warning != measurements.warning(n, n["required"]):
                 yield 6, warning if adjacent else measure["label"] + ": " + warning
+    for package, version in list(n["packages"].items())[1:]:
+        yield PACKAGE, f"with {package} {version}"
     for spec in asides:
         if not spec.get("measures") or any(m in spec["measures"] or m in spec.get("also_at", ()) for m in measures):
             yield 13, spec["label"]
@@ -278,7 +281,7 @@ def noted(n, asides, measures, lines, v):
         text = word.removeprefix(own)
         fits = (line for line in lines if v in line.get("views", (v,)) and re.fullmatch(".*".join(map(re.escape, line["text"].split("*"))), text, re.DOTALL))
         return next(fits, {}).get("place") != "details"
-    return {w for w in n["words"] if w not in elsewhere and not w.startswith(others) and at_the_head(w)}
+    return {w for place, w in n["words"] if place != PACKAGE and w not in elsewhere and not w.startswith(others) and at_the_head(w)}
 
 
 def other_group(n, pool, apart, measures):

@@ -8,7 +8,7 @@ from .identity import quantization
 from .tables import say_made_for
 
 FIELDS = """id source day details set start machine unit system kind processor model task runtime
-program release order release_day file draft conditions context settings passes asides broken
+program packages release order release_day file draft conditions context settings passes asides broken
 way builds out guest refused lab known purpose prompt notes command asked_context""".split()
 REQUIRED = dict(machine=str, processor=str, model=str, task=str, runtime=str, file=dict, day=str, passes=list)
 FILE = "name mark repository revision path bytes public bits".split()

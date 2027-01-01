@@ -33,6 +33,26 @@ def string(value):
     return isinstance(value, str) and bool(value.strip())
 
 
+def packages(spec):
+    """The first Python package gives the release its name."""
+    names = spec.get("python", [])
+    return names if isinstance(names, list) else [names]
+
+
+def package_name(name):
+    return re.sub("[-_.]+", "-", name).lower()
+
+
+def package_versions(pairs):
+    """Keep one version per package, however the name was spelled."""
+    found = {}
+    for name, version in pairs:
+        key = package_name(name)
+        if found.setdefault(key, version) != version:
+            raise ValueError(f"Both {key} {found[key]} and {key} {version} are named.")
+    return found
+
+
 def on(entry, platform, build=None):
     """The entry as it is on this platform, with the program of one build of the release: None = the platform's own.
     Whole fields are replaced, so another platform's switches and reads cannot leak in."""
@@ -220,11 +240,18 @@ def faults_of(entry, place, source=""):
             fault(path + ".program", 'missing program. Try "bin/example-engine".')
         elif "program" in spec:
             template(path + ".program", spec["program"], [])
+        if spec.get("archive") == []:
+            fault(path + ".archive", 'expected a name like "example-{release}.zip".')
         for kind in ("archive", "python"):
-            if kind == "archive" and spec.get(kind) == []:
-                fault(path + ".archive", 'expected a name like "example-{release}.zip".')
-            for word in spec[kind] if kind == "archive" and isinstance(spec.get(kind), list) else [spec[kind]] if kind in spec else []:
+            value = spec.get(kind, [])
+            for word in value if isinstance(value, list) else [value]:
                 template(path + "." + kind, word, ["release"])
+        if isinstance(group := spec.get("python"), list):
+            source = spec.get("releases", entry.get("releases"))
+            if isinstance(source, dict): source = source.get("from")
+            if (not group or any(not string(p) or not re.fullmatch(r"[\w.-]+", p) for p in group)
+                    or len(set(map(package_name, group))) != len(group) or source != "pypi:" + group[0]):
+                fault(path + ".python", 'name each package once, starting with the one in "releases". Try ["example", "example-tool"] with "pypi:example".')
         for var, word in items(spec, "environment", path + "."):
             template(path + ".environment." + var, word)
 

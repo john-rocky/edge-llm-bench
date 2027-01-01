@@ -905,6 +905,15 @@ class Runner(unittest.TestCase):
         self.assertIn("To fetch: 0 files, 0 GB, plus 1 with unknown size", self.err)
         self.assertEqual(1, len(self.records()))
 
+    def test_weights_before_pip(self):
+        self.engine.update(releases="pypi:example")
+        self.engine["programs"][self.platform] = dict(program="python", python=["example", "example-run"])
+        self.files["4"].update({"from":"hf:example/model/weights", "bytes":2_000_000_000})
+        page = dict(releases={"1":[dict(filename="a.whl", url="", upload_time="2025-12-18T00:00:00")]})
+        with patch.object(releases, "request", return_value=page), patch.object(releases, "packaged") as pip:
+            self.assertIn("more than 1 GB", self.mine("--download", "1", code=2))
+            pip.assert_not_called()
+
     def test_model_sizes(self):
         from test_fetch import Reply
         self.files["4"].update({"from": "hf:example/model/weights"})
@@ -964,6 +973,33 @@ class Runner(unittest.TestCase):
         with patch.object(places.Here, "start", return_value=output(66.8)):
             self.single("--limit", "45")
         self.assertIn("started, at most 45 seconds", self.err)
+
+    def test_several_packages(self):
+        """The record names the package that counts its releases by itself, and the version of each package that its folder holds."""
+        del self.files["8"]
+        self.engine.update(releases="pypi:example", counted_apart=["example-run", "example-swift"], run=["{program}", "{programs}/ask.py", "{file}", "{prompt_file}"])
+        self.engine["programs"][self.platform] = dict(program="python", python=["example", "example-run"])
+        def install(args, **kw):
+            if "venv" in args:
+                lines = read_lists.read()["packages"]
+                self.assertEqual(lines[RID, "1"]["packages"], {"example":"1", "example-run":"2"})
+                tool = releases.script(args[-1], "python")
+                tool.parent.mkdir()
+                tool.touch()
+            elif "example==2" in args:
+                print("ERROR: ResolutionImpossible", file=kw["stdout"])
+                raise subprocess.CalledProcessError(1, args)
+            elif releases.PIP not in args:
+                self.assertEqual(["example==1", "example-run==2"], args[8:10])
+        page = {v: (releases.describe(v, "2025-12-18"), []) for v in ("1", "2")}
+        with patch.object(releases, "catalog", return_value=page), patch.object(places.Here, "start", return_value=output()), \
+                patch.object(releases, "pythons", return_value=[["python3.12"]]), patch.object(releases, "package_page", return_value={"2":[dict(upload_time="2025-12-19T00:00:00")]}), \
+                patch.object(releases, "versions", return_value="Example_Run==2\nexample==1\nhelper==3\n"), patch.object(subprocess, "run", install):
+            self.assertIn("example 2 and example-run 2 cannot be installed together", self.mine("--file", "4"))
+        record, = self.records()
+        self.assertNotIn("packages", record["way"])
+        self.assertEqual(("1", "example-run", "ask.py", {"example": "1", "example-run": "2"}),
+                         (record["release"], record["program"], record["way"]["program"], record["packages"]))
 
     def test_programs_of_one_release(self):
         """Each build that computes on a processor is a row of its own. The plan names it, and the launch takes its program."""
@@ -1191,7 +1227,7 @@ class Runner(unittest.TestCase):
                 platform = {"Mac": "mac-arm64", "Linux": "linux-x64", "Windows": "windows-x64"}[row["kind"]]
                 known = [releases.Release("v1", [1], "2026-12-01", False)]
                 with patch.object(places.Here, "__init__", lambda place: setattr(place, "platform", platform)), \
-                        patch.object(run, "ROOT", Path(run.__file__).parents[1]), patch.object(releases, "known", lambda entry, *more: known):
+                        patch.object(run, "ROOT", Path(run.__file__).parents[1]), patch.object(releases, "known", return_value=known):
                     self.call(*shlex.split(line)[2:], "--plan-only")
                 rows = json.loads(self.out)["rows"]
                 self.assertTrue(rows)

@@ -4,7 +4,10 @@ import shutil, stat, subprocess, sys, tarfile, tempfile, zipfile
 from collections import namedtuple
 from contextvars import ContextVar
 from contextlib import contextmanager, suppress
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from functools import lru_cache
+from importlib.metadata import distributions
 from threading import Thread
 from time import localtime, monotonic, strftime, time
 from pathlib import Path
@@ -12,15 +15,16 @@ from urllib.parse import quote, unquote
 from urllib.request import Request, urlopen
 
 if __package__:
-    from . import engines, fetch as fetch_file
+    from . import engines, fetch as fetch_file, read_lists
     from .places import locked, publish, replace_note, single
     from .read_lists import release_text
 else:
-    import engines, fetch as fetch_file
+    import engines, fetch as fetch_file, read_lists
     from places import locked, publish, replace_note, single
     from read_lists import release_text
 
-Release = namedtuple("Release", "name order day early there", defaults=(True,))      # there: its files for the platform that was asked for
+Release = namedtuple("Release", "name order day early there display_day why notes packages",
+                     defaults=(True, None, None, (), None))
 
 def platform_here():
     system = {"Darwin": "mac", "Windows": "windows", "Linux": "linux"}.get(platform.system(), sys.platform)
@@ -47,11 +51,19 @@ def keep(path, answer):
         unlinked(path.parent).mkdir(parents=True, exist_ok=True)
         replace_note(path, json.dumps(answer))
 
-def request(url, target=None, part=None):
+class Page(dict):
+    """The time we asked and the time PyPI answered, when supplied."""
+    date = None
+
+class Unreachable(ValueError):
+    """No reply from the package index."""
+
+def request(url, target=None, part=None, fresh=False):
     """The answer of an address, or its digest with the file in target. part names the file when a download limit stops it."""
     req = Request(url)
     kept = cache() / "answers" / (hashlib.sha256(url.encode()).hexdigest()[:16] + ".json")
     why = f"Cannot read {url} after three tries. Check the network or file"
+    failure = ValueError
     token = os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN")
     if token and url.startswith("https://api.github.com/"):
         req.add_unredirected_header("Authorization", "Bearer " + token)
@@ -59,6 +71,16 @@ def request(url, target=None, part=None):
         try:
             with urlopen(req, timeout=30) as response:
                 if target is None:
+                    if fresh:
+                        headers = getattr(response, "headers", {})
+                        data = response.read()
+                        if len(data) != int(headers.get("Content-Length", len(data))):
+                            raise ValueError("incomplete reply")
+                        answer = json.loads(data)
+                        if isinstance(answer, dict):
+                            answer = Page(answer)
+                            answer.date = headers.get("Date")
+                        return answer
                     answer = json.load(response)
                     if url.startswith("https:"): keep(kept, answer)
                     return answer
@@ -76,14 +98,17 @@ def request(url, target=None, part=None):
         except (OSError, http.client.HTTPException, ValueError) as error:
             if getattr(error, "code", None) == 404 and target is None and "/tags/" in url:
                 return None
+            if fresh:
+                why = f"Cannot read {url} after three tries ({error}). Check the network and try again"
+                failure = Unreachable if isinstance(error, (OSError, http.client.HTTPException)) else ValueError
             if full := used_up(error):
                 why = full
                 break
     # The last answer stands in for a week: what is here can then be measured without the network.
-    if target is None and unlinked(kept).is_file() and time() - kept.stat().st_mtime < 7 * 86400:
+    if not fresh and target is None and unlinked(kept).is_file() and time() - kept.stat().st_mtime < 7 * 86400:
         print(f"{why}. Its answer of {strftime('%Y-%m-%d %H:%M', localtime(kept.stat().st_mtime))} is used", file=sys.stderr)
         return json.loads(kept.read_text(encoding="utf-8"))
-    raise ValueError(why)
+    raise failure(why)
 
 def github(rows):
     for r in rows:
@@ -92,11 +117,40 @@ def github(rows):
                   for a in r.get("assets", []) if a.get("state", "uploaded") == "uploaded"]
         yield r["tag_name"], day, r.get("draft") or r.get("prerelease"), assets
 
-def pypi(page):
+def uploaded(files):
+    """A later withdrawal cannot change the time of the first file."""
+    def utc(f):
+        text = f.get("upload_time_iso_8601") or f["upload_time"]
+        if not re.match(r"\d{4}-\d\d-\d\d[T ]\d\d", text): raise ValueError
+        when = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        return when.astimezone(timezone.utc) if when.tzinfo else when.replace(tzinfo=timezone.utc)
+    return min(map(utc, files))
+
+def package_page(name):
+    before = time()
+    answer = request(SOURCES["pypi"][0].format(name), fresh=True)
+    field = "releases"
+    try:
+        if not isinstance(answer, dict) or not isinstance(answer.get(field), dict): raise ValueError
+        page = Page(answer[field])
+        page.before = before
+        field = "Date"
+        if (date := getattr(answer, "date", None)) is not None:
+            page.date = parsedate_to_datetime(date).timestamp()
+        for tag, files in page.items():
+            field = f"releases[{tag}]"
+            if not isinstance(files, list): raise ValueError
+            field += ".upload_time"
+            if files: uploaded(files)
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
+        raise ValueError(f"PyPI reply for {name} has a missing or invalid {field}. Try again.") from None
+    return page
+
+def pypi(page, several=False):
     for name, files in page["releases"].items():
         live = [f for f in files if not f.get("yanked")]
         if live:
-            day = min(f.get("upload_time_iso_8601") or f.get("upload_time", "") for f in live)
+            day = uploaded(files).date().isoformat() if several else min(f.get("upload_time_iso_8601") or f.get("upload_time", "") for f in live)
             yield name, day, False, [(f["filename"], f["url"], f.get("digests", {}).get("sha256"), f.get("size")) for f in live]
 
 SOURCES = {"github": ("https://api.github.com/repos/{}/releases", github),
@@ -117,28 +171,40 @@ _pages = ContextVar("release pages", default=None)
 @contextmanager
 def one_run():
     # Keep the publisher's answers from selection through installation, even for an older tag.
-    token = _pages.set(lru_cache(None)(request))
+    token = _pages.set((lru_cache(None)(request), lru_cache(None)(package_page)))
     try:
         yield
     finally:
         _pages.reset(token)
 
 def catalog(entry, name=None):
-    page_of = _pages.get() or request
+    page_of, packages = _pages.get() or (request, package_page)
     spec = source(entry)
     kind, _, address = spec["from"].partition(":")
     if kind not in SOURCES: raise ValueError("Use github:, pypi:, file: or https: for releases")
     template, parse = SOURCES[kind]
     url, names, found = template.format(address), re.compile(spec.get("names", ".*")), {}
-    def take(rows):
-        for tag, day, early, files in parse(rows):
+    def take(rows, **options):
+        for tag, day, early, files in parse(rows, **options):
             if match := names.fullmatch(tag):
                 key = match[1] if names.groups else tag
                 # One release can stand under several tags, one for each platform.
-                found[key] = describe(key, day, early), found.get(key, (None, []))[1] + files
+                release = describe(key, day, early)
+                if options.get("several"):
+                    live = uploaded(f for f in rows["releases"][tag] if not f.get("yanked"))
+                    release = release._replace(display_day=live.date().isoformat())
+                found[key] = release, found.get(key, (None, []))[1] + files
         return len(rows)
     if kind != "github":
-        take(page_of(url))
+        if kind == "pypi" and any(len(engines.packages(s)) > 1 for s in entry.get("programs", {}).values()):
+            page = packages(address)
+            found = Page()
+            found.before, found.date = page.before, page.date
+            try: take(dict(releases=page), several=True)
+            except (KeyError, TypeError, AttributeError) as error:
+                raise ValueError(f"PyPI reply for {address} has a missing or invalid file field {error}. Try again.") from None
+        else:
+            take(page_of(url))
         return found
     page, full = 1, take(page_of(url + "?per_page=100")) == 100
     if name and not spelled(name, found) and not names.groups:
@@ -158,23 +224,121 @@ def named(entry, name):
     page = catalog(entry, name)
     return page[key][0] if (key := spelled(name, page)) else None
 
+def end_of(day):
+    """Midnight UTC after the two whole days following the engine upload."""
+    return datetime.fromisoformat(day).replace(tzinfo=timezone.utc) + timedelta(days=3)
+
+def companions(spec, name, day, notes=None, pages=None, settled=None):
+    """Take the highest final version of each other package at the cutoff."""
+    first, *others = engines.packages(spec)
+    found = {}
+    for package in others:
+        page = pages[package] if pages is not None else package_page(package)
+        dates = {v: uploaded(files) for v, files in page.items() if files and not describe(v).early}
+        end = end_of(day)
+        final = sorted(dates, key=lambda v: describe(v).order or [], reverse=True)
+        had = settled[package] if settled else next((v for v in final if dates[v] <= end), None)
+        if not had:
+            late = f". {package} {final[0]} arrived on {dates[final[0]]:%Y-%m-%d}" if final else ""
+            raise BadRelease(f"{package} had no final version in time for {first} {name} at {end:%Y-%m-%d %H:%M UTC}{late}")
+        found[package] = had
+        if notes is not None:
+            top = next((v for v in final if dates[v] > end), None)
+            if top and (describe(top).order or []) > (describe(had).order or []):
+                notes.append(f"{package} {top} of {dates[top]:%Y-%m-%d} came after {name} was settled")
+            if had in page and all(f.get("yanked") for f in page[had]): notes.append(f"{package} {had}, measured with {name}, was withdrawn")
+    return found
+
+def report(message):
+    print(message, file=sys.stderr)
+
+def package_platform(entry):
+    return next((p for p, spec in entry.get("programs", {}).items() if len(engines.packages(spec)) > 1), None)
+
+def available(entry, platform, book=None, dry=True, tell=report, into=None, again=False, page=None, names=()):
+    """Settle the ten newest releases together. A named older release can also be requested."""
+    runtime, spec = entry["id"], entry["programs"][platform]
+    first, *others = engines.packages(spec)
+    if book is None: book = read_lists.read()
+    saved = book.get("packages", {})
+    wanted = set(map(release_text, names))
+    before = time()
+    try:
+        if page is None: page = catalog(entry)
+        _, packages = _pages.get() or (request, package_page)
+        pages = {p: packages(p) for p in others}
+    except (Unreachable, OSError) as error:
+        if into: raise
+        here = []
+        for (rid, tag), line in saved.items():
+            if rid != runtime or wanted and "newest" not in wanted and tag not in wanted: continue
+            name = line["release"]
+            if page is not None and not spelled(name, page): continue
+            folder = slot(entry, name, platform) / "program"
+            if (folder / ".ready").is_file() and holds(entry, spec, folder, name):
+                why = None if again else stopped(entry, dict(new=name, old=None), platform)
+                here.append(describe(name)._replace(there=not why, why=why, packages=line["packages"]))
+        if not here: raise
+        tell(f"{error}. Using the settled packages on this computer.")
+        return sorted(here, key=lambda r: r.order or [], reverse=True)
+    for package, answer in [(first, page), *pages.items()]:
+        before = min(before, getattr(answer, "before", before))
+        if (date := getattr(answer, "date", None)) is not None:
+            if abs(date - answer.before) > 3600:
+                tell(f"The local clock and PyPI's Date for {package} differ by more than an hour")
+            before = min(before, date)
+    lines, choices = [], []
+    limit = 0 if into and wanted else 10
+    for i, r in enumerate(r for r in ordered(page) if r.order and not r.early):
+        tag = release_text(r.name)
+        if i >= limit and tag not in wanted: continue
+        line = saved.get((runtime, tag))
+        notes, why, versions = [], None, None
+        end = end_of(r.day)
+        if end.timestamp() > before:
+            why = f"{first} {r.name} is from {r.day}. Its other packages are settled on {end:%Y-%m-%d %H:%M UTC}"
+        else:
+            try:
+                companions_of = companions(spec, r.name, r.day, notes, pages, line and line["packages"])
+            except BadRelease as error:
+                why = str(error)
+            else:
+                versions = {first: version(r.name), **companions_of}
+                if not dry and (not line or into):
+                    lines.append(line or dict(runtime=runtime, release=r.name, packages=versions, pip=PIP.split("==")[1]))
+                if not again:
+                    why = stopped(entry, dict(new=r.name, old=None), platform)
+        choices.append(r._replace(there=not why, why=why, notes=notes, packages=versions))
+    if lines:
+        path = into or read_lists.layers()[1] / "packages.jsonl"
+        changed = read_lists.append_packages(path, reversed(lines), {**book.get("runtimes", {}), runtime: entry}, tell)
+        for r in choices:
+            if line := changed.get((runtime, release_text(r.name))):
+                r.packages.update(line["packages"])
+                r.notes.clear()
+                companions(spec, r.name, r.day, r.notes, pages, line["packages"])
+    return choices
+
 def ordered(page):
     return sorted((r for r, _ in page.values()), key=lambda r: (r.order or [], r.day or ""), reverse=True)
 
-def there(entry, name, files, platform, builds=(None,)):
+def there(entry, found, platform, builds=(None,)):
     """Whether a release has its archives for a platform. Many publishers name a release first and add its files later."""
+    release, files = found
     for build in builds:
         spec = engines.on(entry, platform, build)["programs"][platform]
         try:
-            if "archive" in spec: archives(spec, name, files)
+            if "archive" in spec: archives(spec, release.name, files)
         except ValueError:
             return False
     return True
 
-def known(entry, limit=10, platform=None, builds=(None,)):
+def known(entry, limit=10, platform=None, builds=(None,), **options):
     if "releases" in entry:
+        if platform and len(engines.packages(entry["programs"][platform])) > 1:
+            return available(entry, platform, **options)[:limit]
         page = catalog(entry)
-        return [r._replace(there=platform is None or there(entry, r.name, page[r.name][1], platform, builds)) for r in ordered(page)[:limit]]
+        return [r._replace(there=platform is None or there(entry, page[r.name], platform, builds)) for r in ordered(page)[:limit]]
     spec = entry.get("programs", {}).get(platform_here())
     if spec is None or "version" not in entry: return []       # nobody here can ask it
     path = Path(spec["program"]).expanduser().absolute()
@@ -182,9 +346,11 @@ def known(entry, limit=10, platform=None, builds=(None,)):
 
 def newest(page, entry=None, platform=None, builds=(None,)):
     """The newest final release that has its files for the platform. If none has, the newest: what it lacks is then said by its name."""
+    if platform and len(engines.packages(entry["programs"][platform])) > 1:
+        return first_usable(entry, available(entry, platform, page=page), platform, report, install=False)[0].name
     final = [r.name for r in ordered(page) if not r.early or entry and source(entry).get("early") is True]
     if not final: raise ValueError("No final release. Name a release explicitly")
-    return next((name for name in final if platform is None or there(entry, name, page[name][1], platform, builds)), final[0])
+    return next((name for name in final if platform is None or there(entry, page[name], platform, builds)), final[0])
 
 def same(name, said):
     """Whether a program that says this is the release of that name. A program can leave out the letter before a build number: 13368."""
@@ -313,16 +479,72 @@ def reserve(folder):
     with (folder / ".installing").open("xb") as out:
         out.write(str(folder.stat().st_ino).encode())
 
-def packaged(package, folder, home):
-    """Install a Python package into an environment of its own, with the first Python that it takes."""
-    log, told = home / "pip.log", []
+def versions(folder):
+    paths = [folder / "Lib/site-packages", *folder.glob("lib/python*/site-packages")]
+    return "".join(sorted(f"{d.metadata['Name']}=={d.version}\n" for d in distributions(path=list(map(str, paths)))))
+
+def pinned(lines):
+    return engines.package_versions(line.split("==", 1) for line in lines.splitlines())
+
+def installed(spec, folder):
+    """Read only the listed packages from this environment."""
+    found = pinned(versions(folder))
+    return {p: found.get(engines.package_name(p)) for p in engines.packages(spec)}
+
+PIP = "pip==26.3.1"      # Older versions do not know --uploaded-prior-to.
+PIP_PYTHON = (3, 10)     # the oldest Python this one runs on
+
+def selection(entry, spec, name):
+    """Read the settled set back from the lists before using it."""
+    first, *others = engines.packages(spec)
+    if not others: return {first: version(name)}, PIP
+    line = read_lists.read().get("packages", {}).get((entry["id"], release_text(name)))
+    if not line: raise ValueError(f"No settled packages for {first} {name}. Try fetch again")
+    return line["packages"], "pip==" + line["pip"]
+
+def holds(entry, spec, folder, name):
+    names = engines.packages(spec)
+    if len(names) < 2: return True
+    try:
+        settled = json.loads(single(folder / ".packages").read_text(encoding="utf-8"))
+        actual = pinned(versions(folder))
+        if (settled != {p: actual.get(engines.package_name(p)) for p in names}
+                or settled[names[0]] != version(name)
+                or pinned(single(folder.parent / "requirements.txt").read_text(encoding="utf-8")) != actual):
+            return False
+        return settled == selection(entry, spec, name)[0]
+    except (OSError, ValueError):
+        return False
+
+def network_failure(said):
+    return re.search(r"retrying|could not fetch|(?:HTTP|status(?: code)?|error|warning)\W{0,3}[45]\d\d\b|HTTP error|(?<![\w.:])[45]\d\d: [a-z]|"
+                     r"\b[45]\d\d\W{1,3}(?:error|server|client|service|bad|gateway|internal|not found|forbidden|too many|unauthorized)|"
+                     r"connection|timed? out|timeout|SSL|proxy|network|unreachable|name resolution", said, re.I)
+
+def packaged(wanted, folder, home, end, pip=PIP):
+    """Install the packages with the first Python that takes them."""
+    log, told, shown, reached, asked = home / "pip.log", [], "", False, False
+    names = list(map("==".join, wanted.items()))
+    package, setup = " ".join(names), []
     # Scripts remember the absolute path of their interpreter.
-    command = [script(folder, "python"), "-m", "pip", "install", "--retries", "2", "--timeout", "30", package]
+    command = [script(folder, "python"), "-m", "pip", "install", "--retries", "2", "--timeout", "30", *names]
+    if end:
+        pin = single(home / "requirements.txt")
+        if pin.exists():
+            try: saved = pinned(pin.read_text(encoding="utf-8"))
+            except ValueError: saved = {}
+            if any(saved.get(engines.package_name(p)) != v for p, v in wanted.items()):
+                print(f"{set_aside(pin)} lists other packages.", file=sys.stderr)
+        if pin.exists():
+            command += ["-c", pin, *(p for p in ("pip", "setuptools") if p in saved)]
+        else:
+            setup.append([*command[:4], pip])
+            command += ["--uploaded-prior-to", end.isoformat()]
     for python in pythons():
         reserve(folder)
         with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as out:
             try:
-                for args in [*python, "-m", "venv", folder], command:
+                for args in [[*python, "-m", "venv", folder], *setup, command]:
                     made = args is command
                     subprocess.run(args, check=True, stdout=out, stderr=subprocess.STDOUT)
                 out.seek(0)
@@ -334,16 +556,23 @@ def packaged(package, folder, home):
             said = out.read()
         drop(folder)
         told.append(f"\n{' '.join(map(str, python))}:\n{said}" if told else said)
+        if made or not reached: shown, reached, asked = said, made, args[-2] != "venv"      # the last one that came as far as the packages
         # Without a network another Python changes nothing.
+        if end and network_failure(said):
+            made, shown = False, said
+            break
         if made and not re.search("Requires-Python|requires a different Python|No matching distribution", said) or "Retrying" in said: break
     replace_note(log, "".join(told))
-    first = told[0]
-    print(*first.splitlines()[-10:], sep="\n", file=sys.stderr)
-    asks = re.search(re.escape(package.partition("==")[2]) + r" Requires-Python ([^;\s]+)|requires a different Python: \S+ not in '([^']+)'", first)
-    why = f". It asks for Python {asks[1] or asks[2]}, this is {platform.python_version()}, and no other Python here takes it" if asks else ""
+    if end and made and re.search("ResolutionImpossible|conflicting dependencies", said):
+        raise BadRelease(f"{' and '.join(names).replace('==', ' ')} cannot be installed together (see {log})")
+    print(*shown.splitlines()[-10:], sep="\n", file=sys.stderr)      # pip says itself which Python a package asks for
+    why = ""
+    if network_failure(shown): why = ". Check the network"
+    elif asked and not reached and sys.version_info[:2] < PIP_PYTHON:
+        why = f". Its pip needs Python {'.'.join(map(str, PIP_PYTHON))}, this is {platform.python_version()}. Install a newer one, such as python3.13"
     raise ValueError(f"Cannot install {package}{why}. See {log}")
 
-def install(entry, spec, name, home, files, stage):
+def install(entry, spec, name, home, files, stage, day=None):
     folder = home / "program"
     if "python" not in spec:
         wanted, pin, sums = archives(spec, name, files), home / "sha256", []
@@ -377,14 +606,21 @@ def install(entry, spec, name, home, files, stage):
         print(f"{set_aside(folder)} was cut off. Delete it by hand if nothing in it is yours", file=sys.stderr)
     try:
         if "python" in spec:
-            package = spec["python"] + "==" + version(name)
-            packaged(package, folder, home)
+            wanted, pip = selection(entry, spec, name)
+            package = "==".join(next(iter(wanted.items())))
+            packaged(wanted, folder, home, end_of(day) if len(wanted) > 1 else None, pip)
         else:
             reserve(folder)
             for item in fresh.iterdir():
                 if item.name in (".ready", ".installing"): raise BadRelease(f"{package} holds {item.name}")
                 item.rename(folder / item.name)
-        if not program(spec, folder).is_file(): raise BadRelease(f"{package} lacks {spec['program']}")
+        several = "python" in spec and len(wanted) > 1
+        if not program(spec, folder).is_file():
+            raise (ValueError if several else BadRelease)(f"{package} lacks {spec['program']}")
+        if several:
+            if installed(spec, folder) != wanted: raise ValueError(f"{folder} has different packages than requested")
+            replace_note(folder / ".packages", json.dumps(wanted))
+            replace_note(home / "requirements.txt", versions(folder))
         if "python" not in spec and not pin.exists():
             replace_note(pin, actual)
         publish(folder / ".installing", folder / ".ready")
@@ -407,7 +643,7 @@ def attempt(entry, home, name, again=False):
         there, _, build = home.parent.name.partition("+")
         if there != platform_here(): advice += f" --platform {there}"
         if build: advice += f" --build {unquote(build)}"
-        if not again and len(count) >= 3: raise ValueError(advice)
+        if not again and len(count) >= 3: raise BadRelease(advice)
         try:
             yield
         except BadRelease as error:
@@ -415,28 +651,64 @@ def attempt(entry, home, name, again=False):
                 (home / "sha256").unlink(missing_ok=True)
                 print(f"{set_aside(folder)} does not work. Delete it by hand if nothing in it is yours", file=sys.stderr)
             tries.write(b".")
-            if tries.tell() >= 3: raise ValueError(f"{error}. {advice}") from None
+            if tries.tell() >= 3: raise BadRelease(f"{error}. {advice}") from None
             raise
 
 def needed(entry, name, platform):
     spec = entry["programs"][platform]
     if "archive" not in spec and "python" not in spec:
         return {}
-    name = name or newest(catalog(entry), entry, platform)
+    several = len(engines.packages(spec)) > 1
+    if several:
+        choices = available(entry, platform, names=[name] if name else ())
+        name = (requested(choices, name) if name else first_usable(entry, choices, platform, report, install=False)[0]).name
+    else:
+        name = name or newest(catalog(entry), entry, platform)
     home = slot(entry, name, platform)
-    if (home / "program" / ".ready").is_file():
+    if (home / "program" / ".ready").is_file() and holds(entry, spec, home / "program", name):
         return {}
+    if several: return {home / p: (None, None) for p in engines.packages(spec)}
     page = catalog(entry, name)
     key = spelled(name, page)
-    if not key or not there(entry, key, page[key][1], platform):
+    if not key or not there(entry, page[key], platform):
         latest = next((r.name for r in ordered(page) if (not r.early or source(entry).get("early"))
-                       and there(entry, r.name, page[r.name][1], platform)), None)
+                       and there(entry, page[r.name], platform)), None)
         tip = f"Try --release {latest}" if latest else "Try another --runtime"
         what = f"{build} build" if (build := spec.get("build")) else "files"
         raise ValueError(f"{name} has no {what} for {platform}. {tip}.")
     if "python" in spec:      # pip chooses the dependencies only during installation
-        return {home / spec["python"]: (None, None)}
+        return {home / p: (None, None) for p in engines.packages(spec)}
     return {home / part: (url, size) for part, url, _, size in archives(spec, key, page[key][1])}
+
+def stopped(entry, cause, platform):
+    """The same count that prevents another installation also ends an unfinished order."""
+    for tag in filter(None, (cause["new"], cause["old"])):
+        count = slot(entry, tag, platform) / "tries"
+        if count.is_file() and count.read_bytes() == b"...":
+            return f"Stopped after three attempts at {tag}. Try python3 next/releases.py fetch {entry['id']} {tag} --again"
+
+def requested(choices, name):
+    for r in choices:
+        if release_text(name) == release_text(r.name):
+            if r.why: raise ValueError(r.why)
+            return r
+    raise ValueError(f"No release named {name} has live files")
+
+def first_usable(entry, candidates, platform, tell, again=False, install=True):
+    """Try eligible releases in order before committing to one in a plan."""
+    reasons = [r.why for r in candidates if r.why]
+    if reasons and not any(r.there for r in candidates): raise BadRelease(". ".join(reasons))
+    if reasons: tell(". ".join(reasons))
+    for r in candidates:
+        if not r.there: continue
+        try:
+            folder = fetch(entry, r, platform, again) if install else None
+        except BadRelease as why:
+            tell(str(why))
+            continue
+        if r != candidates[0]: tell(f"Using {r.name} instead of {candidates[0].name}")
+        return r, folder
+    raise BadRelease("none of its releases can be installed here")
 
 def fetch(entry, release, platform, again=False):
     if platform not in entry["programs"]:
@@ -447,6 +719,11 @@ def fetch(entry, release, platform, again=False):
     path = Path(spec["program"])
     if path.is_absolute(): return path.parent
     if ".." in path.parts: raise ValueError("Use a program path inside the archive")
+    several = len(engines.packages(spec)) > 1
+    if several and not isinstance(release, Release):
+        choices = available(entry, platform, dry=False, again=again, names=[release] if release else ())
+        if release is None: return first_usable(entry, choices, platform, report, again)[1]
+        release = requested(choices, release)
     page = catalog(entry) if release is None else None
     name = newest(page, entry, platform) if release is None else getattr(release, "name", release)
     names = re.compile(source(entry).get("names", ".*"))
@@ -459,11 +736,13 @@ def fetch(entry, release, platform, again=False):
     folder = home / "program"
     with attempt(entry, home, name, again):
         if again: (folder / ".said").unlink(missing_ok=True)       # it may have broken since its first start
-        if (folder / ".ready").is_file(): return folder
-        page = page or catalog(entry, name)
+        if (folder / ".ready").is_file():
+            if holds(entry, spec, folder, name): return folder
+            print(f"{set_aside(folder)} holds other packages than those of {name}. It is made anew.", file=sys.stderr)
+        page = {name: (release, [])} if several else page or catalog(entry, name)
         if not (key := spelled(name, page)): raise ValueError(f"No release named {name}")
         with tempfile.TemporaryDirectory(dir=home) as temp:
-            install(entry, spec, key, home, page[key][1], Path(temp))
+            install(entry, spec, key, home, page[key][1], Path(temp), page[key][0].day)
         return folder
 
 def word(entry, path, folder, spec):
@@ -534,11 +813,19 @@ def check(entries, platform):
                     results[key] = (known(entry)[0].name, "local")
                     continue
                 page = catalog(entry)
-                name = newest(page, entry)
                 spec, assets = entry.get("programs", {}).get(platform, {}), []
+                host = platform if spec else package_platform(entry)
+                if host and len(engines.packages(entry["programs"][host])) > 1:
+                    notes = [] if spec else [f"no program for {platform} in this release"]
+                    choices = available(entry, host, tell=notes.append, page=page)
+                    chosen, _ = first_usable(entry, choices, host, notes.append, install=False)
+                    assets = " + ".join(f"{p} {v}" for p, v in chosen.packages.items())
+                    results[key] = (chosen.name, platform, assets, *notes)
+                    continue
+                name = newest(page, entry)
                 for build in dict.fromkeys([spec.get("build"), *spec.get("builds", {})]):
                     own = engines.on(entry, platform, build)["programs"].get(platform, {})
-                    assets += [found[0] for found in archives(own, name, page[name][1])] if "archive" in own else [own.get("python", f"no program for {platform} in this release")]
+                    assets += [found[0] for found in archives(own, name, page[name][1])] if "archive" in own else [" + ".join(engines.packages(own)) or f"no program for {platform} in this release"]
                 results[key] = (name, platform, ", ".join(assets))
             except Exception as error:
                 results[key] = error
@@ -551,17 +838,25 @@ def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
     ask, show, get = (commands.add_parser(name) for name in ("check", "list", "fetch"))
+    write = commands.add_parser("packages")
+    write.add_argument("runtime")
+    write.add_argument("--release", help="settle just this release instead of the ten newest final releases")
+    write.add_argument("--into", required=True, type=Path)
     show.add_argument("runtime")
     get.add_argument("runtime")
     get.add_argument("release", nargs="?")
     get.add_argument("--again", action="store_true")
     get.add_argument("--build", help="the program of this build of the release (default: the platform's own)")
-    for one in (ask, show, get): one.add_argument("--platform", default=platform_here())
+    for one in (ask, show, get, write): one.add_argument("--platform", default=platform_here())
     args = parser.parse_args()
-    import read_lists
     try:
-        book = read_lists.read()
-    except ValueError as error:
+        if args.command == "packages":
+            shared = read_lists.layers()[0]
+            data = args.into.read_bytes() if args.into.exists() else b""
+            book = read_lists.read(shared, _changes={shared / "packages.jsonl": data})
+        else:
+            book = read_lists.read()
+    except (OSError, ValueError) as error:
         parser.error(str(error))
     listed = book.get("runtimes", {})
     # Each platform can have a source, a version rule and an archive of its own.
@@ -578,7 +873,15 @@ def main():
     for key in entries if args.command == "check" else [args.runtime]:
         try:
             entry = entries[key]
-            if args.command == "fetch":
+            if args.command == "packages":
+                platform = package_platform(listed[key])
+                if not platform: raise ValueError("This runtime has no packages to settle")
+                entry = engines.on(listed[key], platform)
+                if not failed:
+                    names = [args.release] if args.release else ()
+                    choices = available(entry, platform, book, dry=False, into=args.into, names=names, again=True)
+                    if args.release: requested(choices, args.release)
+            elif args.command == "fetch":
                 entry = engines.on(listed[key], args.platform, args.build)
                 folder = fetch(entry, args.release, args.platform, args.again)
                 print(program_of(entry, folder, args.platform))
@@ -589,7 +892,7 @@ def main():
                     every = [(p, engines.on(listed[key], p, build)) for p, spec in listed[key].get("programs", {}).items()
                              for build in dict.fromkeys([spec.get("build"), *spec.get("builds", {})])]
                     here = [slot(e, r.name, p).parent.name for p, e in every if (slot(e, r.name, p) / "program/.ready").is_file()]
-                    print(key, r.name, r.day or "", "early" if r.early else "", "fetched " + " ".join(here) if here else "")
+                    print(key, r.name, r.display_day or r.day or "", "early" if r.early else "", "fetched " + " ".join(here) if here else "")
             else:
                 result = results.get(key, TimeoutError("Source timed out"))
                 if isinstance(result, Exception): raise result

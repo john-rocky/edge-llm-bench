@@ -12,6 +12,11 @@ from operator import itemgetter
 from pathlib import Path
 from statistics import median
 
+if __package__:
+    from . import read_lists
+else:
+    import read_lists
+
 RULE_VERSION = "two-sittings-and-runs-v4"
 VERDICTS = ("regression", "unconfirmed", "other-build", "within-spread", "same-build", "unjudged")
 CALLS = ("same", "small", "open", "slower", "faster")
@@ -671,6 +676,15 @@ def watch(view, lists, before=None):
         breaks.extend(sorted(group.breaks, key=lambda x: (numbers[str(x["number"])]["session"], x["number"])))
         group.retake(again)
         changes += filter(None, found)
+    def packages(entry, old, new, into):
+        # Only a change of companion needs a longer description.
+        a, b = (read_lists.package_set(lists, numbers[str(entry[k])]) for k in (old, new))
+        if a and b and list(a.items())[1:] != list(b.items())[1:]:
+            into["packages"] = [" with ".join(f"{p} {v}" for p,v in side.items()) for side in (a, b)]
+    for pair in pairs:
+        packages(pair, "old", "new", pair)
+    for line in changes + [loss for *_, loss, _, _ in places if loss]:
+        packages(line, "from", "to", line["facts"])
     changes.sort(key=lambda c: (c["way"] != "slower", -c["percent"]))      # equal ones stay in the order of the cells, the shown variant first
     previous = [signature(c) for c in before["changes"]] if before is not None else []
     new = [i for i, c in enumerate(changes) if signature(c) not in previous]

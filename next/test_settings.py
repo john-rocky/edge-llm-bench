@@ -94,7 +94,7 @@ class Settings(unittest.TestCase):
         def as_here(place):
             place.platform = line["platform"]
 
-        with patch.dict(sys.modules, phone=phone), patch.object(releases, "known", return_value=list(map(releases.describe, tags))), \
+        with patch.dict(sys.modules, phone=phone), patch.object(releases, "known", return_value=[releases.describe(t)._replace(day="2026-03-01") for t in tags]), \
                 patch.object(releases, "needed", return_value={}, create=True), \
                 patch.object(releases, "fetch", side_effect=fetch), patch.object(releases, "program_of", side_effect=program), \
                 patch.object(places.Here, "__init__", as_here), patch.object(places.Here, "facts", place.facts), \
