@@ -197,6 +197,18 @@ class Night(unittest.TestCase):
         self.assertIn("missing numbers",why)
         self.assertIn(LONG,why)
 
+    def test_a_cut_page_stops_no_night(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        self.night(2)
+        for name in ("watch.json","view.json"):
+            file = self.lab.root/"page"/name
+            file.write_text(file.read_text()[:40])
+        self.assertTrue(self.night(3))
+        self.assertIn("0.32.6 is the standard",self.said)
+
     def test_a_slow_night_whose_page_failed(self):
         self.book["nights"]["test"] = rule(runtime="mlx")
         tags = self.publish()

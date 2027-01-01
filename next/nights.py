@@ -358,8 +358,10 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
                    for q in (r["asked"] for r in o["wanted"]["rows"] if r["id"] not in o["wanted"]["base"]))
     previous = sorted((o for _,group,_,_ in jobs for o in group if allowed(o)),key=lambda o:week.stamp(o["made"]))
     trials = [o for o in previous if o["cause"]["old"] and "row" in o["cause"] and status(o)=="done"]
-    if trials and (a.page/"watch.json").exists() and (a.page/"view.json").exists():
-        review(book,trials,dates,week.read(a.page/"view.json"),week.read(a.page/"watch.json"))
+    if trials:
+        try: view, watch = (week.read(a.page/name) for name in ("view.json","watch.json"))
+        except (OSError,ValueError): pass      # a page that is missing or cut is made anew after this night, and judged then
+        else: review(book,trials,dates,view,watch)
     last, cache, places, tags, scopes = {}, {}, {}, {}, []
     for o in previous:
         c = o["cause"]
