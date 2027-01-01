@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import add, fetch, find_files, nights, read_lists, releases, run, standard, test_source, week
 from test_source import MAC, CHAT, SWIFT
+from next.tests.clock_inputs import setUpModule
 
 REQUEST = releases.request
 LONG = "long-context-1024-gen256"
@@ -1380,6 +1381,23 @@ class Night(unittest.TestCase):
             doc, = self.night(6,error=True)
             self.assertEqual([("mlx","0.32.5")],self.tags(doc))
             self.assertIn("Xcode 27 is not here",self.said)
+            self.assertIn("pack mlx-swift",self.said)
+            self.assertIn("take FILE.tar.gz --sha256",self.said)
+
+    def test_newer_swift_not_built_here(self):
+        self.lab.fetch("0.33.0")
+        self.book["nights"]["test"] = rule(task=[CHAT,LONG,test_source.NATIVE])
+        with patch.object(releases,"tools",side_effect=ValueError("Install Xcode.")):
+            self.night(24,"--dry-run")
+            self.assertIn("pack mlx-swift 0.33.1",self.said)
+            self.assertFalse(self.lab.commands)
+            plans = self.night(24)
+            self.assertIn("take FILE.tar.gz --sha256",self.said)
+            self.assertEqual({CHAT,LONG,test_source.NATIVE},
+                             {r["asked"]["task"] for doc in plans for r in doc["rows"] if r["asked"]["runtime"]==SWIFT})
+            self.assertEqual({("mlx","0.33.0"),(SWIFT,"0.33.0")},{tag for doc in plans for tag in self.tags(doc)})
+            self.assertFalse(self.answer["given_up"])
+            self.assertFalse(releases.slot(self.lab.entry,"0.33.1",MAC).exists())
 
     def run_only(self,file,*args,**kw):
         if file.name=="run.py": return self.lab.call(file,*args,**kw)

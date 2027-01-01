@@ -2,7 +2,7 @@
 import contextlib
 from datetime import datetime
 from email.utils import formatdate
-from hashlib import sha1
+from hashlib import sha1, sha256
 import io
 import json
 import os
@@ -12,6 +12,7 @@ import shlex
 import shutil
 import sys
 import subprocess
+import tarfile
 import threading
 import tempfile
 import time
@@ -29,6 +30,8 @@ REQUEST = r.request      # most tests have a stand-in there
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+from next.tests.clock_inputs import setUpModule
+
 SWIFT, LM, MAC = "mlx-swift", "mlx-swift-lm", "mac-arm64"
 CHAT, NATIVE = "short-chat", "native-benchmark-1024x256"
 MAKE = '''import json, sys
@@ -284,6 +287,162 @@ class Releases(Source):
             self.assertTrue(found["0.32.3"].there)
             self.rules["3.33.0"] = manifest('from: "0.33.0"')
             self.assertTrue(self.known()["0.33.1"].there)
+
+
+class Transfer(Source):
+    def setUp(self):
+        super().setUp()
+        self.tag = "0.33.1"
+        self.archive = self.root / "swift.tar.gz"
+        self.args = ("pack", SWIFT, self.tag, "--into", self.archive)
+        with patch.object(r, "tools", return_value="Xcode A SDK 1"):
+            self.folder = self.fetch(self.tag)
+        self.stack.enter_context(patch.object(r, "request", side_effect=AssertionError("unexpected network")))
+        self.tools = self.stack.enter_context(patch.object(r, "tools", return_value="Xcode A SDK 1"))
+
+    def cli(self, *args, error=False, digest_only=False):
+        with patch.object(sys, "argv", ["releases.py", *map(str, args)]), contextlib.redirect_stdout(io.StringIO()) as out, \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(int(error or digest_only), r.main(), err.getvalue())
+        if error: self.assertEqual(1, len(err.getvalue().splitlines()))
+        return err.getvalue() if error else out.getvalue().strip()
+
+    def test_pack(self):
+        digest = self.cli(*self.args)
+        self.assertEqual(sha256(self.archive.read_bytes()).hexdigest(), digest)
+        with tarfile.open(self.archive) as packed:
+            self.assertCountEqual([".code", ".said", ".files", "Package.resolved", "replies", "library"], packed.getnames())
+        self.cli(*self.args, error=True)
+        self.assertEqual(digest, sha256(self.archive.read_bytes()).hexdigest())
+
+    def test_pack_only_a_finished_build(self):
+        self.cli("pack", "mlx", self.tag, "--into", self.archive, error=True)
+        self.cli("pack", SWIFT, "0.33.0", "--into", self.archive, error=True)
+        for note in (".ready", ".code", ".files", ".said", "Package.resolved", "library"):
+            with self.subTest(note):
+                path = self.folder / note
+                original = path.read_bytes()
+                path.write_bytes(b"changed")
+                self.cli(*self.args, error=True)
+                self.assertFalse(self.archive.exists())
+                path.write_bytes(original)
+
+    def send(self):
+        digest = self.cli(*self.args)
+        self.stack.enter_context(patch.dict(os.environ, BENCH_CACHE=str(self.root / "other")))
+        self.tools.side_effect = ValueError("Install Xcode.")
+        self.stack.enter_context(patch.object(r, "macos_target", side_effect=AssertionError("no xcrun")))
+        self.here = r.slot(self.entry, self.tag, MAC) / "program"
+        return digest
+
+    def take(self, digest=None, error=False):
+        digest = digest or sha256(self.archive.read_bytes()).hexdigest()
+        return self.cli("take", self.archive, "--sha256", digest, error=error)
+
+    def test_transfer(self):
+        digest = self.send()
+        with patch.object(r, "checked_version", wraps=r.checked_version) as check:
+            self.take(digest)
+            check.assert_called_once()
+        self.assertTrue(r.marked(self.here, ".ready"))
+        for path in self.folder.iterdir():
+            if path.name != ".ready": self.assertEqual(path.read_bytes(), (self.here / path.name).read_bytes())
+        self.assertTrue(r.is_here(self.entry, self.tag, MAC))
+        self.assertEqual({}, r.needed(self.entry, self.tag, MAC))
+        self.assertEqual(self.here, r.fetch(self.entry, self.tag, MAC))
+        inode = self.here.stat().st_ino
+        self.assertIn("already", self.take())
+        self.assertEqual(inode, self.here.stat().st_ino)
+
+    def test_with_tools(self):
+        self.send()
+        self.take()
+        self.tools.side_effect = None
+        self.tools.return_value = "Xcode B SDK 1"
+        with patch.object(r, "macos_target", return_value="27.0"):
+            self.assertFalse(r.holds(self.entry, self.spec, self.here, self.tag))
+            self.assertIn("tools", self.take(error=True))
+            self.tools.return_value = "Xcode A SDK 1"
+            self.assertTrue(r.holds(self.entry, self.spec, self.here, self.tag))
+
+    def test_digest_before_unpacking(self):
+        digest = self.send()
+        with patch.object(r, "unpack", side_effect=AssertionError("unpacked")):
+            self.assertEqual(digest, self.cli("take", self.archive, digest_only=True))
+            self.assertIn("SHA-256", self.take("0"*64, error=True))
+        self.assertFalse(self.here.parent.exists())
+
+    def test_other_sources(self):
+        self.send()
+        (self.code / "main.swift").write_text("different")
+        self.assertIn("sources", self.take(error=True))
+        self.assertFalse(self.here.exists())
+
+    def test_target_and_version(self):
+        self.send()
+        with patch.object(r.platform, "mac_ver", return_value=("26.0", (), "")):
+            self.assertIn("macOS 27.0", self.take(error=True))
+        with patch.dict(self.spec["built_from"], macos="26.0"):
+            self.assertIn("target", self.take(error=True))
+        with patch.object(r, "word", return_value="0.33.0"):
+            self.assertIn("expected 0.33.1", self.take(error=True))
+        self.assertFalse(self.here.exists())
+
+    def change(self, name, data=b"", link=None):
+        before = self.archive.read_bytes()
+        with tarfile.open(fileobj=io.BytesIO(before)) as old, tarfile.open(self.archive, "w:gz") as new:
+            for item in old:
+                if item.name != name: new.addfile(item, old.extractfile(item))
+            item = tarfile.TarInfo(name)
+            item.size = len(data)
+            if link: item.type, item.linkname = tarfile.SYMTYPE, link
+            new.addfile(item, io.BytesIO(data))
+
+    def test_other_release(self):
+        self.send()
+        pins = json.loads((self.folder / "Package.resolved").read_bytes())
+        pin = next(p for p in pins["pins"] if p["identity"] == SWIFT)
+        pin["state"] = dict(version="0.33.0", revision=commit(SWIFT, "0.33.0"))
+        self.change("Package.resolved", json.dumps(pins).encode())
+        self.assertIn("Package.resolved", self.take(error=True))
+        self.assertFalse(self.here.exists())
+
+    def test_changed_file(self):
+        self.send()
+        self.change("library", b"changed")
+        self.assertIn(".files", self.take(error=True))
+        self.assertFalse(self.here.exists())
+
+    def test_paths_and_links(self):
+        self.send()
+        original = self.archive.read_bytes()
+        for path, link in (("../outside", None), ("link", "../archive")):
+            with self.subTest(path):
+                self.archive.write_bytes(original)
+                self.change(path, link=link)
+                self.assertIn("Unsafe archive", self.take(error=True))
+                self.assertFalse(self.here.exists())
+
+    def test_interrupted_take(self):
+        self.send()
+        with patch.object(r, "checked_version", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.take()
+        self.assertFalse(self.here.exists())
+        self.take()
+        self.assertTrue(r.marked(self.here, ".ready"))
+
+    def test_occupied(self):
+        self.send()
+        self.here.mkdir(parents=True)
+        (self.here / "mine").write_text("mine")
+        (self.here / ".ready").write_text("other")
+        self.assertIn("left in place", self.take(error=True))
+        self.assertEqual("mine", (self.here / "mine").read_text())
+        (self.here / ".ready").unlink()
+        (self.here / ".installing").write_text(str(self.here.stat().st_ino))
+        self.take()
+        old, = self.here.parent.glob("old-*/program/mine")
+        self.assertEqual("mine", old.read_text())
 
 
 class Built(Source):
@@ -1013,6 +1172,44 @@ class Weeks(Source):
         self.assertIn("Install Xcode", self.answer["waiting"][0]["why"])
         self.assertFalse(self.orders or list(self.root.rglob("tries")))
         self.assertIn("Install Xcode", self.hand("--runtime", SWIFT, expected=2))
+
+    def test_newest_here(self):
+        folder = self.fetch("0.33.0")
+        with patch.object(r, "tools", side_effect=ValueError("Install Xcode.")):
+            self.week("12-24", dry=True)
+            self.assertIn("would measure", self.said)
+            self.assertIn("pack mlx-swift 0.33.1", self.said)
+            self.assertIn("take FILE.tar.gz --sha256", self.said)
+            self.assertFalse(self.orders)
+            self.week("12-24")
+            self.assertEqual(["0.33.0"], [o["new"] for o in self.orders])
+            self.assertEqual(1, self.answer["orders"]["done"])
+            self.assertEqual(folder, r.fetch(self.entry, None, MAC))
+            self.assertEqual({}, r.needed(self.entry, None, MAC))
+            with self.assertRaisesRegex(ValueError, "pack mlx-swift 0.33.1"):
+                r.needed(self.entry, "0.33.1", MAC)
+            self.assertFalse(r.slot(self.entry, "0.33.1", MAC).exists())
+
+    def test_record_without_tools(self):
+        name, archive = "0.33.1", self.root / "build.tar.gz"
+        with patch.object(r, "tools", return_value="Xcode A SDK 1"):
+            folder = self.fetch(name)
+            mark = r.mark(folder / "replies", folder)
+            digest = r.pack(self.entry, name, MAC, archive)
+        with patch.dict(os.environ, BENCH_CACHE=str(self.root / "second")), \
+                patch.object(r, "tools", side_effect=ValueError("Install Xcode.")), \
+                patch.object(r, "macos_target", side_effect=AssertionError("no xcrun")):
+            with contextlib.redirect_stdout(io.StringIO()):
+                r.take(self.entry, MAC, archive, digest, self.book)
+            self.hand("--runtime", SWIFT, "--release", name, task=NATIVE)
+        path, = (self.root / "hand").glob("*/0001.json")
+        record = week.read(path)
+        self.assertEqual(mark, record["program_mark"])
+        self.assertEqual("27.0", record["MACOSX_DEPLOYMENT_TARGET"])
+        for key in ("packages", "commits"):
+            self.assertEqual(self.book["packages"][SWIFT,name][key], record[key])
+        self.assertNotIn(str(folder), path.read_text())
+        self.assertNotIn("Xcode A", path.read_text())
 
     def test_older_mac(self):
         with patch.object(r.platform, "mac_ver", return_value=("26.5", (), "")):

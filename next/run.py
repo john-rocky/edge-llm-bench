@@ -277,7 +277,7 @@ def versions(entry, a, where, platform, builds, catalogs=None):
     named = not code or a.runtime or a.trial
     if not named and not fetched(entry, platform):
         raise SelectionError(f"To build this program, name --runtime {entry['id']}")
-    if code and not (platform == "ios-arm64" and a.plan_only) and (why := releases.cannot_build(spec)): raise SelectionError(why)
+    if code and not (platform == "ios-arm64" and a.plan_only) and (why := releases.cannot_run(spec)): raise SelectionError(why)
     if source and (code or not a.dry_run) and engines.has_sets(spec):
         names = a.release or ["newest"]
         install = named and "newest" in names and not (a.plan_only or a.dry_run) and bool(a.download)
@@ -1407,7 +1407,9 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready, left_out=Non
         if len(packages) > 1:
             record["packages"], record["commits"] = releases.swift_installation(spec, folder)
         if platform != "ios-arm64":
-            record["MACOSX_DEPLOYMENT_TARGET"] = releases.macos_target(path)
+            # The build and the cache check both require this target. The Mac running it may lack xcrun.
+            record["MACOSX_DEPLOYMENT_TARGET"] = (spec["built_from"]["macos"] if releases.mlx_swift(spec)
+                                                 else releases.macos_target(path))
         repeat = ["python3", "next/run.py", "--runtime", rid, "--release", tag, "--file", q["file"],
                   "--task", q["task"], "--processor", cpu, "--replies", str(replies)]
         facts = [f"{k}={str(v).lower() if isinstance(v,bool) else v}" for k,v in q["settings"].items() if v is not None]

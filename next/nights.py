@@ -380,6 +380,15 @@ def versions(book, host, name, builds, old, orders, today, dry, say, waiting, ca
                 found.update((r.name,r) for r in known if r.there or r.name not in found)
                 catalogs[name] = list(found.values())
         live = [r for r in known if usable(r)]
+        for r in known:
+            if r.there: break
+            if r.state == "unbuilt":
+                if not live:
+                    waiting.append(dict(what=name,why=r.why))
+                    return {}
+                say.append(f"{name}: {r.why}")
+                break
+        if old and any(r.state=="unbuilt" and key(r.name)==key(old) for r in known): old = None
         if not old and not live and "python" in entry["programs"][host]:
             here = (releases.describe(t) for t in run.fetched(entry,host))
             live = [r for r in here if usable(r) and all(releases.is_here(engines.on(entry,host,b),r.name,host) for b in builds)]
@@ -691,7 +700,7 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
             if name not in builds: continue
             entry = engines.on(book["runtimes"][name],host)
             spec = entry["programs"][host]
-            if "built_from" in spec and (why := releases.cannot_build(spec)):      # the other programs of its rows are measured without it
+            if "built_from" in spec and (why := releases.cannot_run(spec)):      # the other programs of its rows are measured without it
                 ans["waiting"].append(dict(what=name,why=why))
                 continue
             tags.setdefault(name,{})

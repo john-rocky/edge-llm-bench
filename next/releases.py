@@ -18,12 +18,12 @@ from urllib.request import Request, urlopen
 if __package__:
     from . import engines, fetch as fetch_file, read_lists
     from .engines import android_driver
-    from .places import locked, publish, replace_note, single
+    from .places import file_hash, locked, publish, replace_note, single
     from .read_lists import release_text
 else:
     import engines, fetch as fetch_file, read_lists
     from engines import android_driver
-    from places import locked, publish, replace_note, single
+    from places import file_hash, locked, publish, replace_note, single
     from read_lists import release_text
 
 Release = namedtuple("Release", "name order day early there display_day why notes packages pair state files",
@@ -535,7 +535,7 @@ def available(entry, platform, book=None, dry=True, tell=report, into=None, agai
     if book is None: book = read_lists.read()
     saved = book.setdefault("packages", {})
     entries = {**book.get("runtimes", {}), runtime:entry}
-    errors, pages = [], {}
+    errors, pages, missing = [], {}, None
     if driver := android_driver(spec):
         runtime = driver.SETS
         # A personal file can also contain the desktop set for the same tag.
@@ -545,6 +545,10 @@ def available(entry, platform, book=None, dry=True, tell=report, into=None, agai
         if into and into.exists():
             for key, line in read_lists.append_packages(into, (), entries).items():
                 if key not in saved or read_lists.can_extend(saved[key], line): saved[key] = line
+        if not into and mlx_swift(spec) and platform == platform_here():
+            missing = cannot_build(spec)
+            # Only a settled pair can have a program here. Named sets need no publisher.
+            if missing and (not names or "newest" in names): names = settled(entry, book) or names
         choices = swift_sets(entry, platform, book, tell, errors, names).values()
     else:
         choices = python_sets(entry, platform, saved, tell, page, names, pages, into, again)
@@ -583,10 +587,14 @@ def available(entry, platform, book=None, dry=True, tell=report, into=None, agai
         if r.there and not again:
             own = engines.on(entry, platform, driver.build(r.packages)) if driver else entry
             why = stopped(own, dict(new=r.name, old=None), platform)
+        if missing and r.there and not why and not holds(entry, spec, slot(entry, r.name, platform) / "program", r.name, saved):
+            r = r._replace(state="unbuilt")
+            why = transfer_hint(r.name, missing)
         if (r.state in ("settled", "pinned") and not why and platform != "ios-arm64"
                 and "Package.resolved" not in r.pair and os.getenv("BENCH_SWIFT_RESOLVE") != "1"):
             why = f"{r.name} of {r.day} waits for Package.resolved"
         choices[i] = r._replace(there=r.there and not why, why=why)
+    if missing: choices.sort(key=lambda r: r.order or [], reverse=True)
     return choices
 
 def android_installed(entry, platform, saved, wanted=()):
@@ -988,13 +996,10 @@ def holds(entry, spec, folder, name, saved=None):
                         and (folder / ".code").read_text() == source_mark(spec) + " " + name
                         and (folder / ".files").read_text() == contents(folder)
                         and (len(names) == 1 or swift_installation(spec, folder)[0][names[0]] == name))
-            pair = read_lists.read()["packages"][entry["id"], name]
-            return (marked(folder, ".ready") and program(spec, folder).is_file()
-                    and (folder / ".code").read_text() == source_mark(spec)
-                    and (folder / ".files").read_text() == contents(folder)
-                    and "Package.resolved" in pair and os.access(program(spec, folder), os.X_OK)
-                    and resolved(folder, pair)[0][names[0]] == name
-                    and macos_target(program(spec, folder)) == spec["built_from"]["macos"])
+            if not marked(folder, ".ready"): return False
+            if saved is None: saved = read_lists.read()["packages"]
+            check_build(spec, folder, name, saved[entry["id"], name])
+            return True
         return False
     if "python" in spec and not has_python(folder): return False
     if len(names) < 2: return True
@@ -1083,17 +1088,16 @@ def is_app(spec):
     return spec.get("built_from", {}).get("folder") == "iphone"
 
 
-def cannot_build(spec):
-    if is_app(spec):
-        try: tools(spec)
-        except (OSError, ValueError) as why: return str(why)
-        return
+def needs_macos(spec):
     target = spec["built_from"]["macos"]
     system = platform.mac_ver()[0]
     if not system or engines.release_number(system) < engines.release_number(target):
         return f"This program needs macOS {target} or later"
+
+def cannot_build(spec):
+    if not is_app(spec) and (why := needs_macos(spec)): return why
     try: tools(spec)
-    except ValueError as why: return str(why)
+    except (OSError, ValueError) as why: return str(why)
 
 def tools(spec):
     probe = tool_versions if _pages.get() else tool_versions.__wrapped__
@@ -1120,8 +1124,102 @@ def contents(folder):
     return digest.hexdigest()
 
 
+def source_prefix(spec):
+    return contents(code_of(spec)) + " " + spec["built_from"].get("macos", "ios") + " "
+
 def source_mark(spec):
-    return " ".join((contents(code_of(spec)), spec["built_from"].get("macos", "ios"), tools(spec)))
+    return source_prefix(spec) + tools(spec)
+
+def mlx_swift(spec):
+    return spec.get("built_from", {}).get("folder") == "mlx_swift"
+
+def cannot_run(spec):
+    # A missing compiler rules out building MLX Swift, but each release can already be here.
+    return needs_macos(spec) if mlx_swift(spec) else cannot_build(spec)
+
+def transfer_hint(name, why):
+    return (f"Run python3 next/releases.py pack mlx-swift {name} --into FILE.tar.gz on a Mac with Xcode "
+            f"and python3 next/releases.py take FILE.tar.gz --sha256 DIGEST here ({why.partition('. ')[0].rstrip('.')})")
+
+def check_build(spec, folder, name, pair):
+    path = program(spec, folder)
+    if not path.is_file() or not os.access(path, os.X_OK): raise ValueError(f"No executable {path.name}.")
+    if mlx_swift(spec) and (why := needs_macos(spec)): raise ValueError(why)
+    code = single(folder / ".code").read_text()
+    prefix = source_prefix(spec)
+    if not code.startswith(prefix): raise ValueError("The sources or macOS target differ from this copy.")
+    if single(folder / ".files").read_text() != contents(folder):
+        raise ValueError("The program files differ from .files.")
+    if "Package.resolved" not in pair or resolved(folder, pair)[0][engines.packages(spec)[0]] != name:
+        raise ValueError(f"No matching Package.resolved for {name}.")
+    # The builder checked the executable's target before writing .code. Reading it again takes Xcode.
+    try: local = tools(spec)
+    except (OSError, ValueError):
+        if not mlx_swift(spec): raise
+    else:
+        if code != prefix + local: raise ValueError("The build tools differ from those of this Mac.")
+        if macos_target(path) != spec["built_from"]["macos"]: raise ValueError("The program has a different macOS target.")
+
+def pack(entry, name, platform, into):
+    spec = entry["programs"][platform]
+    folder = unlinked(slot(entry, name, platform) / "program")
+    why = f"No finished MLX Swift {name} build here to pack."
+    if not folder.is_dir() or cannot_build(spec): raise ValueError(why)
+    if into.resolve().is_relative_to(folder): raise ValueError("Write the archive outside the program folder.")
+    with locked(folder.parent / "tries"):
+        if (not holds(entry, spec, folder, name) or (folder / ".installing").exists()
+                or not single(folder / ".said").is_file() or (folder / ".said").read_text() != name):
+            raise ValueError(why)
+        def member(item):
+            if item.issym() and (not safe(item.linkname) or not (folder / item.name).resolve().is_relative_to(folder)):
+                raise ValueError(f"{item.name} links outside the program folder.")
+            item.uid = item.gid = 0
+            item.uname = item.gname = ""
+            return item
+        with tempfile.TemporaryDirectory(dir=into.parent) as temp:
+            path = Path(temp) / "program.tar.gz"
+            with tarfile.open(path, "w:gz") as archive:
+                for part in folder.iterdir():
+                    if part.name != ".ready": archive.add(part, part.name, filter=member)
+            digest = file_hash(path).hexdigest()
+            publish(path, into)
+            return digest
+
+def take(entry, platform, path, digest, book):
+    spec = entry["programs"][platform]
+    cache().mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=cache()) as temp:
+        # Unpack the very bytes that were checked, even if the original is replaced.
+        archive, fresh = Path(temp) / "archive", Path(temp) / "program"
+        shutil.copyfile(path, archive)
+        if file_hash(archive).hexdigest() != digest.lower(): raise ValueError(f"Wrong SHA-256 for {path}.")
+        reserve(fresh)
+        unpack(archive, fresh)
+        if single(fresh / ".ready").exists() or not marked(fresh, ".installing"):
+            raise ValueError("The archive contains an installation mark.")
+        name = single(fresh / ".said").read_text()
+        pair = book.get("packages", {}).get((entry["id"], name), {})
+        check_build(spec, fresh, name, pair)
+        home = slot(entry, name, platform)
+        unlinked(home).mkdir(parents=True, exist_ok=True)
+        with locked(home / "tries") as tries:
+            folder = unlinked(home / "program")
+            if is_here(entry, name, platform):
+                print(f"MLX Swift {name} is already here.")
+                return
+            if folder.exists() and not (marked(folder, ".ready") or marked(folder, ".installing")):
+                raise ValueError(f"{folder} is occupied and was left in place.")
+            count = tries.read(4)
+            if count not in (b"", b".", b"..", b"..."): raise ValueError(f"{home / 'tries'} is not a retry count.")
+            replace_note(fresh / ".said", checked_version(entry, spec, fresh, name))
+            (fresh / ".installing").rename(fresh / ".ready")
+            if folder.exists(): report(f"Kept the previous folder at {set_aside(folder)}.")
+            fresh.rename(folder)
+            if count:
+                tries.truncate(0)
+                (home / "told").unlink(missing_ok=True)
+            NOT_BUILT.pop(home, None)
+            print(program(spec, folder))
 
 BUILD_TIME = 45 * 60
 NOT_BUILT = {}      # why, by folder: one start tries each release once, however many rows ask for it
@@ -1310,7 +1408,7 @@ def attempt(entry, home, name, again=False):
 def needed(entry, name, platform):
     spec = entry["programs"][platform]
     if not engines.COMES.intersection(spec): return {}
-    if "built_from" in spec and (why := cannot_build(spec)): raise ValueError(why)
+    if "built_from" in spec and (why := cannot_run(spec)): raise ValueError(why)
     several = engines.has_sets(spec)
     driver = android_driver(spec)
     if several:
@@ -1372,6 +1470,7 @@ def first_usable(entry, candidates, platform, tell, again=False, install=True, b
     for r in candidates:
         if r.state and r.there: break
         if r.why: reasons[r.why] = None
+        if r.state == "unbuilt": break
         if r.state == "settled" and "Package.resolved" not in r.pair and not r.there: break
     if reasons and not any(r.there for r in candidates): raise BadRelease(". ".join(reasons))
     if reasons: tell(". ".join(reasons))
@@ -1393,7 +1492,7 @@ def fetch(entry, release, platform, again=False):
     spec = entry["programs"][platform]
     if "built_from" in spec:
         if not is_app(spec) and platform != platform_here(): raise ValueError(f"Build on {platform}")
-        if why := cannot_build(spec): raise ValueError(why)
+        if why := cannot_run(spec): raise ValueError(why)
     if "python" in spec and platform != platform_here():
         raise ValueError(f"A Python package is installed on the machine that runs it. Run this command on {platform}")
     path = Path(spec["program"])
@@ -1440,6 +1539,7 @@ def fetch(entry, release, platform, again=False):
             if again: (folder / ".said").unlink(missing_ok=True)       # it may have broken since its first start
             return folder
         if cached: raise ValueError(f"{folder} changed before it could be used. Try again.")
+        if mlx_swift(spec) and (why := cannot_build(spec)): raise ValueError(transfer_hint(name, why))
         if (folder / ".ready").is_file():
             if not marked(folder, ".ready"):
                 raise ValueError(f"{folder} has no installation mark. Its files were left in place. Move it away and retry.")
@@ -1564,6 +1664,14 @@ def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
     ask, show, get = (commands.add_parser(name) for name in ("check", "list", "fetch"))
+    send = commands.add_parser("pack")
+    send.add_argument("runtime")
+    send.add_argument("release")
+    send.add_argument("--into", required=True, type=Path)
+    receive = commands.add_parser("take")
+    receive.add_argument("archive", type=Path)
+    receive.add_argument("--sha256")
+    receive.set_defaults(runtime="mlx-swift")
     write = commands.add_parser("packages")
     write.add_argument("runtime")
     write.add_argument("--release", help="settle just this release instead of the ten newest final releases")
@@ -1575,6 +1683,22 @@ def main():
     get.add_argument("--build", help="the program of this build of the release (default: the platform's own)")
     for one in (ask, show, get, write): one.add_argument("--platform", default=platform_here())
     args = parser.parse_args()
+    if args.command in ("pack", "take"):
+        try:
+            if args.command == "take" and args.sha256 is None:
+                print(file_hash(args.archive).hexdigest())
+                return 1
+            host = platform_here()
+            book = read_lists.read()
+            entry = engines.on(book.get("runtimes", {}).get(args.runtime, {}), host)
+            if host != "mac-arm64" or args.runtime != "mlx-swift" or not mlx_swift(entry.get("programs", {}).get(host, {})):
+                raise ValueError("Only MLX Swift for an Apple silicon Mac can be transferred.")
+            if args.command == "pack": print(pack(entry, args.release, host, args.into))
+            else: take(entry, host, args.archive, args.sha256, book)
+            return 0
+        except (OSError, ValueError, tarfile.TarError, zipfile.BadZipFile, EOFError) as error:
+            report(str(error) or "The archive is incomplete.")
+            return 1
     try:
         if args.command == "packages":
             shared = read_lists.layers()[0]

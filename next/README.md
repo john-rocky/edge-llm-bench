@@ -82,14 +82,13 @@ python3 next/week.py --model qwen3-0.6b --runtime llama.cpp litert-lm --processo
 python3 next/week.py --model qwen3-0.6b --runtime llama.cpp litert-lm --processor cpu --task short-chat --clock "Fri 05:30"
 ```
 
-The first command downloads the programs and model files that it needs and measures the newest available release of each engine. On a Mac `--runtime mlx mlx-swift --processor gpu` does the same for MLX. MLX needs Python 3.11 or newer. MLX Swift needs Xcode and macOS 27, and the first run builds it.
-It measures a newer release in turns with the [standard](lists/README.md#what-the-comparison-reads) of this machine.
-The newer release becomes the standard once every trial row has two good runs after its last slowdown, with at least 6 hours between their starts.
-A command with selectors can leave other trial rows unchecked and the standard unchanged. Without a standard the last completed release takes its place.
+The first command downloads the programs and model files that it needs and measures the newest available release of each engine. It measures a newer release in turns with the [standard](lists/README.md#what-the-comparison-reads) of this machine.
+The newer release becomes the standard once every trial row has two good runs after its last slowdown, with at least 6 hours between their starts. A command with selectors can leave other trial rows unchecked and the standard unchanged. Without a standard the last completed release takes its place.
 Each run builds `mine/page` again from `mine/results` alone. To keep a page with other records there, add `--page mine/weekly`.
 
-The second command prints a cron line, a launchd file and a PowerShell line (Windows starts that one only while you are signed in).
-Use the one for your computer to check every Friday at 05:30.
+On a Mac, `--runtime mlx mlx-swift --processor gpu` measures MLX (Python 3.11 or newer) and MLX Swift (macOS 27 or newer). With Xcode, the first run builds MLX Swift. On that Mac, run `python3 next/releases.py pack mlx-swift 0.33.1 --into swift.tar.gz` and save the SHA-256 it prints. Copy the archive to a Mac without Xcode that has the same benchmark sources and run `python3 next/releases.py take swift.tar.gz --sha256 DIGEST` with that SHA-256.
+
+The command with `--clock` prints a cron line, a launchd file and a PowerShell line (Windows starts that one only while you are signed in). Use the one for your computer to check every Friday at 05:30.
 
 | Exit | What it means |
 |---|---|

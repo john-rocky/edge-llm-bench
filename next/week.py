@@ -543,6 +543,7 @@ def discover(name,entry,last,orders,cutoff,args,lists,idle,a,host,waiting,builds
             for note in chosen.notes: tell(note)
             live = {key(r.name):r for r in known if r.there}
             if old and key(old) not in live:
+                if any(r.state=="unbuilt" and key(r.name)==key(old) for r in known): baseline = None
                 if baseline: return waiting.append(dict(what=name,why=f"standard {old} has no live files"))
                 if not any(key(old)==key(r.name) for r in known): tell(f"{old} has no live files")
                 last = next((o for o in reversed(orders) if "again" not in o["cause"]
@@ -958,7 +959,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
             if "built_from" in entry["programs"][host]:
                 import releases
                 if hasattr(lists,"files_for") and not lists.files_for(name): continue
-                if why := releases.cannot_build(entry["programs"][host]):
+                if why := releases.cannot_run(entry["programs"][host]):
                     ans["waiting"].append(dict(what=name,why=why))
                     continue
             baseline = line and line["release"]
