@@ -45,6 +45,29 @@ class Folder(unittest.TestCase):
 
 
 class Reader(Folder):
+    def test_withheld(self):
+        self.put("machines", dict(id="desk", label="Desktop", kind="Mac"))
+        self.put("measures", dict(id="decode_tps", label="Reply", digits=2))
+        self.put("runtimes", dict(RUNTIME, runner="matrix"))
+        line = dict(id="delay", machine="kind:Mac", tasks=["question", "chat-*"],
+                    measures=["decode_tps"], unless={"reply_wait": .2}, says="This reply needs a short wait.")
+        self.put("withheld", line)
+        extra = dict(line, id="saved", machine="desk", reply="later", runtime=RUNTIME["id"], unless={"kept_files":"read"})
+        self.put("withheld", extra, folder=self.mine)
+        book = bench.read(self.root, self.mine)
+        self.assertFalse(book.faults)
+        self.assertEqual(book["withheld"], {"delay":line, "saved":extra})
+        for change in (dict(machine="kind:Other"), dict(machine="lost"), dict(runtime=[]), dict(runtime="lost"),
+                       dict(tasks="*"), dict(tasks=[]), dict(tasks=[" "]), dict(tasks=[1]), dict(reply="both"),
+                       dict(measures=["speed"]), dict(measures=[]), dict(measures="decode_tps"), dict(says=" "),
+                       dict(unless=None), dict(unless={}), dict(unless={"":1}), dict(unless={"x":[]}),
+                       dict(unless={"x":1, "y":1}), dict(task="chat")):
+            with self.subTest(change=change):
+                self.put("withheld", dict(extra, **change), folder=self.mine)
+                book = bench.read(self.root, self.mine)
+                self.assertEqual(book["withheld"], {"delay":line})
+                self.assertIn("withheld.jsonl:1:", book.faults[0])
+
     def test_nights(self):
         self.put("models", MODEL)
         self.put("processors", dict(id="cpu", label="CPU"))

@@ -40,6 +40,9 @@ def watched():
 
 
 def ways():
+    for fact in ("program", "runner"):
+        yield dict(id=fact + "-differs", fact=fact, measures="*", does="cuts")
+
     def note(fact, when, kind, words, measures="*", **kw):
         return dict(id=fact.replace(" ", "-") + "-" + when, fact=fact, measures=measures,
                     does="notes", when=when, kind=kind, words=words, **kw)
@@ -598,7 +601,8 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(main_rows(watch(v, lists()), "again")[0]["olds"], {PROMPT: 1})
         v, ls = fixture([[2, 100], [3, 90, {"file": "Y"}]]), lists()
         v["numbers"]["1"]["program"], v["numbers"]["2"]["program"] = "p1", "p2"
-        self.assertTrue(main_rows(watch(v, ls), "again"))
+        doc = watch(v, ls)
+        self.assertFalse(main_rows(doc, "again") + main_rows(doc["meta"], "unsettled"))
         ls["runtimes"]["rt"]["counted_apart"] = ["p1", "p2"]
         doc = watch(v, ls)
         self.assertFalse(main_rows(doc, "again") + main_rows(doc["meta"], "unsettled"))

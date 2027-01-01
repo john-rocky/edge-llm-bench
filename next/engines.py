@@ -45,6 +45,13 @@ def android_driver(spec):
         return ortgenai_android
 
 
+def same_program(a, b, facts=("program", "runner")):
+    """The release names a program or package. The watch also records the driver and runner, when known."""
+    x, y = ((n.get("watch") or {}).get("way") or {} for n in (a, b))
+    return a.get("program") == b.get("program") and all(
+        x[k] == y[k] for k in facts if k in x and k in y)
+
+
 def variant_settings(program, settings):
     """The Android driver's companion is part of the release, not a choice of program."""
     if program == "ortgenai_run" and re.fullmatch(r"ort[0-9]+\.[0-9]+\.[0-9]+", str(settings.get("build"))):
@@ -882,6 +889,10 @@ def reads(entry, out, err, question="", chat=None, log=b""):
                     isinstance(value, dict) and value.keys() == {"end_ms"} and
                     type(value["end_ms"]) in (int, float) and 0 < value["end_ms"] < math.inf):
                 fields[key] = value
+            elif ("ios-arm64" in entry.get("programs", {}) and "reply" in entry["reads"] and
+                  isinstance(value, dict) and value.keys() == {"first_text_ms"} and
+                  type(value["first_text_ms"]) in (int, float) and 0 < value["first_text_ms"] < math.inf):
+                fields[key] = value
             elif clock := outside_clock(value):
                 fields[key] = clock
             else:
@@ -1000,6 +1011,51 @@ def prepares(entry, processor):
     """Whether the program's first start with a file builds something for this processor that later starts find."""
     spec = entry.get("processors", {}).get(processor)
     return isinstance(spec, dict) and spec.get("prepare", False)
+
+
+def can_wait(entry, spec, machine, q, seconds):
+    """The local reply programs take --rest. Other programs must declare their own option."""
+    if "rest" in entry.get("settings", {}):
+        usual = defaults(entry, machine, q["processor"], q["settings"].get("build"), q["model"], q["release"])
+        return usual.get("rest", 0) is not None and bool(words_for(entry, "rest", seconds))
+    return (spec.get("built_from", {}).get("folder") in ("mlx_swift", "coreai")
+            or any(word in entry["run"] for word in ("{programs}/litert_lm_replies.py", "{programs}/mlx_replies.py",
+                                                     "{programs}/ortgenai_replies.py", "{programs}/llama_server_replies.py")))
+
+
+@dataclass(frozen=True)
+class LaunchTiming:
+    keep: bool
+    requested: float
+    extra: float
+    rest: float
+    pauses: float
+
+
+def launch_timing(doc, q, entry=None):
+    """The runner and the night planner need the same waits and the same decision to fill a folder."""
+    replies = q.get("replies", 1)
+    rest = q["settings"].get("rest") or 0
+    keep = doc.get("keep_litert", False)
+    delay = doc.get("reply_wait", 0) if replies > 1 else 0
+    extra = 0
+    if delay or keep:
+        lines, host = doc["lines"], doc["platform"]
+        task = lines["tasks"][q["task"]]
+        if entry is None:
+            base = on(lines["runtimes"][q["runtime"]], host, q["settings"].get("build"))
+            entry = for_task(base, task)
+        keep = keep and "{programs}/litert_lm_replies.py" in entry["run"]
+        if task.get("family") == "native":
+            delay = 0
+        if delay and can_wait(entry, entry["programs"][host], lines["machine"], q, rest + delay):
+            extra = delay
+    return LaunchTiming(keep, delay, extra, rest, (replies - 1) * (float(rest) + extra))
+
+
+def one_token(values):
+    """The start that fills the folder has a single reply and no wait between replies."""
+    return dict(values, tokens=1, replies=1)
 
 
 def words_for(entry, key, value):

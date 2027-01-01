@@ -419,18 +419,18 @@ class Table:
                     self.says[v, m, frozenset((q["a"], q["b"]))]["kept"].append(hidden)
             if a["id"] in eligible | two[row["id"], frozenset((a["runtime"], r))]:
                 if c["show"][v]:
-                    self.took[a["id"], v, m].append(f"{label}: {self.notice(row, v, m, b, True)}")
+                    if word := self.notice(row, v, m, b, True):
+                        self.took[a["id"], v, m].append(f"{label}: {word}")
                 else:
                     row["cells"][a["runtime"]]["beside"][v][remarks.HIDDEN, remarks.not_shown(self, c, v, m, b)].append(m)
 
     def notice(self, row, v, m, b, took=False, outside=False):
-        if not b:
-            return
+        if not b: return
         c = row["cells"][b["runtime"]]
         i = c["show"][v].get(m)
-        if i == b["id"] or (not i and not took):
-            return
+        if i == b["id"] or (not i and not took): return
         shown = self.view["numbers"].get(str(i or next(iter(c["show"][v].values()), None)))
+        if not selection.same_program(shown, b): return
         if not took:
             p = self.duel(row, v, m, shown, b, strongest=True)
             if (p["order"] if p["why"] else p.get("for_best", p["order"])) != "b":

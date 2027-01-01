@@ -124,8 +124,9 @@ class Programs(Witness):
         self.chose(4,2,m=PROMPT)
         self.chose(2,4,"day",PROMPT)
         self.chose(1,4,"day",RATE)
-        self.assertIn(dict(text="another program faster: 300",measure=RATE),
-                      cell(self.view)["beside"]["day"])
+        words = cell(self.view)["beside"]["day"]
+        self.assertNotIn(dict(text="another program faster: 300",measure=RATE), words)
+        self.assertIn(dict(text="newer version faster: 400",measure=PROMPT), words)
 
     def test_class_and_failed_files_precede_program_picks(self):
         for b in (program(2,"two",300,400,5,20,mark=9),program(2,"two",300,400,5,20,rel=None)):

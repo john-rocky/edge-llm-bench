@@ -277,7 +277,7 @@ Runs from a saved plan use its settings even if the rules have changed.
 
 ## Platform defaults
 
-Add any of these lines to `mine/lists/platforms.jsonl` or to the shared `next/lists/platforms.jsonl`. The shared list turns the first and the third on for a Mac.
+Add any of these lines to `mine/lists/platforms.jsonl` or to the shared `next/lists/platforms.jsonl`. The shared list turns all three on for a Mac.
 Use a machine id in place of `kind:Mac` to override one setting for one machine.
 
 `{"machine":"kind:Mac","setting":"reply_wait","value":0.2}`
@@ -288,15 +288,25 @@ If a program cannot wait, the record says so in its notes.
 
 `{"machine":"kind:Mac","setting":"first_text","value":["short-chat*","long-context*","endurance-chat-*","chat"]}`
 
-For tasks matching these shell patterns, the reader uses the time to the first visible text for `ttft_ms` and divides the prompt token count by that time in seconds for `prefill_tps`.
-If a pass lacks that time, the reader omits both numbers and says why.
-Fixed-length tasks and reply speeds keep their original clocks.
+For text questions on a Mac or iPhone, the page shows the time to the first visible text and the prompt token count divided by that time in seconds.
+It ranks prompt speeds by the engine's own clock. If a pass lacks `outside.first_text_ms`, both displayed numbers are left blank.
 
 `{"machine":"kind:Mac","setting":"keep_litert","value":true}`
 
 LiteRT-LM's Python program keeps the files that it builds for a model on disk until the sitting ends, in a folder for each task and way to run.
 One start for a single token fills the folder and does not count. The record says under `kept_files` whether its own start only read them.
 A start that still wrote some is left out, and the next one takes its place. If that one wrote too, the engine builds them every time: it counts, and `kept_files` is `made`. Without any files it is `none`.
+
+On Mac, Linux and Windows, `keep_litert` applies to both CPU and GPU runs. For text questions the first reply gives prompt speed and first-token time only when `kept_files` is `read`.
+On a Windows CPU, the log must also say that the program loaded the same weight file.
+
+When a task has no measured times, the night planner includes the waits the program can actually make between replies.
+It allows one extra start to fill each LiteRT-LM folder and a rest before the first measurement. With a recorded time for the task, it uses the median without adding the reply waits again.
+
+## Withholding measurements
+
+Each line in `withheld.jsonl` removes the listed `measures` from new records for a `machine` or kind and matching `tasks` (names or shell patterns), unless the record has the field and value in `unless` (or one of a list of values).
+Omit `runtime` for all runtimes or `reply` for both `first` and `later`. To add a rule in `mine/lists/withheld.jsonl`, give it a new `id` and write the reason for the details in `says`.
 
 ## Tasks
 
@@ -308,6 +318,9 @@ records tell it: the room to reserve is chosen by it. `family` puts tasks of one
 runner says so on the screen. That can show a program that lost the question, and never says that an answer is right.
 `"answer":false` is for a task whose reply nobody reads: its launches are whole without one.
 `numbers` names the measures that a launch of the task has to give before it is whole. Without it that is the reply speed.
+
+Tasks with `"family":"native"` use fixed token counts and skip the default rest between replies for every program.
+On an Android CPU, LiteRT-LM still waits 120 seconds between text replies when its release calls for that wait. The rest between launches is a separate setting.
 
 ## Facts, defaults and columns
 
@@ -401,6 +414,8 @@ and why, in `because`. With `takes` = `mark` it can take the mark of another run
 not hold either with all other lines read together. Without it the sentence stands alone. `"estimated":true` = worked out with the
 ratio of another run.
 In a line of `runtimes`, `counted_apart` names the programs whose releases have an order of their own. All others share one.
+The page and the watch compare release speeds only within the program that ran the model. In `ways.jsonl`, a cut for every measure also rules out reporting a possible loss across a change of program or runner.
+The numbers stay in the table for comparisons between runtimes.
 `"between":false` in a line of `measures` keeps a measure on the page and out of every comparison of two runtimes.
 
 A line of `forms` tells of another public form of a runtime that was measured to be faster than the one of a number: the

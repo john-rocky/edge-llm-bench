@@ -4,7 +4,7 @@ from copy import deepcopy
 from datetime import datetime, timedelta
 from fnmatch import fnmatchcase
 from .elapsed import clock_count, current_total, finish_totals
-from .fields import UNUSABLE, SHORT_REPLY
+from .fields import ORDER, UNUSABLE, SHORT_REPLY
 from .identity import quantization
 from .tables import say_made_for, read_lists
 
@@ -142,22 +142,53 @@ def enrich(a, lists, files):
                 a['notes'].append(f"The record says {c['bits']} bit. The file list says {bits} bit.")
             c['bits'], known['bits'] = str(bits), 'list'
 
+def place(a, lists):
+    machine = a.get('machine')
+    device = (lists or {}).get('devices', {}).get(machine, {})
+    kind = device.get('kind') or a['kind']
+    kind = {'macOS':'Mac', 'iOS':'iPhone'}.get(kind, kind)
+    return device.get('id', machine), kind
+
+
 def use_first_text(a, lists):
     task = a.get('task')
     if not (lists or {}).get('platforms') or not isinstance(task, str) or task.startswith('native-benchmark-'):
         return False
-    machine = a.get('machine')
-    device = lists.get('devices', {}).get(machine, {})
-    kind = device.get('kind') or a['kind']
-    kind = {'macOS':'Mac', 'iOS':'iPhone'}.get(kind, kind)
-    options = read_lists.platform_settings(lists, device.get('id', machine), kind)
+    options = read_lists.platform_settings(lists, *place(a, lists))
     return (any(fnmatchcase(task, pattern) for pattern in options.get('first_text', ()))
             and not any(t.get('id') == task and t.get('family') == 'native' for t in rows(lists, 'tasks')))
+
+
+def withhold(a, record, lists):
+    """Apply the record's exceptions after checking and splitting its passes."""
+    if not a.get('passes') or not isinstance(a.get('task'), str): return
+    machine, kind = place(a, lists)
+    for line in rows(lists, 'withheld'):
+        if (line['machine'] not in (machine, f'kind:{kind}')
+                or line.get('runtime', a.get('runtime')) != a.get('runtime')
+                or not any(fnmatchcase(a['task'], pattern) for pattern in line['tasks'])
+                or fits(record, [{k: x} for k, v in line['unless'].items() for x in (v if isinstance(v, list) else [v])])):
+            continue
+        for p in a['passes']:
+            role = p.get('role') or a['conditions'].get('reply')
+            if 'reply' in line and line['reply'] != ('first' if role == 'after start-up' else role):
+                continue
+            for name in line['measures']:
+                p['values'].pop(name, None)
+                p.get(UNUSABLE, {}).pop(name, None)
+                p.get('reported', {}).pop(name, None)
+                if name == 'total_ms':
+                    # Neither the deferred sum nor a fresh sum in the table may restore it.
+                    p.pop('_total', None)
+                    p['total_unavailable'] = True
+            if p['counts'] and line['says'] not in a['notes']:
+                a['notes'].append(line['says'])
 
 
 def first_text(p, outside):
     """Replace both prompt readings together. A timed reading also supplies the release comparisons."""
     vals = p['values']
+    engine = vals.get('prefill_tps', {}).get('v')
     for key in ('prefill_tps', 'ttft_ms'):
         vals.pop(key, None)
         p[UNUSABLE].pop(key, None)
@@ -173,6 +204,8 @@ def first_text(p, outside):
     if not number(speed) or speed <= 0:
         return 'no usable prompt speed to the first text'
     vals['prefill_tps'] = dict(v=speed, how='timed')
+    if engine and engine != speed:
+        vals['prefill_tps'][ORDER] = engine
 
 
 def split(a, use_text=False):
@@ -301,6 +334,7 @@ def converted(prepared, times, kinds, lists):
             made = list(split(a, use_first_text(a, lists)))
             # The full reader validates the launches once more before adding their totals.
             if not full_reader:
+                for x in made: withhold(x, d, lists)
                 finish_totals(made)
             result.extend(made)
         except (ValueError, TypeError, AttributeError, LookupError, ArithmeticError, RecursionError):

@@ -33,6 +33,7 @@ _LISTS = {
     **dict.fromkeys("models tasks machines processors measures views asides".split(), ("id", {"label": str})),
     "nights": ("id", {"machine": (str, list), "when": dict, "days": (int,)}),
     "platforms": ("machine setting", {"value": object}),
+    "withheld": ("id", {"machine": str, "tasks": list, "measures": list, "unless": dict, "says": str}),
     "files": ("id", {"model": str, "kind": str, "from": str}),
     "runtimes": ("id", {"label": str, "kinds": list}),
     "facts": ("id", {"label": str, "apart": bool}),
@@ -68,6 +69,7 @@ _EXTRA = {
     "tasks": "says answer numbers prompt tokens version about",
     "measures": "digits",
     "asides": "views compare when measures also_at wrong spoiled order",
+    "withheld": "runtime reply",
     "widths": "least",
     "releases": "day order label",
     "standards": "processor program since",
@@ -338,6 +340,21 @@ def told_about_thinking(model, runtime, column=None):
 
 def _check(name, row, needed):
     _fields(row, needed, name)
+    if name == "withheld":
+        if extra := row.keys() - _KNOWN[name]:
+            raise ValueError(f"Unknown field {min(extra)!r} in withheld.")
+        if not row["says"].strip():
+            raise ValueError("Give says a sentence for the details.")
+        if "reply" in row and row["reply"] not in ("first", "later"):
+            raise ValueError("Give reply first or later, or omit it for both.")
+        if "runtime" in row:
+            _fields(row, {"runtime": str})
+        for field in ("tasks", "measures"):
+            if not row[field] or not _names(row[field]) or not all(v.strip() for v in row[field]):
+                raise ValueError(f"Give {field} a nonempty list of names.")
+        if len(row["unless"]) != 1 or not all(k.strip() and v != [] and all(type(x) in (str, bool, int, float) for x in (v if type(v) is list else [v]))
+                                               for k, v in row["unless"].items()):
+            raise ValueError('Give unless one field and its value or a list of values, such as {"reply_wait":0.2}.')
     if name == "platforms":
         setting, value = row["setting"], row["value"]
         if row["machine"].startswith("kind:") and row["machine"][5:] not in MACHINES:
@@ -488,6 +505,11 @@ def _entry(entry):
             and (_names(entry["measures"]) and bool(entry["measures"]) if "measures" in entry else True) and isinstance(entry.get("against", {}), dict))
 
 def _references(name, row):
+    if name == "withheld":
+        if row["machine"] not in [f"kind:{kind}" for kind in MACHINES]:
+            yield "machines", row["machine"]
+        if "runtime" in row: yield "runtimes", row["runtime"]
+        yield from (("measures", m) for m in row["measures"])
     if name == "nights":
         for key in engines.choices(row["machine"]):
             if key not in [f"kind:{kind}" for kind in MACHINES]: yield "machines", key
@@ -815,7 +837,7 @@ class Lists(dict):
                 if name in ("machines", "runtimes") and (why := engines.default_error(row, self.get("runtimes", {}) if name == "machines" else None)):
                     self.faults.append(f"{at}: {why}")
                     continue
-                if name in ("nights", "columns", "files", "tasks", "forms", "cautions", "bounds", "asides", "packages") and (error := self._problem(name, row, at, patterns)):
+                if name in ("nights", "columns", "files", "tasks", "forms", "cautions", "bounds", "asides", "withheld", "packages") and (error := self._problem(name, row, at, patterns)):
                     self.faults.append(error)
                     if name == "packages": self.bad_packages[error] = key[0]
                     continue
@@ -829,7 +851,7 @@ class Lists(dict):
     def _validate(self):
         patterns = {}
         for name in sorted(self, key=lambda name: name in ("columns", "files", "cautions", "bounds", "asides", "machines", "packages")):        # what a line names is there before it
-            if name not in ("forms", "nights"):
+            if name not in ("forms", "nights", "withheld"):
                 self._keep_good(name, patterns)
         runtimes = self.get("runtimes", {})
         for key, entry in list(runtimes.items()):
@@ -840,6 +862,7 @@ class Lists(dict):
                 self.faults.append(f'{self._locations["runtimes", key]}: runtime must name an entry with {key!r} in "counted_apart", received {name!r}.')
                 del runtimes[key]
         if "nights" in self: self._keep_good("nights", patterns)
+        if "withheld" in self: self._keep_good("withheld", patterns)
         columns = self.get("columns", {})
         for nested in (False, True):        # a line whose own "under" was wrong can still have others under it
             for key, row in list(columns.items()):

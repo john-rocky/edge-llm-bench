@@ -71,6 +71,7 @@ def instant(text):
 
 class Number:
     def __init__(self, ident, n):
+        self.source = n
         w = self.w = n["watch"]
         self.id = ident
         self.day, self.session, self.label = n["day"], n["session"], n["release"]
@@ -129,6 +130,10 @@ def variant_words(n, shown):
         out.append(f"draft: {x.get('name') or told(x) if x else 'none'}")
     if not out and n.get("program") != shown.get("program"):
         out.append(f"program: {n.get('program') or 'not told'}")
+    if not out:
+        before, after = ((x.get("watch") or {}).get("way") or {} for x in (shown, n))
+        out.extend(f"{k}: {after[k]}" for k in ("program", "runner")
+                   if k in before and k in after and differs(before[k], after[k]))
     return ", ".join(out)
 
 
@@ -141,13 +146,18 @@ class Ways:
         self.m, self.labels = m, {**PLAIN, **dict(labels)}
         self.lines = [r for r in rules if r["measures"] == "*" or m in r["measures"]]
         self.allowed = {r["fact"] for r in self.lines} - {r["fact"] for r in self.lines if r["does"] == "cuts"}
+        # A cut for every measure also separates the histories used to report possible losses.
+        self.fixed = {r["fact"] for r in self.lines if r["does"] == "cuts" and r["measures"] == "*"}
 
     def cuts(self, a, b, variant=False):
         changes = [f"{k}: {x} before, {b.variant[k]} now" for k, x in a.variant.items() if x != b.variant[k]]
-        for name in (("settings",) if variant else ("settings", "way")):
+        for name in ("settings", "way"):
             left, right = getattr(a, name), getattr(b, name)
             # Differences in known settings always distinguish variants, even if a rule ignores the same fact in the measurement method.
-            for f in sorted((left.keys() & right.keys()) - (self.allowed if name == "way" else set())):
+            facts = left.keys() & right.keys()
+            if name == "way":
+                facts = facts & self.fixed if variant else facts - self.allowed
+            for f in sorted(facts):
                 if differs(left[f], right[f]):
                     changes.append(f"{f}: {left[f]} before, {right[f]} now")
         if variant:
@@ -357,9 +367,8 @@ class Series:
                                and a.release != b.release and not ways.cuts(a, b))
 
     def one_count(self, a, b):
-        """Whether the releases of the two are counted in one row: programs of `counted_apart` have an order of their own each."""
-        x, y = a.variant["program"], b.variant["program"]
-        return x == y or not {x, y} & self.counted_apart
+        """A different program cannot supply even a tentative comparison or a request to repeat it."""
+        return engines.same_program(a.source, b.source, self.ways.fixed)
 
     def pct(self, a, b):
         x, y = (a, b) if self.high else (b, a)
@@ -420,7 +429,7 @@ class Series:
         m, self.stands = self.m, "alone"
         if any(p.single == n.single and p.order < n.order and self.one_count(p, n) for p in self.numbers):
             self.stands = "apart"
-        lower = [p for p in self.numbers if p.single == n.single and p.order < n.order
+        lower = [p for p in self.numbers if p.single == n.single and p.order < n.order and self.one_count(p, n)
                  and not self.ways.cuts(p, n, variant=True)]
         top = max((p.order for p in lower), default=None)
         turns = [(a, b) for a, b in self.inside if a.release == (n.single, top) and b.release == n.release
@@ -500,7 +509,7 @@ class Series:
 
     def loss(self, b, facts):
         """Return a possible regression above 5% against the nearest eligible earlier release, or None.
-        Match timing methods. Only programs in counted_apart have separate release sequences."""
+        Match timing methods and stay within the program that made the newer measurement."""
         def out(n):
             return {self.m, "*"} & n.w.get("out", {}).keys()
         lower = [p for p in self.numbers if p.single == b.single and p.order < b.order and self.one_count(p, b)

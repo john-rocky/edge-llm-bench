@@ -139,6 +139,9 @@ def question_pass(row, args):
     if type(said) is not type(thinking) or said != thinking:
         raise ValueError("The app did not confirm the thinking setting")
     row["total_ms"] = m["totalGenerationTimeSeconds"] * 1000
+    if (first := m.get("firstTokenLatencyMS")) is not None:
+        if type(first) not in (int, float) or not 0 < first < math.inf: raise ValueError("Invalid firstTokenLatencyMS from the app")
+        row["outside"] = dict(first_text_ms=first)
     if runtime == "litert-lm":
         # First text can arrive several tokens later.
         first = m.get("firstTokenDecodedMS")
@@ -182,7 +185,7 @@ def results(rows, key, args, number, model, version, machine):
     arm = runtime + ("-cpu" if args["--backend"] == "cpu" else "")
     required = ["promptTokenCount", "generatedTokenCount", "promptTokensPerSecond", "decodeTokensPerSecond",
                 "totalGenerationTimeSeconds"]
-    if not native or runtime != "litert-lm": required.append("firstTokenLatencyMS")
+    if native and runtime != "litert-lm": required.append("firstTokenLatencyMS")
     if not native: required.append("memoryPeakDuringDecodeMB")
     context = None
     out = bytearray()

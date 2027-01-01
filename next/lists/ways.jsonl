@@ -1,3 +1,5 @@
+{"id":"program-differs","fact":"program","measures":"*","does":"cuts"}
+{"id":"runner-differs","fact":"runner","measures":"*","does":"cuts"}
 {"id":"prompt_tokens-below","fact":"prompt_tokens","measures":["prefill_tps","ttft_ms"],"does":"notes","when":"below","kind":"short prompt","words":"The prompt was too short ({old} and {new} tokens).","below":128}
 {"id":"system-differs","fact":"system","measures":"*","does":"notes","when":"differs","kind":"system","words":"The system changed from {old} to {new}.","one_set":false}
 {"id":"system-build-differs","fact":"system build","measures":"*","does":"notes","when":"differs","kind":"system","words":"The system changed from {old} to {new}.","one_set":false}

@@ -99,7 +99,7 @@ class NewRecords(unittest.TestCase):
         self.assertEqual(original, data)
         self.assertEqual(before['passes'][0]['values']['ttft_ms'], estimate(55, 45, 70))
         self.assertEqual(after['passes'][0]['values'], dict(before['passes'][0]['values'],
-                         prefill_tps=timed(152), ttft_ms=timed(125)))
+                         prefill_tps=dict(timed(152), order=400), ttft_ms=timed(125)))
         from next.read import current_launches, lists_api, new, SOURCE, RECORD, TO
         entry = {SOURCE:'example.json', RECORD:1, TO:[]}
         fresh = [('record', entry, dict(data, kind=None, system='macOS 27'), ((),None))]
@@ -123,7 +123,7 @@ class NewRecords(unittest.TestCase):
         for bad in ({}, dict(first_text_ms=0), dict(first_text_ms=True), dict(first_text_ms=float('inf'))):
             data['passes'] = [first, dict(first, n=2, role='later', outside=bad)]
             later, cold = launches([('x', 'x.json', data)], rules)
-            self.assertEqual(cold['passes'][0]['values']['prefill_tps'], timed(76))
+            self.assertEqual(cold['passes'][0]['values']['prefill_tps'], dict(timed(76), order=200))
             second = later['passes'][1]
             self.assertTrue(second['counts'])
             self.assertEqual(second['values']['decode_tps'], timed(41.2))
@@ -136,6 +136,38 @@ class NewRecords(unittest.TestCase):
         only_decode = dict(first, values=dict(decode_tps=timed(41.2)))
         row = one(dict(data, passes=[only_decode]), rules)
         self.assertIsNone(pass_total(row['passes'][0]))
+
+    def test_shipped_text_clocks(self):
+        book = support.read_lists.read(support.LISTS)
+        for kind in ('Mac', 'iPhone', 'Linux'):
+            data = record(kind=kind, reply_wait=.2)
+            p = data['passes'][0]
+            p['values'].update(prefill_tps=timed(200), ttft_ms=timed(95))
+            p['outside'] = dict(first_text_ms=125)
+            for task in ('short-chat', 'long-context-1024-gen256', 'native-benchmark-20x128', 'vl-describe-catcouch-gen64'):
+                values = one(dict(data, task=task), book)['passes'][0]['values']
+                text = kind != 'Linux' and task.startswith(('short-chat', 'long-context'))
+                self.assertEqual(values['prefill_tps'], dict(timed(152), order=200) if text else timed(200))
+                self.assertEqual(values['ttft_ms'], timed(125 if text else 95))
+
+    def test_rank_is_by_engine_when_the_displayed_order_is_reversed(self):
+        from next.choose import choose
+        from next.tests.test_choose import LISTS, run, sample
+        book = support.read_lists.read(LISTS)
+        book['platforms'] = [dict(machine='tulip', setting='first_text', value=['verse'])]
+        records = []
+        for runtime, rate, ms in [('reed', 600, 200), ('ash', 400, 100)]:
+            p = sample(10, 3000, tokens=30, prefill_tps=rate, ttft_ms=60)
+            p['outside'] = dict(first_text_ms=ms)
+            d = run(runtime, runtime, passes=[p])
+            records.append((runtime, d['source'][0], d))
+        page, pairs, _ = choose(launches(records, book), book)
+        pair = next(p for p in pairs if p['measure']=='prefill_tps' and p['view']=='newest')
+        winner = page['numbers'][str(pair[pair['order']])]
+        self.assertEqual(winner['runtime'], 'reed')
+        self.assertEqual(winner['values']['prefill_tps']['v'], 150)
+        self.assertEqual(winner['values']['prefill_tps']['order']['v'], 600)
+        self.assertEqual(page['numbers'][str(pair[pair['for_best']])]['runtime'], 'ash')
 
     def test_same_row_and_trial_across_a_change_of_wait(self):
         from next.choose import choose

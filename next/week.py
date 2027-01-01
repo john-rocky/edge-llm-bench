@@ -204,11 +204,17 @@ def seconds(w,r,times,minimum=False):
     pause = r.get("rest",w.get("rest")) or 0
     for k in neighbours(w,r,same_task=True):
         if times.get(k): return statistics.median(times[k])+pause
-    between = (q.get("replies",1)-1)*float(q["settings"].get("rest") or 0)
-    if minimum: return between+pause
-    estimate = (w.get("limit") or paced(w,q,times))+between
+    import engines
+    timing = engines.launch_timing(w,q)
+    # A row shares one folder. Spread its single preparation and the following rest over its launches.
+    ready = 0
+    if timing.keep:
+        fill = 0 if minimum else w.get("limit") or paced(w,engines.one_token(q),times)
+        ready = (fill + pause) / max(1,len(r["launches"]))
+    if minimum: return timing.pauses+pause+ready
+    estimate = (w.get("limit") or paced(w,q,times))+timing.pauses
     other = next((statistics.median(times[k]) for k in neighbours(w,r) if times.get(k)),estimate)
-    return min(estimate,other)+pause
+    return min(estimate,other)+pause+ready
 
 def durations(f,doc,times):
     rows,starts = {x["id"]:r for r in doc["rows"] for x in r["launches"]},{}

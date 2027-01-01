@@ -8,6 +8,7 @@ from statistics import median_low
 
 prefix = __package__ + "." if __package__ else ""
 engines = import_module(prefix + "engines")
+same_program = engines.same_program
 F = import_module(prefix + "fields")
 output = import_module(prefix + "output")
 measurements = import_module(prefix + "measurements")
@@ -42,7 +43,7 @@ def newest_first(ns):
 
 def same_variant(n, other):
     a, b = (engines.variant_settings(x["program"], x["settings"] or {}) for x in (n, other))
-    return (n["program"] == other["program"] and n["file"]["mark"] == other["file"]["mark"]
+    return (same_program(n, other) and n["file"]["mark"] == other["file"]["mark"]
             and key(F.draft_key(n)) == key(F.draft_key(other))
             and all(key(a[k]) == key(b[k]) for k in a.keys() & b.keys()))
 
@@ -260,7 +261,8 @@ class Choice:
             return release(n) == release(shown) and newer_set(n, shown)
         has = {self.said(w) for place, w in shown["words"] if place != output.PACKAGE}
         unlike = lambda n: [w for place, w in n["words"] if place != output.PACKAGE and self.said(w) not in has]
-        candidates = [n for n in ns if n is not shown and not any(n is o for o in others) and blocked(n) and unlike(n)]
+        candidates = [n for n in ns if n is not shown and not any(n is o for o in others)
+                      and (not fast or same_program(n, shown)) and blocked(n) and unlike(n)]
         if fast and self.by_reply and F.SPEED in shown["values"]:
             speeds = {n["id"]: n["values"].get(F.SPEED, {}).get("v", 0) for n in candidates}
             other = max((n for n in candidates if speeds[n["id"]] > shown["values"][F.SPEED]["v"]), key=lambda n: speeds[n["id"]], default=None)

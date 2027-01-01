@@ -648,6 +648,9 @@ def _read(root, lists, public, originals, copies, made_at):
     comparisons(launches,sessions,tables['sets'],inputs)
     old = len(launches)
     launches.extend(recent)
+    current = [(x, originals[x[ID] if x[ID] in originals else x[ID].removesuffix('#first')][1]) for x in recent]
+    for x, record in current:
+        new.withhold(x, record, tables)
     public.check_numbers(launches)
     odd_clocks = set()
     for n,x in enumerate(launches):
@@ -671,7 +674,7 @@ def _read(root, lists, public, originals, copies, made_at):
         if not x.get(RELEASE):
             x[RELEASE] = 'not told'
         say_made_for(x, tables['find'](mapping(x.get(FILE)).get(MARK)), tables)
-    if told: told.say([(x,originals[x[ID] if x[ID] in originals else x[ID].removesuffix('#first')][1]) for x in launches[old:]])
+    if told: told.say(current)
     for e in inputs:
         content=e.pop(CONTENT,())
         if not e[TO]: e.update(receipt(e,content,root,files))

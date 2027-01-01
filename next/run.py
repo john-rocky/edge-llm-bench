@@ -855,9 +855,10 @@ def make_plan(a, facts, platform, book, releases_here=None, machine=None, catalo
         def proposal(engine, f, cpu, build, task, tag):
             native = task.get("family") == "native" and isinstance(engine.get("native"), dict)
             defaults, count = engines.defaults(engine, machine, cpu, build, f["model"], tag), facts.get("cores", 1)
-            if engine.get("llama_bench"):
+            if task.get("family") == "native":
                 defaults.pop("rest", None)
-                if "context" in requested: raise SelectionError("llama-bench sets its own context. Remove --fact context.")
+            if engine.get("llama_bench") and "context" in requested:
+                raise SelectionError("llama-bench sets its own context. Remove --fact context.")
             if native and "ynnpack" in requested and cpu != "cpu":
                 return
             if cpu == "cpu" and linux:
@@ -1099,16 +1100,6 @@ def inside(folder):
     return {str(p.relative_to(folder)): (p.stat().st_size, p.stat().st_mtime_ns) for p in folder.rglob("*") if p.is_file()}
 
 
-def can_wait(entry, spec, machine, q, seconds):
-    """The local reply programs take --rest. Other programs must declare their own option."""
-    if "rest" in entry.get("settings", {}):
-        defaults = engines.defaults(entry, machine, q["processor"], q["settings"].get("build"), q["model"], q["release"])
-        return defaults.get("rest", 0) is not None and bool(engines.words_for(entry, "rest", seconds))
-    return (spec.get("built_from", {}).get("folder") in ("mlx_swift", "coreai")
-            or any(word in entry["run"] for word in ("{programs}/litert_lm_replies.py", "{programs}/mlx_replies.py",
-                                                     "{programs}/ortgenai_replies.py", "{programs}/llama_server_replies.py")))
-
-
 def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
     if not a.dry_run: resolve_preview(doc, q)
     lines, platform = doc["lines"], doc["platform"]
@@ -1145,7 +1136,8 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
         if "chat_file" in slots:
             questions["chat_file"] = prompt_file.with_name(f"{prompt_file.stem}-{digest}.txt")
     paths = {"file": file["from"], **file.get("with", {}), **questions}
-    keep = doc.get("keep_litert") and "{programs}/litert_lm_replies.py" in entry["run"]
+    timing = engines.launch_timing(doc, q, entry)
+    keep = timing.keep
     if keep and "{cache}" not in entry["run"]:
         entry = dict(entry, run=[*entry["run"], "--cache-dir", "{cache}"])
     prepares = keep or engines.prepares(entry, cpu) or "{cache}" in entry["run"] and cpu == "cpu"
@@ -1198,15 +1190,13 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
     first = engines.words_of(q["settings"]["before"]) if "before" in q["settings"] else lines["machine"].get("before") or []
     # A CPU affinity command can appear in the prefix or in the engine command itself.
     place.ahead = len(first) + next((n for n, word in enumerate(engines.arguments_for(entry, cpu)) if "{program}" in word or "{python}" in word), 0)
-    delay = doc.get("reply_wait", 0) if replies > 1 and not native else 0
-    rest_seconds = q["settings"].get("rest") or 0
-    extra = delay if delay and can_wait(entry, spec, lines["machine"], q, rest_seconds + delay) else 0
+    delay, extra = timing.requested, timing.extra
     measured = settings
     if extra:
         # Only the measured command gets the extra seconds. The recorded rest still describes the row.
         if "rest" not in entry.get("settings", {}):
             entry = dict(entry, settings={**entry.get("settings", {}), "rest": ["--rest", "{value}"]})
-        measured = dict(settings, rest=rest_seconds + extra)
+        measured = dict(settings, rest=timing.rest + extra)
     command, env = engines.command(entry, folder, values, measured, cpu)
     command = first + command
     if bench:
@@ -1216,7 +1206,7 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
         if bench: print(json.dumps(decode, ensure_ascii=False), flush=True)
     if a.dry_run:
         return
-    pauses = (replies - 1) * (float(rest_seconds) + extra)
+    pauses = timing.pauses
     limit = (doc["limit"] or 60 + info["bytes"] / 5e7 + replies * (2 * tokens + len(task["text"]) / 20)) + pauses
     before, notes = wait_for(place, a)
     waited = len(notes)
@@ -1240,7 +1230,7 @@ def launch(place, doc, q, inputs, prompt_file, a, begin, get_ready):
             before, notes = wait_for(place, a)
         notes.append("The first pair of tests builds the driver cache and does not count.")
     elif prepares and not a.trial:
-        once, around = engines.command(entry, folder, dict(values, tokens=1, replies=1), settings, cpu)
+        once, around = engines.command(entry, folder, engines.one_token(values), settings, cpu)
         files = tuple(place.copy_of(paths[k]) for k in local) if platform == "android-arm64" else (cuts,) if keep else ()
         if get_ready(limit - pauses, entry, lambda: place.start(first + once, around, str(folder), limit - pauses), files):
             if keep: fetch._room(cache, 0)

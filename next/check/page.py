@@ -8,7 +8,7 @@ from .compare import compare, width, needed, COST, HELP
 from .evidence import helper, LABELLED
 from .forms import untimed
 from .words import UNCOMPARED, apart_from_numbers, collect, render, aside_texts
-from .rank import REPLY, holding, weak_reply
+from .rank import REPLY, holding, same_program, weak_reply
 
 FIELDS = {"day":"day", "unit":"unit", "system":"system build"}
 
@@ -152,6 +152,8 @@ def passed_over(pool, n, view, shown):
     reply = fastest and b.options.get("fastest_by") == "reply" and REPLY in n.values
     skipped, told = [], {apart_from_numbers(b,w) for w in n.words}
     for x in pool.ns:
+        if fastest and not same_program(n.data, x.data):
+            continue
         extra = [w for w in x.words if apart_from_numbers(b,w) not in told]
         if not extra or x in shown:        # what the view shows for another measure is not hidden
             continue
@@ -204,7 +206,7 @@ def faster_words(replay, key, m, n, z, outside=False):
     """Name the specific challenger, even if its own cell shows a better value."""
     b = replay.book
     ref = n or next(iter(replay.places[key].picks.values()),None)
-    if not ref:
+    if not ref or not same_program(ref.data, z.data):
         return None
     if z.series != ref.series:
         what = "another program"

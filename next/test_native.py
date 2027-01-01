@@ -20,6 +20,7 @@ from programs import llama_server_replies as server
 HERE = Path(__file__).resolve().parent
 TASK = dict(family="native")
 CPU = (HERE / "testdata/litert-cpu.txt").read_bytes()
+GPU = (HERE / "testdata/litert-gpu.txt").read_bytes()
 ANDROID = (HERE / "testdata/native-litert.txt").read_bytes()
 
 
@@ -241,9 +242,10 @@ class LiteRT(unittest.TestCase):
             self.book["files"][key] = dict(id=key,kind="litertlm",model="qwen3-0.6b",facts=dict(bits="4"),**{"from":str(path)})
             self.book._locations["files",key] = "files.jsonl:1"
 
-    def run_cpu(self, start, *args, android=False, code=0, platform="windows-x64", task="native-benchmark-1024x256", tag="0.21.0"):
+    def run_litert(self, start, *args, android=False, code=0, platform="windows-x64",
+                   task="native-benchmark-1024x256", tag="0.21.0", processor="cpu"):
         host = Mock(platform="android-arm64" if android else platform)
-        system = "macOS 27" if platform=="mac-arm64" else "Windows 11"
+        system = {"mac-arm64":"macOS 27", "linux-x64":"Linux"}.get(platform, "Windows 11")
         host.facts.return_value = dict(machine="test",cores=4,system="Android 15" if android else system)
         host.state.return_value = {}
         host.put.side_effect = lambda path: path
@@ -258,7 +260,7 @@ class LiteRT(unittest.TestCase):
                                program_of=lambda *a:self.home/("litert_lm_advanced_main" if android else "python")), \
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
             status = run.main(["--into",str(root),"--runtime","litert-lm","--task",task,
-                               "--processor","cpu","--launches","1","--replies","2","--rest","0","--wait","0",
+                               "--processor",processor,"--launches","1","--replies","2","--rest","0","--wait","0",
                                *(["--on","fake"] if android else []),*args])
         self.assertEqual(code,status,err.getvalue())
         folder = max(root.iterdir(),key=lambda d:d.stat().st_mtime_ns)
@@ -275,15 +277,65 @@ class LiteRT(unittest.TestCase):
         if self.fault == "built": log += "\nXNNPack weight cache: written to"
         if self.fault == "silent": log = ""
         if self.fault == "other": log = log.replace(cache.name,"other.xnnpack_cache")
-        if self.fault == "missing": cache.unlink()
+        if self.fault == "missing": cache.unlink(missing_ok=True)
         row = dict(prompt_tokens=1024,reply_tokens=256,prefill_tps=1000,decode_tps=25,outside=dict(end_ms=11264))
         return done("".join(f"<<< reply {i} >>>\n{json.dumps(row)}\n" for i in (1,2)).encode(),CPU+b"\n"+log.encode())
 
     def test_weights(self):
         for self.fault in ("","changed","built","silent","missing","empty","other"):
             with self.subTest(self.fault):
-                record, = self.run_cpu(self.package,"--file","one",code=int(bool(self.fault)))
+                record, = self.run_litert(self.package,"--file","one",code=int(bool(self.fault)))
                 self.assertEqual([not self.fault]*2,[p["counts"] for p in record["passes"]])
+
+    def question(self, log):
+        row = dict(prompt_tokens=20, reply_tokens=20, prefill_tps=1000, decode_tps=25, first_s=.04, ended_s=.8)
+        out = "".join(f"<<< reply {i} >>>\nA phone can answer offline because the model runs on its own chip.\n{json.dumps(row)}\n" for i in (1,2)).encode()
+        return done(out,log)._replace(pieces=[(len(out),1)])
+
+    def test_desktop_cache(self):
+        # The Windows GPU is held on machines where the driver cannot tell which GPU answered.
+        self.book["runtimes"]["litert-lm"]["processors"]["gpu"].pop("held", None)
+        home = self.home / ("Cache files" if os.name == "nt" else r"C:\Users\A B\AppData\Local\Temp")
+        home.mkdir()
+        def start(argv):
+            self.assertEqual(argv.count("--cache-dir"), 1)
+            folder = Path(argv[argv.index("--cache-dir")+1])
+            self.assertEqual(folder.parent, home)
+            cache = folder / "weights.xnnpack_cache"
+            prepare = argv[argv.index("--tokens")+1] == "1"
+            starts.append((folder,prepare))
+            log = CPU if processor == "cpu" else GPU
+            if prepare:
+                cache.write_bytes(b"ready")
+                return done(b"",log)
+            self.assertEqual(cache.read_bytes(), b"ready")
+            log += f"\nXNNPack weight cache loaded from '{cache}'".encode()
+            return self.question(log)
+
+        for platform, processor, state in (("linux-x64","cpu",None), ("linux-x64","gpu",None),
+                                           ("windows-x64","gpu",None), ("windows-x64","cpu","loaded"),
+                                           ("windows-x64","cpu","unknown")):
+            with self.subTest(platform=platform,processor=processor,state=state), \
+                    patch.object(run,"TemporaryDirectory",return_value=contextlib.nullcontext(home)), \
+                    patch("scripts.cpu_weights",create=True) as weights:
+                starts = []
+                weights.Launch.return_value.state.return_value = state
+                failed = state == "unknown"
+                record, = self.run_litert(start,"--file","one",platform=platform,processor=processor,
+                                       task="short-chat",code=int(failed))
+                self.assertTrue(self.plan["keep_litert"])
+                folder = starts[0][0]
+                self.assertEqual(starts, [(folder,True),(folder,False)])
+                self.assertEqual(record["kept_files"], "read")
+                self.assertEqual([p["counts"] for p in record["passes"]], [not failed]*2)
+                if state:
+                    weights.Launch.assert_called_once_with(folder)
+                    check = weights.Launch.return_value.state
+                    check.assert_called_once()
+                    self.assertIn(f"XNNPack weight cache loaded from '{folder/'weights.xnnpack_cache'}'", check.call_args.args[0])
+                else:
+                    weights.Launch.assert_not_called()
+                if failed: self.assertIn("CPU weight cache",record["broken"])
 
     def test_kept_files(self):
         starts = []
@@ -297,12 +349,10 @@ class LiteRT(unittest.TestCase):
                 (cache/"weights").write_bytes(b"prepared")
                 return done(b"", CPU)
             if cache: self.assertTrue((cache/"weights").exists())
-            info = dict(prompt_tokens=20, reply_tokens=20, prefill_tps=1000, decode_tps=25, first_s=.04, ended_s=.8)
-            out = "".join(f"<<< reply {i} >>>\nA phone can answer offline because the model runs on its own chip.\n{json.dumps(info)}\n" for i in (1,2)).encode()
-            return done(out, CPU)._replace(pieces=[(len(out),1)])
+            return self.question(CPU)
         def ask(*args, **kw):
             starts.clear()
-            return self.run_cpu(start,"--file","one",*args,platform="mac-arm64",task="short-chat",**kw)
+            return self.run_litert(start,"--file","one",*args,platform="mac-arm64",task="short-chat",**kw)
         with patch.object(run,"now",return_value="2026-04-04T12:00:00+00:00"), \
                 patch.object(run,"TemporaryDirectory",return_value=contextlib.nullcontext(self.home)):
             shipped, self.book["platforms"] = self.book["platforms"], []
@@ -395,14 +445,32 @@ class LiteRT(unittest.TestCase):
             if "--prompt-file" in argv:
                 self.assertEqual(run.native_text(1024),Path(argv[argv.index("--prompt-file")+1]).read_text())
             return self.package(argv)
-        records = self.run_cpu(start,"--file","one","two")
+        records = self.run_litert(start,"--file","one","two")
         expected = {key:"sha256:"+sha256(text.encode()).hexdigest() for key,text in [("one",""),("two",run.native_text(1024))]}
         self.assertEqual(expected,{r["file"]["id"]:r["prompt_mark"] for r in records})
         self.assertEqual(expected,{q["file"]:q["prompt_mark"] for q in (r["asked"] for r in self.plan["rows"])})
         path = self.home/"plan.json"
         path.write_text(json.dumps(self.plan))
-        again = self.run_cpu(start,"--plan",str(path))
+        again = self.run_litert(start,"--plan",str(path))
         self.assertEqual(expected,{r["file"]["id"]:r["prompt_mark"] for r in again})
+
+    def test_android_wait_is_for_text_questions(self):
+        fixed = "native-benchmark-1024x256"
+        questions = ["short-chat", fixed]
+        ask = run.preview(runtime=["litert-lm"], processor=["cpu"], file=["one"], task=questions,
+                          launches=1, replies=2, rest=17)
+        facts = dict(machine="test", cores=4, system="Android 15")
+        _, doc = run.make_plan(ask, facts, "android-arm64", self.book, {"litert-lm":{"v0.21.0":None}})
+        self.assertEqual(doc["rest"], 17)
+        waits = {q["task"]:q["settings"].get("rest") for q in (r["asked"] for r in doc["rows"])}
+        self.assertEqual(waits, {"short-chat":120, fixed:None})
+        commands = []
+        def start(argv):
+            commands.append(argv)
+            return done(ANDROID,CPU)
+        record, = self.run_litert(start,"--file","one",android=True)
+        self.assertEqual(record["settings"]["rest"], 0)
+        self.assertTrue(all(not word.startswith("--sleep_between_iterations=") for cmd in commands for word in cmd))
 
     def test_delegation(self):
         fallback = b"WARNING: delegates/ynnpack/dispatch.cc:42: YNNPACK disabled\n"+CPU.splitlines()[1]
@@ -411,7 +479,7 @@ class LiteRT(unittest.TestCase):
                                    ("1",inner,0),("0",inner,1),("1",CPU.replace(b"284",b"0"),1),
                                    ("1",CPU.replace(b"1921",b"0"),1)):
             with self.subTest(setting=setting, log=log):
-                record, = self.run_cpu(lambda argv: done(ANDROID,log),"--file","one","--fact","ynnpack="+setting,"rest=0",
+                record, = self.run_litert(lambda argv: done(ANDROID,log),"--file","one","--fact","ynnpack="+setting,"rest=0",
                                        android=True,code=code)
                 self.assertEqual("on" if log in (CPU,inner) else "off",record["settings"]["ynnpack"])
                 self.assertEqual([not code]*2,[p["counts"] for p in record["passes"]])

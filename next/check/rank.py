@@ -2,6 +2,7 @@
 from collections import defaultdict, namedtuple
 from functools import cached_property
 from statistics import median_low
+from next.engines import same_program
 from .evidence import ordered
 from .limits import value_text
 from .sets import preferred
@@ -18,7 +19,7 @@ def weak_reply(n):
 
 
 def compatible(a, b):
-    return (a.variant[1:] == b.variant[1:] and
+    return (a.variant[1:] == b.variant[1:] and same_program(a.data,b.data) and
             all(a.settings[k] == b.settings[k] for k in a.settings.keys() & b.settings.keys()))
 
 

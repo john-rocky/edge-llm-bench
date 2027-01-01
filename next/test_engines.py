@@ -473,6 +473,25 @@ class Entries(unittest.TestCase):
     def entry(self, key, platform="mac-arm64"):
         return engines.on(self.entries[key], platform)
 
+    def test_iphone_question_clock(self):
+        # Parsing app output needs no downloads or installed app.
+        with patch.object(sys, "path", [str(HERE), *sys.path]), patch.dict(sys.modules, fetch=unittest.mock.Mock()):
+            import iphone
+        for runtime in ("llama.cpp", "litert-lm", "mlx-swift"):
+            entry = self.entry(runtime, "ios-arm64")
+            for ms in (230, None):
+                metrics = dict(totalGenerationTimeSeconds=1, stopReason="stop", promptTokenCount=20,
+                               generatedTokenCount=10, promptTokensPerSecond=125, decodeTokensPerSecond=12)
+                if ms: metrics["firstTokenLatencyMS"] = ms
+                if runtime == "litert-lm": metrics["firstTokenDecodedMS"] = 200
+                row = dict(metrics=metrics, outputSample="Text", parameters=dict(maxTokens=10),
+                           conditions=dict(chatTemplate="jinja", thinking=True))
+                iphone.question_pass(row, {"--runtime":runtime, "--tokens":"10", "--thinking":"true"})
+                numbers, fields, _, notes = engines.reads(entry, json.dumps(row).encode(), b"")
+                self.assertEqual(fields.get("outside"), dict(first_text_ms=ms) if ms else None)
+                self.assertFalse(any("outside:" in note for note in notes))
+                if runtime == "litert-lm": self.assertEqual(numbers["ttft_ms"], 200)
+
     def sample(self, entry, name, prefill, decode, prompt, generated, first=None, chat=None):
         m, c, reply, notes = engines.reads(entry, log(name), b"", chat=chat)
         self.assertEqual([] if "reply" in entry["reads"] else ["the program does not show its reply"], notes)
