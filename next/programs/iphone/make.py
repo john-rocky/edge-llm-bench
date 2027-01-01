@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import plistlib
 import re
+import secrets
 import shutil
 import sys
 
@@ -58,7 +59,8 @@ def make(out, runtime, tag, commits):
     project = source / ("BenchmarkApp-ddp" + suffix + ".xcodeproj")
     yml = source / spec
     text = yml.read_text()
-    number = ios.next_number(out.parents[4] / "iphone-numbers")
+    # Another folder can give the same day and count. The last part tells our app after an install without an answer.
+    number = f'{ios.next_number(out.parents[4] / "iphone-numbers")}.{secrets.randbelow(900_000_000) + 100_000_000}'
     text = text.replace('CFBundleVersion: "1"', f'CFBundleVersion: "{number}"')
     if runtime == "llama.cpp":
         framework, = (work / "files0").rglob("llama.xcframework")

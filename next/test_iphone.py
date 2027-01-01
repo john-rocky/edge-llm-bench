@@ -492,6 +492,32 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
         self.measure("--release","b123")      # another app is asked for first
         self.assertEqual(3,self.now()["calls"].count("install app"))
 
+    def test_somebody_elses_app_after_a_lost_answer(self):
+        """The same day and count from another folder is another number, and an old number without the last part proves nothing."""
+        self.measure("--release","b123")
+        ours = self.now()["number"]
+        self.assertRegex(ours,r"^\d{8}\.\d+\.\d{9}$")
+        receipt, = (p for p in (self.home/".cache/edge-llm-bench/iphone").iterdir() if p.is_file())
+        mark = receipt.read_text().split()[2]
+        day = ours.rsplit(".",1)[0]
+        for noted, there, mine in ((ours,ours,True),(ours,day+".1",False),(day,day,False),(day+".1",day+".1",False),(day+".123456",day+".123456",False)):
+            with self.subTest(noted=noted,there=there):
+                receipt.unlink(missing_ok=True)
+                receipt.with_suffix(".new").write_text(f"{noted} {mark}")
+                self.phone(number=there,place=self.now()["place"]+1,calls=[])
+                said = self.measure("--release","b123",code=0 if mine else 2)
+                self.assertEqual(not mine,"Another app" in said)
+                self.assertNotIn("install app",self.now()["calls"])
+        for there, mine in ((ours,True),(day,False)):
+            with self.subTest(receipt=there):
+                receipt.with_suffix(".new").unlink(missing_ok=True)
+                url = "file:///Application/"+str(self.now()["place"])+"/BenchmarkAppDDP.app/"
+                receipt.write_text(" ".join((there,hashlib.sha256(url.encode()).hexdigest(),mark)))
+                self.phone(number=there,calls=[])
+                said = self.measure("--release","b123",code=0 if mine else 2)
+                self.assertEqual(not mine,"Another app" in said)
+                self.assertNotIn("install app",self.now()["calls"])
+
     def test_no_second_write(self):
         waits = self.waits()
         for cmd in ("install app","copy to","process launch"):
@@ -545,9 +571,9 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
         for name in ("model.safetensors", "model.onnx", "model.onnx.data"): (folder/name).write_bytes(name.encode())
         (folder/"config.json").write_text("{}")
         (folder/"genai_config.json").write_text('{"model":{"decoder":{"filename":"model.onnx"}}}')
-        (app/"Info.plist").write_bytes(plistlib.dumps(dict(CFBundleIdentifier="test", CFBundleVersion="1")))
-        phone, mark = SimpleNamespace(check=lambda:None, device=("id","phone"), installed=lambda:("1","url")), "sha256:"+"1"*64
-        with patch.object(iphone, "text", side_effect=["1 url "+mark, ""]):
+        (app/"Info.plist").write_bytes(plistlib.dumps(dict(CFBundleIdentifier="test", CFBundleVersion="20270101.1.123456789")))
+        phone, mark = SimpleNamespace(check=lambda:None, device=("id","phone"), installed=lambda:("20270101.1.123456789","url")), "sha256:"+"1"*64
+        with patch.object(iphone, "text", side_effect=["20270101.1.123456789 url "+mark, ""]):
             iphone.IPhone.stage(phone, app, {"file":folder}, prompt, mark)
         self.assertEqual({"config.json","model.safetensors"}, set(phone.request["files"]))
 
@@ -769,12 +795,12 @@ runpy.run_path({str(week.HERE/'run.py')!r},run_name="__main__")
     def test_same_number(self):
         self.measure("--release","b123")
         first = self.records()[0]
-        number = self.now()["number"]
         self.phone(suffix="B")
         with patch.dict(os.environ,BENCH_CACHE=str(self.home/"another")):
             self.measure("--release","b123","--launches","2")
         self.assertNotEqual(first["program_mark"],self.records()[0]["program_mark"])
-        self.assertEqual(number+"B", self.now()["installed"])
+        other = self.now()["number"]
+        self.assertEqual(other+"B",self.now()["installed"])
         self.assertEqual(2,self.now()["calls"].count("install app"))
         self.phone(place=99)
         self.assertIn("Another app",self.measure(code=2))

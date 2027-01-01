@@ -23,6 +23,7 @@ LOST = "Connect and unlock the iPhone. Check xcrun devicectl list devices."
 GONE = "The iPhone stopped answering. " + LOST      # not for an install or a launch: one app can fail on a healthy phone
 BUSY = "Another benchmark holds the iPhone. Wait until it ends."
 FOREIGN = "Another app may use this bundle ID."
+OURS = re.compile(r"\d{8}\.[1-9]\d*\.[1-9]\d{8}", re.ASCII)      # programs/iphone/make.py ends a number in nine random digits
 
 
 def over(why):
@@ -291,7 +292,7 @@ class IPhone:
         self.check()
         info = plistlib.loads((app / "Info.plist").read_bytes())
         self.bundle, self.number = info["CFBundleIdentifier"], info["CFBundleVersion"]
-        # iOS gives each installation its own URL. Build numbers can repeat across caches.
+        # iOS gives each installation its own URL. An older receipt can hold an app that only shared a day and a count.
         key = sha256((self.device[1] + "\0" + self.bundle).encode()).hexdigest()
         receipt = Path.home() / ".cache/edge-llm-bench/iphone" / key
         there = self.installed()
@@ -299,11 +300,11 @@ class IPhone:
         began = receipt.with_suffix(".new")      # an install whose answer never came leaves this note
         if there == tuple(saved[:2]): began.unlink(missing_ok=True)
         note = text(began).split()
-        if there and len(note) == 2 and note[0] == there[0] and there != tuple(saved[:2]):
+        if there and len(note) == 2 and note[0] == there[0] and OURS.fullmatch(note[0]) and there != tuple(saved[:2]):
             saved = [*there, note[1]]
             replace_note(receipt, " ".join(saved))
             began.unlink()
-        if there and (len(saved) != 3 or tuple(saved[:2]) != there or not re.fullmatch("sha256:[a-f0-9]{64}", saved[2])):
+        if there and (len(saved) != 3 or tuple(saved[:2]) != there or not OURS.fullmatch(saved[0]) or not re.fullmatch("sha256:[a-f0-9]{64}", saved[2])):
             raise UnverifiedApp()
         if not there or there[0] != self.number or saved[2] != mark:
             receipt.parent.mkdir(parents=True, exist_ok=True)
