@@ -155,7 +155,7 @@ BROKEN = {
     "127-unordered-twice": "unordered[1].runtime: mlx is listed twice",
     "128-change-variant": "changes[0].variant: expected nonempty text",
     "129-change-shown": "changes[0].shown: expected true or false",
-    "130-note-table": "notes[1].table: expected kind, a list of texts, and one_day, true or false",
+    "130-note-table": "notes[1].table: expected kind, a list of texts, and one_day, true or false, or machine, a list of texts, with or without these",
     "131-under-nothing": "conditions[1].under: expected the id of another condition, one without under",
     "132-under-twice": "conditions[2].under: expected the id of another condition, one without under",
     "133-head-form": "rows[0] (qwen3-4b, 4bit), runtime llama.cpp.beside.newest[0].head: expected true or false",
@@ -540,6 +540,13 @@ class Samples(unittest.TestCase):
                     self.assertEqual(result.stderr, "")
                 else:
                     self.assertIn(expected, result.stderr)
+
+    def test_the_tables_of_a_note(self):
+        view = load(SAMPLES / "33-table-note.json")
+        for table, good in ((dict(machine=["studio"]), True), (dict(machine=["studio"], kind=["Android"], one_day=True), True), (dict(kind=["Android"]), False),
+                            (dict(one_day=True), False), (dict(machine=[]), False), (dict(machine="studio"), False), (dict(machine=["studio"], one_day=1), False)):
+            view["notes"][1]["table"] = table
+            self.assertEqual(faults(view), [] if good else [BROKEN["130-note-table"]], table)
 
     def test_one_day_follows_the_flag(self):
         view = load(SAMPLES / "broken/05-day.json")

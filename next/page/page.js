@@ -1049,8 +1049,9 @@ function because(reasons) {
 
 // The notes that belong to this table, below it.
 function tableNotes(part, { view, machines, mode }) {
-  const kind = machines.get(part.row.machine).kind;
-  const fits = ({ table }) => table && table.kind.includes(kind) && table.one_day === Boolean(mode.one_day);
+  const { id, kind } = machines.get(part.row.machine);
+  const fits = ({ table }) => table && (table.machine?.includes(id) ?? true) && (table.kind?.includes(kind) ?? true) &&
+    (table.one_day ?? Boolean(mode.one_day)) === Boolean(mode.one_day);
   return (view.notes ?? []).map((note, i) => fits(note)
     ? `<p data-note="${i}">${esc(note.text)}</p>` : "").join("");
 }

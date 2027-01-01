@@ -481,8 +481,9 @@ With `orders` false the table compares no two numbers: `pairs.json` is empty, an
 
 `{"title":"Phones","text":"A phone slows down as it gets warm.","link":"https://example.org/","table":{"kind":["Android"],"one_day":false}}`
 
-A line of `notes` is an explanation of the page. Its title leads to `link`. With `table` it stands once under the heading of every
-table of a machine of these kinds, while the page's switch for one day has that value.
+A line of `notes` is an explanation of the page. Its title leads to `link`. With `table` its text alone stands below every
+table of a machine of these kinds, while the page's switch for one day has that value. `"table":{"machine":["my-machine"]}` puts it below
+the tables of these machines alone; `kind` and `one_day` can then be left out, and the note stands in every view.
 `words` holds the short words beside the numbers: `{"text":"own build","place":"details"}`. `place` says where a word stands on the page: in the `details` of a number, or in the `head` of the table, once.
 Use `"letter":true` only with `"place":"head"`. It marks affected results with a letter and prints the explanation below the table even when the comparison is conclusive.
 `{"runtime":"example-engine","release":"nightly-*","label":"nightly"}` in `short_names` is the name of a release in a heading,

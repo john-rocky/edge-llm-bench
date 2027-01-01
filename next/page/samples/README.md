@@ -219,7 +219,7 @@ Each input below must produce exactly the one line shown, with zero-based list p
 | `127-unordered-twice.json` | `unordered[1].runtime: mlx is listed twice` |
 | `128-change-variant.json` | `changes[0].variant: expected nonempty text` |
 | `129-change-shown.json` | `changes[0].shown: expected true or false` |
-| `130-note-table.json` | `notes[1].table: expected kind, a list of texts, and one_day, true or false` |
+| `130-note-table.json` | `notes[1].table: expected kind, a list of texts, and one_day, true or false, or machine, a list of texts, with or without these` |
 | `131-under-nothing.json` | `conditions[1].under: expected the id of another condition, one without under` |
 | `132-under-twice.json` | `conditions[2].under: expected the id of another condition, one without under` |
 | `133-head-form.json` | `rows[0] (qwen3-4b, 4bit), runtime llama.cpp.beside.newest[0].head: expected true or false` |

@@ -490,9 +490,8 @@ class _Check:
                     if not isinstance(at, list) or not at or any(at.count(x) > 1 or x not in ("model", "command") for x in at):
                         self.error(where + ("at",), "expected model, command or both, each once")
                 if key == "notes" and "table" in item:
-                    kinds, one_day = _at(item, "table", "kind"), _at(item, "table", "one_day")
-                    if not isinstance(kinds, list) or not kinds or not all(map(_text, kinds)) or type(one_day) is not bool:
-                        self.error(where + ("table",), "expected kind, a list of texts, and one_day, true or false")
+                    if not self.note_table(item["table"]):
+                        self.error(where + ("table",), "expected kind, a list of texts, and one_day, true or false, or machine, a list of texts, with or without these")
                 if key == "left_out":
                     self.source(item, where)
                     if self.version >= 2:
@@ -825,6 +824,13 @@ class _Check:
                 elif isinstance(choices, dict) and measure not in choices:
                     self.error(place, f"{_name(measure)} has no shown number")
                 seen.add(measure)
+
+    @staticmethod
+    def note_table(table):
+        """A note for single machines needs no kind and no one_day. Without machine it needs both."""
+        named = isinstance(table, dict) and ("machine" in table or {"kind", "one_day"} <= table.keys())
+        return named and type(table.get("one_day", False)) is bool and all(
+            isinstance(table[k], list) and table[k] and all(map(_text, table[k])) for k in ("machine", "kind") if k in table)
 
     def one_day_view(self, view, path):
         if self.reference(view, "views", path) and view not in self.one_day:

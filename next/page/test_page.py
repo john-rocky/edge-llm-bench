@@ -3488,6 +3488,14 @@ class PageTests(unittest.TestCase):
             self.view["machines"][0].update(kind=kind)
             self.view["views"][0].update(one_day=one_day)
             self.assertEqual(note["text"] in self.draw().text, there, (kind, one_day))
+        here = self.view["machines"][0]["id"]
+        for table, there in ((dict(machine=[here]), (True, True)), (dict(machine=["other", here], one_day=True), (False, True)),
+                             (dict(machine=["other"]), (False, False)), (dict(machine=[here], kind=["Mac"]), (False, False)), (dict(machine=[here], kind=["iPhone"]), (True, True))):
+            note["table"] = table
+            for one_day in (False, True):
+                self.view["machines"][0].update(kind="iPhone")
+                self.view["views"][0].update(one_day=one_day)
+                self.assertEqual([p.text for p in self.draw().find("p", "data-note")], [note["text"]] * there[one_day], (table, one_day))
 
     def test_a_note_can_lead_somewhere(self):
         self.view = json.loads((HERE / "samples/29-unlisted-runtime.json").read_text(encoding="utf-8"))

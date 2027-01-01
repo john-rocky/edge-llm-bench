@@ -3535,6 +3535,49 @@ console.log(JSON.stringify([check(true),check(false),check(true,true),check(fals
         self.plant([('<p data-common>', '<p data-common>Bolt: warm (12 of 20 numbers)</p><p data-common>',
                      'data-common count')], data)
 
+    def test_machine_note(self):
+        data = self.view
+        data["machines"][0]["behind"] = "phone"
+        data["rows"].append(dict(data["rows"][0], id="extra", processor="gpu"))
+        data["notes"].append(dict(title="Cooling", text="Fan cooled", table=dict(machine=["desk"])))
+        note = '<p data-note="1">Fan cooled</p>'
+        # The phone comes first, then both desk tables in a fold.
+        self.plant([
+            (note, '', 'table notes'),
+            (note, note * 2, 'table notes'),
+            ('(<p class="about">.*?)' + note, note + r'\1', 'table notes'),
+            ('<footer>', '<footer><p>Fan cooled</p>', 'table note at foot'),
+        ], data)
+        self.plant([('(<table data-part="desk gpu".*?</table></div>)' + note, r'\1', 'table notes')],
+                   data, machine="desk")
+        self.plant([('<p class="about">', note + r'\g<0>', 'table notes')],
+                   data, machine="phone", processor="gpu")
+
+    def test_machine_note_choices(self):
+        data = self.view
+        data["machines"][0]["kind"] = "Desktop"
+        data["machines"][1]["kind"] = "Mobile"
+        data["machines"][2]["kind"] = "Desktop"
+        data["rows"].append(dict(data["rows"][0], id="extra", machine="empty"))
+        both = ["desk", "phone"]
+        data["notes"] += [
+            dict(title="Power", text="Plugged in", table=dict(machine=both)),
+            dict(title="Cooling", text="Fan cooled", table=dict(machine=both, kind=["Desktop"])),
+            dict(title="Day", text="Same day", table=dict(machine=["phone"], one_day=True)),
+            dict(title="Days", text="Different days", table=dict(machine=["phone"], one_day=False)),
+            dict(title="Other kind", text="No match", table=dict(machine=["phone"], kind=["Desktop"], one_day=False)),
+            dict(title="Old machine", text="Retired", table=dict(machine=["gone"])),
+        ]
+        same = '<p data-note="3">Same day</p>'
+        different = '<p data-note="4">Different days</p>'
+        for mode, right, wrong in (("latest", different, same), ("same", same, different)):
+            self.plant([
+                ('(<p data-note="1">Plugged in</p>)(<p data-note="2">Fan cooled</p>)', r'\2\1', 'table notes'),
+                ('<p data-note="1">Plugged in</p>' + right, right, 'table notes'),
+                (right, wrong, 'table notes'),
+                ('<p class="about">', r'<p data-note="6">Retired</p>\g<0>', 'table notes'),
+            ], data, view=mode)
+
     def test_table_sequence(self):
         data = fixture(True)
         data["machines"][1]["kind"] = "Mobile"

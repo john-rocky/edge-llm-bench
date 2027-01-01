@@ -696,6 +696,29 @@ class Reader(Folder):
         lists = bench.read(self.root)
         self.assertEqual(([], ["How to read this"], ["context *"]), (lists.faults, list(lists["notes"]), list(lists["words"])))
 
+    def test_the_tables_of_a_note(self):
+        self.put("machines", dict(id="desk", label="Desk", kind="Mac"))
+        for table, fault in ((dict(kind=["Android"], one_day=False), ""), (dict(machine=["desk"]), ""), (dict(machine=["desk"], kind=["Mac"], one_day=True), ""),
+                             (dict(machine=["dsk"]), "unknown machine 'dsk'"), *((t, "invalid table") for t in (
+                                 {}, [], dict(one_day=True), dict(kind=["Mac"]), dict(machine=[]), dict(machine="desk"), dict(machine=["desk"], kind=[]), dict(machine=["desk"], one_day=1)))):
+            with self.subTest(table=table):
+                self.put("notes", dict(title="A", text="B", table=table))
+                lists = bench.read(self.root)
+                self.assertEqual((fault in "\n".join(lists.faults), len(lists.faults), len(lists["notes"])), (True, bool(fault), not fault))
+
+    def test_a_note_follows_its_machine(self):
+        """A machine that falls out takes the line of the note with it, and the line before that one stands again."""
+        note = dict(title="A", text="B")
+        self.put("machines", dict(id="desk", label="Desk", kind="Mac"))
+        self.put("notes", note)
+        self.put("machines", dict(id="lap", label="Lap", defaults=[{}]), folder=self.mine)
+        self.put("notes", dict(note, table=dict(machine=["lap"])), folder=self.mine)
+        lists = bench.read(self.root, self.mine, broken="keep")
+        self.assertEqual((list(lists["machines"]), lists["notes"]["A"]), (["desk"], note))
+        self.assertIn("unknown machine 'lap'", "\n".join(lists.faults))
+        self.put("notes", dict(note, mark="x"), folder=self.mine)          # a field without a meaning here is kept
+        self.assertEqual(bench.read(self.root, self.mine, broken="keep")["notes"]["A"], dict(note, mark="x"))
+
     def test_letter_only_true_in_the_head(self):
         good = dict(text="mixed", place="head", letter=True)
         self.put("words", good)

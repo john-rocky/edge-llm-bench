@@ -3820,6 +3820,11 @@ class Grid:
                 hidden.add(r["id"])
         return hidden, paired
 
+    def note_matches(self, table, machine):
+        return (("machine" not in table or machine in table["machine"])
+                and ("kind" not in table or self.cat.kinds[machine] in table["kind"])
+                and ("one_day" not in table or self.one_day == table["one_day"]))
+
     def table(self, table, rows, eligible, buttons, tasks):
         report, s = self.report, self.s
         first = rows[0]
@@ -3870,8 +3875,7 @@ class Grid:
             caption = clean(" ".join(outline(tr, dict.fromkeys(buttons, ""))))
             report.wording("table footer text no numbers reason", caption.replace(") ,", "),").replace(") .", ")."), missing, first)
         notes = [(str(i), clean(n["text"])) for i, n in enumerate(self.view.get("notes", []))
-                 if has_lines and "table" in n and self.cat.kinds[first["machine"]] in n["table"]["kind"]
-                 and n["table"]["one_day"] == self.one_day]
+                 if has_lines and "table" in n and self.note_matches(n["table"], first["machine"])]
         self.mark_counts["data-note"] += len(notes)
         self.mark_counts["data-said"] += int(bool(self.said))
         for attr, _, _, _ in self.said:

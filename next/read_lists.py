@@ -495,8 +495,9 @@ def _check(name, row, needed):
             raise ValueError('invalid compare. A value that is wrong is compared with nothing: give false.')
     if name == "notes" and "table" in row:
         table = row["table"] if isinstance(row["table"], dict) else {}
-        if not (table.get("kind") and _names(table["kind"]) and isinstance(table.get("one_day", False), bool)):
-            raise ValueError('invalid table. Use {"kind": ["Android"], "one_day": false}.')
+        if not ("machine" in table or {"kind", "one_day"} <= table.keys()) or not isinstance(table.get("one_day", False), bool) or not all(
+                table[k] and _names(table[k]) for k in ("kind", "machine") if k in table):
+            raise ValueError('invalid table. Use {"kind": ["Android"], "one_day": false} or {"machine": ["my-machine"]}.')
     if name == "measures":
         if problem := digits_error(row):
             raise ValueError(problem)
@@ -532,6 +533,8 @@ def _references(name, row):
         yield "models", row["model"]
     if name == "tasks":
         yield from (("measures", k) for k in row.get("numbers", []))
+    if name == "notes" and "table" in row:
+        yield from (("machines", k) for k in row["table"].get("machine", []))
     if name in ("columns", "files"):
         yield from (("facts", k) for k in row.get("when" if name == "columns" else "facts", {}))
     elif name == "bounds":
@@ -796,6 +799,7 @@ class Lists(dict):
                 self.notes.append(msg)
             elif name == "columns" and not ref["apart"]:
                 return f'{at}: {key!r} has "apart":false. Remove it from "when".'
+        if name == "notes": return
         if name == "forms" and (error := fields.form_error(row, self._marks, self.get("runtimes", {}))):
             return f"{at}: {error}"
         if name == "columns":
@@ -849,7 +853,7 @@ class Lists(dict):
                 if name in ("machines", "runtimes") and (why := engines.default_error(row, self.get("runtimes", {}) if name == "machines" else None)):
                     self.faults.append(f"{at}: {why}")
                     continue
-                if name in ("nights", "columns", "files", "tasks", "forms", "cautions", "bounds", "asides", "withheld", "packages") and (error := self._problem(name, row, at, patterns)):
+                if name in ("nights", "columns", "files", "tasks", "forms", "cautions", "bounds", "asides", "withheld", "packages", "notes") and (error := self._problem(name, row, at, patterns)):
                     self.faults.append(error)
                     if name == "packages": self.bad_packages[error] = key[0]
                     if name == "forms": self.bad_forms.append(error)
@@ -864,7 +868,7 @@ class Lists(dict):
     def _validate(self):
         patterns = {}
         for name in sorted(self, key=lambda name: name in ("columns", "files", "cautions", "bounds", "asides", "machines", "packages")):        # what a line names is there before it
-            if name not in ("forms", "nights", "withheld"):
+            if name not in ("forms", "nights", "withheld", "notes"):
                 self._keep_good(name, patterns)
         runtimes = self.get("runtimes", {})
         for key, entry in list(runtimes.items()):
@@ -876,6 +880,7 @@ class Lists(dict):
                 del runtimes[key]
         if "nights" in self: self._keep_good("nights", patterns)
         if "withheld" in self: self._keep_good("withheld", patterns)
+        if "notes" in self: self._keep_good("notes", patterns)
         columns = self.get("columns", {})
         for nested in (False, True):        # a line whose own "under" was wrong can still have others under it
             for key, row in list(columns.items()):
