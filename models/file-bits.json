@@ -2540,6 +2540,50 @@
    }
   }
  },
+ "19f4aa1554753ae146bc7cd934d31f04dcc678f6421d37a72a7623c7600c44aa": {
+  "read_from": "bartowski/MiniCPM-o-5_5-GGUF/MiniCPM-o-5_5-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.514,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 33642250240,
+    "bpw": 8.515,
+    "width": "8",
+    "widths": {
+     "8": 0.9994,
+     "32": 0.0006
+    },
+    "forms": {
+     "Q8_0": 0.9994,
+     "F32": 0.0006
+    }
+   },
+   "embedding": {
+    "weights": 508248064,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 508248064,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  },
+  "embedding_length": 2048
+ },
  "1a7bcdb55f762dbd695e8108160132b1ee04547422872a52bc971f9876a402f6": {
   "read_from": "litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4.litertlm",
   "format": "litertlm",
@@ -12259,6 +12303,57 @@
    }
   },
   "model_type": "qwen3_5"
+ },
+ "7a59b85fad231524b2411d9eba8994ce6e91c87ea28a78ee356a17e7b5d72abe": {
+  "read_from": "bartowski/MiniCPM-o-5_5-GGUF/MiniCPM-o-5_5-Q4_0.gguf",
+  "format": "gguf",
+  "bpw": 4.596,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 33642250240,
+    "bpw": 4.568,
+    "width": "4",
+    "widths": {
+     "4": 0.989,
+     "8": 0.006,
+     "6": 0.0025,
+     "5": 0.0019,
+     "32": 0.0006
+    },
+    "forms": {
+     "Q4_0": 0.9491,
+     "Q4_1": 0.0399,
+     "Q8_0": 0.006,
+     "Q6_K": 0.0025,
+     "Q5_0": 0.0019,
+     "F32": 0.0006
+    }
+   },
+   "embedding": {
+    "weights": 508248064,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 508248064,
+    "bpw": 6.562,
+    "width": "6",
+    "widths": {
+     "6": 1.0
+    },
+    "forms": {
+     "Q6_K": 1.0
+    }
+   }
+  },
+  "embedding_length": 2048
  },
  "7ad37c3d278a327df7a9e53f9c46c641d1c0c3fa2a1eab4e4d444d3feac8f51b": {
   "read_from": "lmstudio-community/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
@@ -22468,6 +22563,50 @@
   },
   "embedding_length": 2048
  },
+ "daac3b0b06c8f5b0c87d84dab83f60ea3c2008b02d5b2fc1c274c75e34a9ae57": {
+  "read_from": "openbmb/MiniCPM-o-5_5-gguf/MiniCPM-o-5_5-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.514,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 33642250240,
+    "bpw": 8.515,
+    "width": "8",
+    "widths": {
+     "8": 0.9994,
+     "32": 0.0006
+    },
+    "forms": {
+     "Q8_0": 0.9994,
+     "F32": 0.0006
+    }
+   },
+   "embedding": {
+    "weights": 508248064,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 508248064,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  },
+  "embedding_length": 2048
+ },
  "db758a1df202c8190e7bc4dd527ff00e4f8478e662977fbe5b471f7e652028fb": {
   "read_from": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm",
   "format": "litertlm",
@@ -23483,6 +23622,55 @@
   },
   "embedding_length": 4096,
   "vocab_size": 131072
+ },
+ "e77396470df624c4b5b07081eaa675cbaf26bfb96482d0ba750277689e70c8cd": {
+  "read_from": "litert-community/MiniCPM-o-5_5/MiniCPM-o-5_5_int4.litertlm",
+  "format": "litertlm",
+  "bpw": 4.087,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 33643198224,
+    "bpw": 4.029,
+    "width": "4",
+    "widths": {
+     "4": 0.9992,
+     "8": 0.0006,
+     "32": 0.0001
+    },
+    "forms": {
+     "INT4 block 2048": 0.6383,
+     "INT4 block 512": 0.3192,
+     "INT4 block 128": 0.0281,
+     "INT4 block 64": 0.01,
+     "INT4 block 32": 0.0037,
+     "INT8 per channel": 0.0006,
+     "FLOAT32": 0.0001
+    }
+   },
+   "embedding": {
+    "weights": 508248064,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 508248064,
+    "bpw": 4.016,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 per channel": 1.0
+    }
+   }
+  }
  },
  "e7aed04386d9b874d80e3a1e17de17b37b12dd981eb378317742c16c66a6ab86": {
   "read_from": "bartowski/HuggingFaceSwarms_SmolSwarm-9B-GGUF/HuggingFaceSwarms_SmolSwarm-9B-Q8_0.gguf",

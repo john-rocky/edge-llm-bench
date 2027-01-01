@@ -80,3 +80,4 @@
 {"id":"qwen3-tts-12hz-0.6b-base","label":"Qwen3-TTS-12Hz-0.6B-Base","also":["litert-community/Qwen3-TTS-12Hz-0.6B-Base"],"base":"Qwen/Qwen3-TTS-12Hz-0.6B-Base"}
 {"id":"smolvlm2-500m","label":"SmolVLM2-500M","also":["litert-community/SmolVLM2-500M"],"base":"HuggingFaceTB/SmolVLM2-500M-Video-Instruct"}
 {"id":"smolswarm-9b","label":"SmolSwarm-9B","base":"HuggingFaceSwarms/SmolSwarm-9B"}
+{"id":"minicpm-o-5_5","label":"MiniCPM-o-5_5","base":"openbmb/MiniCPM-o-5_5"}

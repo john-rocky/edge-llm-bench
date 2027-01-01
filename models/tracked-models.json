@@ -17510,6 +17510,146 @@
    "base_revision": "842da3794eaa0b77d5f08bae87a17459d91ff475"
   },
   {
+   "id": "minicpm-o-5_5",
+   "name": "MiniCPM-o-5_5",
+   "base": "openbmb/MiniCPM-o-5_5",
+   "base_revision": "22e33b1e4e59ae15bf1ea925605e6c79917dfd32",
+   "released": "2026-12-28",
+   "params_b": 35.94,
+   "experts": 256,
+   "why": [
+    "named"
+   ],
+   "added": "2027-01-01",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": "openbmb/MiniCPM-o-5_5/assets/example_case/example_usage.py",
+    "sha256": "b6d09e63a352853337817fa73b751d5f87844663fdf3cec640a507caf05be8fc",
+    "texts": {
+     "assets/example_case/example_usage.py": "b6d09e63a352853337817fa73b751d5f87844663fdf3cec640a507caf05be8fc"
+    },
+    "read": "2027-01-01",
+    "declared": null,
+    "note": "apache-2.0 on the publisher's own card; no licence file in the repo",
+    "history": []
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM-o-5_5",
+     "file": "MiniCPM-o-5_5_int4.litertlm",
+     "revision": "108daa4645f9a7744a56e5a767298946d3bf2f93",
+     "sha256": "e77396470df624c4b5b07081eaa675cbaf26bfb96482d0ba750277689e70c8cd",
+     "shards": 1,
+     "bytes": 19479583472,
+     "set": "w4e8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "openbmb/MiniCPM-o-5_5-gguf",
+     "file": "MiniCPM-o-5_5-Q8_0.gguf",
+     "revision": "10d718abc4539883118d92889be08c662f84c3de",
+     "sha256": "daac3b0b06c8f5b0c87d84dab83f60ea3c2008b02d5b2fc1c274c75e34a9ae57",
+     "shards": 1,
+     "bytes": 36902474176,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/MiniCPM-o-5_5-GGUF",
+     "file": "MiniCPM-o-5_5-Q4_0.gguf",
+     "revision": "a15246d8a155f2487361c4d7f4a8665e01540f61",
+     "sha256": "7a59b85fad231524b2411d9eba8994ce6e91c87ea28a78ee356a17e7b5d72abe",
+     "shards": 1,
+     "bytes": 19928669216,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/MiniCPM-o-5_5-GGUF",
+     "file": "MiniCPM-o-5_5-Q8_0.gguf",
+     "revision": "a15246d8a155f2487361c4d7f4a8665e01540f61",
+     "sha256": "19f4aa1554753ae146bc7cd934d31f04dcc678f6421d37a72a7623c7600c44aa",
+     "shards": 1,
+     "bytes": 36902483360,
+     "set": "w8",
+     "answers": {}
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": {
+      "missing": "no file with these bits in every group is in the model list"
+     },
+     "llama.cpp": {
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "bartowski/MiniCPM-o-5_5-GGUF/MiniCPM-o-5_5-Q4_0.gguf (body 4, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no file of this runtime is in the model list"
+     }
+    },
+    "w8": {
+     "litert-lm": {
+      "missing": "no file with these bits in every group is in the model list"
+     },
+     "llama.cpp": [
+      "openbmb/MiniCPM-o-5_5-gguf/MiniCPM-o-5_5-Q8_0.gguf",
+      "bartowski/MiniCPM-o-5_5-GGUF/MiniCPM-o-5_5-Q8_0.gguf"
+     ],
+     "mlx-swift": {
+      "missing": "no file of this runtime is in the model list"
+     }
+    },
+    "w4e8": {
+     "litert-lm": [
+      "litert-community/MiniCPM-o-5_5/MiniCPM-o-5_5_int4.litertlm"
+     ],
+     "llama.cpp": {
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "bartowski/MiniCPM-o-5_5-GGUF/MiniCPM-o-5_5-Q4_0.gguf (body 4, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no file of this runtime is in the model list"
+     }
+    },
+    "w4h8": {
+     "litert-lm": {
+      "missing": "no file with these bits in every group is in the model list"
+     },
+     "llama.cpp": {
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "bartowski/MiniCPM-o-5_5-GGUF/MiniCPM-o-5_5-Q4_0.gguf (body 4, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no file of this runtime is in the model list"
+     }
+    }
+   },
+   "skip": {},
+   "weekly_round": false,
+   "unread": [
+    {
+     "runtime": "litert-lm",
+     "ref": "litert-community/MiniCPM-o-5_5/minicpm_o_5_5.litertlm",
+     "error": "ValueError: section tf_lite_text_embedder holds large weights: its role is not known"
+    }
+   ],
+   "litert_repos": [
+    "litert-community/MiniCPM-o-5_5"
+   ]
+  },
+  {
    "id": "qwen3.6-35b-a3b",
    "name": "Qwen3.6 35B A3B",
    "base": "Qwen/Qwen3.6-35B-A3B",
