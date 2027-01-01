@@ -1141,10 +1141,18 @@ def own_list(path: Path, on: bool) -> int:
     return 0
 
 
+def on_record() -> int:
+    """Each file that the lists name now gets its line in models/measured-files.json, which main's checks ask for."""
+    import model_files_ahead
+    return model_files_ahead.record(model_list.SCHEDULE)
+
+
 def written(d: dict, code: int, settings: Path) -> int:
     if errors := model_list.check(d):
         print("\n".join(errors), file=sys.stderr)
         return 1
+    if on_record():     # it says what is missing
+        code = 1
     print("Every list is written. Commit models, matrices, ops, scripts/testdata and results/answer-check: the weekly runs read them from main.")
     print(whose_list(settings))
     return code

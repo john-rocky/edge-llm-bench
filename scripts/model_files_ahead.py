@@ -23,12 +23,14 @@ Every firing leaves one line in logs/dashboard-job/ledger.tsv (device "model-fil
 
     python3 scripts/model_files_ahead.py [--until HH:MM] [--dry-run] [--again]
     python3 scripts/model_files_ahead.py check      every file of the lists has its content on record (no network)
+    python3 scripts/model_files_ahead.py record     writes the lines the record lacks, from the files models/tracked-models.json follows
 """
 import argparse
 import collections
 import contextlib
 import datetime
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
@@ -40,11 +42,13 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 
 import adb_throttle
 import dashboard_job as dj
 import measured_files
 import model_bits
+import model_files
 import prefetch_models
 
 KEY = "model-files"                   # the ledger's device column
@@ -278,11 +282,14 @@ def keep_text(files, today, local=()):
 
 # ---------------------------------------------------------------- the news
 
-def git_blob_id(path):
+def blob_id(data):
     """The git id the Hub names a small file by."""
-    with open(path, "rb") as fh:
-        data = fh.read()
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def git_blob_id(path):
+    with open(path, "rb") as fh:
+        return blob_id(fh.read())
 
 
 def differs(file, tag):
@@ -810,7 +817,86 @@ def record_faults(path):
     return faults
 
 
-def check(schedule_path):
+def followed(need):
+    """The file or folder of a need as models/tracked-models.json follows it; None when no model there has it."""
+    name = "" if need.patterns == prefetch_models.MLX_PATTERNS else need.primary
+    with open(measured_files.TRACKED, encoding="utf-8") as fh:
+        models = json.load(fh)["models"]
+    return next((f for m in models for f in m["files"]
+                 if (f["repo"], f["file"]) == (need.repo, name) and need.revision in (None, f["revision"])), None)
+
+
+def lines_for(need, today):
+    """The record's lines for a need: the content that models/tracked-models.json follows, at its commit. The Hub is asked for the
+    files of a folder and the parts of a split file only. ValueError: why there are none."""
+    f = followed(need)
+    if f is None:
+        raise ValueError("models/tracked-models.json follows no such file")
+    repo, commit = f["repo"], f["revision"]
+    if f["file"] and f["shards"] == 1:
+        files = {f["file"]: {"size": f["bytes"], "sha256": f["sha256"]}}
+    else:
+        _, weights, listing = model_files.weight_files(repo, f["file"], commit)
+        files = {name: about for name, about in listing.items() if name in weights or prefetch_models.matches(name, need.patterns)}
+        for name, about in files.items():
+            if not about["size"]:       # a line of the record has a size
+                raise ValueError(f"{name} is empty")
+            if not about["sha256"]:     # a small file: the Hub names it by its git id
+                with model_bits.open_hub(f"{model_bits.HUB}/{repo}/resolve/{commit}/{urllib.parse.quote(name)}") as answer:
+                    data = answer.read()
+                if len(data) != about["size"]:
+                    raise ValueError(f"{name} came with {len(data)} bytes of its {about['size']}")
+                about.update(sha256=hashlib.sha256(data).hexdigest(), git_id=blob_id(data))
+        if model_files.identity(repo, commit, weights, listing)["sha256"] != f["sha256"]:
+            raise ValueError(f"the files at {commit} are not the ones models/tracked-models.json follows")
+        gone = [name for other, name in measured_files.load_record() if other == repo and name not in files
+                and prefetch_models.matches(name, need.patterns)]
+        if gone and not need.revision:
+            raise ValueError(f"{', '.join(gone)}: on record, and not among the files at {commit}")
+    return [{"repo": repo, "file": name, "sha256": about["sha256"], "bytes": about["size"], "since": str(today), "revision": commit,
+             **({"git_id": about["git_id"]} if "git_id" in about else {}), "from": "content pin only"}
+            for name, about in sorted(files.items())]
+
+
+def record(schedule_path, dry_run=False):
+    """Append to models/measured-files.json the lines that the lists need and it lacks. A line that is there stays as it is: a file
+    or folder with another content or commit under one of its names gets no line at all, a person chooses. 1 when one is still missing."""
+    with open(schedule_path, encoding="utf-8") as fh:
+        schedule = json.load(fh)
+    dj.register_devices(schedule)
+    if record_faults(measured_files.RECORD):
+        return check(schedule_path)
+    unknown = files_of(needs(schedule))[1]
+    have, today, new = measured_files.load_record(), datetime.datetime.now(datetime.timezone.utc).date(), {}
+    for need in sorted(unknown, key=lambda need: bool(need.revision)):     # the newest line counts for a row that names no commit
+        lines = {}
+        try:
+            for e in lines_for(need, today):
+                key = e["repo"], e["file"]
+                old = new.get(key) or have.get(key)
+                if old and old["sha256"] != e["sha256"]:
+                    raise ValueError(f"{e['file']} is on record with another content since {old['since']}")
+                if old and need.revision and old["revision"] != e["revision"] and old["since"] >= e["since"]:
+                    raise ValueError(f"{e['file']} is on record at another commit since {old['since']}")
+                if not old or need.revision and old["revision"] != e["revision"]:
+                    lines[key] = e
+        except (OSError, http.client.HTTPException, KeyError, ValueError) as e:
+            print(f"models/measured-files.json: no line written for {need.repo} {need.primary}: {e or type(e).__name__}")
+            continue
+        new.update(lines)
+    if new:
+        print(f"models/measured-files.json: {len(new)} lines{' to write' * dry_run} for {', '.join(sorted({repo for repo, _ in new}))}")
+    if new and not dry_run:
+        with open(measured_files.RECORD, encoding="utf-8") as fh:
+            book = json.load(fh)
+        book["files"] += new.values()
+        about = "".join(f" {json.dumps(k)}: {json.dumps(v, ensure_ascii=False)},\n" for k, v in book.items() if k != "files")
+        write_whole(measured_files.RECORD, "{\n" + about + ' "files": [\n' + ",\n".join(
+            "  " + json.dumps(e, ensure_ascii=False) for e in book["files"]) + "\n ]\n}\n")
+    return check(schedule_path, quiet=True) if unknown else 0
+
+
+def check(schedule_path, quiet=False):
     """The lines of the lists whose content no record names, and the faults of the record; 1 when there are any."""
     with open(schedule_path, encoding="utf-8") as fh:
         schedule = json.load(fh)
@@ -826,22 +912,23 @@ def check(schedule_path):
         print(f"no content on record: {need.repo} {' '.join(need.patterns)}"
               + (f" at {need.revision}" if need.revision else "")
               + f" ({need.users[0][1]}, {devices_of(need.users)}): add its line to models/measured-files.json")
-    print(f"{len(all_needs) - len(unknown)} of {len(all_needs)} model files and folders of the lists are on record "
-          f"({len(files)} files)")
+    if not quiet:
+        print(f"{len(all_needs) - len(unknown)} of {len(all_needs)} model files and folders of the lists are on record "
+              f"({len(files)} files)")
     return 1 if unknown else 0
 
 
 def main(argv=None, api=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", nargs="?", choices=["daily", "check"], default="daily")
+    parser.add_argument("what", nargs="?", choices=["daily", "check", "record"], default="daily")
     parser.add_argument("--schedule", default=dj.SCHEDULE)
     parser.add_argument("--until", metavar="HH:MM", help="start nothing after this local time, and end a download that runs")
     parser.add_argument("--dry-run", action="store_true", help="print what is missing; write and fetch nothing")
     parser.add_argument("--again", action="store_true", help="try the files again that were given up")
     parser.add_argument("--no-timing-here", action="store_true", help="this computer measures nothing: wait for no timing file")
     args = parser.parse_args(argv)
-    if args.what == "check":
-        return check(args.schedule)
+    if args.what != "daily":
+        return check(args.schedule) if args.what == "check" else record(args.schedule, args.dry_run)
     if args.dry_run:
         code, words = run(args, api)
         print(words)

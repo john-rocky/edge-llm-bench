@@ -4,6 +4,7 @@ one line in the ledger. The download is a real child process that copies from a 
 import contextlib
 import datetime
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -529,6 +530,156 @@ class Check(Ahead):
         self.assertEqual(self.check()[0], 1)
         self.measure(b"weights", name="model.safetensors")
         self.assertEqual(self.check()[0], 0)
+
+
+class Record(Ahead):
+    FOLDER = {"config.json": b"{}", "model.safetensors": b"weights", "tokenizer.json": b"words", "README.md": b"readme"}
+
+    def setUp(self):
+        super().setUp()
+        self.record.write_text('{\n "_about": "the pins",\n "files": [\n\n ]\n}\n')
+        self.files = []
+        self.follow(NAME, sha(OLD), len(OLD))
+        self.hub_asked = self.enterContext(mock.patch.object(ahead.model_bits, "hub_files", side_effect=OSError("no answer")))
+        self.enterContext(mock.patch.object(ahead.model_bits, "open_hub", lambda url: io.BytesIO(self.FOLDER[url.rsplit("/", 1)[1]])))
+
+    def follow(self, file, content, size, repo=REPO):
+        self.files.append({"repo": repo, "file": file, "revision": R1, "sha256": content, "shards": 1, "bytes": size})
+        self.tracked.write_text(json.dumps({"models": [{"files": self.files}]}))
+
+    def folder(self, content=None, repo="maker/Folder-MLX"):
+        """A followed MLX folder; the Hub gives a sha256 for its large file alone."""
+        self.needed.append(ahead.Need(repo, ahead.prefetch_models.MLX_PATTERNS, "config.json", None, USERS))
+        shas = {name: sha(data) for name, data in self.FOLDER.items() if name != "README.md"}
+        self.follow("", content or ahead.model_bits.content_key(shas), 7, repo)
+        self.hub_asked.side_effect = lambda repo, revision: (revision, {
+            name: {"size": len(data), "sha256": sha(data) if name.endswith(".safetensors") else None} for name, data in self.FOLDER.items()})
+        return repo
+
+    def fill(self):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            return ahead.main([*self.args, "record"]), said.getvalue()
+
+    def entries(self):
+        return json.loads(self.record.read_text())["files"]
+
+    def test_a_file_in_one_piece_needs_no_question_to_the_hub(self):
+        self.assertEqual(self.fill(), (0, f"models/measured-files.json: 1 lines for {REPO}\n"))
+        line, = self.entries()
+        self.assertEqual((line["repo"], line["file"], line["sha256"], line["bytes"], line["revision"]), (REPO, NAME, sha(OLD), len(OLD), R1))
+        self.hub_asked.assert_not_called()
+        before = self.record.read_bytes()
+        self.assertEqual(self.fill(), (0, ""))
+        self.assertEqual(self.record.read_bytes(), before)
+
+    def test_a_folder_gets_every_file_that_the_lists_fetch(self):
+        repo = self.folder()
+        self.assertEqual(self.fill()[0], 0)
+        lines = {e["file"]: e for e in self.entries() if e["repo"] == repo}
+        self.assertEqual({name: e["sha256"] for name, e in lines.items()},
+                         {name: sha(data) for name, data in self.FOLDER.items() if name != "README.md"})
+        self.assertEqual(lines["config.json"]["git_id"], git_id(b"{}"))
+        self.assertNotIn("git_id", lines["model.safetensors"])
+
+    def test_a_folder_with_other_files_than_the_followed_ones(self):
+        repo = self.folder(content=sha(b"another"))
+        code, said = self.fill()
+        self.assertEqual(code, 1)
+        self.assertIn(f"no line written for {repo} config.json: the files at {R1} are not the ones", said)
+        self.assertEqual([e["repo"] for e in self.entries()], [REPO], "the other need gets its line")
+
+    def test_what_has_no_line_is_named(self):
+        self.folder()
+        self.hub_asked.side_effect = OSError("no answer")
+        self.needed.append(ahead.Need("maker/Unknown", ("x.gguf",), "x.gguf", None, USERS))
+        code, said = self.fill()
+        self.assertEqual((code, [e["repo"] for e in self.entries()]), (1, [REPO]))
+        for words in ("maker/Folder-MLX config.json: no answer", "maker/Unknown x.gguf: models/tracked-models.json follows no such file",
+                      "no content on record: maker/Unknown x.gguf"):
+            self.assertIn(words, said)
+
+    def test_a_folder_with_one_line_of_another_content_gets_no_line(self):
+        repo = self.folder()
+        self.measure(b"another config", name="config.json", repo=repo, since="2026-12-01")
+        code, said = self.fill()
+        self.assertEqual(code, 1)
+        self.assertIn("config.json is on record with another content since 2026-12-01", said)
+        self.assertEqual([(e["file"], e["sha256"]) for e in self.entries() if e["repo"] == repo], [("config.json", sha(b"another config"))])
+
+    def test_the_missing_lines_of_a_folder_join_the_ones_that_are_there(self):
+        repo = self.folder()
+        self.measure(self.FOLDER["config.json"], name="config.json", repo=repo, since="2026-12-01")
+        self.assertEqual(self.fill()[0], 0)
+        self.assertEqual(sorted((e["file"], e["since"] == "2026-12-01") for e in self.entries() if e["repo"] == repo),
+                         [("config.json", True), ("model.safetensors", False), ("tokenizer.json", False)])
+
+    def test_two_commits_of_one_folder(self):
+        repo = self.folder()
+        first = self.needed.pop()
+        self.files[-1].update(revision=R2)
+        self.follow("", self.files[-1]["sha256"], 7, repo)      # the same files at R1 and at R2
+        self.needed += [first._replace(revision=R1), first._replace(revision=R2)]
+        code, said = self.fill()
+        self.assertEqual(code, 1, "two lines of one date would leave open which is measured")
+        self.assertIn("is on record at another commit", said)
+        self.assertEqual({e["revision"] for e in self.entries() if e["repo"] == repo}, {R1})
+        self.assertEqual(ahead.record_faults(str(self.record)), [])
+
+    def test_a_row_at_another_commit_does_not_say_what_the_others_measure(self):
+        repo, older = self.folder(), {**self.FOLDER, "config.json": b"[]"}
+        self.needed.insert(0, self.needed[-1]._replace(revision=R2))      # the list names the row at the older commit first
+        self.follow("", ahead.model_bits.content_key({name: sha(data) for name, data in older.items() if name != "README.md"}), 7, repo)
+        self.files[-1].update(revision=R2)
+        self.tracked.write_text(json.dumps({"models": [{"files": self.files}]}))
+        with mock.patch.object(ahead.model_bits, "open_hub", lambda url: io.BytesIO((older if R2 in url else self.FOLDER)[url.rsplit("/", 1)[1]])):
+            code, said = self.fill()
+        self.assertEqual(code, 1)
+        self.assertEqual({e["revision"] for e in self.entries() if e["repo"] == repo}, {R1})
+        self.assertIn("config.json is on record with another content", said)
+
+    def test_an_empty_file_of_a_folder(self):
+        repo = self.folder()
+        with mock.patch.dict(self.FOLDER, {"notes.json": b""}):
+            code, said = self.fill()
+        self.assertEqual((code, [e["repo"] for e in self.entries()]), (1, [REPO]))
+        self.assertIn(f"no line written for {repo} config.json: notes.json is empty", said)
+
+    def test_an_answer_that_breaks_off(self):
+        repo = self.folder()
+        with mock.patch.object(ahead.model_bits, "open_hub", side_effect=http.client.IncompleteRead(b"")):
+            code, said = self.fill()
+        self.assertEqual((code, [e["repo"] for e in self.entries()]), (1, [REPO]))
+        self.assertIn(f"no line written for {repo} config.json: IncompleteRead", said)
+
+    def test_an_answer_that_is_too_short(self):
+        repo = self.folder()
+        with mock.patch.object(ahead.model_bits, "open_hub", lambda url: io.BytesIO(b"{")):
+            code, said = self.fill()
+        self.assertEqual((code, [e["repo"] for e in self.entries()]), (1, [REPO]))
+        self.assertIn(f"no line written for {repo} config.json: config.json came with 1 bytes of its 2", said)
+
+    def test_a_folder_that_lost_a_file_since_its_line_was_written(self):
+        repo = self.folder()
+        self.measure(b"old words", name="tokenizer.model", repo=repo, since="2026-12-01")
+        code, said = self.fill()
+        self.assertEqual((code, [e["file"] for e in self.entries() if e["repo"] == repo]), (1, ["tokenizer.model"]))
+        self.assertIn("tokenizer.model: on record, and not among the files at", said)
+
+    def test_a_trial_writes_nothing(self):
+        before = self.record.read_bytes()
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            self.assertEqual(ahead.main([*self.args, "record", "--dry-run"]), 1)
+        self.assertIn(f"1 lines to write for {REPO}", said.getvalue())
+        self.assertEqual(self.record.read_bytes(), before)
+
+    def test_a_record_with_a_fault_is_not_touched(self):
+        self.record.write_text(json.dumps({"files": [{"repo": REPO, "file": "other.litertlm"}]}))
+        before = self.record.read_bytes()
+        code, said = self.fill()
+        self.assertEqual((code, self.record.read_bytes()), (1, before))
+        self.assertIn("other.litertlm since None: no sha256", said)
 
 
 class Safety(Ahead):

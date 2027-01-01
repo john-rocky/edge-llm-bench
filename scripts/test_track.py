@@ -67,6 +67,9 @@ class Case(unittest.TestCase):
         hours = mock.patch.object(track, "hours_by_day", lambda schedule, key: [[6, 7 * 3600, False]] if key == "s26" else [])
         hours.start()       # what this computer has set for itself is no part of a test
         self.addCleanup(hours.stop)
+        pins = mock.patch.object(track, "on_record", return_value=0)     # it writes into the checkout: test_model_files_ahead.py
+        self.on_record = pins.start()
+        self.addCleanup(pins.stop)
         quiet = mock.patch.object(track, "new_on_hub", self.NEWS)
         quiet.start()
         self.addCleanup(quiet.stop)
@@ -894,6 +897,16 @@ class Command(Case):
         # a week that is too long today is no fault of the place, and nobody loses sight of it
         for line in track.too_long(self.d, self.m):
             print(f"NOTE today's schedule waits for {line}", file=sys.stderr)
+
+    def test_a_listed_file_with_no_line_in_the_record_is_an_error(self):
+        with mock.patch.object(model_list, "write"), hub([]), mock.patch.object(model_list, "check", return_value=[]), \
+                mock.patch.object(track, "too_long", return_value=[]):
+            self.assertEqual(self.main("LFM3-1.7B", "--place", "1")[0], 0)
+            self.on_record.return_value = 1
+            self.assertEqual(self.main("LFM3-1.7B", "--place", "1")[0], 1)
+            self.on_record.reset_mock()
+            self.main("LFM3-1.7B", "--place", "1", "--dry-run")
+        self.on_record.assert_not_called()
 
     def test_a_new_place_names_each_full_phone_list_and_the_model_it_drops(self):
         android, ios = (track.jobs_of(self.d, where) for where in track.CLOUD)

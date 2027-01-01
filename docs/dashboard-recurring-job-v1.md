@@ -3415,8 +3415,14 @@ rows pinned to a commit.
 ```bash
 python3 scripts/measured_files.py find litert-community/Qwen3-0.6B Qwen3-0.6B.litertlm
 python3 scripts/model_files_ahead.py check
+python3 scripts/model_files_ahead.py record
 python3 scripts/model_files_ahead.py --dry-run
 ```
+
+`record` appends the lines that `check` finds missing, from the commit and the
+content in `models/tracked-models.json`. It changes no line that is there, and
+it names each file it has no line for. `./bench track` runs it after it writes
+the lists.
 
 The plan, launcher and comparison use the same lookup. A copy at another
 commit counts if it has the measured content. A row without a known hash uses
