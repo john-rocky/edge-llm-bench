@@ -16911,7 +16911,7 @@
   },
   {
    "id": "granite-4.2-30b",
-   "name": "granite-4.2-30b",
+   "name": "Granite 4.2 30B",
    "base": "ibm-granite/granite-4.2-30b",
    "base_revision": "9e668ce1c538387ef24d3644e9b0606647762636",
    "released": "2026-08-07",

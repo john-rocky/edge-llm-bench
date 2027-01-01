@@ -225,7 +225,7 @@ android llama.cpp bartowski/LFM3-1.7B-GGUF native-benchmark-1024x256 backend=gpu
 #   K2 Horizon 7B: its files with the same bits are 5.1 GB; this run takes files of up to 4.5 GB
 #   Ornith-1.5-9B (Q4_K_M): its files with the same bits are 6.1 GB; this run takes files of up to 4.5 GB
 #   Ling 3.0 Tiny: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
-#   granite-4.2-30b: the answer check of its LiteRT-LM files has not run yet; the smallest is 16.9 GB, over the 4.5 GB of this run
+#   Granite 4.2 30B: the answer check of its LiteRT-LM files has not run yet; the smallest is 16.9 GB, over the 4.5 GB of this run
 #   Granite 4.2 8B: its files with the same bits are 5.2 GB; this run takes files of up to 4.5 GB
 #   LFM2.5-8B-A1B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   LFM2.5-1.2B-JP-202606: not chosen for the weekly run yet; give it a place with `week`
