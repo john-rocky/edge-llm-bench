@@ -266,9 +266,10 @@ def margin(lists,machines,row,m,speed):
 
 
 def agree(first,second):
-    """Did the newer release stand alike against the older one in both runs? Each speed holds its share of the older one and the page's margin."""
+    """Did the newer release stand alike against the older one in both runs? Each speed holds its share of the older one and the page's margin.
+    Each run may be off by its own margin, so the two can lie as far apart as both margins together."""
     both = first.keys()&second.keys()
-    return bool(both) and all(abs(first[k][0]-second[k][0])<=max(first[k][1],second[k][1]) for k in both)
+    return bool(both) and all(abs(first[k][0]-second[k][0])<=first[k][1]+second[k][1] for k in both)
 
 
 def outcome(lists,machines,row,p,a,b,changes,again):

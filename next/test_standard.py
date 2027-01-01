@@ -245,6 +245,11 @@ class Verdict(unittest.TestCase):
         self.night(8,140)
         self.assertEqual("v2",self.decide()[0])
 
+    def test_two_runs_each_within_its_width(self):
+        """At 104 and then at 96 against 100 both runs stand within 5%. They need no third run."""
+        for day,speed in ((5,104),(6,96)): self.night(day,speed)
+        self.assertEqual("v2",self.decide()[0])
+
     def test_four_good_runs_decide(self):
         for day,speed in ((5,130),(6,110),(7,150)): self.night(day,speed)
         self.assertIsNone(self.decide()[0])
