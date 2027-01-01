@@ -5,8 +5,10 @@ from contextlib import nullcontext
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-import engines, read_lists
-from week import belongs, one, place
+if __package__:
+    from . import engines, read_lists
+else:
+    import engines, read_lists
 
 
 def day(when=None):
@@ -62,7 +64,7 @@ def _check(lists, row, days, offline):
         except ValueError:
             raise ValueError("give since as YYYY-MM-DD.") from None
     check_release(lists, row, offline=offline)
-    release = one(lists, name, row["release"])
+    release = read_lists.release_of(lists, name, row["release"])[0]
     before = max((d for d in days if d < since), default=None)
     if days.get(before) == release:
         raise ValueError(f"{row['release']} is already the standard on {machine}.")
@@ -73,7 +75,8 @@ def history(lists):
     """Visit each file in line order. An overlay can replace a key in its old slot."""
     yield from getattr(lists, "bad_standards", ())
     rows, seen = [], {}
-    for key, row in lists.get("standards", {}).items():
+    standards = lists.get("standards", {})
+    for key, row in standards.items() if isinstance(standards, dict) else enumerate(standards):
         if not hasattr(lists, "where"):
             yield 0, row, None
             continue
@@ -113,6 +116,7 @@ def for_place(lists, runtime, machine, today=None, processor=None, program=None,
 
 def add(lists, row, *, previous=None, dry=False):
     """Recheck the file under the same folder lock as other list edits."""
+    from week import one
     folders = lists._folders
     if not isinstance(row, dict): raise ValueError("Give a JSON object.")
     read_lists._fields(row, dict.fromkeys(("runtime", "machine", "release", *row), str))
@@ -146,6 +150,7 @@ def advance(lists, previous, release, today):
 
 
 def judge(lists,line,orders,scores,view,watch,name=None):
+    from week import one, place
     name,host,old = name or line["runtime"],line["machine"],line["release"]
     key = lambda t: one(lists,name,t)
     before = place(lists,name,old)
@@ -176,6 +181,7 @@ def common(days):
 
 def comparison(lists,name,old,new,group,scores,view,watch):
     """A missing count means the sitting lacks a usable comparison. Zero can be a veto."""
+    from week import belongs, one
     expected,days = {},defaultdict(set)
     fields = ("machine","model","task","processor")
     def slot(row,mark,settings):

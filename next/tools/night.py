@@ -133,7 +133,9 @@ def files(folder,patterns,tables):
             if not isinstance(row,dict): continue
             if tables["devices"].get(row.get("machine"),{}).get("public") is False:
                 raise ValueError(f"{p.name} names a private machine")
-            if not read.public_names(row,{},row.get("settings",{}),tables) or "passes" in row and not read.publishable(row,{}):
+            # The record alone is asked here. The page asks the notes of its sitting too.
+            alone = dict(session={"system_builds":()},way=row.get("way"))
+            if not read.public_names(row,{},row.get("settings",{}),tables,**alone) or "passes" in row and not read.publishable(row,{}):
                 raise ValueError(f"{p.name} has private fields or a test system")
         yield p,data
 

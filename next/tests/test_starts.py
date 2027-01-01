@@ -7,14 +7,14 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from next.read import read
+from next.check.records import TEST_SYSTEM
 from next.read.measure import BUILT_LOG, BUILT_MARK, NO_LOG, NOT_BUILT, NOT_MARKED
 from next.read.numbers import CACHED
 from next.tests.test_read import modern, record
-
-TEST_SYSTEM = "Measured on a test version of the system."
 
 READ = '''import json, sys
 sys.path[:0] = [sys.argv[1], sys.argv[2] + "/scripts"]
@@ -113,6 +113,110 @@ class Starts(unittest.TestCase):
         self.put("set/device-jsonl/a.jsonl", record(id="1", device=lab), record(id="2", runtime="two", device=dict(lab, systemBuild="X")))
         self.assertEqual({x["system"] for x in self.read()[0]}, {"Android 16", "Android 16 (X)"})
 
+    def test_a_missing_build_comes_from_this_set_or_the_second_system_field(self):
+        ipad = dict(modelIdentifier="iPad99,1", systemName="iPadOS", systemVersion="27.1")
+        mac = dict(modelIdentifier="Mac16,9", systemName="macOS", systemVersion="27.0")
+        self.put("mixed/device-jsonl/a.jsonl", record(id="tablet", device=ipad),
+                 modern(id="phone", system="iOS 27.1"), modern(id="named", system="iOS 27.1 (24A437)"),
+                 modern(id="mixed evidence", system="iOS 27.1", way={"system":"iOS 27.1 (24A437)"}))
+        (self.raw / "mixed/session_provenance.txt").write_text("osBuildUpdate=24A437\nOS Build Update: 24B5099f\n")
+        self.put("early/a.json", record(id="early", device=dict(mac, systemVersion="27.1")))
+        (self.raw / "early/session_provenance.txt").write_text("BuildVersion:\t26A5406e\n")
+        self.put("late/a.jsonl", record(id="late", device=mac),
+                 modern(id="also late", machine="Mac16,9", system="27.0"))
+        (self.raw / "late/session_provenance.txt").write_text("BuildVersion: 26A428\n")
+        self.put("other/a.jsonl", modern(id="way", system="", way={"system":"macOS 27.1 (26A5406e)"}),
+                 modern(id="released", machine="Mac16,9", system="macOS 27.0", way={"system":"27.0 (26A428)"}),
+                 record(id="other", device=ipad))
+        self.put("build/a.jsonl", modern(id="build", system="", way={"system":"26C91"}))
+        launches, entries = self.read()
+        self.assertEqual({e["record"] or e["source"] for e in entries if e["why"] == TEST_SYSTEM},
+                         {"tablet", "phone", "early/a.json", "way", "mixed evidence"})
+        self.assertEqual({x["records"][0]["record"]: x["system"] for x in launches}, {
+            "late": "macOS 27.0 (26A428)", "also late": "27.0 (26A428)", "named": "iOS 27.1 (24A437)",
+            "released": "macOS 27.0 (26A428)", "other": "iPadOS 27.1", "build": "26C91"})
+
+    def test_notes_only_supply_a_build_for_the_recorded_version(self):
+        from next.check.plain import launches_on_test_systems
+        phone = dict(modelIdentifier="iPhone19,2", systemName="iOS")
+        old = "OS Build Update: 24A437\nOS Version: 27.0\n"
+        new = "osBuildUpdate=24B5099f\nosVersionNumber=27.2\n"
+        for folder, version, notes in (("old", "27.2", old), ("new", "27.0", new), ("both", "27.0", old + new)):
+            self.put(folder + "/device-jsonl/a.json", record(id=folder, schemaVersion=1, device=dict(phone, systemVersion=version)))
+            (self.raw / folder / "session_provenance.txt").write_text(notes)
+        self.put("mac/device-jsonl/a.json", modern(machine="Mac16,9", system="macOS 27.0"))
+        (self.raw / "mac/session_provenance.txt").write_text("ProductVersion: 27.1\nBuildVersion: 26A428")
+        with self.subTest("reader"):
+            launches, entries = self.read()
+            self.assertEqual({x["set"]: x["system"] for x in launches},
+                             {"new": "iOS 27.0", "both": "iOS 27.0 (24A437)"})
+            self.assertEqual({e["set"] for e in entries if e["why"] == TEST_SYSTEM}, {"old", "mac"})
+            self.assertEqual(next(x["way"]["system"] for x in launches if x["set"] == "new"), "unknown")
+        with self.subTest("check"):
+            xs = [dict(source=[name + "/device-jsonl/a.json"], machine="Mac16,9" if name == "mac" else "iPhone19,2")
+                  for name in ("old", "new", "mac", "both")]
+            self.assertEqual(list(launches_on_test_systems(xs, {"": self.raw}, {})), [xs[0], xs[2]])
+
+    def test_both_readings_require_the_systems_file_but_allow_an_empty_one(self):
+        from next import read_lists
+        from next.check.plain import launches_on_test_systems
+        self.put("set/a.json", modern(system="iOS 27.0 (24A437)"))
+        path = self.raw.parents[1] / "methodology/device-systems.tsv"
+        path.parent.mkdir()
+        with patch.object(read_lists, "_HERE", path.parents[1] / "next"), patch.dict(os.environ, BENCH_SOURCE=""):
+            with self.subTest("reader"), self.assertRaisesRegex(FileNotFoundError, "device-systems.tsv"):
+                self.read()
+            with self.subTest("check"), self.assertRaisesRegex(FileNotFoundError, "device-systems.tsv"):
+                list(launches_on_test_systems([dict(system="iOS 27.0 (24A437)")], None, {}))
+            path.touch()
+            launches, _ = self.read()
+            self.assertEqual(len(launches), 1)
+            self.assertEqual(list(launches_on_test_systems(launches, None, {})), [])
+
+    def test_a_set_can_itself_be_the_records_folder(self):
+        device = dict(modelIdentifier="iPhone99,1", systemName="iOS", systemVersion="27.1")
+        self.put("device-jsonl/a.jsonl", record(id="unnamed", device=device),
+                 record(id="named", device=dict(device, systemBuild="24A437")))
+        (self.raw / "session_provenance.txt").write_text("OS Build Update: 24A437\nosBuildUpdate=20A4299v\n")
+        launches, entries = self.read()
+        self.assertEqual([x["system"] for x in launches], ["iOS 27.1 (24A437)"])
+        self.assertEqual(entries[0]["why"], TEST_SYSTEM)
+
+    def test_root_notes_cannot_decide_the_build_of_another_set(self):
+        self.put("other/device-jsonl/a.jsonl", modern(id="old", system="iOS 18.3.2"),
+                 modern(id="unknown", machine="iPhone19,2", system="iOS 27.2"))
+        for build in ("24B5099f", "24A437"):
+            with self.subTest(build=build):
+                (self.raw / "session_provenance.txt").write_text("OS Build Update: " + build)
+                launches, entries = self.read()
+                self.assertEqual([x["system"] for x in launches], ["iOS 18.3.2"])
+                self.assertEqual([(e["record"], e["why"]) for e in entries if not e["to"]],
+                                 [("unknown", TEST_SYSTEM)])
+
+    def test_nested_captures_take_the_nearest_notes(self):
+        phone = dict(modelIdentifier="iPhone19,2", systemName="iOS", systemVersion="27.3")
+        for name, build in (("batch", "24A437"), ("batch/fresh", "24B5099f")):
+            self.put(name + "/device-jsonl/a.jsonl", record(id=name, device=phone),
+                     modern(id=name + "-new", system="iOS 27.3"))
+            (self.raw / name / "session_provenance.txt").write_text("OS Build Update: " + build)
+        launches, entries = self.read()
+        self.assertEqual([x["system"] for x in launches], ["iOS 27.3 (24A437)"] * 2)
+        self.assertEqual([(e["record"], e["why"]) for e in entries if not e["to"]],
+                         [("batch/fresh", TEST_SYSTEM), ("batch/fresh-new", TEST_SYSTEM)])
+
+    def test_a_mac_kind_and_both_legacy_version_fields_identify_tests(self):
+        device = dict(systemName="macOS", modelIdentifier="Studio",
+                      systemVersion="Version 27.0 (Build 26A5416b)", systemBuild="26A428")
+        older = device.copy()
+        older["osVersion"] = older.pop("systemVersion")
+        self.put("set/a.jsonl", modern(id="named", machine="Studio", kind="Mac", system="Darwin 27.0.0"),
+                 record(id="embedded", device=device), record(id="older", device=older),
+                 record(id="released", device=dict(device, systemVersion="27.0")))
+        (self.raw / "set/session_provenance.txt").write_text("BuildVersion: 26A5406e")
+        launches, entries = self.read()
+        self.assertEqual([x["system"] for x in launches], ["macOS 27.0 (26A428)"])
+        self.assertEqual([e["record"] for e in entries if e["why"] == TEST_SYSTEM], ["named", "embedded", "older"])
+
     def test_only_the_released_system_can_set_the_day(self):
         device = dict(modelIdentifier="one", systemName="macOS", systemVersion="Version 27.0 (Build 26A5416b)")
         self.put("example/a.jsonl", record(id="embedded", device=device),
@@ -126,23 +230,96 @@ class Starts(unittest.TestCase):
         self.assertTrue(entries[-1]["to"])
 
     def test_only_a_whole_build_in_the_system_counts(self):
-        builds = ["24B91020", "24A437", "26A428", "26C91", "24B5099", "24B4099f", "24b5099f",
+        builds = ["24B91020", "24A437", "26A428", "26C91", "24B5099", "24b5099f",
                   "24B5099F", "24B5099ff", "124B5099f", "24B55099f"]
-        self.put("a.jsonl", *(modern(id=b, system=f"iOS 27.2 ({b})", release="24B5099f") for b in builds))
-        self.assertEqual(len(self.read()[0]), len(builds))
+        tests = ["20A4299v", "24B4099f", "24B0000a", "26A9999z"]
+        self.put("a.jsonl", *(modern(id=b, system=f"iOS 27.2 ({b})", release="24B5099f") for b in builds + tests))
+        launches, entries = self.read()
+        self.assertEqual([e["record"] for e in entries if e["why"] == TEST_SYSTEM], tests)
+        self.assertEqual(len(launches), len(builds))
 
-    def test_version_needs_the_same_device_and_a_day_in_the_span(self):
+    def test_an_unknown_build_is_not_proof_of_a_test(self):
+        from next import read as reader
+        self.put("set/a.json", modern(machine="iPhone19,2", system="iOS 27.2"))
+        launches, (entry,) = self.read()
+        self.assertEqual(launches, [])
+        self.assertEqual(entry["why"], TEST_SYSTEM)
+        self.assertEqual(entry["why"], reader.TEST_SYSTEM)
+        self.assertTrue(entry["why"].endswith(", or not known to be a released one."))
+
+    def test_any_test_build_for_the_machine_and_version_rules_out_an_unnamed_build(self):
         phone = dict(modelIdentifier="iPhone19,2", systemName="iOS", systemVersion="27.2")
         self.put("example/a.jsonl",
                  record(id="first", timestamp="2026-10-06T01:00:00Z", device=phone),
                  modern(id="last", machine="iPhone19,2", start="2026-12-31T23:00:00Z", system="iOS 27.2"),
                  record(id="before", timestamp="2026-10-05T23:00:00Z", device=phone),
                  record(id="other version", timestamp="2026-10-06T01:00:00Z", device=dict(phone, systemVersion="27.0")),
+                 modern(id="cloud", machine="iPhone17,1", system="iOS 18.3.2"),
                  modern(id="other device", machine="other", start="2026-12-31T23:00:00Z", system="iOS 27.2"),
                  modern(id="named", machine="iPhone19,2", start="2026-12-31T23:00:00Z", system="iOS 27.2 (24B91020)"))
         launches, entries = self.read()
-        self.assertEqual({e["record"] for e in entries if e["why"] == TEST_SYSTEM}, {"first", "last"})
+        self.assertEqual({e["record"] for e in entries if e["why"] == TEST_SYSTEM}, {"first", "last", "before"})
         self.assertEqual(len(launches), 4)
+
+    def test_the_system_list_can_use_the_short_name_of_a_cloud_phone(self):
+        from next import read_lists
+        tables = read_lists.read()
+        self.put("example/a.json", modern(machine="iPhone17,1", system="iOS 18.3.2"))
+        self.assertEqual(len(self.read(tables)[0]), 1)
+        root = self.raw.parents[1]
+        path = root / "methodology/device-systems.tsv"
+        path.parent.mkdir()
+        path.write_text("platform\tdevice\tfirst_day\tlast_day\tos_version\tos_build\n"
+                        "ios\tiPhone17,1\t2026-03-03\t2026-03-03\t18.3.2\t20A4299v\n")
+        with patch.object(read_lists, "_HERE", root / "next"):
+            self.assertEqual(self.read(tables)[1][0]["why"], TEST_SYSTEM)
+
+    def test_a_version_alone_needs_no_clock_or_system_name(self):
+        for folder in ("2026-09-08-mac", "other"):
+            self.put(folder + "/a.jsonl",
+                     *(modern(id=folder + system, set=folder, machine="Mac16,9", system=system, start=None, day=None)
+                       for system in ("27.0", "macOS 27.0")),
+                     record(id=folder, timestamp=None, device=dict(modelIdentifier="Mac16,9", systemVersion="27.0")))
+        self.put("other/b.json", modern(machine="Mac16,9", set="other", system="macOS 27.0 (26A428)"))
+        launches, entries = self.read()
+        self.assertEqual(sum(e["why"] == TEST_SYSTEM for e in entries), 6)
+        self.assertEqual(len(launches), 1)
+
+    def test_a_home_in_an_id_costs_only_its_record(self):
+        from next import make
+        out = self.raw.parents[1] / "page"
+        old = json.loads((Path(__file__).parent / "fixtures/two_macs/mac.json").read_bytes())[0]
+        new = modern(file=dict(name="one", mark="name:one"))
+        for name, good in (("old", old), ("new", new)):
+            self.put(name + "/a.jsonl", dict(good, id="/Users/ada/" + name), good,
+                     dict(good, id="/home/ada/" + name, system="iOS 27.1 (24B5099f)",
+                          device=dict(systemName="iOS", modelIdentifier="test", systemBuild="24B5099f")))
+        self.assertNotIn("ada/", json.dumps(self.read()))
+        self.assertEqual(make.main(["--records", str(self.raw), "--out", str(out)]), 0)
+        entries = json.loads((out / "inputs.json").read_bytes())
+        self.assertNotIn("ada/", json.dumps(entries))
+        self.assertEqual([e["went"] for e in entries], ["left-out", "number", "left-out"] * 2)
+        self.assertEqual(len({(e["source"], e["record"]) for e in entries}), 6)
+
+    def test_home_in_a_record_key_cannot_collide_with_a_position(self):
+        self.put("example/a.json", {r"C:\Users\ada\one": modern(id="bad"), "item:1": modern(id="good")})
+        launches, entries = self.read()
+        self.assertEqual(len(launches), 1)
+        self.assertEqual([e["went"] for e in entries], ["left-out", "number"])
+        self.assertNotEqual(entries[0]["record"], entries[1]["record"])
+        self.assertNotIn("ada", json.dumps(entries))
+
+    def test_private_starts_cannot_date_or_name_a_machine_for_another_record(self):
+        self.put("example/a.jsonl",
+                 modern(id="early", kind="Early", start="2026-08-31T14:00:00Z", way={"sampler":"serial: hidden"}),
+                 modern(id="good", kind="Good", start="2026-09-08T14:00:00Z"),
+                 modern(id="late", kind="Late", start="2026-09-09T14:00:00Z", runtime="serial: hidden"),
+                 modern(id="else", machine="secret machine", start="2026-08-30T14:00:00Z", observed_settings={"x":"s/n: hidden"}))
+        self.put("example/app-path-new/b.json", record(id="old", timestamp=None))
+        launches, entries = self.read()
+        self.assertEqual(sum(e["went"] == "left-out" for e in entries), 3)
+        self.assertEqual({(x["day"], x["began"]) for x in launches}, {("2026-09-08", "2026-09-08")})
+        self.assertEqual({x["machine"]:x["kind"] for x in launches}, {"new":"Good", "new-machine":"New OS"})
 
     def test_both_phones_return_with_a_released_build(self):
         from next import read_lists

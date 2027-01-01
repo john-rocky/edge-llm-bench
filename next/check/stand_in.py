@@ -17,11 +17,12 @@ from .records import described, index, launch_count, manifest
 def produce(launches, lists, options=None, *, records=None):
     xs = list(launches)
     records = list(records or ())
-    b = Evidence(xs, lists, options)
+    default_at = "2026-12-29T00:00:00Z"
+    b = Evidence(xs, lists, options, made_at=default_at)
     replay = Replay(b)
     page = Page(replay)
     view = {k:list(lines.values()) for k,lines in b.catalog.items()}
-    view.update(contract=3, together=list(b.lines("together").values()), made=dict(at=b.options.get("at","2026-12-29T00:00:00Z"), source=b.options.get("source","records"), link=""),
+    view.update(contract=3, together=list(b.lines("together").values()), made=dict(at=b.options.get("at",default_at), source=b.options.get("source","records"), link=""),
                 notes=[], numbers={str(n.id):n.data for n in b.numbers}, rows=[],
                 compares=page.compares, left_out=[])
     for name in ("title","legend"):

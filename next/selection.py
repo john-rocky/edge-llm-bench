@@ -1,8 +1,7 @@
 """Stable ordering, variant representatives and selection within one scope."""
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from importlib import import_module
-from functools import lru_cache
 import json
 import re
 from statistics import median_low
@@ -16,14 +15,7 @@ key = json.JSONEncoder(sort_keys=True, ensure_ascii=False).encode
 def clock(x):
     return timestamp(x.get("start") or "")
 
-@lru_cache(maxsize=4096)
-def timestamp(start):
-    try:
-        stamp = start.replace("Z", "+00:00")
-        t = datetime.fromisoformat(re.sub(r"(?<=\.)\d+", lambda m: m[0][:6].ljust(6, "0"), stamp))
-        return t.astimezone(timezone.utc).replace(tzinfo=None) if t.tzinfo else t
-    except (ValueError, OverflowError):
-        return datetime.min
+timestamp = measurements.timestamp
 
 def release(n):
     return (1, n["order"]) if n["order"] is not None else (0, n["release_day"] or n["day"])
@@ -61,7 +53,7 @@ NEWEST = dict(id="newest", pick="newest")
 def one_round(a, b):
     """Is the gap between the last start in one set and the first start in the next at most 36 hours?"""
     spans = [[timestamp(s) for s in n["told"]["starts"]] for n in (a, b)]
-    if not all(all(s) for s in (n["told"]["starts"] for n in (a, b))):
+    if any(measurements.NO_START in span for span in spans):
         return False
     first, second = sorted([min(s), max(s)] for s in spans)
     return second[0] - first[1] <= ROUND

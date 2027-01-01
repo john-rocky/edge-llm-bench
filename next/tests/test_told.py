@@ -194,7 +194,7 @@ class Cores(unittest.TestCase):
     def ask(self, before, after=0, threads=16, launches=1, **more):
         state = dict(before=dict(busy=before), after=dict(busy=after), machine_threads=threads)
         quiet = dict(state, before=dict(busy=0), after=dict(busy=0))
-        x, *_ = told(*(dict(dict(kind="Mac", machine="Mac16,9", system="macOS 27.0", processor="gpu", task="long-context-1024-gen256", passes=passes(100, 100, 100, 100, prompt=1746), state=state if i == 0 else quiet), **more)
+        x, *_ = told(*(dict(dict(kind="Mac", machine="Mac16,9", system="macOS 27.0 (26A428)", processor="gpu", task="long-context-1024-gen256", passes=passes(100, 100, 100, 100, prompt=1746), state=state if i == 0 else quiet), **more)
                        for i in range(launches)))
         word = next((w for w in x["asides"] if w == self.WORD or self.COUNTED.fullmatch(w)), None)
         return word, [e for e in x.get("for_order") or () if e["says"] == self.WORD], x["order_facts"]
@@ -222,7 +222,7 @@ class Cores(unittest.TestCase):
 
     def test_a_set_that_runs_over_midnight(self):
         """Both launches are of one number, so both are asked."""
-        launch = lambda start, busy: modern(id=start, set="night", start=start, kind="Mac", machine="Mac16,9", system="macOS 27.0", processor="gpu", task="long-context-1024-gen256",
+        launch = lambda start, busy: modern(id=start, set="night", start=start, kind="Mac", machine="Mac16,9", system="macOS 27.0 (26A428)", processor="gpu", task="long-context-1024-gen256",
                                             passes=passes(100, 100, 100, 100, prompt=1746), state=dict(before=dict(busy=busy), machine_threads=16))
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp, "results/raw/night")
@@ -244,7 +244,7 @@ class Cores(unittest.TestCase):
     def test_the_processor_of_a_mac(self):
         """These December 31 Mac CPU runs need a whole-machine load reading during the launch. A pre-launch sample is insufficient."""
         said = "how busy the computer was is not known"
-        held = lambda **state: told(dict(kind="Mac", machine="Mac16,9", system="macOS 27.0", processor=state.pop("processor", "cpu"), passes=passes(100, 100, 100, 100), state=dict(machine_threads=16, **state)))[0]
+        held = lambda **state: told(dict(kind="Mac", machine="Mac16,9", system="macOS 27.0 (26A428)", processor=state.pop("processor", "cpu"), passes=passes(100, 100, 100, 100), state=dict(machine_threads=16, **state)))[0]
         for state, silent in ((dict(before=dict(busy=0)), True), ({}, True), (dict(during=dict(busy=0)), False), (dict(before=dict(busy=0), processor="gpu"), False)):
             with self.subTest(state):
                 self.assertEqual([e for e in held(**state).get("for_order") or () if e["says"] == said and "against" not in e], [{"says": said, "measures": ["prefill_tps", "decode_tps", "ttft_ms"]}] * silent)
@@ -259,7 +259,7 @@ class Cores(unittest.TestCase):
         """Use each Mac CPU launch's own background load to estimate its lost speed. A launch without contention keeps its measured value.
         Prompt timing already includes the first token. With process lists, apply the result's estimated loss to the fastest run."""
         def fastest(*launches, look="during", **more):
-            x, *_ = told(*(dict(dict(kind="Mac", machine="Mac16,9", system="macOS 27.0", processor="cpu", runtime="litert-lm", settings=dict(threads=4), passes=passes(v, v, v, v, prompt=1746),
+            x, *_ = told(*(dict(dict(kind="Mac", machine="Mac16,9", system="macOS 27.0 (26A428)", processor="cpu", runtime="litert-lm", settings=dict(threads=4), passes=passes(v, v, v, v, prompt=1746),
                                      state=dict(machine_threads=16, **{look: dict(busy=cores / 16)})), **more) for v, cores in launches))
             return {m: round(e["fastest"], 4) for e in x["for_order"] if "fastest" in e for m in e["measures"]}
         self.assertEqual(fastest((95, 3), (100, 3), (108, 3)), {"decode_tps": 1.03, "ttft_ms": 1.025, "prefill_tps": 1.025})

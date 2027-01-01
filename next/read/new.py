@@ -79,6 +79,8 @@ def measures(p, launch=None, outside=None, defer=False):
     hide = 'total_ms' not in vals and 'ttft_ms' in vals and type(n) is int and 0 < n < SHORT_REPLY
     current_total(p, launch.get('runtime'), launch.get('program'), outside, defer)
     if hide:
+        from .wrong import remember_readings
+        remember_readings(p)
         vals.pop('decode_tps', None)
 
 def system_release(a):
@@ -173,15 +175,21 @@ def parts_early(entry):
     """Whether this engine's own clocks part before the first token: its entry then tells how the first token is read."""
     return any('first_token' in mapping(mapping(x).get('reads')) for x in [entry, *mapping(entry.get('programs')).values()])
 
+def kind_of(d):
+    return d.get('kind') or (str(d.get('system') or '').split() or [None])[0]
+
+
 def launches(objects, lists):
     times, kinds, prepared = {}, {}, []
     for rid, source, obj, *said in sorted(objects, key=lambda row: str(row[0])):
         d = mapping(obj)
         if (t := parse(d.get('start'))) and not t.tzinfo: t = None
         s, m = str(d.get('set') or f'#{rid}'), str(d.get('machine'))
-        if t and ((m,s) not in times or t < times[m,s]): times[m,s] = t
-        kind = d.get('kind') or (str(d.get('system') or '').split() or [None])[0]
-        if kind and (m not in kinds or t and (not kinds[m][0] or t > kinds[m][0])): kinds[m] = t, kind
+        # The full reader can share dates and kinds only after it has checked both formats for private words.
+        if not said:
+            if t and ((m,s) not in times or t < times[m,s]): times[m,s] = t
+            kind = kind_of(d)
+            if kind and (m not in kinds or t and (not kinds[m][0] or t > kinds[m][0])): kinds[m] = t, kind
         prepared.append((rid,source,obj,d,t,s,m,bool(said),*(said[0] if said else ((),None))))
     result = converted(prepared, times, kinds, lists)
     for a in result:
@@ -199,6 +207,8 @@ def prepare(a, rid, d, early, said, no_launch):
     if swift_driver(a) and a.get('repeat'):
         a['command'] = a.pop('repeat')
     extract(a, FIELDS, a.setdefault('details',{}))
+    if mapping(a.get('known')).get('broken') == 'list':
+        del a['known']['broken']
     if d.get('id',rid)!=rid: a['details']['id'] = d['id']
     a['builds'] = sorted(a['builds']) if isinstance(a.get('builds'),list) else []
     if marks := [b for b in a['builds'] if isinstance(b,str)]: a['ran_as'] = ' | '.join(marks)
@@ -235,13 +245,14 @@ def converted(prepared, times, kinds, lists):
             day = times[m,s]-timedelta(hours=12) if (m,s) in times else parse(s[:10])
             a['day'] = day.date().isoformat() if day else None
             if day and (m,s) not in times: a['known']['day'] = 'name'
-            a['kind'] = machines.get(m) or kinds.get(m,(None,None))[1]
+            a['kind'] = machines.get(m) or (kind_of(d) if full_reader else kinds.get(m,(None,None))[1])
             if machines.get(m): a['known']['kind'] = 'list'
             enrich(a, lists, files)
             seen = {**d, 'file': {**mapping(d.get('file')), 'public': mapping(a.get('file')).get('public')}}      # who may download the file is the list's to say
             for x in rows(lists,'asides'):
                 if 'when' in x and fits(seen, x['when']) and measured(d, x): told_by_a_line(a, x)
-            say_made_for(a, files.get(mapping(a.get('file')).get('mark')), lists)
+            if not full_reader:
+                say_made_for(a, files.get(mapping(a.get('file')).get('mark')), lists)
             if isinstance(a.get('way'), dict): a['way'] = {k:v for k,v in a['way'].items() if v is not None}
             if not a['broken'] and isinstance(a.get('file'), dict) and not a['file'].get('mark'): a['broken'] = 'The record does not say which file it ran'
             missing = next((k for k,typ in REQUIRED.items() if not isinstance(a.get(k),typ)), None)

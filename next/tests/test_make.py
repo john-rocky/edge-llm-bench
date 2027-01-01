@@ -30,11 +30,12 @@ NO_FIELDS = "next/for_page.py is absent."
 NO_WATCH = "next/watch.py is absent."
 MISSING = [NO_FIELDS, NO_WATCH, NO_PAGE]
 EPOCH = "1970-01-01T00:00:00Z"
+STAGES = r"\A(reading records …\n(choosing numbers from \d+ records? …\n(checking the table …\n(page: .+\n)?)?)?)?\Z"
 
 # All variants, including failing ones, use these same heads.
 HEADS = {
     "read_lists": ("read_lists.py", 'read(*folders, broken="stop", _changes=None)'),
-    "read": ("read/__init__.py", "read(folder, lists=None, *, originals=None, prefix='', scope='', tree=None)"),
+    "read": ("read/__init__.py", "read(folder, lists=None, *, originals=None, prefix='', scope='', tree=None, made_at=None)"),
     "went": ("read/__init__.py", "went(records, where)"),
     "choose": ("choose.py", "choose(launches, lists, options=None, made=None, *, source=None, records=None)"),
     "faults": ("check/table.py", "faults(launches, lists, view, pairs, inputs, options=None, *, where=None, records=None, today=None, omitted=None)"),
@@ -437,9 +438,11 @@ assert all((Path(folder) / name).is_file() for name in ("index.html", "view.json
                     self.assertTrue(Path(place).resolve().is_relative_to(self.next), name)
 
     def reader(self, read, went):
-        self.put(self.next / "read/__init__.py", function("read", read) + function("went", went))
+        self.put(self.next / "read/__init__.py", 'TEST_SYSTEM = "test system"\n' + function("read", read) + function("went", went))
 
     def part(self, name, body, preamble=""):
+        if name == "faults":
+            body = 'session_roots = options.pop("session_roots")\n' + dedent(body)
         self.put(self.next / HEADS[name][0], preamble + function(name, body))
 
     def test_no_real_parts_imported(self):
@@ -491,7 +494,8 @@ assert all((Path(folder) / name).is_file() for name in ("index.html", "view.json
              "--records", self.records, "--out", out_arg or self.out, "--report", self.report, *args],
             cwd=cwd or self.root, capture_output=True, encoding="utf-8", timeout=20, env=self.env)
         self.assertEqual(result.returncode, code, result.stderr)
-        self.assertEqual(result.stdout, "")
+        self.assertRegex(result.stdout, STAGES)
+        self.said = result.stdout
         self.assertEqual(snapshot(self.root, self.out), before)
         return result.stderr
 
@@ -904,6 +908,32 @@ print(json.dumps(dict(ran=True, findings=[])))
         self.assertEqual(self.cli(code=0).splitlines(), [*MISSING[:-1], "0 rows left out."])
         self.assertNotIn("differs", self.data("view.json"))
         self.assertEqual(set(self.files()), STANDARD | {"index.html"})
+        self.assertEqual(self.said.splitlines()[-1], f"page: {self.out / 'index.html'}")  # also where no terminal reads it
+
+    def test_a_build_goes_on_when_nobody_reads_its_stages(self):
+        self.save("a.json", record("one"))
+        self.install_page()
+        self.part("faults", "return []")
+        for ends in ("pipe", "full", "none"):
+            if ends == "full" and not os.path.exists("/dev/full") or ends == "none" and not shutil.which("sh"):
+                continue
+            with self.subTest(ends=ends):
+                page = self.root / ends
+                command = [sys.executable, "-B", self.next / "make.py", "--records", self.records, "--out", page, "--made-at", EPOCH]
+                if ends == "pipe":
+                    gone, out = os.pipe()
+                    os.close(gone)
+                else:
+                    out = os.open("/dev/full" if ends == "full" else os.devnull, os.O_WRONLY)
+                closed = ["sh", "-c", 'exec "$0" "$@" >&-'] if ends == "none" else []
+                try:
+                    result = subprocess.run([*closed, *command], cwd=self.root, stdout=out, stderr=subprocess.PIPE, encoding="utf-8",
+                                            timeout=60, env=self.env)
+                finally:
+                    os.close(out)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stderr.splitlines(), [*MISSING[:-1], "0 rows left out."])
+                self.assertTrue((page / "index.html").is_file())
 
     def test_one_cell_disagrees(self):
         self.save("a.json", record("one"))
@@ -958,7 +988,7 @@ print(json.dumps(dict(ran=True, findings=[])))
             result = subprocess.run(command, cwd=self.root, capture_output=True, encoding="utf-8", timeout=20,
                                     env=env or self.env)
             self.assertEqual(result.returncode, code, result.stderr)
-            self.assertEqual(result.stdout, "")
+            self.assertRegex(result.stdout, STAGES)
             self.assertTrue(result.stderr.strip())
             self.assertEqual(tree(self.out), earlier)
             return result.stderr
@@ -1105,6 +1135,17 @@ print(json.dumps(dict(ran=True, findings=[])))
             return []
         """)
         self.cli("--lists", "overlay", code=0)
+
+    def test_check_gets_the_root_for_each_source_prefix(self):
+        (self.root / "another/results/raw").mkdir(parents=True)
+        self.part("faults", """
+            from pathlib import Path
+            root = Path(__file__).resolve().parents[2]
+            assert session_roots == {"": root / "records", "another/": root / "another/results/raw"}
+            assert options == view["supplied"] == {}
+            return []
+        """)
+        self.cli("--records", "another")
 
     def test_check_gets_options_of_its_own(self):
         # The checker reads its own options, so changes that choose.choose makes in

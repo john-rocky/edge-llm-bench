@@ -1,0 +1,12 @@
+{
+  "start": {
+    "first_year": 2020, "early": "The recorded start is before 2020.",
+    "hours_ahead": 24, "late": "The recorded start is more than a day after the page was built."
+  },
+  "overflow": "The reported time to the first token is too large to express in milliseconds.",
+  "measures": {
+    "prefill_tps": {"smallest_positive": 1.15, "largest": 80144.19152648324, "maximum": 20000000, "why": "The reported prompt speed is impossibly high."},
+    "decode_tps": {"smallest_positive": 0.3, "largest": 1926.3502028177404, "maximum": 1000000, "why": "The reported reply speed is impossibly high."},
+    "ttft_ms": {"smallest_positive": 4.686, "largest": 602502, "minimum": 0.01, "why": "The reported time to the first token is impossibly short."}
+  }
+}

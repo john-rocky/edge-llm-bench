@@ -1137,7 +1137,8 @@ function table(part, widest, ctx) {
   const sizes = `--columns:${widest};--count:${columns};--gaps:${withGap.length}`;
   return `<div class="scroll"><table data-part="${esc(part.key)}" style="${sizes}">` +
     tableHead(part, runtimes, withGap, ctx) + `<tbody>${body.join("")}</tbody>${foot}</table></div>` +
-    (part.rows.some(row => !row.withheld) ? legend(ctx.small, ctx) + tableNotes(part, ctx) : "");
+    (part.rows.some(row => !row.withheld) ? legend(ctx.small, ctx) + tableNotes(part, ctx) : "") +
+    newReleases(part.row, ctx);
 }
 
 // Where a model that was looked for has numbers, when the chosen table has none: the first places in the order of the lists.
@@ -1421,6 +1422,57 @@ function changes(ctx) {
   // With no local heading button, keep the note about earlier builds in the footer.
   if (here.length && state.changes) lines.push(unordered(ctx));
   return { section: `<section class="changes">${lines.join("")}</section>`, apart: here.length ? "" : unordered(ctx) };
+}
+
+function newReleases({ machine, processor }, ctx) {
+  const { view, mode, words, machines, processors, allRows } = ctx;
+  const lines = [];
+  for (const [index, entry] of (view.new_releases ?? []).entries()) {
+    if (entry.machine !== machine || entry.processor !== processor) continue;
+    const rt = view.runtimes.find(r => r.id === entry.runtime);
+    // Count each row once across all tasks and measures, even when the row is folded or a search hides it.
+    const today = view.made.at.slice(0, 10);
+    const own = id => {
+      const record = view.numbers[id];
+      return !record.apart && dated(record) <= today && (!entry.program || record.program === entry.program);
+    };
+    const names = new Map();
+    let total = 0, n = 0;
+    for (const row of allRows) {
+      if (row.withheld || row.machine !== machine || row.processor !== processor) continue;
+      const cell = lookup(row.cells, rt.id);
+      if (!cell) continue;
+      const ids = Object.values(lookup(cell.show, mode.id) ?? {}).filter(own);
+      if (ids.length) total++;
+      if (ids.some(id => view.numbers[id].release === entry.release)) n++;
+      for (const id of numbersOf(cell).filter(own)) {
+        const record = view.numbers[id];
+        if (record.release !== entry.release && record.release !== entry.before) continue;
+        const name = brief(record);
+        names.set(record.release, names.has(record.release) && names.get(record.release) !== name ? record.release : name);
+      }
+    }
+    if (!n) continue;
+    let runtime = rt.label, release = names.get(entry.release) ?? entry.release;
+    if (entry.program) {
+      // Some short names already begin with the program.
+      if (release.endsWith(" " + entry.release)) {
+        runtime += " " + release.slice(0, -entry.release.length - 1);
+        release = entry.release;
+      } else if (entry.program.startsWith(rt.id + "-")) {
+        const program = entry.program.slice(rt.id.length + 1);
+        runtime += " " + program.charAt(0).toUpperCase() + program.slice(1);
+      } else runtime += " " + entry.program;
+    }
+    const values = { runtime, release, machine: machines.get(machine).label, processor: processors.get(processor).label,
+      since: day(entry.since, ctx), regular: day(entry.regular_since, ctx),
+      before: names.get(entry.before) ?? entry.before, n: formats[0].format(n), total: formats[0].format(total) };
+    const move = entry.regular_since ? words.releaseRegular + (entry.before ? words.releaseBefore : "") : "";
+    const count = total === 1 ? words.releaseOne : n === total ? words.releaseAll : words.releaseSome;
+    const text = (words.releaseFirst + move + ". " + count).replace(/\{(\w+)\}/g, (_, key) => values[key]);
+    lines.push(`<p data-new-release="${index}">${esc(text)}</p>`);
+  }
+  return lines.join("");
 }
 
 function footer({ view, words, state, matches, pair }, apart) {

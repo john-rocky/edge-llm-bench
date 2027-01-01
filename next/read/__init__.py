@@ -3,14 +3,15 @@ import json
 import re
 import importlib
 from collections import defaultdict
+from datetime import datetime, timezone
 from . import logs
 from pathlib import Path
 from .fields import *
 from .tables import say_made_for
 from .identity import (Files, label_facts, tables as lists_api, engine, hardware, mapping, annotate, release_order,
                        system_name, word, build_day, program_digest, release_and_build)
-from .records import command, flat, details, records, time_of, date_of, put_away, HELPED, HELPER, SPEED_TASK, NOT_TAKEN
-from .records import PRIVATE, safe
+from .records import command, flat, details, records, time_of, moment, date_of, put_away, HELPED, HELPER, SPEED_TASK, NOT_TAKEN
+from .records import PRIVATE, PRIVATE_WORD, safe
 from .group import comparisons, join, selected, repeated
 from .checks import check
 from . import wrong
@@ -56,13 +57,18 @@ def one(path, d, entry, campaign, session, files, root):
     kind = {'mac':'Mac','ios':'iPhone','linux':'Linux','android':'Android','windows':'Windows'}.get(
              plat,word(dev.get('systemName') or d.get('kind') or d.get('platform')))
     build = files.program.build_of(dev, path)
-    if build and build not in (str(dev.get('systemBuild')), *re.findall(r'[\w.]+', word(dev.get('systemVersion')))): known[SYSTEM]='list'
+    # Formatting can replace a build in the version with a separate build field.
+    version = word(dev.get('systemVersion') or dev.get('osVersion'))
+    if TEST_BUILD.search(version):
+        build = ''
+    if build and build not in (str(dev.get('systemBuild')), *re.findall(r'[\w.]+', version)): known[SYSTEM]='list'
     if purpose == CELL and path.parent.name in ('profiles', 'diag', 'diagnostics', 'probe-records', 'probes'):
         purpose = TRIAL
     if purpose == CELL and path.parent.name == 'beside': purpose = COMPARISON
     length = integer(m.get('contextTokensConfigured')) or integer(c.get('contextTokens') or c.get('context'))
     if m.get('contextTokensConfigured') and c.get('contextTokens') and length!=integer(c['contextTokens']): extra['asked.context']=c['contextTokens']
     start = word(d.get('timestamp') or d.get('start') or c.get('launchTime') or d.get('date'))
+    recorded_start = start
     date, naive, sort_time = time_of(start)
     if plat == 'mac' and family == 'litert-lm' and release == 'v0.18.0' and campaign in (
             '2026-10-12-dashboard-v1-m4max-mac', '2026-10-12-dashboard-v1-m4max-anchor-mac'):
@@ -145,7 +151,7 @@ def one(path, d, entry, campaign, session, files, root):
     guessed = bool(integer(helper.get('guessedTokens') or config.get('guessedTokens') or m.get('guessedTokens') or c.get('guessedTokens')))
     adaptive = mode=='adaptive'
     facts[DRAFT] = asked and (guessed or adaptive)
-    broken = None
+    broken = word(d.get(BROKEN)) or None
     if asked and not adaptive:
         if not guessed: broken='A draft model was asked for and did not run'
         elif any(gave_up(x) for x in (helper,config,c,m)): broken='The draft model was given up during the reply'
@@ -182,6 +188,8 @@ def one(path, d, entry, campaign, session, files, root):
            RUNTIME: family or None, PROGRAM: word(d.get('program')) or program or None,
            RELEASE: release or None, ORDER: d.get(ORDER,release_order(release)), FILE: file, CONDITIONS: facts,
            SETTINGS: settings, PASSES: passes, NOTES: notes, PURPOSE: purpose, BROKEN: broken}
+    if recorded_start and (naive or not date) and wrong.start_time(recorded_start):
+        row['recorded_start'] = recorded_start
     label_facts(row, label)
     row['_'] = dict(aside=aside, warmup=bool(warmup), entry=entry, time=sort_time, plat=plat, arm=arm, mid=mid, last=last, state=state,
                     cold=cold, reason=reason, cache=cache, marked=True if any(marks) else False if False in marks else None, embedded=embedded,
@@ -379,37 +387,44 @@ def whose(record,tables):
     return tables['devices'].get(machine,{}).get(ID,machine),word(record.get(SET))
 
 
-def calendar(rows,tables,fresh):
-    """Fix naive timestamps before comparing the instants of a machine's set."""
-    offsets, days={},{}
-    def dated(name,stamp,day,began):
-        for key in (name,name[1]):       # a record without a time has the day of its own machine, else the one of the set
-            if key not in days or stamp<days[key][0]: days[key]=stamp,day,began
+def add_offsets(rows,tables,fresh,impossible):
+    """Fix naive timestamps before comparing the instants of a machine's set. An impossible start supplies no offset."""
+    offsets={}
     def heard(name,s):
         if offset:=re.search(r'(Z|z|[+-]\d\d(?::?\d\d)?)$',s):
             for key in (name,name[1]): offsets.setdefault(key,offset[1])       # a machine that names none has the one of the set
-    for *_,record,_ in fresh:
+    for record in fresh:
         name,s=whose(record,tables),word(record.get(START))
-        day,naive,stamp=time_of(s)
-        if name[1] and day and not naive:
-            heard(name,s)
-            dated(name,stamp,day,date_of(s))
+        day,naive,_=time_of(s)
+        if name[1] and day and not naive and id(record) not in impossible: heard(name,s)
     for row in rows:
-        if row[START] and not time_of(row[START])[1]: heard(whose(row,tables),row[START])
+        if row[START] and not time_of(row[START])[1] and id(row) not in impossible: heard(whose(row,tables),row[START])
     for row in rows:
         s,name=row[START],whose(row,tables)
         if s and time_of(s)[1]:
             if len(s)==10: s+='T00:00:00'
             row[START]=s+(offsets.get(name) or offsets.get(name[1],'+00:00'))
-        day,_,stamp=time_of(row[START])
-        row['_']['time']=stamp
-        if stamp: dated(name,stamp,day,date_of(row[START]))
+        row['_']['time']=time_of(row[START])[2]
+
+
+def calendar(rows,groups,tables,fresh,impossible):
+    """Date a machine's set by its first possible start. A launch with an impossible one receives that date and gives none."""
+    days={}
+    # The first record supplies the start of a launch. The checker sees no other one.
+    skip=impossible | {id(row) for group in groups if id(group[0]) in impossible for row in group}
+    for record in [*fresh,*rows]:
+        name,s=whose(record,tables),word(record.get(START))
+        day,naive,stamp=time_of(s)
+        # A bare date of the older form keeps reading as naive after it has its offset. It dates its set all the same.
+        if not name[1] or not stamp or id(record) in skip or naive and '_' not in record: continue
+        for key in (name,name[1]):       # a record without a time has the day of its own machine, else the one of the set
+            if key not in days or stamp<days[key][0]: days[key]=stamp,day,date_of(s)
     for row in rows:
         name=whose(row,tables)
         _,row[DAY],began=days.get(name) or days.get(name[1]) or (None,None,None)
         if began: row[BEGAN]=began
-        if not row[DAY] and time_of(row[SET][:10])[0]:
-            row[DAY]=row[SET][:10]
+        if not row[DAY] and (fallback := date_of(row[SET][:10])):
+            row[DAY]=fallback
             row['known'][DAY]='name'
     return {name:(day,began) for name,(_,day,began) in days.items()}
 
@@ -456,16 +471,19 @@ def qualify(launches, inputs, prefix, scope, copies):
                 entry[WHY] = 'Duplicate of ' + prefix + entry[WHY].removeprefix('Duplicate of ')
 
 
-def read(folder,lists=None, *, originals=None, prefix='', scope='', tree=None):
+def read(folder,lists=None, *, originals=None, prefix='', scope='', tree=None, made_at=None):
     """Read a checkout or its raw tree. The ledger contains launch ids until went().
+    made_at is the ISO timestamp of the build. A standalone read uses its own start time.
     The tree prefix identifies launches relative to results/raw for list lookups via known_as. Use an empty prefix at the root and None for external records."""
+    clock = moment(made_at)[0] if made_at else datetime.now(timezone.utc)
+    if not clock or not clock.tzinfo: raise ValueError('The build time needs a date, time and UTC offset.')
     root=Path(folder).resolve()
     if (root/'results/raw').is_dir(): root=root/'results/raw'
     public = Public(root)
     from .summary import reading
     with reading():
         copies = {}
-        launches, inputs = _read(root, lists, public, originals, copies)
+        launches, inputs = _read(root, lists, public, originals, copies, clock)
         if tree is not None:
             for x in launches: x[KNOWN_AS] = tree + x[ID]
         if originals is not None:
@@ -485,103 +503,15 @@ class Ids:
         return name
 
 
-def _read(root, lists, public, originals, copies):
-    tables=lists_api.index(lists)
-    files=Files(tables)
-    files.program=public
-    logs.evidence.cache_clear()
-    inputs,rows,fresh=[],[],[]
-    sessions,keys,ledger,names={},set(),{},Ids()
-    new,asides,way,told=map(module,('new','asides','way','told'))
-    for name,plugin in [('new',new),('asides',asides),('way',way),('told',told)]:
-        if not plugin:
-            notice='Missing next/read/'+name+'.py'
-            if notice not in tables['_notes']: tables['_notes'].append(notice)
-    stream = records(root, inputs, public.outside)
-    if originals is not None:
-        stream = distinct(stream, originals, copies)
-    for args in stream:
-        path,d,e,campaign,session=args
-        try:
-            current=new.is_new(d) if new and hasattr(new,'is_new') else type(d.get('form')) is int and d['form']==1
-            if current:
-                if not new: e[WHY]='Missing next/read/new.py'; continue
-                key=names.of(e[SOURCE])
-                out,said,no_launch=wrong.mended(d)
-                if not public_names(out,e,flat(mapping(out.get(SETTINGS))),tables): continue
-                out = out.copy()
-                if said: wrong.lost(d,out)
-                if not word(out.get(SET)):       # as a record of the older tools: without a name of its set it is one of its machine and date
-                    out=dict(out,**{SET:' '.join(filter(None,(word(out.get(MACHINE)),word(out.get(START))[:10])))})
-                if why := lists_api.package_error(tables,out,d):
-                    e.update({WENT:LEFT,WHY:why,CONTENT:[d]})
-                    continue
-                fresh.append((key,e,out,(list(said.values()),no_launch)))
-            else:
-                d,said,no_launch=wrong.mended(d)
-                row=one(path,d,*args[2:],files,root)
-                if not public_names(row,e,row[SETTINGS],tables): continue
-                if why := lists_api.package_error(tables,row,d):
-                    e.update({WENT:LEFT,WHY:why,CONTENT:[d]})
-                    continue
-                row[NOTES].extend(said.values())
-                if no_launch: row[BROKEN]=no_launch
-                for p in row[PASSES]:
-                    if said and not p[VALUES]: p['_failure']=next(iter(said.values()))
-                key=row[ID]                # of one record, until its start has a name
-                while key in keys: key+='#'
-                keys.add(key)
-                ledger[key]=e
-                row[ID]=key
-                public.add(row,path,d)
-                sessions[row[SET]]=session
-                rows.append(row)
-        except BAD as err:
-            e.update({WHY:'Invalid record data ('+type(err).__name__+')',CONTENT:[d]})
-    words,facts=public.finish(asides,way)
-    lost=sorted((words.keys()|facts.keys())-keys)
-    if lost: raise LookupError(f'{len(lost)} records of the summary have no launch here, the first is {lost[0]}')
-    rows = [r for r in rows if publishable(r, ledger[r[ID]], words.get(r[ID]), facts.get(r[ID]))]
-    set_days=calendar(rows,tables,fresh)
-    # Different repository names can refer to one measured file. Resolve
-    # unknown spellings only from a unique listed model for the same digest.
-    models = defaultdict(set)
-    for r in rows:
-        mark = mapping(r[FILE]).get(MARK, '')
-        if mark.startswith('sha256:') and r['known'].get(MODEL)=='list':
-            models[mark].add(r[MODEL])
-    for r in rows:
-        choices = models.get(mapping(r[FILE]).get(MARK))
-        if choices and len(choices)==1 and MODEL not in r['known']:
-            r[MODEL] = next(iter(choices))
-            r['known'][MODEL] = 'list'
-            r[NOTES] = [s for s in r[NOTES] if not s.startswith('No model in the list names ')]
-    repeated(rows)
-    launches,groups,again,mine=[],list(join(rows)),{},defaultdict(list)
-    order={id(r):n for n,r in enumerate(rows)}
-    first=[min((r[SOURCE][0],order[id(r)]) for r in group) for group in groups]
-    called={n:names.of(first[n][0]) for n in sorted(range(len(groups)),key=first.__getitem__)}
-    def named(group,n):
-        batch=finish(group,tables,words,facts)
-        for x in batch: x[ID]=called[n]+('#first' if x[ID].endswith('#first') else '')
-        return batch
-    for n,group in enumerate(groups):
-        for r in group: mine[called[n]].append(ledger[r[ID]])
-        spare=without_cache(group)
-        batch=named(group,n)
-        launches.extend(batch)
-        if spare and len(batch)==1 and batch[0][BROKEN]: again[called[n]]=named(spare,n)
-    back=bring_back(launches,again)
-    launches=[y for x in launches for y in back.get(x[ID],(x,))]
-    for x in launches:
-        for e in mine[x[ID].removesuffix('#first')]:
-            if {SOURCE:e[SOURCE],RECORD:e[RECORD]} in x['records']: e[TO].append(x[ID])
-    comparisons(launches,sessions,tables['sets'],inputs)
-    old,originals=len(launches),{k:(e,d) for k,e,d,_ in fresh}
+def current_launches(new, fresh, tables):
+    recent,originals=[],{k:(e,d) for k,e,d,_ in fresh}
     if fresh:
         for x in new.launches([(k,e[SOURCE],d,said) for k,e,d,said in fresh],tables):
             e,d=originals[x[ID] if x[ID] in originals else x[ID].removesuffix('#first')]
             x['records']=[{k:e[k] for k in (SOURCE,RECORD)}]
+            recorded = word(d.get(START))
+            if recorded and not x.get(START) and wrong.start_time(recorded):
+                x['recorded_start'] = recorded
             if isinstance(x.get(MACHINE),str):
                 x[MACHINE]=tables['devices'].get(x[MACHINE],{}).get(ID,x[MACHINE])
             if (not isinstance(x.get('known'),dict) or not isinstance(x.get(CONDITIONS),dict)
@@ -606,10 +536,6 @@ def _read(root, lists, public, originals, copies):
                     annotate(f,line,x[CONDITIONS].get(BITS) if k==FILE else None)
                     if line and f.get('mix'): x['known'][k+'.mix']='list'
                 if x.get('bits_label'): label_facts(x,x['bits_label'])
-                if (name:=(x.get(MACHINE),x.get(SET))) in set_days:
-                    x[DAY],x[BEGAN]=set_days[name]
-                    x['known'].pop(DAY,None)
-                    if x.get(BROKEN)==MISSING.format(DAY): x[BROKEN]=None
                 x['details']=flat(mapping(x.get('details')))
                 x[SETTINGS]=flat(mapping(x.get(SETTINGS)))
                 if x.get(UNIT) and not re.fullmatch('[a-fA-F0-9]{10}',word(x[UNIT])):
@@ -620,16 +546,133 @@ def _read(root, lists, public, originals, copies):
                 if x.get(PROCESSOR) and x.get(BROKEN)=='The record does not say its processor': x[BROKEN]=None
                 lists_api.complete(tables,x)
                 attach(x,[],{}, {})
-                validate(x)
             if not publishable(x,e): continue
             e[TO].append(x[ID])
-            launches.append(x)
+            recent.append(x)
+    return recent, originals
+
+
+def _read(root, lists, public, originals, copies, made_at):
+    tables=lists_api.index(lists)
+    files=Files(tables)
+    files.program=public
+    logs.evidence.cache_clear()
+    inputs,rows,fresh=[],[],[]
+    sessions,keys,ledger,names={},set(),{},Ids()
+    new,asides,way,told=map(module,('new','asides','way','told'))
+    for name,plugin in [('new',new),('asides',asides),('way',way),('told',told)]:
+        if not plugin:
+            notice='Missing next/read/'+name+'.py'
+            if notice not in tables['_notes']: tables['_notes'].append(notice)
+    stream = records(root, inputs, public.outside)
+    if originals is not None:
+        stream = distinct(stream, originals, copies)
+    for args in stream:
+        path,d,e,campaign,session=args
+        try:
+            current=new.is_new(d) if new and hasattr(new,'is_new') else type(d.get('form')) is int and d['form']==1
+            if current:
+                if not new: e[WHY]='Missing next/read/new.py'; continue
+                key=names.of(e[SOURCE])
+                out,said,no_launch=wrong.mended(d)
+                if not public_names(out,e,flat(mapping(out.get(SETTINGS))),tables,session,out.get('way')): continue
+                out = out.copy()
+                if said: wrong.lost(d,out)
+                if not word(out.get(SET)):       # as a record of the older tools: without a name of its set it is one of its machine and date
+                    out=dict(out,**{SET:' '.join(filter(None,(word(out.get(MACHINE)),word(out.get(START))[:10])))})
+                if why := lists_api.package_error(tables,out,d):
+                    e.update({WENT:LEFT,WHY:why,CONTENT:[d]})
+                    continue
+                fresh.append((key,e,out,(list(said.values()),no_launch)))
+            else:
+                d,said,no_launch=wrong.mended(d)
+                row=one(path,d,*args[2:],files,root)
+                if not public_names(row,e,row[SETTINGS],tables,session,d.get('way')): continue
+                if why := lists_api.package_error(tables,row,d):
+                    e.update({WENT:LEFT,WHY:why,CONTENT:[d]})
+                    continue
+                row[NOTES].extend(said.values())
+                if no_launch: row[BROKEN]=no_launch
+                for p in row[PASSES]:
+                    if said and not p[VALUES]: p['_failure']=next(iter(said.values()))
+                key=row[ID]                # of one record, until its start has a name
+                while key in keys: key+='#'
+                keys.add(key)
+                ledger[key]=e
+                row[ID]=key
+                for p in row[PASSES]:
+                    wrong.remember_readings(p)
+                public.add(row,path,d)
+                sessions[row[SET]]=session
+                rows.append(row)
+        except BAD as err:
+            e.update({WHY:'Invalid record data ('+type(err).__name__+')',CONTENT:[d]})
+    words,facts=public.finish(asides,way)
+    lost=sorted((words.keys()|facts.keys())-keys)
+    if lost: raise LookupError(f'{len(lost)} records of the summary have no launch here, the first is {lost[0]}')
+    rows = [r for r in rows if publishable(r, ledger[r[ID]], words.get(r[ID]), facts.get(r[ID]))]
+    # A rejected record must not supply a date or kind, even to a record in the other format.
+    recent, originals = current_launches(new, fresh, tables)
+    impossible = {id(r) for r in [*rows,*recent] if wrong.start_reason(r.get('recorded_start', r.get(START)), made_at)}
+    add_offsets(rows, tables, recent, impossible)
+    # Different repository names can refer to one measured file. Resolve
+    # unknown spellings only from a unique listed model for the same digest.
+    models = defaultdict(set)
+    for r in rows:
+        mark = mapping(r[FILE]).get(MARK, '')
+        if mark.startswith('sha256:') and r['known'].get(MODEL)=='list':
+            models[mark].add(r[MODEL])
+    for r in rows:
+        choices = models.get(mapping(r[FILE]).get(MARK))
+        if choices and len(choices)==1 and MODEL not in r['known']:
+            r[MODEL] = next(iter(choices))
+            r['known'][MODEL] = 'list'
+            r[NOTES] = [s for s in r[NOTES] if not s.startswith('No model in the list names ')]
+    repeated(rows)
+    launches,groups,again,mine=[],list(join(rows)),{},defaultdict(list)
+    set_days = calendar(rows, groups, tables, recent, impossible)
+    for x in recent:
+        if x.get(BROKEN) != 'The record has invalid fields':
+            if (name:=(x.get(MACHINE),x.get(SET))) in set_days:
+                x[DAY],x[BEGAN]=set_days[name]
+                x['known'].pop(DAY,None)
+                if x.get(BROKEN)==MISSING.format(DAY): x[BROKEN]=None
+            validate(x)
+    order={id(r):n for n,r in enumerate(rows)}
+    first=[min((r[SOURCE][0],order[id(r)]) for r in group) for group in groups]
+    called={n:names.of(first[n][0]) for n in sorted(range(len(groups)),key=first.__getitem__)}
+    def named(group,n):
+        batch=finish(group,tables,words,facts)
+        for x in batch: x[ID]=called[n]+('#first' if x[ID].endswith('#first') else '')
+        return batch
+    for n,group in enumerate(groups):
+        for r in group: mine[called[n]].append(ledger[r[ID]])
+        spare=without_cache(group)
+        batch=named(group,n)
+        launches.extend(batch)
+        if spare and len(batch)==1 and batch[0][BROKEN]: again[called[n]]=named(spare,n)
+    back=bring_back(launches,again)
+    launches=[y for x in launches for y in back.get(x[ID],(x,))]
+    for x in launches:
+        for e in mine[x[ID].removesuffix('#first')]:
+            if {SOURCE:e[SOURCE],RECORD:e[RECORD]} in x['records']: e[TO].append(x[ID])
+    comparisons(launches,sessions,tables['sets'],inputs)
+    old = len(launches)
+    launches.extend(recent)
     public.check_numbers(launches)
-    for n,x in enumerate(launches):      # one that gives no number still stands in the order in which its set ran
-        if x.get(BROKEN) and x.get(START) and (public.in_sequence(x) if n<old else not put_away(x[SOURCE][0])): x['in_sequence']=True
+    odd_clocks = set()
+    for n,x in enumerate(launches):
+        clock_error = wrong.start_reason(x.get('recorded_start', x.get(START)), made_at)
+        if reason := clock_error or wrong.speed_reason(x[PASSES]):
+            x[BROKEN] = reason
+            x['known'] = dict(x['known'], broken='list')
+        if clock_error: odd_clocks.add(x[ID])
+        # A failed reply can still have a place in its set. An impossible clock cannot.
+        if x.get(BROKEN) and x.get(START) and not clock_error:
+            if public.in_sequence(x) if n < old else not put_away(x[SOURCE][0]): x['in_sequence']=True
     kinds={}
     byid={x[ID]:x for x in launches}
-    for x in sorted(launches,key=lambda a:time_of(a.get(START))[2]):
+    for x in sorted(launches,key=lambda a:(a[ID] not in odd_clocks,time_of(a.get(START))[2])):       # the last possible start decides
         if x.get('kind') and isinstance(x.get(MACHINE),str): kinds[x[MACHINE]]=x['kind']
     for x in launches:
         name=word(x.get(MACHINE))
@@ -638,7 +681,7 @@ def _read(root, lists, public, originals, copies):
         x['kind']=kind or kinds.get(name)
         if not x.get(RELEASE):
             x[RELEASE] = 'not told'
-    for x in launches[:old]: say_made_for(x, tables['find'](mapping(x.get(FILE)).get(MARK)), tables)       # new.py already checks the target processor for new launches.
+        say_made_for(x, tables['find'](mapping(x.get(FILE)).get(MARK)), tables)
     if told: told.say([(x,originals[x[ID] if x[ID] in originals else x[ID].removesuffix('#first')][1]) for x in launches[old:]])
     for e in inputs:
         content=e.pop(CONTENT,())
@@ -650,11 +693,14 @@ def _read(root, lists, public, originals, copies):
 
 
 TOLD = (MACHINE,PROCESSOR,MODEL,TASK,RUNTIME)
-TEST_BUILD = re.compile(r'\b[0-9]{2}[A-Z]5[0-9]{3}[a-z]\b')
+TEST_SYSTEM = "Measured on a test version of the system, or not known to be a released one."
+TEST_BUILD = re.compile(r'\b[0-9]{2}[A-Z][0-9]{4}[a-z]\b')
+RELEASE_BUILD = re.compile(r'\b[0-9]{2}[A-Z][0-9]+\b')
+VERSION = re.compile(r'(?:(?:macOS|iOS|iPadOS)\s+)?(?:Version\s+)?([0-9]+(?:\.[0-9]+)*)')
 BAD = (TypeError,AttributeError,ValueError,LookupError,ArithmeticError,RecursionError)
 
 
-def public_names(row, entry, settings, tables):
+def public_names(row, entry, settings, tables, session, way):
     """Check before a record can supply the system name or date for another record."""
     for k in (RELEASE, PROGRAM, SYSTEM, TASK):
         if k in row: row[k] = safe(row[k])
@@ -662,12 +708,40 @@ def public_names(row, entry, settings, tables):
     if '[private]' in settings.values() or PRIVATE.search(word(row.get('kind'))):
         return omit_private(row,entry)
     system = word(row.get(SYSTEM))
+    observed = word(mapping(way).get(SYSTEM))
     machine, _ = whose(row, tables)
-    day = (word(row.get(START)) or word(row.get(DAY)))[:10]
-    spans = tables['systems'].get((machine, system.rpartition(' ')[2]), ())
-    if TEST_BUILD.search(system) or any(a <= day <= b and TEST_BUILD.fullmatch(build) for a,b,build in spans):
-        return omit_private(dict(row, machine=machine), entry, 'Measured on a test version of the system.')
+    if TEST_BUILD.search(system) or TEST_BUILD.search(observed):
+        return omit_test(row, entry, machine)
+    if RELEASE_BUILD.search(system):
+        return True
+    match = VERSION.fullmatch(system) or VERSION.fullmatch(observed)
+    version = match[1] if match else None
+    codes = set(RELEASE_BUILD.findall(observed))
+    if (version or not system or system.startswith(('macOS','iOS','iPadOS'))
+            or row.get('kind') in ('Mac','iPhone','iPad') or machine.startswith(('Mac','iPhone','iPad'))):
+        codes.update(code for noted, code in session['system_builds'] if noted in (None, version))
+    if any(TEST_BUILD.fullmatch(code) for code in codes):
+        return omit_test(row, entry, machine)
+    releases = sorted(code for code in codes if RELEASE_BUILD.fullmatch(code))
+    if releases:
+        if not system and RELEASE_BUILD.search(observed):
+            row[SYSTEM] = observed
+        else:
+            row[SYSTEM] = f"{system or observed} ({' or '.join(releases)})".strip()
+        row.setdefault('known', {})[SYSTEM] = 'list'
+        return True
+    if version:
+        # The system list can name a rented phone by its hardware id alone.
+        aliases = tables['devices'].get(machine, {}).get('also', ())
+        for device in (machine, *aliases):
+            builds = tables['systems'].get((device, version), ())
+            if any(TEST_BUILD.fullmatch(code) for code in builds):
+                return omit_test(row, entry, machine)
     return True
+
+
+def omit_test(row, entry, machine):
+    return omit_private(dict(row, machine=machine), entry, TEST_SYSTEM)
 
 
 def publishable(row, entry, *evidence):
@@ -689,7 +763,7 @@ def publishable(row, entry, *evidence):
     return True
 
 
-def omit_private(row,entry,why='A word in this record is not for publication.'):
+def omit_private(row,entry,why=PRIVATE_WORD):
     """Keep only public identifiers on the receipt. Hidden settings must never group unrelated runs."""
     entry.update(went=LEFT, why=why)
     for k in TOLD:

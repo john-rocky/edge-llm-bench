@@ -61,8 +61,13 @@ def measurements(m, p, embedded=False):
             if key in metrics and (got := readings({name:metrics[key]})):
                 vals.update(got)
                 break
-    if TTFT not in vals and (number(metrics.get('ttft_s')) or 0)>0:
-        vals[TTFT] = value(number(metrics['ttft_s']) * 1000)
+    extra = {}
+    if TTFT not in vals and (seconds := number(metrics.get('ttft_s')) or 0) > 0:
+        if math.isfinite(float(seconds) * 1000):
+            vals[TTFT] = value(seconds * 1000)
+        else:
+            # Preserve the finite source for the checker, never the infinite result.
+            extra['ttft_s'] = seconds
     if metrics.get('ttftHow') == ESTIMATE or metrics.get('firstTokenLatencyEstimated') or metrics.get('ttftEstimated') or metrics.get('firstTokenEstimated') or metrics.get('ttft_how') == ESTIMATE:
         if TTFT in vals:
             vals[TTFT].update(how=ESTIMATE,low=number(metrics.get('ttft_least_ms')) or 0,high=number(metrics.get('ttft_most_ms')))
@@ -70,7 +75,7 @@ def measurements(m, p, embedded=False):
              if name not in vals and any(metrics.get(k) not in (None,'') for k in keys+('ttft_s',)*(name==TTFT))}
     return {PROMPT: integer(metrics.get('promptTokenCount', metrics.get(PROMPT, metrics.get('prefill_tokens')))),
             REPLY: integer(metrics.get('generatedTokenCount', metrics.get(REPLY, metrics.get('decode_tokens')))),
-            VALUES: vals, UNUSABLE: named, '_metrics': metrics}
+            VALUES: vals, UNUSABLE: named, '_metrics': metrics, **extra}
 
 def named_by(field):
     """The measure that a field of a record holds."""
@@ -211,7 +216,9 @@ class Public:
         return None if put_away(source) else 'It lies where no set of runs keeps its records'
 
     def build_of(self, dev, path):
-        """Look for the operating system build in the record or in the notes for an Apple measurement set."""
+        # The old Apple lookup assumes the set is exactly two levels up. Only the reader knows its folder.
+        if dev.get('systemName') in ('iOS', 'macOS', 'iPadOS'):
+            return word(dev.get('systemBuild'))
         return self.builder.device_system.build_of(dev, str(path)) if self.builder else word(dev.get('systemBuild'))
 
     def made_again(self, path):
@@ -234,6 +241,10 @@ class Public:
             known=self.named/path.relative_to(self.root)
             x=b.device_row(str(known) if known.exists() else f,d,self.screens,raw_dirs=None if self.public else [str(self.root)])
             if not x: return without_summary(row, d)
+            # The summary reads the notes again for way.system. Keep only a build accepted for this capture.
+            if (x.get('os_build') and x['platform'] in ('ios', 'mac', 'ipados')
+                    and x['os_build'] not in re.findall(r'\w+', word(row.get(SYSTEM)))):
+                x['os_build'] = ''
             if x.get('beside'): row[BROKEN] = TWO_FORMS
             table, meta['opened'] = self.batch, f in self.paths
             # Keep records outside the legacy summary out of the main batch, even in external folders.

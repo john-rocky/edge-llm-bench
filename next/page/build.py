@@ -32,7 +32,11 @@ def check_pairs(view, path, folders):
     pairs = json.loads(path.read_bytes())
     if not isinstance(pairs, list):
         raise ValueError(f"{path}: expected a list of pairs")
-    words = list(read_lists.read(*folders).get("words", {}).values())
+    tables = read_lists.read(*folders, broken="keep")
+    skipped = {error for _, _, error in getattr(tables, "bad_standards", ())}
+    if broken := [error for error in getattr(tables, "broken", ()) if error not in skipped]:
+        raise read_lists.BrokenList("\n".join(broken))
+    words = list(tables.get("words", {}).values())
     for text in check_words.unknown(view, words):
         print(f"Unlisted word {text!r}.")
     for text in check_words.unknown_reasons(view, pairs, words):

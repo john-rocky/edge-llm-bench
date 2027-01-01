@@ -1,0 +1,64 @@
+{
+  "contract": 3,
+  "orders": false,
+  "made": {"at": "2027-01-02T12:00:00Z", "source": "Example lab"},
+  "machines": [{"id": "studio", "label": "Studio", "kind": "Mac"}, {"id": "book", "label": "Book", "kind": "Mac"}],
+  "processors": [{"id": "gpu", "label": "GPU"}, {"id": "cpu", "label": "CPU"}],
+  "tasks": [{"id": "text", "label": "Text"}],
+  "models": [{"id": "finch", "label": "Finch"}, {"id": "reed", "label": "Reed"}],
+  "conditions": [{"id": "4bit", "label": "4 bit"}, {"id": "trial", "label": "Trial", "listed": false}],
+  "runtimes": [{"id": "llama.cpp", "label": "llama.cpp"}, {"id": "mlx", "label": "MLX"}],
+  "measures": [
+    {"id": "decode_tps", "label": "Decode", "unit": "tokens/s", "better": "high", "digits": 1},
+    {"id": "prefill_tps", "label": "Prompt", "unit": "tokens/s", "better": "high", "digits": 1}
+  ],
+  "together": [{"id": "speed", "label": "Decode and prompt", "measures": ["decode_tps", "prefill_tps"]}],
+  "views": [{"id": "newest", "label": "Newest"}, {"id": "fastest", "label": "Fastest decode"}],
+  "rows": [
+    {
+      "id": "r1", "machine": "studio", "processor": "gpu", "task": "text", "model": "finch", "condition": "4bit",
+      "cells": {
+        "llama.cpp": {"all": [1, 2], "show": {"newest": {"decode_tps": 2, "prefill_tps": 1}, "fastest": {"decode_tps": 2, "prefill_tps": 2}}},
+        "mlx": {"all": [3, 4, 5, 6], "show": {"newest": {"decode_tps": 5, "prefill_tps": 5}, "fastest": {"decode_tps": 3, "prefill_tps": 5}}}
+      }
+    },
+    {
+      "id": "r2", "machine": "studio", "processor": "gpu", "task": "text", "model": "reed", "condition": "trial",
+      "cells": {"llama.cpp": {"all": [7], "show": {"newest": {"decode_tps": 7, "prefill_tps": 7}, "fastest": {"decode_tps": 7, "prefill_tps": 7}}}}
+    },
+    {
+      "id": "r3", "machine": "book", "processor": "gpu", "task": "text", "model": "finch", "condition": "4bit",
+      "cells": {"llama.cpp": {"all": [8, 9], "show": {"newest": {"decode_tps": 8, "prefill_tps": 8}, "fastest": {"decode_tps": 9, "prefill_tps": 9}}}}
+    },
+    {
+      "id": "r4", "machine": "book", "processor": "gpu", "task": "text", "model": "reed", "condition": "4bit",
+      "cells": {"llama.cpp": {"all": [10, 11], "show": {"newest": {"decode_tps": 10, "prefill_tps": 10}, "fastest": {"decode_tps": 11, "prefill_tps": 11}}}}
+    },
+    {
+      "id": "r5", "machine": "book", "processor": "cpu", "task": "text", "model": "reed", "condition": "4bit",
+      "cells": {"llama.cpp": {"all": [12, 13], "show": {"newest": {"decode_tps": 12, "prefill_tps": 12}, "fastest": {"decode_tps": 13, "prefill_tps": 13}}}}
+    }
+  ],
+  "numbers": {
+    "1": {"runtime": "llama.cpp", "release": "b10", "order": [10], "day": "2026-12-27", "values": {"prefill_tps": {"v": 400}}},
+    "2": {"runtime": "llama.cpp", "release": "b9", "order": [9], "day": "2026-12-20", "values": {"decode_tps": {"v": 41}, "prefill_tps": {"v": 370}}},
+    "3": {"runtime": "mlx", "program": "mlx-lm", "release": "0.33.0", "label": "py 0.33.0", "order": [0,33,0], "day": "2026-12-30", "values": {"decode_tps": {"v": 44}}},
+    "4": {"runtime": "mlx", "program": "mlx-lm", "release": "0.32.0", "label": "py 0.32.0", "order": [0,32,0], "day": "2026-12-20", "values": {"decode_tps": {"v": 38}}},
+    "5": {"runtime": "mlx", "program": "mlx-swift", "release": "0.33.1", "order": [0,33,1], "day": "2026-12-29", "values": {"decode_tps": {"v": 42}, "prefill_tps": {"v": 410}}},
+    "6": {"runtime": "mlx", "program": "mlx-swift", "release": "0.32.1", "order": [0,32,1], "day": "2026-12-15", "values": {"decode_tps": {"v": 39}}},
+    "7": {"runtime": "llama.cpp", "release": "b9", "order": [9], "day": "2026-12-21", "values": {"decode_tps": {"v": 35}, "prefill_tps": {"v": 310}}},
+    "8": {"runtime": "llama.cpp", "release": "b10", "order": [10], "day": "2026-12-10", "values": {"decode_tps": {"v": 33}, "prefill_tps": {"v": 300}}},
+    "9": {"runtime": "llama.cpp", "release": "b9", "order": [9], "day": "2026-12-01", "values": {"decode_tps": {"v": 36}, "prefill_tps": {"v": 330}}},
+    "10": {"runtime": "llama.cpp", "release": "b10", "order": [10], "day": "2026-12-15", "values": {"decode_tps": {"v": 28}, "prefill_tps": {"v": 290}}},
+    "11": {"runtime": "llama.cpp", "release": "b9", "order": [9], "day": "2026-12-05", "values": {"decode_tps": {"v": 30}, "prefill_tps": {"v": 260}}},
+    "12": {"runtime": "llama.cpp", "release": "b9", "order": [9], "day": "2026-12-01", "values": {"decode_tps": {"v": 15}, "prefill_tps": {"v": 180}}},
+    "13": {"runtime": "llama.cpp", "release": "b8", "order": [8], "day": "2026-11-25", "values": {"decode_tps": {"v": 18}, "prefill_tps": {"v": 160}}}
+  },
+  "new_releases": [
+    {"machine": "studio", "processor": "gpu", "runtime": "llama.cpp", "release": "b10", "since": "2026-12-27"},
+    {"machine": "studio", "processor": "gpu", "runtime": "mlx", "program": "mlx-lm", "release": "0.33.0", "since": "2026-12-30"},
+    {"machine": "studio", "processor": "gpu", "runtime": "mlx", "program": "mlx-swift", "release": "0.33.1", "since": "2026-12-29"},
+    {"machine": "book", "processor": "gpu", "runtime": "llama.cpp", "regular_since": "2027-01-01", "before": "b9", "release": "b10", "since": "2026-12-10"},
+    {"machine": "book", "processor": "cpu", "runtime": "llama.cpp", "regular_since": "2027-01-02", "release": "b9", "since": "2026-12-01"}
+  ]
+}

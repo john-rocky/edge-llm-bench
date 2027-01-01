@@ -1,5 +1,8 @@
 """Follow published references and claimed destinations without replaying the choices."""
+import csv
+from pathlib import Path
 import json
+from functools import lru_cache
 from math import isfinite
 import re
 from collections import Counter, defaultdict
@@ -10,7 +13,8 @@ from .column import encode, read
 from .evidence import AXES, positive, tie, release, present, printed, metadata, release_group
 
 PRIVATE = re.compile(r"(?i)([/\\](?:home|users)[/\\]|serial[ _-]*(?:number|no|num|id)?\s*['\"]?[:=]|s/n:)")
-TEST_BUILD = re.compile(r"\b[0-9][0-9][A-Z]5[0-9]{3}[a-z]\b")
+TEST_BUILD = re.compile(r"\b[0-9][0-9][A-Z][0-9]{4}[a-z]\b")
+RELEASE = re.compile(r"\b[0-9]{2}[A-Z][0-9]+\b")
 
 def clean(errors):
     return list(dict.fromkeys("Private home folder or serial number in diagnostic (withheld)"
@@ -43,18 +47,132 @@ def valid_value(value, key, measure):
             and (number == 0 or measure.get("better") == "high"))
 
 
-def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=(),row_of=None,omitted=None,affected=()):
+def test_versions(path, names):
+    # A missing line in the reader's index must not hide a launch from the check.
+    versions = set()
+    with path.open(encoding="utf-8", newline="") as stream:
+        for line in csv.DictReader(stream, delimiter="\t"):
+            if line["platform"] in ("ios", "mac", "ipados") and TEST_BUILD.fullmatch(line["os_build"]):
+                device = line["device"]
+                versions.add((device, line["os_version"]))
+                if device in names:
+                    versions.add((names[device], line["os_version"]))
+    return versions
+
+
+def recorded_systems(path):
+    # Share the decoding of record keys. Read the fields before the reader adds or replaces a build.
+    from next.read.records import entries
+    systems = {}
+    for key, raw, error in entries(path):
+        if error:
+            continue
+        device, way = raw.get("device"), raw.get("way")
+        machine = raw.get("machine")
+        system = raw.get("system")
+        if raw.get("form") != 1:
+            device = device if isinstance(device, dict) else {"modelIdentifier": device}
+            machine = device.get("modelIdentifier") or machine or device.get("model")
+            version = device.get("systemVersion") or device.get("osVersion")
+            system = " ".join(s for s in (device.get("systemName"), version, device.get("systemBuild"))
+                              if isinstance(s, str)).strip() or raw.get("os")
+        observed = way.get("system") if isinstance(way, dict) else None
+        systems[key] = tuple(s.strip() if isinstance(s, str) else "" for s in (system, observed, machine))
+    return systems
+
+
+def launches_on_test_systems(xs, sessions, machines):
+    names = {alias:key for key,line in machines.items() for alias in line.get("also", ())}
+    systems_file = read_lists.system_file()
+    versions = None
+
+    @lru_cache(None)
+    def builds(path):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        codes, reported = [], []
+        for build, value in re.findall(
+                r"(?i)\b(?:(BuildVersion|OS\s*Build\s*Update)|ProductVersion|OS\s*Version(?:\s*Number)?)\s*[:=]\s*([\w.]+)", text):
+            (codes if build else reported).append(value)
+        if len(set(reported)) <= 1:
+            return {reported[0] if reported else None: codes}
+        by_version = defaultdict(list)
+        if len(reported) == len(codes):
+            for version, code in zip(reported, codes):
+                by_version[version].append(code)
+        return by_version
+
+    @lru_cache(None)
+    def evidence(source):
+        # A set under the first root can have the same name as a second root.
+        for prefix, root in sessions.items():
+            name = Path(source.removeprefix(prefix))
+            if not source.startswith(prefix) or name.is_absolute() or ".." in name.parts or not (root / name).is_file():
+                continue
+            systems = recorded_systems(root / name)
+            for folder in name.parents:
+                if not folder.parts and len(name.parts) > 1 and not re.fullmatch(
+                        r"device-jsonl(?:-flagged)?|app-path.*|beside", name.parts[0]):
+                    break
+                path = root / folder / "session_provenance.txt"
+                if path.is_file():
+                    return systems, builds(path)
+            return systems, {}
+        return {}, {}
+
+    def fields(x, system, observed):
+        if not sessions:
+            yield system, observed, "", {}
+            return
+        # A release in one record cannot vouch for another record in the same file.
+        refs = x.get("records") or [dict(source=p, record=x.get("record")) for p in x["source"]]
+        fallback = system.partition(" (")[0], observed.partition(" (")[0], ""
+        for ref in refs:
+            systems, notes = evidence(ref["source"])
+            yield (*systems.get(ref["record"], fallback), notes)
+
+    for x in xs:
+        machine = x.get("machine") or ""
+        system = (x.get("system") or "").strip()
+        observed = ((x.get("way") or {}).get("system") or "").strip()
+        if TEST_BUILD.search(system) or TEST_BUILD.search(observed):
+            yield x
+            continue
+        for primary, other, device, notes in fields(x, system, observed):
+            if TEST_BUILD.search(primary) or TEST_BUILD.search(other):
+                yield x
+                break
+            if RELEASE.search(primary):
+                continue
+            version = next((s.split()[-1] for s in (primary,other)
+                            if re.fullmatch(r"(?:(?:iOS|macOS|iPadOS)\s+)?(?:Version\s+)?[0-9.]+", s)), None)
+            codes = notes.get(version, notes.get(None))
+            if codes and (version or x.get("kind") in ("Mac","iPhone","iPad")
+                          or machine.startswith(("Mac","iPhone","iPad"))
+                          or not primary or primary.startswith(("macOS","iOS","iPadOS"))):
+                if any(TEST_BUILD.fullmatch(c) for c in codes):
+                    yield x
+                    break
+                if any(RELEASE.fullmatch(c) for c in codes):
+                    continue
+            if version and not RELEASE.search(other):
+                if versions is None:
+                    versions = test_versions(systems_file, names)
+                device = device or machine
+                if (device, version) in versions or (names.get(device), version) in versions:
+                    yield x
+                    break
+
+
+def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=(),row_of=None,omitted=None,affected=(),sessions=None):
     removed = (omitted or {}).get("numbers", ())
     absent = (omitted or {}).get("rows", ())
     numbers, seen, claims = view["numbers"], Counter(), defaultdict(list)
-    unnamed = any(re.fullmatch(r"(iOS|macOS) [0-9.]+", x.get("system") or "") for x in xs)        # a version alone: the list of systems knows the build
-    builds = read_lists.system_builds() if unnamed else {}
-    for x in xs:
-        system = x.get("system") or ""
-        day = (x.get("start") or x.get("day") or "")[:10]
-        spans = builds.get((x.get("machine"), system.rsplit(" ", 1)[-1]), ())
-        if TEST_BUILD.search(system) or any(TEST_BUILD.fullmatch(code) and first <= day <= last for first,last,code in spans):
-            errors.append(f"Launch {x['id']} should have been left out. {TEST_SYSTEM}")
+    for x in launches_on_test_systems(xs, sessions, lists.get("machines", {})):
+        if row_of:
+            errors.locate(launch=x["id"])
+        errors.append(f"Launch {x['id']} should have been left out. {TEST_SYSTEM}")
+    if row_of:
+        errors.locate()
     for name,doc in (("view",view),("pairs",pairs),("inputs",inputs)):
         if not isinstance(doc,dict if name=="view" else list):
             raise ValueError(f"{name} has incorrect type {type(doc).__name__}")
@@ -141,13 +259,13 @@ def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=(),row_of=
     keys, occurrences, shown, green, rows = {}, Counter(), {}, set(), set()
     for key,n in numbers.items():
         i = int(key)
-        if TEST_BUILD.search(n.get("system") or ""):
-            errors.append(f"Number {i} should have been left out. {TEST_SYSTEM}")
         homes = {row_of(x) for x in claims[i]} if row_of else set()
         home = homes.pop() if len(homes) == 1 else None
         loc = place(home or (tuple(claims[i][0].get(k) for k in AXES[:4]) if claims[i] else "?"),n.get("runtime"),i=i)
         if row_of:
             errors.locate(number=i, row=home, runtimes=[n["runtime"]] if n.get("runtime") else [])
+        if TEST_BUILD.search(n.get("system") or ""):
+            errors.append(f"Number {i} should have been left out. {TEST_SYSTEM}")
         if not isinstance(key,str) or str(i) != key or i<1 or not claims[i]:
             errors.append(f"Number {key} needs a decimal text id and a launch group, got {len(claims[i])} sources")
         if claims[i]:
@@ -334,10 +452,16 @@ def inspect(xs,lists,view,pairs,inputs,errors,sources=None,exclusions=(),row_of=
         errors.append(f"{place(rid,rt,v,m,i)} marked best without a comparable pair")
     return display
 
+def without_manifest(entries, errors):
+    if any(e.get("why") in (TEST_SYSTEM, "Measured on a test version of the system.") for e in entries):
+        errors.append("The count of records on test systems needs the list of records.")
+
+
 def faults(launches,lists,view,pairs,inputs,options=None):
     errors = []
     try:
-        inspect(launches,read(lists),view,pairs,inputs,errors)
+        inspect(launches,read(lists),view,pairs,inputs,errors,sessions=(options or {}).get("session_roots"))
+        without_manifest(view.get("left_out", ()), errors)
     except (ValueError,TypeError,KeyError,AttributeError,IndexError,OverflowError) as e:
         errors.append(f"Expected valid table references, found {e}")
     return clean(errors)

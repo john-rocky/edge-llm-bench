@@ -82,6 +82,8 @@ From the repository’s next/ directory, run `nice -n 10 python3 page/samples/11
 
 **39-two-compared.json** — Sample 30 with a second pair in Compare. With LiteRT-LM and MLX the head says MLX's right answers beside LiteRT-LM's, with all runtimes beside llama.cpp's, which has the most; the note about a better number of llama.cpp goes where llama.cpp is not compared. LiteRT-LM and llama.cpp have no distance here, and the place says why not. "Left out" opens one line that holds no launch, so its button has no number.
 
+**41-new-releases.json** — In Newest, Studio GPU shows llama.cpp b10 for Prompt on Finch. Reed is folded but counts, so the note says 1 of 2 even after a search. MLX Swift 0.33.1 has one row. In Fastest decode that row also shows MLX py 0.33.0, and no row shows b10. Book has two notes in Newest and none in Fastest decode. Its regular runs moved from b9 to b10 on GPU on Jan 1 and to b9 on CPU on Jan 2, with no previous CPU release recorded. `NewReleases.test_sample` in `tests/test_for_page.py` supplies those moves and checks all five entries.
+
 **11-large.py 3** — Run `nice -n 10 python3 page/samples/11-large.py 3 > view.json`. Each of 12,000 numbers has three of 110 measures. The phase varies by row. The 1,500 rows use 30 tasks and 70 conditions, 60 unlisted. There are five comparisons, 200 changes and 3,000 exclusions. The trap is the first cell, where a measure-specific explanation coexists with a general fallback. The first record also has a local source and no command.
 
 ## Broken files

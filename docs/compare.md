@@ -215,6 +215,7 @@ git sparse-checkout set --no-cone '/*' '!/results/raw/'
 when they are missing. The last command downloads nothing. It measures and prints the report, with the same lines on the
 screen, the same `compare.log` and the same `--dry-run` and `--verbose` as on a Mac. `--dry-run` also says how much is
 still to download, and whether the computer is busy now. The minutes it names are a guess from the size of the files.
+An old two-processor server took almost twice as long, and the screen does not say how many minutes are left.
 Three things are different while it runs:
 
 - Each measurement waits until the computer is quiet, for up to an hour. Even before the first start that writes the
@@ -252,6 +253,9 @@ faster engine, and because one number is missing the command exits with 2.
 For its own benchmark, `native-benchmark-1024x256`, each engine has three counted starts, and the two take turns: the one that
 goes first changes with every round. A start runs the benchmark four times. Its number is the median of runs 2 to 4; the
 first run never counts. The speed in the table is the median of the starts. The records keep every run.
+
+To pick an engine, take the highest number under `Warm decode tok/s` when you wait for long answers, and under
+`Warm prefill tok/s` when you send long texts. Compare the engines within one table: another table has another task.
 
 The report names a faster engine only when all of this holds:
 
@@ -321,7 +325,7 @@ names its installer, which does ask for administrator rights.
 
 Choose first: to hear which engine is faster on the CPU, type `--threads 8` at the end of the last line. Without it each engine
 takes its own number of threads, and the report names no faster engine there. Take a smaller number on a PC with fewer than
-8 cores. The GPU is not affected. Then type these lines in PowerShell or in a cmd window:
+8 cores. With more, 8 is still a fair choice: both engines get the same. The GPU is not affected. Then type these lines in PowerShell or in a cmd window:
 
 ```
 git clone --depth 1 --filter=blob:none --sparse https://github.com/john-rocky/edge-llm-bench
@@ -337,6 +341,8 @@ How to read it: the report says who is faster on the GPU and who on the CPU, eac
 answer. It names no winner for the whole PC. To pick one, take the highest number under `Warm decode tok/s` when you wait for
 long answers, and under `Warm prefill tok/s` when you send long texts, from any row without `(rough)` or `(not ranked)`.
 When the last line begins with `Not all checks passed`, it names the rows that it is about. The others stand.
+When it begins with `Everything was measured`, every number may be used, except that the speeds it names are in no order or rough.
+Do not build the browser page while the comparison measures: that makes the PC busy.
 
 `setup` downloads LiteRT-LM's Python package and the llama.cpp programs, checks them, and unpacks them in the checkout.
 That is 89 MB, and 656 MB more when the PC has an NVIDIA GPU. `--fetch` downloads 772 MB of model files to
@@ -423,8 +429,8 @@ rule is that of [Linux](#on-linux-x86-64-cpu): the times for the prompt and the 
 speed is no result and the command exits with 2. On the long text, runs that took up to a quarter longer than the engine's own
 time for the prompt, or for the answer, leave that speed in the table with the mark `(not ranked)`. It is in no order, and the
 last line says how much lower it can be. That alone does not change the exit code, and the other rows are as good as without it.
-On a laptop with a Core Ultra 9 386H, LiteRT-LM on the CPU got this mark in two comparisons of two: 0.4 to 0.6 s of each run are
-in neither of its speeds, and we do not know yet what it does in them. A longer gap is no result, as in the benchmark. A wrong
+On a laptop with a Core Ultra 9 386H, LiteRT-LM on the CPU got this mark in three comparisons of three: 0.4 to 0.6 s of each run are
+in neither of its speeds, and we do not know yet what it does in them. Measuring again is not expected to change it. A longer gap is no result, as in the benchmark. A wrong
 speed of the prompt alone can stay unseen when the prompt is a small part of the run, as on a fast GPU. When LiteRT-LM's log of
 a start is gone or does not say how much of the model ran there, no engine is called faster there, and the command exits with 2.
 

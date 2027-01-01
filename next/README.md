@@ -9,7 +9,7 @@ cd edge-llm-bench
 python3 next/make.py --records results/raw --out mine/page
 ```
 
-A clone made with the lines of the front page has no raw records, and the command says `results/raw is not a directory`. Type these two lines there first, then the last line above:
+Do you have the clone of the front page already? Do not clone again. It has no raw records, and the command says `results/raw is not a directory`. Type these two lines there first, then the last line above:
 
 ```sh
 git config core.longpaths true
@@ -24,8 +24,8 @@ The second line downloads the records (about 1 GB on disk) and prints nothing wh
 python3 next/make.py --records results/raw --records mine/results --out mine/page
 ```
 
-At a terminal the command reports
-each stage and prints the page path when it finishes. All public records took four minutes to read on a desktop PC (Ryzen 7 5800X) and 13 on a Windows laptop (Core Ultra 9 386H). When the output goes to a file, nothing is printed until the end. Where Node is
+The command reports
+each stage and prints the page path when it finishes. All public records took four minutes to read on a desktop PC (Ryzen 7 5800X) and 13 on a Windows laptop (Core Ultra 9 386H). Where Node is
 installed, the page is then drawn and checked in every state, which can take another hour. For a first look, give one folder of `results/raw`, for example `--records results/raw/2026-12-25-windows-package-turns-q06`: that takes seconds.
 
 Keep the folders outside one another and separate from `--out`.
@@ -38,6 +38,7 @@ produce the same name for a folder, file, set or launch, the command lists both 
 Copies count once. The original is the record of `results/raw`, or else the one in the folder whose
 name comes first. Only the records of `results/raw` get web links.
 The output includes `folders.json` with the arguments in order.
+Use `--made-at 2026-12-30T09:00:00+09:00` to set the build time. Runs starting more than 24 hours later are left out. A start without an offset must exceed that limit even at UTC+14.
 
 
 To measure a model of your own and see it in the table, read [ADDING.md](ADDING.md).
@@ -49,7 +50,7 @@ To measure a model of your own and see it in the table, read [ADDING.md](ADDING.
   holds at least a tenth of its weights. Widths up to 4 bits count as 4, those from 5 to 8 as 8. **Details** shows the mix.
 - **Newest** shows the newest release of each runtime that was measured on the line; where a newer one is left out, **Details** says why.
   **Fastest decode** shows, for each runtime, the set of runs with the highest Decode speed, among its complete sets whose answers passed the
-  check and the set that Newest shows. A set with a warning takes part only where nothing better placed does. **Same day** shows the newest day
+  check and, unless its answers failed the check, the set that Newest shows. A set with a warning takes part only where nothing better placed does. **Same day** shows the newest day
   on which at least two runtimes ran on one device.
 - **Total time** starts when the program asks the runtime for a reply and ends when the call returns. If no clock says when it returned, we add
   the engine’s own times for that pass up to the last token. Where our program stopped its clock and the engine wrote on, no whole time is shown,

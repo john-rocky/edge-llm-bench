@@ -1,7 +1,7 @@
 """Index records before looking at any reported destinations."""
 from collections import defaultdict
 
-TEST_SYSTEM = "Measured on a test version of the system."
+TEST_SYSTEM = "Measured on a test version of the system, or not known to be a released one."
 
 
 class Sources(dict):

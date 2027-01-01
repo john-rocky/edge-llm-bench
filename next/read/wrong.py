@@ -2,8 +2,64 @@
 import json
 import math
 import re
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from .measure import named_by
+from .records import moment
+
+LIMITS = json.loads((Path(__file__).resolve().parents[1] / 'lists/launch_limits.json').read_text(encoding='utf-8'))
+
+
+def start_time(start):
+    """Interpret dates for the cutoff even when the ordinary reader drops the start."""
+    if not start: return
+    week = re.match(r'^(\d{4})-?W(\d\d)(?:-?(\d))?', start)
+    if week:
+        try:
+            day = datetime.fromisocalendar(int(week[1]), int(week[2]), int(week[3] or 1))
+        except (ValueError, OverflowError):
+            return
+        start = day.date().isoformat() + start[week.end():]
+    if re.fullmatch(r'\d{4}-?\d\d-?\d\d[Zz]', start):
+        start = start[:-1] + 'T00:00:00Z'
+    return moment(start)[0]
+
+
+def start_reason(start, made_at):
+    when = start_time(start)
+    if when is None: return
+    limit = LIMITS['start']
+    if when.year < limit['first_year']: return limit['early']
+    # The earliest possible instant of an unzoned reading is at UTC+14.
+    if when.tzinfo is None: when = when.replace(tzinfo=timezone(timedelta(hours=14)))
+    if when - made_at > timedelta(hours=limit['hours_ahead']): return limit['late']
+
+
+def outside(v, limit):
+    return v and v > 0 and not limit.get('minimum', 0) <= v <= limit.get('maximum', math.inf)
+
+
+def remember_readings(p):
+    """A summary may replace a clock, or a short reply lose its rate."""
+    for name, limit in LIMITS['measures'].items():
+        v = p['values'].get(name, {}).get('v')
+        if outside(v, limit):
+            p.setdefault('reported', {})[name] = v
+
+
+def speed_reason(passes):
+    # The first reply can count in one launch and be a warm-up in another.
+    for p in passes:
+        if p.get('counts') is not True:
+            p.pop('reported', None)
+            continue
+        if 'ttft_s' in p and not math.isfinite(float(p['ttft_s']) * 1000):
+            return LIMITS['overflow']
+        for name, limit in LIMITS['measures'].items():
+            if outside(p.get('reported', {}).get(name), limit) or outside(p['values'].get(name, {}).get('v'), limit):
+                return limit['why']
+
 
 # Identify numeric fields by suffix, allowing exceptions for text and collections.
 AMOUNT = re.compile(r'(?:Count|WallClock|Seconds?|Sec|M[SB]|Tokens|Budget|Index|Iterations?|Pass|^ops|_(?:tps|ts|ms|mb|s|us|tokens))$')

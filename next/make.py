@@ -48,7 +48,6 @@ REFUSED = 2  # The page builder's exit code for a view it refuses.
 CHECKS = TABLE, PLACEMENT, CONTRACT, BUILD, DRAWN = (
     "check.faults", "placement.placed", "contract.faults + check_words", "page/build.py", "page/check_drawn.py")
 NO_NODE = "The drawn page was not checked: this machine has no Node."
-TEST_SYSTEM = "Measured on a test version of the system."
 
 HERE = Path(__file__).resolve().parent
 RAW = HERE.parent / "results/raw"
@@ -59,7 +58,7 @@ if not __package__:
 # Use these adapters for older module interfaces. Omit an entry to call the function directly. Never retry a failed import.
 # read_lists.read -> lists.load only when absent (keys and diagnostics).
 TODAY = {
-    "read_lists.read": None if (HERE / "read_lists.py").exists() else lambda *p: legacy_lists(*p),
+    "read_lists.read": None if (HERE / "read_lists.py").exists() else lambda *p, broken="stop": legacy_lists(*p),
     "read.went": lambda records, where: getattr(module("read"), "went", destinations)(records, where),
     "check.faults": lambda *args, **kwargs: checker()(*args, **kwargs),
 }
@@ -209,6 +208,7 @@ def receipts(launches, records, tables, opts):
     run for one that does not.
     """
     told = no_launch(records)
+    test_system = module("read").TEST_SYSTEM
     known = tables.get("machines", {})
 
     def hidden(machine):
@@ -220,7 +220,7 @@ def receipts(launches, records, tables, opts):
     for row in told:
         mine = [row["machine"]] if row.get("machine") else machines.get(row["set"], ())
         if mine and not any(map(hidden, mine)):
-            groups.setdefault((row.get("machine") if row.get("why") == TEST_SYSTEM else row["set"], row.get("why")), []).append(row)
+            groups.setdefault((row.get("machine") if row.get("why") == test_system else row["set"], row.get("why")), []).append(row)
     links = tables.get("options", {}).get("source_base", {}).get("links", {})
     # The page's choices are the names of the lists and of the launches. Another name stands in the linked record alone.
     names = {key: {*tables.get(key + "s", ()), *(launch.get(key) for launch in launches)} for key in ("machine", "processor", "model", "task", "runtime")}
@@ -231,7 +231,7 @@ def receipts(launches, records, tables, opts):
         device = dict(machine=m, what=known[m].get("label", m)) if (m := same.get("machine")) in known else dict(what=m or "Unknown machine")
         device["what"] += f", {len(files):,} record{'s' * (len(files) != 1)}"
         entries.append(dict(source=links.get(first, first), why=why) |
-                       (device if why == TEST_SYSTEM else dict(same, what=first)) | dict(launches=0))
+                       (device if why == test_system else dict(same, what=first)) | dict(launches=0))
     return entries
 
 
@@ -1202,7 +1202,8 @@ def arguments(argv):
     p.add_argument("--made-at", type=timestamp, metavar="TIME",
                    help="written as the time the table was made, instead of the time this run began "
                         "(with its offset: 2026-12-30T09:00:00+09:00); with the same records, lists and "
-                        "earlier output, the same value gives the same bytes")
+                        "earlier output, the same value gives the same bytes. Records starting more than 24 hours "
+                        "after this time are left out. A start without an offset must exceed that limit even at UTC+14.")
     p.add_argument("--made-source", metavar="NAME",
                    help="written as the name of the records, instead of the name of their folder")
     p.add_argument("--made-link", metavar="LINK", help="a link written beside that name")
@@ -1214,8 +1215,13 @@ def report(message):
 
 
 def progress(message):
-    if sys.stderr.isatty():
-        report(message)
+    """A line for whoever watches the build. A reader that has gone or a full disk behind it never stops the build."""
+    try:
+        print(message, flush=True)
+    except OSError:  # what is still in the buffer must not fail at the end either
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+    except ValueError:  # closed, or it has no such letter
+        pass
 
 
 def installed_parts():
@@ -1283,7 +1289,7 @@ def lists_for(args):
         if not path.is_dir():
             raise BadInput(f"read_lists.read: {path} cannot be read (missing folder)")
     try:
-        tables = call("read_lists.read", *paths)
+        tables = call("read_lists.read", *paths, broken="keep")
     except OSError as error:
         raise BadInput(f"read_lists.read: cannot be read: {error}") from error
     except ValueError as error:
@@ -1292,7 +1298,9 @@ def lists_for(args):
         for name in module("fields").DEPENDENCIES:
             if name not in tables:
                 raise BadInput(f"read_lists.read: required list {name} cannot be read (missing)")
-    faults = getattr(tables, "faults", ())
+    # A bad standard affects only the places it covers. All other lists must pass.
+    skipped = {error for _, _, error in getattr(tables, "bad_standards", ())}
+    faults = [f for f in getattr(tables, "faults", ()) if f not in skipped]
     if faults:
         reason = "cannot be read" if any("permissions" in x for x in faults) else "failed its test"
         raise BadInput(f"read_lists.read: {reason}: " + "\n".join(faults))
@@ -1349,6 +1357,9 @@ def run_check(findings, part, answer):
     for fault in differences(answer):
         if fault.get("private") or module("check.plain").PRIVATE.search(str(fault)):
             fault = dict(text="Private home folder or serial number in diagnostic (withheld)")
+        if fault.get("of") == "new_releases":
+            where = module("check.releases").name(fault["at"])
+            report(f"New release left out at {where}: {fault['text']}")
         findings.append(dict(fault, check=part))
 
 
@@ -1375,7 +1386,12 @@ def in_order(folders):
     return sorted(folders, key=lambda f: (not f.root.is_relative_to(raw), f.name))
 
 
-def read_folders(folders, tables):
+def session_roots(folders):
+    """Give the check the folders so it can locate each source before reading its notes."""
+    return {folder.name + "/" if i else "": folder.root for i, folder in enumerate(in_order(folders))}
+
+
+def read_folders(folders, tables, made_at):
     raw = RAW.resolve()
     # Process this checkout's results/raw first, then sort the other folders by name.
     # This keeps duplicate detection, grouping, IDs and paths independent of argument order.
@@ -1396,7 +1412,7 @@ def read_folders(folders, tables):
         if folder in public:        # Only launches under this checkout's results/raw can match launch IDs in the lists.
             inside = folder.root.relative_to(raw).as_posix()
             extra["tree"] = "" if inside == "." else inside + "/"
-        starts, rows = call("read.read", folder.path, tables, **extra)
+        starts, rows = call("read.read", folder.path, tables, made_at=made_at, **extra)
         ledgers[folder] = rows = list(rows)
         if len(folders) > 1:
             starts = list(starts)
@@ -1448,8 +1464,18 @@ def build(args, out, before, began):
     part = "read_lists.read"
     try:
         tables = lists_for(args)
+        reported = set()
+        if hasattr(tables, "bad_standards") and (tables.bad_standards or tables.get("standards")):
+            # Use these same lines for every place on the page.
+            tables.standard_lines = tuple(module("standard").history(tables))
+            for _, _, error in tables.standard_lines:
+                if error:
+                    report(f"{part}: {error}")
+                    reported.add(error.partition(": ")[0])
         for message in getattr(tables, "notes", ()):
-            report(f"{part}: {message}")
+            # The reader can also have a note about an unknown field on that line.
+            if message.partition(": ")[0] not in reported:
+                report(f"{part}: {message}")
         part = "options"
         opts = options(tables)
         try:
@@ -1459,10 +1485,11 @@ def build(args, out, before, began):
         available = installed_parts()
         previous = previous_view(args, out, before)
         earlier = earlier_watch(out, before)
+        stamp = made(args, began)
         part = "read.read"
         progress("reading records …")
         try:
-            launches, records, public, folders = read_folders(args.records, tables)
+            launches, records, public, folders = read_folders(args.records, tables, stamp["at"])
         except Refusal as error:
             report(error)
             return UNUSABLE
@@ -1477,7 +1504,6 @@ def build(args, out, before, began):
         launches = sorted(launches, key=lambda x: x["id"])
         part = "choose.choose"
         progress(f"choosing numbers from {len(records)} record{'s' if len(records) != 1 else ''} …")
-        stamp = made(args, began)
         journal.day = stamp["at"][:10]
         view, pairs, where = call(part, launches, tables, opts, stamp.copy())
         part = "read.went"
@@ -1491,6 +1517,7 @@ def build(args, out, before, began):
         # These objects are never passed to a mutable downstream step.
         source = view, pairs, inputs
         alone = without_today(args.records, folders)
+        roots = session_roots(args.records)
         while True:
             findings = []
             journal.passes.append(findings)
@@ -1504,7 +1531,9 @@ def build(args, out, before, began):
             apart = lists_for(args)
             set_links(apart, public, checking=True)
             checked = {PAIRS: encode(pairs), INPUTS: encode(inputs), FOLDERS: encode(folders)}
-            result = call(part, launches, apart, view, pairs, inputs, options(apart, quiet=True),
+            check_options = options(apart, quiet=True)
+            check_options["session_roots"] = roots
+            result = call(part, launches, apart, view, pairs, inputs, check_options,
                           where=where, records=records, omitted=journal.snapshot(),
                           **({"today": False} if alone else {}))
             run_check(findings, part, result)
@@ -1541,13 +1570,27 @@ def build(args, out, before, began):
                     if journal.references:
                         journal.scrub(view)
                     part = PLACEMENT
-                    run_check(findings, part, call("check.placement.placed", seen, view, lists_for(args)))
+                    # The release list can first appear here. Check it separately below.
+                    written = view.copy()
+                    seen.pop("new_releases", None)
+                    written.pop("new_releases", None)
+                    run_check(findings, part, call("check.placement.placed", seen, written, lists_for(args)))
                     checks[part] = "ran"
-                    del seen
+                    del seen, written
                 else:
                     checks[PLACEMENT] = "for_page.place is absent"
                 if not first and not journal.references:
                     journal.scrub(view)
+                missing_releases = []
+                if view.get("rows") or "new_releases" in view:
+                    part = "check.releases.faults"
+                    run_check(findings, part, call(part, view, apart, missing_releases.append, journal.releases))
+                    # A broken entry must never reach the renderer.
+                    if any(f.get("of") == "new_releases" for f in findings):
+                        reason = journal.collect(findings)
+                        if reason:
+                            break
+                        continue
                 part = "watch.watch"
                 checked[VIEW] = encode(view)
                 if part in available:
@@ -1607,6 +1650,8 @@ def build(args, out, before, began):
                 write_manifest(stage, folder / MANIFEST, files, checks)
                 write_report(path, journal.report())
                 publish(out, folder, before, False)
+                for message in missing_releases:
+                    report(message)
                 if INDEX in files:
                     report(f"{len(journal.rows)} rows left out.")
                     hidden = sum(not journal.homes[i] for i in journal.numbers)
@@ -1643,7 +1688,8 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
+    for stream in filter(None, (sys.stdout, sys.stderr)):
+        stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     if signal.getsignal(signal.SIGTERM) != signal.SIG_IGN:
         signal.signal(signal.SIGTERM, signal.default_int_handler)
     sys.exit(main())

@@ -64,7 +64,9 @@ class Folders(unittest.TestCase):
                 patch.dict(os.environ, NODE=sys.executable), patch.object(make, "page", check):
             status = make.main(args)
         self.assertEqual(status, code, err.getvalue())
-        self.assertEqual(out.getvalue(), "")
+        self.stages = out.getvalue().splitlines()
+        known = ("reading records", "choosing numbers from", "checking the table", "page: ")
+        self.assertEqual([line for line in self.stages if not line.startswith(known)], [])
         return err.getvalue().splitlines()
 
     def with_orders(self, *bounds):
@@ -157,6 +159,18 @@ class Folders(unittest.TestCase):
         path = self.root / path
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(obj), encoding="utf-8")
+
+    def test_only_the_launch_beyond_the_build_clock_is_left_out(self):
+        for i in range(4):
+            self.save(f"runs/{i}.json", str(i), "day", 10, day=31 if i == 3 else 30, minute=i)
+        self.cli("runs")
+        view = self.data(make.VIEW)
+        *good, bad = self.data(make.INPUTS)
+        self.assertEqual([r["went"] for r in good], ["number"] * 3)
+        self.assertEqual((bad["went"], bad["to"]), ("left-out", []))
+        self.assertIn("more than a day", bad["why"])
+        self.assertEqual([x["why"] for x in view["left_out"]], [bad["why"]])
+        self.assertEqual([n["runs"] for n in view["numbers"].values()], [3])
 
     def test_a_part_of_a_set_copied(self):
         # Two launches of one day, one of them in both folders: which launches stand together is no matter of the order.
@@ -297,7 +311,7 @@ class Folders(unittest.TestCase):
         with patch.object(read, "read", wraps=read.read) as asked:
             self.cli(self.raw)
         (folder, _), options = asked.call_args
-        self.assertEqual((asked.call_count, folder.resolve(), options), (1, self.raw, {"tree": ""}))
+        self.assertEqual((asked.call_count, folder.resolve(), options), (1, self.raw, {"tree": "", "made_at": AT}))
         self.assertEqual(self.data("folders.json"), {
             "form": 1, "folders": [{"argument": "results/raw", "tree": True}]})
         self.assertIn("folders.json", self.data(make.MANIFEST)["outputs"])
@@ -393,11 +407,11 @@ class Folders(unittest.TestCase):
         self.assertEqual(path.read_bytes(), b"{}")
 
     def test_terminal(self):
-        for stdout in (True,False):
-            self.assertEqual(self.cli(self.mine, stdout=stdout), ["0 rows left out."])
-        lines = self.cli(self.mine, tty=True)
-        self.assertIn("0 rows left out.", lines)
-        self.assertEqual(lines[-1], "page: " + str(self.out / make.INDEX))
+        # A file that takes the output gets the stages and the page's path too.
+        for stdout, tty in ((True, False), (False, False), (False, True)):
+            self.assertEqual(self.cli(self.mine, stdout=stdout, tty=tty), ["0 rows left out."])
+            self.assertEqual(self.stages[0], "reading records …")
+            self.assertEqual(self.stages[-1], "page: " + str(self.out / make.INDEX))
         self.assertEqual(self.cli(self.mine, tty=True, drawn=1, code=1)[-1],
                          "The new page was not published: a drawing difference")
         before = (self.out / make.INDEX).read_bytes()

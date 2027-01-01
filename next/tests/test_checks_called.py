@@ -80,7 +80,8 @@ def run_checked(test, code=0):
     before = base.snapshot(test.root, test.out)
     with redirect_stdout(StringIO()) as stdout:
         message = test.run_local(code=code)
-    test.assertEqual(stdout.getvalue(), "")
+    stages = ("reading records", "choosing numbers from", "checking the table", "page: ")
+    test.assertEqual([line for line in stdout.getvalue().splitlines() if not line.startswith(stages)], [])
     test.assertEqual(base.snapshot(test.root, test.out), before)
     return message
 
@@ -539,6 +540,9 @@ class Pair(base.Make):
     def test_pair_word_missing_from_table(self):
         # Feed the chooser four already-read launches. Use the real lists, checks and page.
         shutil.copytree(base.NEXT, self.next, dirs_exist_ok=True)
+        systems = self.next.parent / "methodology/device-systems.tsv"
+        systems.parent.mkdir(exist_ok=True)
+        systems.touch()       # no machine is on a test version here
         from next import choose
         from next.check.records import index
 
@@ -564,7 +568,8 @@ class Pair(base.Make):
             beside.remove({"text": word, "measure": "ttft_ms"})
             return view, pairs, where
 
-        with patch.object(choose, "choose", omit):
+        # These launches ran in December 2026, long after the mock builder's 1970 clock.
+        with patch.object(base, "EPOCH", AT), patch.object(choose, "choose", omit):
             message, calls = traced(self)
         assert_order(self, calls)
         self.assertIn(word, self.report.read_text())

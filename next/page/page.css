@@ -299,7 +299,7 @@ tfoot div { padding: 1px 7px; }
 tfoot small { display: block; line-height: 18px; }
 
 /* Below the table: the letters, the star, what most numbers share, what green means. */
-[data-said], [data-note], [data-differs-count], .about { margin: 4px 7px 0; font-size: 12px; line-height: 17px; color: var(--muted); }
+[data-said], [data-note], [data-new-release], [data-differs-count], .about { margin: 4px 7px 0; font-size: 12px; line-height: 17px; color: var(--muted); }
 [data-said] p { margin: 0; }
 [data-said] sup { display: inline-block; min-width: 9px; }
 .compared { margin: 14px 7px; }

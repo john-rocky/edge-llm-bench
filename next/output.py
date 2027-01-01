@@ -119,6 +119,14 @@ def absent(chosen, measures):
     return reasons if len(set(reasons.values())) > 1 else next(iter(reasons.values()))
 
 
+def left_out(starts, ranks, where):
+    failures = {}
+    for k, parts in starts.items():
+        reason = " ".join(sorted({where[x["id"]] for x in parts}))
+        failures.setdefault((*k[:-1], reason), []).extend(parts)
+    return exclusions(failures, ranks)
+
+
 def exclusions(failures, ranks, where=None):
     names = F.BASE + ("runtime",)
     def order(k):

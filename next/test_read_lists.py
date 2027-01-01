@@ -348,6 +348,15 @@ class Reader(Folder):
         self.assertFalse(lists.faults)
         self.assertEqual(list(lists["standards"].values()), [local, move, clash])
 
+    def test_bad_standards_without_a_place(self):
+        place = dict(runtime="mlx", machine="kind:Mac")
+        self.put("standards", place, "{", [], dict(runtime="mlx"), dict(machine="kind:Mac"))
+        with self.assertRaises(bench.BrokenList):
+            bench.read(self.root)
+        lists = bench.read(self.root, broken="keep")
+        self.assertEqual([error for _, _, error in lists.bad_standards], lists.faults)
+        self.assertEqual([row for _, row, _ in lists.bad_standards], [place, {}, {}, {}, {}])
+
     def test_kinds(self):
         self.put("models", MODEL, dict(MODEL, id="n"), folder=self.mine)
         self.put("files", FILE, dict(FILE, id="g", model="n"), dict(FILE, id="h", kind="other"))

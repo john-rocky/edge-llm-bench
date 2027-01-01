@@ -1,5 +1,8 @@
 """Pass validation, per-launch medians and full-precision watch data."""
 import json
+import re
+from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from collections import Counter, defaultdict
 from fractions import Fraction
 from importlib import import_module
@@ -230,23 +233,52 @@ def turns(launches):
     return [x.get("start") or "" for x in launches if in_its_turn(x)]
 
 
+NO_START = timedelta.min
+EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+
+
+@lru_cache(maxsize=4096)
+def timestamp(start):
+    """Use one instant for recency, launch order and turns, preserving the printed start."""
+    try:
+        stamp = re.sub("[Zz]$", "+00:00", start)
+        if week := re.match(r"^(\d{4})-?W(\d\d)(?:-?(\d))?", stamp):
+            day = datetime.fromisocalendar(int(week[1]), int(week[2]), int(week[3] or 1))
+            stamp = day.date().isoformat() + stamp[week.end():]
+        stamp = re.sub(r"^(\d{4})(\d\d)(\d\d)", r"\1-\2-\3", stamp)
+        stamp = re.sub(r"([ Tt])(\d\d)(\d\d)(\d\d)", r"\1\2:\3:\4", stamp)
+        stamp = re.sub(r"([ Tt])(\d\d)(\d\d)", r"\1\2:\3", stamp)
+        if len(stamp) > 10:
+            stamp = re.sub(r"([+-]\d\d)$", r"\1:00", stamp)
+            stamp = re.sub(r"([+-]\d\d)(\d\d)$", r"\1:\2", stamp)
+        t = datetime.fromisoformat(re.sub(r"[.,](\d+)", lambda m: "." + m[1][:6].ljust(6, "0"), stamp))
+        return (t if t.tzinfo else t.replace(tzinfo=timezone.utc)) - EPOCH
+    except (ValueError, OverflowError):
+        return NO_START
+
+
 def in_company(numbers, others=()):
     """Check whether runtimes took turns on the same machine, model and task in one set. Also try equal-length suffixes if launch counts differ.
     The others argument includes launches without results that still count in the sequence, such as cache builds."""
     sets, more = defaultdict(dict), defaultdict(set)
+    def instants(n):
+        return {timestamp(t) for t in n["told"]["turns"] if t} - {NO_START}
     for x in others:
-        if x.get("apart") or not in_its_turn(x):
+        if x.get("apart") or not in_its_turn(x) or not x.get("start"):
             continue
         side = x.get("runtime"), x.get("program"), (x.get("file") or {}).get("mark"), x.get("release")
-        sets[x.get("set"), x.get("machine"), x.get("model"), x.get("task")].setdefault(side, set()).add(x["start"])
-        more[x.get("set"), x.get("machine"), x.get("task"), side, x.get("context"), encode(x["settings"])].add(x["start"])
+        stamp = timestamp(x["start"])
+        if stamp == NO_START:
+            continue
+        sets[x.get("set"), x.get("machine"), x.get("model"), x.get("task")].setdefault(side, set()).add(stamp)
+        more[x.get("set"), x.get("machine"), x.get("model"), x.get("task"), side, x.get("context"), encode(x["settings"])].add(stamp)
     for n in numbers:
         side = n["runtime"], n["program"], n["file"]["mark"], n["release"]
         if not n["apart"]:
-            sets[n["session"], n["machine"], n["model"], n["task"]].setdefault(side, set()).update(n["told"]["turns"])
+            sets[n["session"], n["machine"], n["model"], n["task"]].setdefault(side, set()).update(instants(n))
     for n in numbers:
         side = n["runtime"], n["program"], n["file"]["mark"], n["release"]
-        mine = sorted({*n["told"]["turns"], *more[n["session"], n["machine"], n["task"], side, n["context"], encode(n["settings"])]})
+        mine = sorted({*instants(n), *more[n["session"], n["machine"], n["model"], n["task"], side, n["context"], encode(n["settings"])]})
         beside = sets[n["session"], n["machine"], n["model"], n["task"]]
         n["told"]["in_company"] = not n["apart"] and any(alternate(mine[-k:], sorted(its)[-k:]) for side, its in beside.items() if side[0] != n["runtime"] for k in (0, min(len(mine), len(its))))
 

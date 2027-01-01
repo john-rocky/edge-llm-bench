@@ -1,13 +1,16 @@
 """What next/for_page.py lays into a table that is chosen already."""
 from pathlib import Path
 import copy
+import subprocess
 import sys
 import json
 import re
 import unittest
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from next import for_page
+from next import for_page, read_lists
 
 STEPS = [[99.95, 0], [9.995, 1], [0, 2]]
 
@@ -18,6 +21,216 @@ def view(**more):
 
 def number(runtime="a", **more):
     return dict(runtime=runtime, release="1", order=None, source="", **more)
+
+
+class NewReleases(unittest.TestCase):
+    def setUp(self):
+        self.data = view(made={"at": "2027-01-02T00:15:00+09:00"})
+        self.data.update(machines=[dict(id="studio", kind="Mac"), dict(id="book", kind="Mac")],
+                         processors=[dict(id="gpu"), dict(id="cpu")], views=[dict(id="newest"), dict(id="fastest")],
+                         runtimes=[dict(id="llama.cpp", label="llama.cpp"), dict(id="mlx", label="MLX")])
+        self.old = dict(runtime="llama.cpp", release="b9", order=[9], day="2026-12-01")
+        self.new = dict(self.old, release="b10", order=[10], day="2026-12-27")
+        self.entry = dict(machine="studio", processor="gpu", runtime="llama.cpp", release="b10", since="2026-12-27")
+        self.base = dict(machine="kind:Mac", runtime="llama.cpp", release="b9")
+        self.move = dict(self.base, release="b10", since="2027-01-01")
+
+    def row(self, *numbers, machine="studio", processor="gpu", runtime="llama.cpp"):
+        ids = []
+        for n in numbers:
+            ids.append(len(self.data["numbers"]) + 1)
+            self.data["numbers"][str(ids[-1])] = dict(n, runtime=runtime)
+        cell = dict(all=ids, show={"newest": {"decode": ids[0]}, "fastest": {"decode": ids[-1]}})
+        self.data["rows"].append(dict(id=str(ids[0]), machine=machine, processor=processor, cells={runtime: cell}))
+
+    def made(self, **lists):
+        return for_page.add(copy.deepcopy(self.data), [], lists)
+
+    def test_six_days_across_new_year_and_only_fastest_shows_it(self):
+        self.row(self.old, self.new)
+        self.assertEqual(self.made().get("new_releases"), [self.entry])
+
+    def test_seven_days_since_the_first_number_in_any_row(self):
+        self.row(self.new, self.old)
+        self.assertEqual(self.made().get("new_releases"), [self.entry])
+        self.row(dict(self.new, day="2026-12-26"))
+        self.assertNotIn("new_releases", self.made())
+
+    def test_one_release_or_two_first_measured_on_the_same_day(self):
+        self.row(self.new)
+        self.row(self.new, dict(self.old, day=self.new["day"]), machine="book")
+        self.assertNotIn("new_releases", self.made())
+        self.row(self.old)
+        self.assertEqual(self.made().get("new_releases"), [self.entry])
+
+    def test_only_the_highest_order_and_no_future_days(self):
+        self.row(self.new, dict(self.new, release="tomorrow", day="2027-01-03", order=[20]), self.old)
+        self.assertEqual(self.made().get("new_releases"), [self.entry])
+        self.data["numbers"]["2"]["day"] = "2026-12-15"
+        self.assertNotIn("new_releases", self.made())
+
+    def test_the_day_is_the_one_written_beside_the_number(self):
+        self.row(dict(self.old, began="2026-12-02"), dict(self.new, began="2026-12-28"))
+        self.assertEqual(self.made().get("new_releases"), [dict(self.entry, since="2026-12-28")])
+        self.data["numbers"]["2"]["began"] = "2027-01-03"
+        self.assertNotIn("new_releases", self.made())
+        self.data["numbers"]["2"]["began"] = None
+        self.assertEqual(self.made()["new_releases"], [self.entry])
+
+    def test_unordered_counts_as_another_release_only(self):
+        self.row(dict(self.old, order=None), self.new, dict(self.new, release="build", day="2027-01-01", order=None))
+        self.assertEqual(self.made().get("new_releases"), [self.entry])
+        self.data["numbers"]["2"]["order"] = None
+        self.assertNotIn("new_releases", self.made())
+
+    def test_apart_and_withheld_cannot_supply_a_first_day(self):
+        self.row(self.new, dict(self.new, day="2026-12-01", apart="set aside"), self.old)
+        self.row(dict(self.new, day="2026-12-03"))
+        self.data["withheld"] = [dict(view=v["id"], row="4", since="2027-01-01") for v in self.data["views"]]
+        self.assertEqual(self.made().get("new_releases"), [self.entry])
+        self.data["numbers"]["3"]["apart"] = "set aside"
+        self.assertNotIn("new_releases", self.made())
+
+    def test_words_alone_do_not_set_a_number_apart(self):
+        self.row(self.new, dict(self.old, words=["also measured"]))
+        self.data["kept_beside"] = [dict(why="also measured")]
+        self.assertEqual(self.made()["new_releases"], [self.entry])
+
+    def test_programs_and_places_in_list_order(self):
+        self.row(self.new, self.old, machine="book")
+        self.row(self.new, self.old, processor="cpu")
+        for program in ("mlx-swift", "mlx-lm"):
+            self.row(dict(self.new, program=program), dict(self.old, program=program), runtime="mlx")
+        self.row(self.new, self.old)
+        lists = {"runtimes": {"mlx": {"counted_apart": ["mlx-lm", "mlx-swift"]}}}
+        py, swift = [dict(self.entry, runtime="mlx", program=p) for p in ("mlx-lm", "mlx-swift")]
+        move = dict(self.move, runtime="mlx", program="mlx-lm", processor="gpu", release="b9")
+        self.assertEqual(self.made(**lists, standards=[move]).get("new_releases"), [
+            self.entry, dict(py, release="b9", since=self.old["day"], regular_since=move["since"]), swift,
+            dict(self.entry, processor="cpu"), dict(self.entry, machine="book")])
+
+    def test_regular_move_to_a_release_measured_weeks_ago(self):
+        self.row(dict(self.new, day="2026-12-10"), self.old)
+        self.assertEqual(self.made(standards=[self.base, self.move]).get("new_releases"),
+                         [dict(self.entry, since="2026-12-10", regular_since="2027-01-01", before="b9")])
+        for lines in ([self.base], [dict(self.move, since="2026-12-26")], [dict(self.move, since="2027-01-03")]):
+            self.assertNotIn("new_releases", self.made(standards=lines))
+
+    def test_before_needs_a_number_of_this_runtime(self):
+        self.row(self.new)
+        self.row(self.old, runtime="mlx")
+        lines = [self.base, self.move]
+        moved = dict(self.entry, regular_since=self.move["since"])
+        self.assertEqual(self.made(standards=lines)["new_releases"], [moved])
+        self.row(self.old, processor="cpu")
+        self.assertEqual(self.made(standards=lines)["new_releases"], [dict(moved, before="b9")])
+
+    def test_program_move_looks_for_before_in_its_runtime(self):
+        self.row(self.old)
+        self.row(dict(self.new, program="mlx-swift"), runtime="mlx")
+        runtimes = {"mlx": {"counted_apart": ["mlx-lm", "mlx-swift"]}, "mlx-swift": {"runtime": "mlx"}}
+        lines = [dict(line, runtime="mlx-swift") for line in (self.base, self.move)]
+        moved = dict(self.entry, runtime="mlx", program="mlx-swift", regular_since=self.move["since"])
+        self.assertEqual(self.made(runtimes=runtimes, standards=lines)["new_releases"], [moved])
+        self.row(dict(self.old, program="mlx-lm"), runtime="mlx")
+        self.assertEqual(self.made(runtimes=runtimes, standards=lines)["new_releases"], [dict(moved, before="b9")])
+
+    def test_own_standard_holds_while_the_kind_moves(self):
+        self.row(self.new, self.old)
+        self.row(self.new, self.old, machine="book")
+        lines = [self.move, dict(self.base, machine="studio")]
+        self.assertEqual(self.made(standards=lines)["new_releases"],
+                         [self.entry, dict(self.entry, machine="book", regular_since=self.move["since"])])
+
+    def test_step_back_for_the_kind_after_a_move_on_one_machine(self):
+        for machine in ("book", "studio"):
+            self.row(self.new, self.old, machine=machine)
+        self.row(dict(self.old, release="b8", order=[8]), machine="book")
+        back = dict(self.base, since="2027-01-02")
+        lines = [back, dict(self.move, machine="studio"), dict(self.base, release="b8"),
+                 dict(self.move, since="2027-01-03")]
+        entry = dict(self.entry, since=self.old["day"], release="b9", regular_since=back["since"])
+        self.assertEqual(self.made(standards=lines).get("new_releases"),
+                         [dict(self.entry, regular_since=self.move["since"], before="b8"),
+                          dict(entry, machine="book", before="b8")])
+
+    def test_processor_wins_on_the_same_day(self):
+        self.row(self.new, self.old)
+        self.row(self.new, self.old, processor="cpu")
+        lines = [self.move, dict(self.move, processor="gpu", release="b9")]
+        moved = dict(self.entry, regular_since=self.move["since"])
+        self.assertEqual(self.made(standards=lines).get("new_releases"),
+                         [dict(moved, release="b9", since=self.old["day"]), dict(moved, processor="cpu")])
+
+    def test_one_history_and_the_day_before_each_change(self):
+        from next import standard
+        self.row(self.new, self.old)
+        self.row(self.new, self.old, machine="book")
+        first = dict(self.move, machine="*", since="2026-12-31")
+        lines = [dict(self.base, machine="*"), first, self.move, dict(self.move, machine="studio", since="2027-01-02")]
+        with patch.object(standard, "history", wraps=standard.history) as history, \
+                patch.object(standard, "for_place", wraps=standard.for_place) as lookup:
+            entries = self.made(standards=lines)["new_releases"]
+        history.assert_called_once()
+        self.assertEqual(lookup.call_count, 7)
+        self.assertEqual(entries, [dict(self.entry, machine=m, regular_since=first["since"], before="b9")
+                                   for m in ("studio", "book")])
+
+    def test_broken_standard_keeps_first_measurement(self):
+        self.row(self.new, self.old)
+        with TemporaryDirectory() as folder:
+            lines = [self.base, self.move, dict(self.move, since="2026-12-32")]
+            Path(folder, "standards.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines))
+            lists = read_lists.read(Path(for_page.__file__).parent / "lists", folder)
+            self.assertEqual(for_page.new_releases(self.data, lists), [self.entry])
+
+    def test_import_both_ways(self):
+        folder = Path(for_page.__file__).parent
+        script = """
+import sys, json
+sys.path.insert(0, sys.argv[1])
+from importlib import import_module
+page = import_module(sys.argv[2] + "for_page")
+lists = import_module(sys.argv[2] + "read_lists").read(sys.argv[3], sys.argv[4])
+print(json.dumps(page.new_releases(json.load(sys.stdin), lists)))
+"""
+        self.data["machines"][0]["id"] = "Mac16,9"
+        self.row(self.new, self.old, machine="Mac16,9")
+        with TemporaryDirectory() as overlay:
+            lines = [self.base, self.move, dict(self.base, machine="Mac16,9", release="b10"),
+                     dict(self.move, machine="Mac16,9", release="b9")]
+            Path(overlay, "standards.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines))
+            for path, prefix in ((folder.parent, "next."), (folder, "")):
+                with self.subTest(prefix=prefix):
+                    run = subprocess.run([sys.executable, "-IB", "-c", script, path, prefix, folder / "lists", overlay],
+                                         input=json.dumps(self.data), capture_output=True, text=True)
+                    self.assertEqual(run.returncode, 0, run.stderr)
+                    self.assertEqual(json.loads(run.stdout), [dict(self.entry, machine="Mac16,9", release="b9",
+                                     since=self.old["day"], before="b10", regular_since=self.move["since"])])
+
+    def test_same_release_twice(self):
+        self.row(self.new, self.old)
+        first = dict(self.move, machine="studio", since="2026-12-30")
+        self.assertEqual(self.made(standards=[self.base, self.move, first])["new_releases"],
+                         [dict(self.entry, regular_since=first["since"], before="b9")])
+        self.assertEqual(self.made(standards=[dict(self.base, release="b10"), self.move])["new_releases"],
+                         [self.entry])
+
+    def test_missing_and_empty_list(self):
+        self.row(self.new, self.old)
+        self.assertEqual(self.made(), self.made(standards=[]))
+        self.assertEqual(self.made().get("new_releases"), [self.entry])
+        self.data.update(new_releases=[self.entry], rows=[])
+        self.assertNotIn("new_releases", self.made())
+
+    def test_sample(self):
+        sample = Path(for_page.__file__).parent / "page/samples/41-new-releases.json"
+        self.data = json.loads(sample.read_text(encoding="utf-8"))
+        expected = self.data.pop("new_releases")
+        gpu = dict(self.base, machine="book", processor="gpu")
+        lines = [gpu, dict(gpu, release="b10", since="2027-01-01"), dict(gpu, processor="cpu", since="2027-01-02")]
+        runtimes = {"llama.cpp": {}, "mlx": {"counted_apart": ["mlx-lm", "mlx-swift"]}}
+        self.assertEqual(self.made(runtimes=runtimes, standards=lines).get("new_releases"), expected)
 
 
 class ForPage(unittest.TestCase):

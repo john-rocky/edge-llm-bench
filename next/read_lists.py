@@ -91,17 +91,22 @@ _KNOWN["builds"] = set(engines.OF_A_BUILD)
 KINDS = {"mac": "Mac", "linux": "Linux", "windows": "Windows", "android": "Android", "ios": "iPhone"}
 MACHINES = tuple(KINDS.values())
 
-def system_builds():
-    """Builds by device and version, dated as in the original timestamps."""
+def system_file():
     path = _HERE.parent / "methodology/device-systems.tsv"
     if not path.is_file() and os.environ.get("BENCH_SOURCE"):
         path = Path(os.environ["BENCH_SOURCE"]) / "methodology/device-systems.tsv"
+    if not path.is_file():
+        raise FileNotFoundError("Missing methodology/device-systems.tsv")
+    return path
+
+
+def system_builds():
+    """Keep every Apple build. The same version can cover both tests and releases."""
     builds = {}
-    if path.is_file():
-        with path.open(encoding="utf-8", newline="") as stream:
-            for r in csv.DictReader(stream, delimiter="\t"):
-                if r["os_build"]:
-                    builds.setdefault((r["device"], r["os_version"]), []).append((r["first_day"], r["last_day"], r["os_build"]))
+    with system_file().open(encoding="utf-8", newline="") as stream:
+        for r in csv.DictReader(stream, delimiter="\t"):
+            if r["platform"] in ("ios", "mac", "ipados") and r["os_build"]:
+                builds.setdefault((r["device"], r["os_version"]), set()).add(r["os_build"])
     return builds
 
 
@@ -599,6 +604,7 @@ class Lists(dict):
             if not single and (not line.strip() or line.lstrip().startswith(b"#")):
                 continue
             at = f"{path}:{n}"
+            row = None
             try:
                 text = line.decode("utf-8")
                 row, end = decoder.raw_decode(text) if text.startswith("{") else (None, -1)
@@ -641,7 +647,7 @@ class Lists(dict):
                         self._used.setdefault(name, set()).update(row)
                     field_notes(name, row, at, unknown, text if single else "", self._used.get(name, frozenset()))
                     _check(name, row, needed)
-                    if name != "runtimes" and (twice := {row.get("mark"), row.get("id")} & set(row.get("also", []))):
+                    if name not in ("runtimes", "standards") and (twice := {row.get("mark"), row.get("id")} & set(row.get("also", []))):
                         row["also"] = [other for other in row["also"] if other not in twice]
                         self.faults.append(f'{at}: "also" repeats {twice.pop()!r}, which the line has already. Take it out of "also".')
                     rows.setdefault(key, []).append((at, row))
@@ -656,9 +662,13 @@ class Lists(dict):
                 self._break(f"{at}: {e}")
             except ValueError as e:
                 self.faults.append(f"{at}: {e}")
-                if name == "standards" and row.get("runtime") and row.get("machine"):
-                    # A missing release still rules out this place.
-                    self.bad_standards.append((self._folders.index(path.parent), row, self.faults[-1]))
+            else:
+                continue
+            if name == "standards":
+                # Report a line without a place, but never treat a missing machine as "*".
+                if not isinstance(row, dict) or not row.get("runtime") or not row.get("machine"):
+                    row = {}
+                self.bad_standards.append((self._folders.index(path.parent), row, self.faults[-1]))
         self.notes.extend(unknown.values())
 
     def _break(self, fault):

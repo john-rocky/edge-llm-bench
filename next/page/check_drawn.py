@@ -63,6 +63,7 @@ class Report:
         self.kinds = collections.Counter()
         self.first = []
         self.findings = []
+        self.bad_releases = set()
         self.line = None
 
     def record(self, kind, message):
@@ -80,7 +81,14 @@ class Report:
             self.asked[kind].update(keys)
         self.destinations.update(other.destinations)
         self.count += other.count
-        self.findings.extend(other.findings)
+        # A bad paragraph may recur in many draws. Leave out its entry once.
+        for fault in other.findings:
+            if fault.get("of") == "new_releases":
+                at = tuple(fault["at"])
+                if at in self.bad_releases:
+                    continue
+                self.bad_releases.add(at)
+            self.findings.append(fault)
         self.kinds.update(other.kinds)
         self.places += other.places
         self.first.extend(other.first[:40-len(self.first)])
@@ -100,7 +108,7 @@ class Report:
         for message in chosen[:40]:
             print(message)
 
-    def fault(self, field, got, want, row=None, runtime=None, *, element=None):
+    def fault(self, field, got, want, row=None, runtime=None, *, element=None, release_at=None):
         self.count += 1
         kind = re.sub(r"\d+", "#", field)
         kind = re.sub(r"^(letter title|data-mark text) [a-z]+$", r"\1", kind)
@@ -142,6 +150,8 @@ class Report:
             finding["row"] = rid
         elif field.startswith("table lines"):
             finding["of"] = "list"
+        if release_at is not None:
+            finding = dict(of="new_releases", at=release_at, text=message)
         self.findings.append(finding)
         self.record(kind, message)
 
@@ -269,7 +279,7 @@ class Document(HTMLParser):
                        "data-said", "data-star", "data-stars", "data-common", "data-compared",
                        "data-differs", "data-differs-count", "data-width", "data-since",
                        "data-what", "data-unsettled", "data-colour", "data-withheld",
-                       "data-left-out", "data-number", "data-to", "data-open"}:
+                       "data-left-out", "data-number", "data-to", "data-open", "data-new-release"}:
                 self.origins[key].append(e)
         self.current.children.append(e)
         if tag not in VOID:
@@ -589,6 +599,9 @@ class Catalogue:
             self.withheld[entry["view"]][rid] = dict(names, id=rid, cells={}, since=entry["since"], runtimes=own)
         self.table_modes = [v for v in self.modes if v not in self.withheld
                             or len(self.withheld[v]) != view["withheld_of"][v]]
+        # A choice of task, pair, measure or model never changes a place's totals.
+        self.release_counts = {(mode, i): release_counts(view, entry, mode, self.withheld.get(mode, ()))
+                               for i, entry in enumerate(view.get("new_releases", ())) for mode in self.modes}
         self.choices = {}
         self.pools = collections.defaultdict(list)
         for axes, rows in self.parts:
@@ -1883,7 +1896,7 @@ def adjacent(element, before, boundary=None):
         items = siblings[:index] if before else siblings[index+1:]
         chunk = [item if isinstance(item, str) else item.text()
                  for item in items if isinstance(item, str) or
-                 item.tag not in ("script", "style", "template")]
+                 item.tag not in ("script", "style", "template") and "data-new-release" not in item.attrs]
         pieces = chunk + pieces if before else pieces + chunk
         element = element.parent
     return clean(" ".join(pieces))
@@ -2311,6 +2324,55 @@ def frequent(values):
 
 def shown(row, t, v, m):
     return row["cells"].get(t, {}).get("show", {}).get(v, {}).get(m)
+
+
+def release_counts(view, entry, mode, withheld):
+    """Count shown rows once. Names also come from numbers in Details."""
+    hit = total = 0
+    names = collections.defaultdict(set)
+    today = view["made"]["at"][:10]
+    for row in view["rows"]:
+        if row["machine"] != entry["machine"] or row["processor"] != entry["processor"] or row["id"] in withheld:
+            continue
+        cell = row["cells"].get(entry["runtime"], {})
+        picks = cell.get("show", {}).get(mode, {}).values()
+        shown = set()
+        for ref in cell.get("all") or ():
+            n = view["numbers"][str(ref)]
+            if n.get("apart") or printed_date(n) > today:
+                continue
+            if "program" in entry and n.get("program") != entry["program"]:
+                continue
+            names[n["release"]].add(release_name(n))
+            if ref in picks:
+                shown.add(n["release"])
+        total += bool(shown)
+        hit += entry["release"] in shown
+    return hit, total, {r: next(iter(labels)) for r, labels in names.items() if len(labels) == 1}
+
+
+def release_text(entry, labels, made, hit, total, names, words):
+    """Use a short name only when it is the same for every build here."""
+    runtime = labels["runtime"][entry["runtime"]]
+    release = names.get(entry["release"], entry["release"])
+    if program := entry.get("program"):
+        suffix = " " + entry["release"]
+        if release.endswith(suffix):
+            program, release = release.removesuffix(suffix), entry["release"]
+        elif program.startswith(entry["runtime"] + "-"):
+            program = program[len(entry["runtime"]) + 1:]
+            program = program[:1].upper() + program[1:]
+        runtime += " " + program
+    before = entry.get("before")
+    text = words["releaseFirst"]
+    if "regular_since" in entry:
+        text += words["releaseRegular"] + (words["releaseBefore"] if before else "")
+    count = "releaseOne" if total == 1 else "releaseAll" if hit == total else "releaseSome"
+    return (text + ". " + words[count]).format(
+        runtime=runtime, release=release, machine=labels["machine"][entry["machine"]],
+        processor=labels["processor"][entry["processor"]], since=day(entry["since"], made),
+        regular=day(entry["regular_since"], made) if "regular_since" in entry else "",
+        before=names.get(before, before), n=f"{hit:,}", total=f"{total:,}")
 
 
 def plain_claims(report, cat):
@@ -2925,10 +2987,46 @@ class Grid:
         if report.count == before:
             report.asked["withheld"].add((self.v, row["id"]))
 
+    def new_releases(self, doc, expected):
+        if not self.view.get("new_releases") and not doc.origins["data-new-release"]:
+            return
+        lines = collections.defaultdict(list)
+        for p in doc.origins["data-new-release"]:
+            lines[p.attrs["data-new-release"]].append(p)
+        locations = {}
+        for table in doc.origins["data-part"]:
+            anchor = table.parent if table.parent.has("scroll") else table
+            siblings = anchor.parent.elements()
+            for item in siblings[siblings.index(anchor)+1:]:
+                if not {"data-note", "data-said", "data-new-release"}.intersection(item.attrs):
+                    break
+                locations[item] = table.attrs["data-part"]
+        for i, entry in enumerate(self.view.get("new_releases", ())):
+            at = [entry.get(k) for k in ("machine", "processor", "runtime", "program")]
+            name = " ".join(at[:2])
+            hit, total, names = self.cat.release_counts[self.v, i]
+            found = lines.pop(str(i), [])
+            needed = int(name in expected and hit > 0)
+            if len(found) != needed:
+                got, want = len(found), needed
+            elif not needed:
+                continue
+            elif found[0].tag != "p" or found[0] in doc.hidden or locations.get(found[0]) != name:
+                got, want = found[0].text(), "a visible paragraph below " + name
+            else:
+                got = found[0].text()
+                want = release_text(entry, self.labels, self.made, hit, total, names, self.words)
+                if got == clean(want):
+                    continue
+            self.report.fault(f"new_releases[{i}]", got, want, release_at=at)
+        for i in lines:
+            self.report.fault("data-new-release", i, "an entry in the list", release_at=[None]*4)
+
     def check(self, doc):
         report = self.report
         for e in doc.hidden:
-            report.fault("hidden " + e.tag, (e.attrs, e.text()), "visible in draw")
+            if "data-new-release" not in e.attrs:
+                report.fault("hidden " + e.tag, (e.attrs, e.text()), "visible in draw")
         for style in doc.tags["style"]:
             report.fault("unexpected style in draw", style.text(), "stylesheet in index.html")
         for table in doc.tags["table"]:
@@ -2983,6 +3081,7 @@ class Grid:
                 apart[name] = matched
             else:
                 expected[name] = rows, eligible
+        self.new_releases(doc, expected)
         self.check_withheld(doc)
         expected = self.machine_folds(doc, expected)
         if not self.whole:
@@ -3078,7 +3177,7 @@ class Grid:
         row, said, notes = self.tails[table]
         anchor = table.parent if table.parent.has("scroll") else table
         siblings = anchor.parent.elements()
-        following = siblings[siblings.index(anchor)+1:]
+        following = [e for e in siblings[siblings.index(anchor)+1:] if "data-new-release" not in e.attrs]
         if said:
             box = following.pop(0) if following else None
             if not box or box.tag != "div" or "data-said" not in box.attrs:
@@ -3119,6 +3218,7 @@ class Grid:
 
     def page_text(self, doc, differences, change_text, missing):
         blocks = {t: "[table]" for t in doc.origins["data-part"]}
+        blocks.update(dict.fromkeys(doc.origins["data-new-release"], ""))
         wanted = [self.view.get("title") or self.words["title"],
                   MEANING["updated"], self.made_day, "·", self.view["made"]["source"],
                   *(x["label"] for x in self.view.get("links", [])),

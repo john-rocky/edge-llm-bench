@@ -1,7 +1,9 @@
 """Evidence for choosing between otherwise equivalent sets of launches."""
 from collections import defaultdict
-from math import isfinite
+from datetime import timedelta
 from .column import encode
+
+NO_START = timedelta.min
 
 
 def grade(counts, planned):
@@ -19,7 +21,7 @@ class Runs:
         for x,passes,(stamp,_) in zip(launches,samples,starts):
             block = x.get("made_again")
             blocks[block].append(len(passes))
-            if block != "again" and "refused" not in x and isfinite(stamp):
+            if block != "again" and "refused" not in x and stamp != NO_START:
                 self.starts.append(stamp)
         # The unlabeled launches form their own block for selection only.
         self.complete = any(len(counts) >= need.get("launches",0)
@@ -65,7 +67,7 @@ def find_turns(numbers, sequence_only, files):
     sides = defaultdict(lambda: defaultdict(set))
     extra = defaultdict(list)
     for x, stamp in sequence_only:
-        if "refused" in x or x.get("made_again") == "again" or x.get("apart") or not isfinite(stamp):
+        if "refused" in x or x.get("made_again") == "again" or x.get("apart") or stamp == NO_START:
             continue
         if not all(x.get(k) for k in ("set", "machine", "model", "task", "runtime", "file")):
             continue
@@ -91,8 +93,10 @@ def find_turns(numbers, sequence_only, files):
 
 
 def near(a, b):
+    if NO_START in (a.begin, b.begin):
+        return False
     gap = max(a.begin,b.begin) - min(a.end,b.end)
-    return gap <= 36 * 3600
+    return gap <= timedelta(hours=36)
 
 
 def preferred(alike):

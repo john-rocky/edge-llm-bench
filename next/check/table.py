@@ -9,7 +9,7 @@ if not __package__:
 from . import plain, today as current
 from .column import read, lines, encode, unique, invalid
 from .compare import width
-from .evidence import Evidence, AXES, instant, ordered, PRIVATE
+from .evidence import Evidence, AXES, instant, local_time, ordered, PRIVATE
 from .plain import place
 from .rules import Replay
 from .page import Page, answers_text, orders
@@ -51,23 +51,30 @@ def check_bits(launches, files, errors):
     errors.locate()
 
 
-def check_began(launches, errors):
-    """Even an excluded launch can be the first start of its machine's set."""
+def check_began(launches, errors, impossible):
+    """A failed launch can be the first start of its machine's set. One with an impossible start cannot."""
     if not any("began" in x for x in launches):
         return
     groups = defaultdict(list)
     for x in launches:
         groups[x.get("machine"), x.get("set")].append(x)
-    dates = defaultdict(dict)
+    dates = defaultdict(lambda: defaultdict(set))
     for (machine, name), group in groups.items():
-        first = min((x for x in group if x.get("start")), key=instant, default=None)
-        if first:
-            # Compare instants, but keep the date on the original clock.
-            dates[name][machine] = first["start"][:10]
+        starts = [x for x in group if x.get("start") and local_time(x["start"]) and not impossible(x)]
+        if not starts: continue
+        # A legacy bare date can supply a day but cannot establish which
+        # instant came first. Check the first timed start separately.
+        first = min(starts, key=instant)
+        dates[name][machine].add(local_time(first["start"]).date().isoformat())
+        if not local_time(first["start"]).tzinfo:
+            timed = [x for x in starts if local_time(x["start"]).tzinfo]
+            if timed:
+                date = local_time(min(timed, key=instant)["start"]).date()
+                dates[name][machine].add(date.isoformat())
     for (machine, name), group in groups.items():
         local = dates[name].get(machine)
         # A machine without a start may share another machine's set date.
-        allowed = [local] if local else sorted(set(dates[name].values()))
+        allowed = sorted(local or set().union(*dates[name].values()))
         bad = [x for x in group if "began" in x and x["began"] not in allowed]
         if bad:
             errors.locate(launches=[x["id"] for x in bad])
@@ -420,8 +427,10 @@ class Audit:
     def left_out(self):
         b = self.b
         left = self.view["left_out"]
-        # Without the list of the records nobody can say which files these are.
-        rest = [e for e in left[len(b.left):] if e.get("launches") == 0 or e.get("why") == plain.TEST_SYSTEM] if self.receipts is None else self.receipts
+        rest = self.receipts
+        if rest is None:
+            plain.without_manifest(left, self.errors)
+            rest = [e for e in left[len(b.left):] if e.get("launches") == 0]
         self.check("Page","left out count",len(left),len(b.left)+len(rest))
         base = b.options.get("source_base") or ""
         named = lambda entry: (str(entry.get("source")),str(entry.get("why")))
@@ -438,6 +447,7 @@ class Audit:
             self.check(loc,"what",entry.get("what",ABSENT),described(key,xs))
             source = min(p for x in xs for p in x["source"])
             self.check(loc,"source",entry.get("source"),base+source)
+        self.check("Left out","total launches",sum(e.get("launches",1) for e in left),b.excluded_starts)
 
     def check_manifest(self,records,inputs,where):
         b = self.b
@@ -492,10 +502,7 @@ class Audit:
     def destinations(self,where):
         # The internal launch mapping is optional evidence in addition to inputs.
         expected = {lid:[] if n.id is None else [n.id] for lid,n in self.b.support.items() if n.id is not None or lid in where}
-        expected.update({lid:PRIVATE for (_,lid),reason in self.b.sources.items() if reason==PRIVATE})
-        for key,xs in self.b.left.items():
-            for x in xs:
-                expected[x["id"]] = key[-1]
+        expected.update({lid:reason for (_,lid),reason in self.b.sources.items() if reason})
         for lid in sorted(expected.keys() | where.keys()):
             self.errors.locate(launch=lid)
             self.check(f"Launch {lid}","where",where.get(lid,ABSENT),expected.get(lid,ABSENT))
@@ -813,8 +820,9 @@ class Review(list):
     """Check the final public claims against the first replay and the previous page."""
     def omissions(self,view,omitted,before,stamp):
         since = {(e["view"],e["row"]):min(e["since"],stamp["at"][:10]) for e in before.get("withheld",())}
-        counts = {v: len(ids | {r for w,r in omitted["rows"] if w == v}) for v,ids in self.counts.items()}
-        rows = [dict(view=v,row=r,since=since.get((v,r),stamp["at"][:10])) for v,r in sorted(omitted["rows"])]
+        counts = {v: len(ids) for v,ids in self.counts.items()}
+        rows = [dict(view=v,row=r,since=since.get((v,r),stamp["at"][:10]))
+                for v,r in sorted(omitted["rows"]) if r in self.counts[v]]
         parts = [dict(view=v,of=k) for v,k in sorted(omitted["parts"])]
         for field,want in (("made",stamp),("withheld",rows),("withheld_parts",parts),("withheld_of",counts)):
             if encode(view.get(field)) != encode(want):
@@ -859,8 +867,8 @@ def faults(launches,lists,view,pairs,inputs,options=None,*,where=None,records=No
     audit = None
     try:
         xs = list(launches)
-        check_began(xs,errors)
-        b = Evidence(xs,lists,options)
+        b = Evidence(xs,lists,options,made_at=view.get("made",{}).get("at"))
+        check_began(xs,errors,b.start_reason)
         check_bits(xs,b.files,errors)
         audit = Audit(b,view,errors,omitted)
         audit.lost = {n for n in b.numbers if where is not None and all(where.get(i,[]) == [] for i in n.ids)}
@@ -889,7 +897,7 @@ def faults(launches,lists,view,pairs,inputs,options=None,*,where=None,records=No
             n = b.support.get(x["id"])
             return b.names[n.row] if n else None
         audit.display = plain.inspect(xs,b.lists,*audit.reference_docs(pairs),inputs,structure,
-                                      audit.sources,exclusions,row_of,omitted,affected)
+                                      audit.sources,exclusions,row_of,omitted,affected,(options or {}).get("session_roots"))
         audit.catalogs()
         audit.map_rows()
         audit.records(inputs,xs)
@@ -954,6 +962,8 @@ def main():
             if args.records.is_dir():
                 options.setdefault("source",args.records.resolve().name)
                 records = [p.relative_to(args.records).as_posix() for p in args.records.rglob("*") if p.is_file()]
+                records = [p for p in records if Path(p).name != "session_provenance.txt"]
+                options["session_roots"] = {"":args.records}
             else:
                 records = manifest(args.records)
         errors = faults([x for _,x in lines(args.launches)],read(*args.lists),*docs,options,

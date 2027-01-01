@@ -1,7 +1,11 @@
 """Reconstruct launch equivalence classes before looking at any cell."""
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from functools import lru_cache
+from math import isfinite
 from decimal import Decimal
+import json
+from pathlib import Path
 import re
 from statistics import median
 from next import read_lists
@@ -13,6 +17,10 @@ from .readings import positive, present, printed, readings, summarize
 from . import cautions, own, sets
 from .words import CIRCLES, another_length, clock_words, uncoloured, unfinished
 
+LIMITS = json.loads((Path(__file__).resolve().parents[1] / "lists/launch_limits.json").read_text(encoding="utf-8"))
+START = LIMITS["start"]
+MEASURES = LIMITS["measures"]
+EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 BASE = ("machine", "processor", "model", "task")
 AXES = BASE + ("condition", "runtime")
 DEFAULT = {v: dict(id=v, label="Same day" if v == "day" else v.title(), pick="fastest" if v == "fastest" else "newest",
@@ -34,14 +42,34 @@ def metadata(x, lists):
                  release_day=line.get("day",x.get("release_day")))
     return x
 
-def instant(x):
-    if not x.get("start"):
-        return float("-inf")
+
+@lru_cache(maxsize=4096)
+def local_time(text):
+    """Read the device clock before converting to an instant, including on Python 3.9."""
     try:
-        d = datetime.fromisoformat(x["start"].replace("Z", "+00:00"))
-    except ValueError:  # Python 3.9 needs help with times such as 11:00:00.1+0530.
-        d = datetime.strptime(x["start"], "%Y-%m-%dT%H:%M:%S.%f%z")
-    return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp()
+        week = re.match(r"^(\d{4})-?W(\d\d)(?:-?(\d))?", text)
+        if week:
+            day = datetime.fromisocalendar(int(week[1]), int(week[2]), int(week[3] or 1))
+            text = day.date().isoformat() + text[week.end():]
+        text = re.sub(r"^(\d{4})(\d\d)(\d\d)", r"\1-\2-\3", text)
+        text = re.sub("[Zz]$", "+00:00", text)
+        text = re.sub(r"([ Tt])(\d\d)(\d\d)(\d\d)?", lambda m:
+                      m[1]+m[2]+":"+m[3]+(":"+m[4] if m[4] else ""), text)
+        if len(text) > 10:
+            text = re.sub(r"([+-]\d\d)$", r"\1:00", text)
+            text = re.sub(r"([+-]\d\d)(\d\d)$", r"\1:\2", text)
+        text = re.sub(r"[.,](\d+)", lambda m: "." + m[1][:6].ljust(6, "0"), text)
+        return datetime.fromisoformat(text)
+    except (ValueError, OverflowError):
+        return None
+
+
+def instant(x):
+    # Subtraction retains microseconds even when converting to UTC would overflow.
+    d = local_time(x["start"]) if x.get("start") else None
+    if d is None: return sets.NO_START
+    return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)) - EPOCH
+
 
 def aggregate(xs, samples):
     pools, tokens = defaultdict(list), defaultdict(list)
@@ -324,7 +352,7 @@ class Evidence:
             return self.aside_rank.get(self.aside(word).get("id"), len(self.aside_rank)), word
         return sorted(words, key=position)
 
-    def __init__(self, launches, lists, options=None):
+    def __init__(self, launches, lists, options=None, *, made_at=None):
         self.lists, self.short_names = read(lists), {}
         self.aside_cache = {}
         cautions.validate(self.lines("cautions"))
@@ -336,6 +364,8 @@ class Evidence:
             self.allowance_lines[line["fact"]].append(line)
         self.width_cache, self.allowance_cache = {}, {}
         self.options = {k:v["value"] for k,v in self.lines("options").items()} | (options or {})
+        at = self.options.get("at", made_at)
+        self.last_start = instant({"start": at}) + timedelta(hours=START["hours_ahead"]) if at else timedelta.max
         self.orders = self.options.get("orders", True)
         self.files = Files(self.lists, (x for x in launches if self.options.get("inside") or
                            self.lines("machines").get(x.get("machine"),{}).get("public") is not False))
@@ -348,8 +378,35 @@ class Evidence:
         if self.orders:
             self.attach_bounds(launches)
 
+    def start_reason(self, x):
+        text = x.get("recorded_start", x.get("start"))
+        when = local_time(text) if text else None
+        if when is None: return
+        if when.year < START["first_year"]:
+            return START["early"]
+        if not when.tzinfo:
+            # At UTC+14 a bare wall time has its earliest possible instant.
+            offset = 0 if text.endswith(("Z", "z")) else 14
+            when = when.replace(tzinfo=timezone(timedelta(hours=offset)))
+        if when - EPOCH > self.last_start:
+            return START["late"]
+
     def samples(self, x):
-        reason = x.get("broken") or next(("The record does not say its "+k for k in
+        # Reconstruct these omissions without relying on the reader's verdict.
+        if reason := self.start_reason(x):
+            return [], reason
+        for p in x.get("passes") or ():
+            if p.get("counts") is not True:
+                continue
+            if positive(p.get("ttft_s")) and not isfinite(1000 * float(p["ttft_s"])):
+                return [], LIMITS["overflow"]
+            values = p.get("values") or {}
+            for name, bounds in MEASURES.items():
+                for value in (p.get("reported", {}).get(name), (values.get(name) or {}).get("v")):
+                    if positive(value) and not bounds.get("minimum", 0) <= value <= bounds.get("maximum", float("inf")):
+                        return [], bounds["why"]
+        broken = None if (x.get("known") or {}).get("broken") == "list" else x.get("broken")
+        reason = broken or next(("The record does not say its "+k for k in
                  (*BASE,"runtime","file","day","passes") if x.get(k) in (None,"")), None)
         ps = x.get("passes") or []
         samples = [(p, readings(p,self.lists.get("measures"))) for p in ps if p.get("counts") is True]
@@ -368,10 +425,10 @@ class Evidence:
         stamp = tie(x,[x])
         if key not in self.broken or stamp < self.broken[key][0]:
             self.broken[key] = stamp,reason
-        self.left.setdefault((*base,rt,x.get("set"),x.get("release"),reason), []).append(x)
 
     def group_launches(self, launches):
         groups, seen, newest_kind, measures = defaultdict(list), set(), {}, set()
+        excluded = defaultdict(list)
         sequence_only = []
         self.kinds = {k:v.get("kind") for k,v in self.lines("machines").items()}
         self.processor_labels = {}
@@ -400,7 +457,8 @@ class Evidence:
                 self.processor_labels.setdefault(x["processor"], label)
             if reason:
                 self.exclude(x, base, rt, reason)
-                if x.get("in_sequence") is True:
+                excluded[lid.removesuffix("#first")].append((x,base,rt,reason))
+                if x.get("in_sequence") is True and not self.start_reason(x):
                     sequence_only.append((x, instant(x)))
                 continue
             # Use full conditions before projecting onto columns, including facts marked apart=false.
@@ -411,6 +469,11 @@ class Evidence:
                 self.kept.setdefault((*base,rt,x.get("set"),x.get("release"),x["apart"]), []).append(x)
             if "measures" not in self.lists:
                 measures.update(m for _,values in samples for m in values)
+        self.excluded_starts = len(excluded)
+        for parts in excluded.values():
+            why = " ".join(sorted({reason for *_,reason in parts}))
+            for x,base,rt,_ in parts:
+                self.left.setdefault((*base,rt,x.get("set"),x.get("release"),why), []).append(x)
         self.measures = self.lists.get("measures",{m:dict(id=m,label=m) for m in sorted(measures)})
         return groups, sequence_only
 

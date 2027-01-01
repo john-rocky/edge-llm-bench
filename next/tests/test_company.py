@@ -8,6 +8,7 @@ from next import measurements
 
 
 def number(runtime, *turns, apart=None):
+    turns = [f"2026-03-01T00:00:0{t}Z" if len(t) == 1 else t for t in turns]
     return dict(runtime=runtime, program="p", file={"mark": runtime}, release="1", session="s", machine="m", model="q", task="t", context="usual", settings={}, apart=apart, told=dict(turns=list(turns)))
 
 
@@ -35,7 +36,7 @@ class Company(unittest.TestCase):
         for more, turns in ((dict(), True), (dict(refused=True), False), (dict(made_again="again"), False), (dict(apart="kept beside its set, not counted in it"), False)):
             with self.subTest(more):
                 a, b = number("a", "4"), number("b", "2", "3")
-                start = dict({k: a[k] for k in ("runtime", "program", "file", "release", "machine", "model", "task", "context", "settings")}, set="s", start="1", in_sequence=True, **more)
+                start = dict({k: a[k] for k in ("runtime", "program", "file", "release", "machine", "model", "task", "context", "settings")}, set="s", start="2026-03-01T00:00:01Z", in_sequence=True, **more)
                 measurements.in_company([a, b], [start])
                 self.assertEqual([a["told"]["in_company"], b["told"]["in_company"]], [turns] * 2)
 

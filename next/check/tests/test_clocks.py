@@ -79,11 +79,11 @@ class Clocks(Witness):
                       "a", m=FIRST)
 
     def test_small_seconds_without_exponent_and_unknown_reply_length(self):
-        self.left[RATE]["v"] = 1250000
-        self.b["passes"][0]["values"][RATE]["v"] = 1000000
-        self.x["outside_s"] = 0.000016
+        self.left[RATE]["v"] = 625000
+        self.b["passes"][0]["values"][RATE]["v"] = 500000
+        self.x["outside_s"] = 0.000032
         self.good(self.a,self.b)
-        self.decision("open", f"Runtime 2: could be worse, at 1,050,000 (0.000016 {DELAY})", "a")
+        self.decision("open", f"Runtime 2: could be worse, at 525,000 (0.000032 {DELAY})", "a")
         del self.a["passes"][0]["reply_tokens"]
         self.good(self.a,self.b)
         self.decision("a")

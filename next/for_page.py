@@ -5,8 +5,9 @@ every word and every name where the choice laid it.
 """
 
 from collections import defaultdict
+from datetime import date, timedelta
 from functools import lru_cache
-from itertools import combinations
+from itertools import combinations, product
 import re
 from urllib.parse import quote
 from copy import deepcopy
@@ -17,6 +18,7 @@ scoring = import_module((__package__ + "." if __package__ else "") + "scoring")
 
 selection = import_module((__package__ + "." if __package__ else "") + "selection")
 fields = import_module((__package__ + "." if __package__ else "") + "fields")
+standard = import_module((__package__ + "." if __package__ else "") + "standard")
 
 
 # A person's own folder: /Users/ada, /home/ada, C:\Users\ada, also through /mnt/c. At the start of an argument the name can hold a blank.
@@ -264,10 +266,11 @@ def _head(view, lists):
     else:
         view.pop("links", None)
     notes = [{key: deepcopy(note[key]) for key in ("title", "text", "link", "table") if key in note} for note in lists.get("notes", {}).values()]
-    if notes:
-        view["notes"] = notes
-    else:
-        view.pop("notes", None)
+    for field, entries in (("notes", notes), ("new_releases", new_releases(view, lists))):
+        if entries:
+            view[field] = entries
+        else:
+            view.pop(field, None)
     _conditions(view, lists.get("columns", {}))
     for runtime in view.get("runtimes", ()) if "runtimes" in lists else ():
         if runtime["id"] not in lists["runtimes"]:
@@ -321,6 +324,84 @@ def _not_yet(view):
         views = {mode: missing for mode, missing in views.items() if missing}
         if views:
             entries.append({"machine": newer, "processor": place[0], "task": place[1], "at": earlier, "views": views})
+    return entries
+
+
+def _release_places(view, runtimes, today):
+    """First days and release orders from all public numbers, including those in Details."""
+    programs = {r["id"]: runtimes.get(r["id"], {}).get("counted_apart") for r in view["runtimes"]}
+    withheld = defaultdict(set)
+    for entry in view.get("withheld", ()):
+        withheld[entry["row"]].add(entry["view"])
+    days, ranked = defaultdict(dict), defaultdict(dict)
+    for row in view["rows"]:
+        if row["id"] in withheld and len(withheld[row["id"]]) == len(view["views"]):
+            continue
+        for runtime, cell in row["cells"].items():
+            for i in cell.get("all") or ():
+                n = view["numbers"][str(i)]
+                day = n.get("began") or n["day"]
+                if n.get("apart") or day > today:
+                    continue
+                program = n.get("program") if programs[runtime] else None
+                place = row["machine"], row["processor"], runtime, program
+                release, order = n["release"], n.get("order")
+                days[place][release] = min(days[place].get(release, day), day)
+                if order is not None:
+                    ranked[place][release] = max(ranked[place].get(release, order), order)
+
+    for machine, processor, runtime in product(view["machines"], view["processors"], programs):
+        for program in programs[runtime] or (None,):
+            place = machine["id"], processor["id"], runtime, program
+            if place in ranked:
+                yield place, machine.get("kind"), days[place], ranked[place]
+
+
+def _regular_move(lists, lines, today, start, kind, place):
+    """Find the last change of release, even if a narrower line kept the same release."""
+    def on(day):
+        return standard.for_place(lists, today=day, kind=kind, lines=lines, **place)
+
+    try:
+        line = on(today)
+        while line and line.get("since", "") >= start:
+            previous = on((date.fromisoformat(line["since"]) - timedelta(days=1)).isoformat())
+            if not previous or previous["release"] != line["release"]:
+                return line, previous
+            line = previous
+    except ValueError:
+        pass  # The build reports the bad line once, even if it fits several places.
+    return None, None
+
+
+def new_releases(view, lists):
+    """Prefer a recent move in the regular runs. Otherwise use the highest release measured here."""
+    today = view.get("made", {}).get("at", "")[:10]
+    if not today:
+        return []
+    start = (date.fromisoformat(today) - timedelta(days=6)).isoformat()
+    lines = getattr(lists, "standard_lines", None)
+    if lines is None:
+        lines = tuple(standard.history(lists))
+    entries = []
+    for (m, p, runtime, program), kind, first, orders in _release_places(view, lists.get("runtimes", {}), today):
+        entry = dict(machine=m, processor=p, runtime=runtime)
+        if program is not None:
+            entry["program"] = program
+        move, before = _regular_move(lists, lines, today, start, kind, entry)
+        if move:
+            release = move["release"]
+            if release not in orders:
+                continue
+            entry["regular_since"] = move["since"]
+            if before and any(n["runtime"] == runtime and n["release"] == before["release"]
+                              for n in view["numbers"].values()):
+                entry["before"] = before["release"]
+        else:
+            release = max(orders, key=orders.get)
+            if first[release] < start or min(first.values()) >= first[release]:
+                continue
+        entries.append(dict(entry, release=release, since=first[release]))
     return entries
 
 

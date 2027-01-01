@@ -28,7 +28,7 @@ def _name(value):
     return value if value.isprintable() else json.dumps(value)[1:-1]
 
 
-def _day(value):
+def calendar_day(value):
     if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
         try:
             return date.fromisoformat(value)
@@ -310,7 +310,7 @@ class _Check:
             self.error(where + ("link",), "expected an HTTPS URL or an empty string")
 
     def day(self, value, where):
-        result = _day(value)
+        result = calendar_day(value)
         if result is None:
             self.error(where, "expected a real date in YYYY-MM-DD form")
         return result
@@ -870,7 +870,7 @@ class _Check:
         rows = root.get("rows")
         known = {str(r.get("id")) for r in rows if isinstance(r, dict)} if isinstance(rows, list) else None
         made = _at(root, "made", "at")
-        today = _day(made[:10]) if isinstance(made, str) else None
+        today = calendar_day(made[:10]) if isinstance(made, str) else None
         for i, entry in enumerate(self.array(root.get("withheld", []), ("withheld",))):
             where = ("withheld", i)
             if not isinstance(entry, dict):
@@ -1177,6 +1177,31 @@ class _Check:
                     if type(n) is not int or n < 0 or (type(limit) is int and n > limit):
                         self.error(path + (field,), f"expected a whole number from 0 up, no more than {whole}")
 
+    def new_releases(self, root):
+        """One entry per place. The first measurement and the move have separate dates."""
+        seen, named = set(), {}
+        for i, item in enumerate(self.array(root.get("new_releases", []), ("new_releases",))):
+            where = ("new_releases", i)
+            if not isinstance(item, dict):
+                self.error(where, "expected an object")
+                continue
+            for key in ("machine", "processor", "runtime"):
+                self.reference(item.get(key), key + "s", where + (key,))
+            self.fields(item, where, ["release"] + [k for k in ("program", "before") if k in item])
+            self.day(item.get("since"), where + ("since",))
+            if "regular_since" in item:
+                self.day(item["regular_since"], where + ("regular_since",))
+            elif "before" in item:
+                self.error(where + ("before",), "before requires regular_since")
+            place = tuple(item.get(k, "") for k in ("machine", "processor", "runtime", "program"))
+            if all(isinstance(k, str) for k in place):
+                runtime = item.get("runtime")
+                if named.setdefault(runtime, "program" in item) != ("program" in item):
+                    self.error(where, "name the program on every entry of this runtime or on none")
+                if place in seen:
+                    self.error(where, "place listed twice")
+                seen.add(place)
+
     def unordered(self, root):
         """How many shown numbers of a runtime are of builds that have no place among the releases."""
         seen = set()
@@ -1335,6 +1360,7 @@ class _Check:
             self.differences(root)
             self.unordered(root)
             self.releases(root)
+            self.new_releases(root)
         for key in self.numbers:
             if key not in self.used:
                 self.error(("numbers", key), "no cell names this number in all")

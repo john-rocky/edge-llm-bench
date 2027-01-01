@@ -94,7 +94,7 @@ class Table:
         return col, binding
 
     def collect(self, launches):
-        groups, failures, columns = defaultdict(list), defaultdict(list), {}
+        groups, starts, columns = defaultdict(list), defaultdict(list), {}
         for x in launches:
             if label := x.get("processor"):
                 x["processor"] = "-".join(label.split())
@@ -117,7 +117,7 @@ class Table:
                     self.catalog[f].setdefault(k, dict(id=k, label=label if f == "processor" else k))
             if reason:
                 self.where[ident] = reason
-                failures[(*base, r, x.get("set"), x.get("release"), reason)].append(x)
+                starts[(*base, r, x.get("set"), x.get("release"), ident.removesuffix("#first"))].append(x)
                 if r:
                     self.failures[cell[:-1]].setdefault(r, []).append(x)
                 continue
@@ -130,7 +130,7 @@ class Table:
                 self.kept_beside[(*base, r, x.get("set"), x.get("release"), x["apart"])].append(x)
             signature = key(F.identity(x))
             groups[cell, self.listed(r, x.get("set"), x.get("release")), signature].append((x, values, counted, invalid))
-        self.view["left_out"] = output.exclusions(failures, self.ranks)
+        self.view["left_out"] = output.left_out(starts, self.ranks, self.where)
         return self.separate(groups)
 
     def separate(self, groups):

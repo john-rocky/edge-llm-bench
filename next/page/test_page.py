@@ -264,6 +264,100 @@ def node(view, code, /, **state):
     return json.loads(result.stdout)
 
 
+class NewReleaseTests(unittest.TestCase):
+    studio = dict(machine="Studio", processor="GPU")
+    llama = dict(studio, runtime="llama.cpp", release="b10", since="Dec 27")
+    one = WORDS["releaseFirst"] + ". " + WORDS["releaseOne"]
+    partial = (WORDS["releaseFirst"] + ". " + WORDS["releaseSome"]).format(**llama, n=1, total=2)
+    swift = one.format(**studio, runtime="MLX Swift", release="0.33.1", since="Dec 29")
+    py = one.format(**studio, runtime="MLX py", release="0.33.0", since="Dec 30")
+    regular = WORDS["releaseFirst"] + WORDS["releaseRegular"]
+    moved = (regular + WORDS["releaseBefore"] + ". " + WORDS["releaseAll"]).format(
+        runtime="llama.cpp", release="b10", machine="Book", processor="GPU", since="Dec 10", regular="Jan 1", before="b9", total=2)
+    first = (regular + ". " + WORDS["releaseOne"]).format(
+        runtime="llama.cpp", release="b9", machine="Book", processor="CPU", since="Dec 1", regular="Jan 2")
+
+    def setUp(self):
+        self.view = json.loads((HERE / "samples/41-new-releases.json").read_text(encoding="utf-8"))
+
+    def lines(self, **state):
+        page = Parser(node(self.view, "return p.draw(view, state, words);", **state)).root
+        lines = page.find("p", "data-new-release")
+        self.assertFalse(page.find("footer")[0].find("p", "data-new-release"))
+        table = None
+        for element in page.elements:
+            if element.attrs.get("class") == "scroll":
+                table = element.find("table")[0].attrs["data-part"]
+            elif element in lines:
+                entry = self.view["new_releases"][int(element.attrs["data-new-release"])]
+                self.assertEqual(table, entry["machine"] + " " + entry["processor"])
+            elif not {"data-said", "data-note"}.intersection(element.attrs):
+                table = None
+        return [(p.attrs["data-new-release"], p.text) for p in lines]
+
+    def test_part_all_and_only_row_on_both_machines(self):
+        self.assertEqual(self.lines(), [("0", self.partial), ("2", self.swift), ("3", self.moved), ("4", self.first)])
+
+    def test_move_with_and_without_before(self):
+        self.assertEqual(self.lines(machine="book", processor="gpu"), [("3", self.moved)])
+        self.assertEqual(self.lines(processor="cpu"), [("4", self.first)])
+
+    def test_only_fastest_shows_one_program_and_no_row_shows_llama(self):
+        self.assertEqual(self.lines(machine="studio", view="fastest"), [("1", self.py), ("2", self.swift)])
+        self.assertEqual(self.lines(machine="book", view="fastest"), [])
+
+    def test_search_fold_and_measure_keep_counts_of_the_view(self):
+        self.assertEqual(self.lines(find="absent"), [])
+        for choices in (dict(find="Reed"), dict(others=True), dict(measure="decode_tps")):
+            with self.subTest(choices=choices):
+                self.assertEqual(self.lines(machine="studio", **choices), [("0", self.partial), ("2", self.swift)])
+
+    def test_pair_does_not_limit_the_notes(self):
+        self.view["runtimes"].append(item("other", "Other"))
+        self.view["numbers"]["14"] = dict(self.view["numbers"]["2"], runtime="other")
+        self.view["rows"][0]["cells"]["other"] = dict(all=[14], show={"newest": {"decode_tps": 14}})
+        self.view["compares"] = [item("all", "All"), item("pair", "Pair", runtimes=["llama.cpp", "other"])]
+        self.assertEqual(self.lines(machine="studio", compare="pair"), [("0", self.partial), ("2", self.swift)])
+
+    def test_future_number_does_not_count(self):
+        self.view["numbers"]["7"]["day"] = "2027-01-03"
+        self.assertEqual(self.lines(machine="studio")[0][1], self.one.format(**self.llama))
+
+    def test_only_tables_of_the_chosen_task_but_count_the_whole_place(self):
+        self.view["tasks"].append(item("chat", "Chat"))
+        for row in self.view["rows"][3:]:
+            row["task"] = "chat"
+        self.assertEqual(self.lines(task="text"), [("0", self.partial), ("2", self.swift), ("3", self.moved)])
+        self.assertEqual(self.lines(task="chat"), [("3", self.moved), ("4", self.first)])
+
+    def test_left_out_row_does_not_count(self):
+        self.view.update(withheld=[dict(row="r2", view="newest", since="2026-12-30")], withheld_of={"newest": 5})
+        self.assertEqual(self.lines(machine="studio"), [("0", self.one.format(**self.llama)), ("2", self.swift)])
+
+    def test_labels_and_old_dates_as_on_the_page(self):
+        self.view["machines"][1]["label"] = "Book <2>"
+        self.view["new_releases"][3]["since"] = "2025-12-10"
+        for n in self.view["numbers"].values():
+            if n["release"] == "b10":
+                n["label"] = "b10 & GPU"
+        expected = self.moved.replace("b10", "b10 & GPU").replace("Book", "Book <2>").replace("Dec 10", "Dec 10, 2025")
+        self.assertEqual(self.lines(machine="book", processor="gpu"), [("3", expected)])
+
+    def test_optional_field_and_entry_form(self):
+        entries = self.view.pop("new_releases")
+        self.assertEqual(faults(self.view), [])
+        self.assertEqual(faults(dict(self.view, new_releases=[])), [])
+        self.assertEqual(faults(dict(self.view, new_releases=entries)), [])
+        first = entries[0]
+        for bad in (None, [None], [first, first], [dict(first, machine="lost")], [dict(first, processor="lost")],
+                    [dict(first, runtime="lost")], [dict(first, program="")], [dict(first, release=None)],
+                    [dict(first, since="2026-02-29")], [dict(first, regular_since="yesterday")],
+                    [dict(first, before="b8")], [dict(entries[3], before="")]):
+            with self.subTest(bad=bad):
+                errors = faults(dict(self.view, new_releases=bad))
+                self.assertTrue(errors and all(e.startswith("new_releases") for e in errors), errors)
+
+
 class WithheldTests(unittest.TestCase):
     line = ("Left out of this view since {day}: an automatic check of this row did not pass. "
             "It returns when the check passes.")

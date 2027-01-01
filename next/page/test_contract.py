@@ -392,7 +392,7 @@ class Samples(unittest.TestCase):
         files = sorted(SAMPLES.glob("*.json"))
         self.assertIn(SAMPLES / "12-withheld.json", files)
         self.assertEqual([p.name[:2] for p in files if p.name != "12-withheld.json"],
-                         [f"{i:02}" for i in range(1, 41) if i != 11])
+                         [f"{i:02}" for i in range(1, 42) if i != 11])
         for path in files:
             with self.subTest(sample=path.name):
                 view = load(path)

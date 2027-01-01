@@ -6,25 +6,253 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from next.read import read
+from next import make, read_lists
+from next.check import table
+from next.choose import choose
+from next.read import read, went
 from next.tests.test_read import OUT, modern, record
 
 LATER = dict(role="later", counts=True, prompt_tokens=19, reply_tokens=30)
 
 
-def launches(*records):
+def read_records(*records, made_at=None, lists=None, folder="example"):
     with tempfile.TemporaryDirectory(dir=OUT.parent) as tmp:
-        folder = Path(tmp, "results/raw/example")
+        folder = Path(tmp, "results/raw", folder)
         folder.mkdir(parents=True)
         for i, d in enumerate(records):
             at = folder / ("." if "passes" in d else "app-path-new") / f"{i}.json"      # where the older tools write
             at.parent.mkdir(exist_ok=True)
             at.write_text(json.dumps(d), encoding="utf-8")
-        return read(Path(tmp), {})[0]
+        return read(Path(tmp), lists if lists is not None else {}, made_at=made_at)
+
+
+def launches(*records, made_at=None):
+    return read_records(*records, made_at=made_at)[0]
 
 
 def told(x):
     return [n for n in x["notes"] if n.startswith("The record's ")]
+
+
+class Impossible(unittest.TestCase):
+    at = "2026-03-03T00:00:00Z"
+
+    def test_start(self):
+        for start, why in (("2031-01-01T10:00:00Z", "more than a day"),
+                           ("1970-01-01T10:00:00Z", "before 2020")):
+            for d in (record(timestamp=start), modern(start=start)):
+                with self.subTest(start=start, form=d.get("form")):
+                    self.assertIn(why, launches(d, made_at=self.at)[0]["broken"] or "")
+
+    def test_the_limit_compares_instants_and_includes_exactly_one_day(self):
+        for make, field in ((record, "timestamp"), (modern, "start")):
+            with self.subTest(field):
+                x = make(**{field: "2026-03-04T09:00:00+09:00"})
+                self.assertIsNone(launches(x, made_at=self.at)[0]["broken"])
+                self.assertIn("more than a day", launches(x, made_at="2026-03-02T23:59:59Z")[0]["broken"])
+
+    def test_speed(self):
+        for old, new, value, why in (
+                ("decodeTokensPerSecond", "decode_tps", 1e308, "reply speed"),
+                ("promptTokensPerSecond", "prefill_tps", 1e308, "prompt speed"),
+                ("firstTokenLatencyMS", "ttft_ms", 1e-300, "first token")):
+            a, b = record(), modern()
+            a["metrics"][old] = value
+            b["passes"][0]["values"][new] = dict(v=value, how="timed")
+            for d in (a, b):
+                with self.subTest(measure=new, form=d.get("form")):
+                    self.assertIn(why, launches(d, made_at=self.at)[0]["broken"] or "")
+
+    def test_short_reply_speed_is_checked_before_it_is_hidden(self):
+        a, b = record(), modern()
+        a["metrics"].update(generatedTokenCount=3, decodeTokensPerSecond=1e308)
+        b["passes"][0]["values"].update(ttft_ms=dict(v=100, how="timed"), decode_tps=dict(v=1e308, how="timed"))
+        for d in (a, b):
+            with self.subTest(form=d.get("form")):
+                self.assertIn("reply speed", launches(d)[0]["broken"] or "")
+
+    def test_an_impossible_start_does_not_date_the_set(self):
+        for make, field in ((record, "timestamp"), (modern, "start")):
+            with self.subTest(field):
+                starts = ["1970-01-01T10:00:00Z"] + [f"2026-03-03T1{i}:00:00Z" for i in range(3, 6)]
+                bad, *good = launches(*(make(id=str(i), **{field: t}) for i, t in enumerate(starts)))
+                self.assertIn("before 2020", bad["broken"] or "")
+                self.assertEqual([(x["broken"], x["day"], x["began"]) for x in good],
+                                 [(None, "2026-03-03", "2026-03-03")] * 3)
+
+    def test_missing_start_and_another_time_zone(self):
+        for make, field in ((record, "timestamp"), (modern, "start")):
+            with self.subTest(field):
+                missing = make(id="b")
+                del missing[field]
+                missing.pop("day", None)
+                xs = launches(make(id="a", **{field: "2026-03-03T20:00:00Z"}), missing, made_at=self.at)
+                self.assertEqual([x["broken"] for x in xs], [None, None])
+
+
+class Limits(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.lists = read_lists.read()
+
+    def checked(self, form, *starts, at="2027-01-01T00:00:00Z", folder="example", edit=None):
+        records = []
+        for i, t in enumerate(starts):
+            d = record(timestamp=t) if form is record else modern(start=t, set=folder)
+            d["id"] = str(i)
+            if edit:
+                edit(i, d)
+            records.append(d)
+        xs, ledger = read_records(*records, lists=self.lists, made_at=at, folder=folder)
+        view, pairs, where = choose(xs, self.lists, made=dict(at=at, source="records"))
+        inputs = went(ledger, where)
+        self.assertEqual(table.faults(xs, self.lists, view, pairs, inputs, where=where, records=ledger), [])
+        return xs
+
+    def test_an_impossible_start_shares_neither_date_nor_offset(self):
+        day = ("2026-12-30", "2026-12-30")
+        for form in (record, modern):
+            for odd in ("1970-01-01T09:00:00+09:00", "2027-01-15T18:00:00+09:00"):
+                with self.subTest(form=form, odd=odd):
+                    bad, good = self.checked(form, odd, "2026-12-30T18:00:00Z")
+                    self.assertTrue(bad["broken"])
+                    self.assertEqual((good["day"], good["began"], good["broken"]), (*day, None))
+                    # Alone with a record of no time, it dates nothing. The name of the set can.
+                    for folder, want in (("example", None), ("2026-12-28-example", "2026-12-28")):
+                        bad, good = self.checked(form, odd, "", folder=folder)
+                        self.assertEqual((good["day"], good.get("began")), (want, None))
+                        self.assertEqual(bool(good["broken"]), want is None)
+                    if form is record:
+                        bad, good = self.checked(form, odd, "2026-12-30T18:00:00")
+                        self.assertEqual((good["start"], good["day"]), ("2026-12-30T18:00:00+00:00", day[0]))
+
+    def test_an_impossible_start_in_the_other_form(self):
+        for bad, good in ((record, modern), (modern, record)):
+            with self.subTest(bad=bad):
+                a = bad(id="a", **{"timestamp" if bad is record else "start": "1970-01-01T10:00:00Z"})
+                b = good(id="b", **{"timestamp" if good is record else "start": "2026-12-30T18:00:00Z"})
+                name = a["device"]["modelIdentifier"] if bad is record else b["device"]["modelIdentifier"]
+                (a if bad is modern else b).update(machine=name, set="example")
+                xs = launches(a, b, made_at="2027-01-01T00:00:00Z")
+                self.assertEqual({(x["day"], x["began"]) for x in xs}, {("2026-12-30", "2026-12-30")})
+
+    def test_a_launch_of_two_records_takes_its_first_start(self):
+        # Two replies of one launch. The clock was set between them, and another launch follows.
+        def edit(i, d):
+            if i < 2:
+                d["conditions"].update(launchID="one", countedPass=i + 1)
+        xs = self.checked(record, "1970-01-01T10:00:00Z", "2026-12-30T11:00:00Z", "2026-12-30T18:00:00Z", edit=edit)
+        self.assertEqual(xs[-1]["began"], "2026-12-30")
+        self.assertEqual(xs[-1]["day"], "2026-12-30")
+        self.assertEqual(sum(x["broken"] is None for x in xs), 1)
+
+    def test_bad_clock_has_no_turn(self):
+        for form in (record, modern):
+            with self.subTest(form=form):
+                bad, = self.checked(form, "2031-12-30T18:00:00Z", edit=lambda i, d: d.update(schemaVersion=1))
+                self.assertIn("more than a day", bad["broken"])
+                self.assertFalse(bad.get("in_sequence"))
+
+    def test_week_calendar_and_name(self):
+        for form in (record, modern):
+            with self.subTest(form=form):
+                old, good, control = self.checked(form, "2020-W01-1T15:00:00Z", "2026-W53-3T13:00:00Z",
+                                                  "2026-12-30T18:00:00Z")
+                self.assertIn("before 2020", old["broken"])
+                for x in (good, control):
+                    self.assertEqual((x["day"], x["began"], x["broken"]), ("2026-12-30", "2026-12-30", None))
+                bad, = self.checked(form, "0001-01-01", folder="2026-W53-3-example")
+                fallback = None if form is modern and sys.version_info < (3, 11) else "2026-12-30"
+                self.assertEqual(bad["day"], fallback)
+                self.assertIn("before 2020", bad["broken"])
+
+    def test_reason_written_by_the_runner(self):
+        reason = "The reported reply speed is impossibly high."
+        for form in (record, modern):
+            with self.subTest(form=form):
+                good, bad = self.checked(form, "2026-12-30T18:00:00Z", "2026-12-30T18:01:00Z",
+                                         edit=lambda i, d: d.update(broken=reason) if i else None)
+                self.assertEqual((good["broken"], bad["broken"]), (None, reason))
+
+    def test_extremes_and_unzoned_clocks(self):
+        for form in (record, modern):
+            for start, why in (("0001-01-01T00:00:00+14:00", "before 2020"),
+                               ("9999-12-31T23:59:59-08:00", "more than a day"),
+                               ("1970-01-01", "before 2020"),
+                               ("1970-01-01T22:00:00Z", "before 2020"),
+                               ("2027-01-03T02:00:00", "more than a day")):
+                with self.subTest(form=form, start=start):
+                    bad, good = self.checked(form, start, "2026-12-30T18:01:00")
+                    self.assertIn(why, bad["broken"] or "")
+                    if form is modern:
+                        self.assertIsNone(good["start"])
+                    # A current record without an offset has no start. An impossible one beside it gives it no day.
+                    expected = None if form is modern else "2026-12-30"
+                    self.assertEqual(good["day"], expected)
+                    self.assertEqual(good["broken"], None if expected else "The record does not say its day")
+
+    def test_limits_apply_to_counted_passes_after_splitting(self):
+        def split(i, d):
+            if "form" in d:
+                d["passes"] = [dict(n=n, role=role, counts=n == 2, reply_tokens=41,
+                                    why=None if n == 2 else "Only the later replies count",
+                                    values=dict(decode_tps=dict(v=speed, how="timed")))
+                               for n, role, speed in passes]
+            else:
+                d["conditions"]["launchPasses"] = [dict(n=n, role=role, counted=n == 2,
+                    generatedTokenCount=41, decodeTokensPerSecond=speed) for n, role, speed in passes]
+        passes = [(1, "first", 1000001), (2, "later", 20)]
+        for form in (record, modern):
+            with self.subTest(form=form):
+                later, first = self.checked(form, "2026-12-30T18:00:00Z", edit=split)
+                self.assertIsNone(later["broken"])
+                self.assertIn("reply speed", first["broken"])
+
+    def test_fast_machines_and_boundaries(self):
+        for form in (record, modern):
+            for prompt, reply, first, why in ((2_500_000, 125_000, 0.05, None), (20_000_000, 1_000_000, 0.01, None),
+                                               (20_000_001, 20, 1, "prompt speed"), (80, 1_000_001, 1, "reply speed"),
+                                               (80, 20, 0.009, "first token")):
+                def speed(i, d):
+                    if "form" in d:
+                        d["passes"][0].update(reply_tokens=41, values={
+                            k: dict(v=v, how="timed") for k, v in zip(
+                                ("prefill_tps", "decode_tps", "ttft_ms"), (prompt, reply, first))})
+                    else:
+                        d["metrics"].update(promptTokensPerSecond=prompt, decodeTokensPerSecond=reply, firstTokenLatencyMS=first)
+                with self.subTest(form=form, rates=(prompt,reply,first)):
+                    x, = self.checked(form, "2026-12-30T18:00:00Z", edit=speed)
+                    if why:
+                        self.assertIn(why, x["broken"] or "")
+                    else:
+                        self.assertIsNone(x["broken"])
+
+    def test_made_at_warning(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        with redirect_stdout(StringIO()) as help_text, self.assertRaises(SystemExit):
+            make.arguments(["--help"])
+        self.assertIn("more than 24 hours", " ".join(help_text.getvalue().split()))
+        guide = Path(make.__file__).with_name("README.md").read_text(encoding="utf-8")
+        self.assertRegex(guide, r"--made-at.*more than 24 hours")
+
+    def test_one_microsecond_beyond_the_limit(self):
+        for form in (record, modern):
+            with self.subTest(form=form):
+                good, bad = self.checked(form, "9999-01-02T00:00:00Z", "9999-01-02T00:00:00.000001Z",
+                                         at="9999-01-01T00:00:00Z")
+                self.assertIsNone(good["broken"])
+                self.assertIn("more than a day", bad["broken"])
+
+    def test_first_token_conversion_overflows(self):
+        def seconds(i, d):
+            if i:
+                del d["metrics"]["firstTokenLatencyMS"]
+                d["metrics"]["ttft_s"] = 1e308
+        good, bad = self.checked(record, "2026-12-30T18:00:00Z", "2026-12-30T18:01:00Z", edit=seconds)
+        self.assertIsNone(good["broken"])
+        self.assertIn("first token", bad["broken"])
+        json.dumps(bad, allow_nan=False)
 
 
 class Older(unittest.TestCase):

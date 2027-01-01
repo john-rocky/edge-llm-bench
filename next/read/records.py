@@ -75,6 +75,14 @@ def read_text(path):
     try: return path.read_text(encoding='utf-8', errors='replace')
     except OSError: return ''
 
+def noted_builds(notes):
+    codes = re.findall(r'(?i)\b(?:os\s*build\s*update|buildversion)\s*[:=]\s*(\w+)', notes)
+    versions = re.findall(r'(?i)\b(?:os\s*version(?:\s*number)?|productversion)\s*[:=]\s*([\w.]+)', notes)
+    if len(set(versions)) <= 1:
+        return {(versions[0] if versions else None, code) for code in codes}
+    # Each report gives one of each, in opposite orders on Mac and phone.
+    return set(zip(versions, codes)) if len(versions) == len(codes) else set()
+
 def session_info(folder):
     try: meta = mapping(json.loads(read_text(folder / 'SESSION.json')))
     except (ValueError, RecursionError): meta = {}
@@ -101,6 +109,7 @@ def session_info(folder):
         info['arms']=dict(re.findall(r'(?m)^\s*(\S+\.json)\s+.*?\b((?:side|form|variant|mode|switch|trial)=[\w.-]+)',cells))
     if word(meta.get('side')): info['side']='side='+meta['side']
     notes = read_text(folder / 'session_provenance.txt')
+    info['system_builds'] = noted_builds(notes)
     pairs = re.findall(r'(?m)^(?:core-ai|litert-local) bundle (\S+): .* (?:main.hash|sha256)=([a-f0-9]{64})', notes)
     for job in meta['jobs'] if isinstance(meta.get('jobs'), list) else []:
         rows = mapping(job).get('model_files')
@@ -121,6 +130,7 @@ def parse(raw):
     return json.loads(raw, parse_float=finite_float, parse_constant=finite_float)
 
 OTHER = 'Another kind of measurement'
+PRIVATE_WORD = 'A word in this record is not for publication.'
 NOT_TAKEN = 'A task that the speed tables do not take'
 
 
@@ -177,10 +187,13 @@ def entries(path):
     if len(items)==1 and isinstance(items[0][1],dict) and not result(items[0][1]):
         by_key=items[0][1]
         if by_key and all(result(x) for x in by_key.values()):
-            for key,x in by_key.items(): yield key,x,None
+            numbered = any(PRIVATE.search(k) for k in by_key)
+            for n,(key,x) in enumerate(by_key.items(), 1):
+                yield f'item:{n}' if numbered else key, x, PRIVATE_WORD if PRIVATE.search(key) else None
             return
     ids=[word(mapping(o).get('id')) for _,o,_ in items]
-    unique=all(ids) and len(ids)==len(set(ids))
+    # Use positions throughout the file so that a real id such as "line:2" cannot collide with one.
+    unique=all(ids) and len(ids)==len(set(ids)) and not any(PRIVATE.search(i) for i in ids)
     contains_record=any(result(o) for _,o,_ in items)
     found,other=False,[]
     for (n,obj,error),rid in zip(items,ids):
@@ -214,6 +227,7 @@ def result(obj):
 
 def records(root, inputs, outside=lambda path: None):
     seen, sessions, paths = {}, {}, []
+    info = lru_cache(None)(session_info)
     for folder, dirs, names in os.walk(root):
         dirs.sort()
         if 'EXPORT.json' in names:        # it holds the records of a set once more
@@ -231,6 +245,9 @@ def records(root, inputs, outside=lambda path: None):
             src = rel.as_posix()
             entry = {SOURCE: src, RECORD: key, WENT: UNREADABLE, TO: [], WHY: error}
             inputs.append(entry)
+            if error == PRIVATE_WORD or PRIVATE.search(word(mapping(d).get(ID))):
+                entry.update(went=LEFT, why=PRIVATE_WORD)
+                continue
             if error:
                 if error==OTHER: entry.update({WENT:LEFT, CONTENT:d})
                 continue
@@ -242,8 +259,14 @@ def records(root, inputs, outside=lambda path: None):
                 entry.update({WENT: DUPLICATE, TO: seen[ref][TO], WHY: 'Duplicate of ' + seen[ref][SOURCE]})
                 continue
             seen[ref] = entry
-            if campaign not in sessions: sessions[campaign] = session_info(root / campaign)
-            yield path, d, entry, campaign, sessions[campaign]
+            if path.parent not in sessions:
+                # Only capture directories, not unrelated sets, inherit a note beside them.
+                direct = campaign in ('device-jsonl','device-jsonl-flagged','beside') or campaign.startswith('app-path')
+                boundary = root if direct else root / campaign
+                parent = next(p for p in (path.parent, *path.parent.parents)
+                              if p == boundary or (p / 'session_provenance.txt').is_file())
+                sessions[path.parent] = dict(info(root / campaign), system_builds=info(parent)['system_builds'])
+            yield path, d, entry, campaign, sessions[path.parent]
 RULES = dict(line.split('\t') for line in Path(__file__).with_name('known.tsv').read_text(encoding='utf-8').splitlines()[1:])
 ALIASES = {'cpuThreads':'threads','intraOpThreads':'threads','-t':'threads','--cpu_threads':'threads',
            'thread_count':'threads','-tb':'threadsPrompt','-ngl':'nGpuLayers','-ub':'ubatch','-fa':'flashAttn',

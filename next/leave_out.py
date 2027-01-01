@@ -31,7 +31,9 @@ class Journal:
     def __init__(self):
         self.passes = []
         self.rows = {}
+        self.unshown = set()
         self.parts = {}
+        self.releases = set()
         self.numbers = set()
         self.references = set()
         self.original = {}
@@ -54,15 +56,15 @@ class Journal:
                 self.homes[number].add((mode, rid))
 
     def snapshot(self):
-        return dict(rows=frozenset(self.rows), numbers=frozenset(self.numbers),
+        return dict(rows=frozenset(self.rows) | self.unshown, numbers=frozenset(self.numbers),
                     parts=frozenset(self.parts), empty=frozenset(self.empty()),
-                    references=frozenset(self.references))
+                    references=frozenset(self.references), releases=frozenset(self.releases))
 
     def empty(self):
         return {v for v, ids in self.modes.items() if ids and all((v,r) in self.rows for r in ids)}
 
     def counts(self):
-        return {v: len(ids | {r for w,r in self.rows if w == v}) for v,ids in self.modes.items()}
+        return {v: len(ids) for v,ids in self.modes.items()}
 
     def collect(self, findings):
         """Keep all reasons, including several findings on one row in the same pass."""
@@ -74,6 +76,9 @@ class Journal:
             if not views or "*" in views:
                 views = self.modes
             number, kind = fault.get("number"), fault.get("of")
+            if kind == "new_releases":
+                self.releases.add(tuple(fault["at"]))
+                continue
             if number is not None:
                 number = int(number)
                 self.numbers.add(number)
@@ -89,11 +94,12 @@ class Journal:
                 ids = fault.get("rows") or (row if isinstance(row,list) else [row, fault.get("row_b")])
                 places = {(v,r) for v in views for r in ids if r in self.modes.get(v, ())}
                 if not places and self.modes.keys() >= set(views):
-                    # The bad field itself must disappear, even on a day without a shared run.
+                    # A stray field can belong to a view in which the row never appeared.
                     for rid in ids:
                         shown_in = {v for v,rows in self.modes.items() if rid in rows}
                         if shown_in:
-                            places.update((v,rid) for v in shown_in.union(views))
+                            self.unshown.update((v,rid) for v in views)
+                            places.update((v,rid) for v in shown_in)
                 blocked |= places <= was["rows"]
             for where in sorted(places):
                 mode, rid = where
@@ -119,6 +125,9 @@ class Journal:
         """Always start from the original choices, even after a second finding."""
         view = deepcopy(dict(source, rows=list(self.original.values())))
         self.public(view)
+        if self.releases and not (self.rows or self.parts or self.numbers):
+            self.scrub(view)
+            return view, deepcopy(pairs), deepcopy(inputs)
         empty = self.empty()
         for rid, row in self.names.items():
             if rid not in self.original:
@@ -128,8 +137,9 @@ class Journal:
             lost = {v for v in self.modes if (v,rid) in self.rows}
             if not lost:
                 continue
+            clear = lost | {v for v,r in self.unshown if r == rid}
             row.update({k: self.names[rid][k] for k in NAMES})
-            if "day" in lost and isinstance(row.get("day"), str):
+            if "day" in clear and isinstance(row.get("day"), str):
                 del row["day"]
             groups = [row.get(k) for k in ("coverage","day","open","undecided")]
             for k in ("gap","refused"):
@@ -137,14 +147,17 @@ class Journal:
             for cell in row["cells"].values():
                 if lost == self.modes.keys():
                     cell.pop("why", None)
-                groups.extend(cell.get(k) for k in ("show","why","beside","best"))
+                # Empty cells still need their reasons in views that lost nothing.
+                for mode in lost:
+                    cell.get("why", {}).pop(mode, None)
+                groups.extend(cell.get(k) for k in ("show","beside","best"))
                 for k in ("best_in","beside_in"):
                     groups.extend(cell.get(k, {}).values())
                 if "newest" in lost:
                     cell.pop("history", None)
             for group in groups:
                 if isinstance(group, dict):
-                    for mode in lost:
+                    for mode in clear:
                         group.pop(mode, None)
         for kind in ("totals", "list"):
             for mode,value in list(view.get(kind, {}).items()):
@@ -165,6 +178,15 @@ class Journal:
 
     def scrub(self, view):
         """Also cover references introduced after filtering, e.g. by a placer."""
+        if self.releases and "new_releases" in view:
+            from .check.releases import address
+            entries = view.pop("new_releases")
+            if isinstance(entries, list):
+                kept = [e for e in entries if address(e) not in self.releases]
+                if kept:
+                    view["new_releases"] = kept
+        if self.releases and not (self.numbers or self.rows):
+            return
         for i in self.numbers:
             view["numbers"].pop(str(i), None)
         unlisted = {r["id"] for r in view.get("runtimes", ()) if r.get("listed") is False}

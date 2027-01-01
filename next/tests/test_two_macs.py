@@ -157,6 +157,8 @@ def configure(root):
     for name in ('read', 'check', 'page'):
         shutil.copytree(NEXT / name, code / name, ignore=shutil.ignore_patterns('__pycache__', 'samples'))
     (code / 'lists').mkdir()
+    # The reader and checker need their fixed limits even with no default overlay entries.
+    shutil.copyfile(lists / 'launch_limits.json', code / 'lists/launch_limits.json')
     # Copy the first Mac's settings to the second, replacing any existing entry.
     # Remove the behind links so the test treats the two machines independently.
     # Every machine is shown here, so both views start with the same machines. Other lists name the hidden ones too.

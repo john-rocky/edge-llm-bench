@@ -180,7 +180,12 @@ class RankingAndHistory(Witness):
         self.spoil(lambda d:d[0]["rows"][0]["coverage"].update(day=[3,3]),"coverage")
 
     def test_null_before_even_pre_epoch_start(self):
-        self.good(launch(1,start=None,set="a"),launch(2,start="1960-01-01T00:00:00Z",set="b"))
+        missing = launch(1,start=None,set="a")
+        old = launch(2,start="1960-01-01T00:00:00Z",set="b")
+        self.assertLess(table.instant(missing), table.instant(old))
+        self.good(missing, old)
+        self.assertIn("before 2020", self.view["left_out"][0]["why"])
+        self.good(missing, dict(old, start="2020-01-01T00:00:00Z"))
         self.chose(2,1)
         self.assertIsNone(obj(self.docs)["watch"]["launches"][0]["start"])
         self.good(launch(1,command="later"),launch(2,start=None,command="first"))

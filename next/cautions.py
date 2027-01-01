@@ -42,7 +42,9 @@ def turns(a, b, m, high):
     """One set with several launches a side that did not alternate, or whose order never changed from round to round."""
     if a["session"] != b["session"] or min(n["values"][m]["runs"] for n in (a, b)) < 2:
         return None
-    sides = [side for _, side in sorted((start, side) for side, n in enumerate((a, b)) for start in n["told"]["starts"])]
+    starts = sorted((selection.timestamp(start or ""), run["id"], side) for side, n in enumerate((a, b))
+                    for start, run in zip(n["told"]["starts"], n["watch"]["launches"]))
+    sides = [side for *_, side in starts]
     rounds = {tuple(sides[i:i + 2]) for i in range(0, len(sides), 2)}
     return None if {(0, 1), (1, 0)} <= rounds and not {(0, 0), (1, 1)} & rounds else PAIR
 

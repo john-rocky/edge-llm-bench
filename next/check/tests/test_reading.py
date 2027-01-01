@@ -1,7 +1,10 @@
 """Check reported measurements, selections, comparisons and record links."""
+import json
 import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 from check import command, table, plain, stand_in
@@ -13,9 +16,212 @@ from check.tests.test_table import launch, cell, number
 from check.tests.test_v5 import Witness
 
 
+class Impossible(Witness):
+    def test_bad_clock_cannot_complete_a_turn(self):
+        starts = [launch(i, rt=rt, speed=10, start=f"2026-03-01T18:0{i}:00Z")
+                  for i,rt in enumerate((1,2,2), 1)]
+        self.good(*starts, launch(4, start="2031-12-30T18:00:00Z", in_sequence=True),
+                  launch(5, day=2, speed=40, start="2026-03-02T18:00:00Z"))
+        for mode in ("newest", "fastest"):
+            self.chose(5,1,mode)
+
+    def test_week_year_and_calendar_year(self):
+        self.opt["at"] = "2027-01-01T00:00:00Z"
+        self.good(launch(1, start="2020-W01-1T15:00:00Z"),
+                  launch(2, start="2026-W53-3T13:00:00Z", began="2026-12-30"))
+        self.assertIn("before 2020", self.view["left_out"][0]["why"])
+        self.assertEqual(obj(self.docs,2)["runs"], 1)
+
+    def test_matching_recorded_failure_is_still_a_failure(self):
+        words = "The reported reply speed is impossibly high."
+        self.good(launch(1), launch(2, broken=words))
+        self.assertEqual(obj(self.docs)["runs"], 1)
+        self.assertEqual(self.inputs[-1]["why"], words)
+
+    def test_only_the_counted_passes_need_plausible_speeds(self):
+        x = launch(1, speed=1000000)
+        x["passes"].insert(0, dict(counts=False, values={RATE:dict(v=1000001, how="timed")}))
+        self.good(x)
+        self.assertEqual(obj(self.docs)["values"][RATE]["v"], 1000000)
+
+    def test_microsecond_in_a_distant_year(self):
+        self.opt["at"] = "9999-01-01T00:00:00Z"
+        self.good(launch(1, start="9999-01-02T00:00:00Z"),
+                  launch(2, start="9999-01-02T00:00:00.000001Z"))
+        self.assertEqual(obj(self.docs)["runs"], 1)
+        self.assertIn("more than a day", self.inputs[-1]["why"])
+
+    def test_first_token_seconds_too_large_for_milliseconds(self):
+        x = launch(2)
+        x["passes"][0]["ttft_s"] = 1e308
+        self.good(launch(1), x)
+        self.assertEqual(obj(self.docs)["runs"], 1)
+        self.assertIn("first token", self.inputs[-1]["why"])
+
+    def test_the_check_works_from_starts_and_passes_without_a_reader_verdict(self):
+        self.opt["at"] = "2026-03-01T00:00:00Z"
+        for key, value, words in (("start", "2031-01-01T00:00:00Z", "more than a day"),
+                                  ("start", "1970-01-01T00:00:00Z", "before 2020"),
+                                  ("decode_tps", 1e308, "reply speed"),
+                                  ("prefill_tps", 1e308, "prompt speed"),
+                                  ("ttft_ms", 1e-300, "first token")):
+            with self.subTest(key=key, value=value):
+                bad = launch(4)
+                if key == "start":
+                    bad["start"] = value
+                else:
+                    bad["passes"].append(dict(counts=True, values={key: dict(v=value, how="timed")}))
+                self.good(launch(1), launch(2), launch(3), bad)
+                self.assertEqual(obj(self.docs)["runs"], 3)
+                omitted, = self.view["left_out"]
+                self.assertIn(words, omitted["why"])
+                self.assertEqual(self.inputs[-1], dict(source="4.json", record=None,
+                                 went="left-out", to=[], why=omitted["why"]))
+
+    def test_the_publication_time_decides_even_when_the_reader_disagrees(self):
+        x = launch(1, start="2026-03-03T00:00:00Z")
+        self.good(x)
+        self.view["made"]["at"] = "2026-03-01T23:59:59Z"
+        self.assertIn("more than a day", str(table.faults([x], self.data, *self.docs)))
+        self.view["made"]["at"] = "2026-03-02T00:00:00Z"
+        self.assertEqual(table.faults([x], self.data, *self.docs), [])
+
+    def test_missing_start_and_another_time_zone(self):
+        self.opt["at"] = "2026-03-01T00:00:00Z"
+        self.good(launch(1, start=None), launch(2, start="2026-03-01T20:00:00Z"))
+        self.assertEqual(obj(self.docs)["runs"], 2)
+
+
 class SecondReading(Witness):
+    def test_the_source_file_decides_which_root_and_notes_to_read(self):
+        with TemporaryDirectory() as tmp:
+            a, b = Path(tmp) / "A", Path(tmp) / "B"
+            for root, name in ((a / "B", "one"), (b, "two")):
+                (root / "device-jsonl").mkdir(parents=True)
+                (root / f"device-jsonl/{name}.json").write_text(json.dumps(
+                    dict(form=1, passes=[], system="iOS 27.3")))
+            for root in (a, b):
+                (root / "session_provenance.txt").write_text("OS Build Update: 24B5099f")
+            self.opt["session_roots"] = {"B/": b, "": a}
+            one = launch(1, source=["B/device-jsonl/one.json"], system="iOS 27.3")
+            two = launch(2, source=["B/device-jsonl/two.json"], system="iOS 27.3", col=2)
+            self.good(one)
+            found = table.faults([one,two], self.data, *stand_in.produce([one,two], self.data), self.opt)
+            self.assertEqual([f.get("launch") for f in found], ["2"])
+            (a / "B/device-jsonl/session_provenance.txt").write_text("OS Build Update: 24B5099f")
+            self.assertIn("test version", str(plain.faults([one], self.data, *self.docs, self.opt)))
+
+    def test_a_release_on_a_launch_needs_evidence_in_its_own_record(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "runs.jsonl"
+            self.opt["session_roots"] = {"": root}
+            def reported(i, key):
+                return launch(i, col=i, machine="Mac16,9", system="macOS 27.0 (26A428)",
+                              source=[path.name], records=[dict(source=path.name, record=key)])
+
+            first, second = reported(1, "kept"), reported(2, "wrong")
+            good = dict(form=1, passes=[], id="kept", system=first["system"])
+            path.write_text(json.dumps(dict(good, id="wrong")) + "\n" + json.dumps(good))
+            self.good(first, second)
+            old = dict(runtime="one", task="short-chat", metrics={})
+            for bad in (dict(good, system="macOS 27.0"), dict(good, way=dict(system="26A5406e")),
+                        dict(old, os="macOS 27.0 (26A5406e)"),
+                        dict(old, device=dict(systemVersion="Version 27.0 (Build 26A5416b)", systemBuild="26A428")),
+                        dict(old, device=dict(systemVersion="27.0", systemBuild="26A5416b"))):
+                with self.subTest(record=bad):
+                    path.write_text(json.dumps(dict(bad, id="wrong")) + "\n" + json.dumps(good))
+                    found = table.faults(self.xs, self.data, *self.docs, self.opt)
+                    self.assertEqual([(f.get("launch"), f.get("number")) for f in found],
+                                     [("2", number(self.view, 2))])
+
+    def test_the_check_uses_the_device_in_each_record_before_trusting_the_launch(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "runs.jsonl"
+            old = dict(runtime="one", task="short-chat", metrics={})
+            phone = dict(systemName="iOS", systemVersion="27.2")
+            rows = [dict(old, device=dict(phone, modelIdentifier="unknown")),
+                    dict(old, device=dict(phone, modelIdentifier="iPhone19,2")),
+                    dict(form=1, passes=[], machine="Mac16,9", system="macOS 27.0")]
+            path.write_text("\n".join(json.dumps(dict(row, id=str(i))) for i, row in enumerate(rows, 1)))
+            xs = [dict(machine=machine, source=[path.name], record=str(i))
+                  for i, machine in enumerate(("iPhone19,2", "iPhone17,1", "Mac17,14"), 1)]
+            found = plain.launches_on_test_systems(xs, {"": path.parent}, {})
+            self.assertEqual(list(found), xs[1:])
+
+    def test_inferred_build_does_not_hide_a_listed_test_version(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "1.json").write_text(json.dumps(dict(form=1, passes=[], system="iOS 27.2")))
+            x = launch(1, machine="iPhone19,2", system="iOS 27.2 (24B91020)", known={"system":"list"})
+            self.good(x)
+            self.opt["session_roots"] = {"": root}
+            self.assertIn("test version", str(table.faults([x], self.data, *self.docs, self.opt)))
+            (root / "session_provenance.txt").write_text("OS Build Update: 24B91020")
+            self.good(x)
+
+    def test_only_a_recorded_release_overrides_test_notes(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "1.json"
+            self.opt["session_roots"] = {"": root}
+            system = "macOS 27.1 (26A428)"
+            path.write_text(json.dumps(dict(form=1, passes=[], system=system)))
+            (root / "session_provenance.txt").write_text("BuildVersion: 26A5406e")
+            x = launch(1, system=system, machine="Studio", kind="Mac")
+            self.good(x)
+            for raw in (dict(system="Darwin 27.0.0"), dict(system="macOS 27.1", way=dict(system=system))):
+                path.write_text(json.dumps(dict(form=1, passes=[], **raw)))
+                self.assertIn("test version", str(plain.faults([x], self.data, *self.docs, self.opt)))
+
+    def test_check_both_system_fields_before_using_the_version(self):
+        x = launch(1, machine="Mac16,9", system="macOS 27.0", way={"system":"macOS 27.0 (26A428)"})
+        self.good(x)
+        for system, other in (("", "macOS 27.1 (26A5406e)"), ("27.0", ""), ("macOS 27.0", ""),
+                              ("macOS 27.1 (20A4299v)", "")):
+            with self.subTest(system=system):
+                obj(self.docs)["system"] = x["system"] = system
+                x["way"] = {"system":other}
+                self.assertIn("test version", str(plain.faults([x], self.data, *self.docs)))
+
+    def test_the_check_reads_the_systems_even_if_the_builder_misses_a_line(self):
+        x = launch(1, machine="Mac16,9", start="2026-09-08T14:00:00Z", system="macOS 27.0 (26A428)")
+        self.good(x)
+        obj(self.docs)["system"] = x["system"] = "macOS 27.0"
+        with patch("next.read_lists.system_builds", return_value={}) as builder:
+            self.assertIn("test version", str(table.faults([x], self.data, *self.docs)))
+            builder.assert_not_called()
+
+    def test_the_check_matches_the_device_name_used_in_the_system_list(self):
+        self.data["machines"][0]["also"] = ["Mac16,9"]
+        self.good(launch(1, system="27.0 (26A428)"))
+        self.xs[0]["system"] = obj(self.docs)["system"] = "27.0"
+        self.assertIn("test version", str(table.faults(self.xs, self.data, *self.docs)))
+
+    def test_a_finding_names_the_number_or_launch_with_the_test_build(self):
+        for i in (1, 2):
+            with self.subTest(number=i):
+                self.good(launch(1), launch(2, col=2))
+                bad = number(self.view, i)
+                self.xs[i-1]["system"] = obj(self.docs, i)["system"] = "macOS 27.0 (26A5406e)"
+                found = table.faults(self.xs, self.data, *self.docs)
+                issues = [e for e in found if "test version" in e["text"]]
+                self.assertEqual(len(issues), 2)
+                self.assertEqual({e.get("number") for e in issues}, {bad})
+                self.assertEqual({e.get("launch") for e in issues}, {str(i), None})
+
+    def test_a_test_record_count_needs_the_manifest(self):
+        self.good()
+        line = dict(what="Machine 1, 999 records", machine="ma1", source="other",
+                    why=plain.TEST_SYSTEM, launches=0)
+        self.view["left_out"].append(line)
+        for count in (0, 999):
+            line["launches"] = count
+            for check in (plain, table):
+                self.assertIn("list of records", str(check.faults([], self.data, *self.docs)))
+
     def test_system_under_test_has_a_receipt_but_cannot_supply_a_number(self):
-        reason = "Measured on a test version of the system."
+        reason = plain.TEST_SYSTEM
         self.good(launch(1, system="macOS 27.0 (26A428)"))
         self.inputs.append(dict(source="other", record=None, went="left-out", to=[], why=reason))
         self.assertEqual(plain.faults(self.xs, self.data, *self.docs), [])
@@ -33,7 +239,7 @@ class SecondReading(Witness):
         self.assertIn("test version", str(plain.faults([x], self.data, *self.docs)))
 
     def test_the_manifest_gives_the_count_of_records_on_a_test_system(self):
-        reason = "Measured on a test version of the system."
+        reason = plain.TEST_SYSTEM
         records = [dict(machine="ma1", source=f"{s}/a", set=s, record=None, went="left-out", to=[], why=reason)
                    for s in ("first", "second")]
         records.append(dict(records[0], machine="ma2", source="third/a", set="third"))

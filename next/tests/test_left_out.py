@@ -72,7 +72,8 @@ class Omission(unittest.TestCase):
             called.assert_called_once()
             self.view = json.loads((self.out / "view.json").read_bytes())
             self.assertNotIn("differs", self.view)
-            self.assertEqual(make.not_to_publish(self.out), [])
+            expected = ["folders.json does not confirm that all records came from this tree's results/raw."] if "--records" in extra else []
+            self.assertEqual(make.not_to_publish(self.out), expected)
         self.audit = json.loads(self.report.read_bytes())
 
     def change(self, view, count=1):
@@ -153,6 +154,44 @@ class Omission(unittest.TestCase):
         self.assertIn(dict(id="neural-engine", label="neural engine"), self.view["processors"])
         self.assertTrue(any(r["processor"] == "neural-engine" for r in self.view["rows"]))
 
+    def test_the_check_reads_the_set_notes_when_the_reader_misses_them(self):
+        path = next(self.raw.rglob("cedar-cpu-short-llama.jsonl"))
+        row = json.loads(path.read_bytes())
+        row["device"]["systemVersion"] = "27.1"
+        path.write_text(json.dumps(row))
+        notes = path.parent / "session_provenance.txt"
+        original = make.read_folders
+
+        def missed(*args):
+            result = original(*args)
+            notes.write_text("BuildVersion: 26A428\nBuildVersion: 26A5406e\n")
+            return result
+
+        with patch.object(make, "read_folders", missed):
+            self.build()
+        issues = [f for f in self.audit["passes"][0] if "test version" in f["text"]]
+        self.assertEqual(len(issues), 1)
+        issue, = issues
+        self.assertIn(path.stem, issue["launch"])
+        self.assertEqual(self.audit["numbers"], [issue["number"]])
+
+    def test_a_second_records_folder_cannot_borrow_the_first_folders_build(self):
+        (self.raw / "session_provenance.txt").write_text("BuildVersion: 26A5406e\n")
+        extra = self.root / "other"
+        extra.mkdir()
+        path = next(self.raw.rglob("cedar-cpu-short-llama.jsonl"))
+        row = json.loads(path.read_bytes())
+        row["device"]["systemVersion"] = "27.1"
+        path = self.raw / "first.jsonl"
+        path.write_text(json.dumps(dict(row, id="first")))
+        (extra / "a.jsonl").write_text(json.dumps(dict(row, id="other")))
+        self.build(extra=["--records", extra])
+        receipts = json.loads((self.out / "inputs.json").read_bytes())
+        self.assertEqual([r["source"] for r in receipts if "test version" in (r["why"] or "")],
+                         [path.relative_to(self.raw).as_posix()])
+        self.assertTrue(next(r["to"] for r in receipts if r["source"].endswith("other/a.jsonl")))
+        self.assertEqual(self.audit["numbers"], [])
+
     def test_fault_without_a_shared_day(self):
         next(self.raw.rglob("cedar-cpu-short-llama.jsonl")).unlink()
 
@@ -166,13 +205,33 @@ class Omission(unittest.TestCase):
             view["totals"] = {v: len(ids) for v,ids in view["list"].items()}
 
         self.build(wrong)
-        self.assertEqual(keys(self.view["withheld"]), {(v, self.rid) for v in self.first["list"]})
+        lost = {(v, self.rid) for v,ids in self.first["list"].items() if self.rid in ids}
+        self.assertEqual(keys(self.view["withheld"]), lost)
+        self.assertEqual(keys(self.audit["rows"]), lost)
+        self.assertEqual(self.audit["count"], len(lost))
+        self.assertNotIn("day", next(r for r in self.view["rows"] if r["id"] == self.rid)["coverage"])
         self.assertEqual(self.view["withheld_parts"], [])
         for v,ids in self.first["list"].items():
             kept = [r for r in ids if r != self.rid]
             self.assertEqual(self.view["list"][v], kept)
             self.assertEqual(self.view["totals"][v], len(kept))
-            self.assertEqual(self.view["withheld_of"][v], len(kept) + 1)
+            self.assertEqual(self.view["withheld_of"][v], len(ids))
+
+    def test_an_absent_view_cannot_push_the_loss_over_half(self):
+        journal = leave_out.Journal()
+        rows = [dict(id=r, cells={"cpu":dict(show={v:{"speed":i} for v in ("newest","fastest")})},
+                     coverage={"day":[5,6]}, **dict.fromkeys(leave_out.NAMES, "one"))
+                for i,r in enumerate(("a","b"), 1)]
+        view = dict(rows=rows, views=[dict(id=v) for v in ("newest","fastest","day")], numbers={})
+        journal.begin(view, {}, {})
+        self.assertIsNone(journal.collect([dict(row="a", view="day", text="Wrong coverage")]))
+        kept, _, _ = journal.filter(view, [], [])
+        self.assertNotIn("day", kept["rows"][0]["coverage"])
+        self.assertEqual(visible(kept), {("newest","b"), ("fastest","b")})
+        self.assertEqual(keys(kept["withheld"]), {("newest","a"), ("fastest","a")})
+        self.assertEqual(kept["withheld_of"], {"newest":2, "fastest":2, "day":0})
+        reason = journal.collect([dict(row="b", view="newest", text="Wrong coverage")])
+        self.assertEqual(reason, "3 of 4 rows left out, more than half")
 
     def test_previous_page_in_a_later_time_zone(self):
         self.build(self.change, day=2)

@@ -828,6 +828,9 @@ jobs:
       - name: two versions of mlx-lm in one session (stand-in packages)
         if: ${{ !cancelled() }}
         run: python scripts/test_mlxlm_mac.py
+      - name: forced prompt and reply lengths with mlx-lm (stand-in packages)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_mlx_forced.py
       - name: uzu's records (stand-in package)
         if: ${{ !cancelled() }}
         run: python scripts/test_uzu_mac.py
@@ -1128,6 +1131,9 @@ jobs:
       - name: The builder names the encoding of every file that it reads, so a Windows in any language builds the same page.
         if: ${{ !cancelled() }}
         run: python next/tests/test_utf8.py
+      - name: The checker finds impossible starts and speeds by itself.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_launch_checks.py
       - name: The order of two replies accounts for time measured outside the engine.
         if: ${{ !cancelled() }}
         run: python next/check/tests/test_clocks.py
@@ -1143,6 +1149,9 @@ jobs:
       - name: Labels repeat the runtime name only when readers need it to identify a run.
         if: ${{ !cancelled() }}
         run: python next/check/tests/test_named_words.py
+      - name: The check works out by itself which release is new on a machine and since when.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_releases.py
       - name: The evidence for a speed ranking includes prompt time, reply length and timing gaps.
         if: ${{ !cancelled() }}
         run: python next/check/tests/test_order_evidence.py
@@ -1343,6 +1352,9 @@ jobs:
       - name: Rendered cells and controls agree with the selected measurements and page state.
         if: ${{ !cancelled() }}
         run: python next/page/test_drawn.py
+      - name: The line about a new release reads as the numbers of the table say.
+        if: ${{ !cancelled() }}
+        run: python next/page/test_drawn_releases.py
       - name: Adding a model handles duplicate files, moved files and personal lists.
         if: ${{ !cancelled() }}
         run: python next/test_add.py
@@ -1394,6 +1406,9 @@ jobs:
       - name: The chooser selects the right measurements across runtimes, releases and days.
         if: ${{ !cancelled() }}
         run: python next/tests/test_choose.py
+      - name: A launch with an impossible start or speed is left out alone, and every other launch is read as before.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_launch_limits.py
       - name: Each machine takes its comparison date from the first launch of its set.
         if: ${{ !cancelled() }}
         run: python next/tests/test_days.py
@@ -1409,6 +1424,9 @@ jobs:
       - name: Page preparation adds the correct links, commands, labels and number precision.
         if: ${{ !cancelled() }}
         run: python next/tests/test_for_page.py
+      - name: A wrong line about a new release goes and the page still goes out.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_new_releases.py
       - name: Warnings, answer checks and shared settings work together when choosing results.
         if: ${{ !cancelled() }}
         run: python next/tests/test_interactions.py
