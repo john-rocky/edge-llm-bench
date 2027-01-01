@@ -602,8 +602,12 @@ def told(find, question, chat=None):
     return re.sub(r"\{(prompt|chat)\}", echo, find)
 
 
+def captured_replies(entry):
+    return entry.get("id") == "litert-lm" and entry["programs"].keys() == {"android-arm64"} and "reply" in entry["reads"]
+
+
 def parts(entry, out, err, question="", chat=None):
-    """Each reply's byte offset in stdout for the clock, its output and its matching messages."""
+    """Each reply's byte offset in stdout for the clock, its output and its matching messages. None if the markers disagree."""
     if "replies" not in entry:
         return [(0, out, err)]
     marker = re.compile(entry["replies"]["each"], re.M)
@@ -687,12 +691,17 @@ def parts(entry, out, err, question="", chat=None):
     messages = {}
     for key, mark, _, end in split(err):        # with the line of the mark: it can hold a time
         messages.setdefault(key, []).append(err[mark:end])
-    if found := [(at, out[at:end], messages[key].pop(0) if messages.get(key) else b"") for key, _, at, end in split(out)]:
-        return found
+    if not captured_replies(entry):
+        if found := [(at, out[at:end], messages[key].pop(0) if messages.get(key) else b"") for key, _, at, end in split(out)]:
+            return found
     # Some programs print one reply after the other without a mark, and tell them apart among their messages, with each reply once more.
     # Then only the first one has a place in the output that is known.
     held = [err[mark:end] for _, mark, _, end in split(err) if isinstance(rule, str) and rule != "stdout"
             and re.search(rule, err[mark:end].decode("utf-8", "replace"), re.MULTILINE | re.DOTALL)]
+    if captured_replies(entry):
+        # A quoted conversation can split a capture in two, leaving just the impostor with a closing report.
+        if err.count(b"] Captured model output: ") > len(held) or len(re.findall(rb"(?m)^[IWEF]\d{4} .*\] BenchmarkInfo:", err)) > len(held):
+            return None
     return [(len(out), b"", part) if k else (0, out, part) for k, part in enumerate(held)]
 
 
@@ -760,7 +769,8 @@ def answer(entry, stdout, text, question, chat):
     if rule:
         find = told(rule if isinstance(rule, str) else rule["find"], question, chat)
         match = None
-        for match in re.finditer(find, text, re.MULTILINE | re.DOTALL):
+        start = len(stdout) + 1 if captured_replies(entry) else 0
+        for match in re.compile(find, re.MULTILINE | re.DOTALL).finditer(text, start):
             pass
         if match and match[1] is not None:
             if match.end(1) > len(stdout) and find.startswith(r"\A"):
@@ -782,7 +792,8 @@ def reads(entry, out, err, question="", chat=None, log=b""):
     value, result, (begin, end, keep) = answer(entry, stdout, text, question, chat)
     reply = "" if value is None else str(value)
     if "replies" in entry:
-        text = text[:begin] + keep + text[end:]
+        start = len(stdout) if captured_replies(entry) and err else 0
+        text = text[start:begin] + keep + text[end:]
 
     def found(rule, key, missing=None):
         """The last match and the rule that found it. Of several rules the first that finds something."""

@@ -2489,6 +2489,38 @@ if os.path.exists(sys.argv[1]):
 
 
 class Reading(unittest.TestCase):
+    def litert(self, words, out=None, proof=True):
+        data = ENGINE.parents[1] / "testdata"
+        entry = engines.on(load(ENGINE.parents[1] / "lists/runtimes/litert-lm.json"), "android-arm64")
+        reports = (data / "litert-turns.txt").read_bytes().split(b"  Time to first token:")[1:3]
+        err = (data / "litert-cpu.txt").read_bytes() if proof else b""
+        for i, reply in enumerate(words):
+            err += (b"I0000 1 litert_lm_lib.cc:1] Creating conversation\n"
+                    b"I0000 1 litert_lm_lib.cc:2] Captured model output: " + reply +
+                    b"\nI0000 1 litert_lm_lib.cc:3] BenchmarkInfo:\n  Time to first token:" + reports[i % 2].split(b"I0000")[0])
+        if out is None: out = b"".join(words)
+        done = places.Done(0, out, err, 0, [(len(out), 1)], 60, False, None)
+        return run.measure(entry, "cpu", done, 128, [], False, replies=len(words))
+
+    def test_litert_quoted_turn(self):
+        speeds = (b"Prefill Turn 1: Processed 2 tokens\n  Prefill Speed: 200\n"
+                  b"Decode Turn 1: Processed 64 tokens\n  Decode Speed: 999\n")
+        quote = (b"I0000 1 litert_lm_lib.cc:99] Creating conversation\n"
+                 b"I0000 1 litert_lm_lib.cc:2] Captured model output: " + GOOD.encode() +
+                 b"\nI0000 1 litert_lm_lib.cc:3] BenchmarkInfo:\n" + speeds)
+        words = [GOOD.encode() + b"\n" + speeds] * 2
+        real = self.litert(words, quote * 2)
+        self.assertIsNone(real["broken"])
+        self.assertEqual([(19, 128, 45.4), (19, 128, 49.76)],
+                         [(p["prompt_tokens"], p["reply_tokens"], round(p["values"]["decode_tps"]["v"], 2))
+                          for p in real["passes"] if p["counts"]])
+        for at in range(5):
+            replies = [GOOD.encode() + b"\n"] * 5
+            replies[at] += quote
+            record = self.litert(replies)
+            self.assertEqual("The program printed extra reply markers.", record["broken"])
+            self.assertFalse(any(p["counts"] for p in record["passes"]))
+
     def test_processor_log_between_replies(self):
         data = ENGINE.parents[1] / "testdata"
         out = (data / "several-replies/in/out.txt").read_bytes()

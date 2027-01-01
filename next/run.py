@@ -123,7 +123,8 @@ def roles_in(entry, q):
 
 def read_pass(entry, done, part, texts, n, replies, notes, trial):
     offset, out, err = part
-    numbers, fields, text, extra = engines.reads(entry, out, err, *texts, log=done.out + b"\n" + done.err)
+    log = done.err.partition(b"] Captured model output: ")[0] if engines.captured_replies(entry) else done.out + b"\n" + done.err
+    numbers, fields, text, extra = engines.reads(entry, out, err, *texts, log=log)
     notes.extend(note for note in extra if note not in notes)
     span = engines.where(entry, out, err, *texts)
     if not isinstance(span, str):
@@ -153,6 +154,7 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
     driver = releases.android_driver(spec)
     start = driver.report_start(done.out, question) if driver else 0
     out = done.out[start:]
+    extra = False
     if tests:
         proof, parts = True, []
         try:
@@ -162,6 +164,8 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
         if trial and parts: print(parts)
     else:
         parts = engines.parts(entry, out, done.err, *texts)
+        if parts is None:
+            extra, parts = True, []
         log, errors = engines.messages(entry, out, done.err, parts, *texts)
         proof = engines.ran_on(entry, cpu, log, errors)
     if proof is None and "ios-arm64" not in entry.get("programs", {}):   # The app's runtime label was checked on every pass.
@@ -180,9 +184,9 @@ def measure(entry, cpu, done, tokens, notes, trial, changed=False, question="", 
     markers = 0 if driver and replies == 1 else replies
     if entry.get("benchmark_info") and len(parts) != replies:
         broken = broken or "Wrong number of benchmark iterations or turns."
-    elif "reply" in entry["reads"] and len(parts) > markers:
+    elif extra or "reply" in entry["reads"] and len(parts) > markers:
         broken = broken or "The program printed extra reply markers."
-    elif not tests and replies == 1 and not parts:       # no marker when the program was given no count
+    elif not tests and replies == 1 and not parts and not engines.captured_replies(entry):       # no marker when the program was given no count
         parts = [(0, out, done.err)]
     if driver:
         parts = [(start + offset, data, err) for offset, data, err in parts]
