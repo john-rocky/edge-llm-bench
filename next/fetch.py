@@ -75,27 +75,66 @@ def _sum(path, known=None, info=None, expected=None):
 def _files(path):
     return [p for p in path.rglob('*') if p.is_file()] if path.is_dir() else [path]
 
-def folder_members(names):
+GENAI = "genai_config.json"
+GENAI_SIDE = (GENAI, *(n for n in model_bits.MLX_SIDE_FILES if n != model_bits.MLX_INDEX), "vocab.txt", "spiece.model")
+
+def _relative(name):
+    if not isinstance(name, str) or not name or "\\" in name or ":" in name or name.startswith("/") or ".." in name.split("/"):
+        raise ValueError(f"Invalid ONNX path {name!r}")
+    return Path(name).as_posix()
+
+def genai_decoder(config, files, prefix=""):
+    """The named decoder if the graph is in the folder."""
+    try:
+        decoder = config["model"]["decoder"]
+        if isinstance(decoder, list) or "pipeline" in decoder:
+            raise ValueError("Unsupported ONNX decoder pipeline")
+        name = _relative(decoder["filename"])
+        if prefix + name in files:
+            return dict(decoder, filename=name)
+    except (KeyError, TypeError):
+        pass
+
+def genai_members(files, graph, src, size, config=None):
+    """Resolve external data relative to the graph, and tokenizer and config files relative to the folder."""
+    weights = {graph: src.size}
+    def external(location):
+        name = (Path(graph).parent / _relative(location)).as_posix()
+        if name not in files:
+            raise ValueError(f"Missing ONNX external data {name}")
+        if name not in weights:
+            weights[name] = size(name)
+        return weights[name]
+    reading = model_bits.read_onnx(src, config, external)
+    return list(weights), [n for n in GENAI_SIDE if n in files and n not in weights], reading
+
+def folder_members(names, kind=None):
     """Relative names for the weight byte count and the additional files in the digest."""
     weights = sorted(n for n in names if '/' not in n and n.endswith('.safetensors'))
     core = 'metadata.json' in names and any(n.endswith('main.mlirb') for n in names)
     onnx = 'genai_config.json' in names and any(n.endswith('.onnx') for n in names)
-    if weights and not (core or onnx):
+    if weights and (kind == 'mlx' or not (core or onnx)):
         return weights, [n for n in model_bits.MLX_SIDE_FILES if n in names]
     words = ('.json', '.jinja', '.txt', '.md', '.model')
     return [n for n in names if not n.endswith(words)], [n for n in names if n.endswith(words)]
 
-def _members(path):
+def _members(path, kind=None):
     """The folder, the files with the weights, and the small files that the mark covers besides."""
     # The files are those of scripts/answer_check.py content_key, whose keys stand in the lists and records.
     if not path.is_dir():
         return path.parent, [path.parent / n for n in model_bits.shard_names(path.name, os.listdir(path.parent))], []
     files = {p.relative_to(path).as_posix(): p for p in _files(path)}
-    weights, beside = folder_members(files)
+    decoder = genai_decoder(json.loads(files[GENAI].read_bytes()), files) if GENAI in files and kind not in ("coreai", "mlx") else None
+    if decoder:
+        graph = decoder["filename"]
+        with model_bits.local_files([files[graph]]) as (src,):
+            weights, beside, _ = genai_members(files, graph, src, lambda n: files[n].stat().st_size)
+    else:
+        weights, beside = folder_members(files, kind)
     return path, [files[n] for n in weights], [files[n] for n in beside]
 
-def mark_of(path, wanted=None):
-    home, weights, beside = _members(Path(path))
+def mark_of(path, wanted=None, *, kind=None):
+    home, weights, beside = _members(Path(path), kind)
     def mark(files):
         return 'sha256:' + model_bits.content_key({p.relative_to(home).as_posix(): _sum(p) for p in files})
     actual = mark(weights + beside)
@@ -104,13 +143,22 @@ def mark_of(path, wanted=None):
         return wanted
     return actual
 
-def size_of(path):
+def size_of(path, kind=None):
     """The bytes of the weights, which the lists give as "bytes"."""
-    return sum(p.stat().st_size for p in _members(Path(path))[1])
+    return sum(p.stat().st_size for p in _members(Path(path), kind)[1])
 
-def stamps(paths):
+def weight_size(entry, required=True):
+    size, source = entry.get('bytes'), entry.get('from')
+    if type(size) is not int or size <= 0: size = None
+    if source and not source.startswith(('hf:', 'https:')):
+        path = Path(source).expanduser()
+        if (required and size is None) or len(_parts(path.name)) > 1:
+            return size_of(path, entry.get('kind'))
+    return size
+
+def stamps(paths, kind=None):
     """Stamp of every file of an entry, for same()."""
-    return {p: _stamp(p) for path in paths.values() for some in _members(Path(path))[1:] for p in some}
+    return {p: _stamp(p) for key, path in paths.items() for some in _members(Path(path), kind if key == "file" else None)[1:] for p in some}
 
 def same(stamps):
     """Whether these files are the ones they were. A program may write others beside them."""
@@ -406,23 +454,25 @@ def content_of(entry):
     fallback = 'name:' + entry['from'].removeprefix('hf:') if entry.get('mark_of') else entry.get('mark')
     try:
         path = None if mark else available(entry['from'], entry.get('revision') or 'main')
-        return mark_of(path) if path else mark or fallback
+        return mark_of(path, kind=entry.get("kind")) if path else mark or fallback
     except (OSError, ValueError):
         return fallback
 
-def available(source, rev="main", mark=None):
-    path, _ = _locate({"from": source, "revision": rev, "mark": mark}, {})
+def available(source, rev="main", mark=None, kind=None):
+    path, _ = _locate({"from": source, "revision": rev, "mark": mark, "kind": kind}, {})
     return path if _whole(path) else None
 
 def smallest(files, book):
     found = []
     for key, f in {f["id"]: f for f in files}.items():
         try:
-            paths = {k: available(v["from"], v.get("revision") or "main", whole_pin(v)) for k, v in _entries(f).items()}
+            paths = {k: available(v["from"], v.get("revision") or "main", whole_pin(v), v.get("kind")) for k, v in _entries(f).items()}
+            if not all(paths.values()): continue
+            length = size_of(paths["file"], f.get("kind"))
         except (ValueError, OSError) as error:
             print(f"{book.where('files', key)}: {key}: {error}", file=sys.stderr)
             continue
-        if all(paths.values()) and f.get("bytes") in (None, length := size_of(paths["file"])):
+        if f.get("bytes") in (None, length):
             local = {**f, "from": str(paths.pop("file")), "with": {k: str(v) for k, v in paths.items()}}
             if not f.get("mark", "").startswith("sha256:"):
                 local.pop("mark", None)
@@ -436,7 +486,8 @@ def smallest(files, book):
 
 def describe(source, path, entry):
     parts = source[3:].split("/", 2) if source.startswith("hf:") else []
-    return dict(id=entry.get("id"), name=path.name, mark=mark_of(path, entry and whole_pin(entry)), bytes=size_of(path),
+    kind = entry.get("kind")
+    return dict(id=entry.get("id"), name=path.name, mark=mark_of(path, entry and whole_pin(entry), kind=kind), bytes=size_of(path, kind),
                 repository="/".join(parts[:2]) if parts else None, revision=entry.get("revision"),
                 path=parts[2] if parts else source, bits=entry.get("make_up"),
                 public=entry.get("public", source.startswith(("hf:", "https:"))))
@@ -457,8 +508,9 @@ def _locate(entry, info):
         info['commit'] = ref.read_text(encoding='utf-8').strip() if ref.exists() else rev
         path = home / 'snapshots' / info['commit'] / name
         # A snapshot can be incomplete or hold another revision of "main".
-        if path.exists() and _whole(path) and (not mark or mark_of(path, mark) == mark):
-            return path, None
+        with contextlib.suppress(ValueError):
+            if path.exists() and _whole(path) and (not mark or mark_of(path, mark, kind=entry.get("kind")) == mark):
+                return path, None
         url = f'{HUB}/{org}/{model}/resolve/{quote(rev, safe="")}/{quote(name)}'
     else:
         url, name = src, unquote(urlsplit(src).path)
@@ -467,7 +519,7 @@ def _locate(entry, info):
         path = _slot(src, rev, key) / leaf
         if path.resolve() != path:
             raise ValueError('Unsafe cache path. Check BENCH_CACHE and the file name.')
-        if key != mark and path.exists() and _whole(path) and mark_of(path, mark) == mark:
+        if key != mark and path.exists() and _whole(path) and mark_of(path, mark, kind=entry.get("kind")) == mark:
             return path, None
     return path, None if path.is_dir() and _whole(path) else url
 
@@ -489,13 +541,32 @@ def _downloads(entry, root, url, info):
     while url:
         for item in json.loads(look(url, info=info)):
             name = item['path']
-            if item['type'] == 'file' and not re.search(r'\.(md|png|jpe?g|gif|webp|svg|bmp|ico|tiff?|avif|heic)$', name, re.I):
+            if item['type'] == 'file' and (entry.get("kind") == "onnx" or not re.search(r'\.(md|png|jpe?g|gif|webp|svg|bmp|ico|tiff?|avif|heic)$', name, re.I)):
                 path = root / name.removeprefix(sub)
                 if not name.startswith(sub) or root not in path.parents or path.resolve() != path:
                     raise ValueError('Unsafe tree path. Check the repository.')
                 files[path] = f'{HUB}/{repo}/resolve/{rev}/{quote(name)}', item.get('size')
         more = re.search(r'<([^>]+)>;\s*rel="next"', info['link'])
         url = urljoin(url, more[1]) if more else None
+    names = {path.relative_to(root).as_posix() for path in files}
+    if entry.get("kind") == "mlx" and GENAI in names:
+        return {root / n: files[root / n] for n in names if "/" not in n and (n.endswith(".safetensors") or n in model_bits.MLX_SIDE_FILES)}
+    if entry.get("kind") == "onnx":
+        # Discovery already recorded each member of this revision. A handwritten line may have no aliases.
+        prefix = f"rev:{repo}@{entry.get('revision')}/{sub}"
+        wanted = {a[len(prefix):] for a in entry.get("also", []) if a.startswith(prefix) and a != prefix}
+        if GENAI not in wanted:
+            if GENAI not in names or not (decoder := genai_decoder(page(files[root / GENAI][0]), names)):
+                raise ValueError(f"{src} needs genai_config.json and its decoder")
+            graph = decoder["filename"]
+            def size(n):
+                return files[root / n][1]
+            source = model_bits.HubFile(repo, sub + graph, rev, size(graph))
+            body, beside, _ = genai_members(names, graph, source, size)
+            wanted = set(body + beside)
+        if missing := wanted - names:
+            raise ValueError(f"{src} lacks {', '.join(sorted(missing))}")
+        return {root / n: files[root / n] for n in wanted}
     return files
 
 def needed(entry, details):
@@ -576,7 +647,7 @@ def _one(entry, told, details):
         raise ValueError(f'{path} has the wrong size. Check bytes in files.jsonl.')
     if entry.get('mark_of') == 'main.mlirb':
         check_main(path, pin(entry)[7:])
-    actual = mark_of(path, mark)
+    actual = mark_of(path, mark, kind=entry.get("kind"))
     _check(path, actual, mark)
     if not mark:
         told(f'{src.split("?")[0]} {actual}')

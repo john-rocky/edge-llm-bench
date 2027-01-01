@@ -642,6 +642,8 @@ def ready(place, wait, waited=None, say=None, clock=time):
                 if key not in previous: messages[limit].append(message)
             elif key != "heat" and (key != top or best == worst):
                 waited[key] = best
+                if wait and not phone and key in ("cpu", "gpu"):
+                    waited["busy_timeout"] = True     # the load may clear before the sitting closes
         if not messages:
             if say and previous.intersection(reasons): say("Going on.")
             return state, list(reasons.values())

@@ -222,7 +222,7 @@ def prepare(a, rid, d, early, said, no_launch):
 
 def whole_native(a, lists):
     """A native reply counts when it has the length of its task. A short first pass stays out of the separate first-reply result."""
-    if not swift_driver(a) and a.get('program') not in ('litert_lm_advanced_main', 'litert_lm_replies.py', 'llama_server_replies.py'): return
+    if not swift_driver(a) and a.get('program') not in ('litert_lm_advanced_main', 'litert_lm_replies.py', 'llama_server_replies.py', 'BenchmarkAppDDP.app'): return
     if (a.get('way') or {}).get('runner') != 'next/run.py': return
     task = next((t for t in rows(lists, 'tasks') if t['id']==a['task']), {})
     if task.get('family') != 'native': return

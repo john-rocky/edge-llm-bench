@@ -47,5 +47,6 @@
 {"id": "a release that reads a long prompt too slowly on *", "label": "a release that reads a long prompt too slowly", "views": [], "compare": true}
 {"id": "more threads than cores (*)", "label": "more threads than cores", "views": [], "compare": true}
 {"id": "ran with the file made for the *", "label": "ran with a file made for another processor", "views": [], "compare": true}
+{"id": "ran with the file made for *", "label": "ran with a file made for another runtime", "views": [], "compare": true}
 {"id": "* counted runs left out: no peak or no steady value", "label": "counted runs left out: no peak or no steady value", "views": [], "compare": true, "measures": ["memory_mb", "memory_steady_mb"]}
 {"id": "its own page calls it a test file", "label": "its own page calls it a test file", "views": [], "compare": false, "wrong": true}

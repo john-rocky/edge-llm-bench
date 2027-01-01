@@ -295,6 +295,9 @@ def discover(a, lists, folder):
             raise ValueError(f"{key} is already listed. Say this of it alone: {ADD} model {join([key, '--label', models[key]['label']])}{same_lists(a)}"
                              f"{f' --thinks {a.thinks}' if a.thinks else ''}{''.join(' --say ' + join([text]) for text in a.say)}")
         files = [f for f in files if not a.only or f["kind"] in a.only]
+        if a.only and "onnx" in a.only and not any(f["kind"] == "onnx" for f in files):
+            unread = next((f["note"] for f in others if f["kind"] == "onnx" and f.get("note")), "")
+            print(f"No ONNX folder for {a.base} can be taken by itself. {unread}" if unread else f"No ONNX Runtime GenAI folder found for {a.base}.")
         problems = [f"Not read: {reason} The same command reads it again.\n{retry}"
                     for reason in found.left_out if reason.endswith("Check Hub access and retry.")]
         for f in files:
@@ -343,7 +346,7 @@ def discover(a, lists, folder):
     file, note = describe(a.source)
     message = note.replace(SWITCH, "").strip()
     if note and not file.get("facts", {}).get("bits"):
-        if not a.source.startswith("hf:") or "file or folder not found" in note:
+        if not a.source.startswith("hf:") or "file or folder not found" in note or (file["kind"] == "onnx" and not file["public"]):
             raise ValueError(note)
         if folder == SHARED:
             raise ValueError(f"{note} Nothing was written to the shared list.")
@@ -391,6 +394,8 @@ def discover(a, lists, folder):
     if old:
         # Keep handwritten conditions and companions. Width belongs to the new weights.
         kept = {k: v for k, v in old.items() if k not in ("mark", "bytes", "revision", "make_up", "kind", "also")}
+        if file["kind"] == "onnx" and mark != old.get("mark"):
+            kept.pop("made_for", None)
         if a.id or not (old["from"].startswith(("hf:", "https:", "http:")) or Path(old["from"]).expanduser().exists()):         # or it was moved here
             kept.pop("from")
         previous = kept.pop("facts", {}).copy()
@@ -611,7 +616,7 @@ def file_limits():
 
 def new_nights(lists, rows, listed=None):
     """Where the files can run. Phones have a weekly limit even when none is plugged in."""
-    import engines
+    import engines, fetch
     tasks = [k for k in ("short-chat", "long-context-1024-gen256", "native-benchmark-1024x256") if k in lists.get("tasks", {})]
     limits = file_limits()
     nights = lists.get("nights", {})
@@ -622,20 +627,23 @@ def new_nights(lists, rows, listed=None):
         if not listed and any(f["model"] == model for f in known): continue
         choices = [f for f in (known if listed else files) if f["model"] == model and f.get("facts", {}).get("bits") in ("4", "8")]
         if listed and not choices: stop(f"{model} has no 4 or 8 bit file.", 1)
-        ways, large = {}, set()
+        ways, skipped, programs = {}, set(), {}
         for f in choices:
             bits = f["facts"]["bits"]
+            try: size = fetch.weight_size(f)
+            except (OSError, ValueError): size = None
             for entry in lists.runtimes_for(f):
                 if entry.get("runner"): continue
                 for host in entry.get("programs", {}):
                     system = host.split("-")[0]
                     if not (kind := read_lists.KINDS.get(system)): continue
-                    if system in ("android", "ios") and not 0 < (f.get("bytes") or 0) <= limits.get(system, 0):
-                        large.add((kind, bits))
+                    if system in ("android", "ios") and (f.get("helper") or not 0 < (size or 0) <= limits.get(system, 0)):
+                        skipped.add((kind, bits))
                         continue
                     for cpu, build in engines.ways(entry, host):
-                        if read_lists.made_elsewhere(f, "", kind, cpu) or engines.held(engines.on(entry, host, build), host, cpu): continue
+                        if read_lists.left_out(f, "", kind, cpu, entry["id"]) or engines.held(engines.on(entry, host, build), host, cpu): continue
                         ways.setdefault(kind, {}).setdefault(cpu, set()).add(bits)
+                        programs.setdefault((kind, cpu), set()).add(entry["id"])
         if listed and not ways: stop(f"No machine can run a 4 or 8 bit file of {model}.", 1)
         if not tasks:
             if listed: stop("The lists have no nightly tasks.", 1)
@@ -647,9 +655,19 @@ def new_nights(lists, rows, listed=None):
             if key in nights or "kind:" + kind in covered: continue
             prefer = ("cpu", "gpu") if kind in ("Linux", "Android") else ("gpu", "cpu")
             cpu = next((p for p in prefer if p in cpus), next(iter(cpus)))
-            bits = [b for b in ("4", "8") if (kind, b) not in large or b in cpus[cpu]]
+            bits = [b for b in ("4", "8") if (kind, b) not in skipped or b in cpus[cpu]]
             when = dict(model=model, processor=cpu, task=tasks, bits=bits)
             yield "nights", dict(id=key, machine="kind:" + kind, when=when, days=28)
+            # A program that no rule tries there would keep its first release.
+            if alone := sorted(p for p in programs[kind, cpu] if not tried(lists, nights.values(), p, kind, cpu)):
+                yield "nights", dict(id=key + "-trial", machine="kind:" + kind, when=dict(when, runtime=alone), days=28, trial=True)
+
+def tried(lists, rules, program, kind, cpu):
+    """Whether a rule for these machines already tries new releases of this program with a file that it can read."""
+    import engines
+    there = [dict(runtime=program, processor=cpu, model=f["model"], bits=f.get("facts", {}).get("bits"))
+             for f in lists.files_for(program) if not read_lists.left_out(f, "", kind, cpu, program)]
+    return any(r.get("trial") and "kind:" + kind in engines.choices(r["machine"]) and any(engines.matches(r["when"], f) for f in there) for r in rules)
 
 def main(a):
     folder = SHARED if getattr(a, "shared", False) else read_lists._mine()
@@ -782,11 +800,18 @@ def proposal(args, lists):
         if own(read_lists._mine(), at):
             return -int(at.rsplit(":", 1)[1])
         return tasks[key].get("prompt_tokens") or float("inf")
-    questions = (r["asked"]["task"] for r in plan["rows"] if r["wants"]["answer"])
-    if key := min(questions, key=priority, default=None):
+    questions = [r["asked"] for r in plan["rows"] if r["wants"]["answer"]]
+    restricted = options.file and (file := lists["files"][args[1]]).get("made_for")
+    if restricted:
+        kind = plan["lines"]["machine"].get("kind") or run.KINDS[here.platform.split("-")[0]]
+        questions = [q for q in questions if run.file_fits(file, plan["machine"], kind, q["processor"], q["runtime"])]
+    if questions:
+        chosen = min(questions, key=lambda q: priority(q["task"]))
+        if restricted:
+            args = [*args, "--runtime", chosen["runtime"], "--processor", chosen["processor"]]
         every = len({r["asked"]["task"] for r in plan["rows"]})     # not each task of the lists has a question for it
         print(f"Without --task it asks all {every} questions." if every > 1 else "Without --task it asks the same question.")
-        return [*args, "--task", key]
+        return [*args, "--task", chosen["task"]]
 
 def hint(a, lists, files):
     """Names that tell a processor. No program decides by a name: a person reads the page and says so."""

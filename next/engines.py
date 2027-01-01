@@ -16,9 +16,9 @@ import sys
 HERE = Path(__file__).resolve().parent
 PLATFORMS = "mac-arm64 mac-x64 linux-x64 linux-arm64 windows-x64 windows-arm64 android-arm64 ios-arm64".split()
 OVERRIDES = "native run processors settings fixed reads replies version releases warm_up defaults".split()
-FIELDS = "id every runtime label kinds programs runner also release_texts counted_apart system_release".split() + OVERRIDES    # also, release_texts: what old records write
+FIELDS = "id every runtime label kinds programs runner also release_texts counted_apart system_release no_file".split() + OVERRIDES    # also, release_texts: what old records write
 COMES = {"archive", "python", "built_from"}
-PROGRAM = ["archive", "python", "built_from", "program", "environment"]
+PROGRAM = ["archive", "python", "extras", "built_from", "program", "environment"]
 OF_A_BUILD = PROGRAM + [k for k in OVERRIDES if k != "releases"]    # the builds of one release come from one place
 PLACES = "program python programs folder file cache prompt_file prompt chat_file chat tokens prompt_tokens threads release draft tokenizer".split()
 SLOT = re.compile(r"\{([\w.-]+)\}")
@@ -33,6 +33,27 @@ class Engines:
 
 def string(value):
     return isinstance(value, str) and bool(value.strip())
+
+
+def android_driver(spec):
+    """The GenAI AAR needs a second archive and a locally built executable."""
+    if spec.get("archive") == "onnxruntime-genai-android-{release}.aar":
+        if __package__:
+            from .programs import ortgenai_android
+        else:
+            from programs import ortgenai_android
+        return ortgenai_android
+
+
+def variant_settings(program, settings):
+    """The Android driver's companion is part of the release, not a choice of program."""
+    if program == "ortgenai_run" and re.fullmatch(r"ort[0-9]+\.[0-9]+\.[0-9]+", str(settings.get("build"))):
+        return {k:v for k,v in settings.items() if k != "build"}
+    return settings
+
+
+def has_sets(spec):
+    return len(packages(spec)) > 1 or bool(android_driver(spec))
 
 
 def packages(spec):
@@ -91,6 +112,8 @@ def on(entry, platform, build=None):
         return entry
     if build not in (None, spec.get("build")):
         own = spec.get("builds", {}).get(build)
+        if own is None and (driver := android_driver(spec)) and string(build) and re.fullmatch("ort" + driver.FINAL, build):
+            own = {}       # The release selects its library. The command stays the same.
         if own is None:
             others = [name for name in (spec.get("build"), *spec.get("builds", {})) if name]
             raise ValueError(f"{entry['id']} has no build {build} for {platform}. It has: {', '.join(others) or 'one program without a name'}")
@@ -111,6 +134,12 @@ def for_task(entry, task):
     if isinstance(mode, list):
         return dict(entry, run=mode, reads=reads, settings={})
     entry = {**entry, "settings":{}, "reads":reads, **mode}
+    if "ios-arm64" in entry.get("programs", {}):
+        # A fixed-count call has an outside clock and a peak that includes loading.
+        reads.pop("total_ms", None)
+        reads["memory_mb"] = {"json": "metrics.memoryPeakMB"}
+        if "context" not in entry["settings"]:
+            reads.pop("context_tokens", None)
     if devices := mode.get("llama_bench"):
         build = next(iter(entry["programs"].values())).get("build")
         processors = {}
@@ -320,6 +349,9 @@ def faults_of(entry, place, source=""):
             if (not group or any(not string(p) or not re.fullmatch(r"[\w.-]+", p) for p in group)
                     or len(set(map(package_name, group))) != len(group) or source != "pypi:" + group[0]):
                 fault(path + ".python", 'name each package once, starting with the one in "releases". Try ["example", "example-tool"] with "pypi:example".')
+        for name, words in items(spec, "extras", path + "."):
+            if name not in packages(spec) or not isinstance(words, list) or not words or any(not string(w) or not re.fullmatch(r"[\w.-]+", w) for w in words):
+                fault(f"{path}.extras.{name}", 'name the extras of a package in "python", like {"example-tool": ["cuda"]}.')
         if "built_from" in spec:
             code = spec["built_from"] if isinstance(spec["built_from"], dict) else {}
             sources = code.get("packages") if isinstance(code.get("packages"), dict) else {}
@@ -519,6 +551,8 @@ def faults_of(entry, place, source=""):
     for key, example in (("id", "example-engine"), ("label", "Example engine")):
         if not string(entry.get(key)):
             fault(key, f'missing or empty. Try "{key}": "{example}".')
+    if not string(entry.get("no_file", "-")):
+        fault("no_file", "say in a few words why no listed file fits this program.")
     kinds = entry.get("kinds")
     if not isinstance(kinds, list) or not kinds or not all(map(string, kinds)):
         fault("kinds", 'expected a nonempty list like ["gguf"].')
@@ -736,10 +770,17 @@ def at_first_token(prompt, reply, read_tps, write_tps, clock):
     return found
 
 
+def split_adds_up(split, prompt):
+    """A split names the chunks in which a prompt was read, like 512+511+1."""
+    return isinstance(split, str) and bool(re.fullmatch(r"[1-9][0-9]{0,8}(\+[1-9][0-9]{0,8})*", split)) and sum(map(int, split.split("+"))) == prompt
+
+
 def native_error(p, prompt, tokens, console=False):
     end = (p.get("outside") or {}).get("end_ms")
     if p.get("prompt_tokens") != prompt or p.get("reply_tokens") != tokens:
         return "The benchmark did not process the requested token counts."
+    if "prompt_split" in p and not split_adds_up(p["prompt_split"], prompt):
+        return "The chunks of the prompt do not add up to its length."
     if not console and (type(end) not in (int, float) or not 0 < end < math.inf):
         return "The benchmark did not give the call time."
     if not all((p["values"].get(k) or {}).get("v") for k in ("ttft_ms", "prefill_tps", "decode_tps")):
@@ -847,8 +888,7 @@ def reads(entry, out, err, question="", chat=None, log=b""):
                 notes.append("outside: ignored an invalid clock. Expected a positive count of texts and finite times in order from zero.")
         elif key == "prompt_split":
             value, _ = found(rule, key)
-            if isinstance(value, str) and re.fullmatch(r"[0-9]+(\+[0-9]+)*", value): fields[key] = value
-            elif value is not None: notes.append("prompt_split: ignored an invalid value. Expected lengths like 512+511+1.")
+            if value is not None: fields[key] = value      # native_error checks it
         elif key == "prefill_tps" and isinstance(rule, dict) and "per_ms" in rule:
             prefill_ms = number(rule["per_ms"], "prefill_ms")
         elif key != "first_token" and (value := number(rule, key)) is not None:
@@ -1007,6 +1047,12 @@ def command(entry, folder, values, settings, processor):
     program = programs[platform]
 
     def fill(word):
+        if callable(places["programs"]) and "{programs}" in word:
+            helper = re.fullmatch(r"{programs}/([\w-][\w.-]*)", word)
+            if not helper:
+                raise ValueError(f"{origin}: give a file in next/programs, like {{programs}}/ask.sh.")
+            return places["programs"](HERE / "programs" / helper[1])
+
         def replace(match):
             key = match[1]
             if places.get(key) is None:

@@ -93,6 +93,7 @@ def _event(e, launches=None):
     what = e["what"]
     _require(_name(e["at"]), "missing event time")
     if what == "closed": return _require(_name(e["how"]), "invalid closure")
+    if what == "time-limit": return _require(_name(e["why"]), "missing reason")
     _require(_name(e["launch"]) and (launches is None or e["launch"] in launches), "unknown launch")
     if what == "ended":
         _require(_name(e["how"]) and type(e["exit"]) is int and isinstance(e["records"], list)
@@ -218,10 +219,19 @@ def _score(folder):
     root = Path(folder).resolve()
     doc, members, launches = _read(root)
     began, ends, notes, closed = set(), {}, [], None
+    stop = None
     for e in _objects(root / "events.jsonl", notes, lambda e: _event(e, launches)):
-        if e["what"] == "closed": closed = closed or e["how"]
+        if e["what"] == "closed":
+            if not closed:
+                closed = e["how"]
+                if _name(e.get("why")): stop = e["why"]
+        elif e["what"] == "time-limit":
+            # The runner has exited, even if it could not close the sitting itself.
+            closed, stop = closed or "stopped", e["why"]
         elif e["what"] == "began": began.add(e["launch"])
         elif e["what"] != "prepared": ends.setdefault(e["launch"], e)
+    readings = {lid: e["why"] for lid, e in ends.items() if e["what"] == "ended" and _name(e.get("why"))}
+    notes.extend(readings.values())
     records, ids = _records(root, ends, doc["sitting"], notes)
     rows, groups, tried, never, chip = {}, {}, set(), {}, {}
     for row in doc["rows"]:
@@ -242,9 +252,9 @@ def _score(folder):
                 good += passed
                 reasons.extend(issues)
                 if passed < limit and not issues:
-                    how = end.get("how", "no end")
+                    how = end.get("how", stop or "no end")
                     reasons.append("missing passes" if how == "ok" else how)
-            else: reasons.append(f"launch {i} not reached")
+            else: reasons.append(stop or f"launch {i} not reached")
         rows[rid] = dict(asked=asked, good=good, state="whole" if good == asked else status,
                          why="; ".join(dict.fromkeys(reasons)) or "all passes present")
     base = next((rows[i]["why"] for i in doc["base"] if rows[i]["state"] != "whole"), None)
@@ -254,8 +264,9 @@ def _score(folder):
         out = [r for r in ids if r in chip and r not in never]      # this machine's chip cannot run it: no gap of its group
         if out == ids: never.update((r, chip[r]) for r in out); out = []
         why = next((rows[r]["why"] for r in ids if r not in out and rows[r]["state"] != "whole"), base)
+        reading = next((readings[x["id"]] for r in group for x in r["launches"] if x["id"] in readings), None)
         groups[g] = dict(state="open" if why else "whole",
-                         why=why or "; ".join(dict.fromkeys(chip[r] for r in out)) or "all passes present")
+                         why=why or "; ".join(dict.fromkeys(chip[r] for r in out)) or reading or "all passes present")
     result = dict(rows=rows, groups=groups, base="open" if base else "whole", closed=closed, notes=notes)
     return result, doc, members, tried, never
 
@@ -286,7 +297,8 @@ def _debt(wanted, folders, tries=2):
             for h, rows in groups.items():
                 if _turns([r for r in rows if r["id"] in ours]) != turns: continue
                 gap = "owed", sid, score["groups"][h]["why"]
-                if score["groups"][h]["state"] == "whole": done = "done", sid, "whole comparison"
+                if score["groups"][h]["state"] == "whole":
+                    done = "done", sid, gap[2] if gap[2] in score["notes"] else "whole comparison"
                 elif score["closed"] and ours & began:
                     failed.add(sid)
                     if len(failed) >= tries: stop = "given-up", sid, gap[2]

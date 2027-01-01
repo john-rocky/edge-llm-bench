@@ -106,9 +106,7 @@ class Native(unittest.TestCase):
         result = split("512+511+1")
         self.assertIsNone(result["broken"])
         self.assertEqual([p["prompt_split"] for p in result["passes"]], ["512+511+1"] * 2)
-        wrong = split("one step")
-        self.assertIsNone(wrong["broken"])
-        self.assertNotIn("prompt_split", wrong["passes"][0])
+        for wrong in ("one step", "512+511"): self.assertIn("do not add up", split(wrong)["broken"])
 
     def test_a_report_too_many(self):
         entry = mode("mlx-swift", "mac-arm64")
@@ -248,7 +246,7 @@ class LiteRT(unittest.TestCase):
         host.facts.return_value = dict(machine="test",cores=4,system="Android 15" if android else "Windows 11")
         host.state.return_value = {}
         host.put.side_effect = lambda path: path
-        host.apart.side_effect = lambda path, program: path
+        host.apart.side_effect = lambda path, program, prepares: path
         host.start.side_effect = lambda argv, *rest: start(argv)
         root = self.home/"results"
         with patch.dict(os.environ,BENCH_CACHE=str(self.home/"cache")), \

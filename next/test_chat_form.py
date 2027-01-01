@@ -253,7 +253,7 @@ class Chat(unittest.TestCase):
         place.platform = "android-arm64"
         place.facts.return_value = test_run.FACTS
         place.state.return_value = {}
-        place.apart.side_effect = lambda path, program: path
+        place.apart.side_effect = lambda path, program, prepares: path
         place.start.return_value = test_run.output()
         self.engine["programs"][place.platform] = self.engine["programs"][self.platform]
         self.engine.update(reads=test_run.READS, run=["{program}", "{prompt_file}", "{chat_file}"])

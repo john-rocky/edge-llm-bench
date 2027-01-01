@@ -64,7 +64,9 @@ def read(*folders):
         for name, path, rows in sources:
             target = result.setdefault(name, {})
             for i, row in rows:
-                key = tuple(row.get(k,"*") for k in KEYS.get(name,"id").split())
+                fields = KEYS.get(name,"id").split()
+                if name == "short_names" and "program" in row: fields.append("program")
+                key = tuple(row.get(k,"*") for k in fields)
                 key = key[0] if len(key)==1 else key
                 # An explicit id replaces the composite key. Accept pre-id
                 # fixtures by their old key, preserving the order of both forms.

@@ -321,6 +321,10 @@ class Built(Source):
             with self.subTest(file):
                 (folder / file).write_bytes(b"bad")
                 self.assertTrue(r.needed(self.entry, "0.33.1", MAC))
+                if file == ".ready":
+                    with self.assertRaisesRegex(ValueError, "left in place"): self.fetch()
+                    self.assertEqual(b"bad", (folder / file).read_bytes())
+                    folder.rename(self.root / "unmarked")
                 self.fetch()
                 self.assertIn("Building", self.said)
 
@@ -646,11 +650,11 @@ class Weeks(Source):
                 (places.Here, "start", self.launch), (places.Here, "state", lambda place: {})):
             self.stack.enter_context(patch.object(module, name, value))
 
-    def packaged(self, wanted, folder, home, end, pip):
+    def packaged(self, wanted, folder, home, end, pip, extras):
         r.reserve(folder)
         python = r.script(folder, "python")
         python.parent.mkdir()
-        python.touch()
+        python.touch(mode=0o755)
         for key,v in wanted.items():
             data = folder / "lib/python3/site-packages" / (key + ".dist-info")
             data.mkdir(parents=True)

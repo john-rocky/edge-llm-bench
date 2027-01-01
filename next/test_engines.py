@@ -136,6 +136,15 @@ class Checks(unittest.TestCase):
         self.assertEqual(plain, engines.command(entry, "", dict(file="a"), {"cache": False}, "cpu")[0])
         self.fault("settings.cache.on: expected arguments", settings={"cache": {}})
 
+    def test_android_local_build(self):
+        entry = json.loads((PUBLIC / "onnxruntime-genai.json").read_bytes())
+        host, build = "android-arm64", "ort1.33.0"
+        path = str(HERE / "local")
+        entry["programs"][host]["builds"] = {build:dict(program=path)}
+        spec = engines.on(entry, host, build)["programs"][host]
+        self.assertEqual(path, spec["program"])
+        self.assertNotIn("archive", spec)
+
     def test_builds(self):
         """One release holds several programs. A build says what differs from the platform's own."""
         spec = {"archive": "a-{release}.zip", "program": "tool", "environment": {"A": "1"},

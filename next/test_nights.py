@@ -1,11 +1,12 @@
 """Short nights with the local publishers, clocks and engines of test_source."""
-import io, json, sys, unittest
+import io, json, os, shutil, sys, unittest
 from contextlib import redirect_stdout, redirect_stderr
 from datetime import date, timedelta
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
-import add, fetch, find_files, nights, read_lists, releases, run, test_source, week
+import add, fetch, find_files, nights, read_lists, releases, run, standard, test_source, week
 from test_source import MAC, CHAT, SWIFT
 
 LONG = "long-context-1024-gen256"
@@ -31,8 +32,8 @@ class Night(unittest.TestCase):
             return (lab.clock()+timedelta(seconds=self.tick)).isoformat()
         lab.stack.enter_context(patch.object(run, "now", stamp))
 
-    def night(self, day, *args, error=False):
-        self.lab.now = "2026-12-%02dT12:00:00Z" % day
+    def night(self, day, *args, error=False, at="12:00"):
+        self.lab.now = f"2026-12-{day:02}T{at}:00Z"
         with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
             code = week.main(["--results",str(self.root),"--page",str(self.lab.root/"page"),*args])
         self.said = out.getvalue()
@@ -59,6 +60,244 @@ class Night(unittest.TestCase):
             return page
         self.lab.stack.enter_context(patch.object(releases,"request",request))
         return tags
+
+    def two_builds(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        self.book["runtimes"]["mlx"]["programs"][MAC].update(build="vulkan",builds=dict(cuda={}))
+        self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4"))
+
+    def test_loss_in_the_other_kind_of_run(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4"))
+        by_hand = ("--runtime","mlx","--model",MODEL,"--task",CHAT)
+        launch = run.launch
+        def slow(place,doc,q,*args):
+            def start(*cmd):
+                result = self.lab.launch(*cmd)
+                return result._replace(out=result.out.replace(b'"decode_tps": 100',b'"decode_tps": 60'))
+            if q["release"]=="0.32.4": return launch(place,doc,q,*args)
+            with patch.object(place,"start",start): return launch(place,doc,q,*args)
+        for nightly_loss in (True,False):
+            with self.subTest(nightly_loss=nightly_loss):
+                first,other = (by_hand,()) if nightly_loss else ((),by_hand)
+                shutil.rmtree(self.root,ignore_errors=True)
+                self.night(1,*first)
+                with patch.object(run,"launch",slow): self.night(2,*other)
+                self.assertIn("slower",[p["call"] for p in self.lab.watch["pairs"]])
+                self.night(3,*first)
+                self.assertNotIn("is the standard",self.said)
+                if nightly_loss: continue      # a list typed by hand is not measured a third time
+                self.night(4)
+                self.assertIn("0.32.5 is the standard",self.said)
+                self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4"))
+
+    def test_selector_does_not_decide_for_another_build(self):
+        self.two_builds()
+        args = ("--runtime","mlx","--model",MODEL,"--task",CHAT)
+        first, = self.night(1,*args,"--fact","build=vulkan")
+        second, = self.night(2,*args,"--processor","gpu")
+        for doc in (first,second):
+            self.assertEqual({"vulkan"},{r["asked"]["settings"]["build"] for r in doc["rows"]})
+        self.assertEqual(1,len((self.lab.root/"standards.jsonl").read_text().splitlines()))
+        self.assertIn("cuda",self.said)
+        self.book["runtimes"]["mlx"]["defaults"] = [dict(when={"from":"0.32.4"},set=dict(build="vulkan"))]
+        self.night(3,*args,"--processor","gpu")
+        self.assertIn("0.32.5 is the standard",self.said)
+
+    def test_selectors_compare_both_builds(self):
+        self.two_builds()
+        for day in (1,2):
+            self.night(day,"--runtime","mlx","--model",MODEL,"--task",CHAT,"--processor","gpu")
+        self.assertIn("0.32.5 is the standard",self.said)
+
+    def test_a_build_that_returns_is_measured(self):
+        self.two_builds()
+        self.standards()
+        programs = self.book["runtimes"]["mlx"]["programs"][MAC]
+        builds = programs.pop("builds")
+        asked = lambda docs: {r["asked"]["settings"].get("build") for doc in docs for r in doc["rows"]}
+        self.assertEqual({"vulkan"},asked(self.night(1)))
+        programs["builds"] = builds
+        self.assertIn("cuda",asked(self.night(2)))
+        self.assertFalse(self.night(3))
+
+    def test_a_build_without_a_trial_of_its_own(self):
+        self.two_builds()
+        self.book["nights"] = {"test":rule(runtime="mlx",build=["vulkan"]),"two":dict(rule(runtime="mlx",build=["cuda"]),id="two",trial=False)}
+        for day in (1,2,3): self.night(day)
+        self.assertNotIn("is the standard",self.said)
+        self.assertIn("missing comparison for cuda",self.said)
+        shutil.rmtree(self.root)
+        self.standards()
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        for day in (2,3): self.night(day)
+        self.assertNotIn("is the standard",self.said)
+        self.assertIn("missing comparison for cuda",self.said)
+
+    def test_a_build_that_rested_for_four_weeks(self):
+        # CUDA has rows, but the comparisons never took it along: no gap between two nights lets the standard move.
+        self.two_builds()
+        self.book["nights"] = {"test":rule(runtime="mlx",build=["vulkan"]),"two":dict(rule(runtime="mlx",build=["cuda"]),id="two",trial=False)}
+        for day in (1,2,30,31): self.night(day)
+        self.assertNotIn("is the standard",self.said)
+        self.assertIn("missing comparison for cuda",self.said)
+
+    def test_a_build_that_a_person_measured(self):
+        # run.py leaves results without an order. They make the row of CUDA fresh, so it still counts.
+        self.two_builds()
+        self.book["nights"] = {"test":rule(runtime="mlx",build=["vulkan"]),"two":dict(rule(runtime="mlx",build=["cuda"]),id="two",trial=False)}
+        self.night(1)
+        for order in (self.root/"orders").glob("*.json"): order.unlink()
+        for day in (2,3): self.night(day)
+        self.assertNotIn("is the standard",self.said)
+        self.assertIn("missing comparison for cuda",self.said)
+        del self.book["nights"]["two"]                # no row any more, and still no four weeks
+        self.night(4)
+        self.assertNotIn("is the standard",self.said)
+        self.assertIn("missing comparison for cuda",self.said)
+        for day in (29,30): self.night(day)
+        self.assertIn("is the standard",self.said)
+
+    def test_comparisons_take_turns(self):
+        # Three rows and time for one a night: the third one gets its turn as well.
+        for name in ("other",):
+            for table,line in (("models",dict(self.book["models"][MODEL],id=name)),("files",dict(self.lab.file,id=name+"/file",model=name))):
+                self.book[table][line["id"]] = line
+                self.book._locations[table,line["id"]] = f"{table}.jsonl:1"
+        self.book["nights"]["test"] = rule(runtime="mlx",model=[MODEL,"other"],task=[CHAT,LONG])
+        del self.book["nights"]["test"]["when"]["bits"]
+        tags = self.publish()
+        self.assertEqual(4,len(self.night(1)))
+        tags.append("0.32.6")
+        with patch.object(week,"call",self.one_per_window):
+            seen = [nights.label(self.night(day,"--until","13:06")[0]) for day in range(2,10)]
+        self.assertEqual([2]*4,[seen.count(row) for row in {*seen}])
+        self.assertIn("0.32.6 is the standard",self.said)
+
+    def test_a_build_that_ended_with_a_release(self):
+        self.two_builds()
+        self.book["nights"]["test"] = rule(runtime="mlx",build=["vulkan","cuda"])
+        self.night(1)                                 # both builds of 0.32.4
+        self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.5"))
+        self.book["nights"]["test"]["when"]["build"] = ["vulkan"]
+        self.book["nights"]["two"] = dict(rule(runtime="mlx",build=["cuda"],through="0.32.4"),id="two",trial=False)
+        self.publish().append("0.32.6")
+        for day in (2,3,4): self.night(day)
+        self.assertNotIn("is the standard",self.said)
+        self.assertIn("missing comparison for cuda",self.said)
+        for day in (29,30,31): self.night(day)
+        self.assertIn("is the standard",self.said)
+
+    def test_a_file_that_came_between_two_good_nights(self):
+        # The passes of a file that the row no longer takes count for nothing.
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        self.night(2)
+        f = self.book["files"].pop(self.lab.file["id"])
+        self.book["files"]["other"] = dict(f,id="other",mark="sha256:"+"e"*64)
+        self.book._locations["files","other"] = "files.jsonl:1"
+        with patch.object(nights,"prepare",lambda w: w): self.night(3,error=True)
+        self.assertNotIn("is the standard",self.said)
+
+    def test_a_build_that_came_on_the_deciding_night(self):
+        self.two_builds()
+        self.book["nights"]["test"] = rule(runtime="mlx",build=["vulkan"])
+        for day in (1,2): self.night(day)
+        self.book["nights"]["two"] = dict(rule(runtime="mlx",build=["cuda"]),id="two",trial=False)
+        self.night(3)
+        self.assertNotIn("is the standard",self.said)
+        self.assertIn("missing comparison for cuda",self.said)
+
+    def test_a_build_that_came_on_the_deciding_night_beside_one_that_failed(self):
+        self.two_builds()
+        self.book["nights"]["test"] = rule(runtime="mlx",build=["vulkan"])
+        for day in (1,2): self.night(day)
+        self.book["nights"]["two"] = dict(rule(runtime="mlx",task=LONG),id="two",trial=False)
+        launch = run.launch
+        def partial(place,doc,q,*args):
+            if q["settings"]["build"]=="cuda" or q["task"]!=LONG: return launch(place,doc,q,*args)
+            with patch.object(place,"start",lambda *cmd: self.lab.launch(*cmd)._replace(exit=1)): return launch(place,doc,q,*args)
+        with patch.object(run,"launch",partial): self.night(3,error=True)
+        self.assertNotIn("is the standard",self.said)
+        self.assertIn("missing comparison for cuda",self.said)
+
+    def test_a_build_measured_beside_one_that_failed(self):
+        # The list has no rows for CUDA any more, but it was measured here, if only in a sitting that is not whole.
+        self.two_builds()
+        launch = run.launch
+        def partial(place,doc,q,*args):
+            if q["settings"]["build"]=="cuda": return launch(place,doc,q,*args)
+            with patch.object(place,"start",lambda *cmd: self.lab.launch(*cmd)._replace(exit=1)): return launch(place,doc,q,*args)
+        with patch.object(run,"launch",partial): self.night(1,error=True)
+        self.book["nights"]["test"] = rule(runtime="mlx",build=["vulkan"])
+        for day in (2,3,4): self.night(day)
+        self.assertNotIn("is the standard",self.said)
+        self.assertIn("missing comparison for cuda",self.said)
+
+    def test_a_build_that_ran_in_comparisons_only(self):
+        # Both builds were compared and the standard moved. The next release has no file for CUDA.
+        self.two_builds()
+        tags = self.publish()
+        for day in (1,2,3): self.night(day)
+        self.assertIn("0.32.5 is the standard",self.said)
+        self.book["nights"]["test"] = rule(runtime="mlx",build=["vulkan"])
+        self.book["nights"]["two"] = dict(rule(runtime="mlx",build=["cuda"],days=14),id="two",trial=False)
+        self.reload()
+        tags.append("0.32.6")
+        for day in (4,5,6): self.night(day)
+        self.assertNotIn("0.32.6 is the standard",self.said)
+        self.assertIn("missing comparison for cuda",self.said)
+
+    def test_two_trial_nights_four_weeks_apart(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        self.night(2)
+        self.night(31)
+        self.assertIn("0.32.6 is the standard",self.said)
+        self.assertFalse(self.answer["given_up"])
+
+    def test_default_build_for_both_releases(self):
+        self.two_builds()
+        self.book["runtimes"]["mlx"]["defaults"] = [dict(when={"from":"0.32.4"},set=dict(build="vulkan"))]
+        for day in (1,2,3): self.night(day)
+        self.assertIn("0.32.5 is the standard",self.said)
+
+    def test_first_standard_from_two_last_releases(self):
+        self.two_builds()
+        self.standards()
+        tags = self.publish()
+        args = ("--runtime","mlx","--model",MODEL,"--task",CHAT,"--fact")
+        self.night(1,*args,"build=vulkan")
+        tags.append("0.32.6")
+        self.night(2,*args,"build=cuda")
+        tags.append("0.32.8")
+        for day in (3,4): self.assertEqual(2,len(self.night(day)))
+        self.assertIn("0.32.8 is the standard",self.said)
+
+    def test_loss_in_a_failed_sitting(self):
+        self.two_builds()
+        for day in (1,2): self.night(day)
+        launch = run.launch
+        def partial(place,doc,q,*args):
+            def slow(*cmd):
+                result = self.lab.launch(*cmd)
+                if q["settings"]["build"]=="cuda": return result._replace(exit=1)
+                return result._replace(out=result.out.replace(b'"decode_tps": 100',b'"decode_tps": 60'))
+            if q["release"]=="0.32.4": return launch(place,doc,q,*args)
+            with patch.object(place,"start",slow): return launch(place,doc,q,*args)
+        with patch.object(run,"launch",partial): self.night(3,error=True)
+        self.assertIn("slower",[p["call"] for p in self.lab.watch["pairs"]])
+        self.night(4)
+        self.assertIn("slower on",self.said)
+        self.assertNotIn("is the standard",self.said)
+        self.night(5)
+        self.assertIn("0.32.5 is the standard",self.said)
 
     def test_age_of_both_programs(self):
         tags = self.publish()
@@ -118,6 +357,58 @@ class Night(unittest.TestCase):
                 self.assertIn(tags[-2]+" is the standard",self.said)
                 self.reload()
 
+    def test_a_hold_on_the_standards(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        line = dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4")
+        self.standards(line)
+        hold = self.lab.root/"standards.hold"
+        hold.touch()
+        for day in (1,2,3,4):
+            self.night(day)
+            self.assertNotIn("is the standard",self.said)
+        self.assertIn(f"two good runs, but {hold} keeps the standard",self.said)
+        self.assertEqual([line],[json.loads(x) for x in (self.lab.root/"standards.jsonl").read_text().splitlines()])
+        hold.unlink()
+        self.night(5)
+        self.assertIn("0.32.5 is the standard",self.said)
+
+    def six_hours(self, first, soon, late):
+        # Two runs around noon or midnight are not enough. A morning and an afternoon are, on whatever date.
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4"))
+        self.night(1)
+        doc, = self.night(*first[:1],at=first[1])
+        self.assertEqual({"0.32.4","0.32.5"},{r["asked"]["release"] for r in doc["rows"]})
+        self.assertFalse(self.night(soon[0],at=soon[1]))
+        self.assertNotIn("is the standard",self.said)
+        self.night(late[0],at=late[1])
+        self.assertIn("0.32.5 is the standard",self.said)
+
+    def test_two_runs_around_noon(self): self.six_hours((2,"02:50"),(2,"03:10"),(2,"13:20"))
+    def test_two_runs_around_midnight(self): self.six_hours((2,"23:50"),(3,"00:10"),(3,"05:51"))
+
+    def test_a_comparison_later_in_the_night_of_the_first_run(self):
+        # The first run of a row does not hold its comparison back to the next night.
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4"))
+        first, = self.night(1,at="01:00")
+        second, = self.night(1,at="02:00")
+        self.assertEqual([1,2],[len({r["asked"]["release"] for r in doc["rows"]}) for doc in (first,second)])
+        self.assertFalse(self.night(1,at="03:00"))
+        self.night(1,at="09:00")
+        self.assertIn("0.32.5 is the standard",self.said)
+
+    def test_daily_releases_and_a_standard_spelled_another_way(self):
+        # The second night belongs to the release of the first, also when the list writes the standard with a "v".
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="v0.32.4"))
+        tags = self.publish()
+        self.night(1)
+        for day in (2,3):
+            tags.append(f"0.32.{day+4}")
+            self.night(day)
+        self.assertIn(tags[0]+" is the standard",self.said)
+
     def test_trial_split_over_two_dates(self):
         self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])
         tags = self.publish()
@@ -129,6 +420,59 @@ class Night(unittest.TestCase):
         self.assertNotEqual(first["rows"][0]["asked"]["task"],second["rows"][0]["asked"]["task"])
         tags.append("0.32.8")
         self.assertEqual(["0.32.6"]*2,[self.tags(w)[1][1] for w in self.night(4)])
+
+    def test_split_trial_gives_way(self):
+        self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        with patch.object(week,"call",self.one_per_window), patch.object(nights,"SPLIT",3):
+            for day in range(2,5):
+                if day==4: tags.append("0.32.8")
+                doc, = self.night(day,"--until","13:06")
+                self.assertIn(("mlx","0.32.6"),self.tags(doc))
+            doc, = self.night(5,"--until","13:06",error=True)
+        self.assertIn("0.32.6",self.answer["given_up"][0]["what"])
+        self.assertIn(("mlx","0.32.8"),self.tags(doc))
+        self.assertFalse((self.lab.root/"standards.jsonl").exists())
+
+    def test_split_trial_goes_on_without_a_newer_release(self):
+        self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        with patch.object(week,"call",self.one_per_window), patch.object(nights,"SPLIT",3):
+            for day in range(2,6): self.night(day,"--until","13:06")
+        self.assertFalse(self.answer["given_up"])
+        self.assertIn("0.32.6 is the standard",self.said)
+
+    def test_only_the_build_that_came_is_measured(self):
+        self.two_builds()
+        self.standards()
+        programs = self.book["runtimes"]["mlx"]["programs"][MAC]
+        builds = programs.pop("builds")
+        self.night(1)
+        programs["builds"] = builds
+        doc, = self.night(2)
+        self.assertEqual({"cuda"},{r["asked"]["settings"].get("build") for r in doc["rows"]})
+
+    def test_a_new_release_and_a_new_model_get_their_turn(self):
+        # After the first night neither waits until every row of a long list was measured once.
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        self.book["nights"]["rest"] = dict(rule(runtime="mlx",task=LONG),id="rest",trial=False)
+        for table,line in (("models",dict(self.book["models"][MODEL],id="new")),("files",dict(self.lab.file,id="new/file",model="new")),
+                           ("nights",dict(rule(runtime="mlx",model="new",task=[CHAT,LONG]),id="new-new-mac",trial=False))):
+            self.book[table][line["id"]] = line
+            self.book._locations[table,line["id"]] = f"{table}.jsonl:1"
+        self.night(2,"--dry-run")
+        self.assertIn(f"First: {MODEL} gpu {CHAT} 4 bit mlx 0.32.5 to 0.32.6, new gpu {LONG} 4 bit, {MODEL} gpu {LONG} 4 bit",self.said)
+        self.assertIn("3 new, 1 trial",self.said)
+        self.book["nights"]["other"] = dict(rule(runtime="mlx",model="new",task=CHAT,bits=["4"]),id="other")      # its comparison needs a first run
+        self.night(2,"--dry-run")
+        self.assertIn(f"mlx 0.32.5 to 0.32.6, new gpu {CHAT} 4 bit, new gpu {LONG} 4 bit",self.said)
 
     def test_given_up_releases_the_next_trial(self):
         self.book["nights"]["test"] = rule(runtime="mlx")
@@ -203,11 +547,41 @@ class Night(unittest.TestCase):
         self.night(1)
         tags.append("0.32.6")
         self.night(2)
-        for name in ("watch.json","view.json"):
-            file = self.lab.root/"page"/name
-            file.write_text(file.read_text()[:40])
+        pages = {name:(self.lab.root/"page"/name).read_text() for name in ("watch.json","view.json")}
+        for name,text in pages.items():
+            short = json.loads(text)
+            short.pop("again" if name=="watch.json" else "rows")
+            for cut in (text[:40],"{}","[]",json.dumps(short)):
+                (self.lab.root/"page"/name).write_text(cut)
+                with self.subTest(name=name,cut=cut[:9]): self.assertIn("1 trial",(self.night(3,"--dry-run",error=True),self.said)[1])
         self.assertTrue(self.night(3))
         self.assertIn("0.32.6 is the standard",self.said)
+
+    def test_a_cut_page_is_kept_beside_the_new_one(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        self.night(1)
+        page = self.lab.root/"page"
+        (page/".next-make.outputs").write_text("x")
+        self.night(2)
+        self.assertFalse(list(page.parent.glob("page-damaged-*")))
+        (page/"watch.json").write_text("{")
+        self.night(9)
+        old, = page.parent.glob("page-damaged-*")
+        self.assertEqual((old/"watch.json").read_text(),"{")
+        self.assertTrue(week.read(page/"watch.json"))
+        self.assertIn("damaged",self.said)
+
+    def test_a_log_that_is_a_link(self):
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        self.night(1)
+        log, other = self.root/"orders"/"answers.txt", self.lab.root/"own.txt"
+        for link in (os.symlink,os.link):
+            other.write_text("mine")
+            log.unlink()
+            link(other,log)
+            self.night(2,error=True)
+            self.assertEqual(other.read_text(),"mine")
+            self.assertIn("is a link",self.said)
 
     def test_a_slow_night_whose_page_failed(self):
         self.book["nights"]["test"] = rule(runtime="mlx")
@@ -275,6 +649,33 @@ class Night(unittest.TestCase):
                 file.write_bytes(before)
         self.assertTrue(self.night(30))
 
+    def test_a_cut_queue_stops_no_night(self):
+        self.night(1)
+        queue, = (self.root/"orders").glob("next-*")
+        for text in ("",'{"queue": [['):
+            queue.write_text(text)
+            self.assertTrue(self.night(30 if text else 15))
+            self.assertIn("was cut",self.said)
+            self.assertTrue(week.read(queue))
+
+    def test_a_silent_publisher_of_a_new_program(self):
+        # The programs of a row are measured beside each other, so the row waits for the release of each, and says so.
+        request = self.lab.request
+        def silent(url,**kw):
+            if "mlx-swift" in url: raise OSError("no answer")
+            return request(url,**kw)
+        with patch.object(releases,"request",silent): self.assertFalse(self.night(1,error=True))
+        self.assertIn("mlx-swift: no answer. No release of it is known here yet, so its rows wait",self.said)
+        doc, = self.night(2)
+        self.assertEqual(2,len(self.tags(doc)))
+
+    def test_an_end_after_midnight(self):
+        for start,until,measured in (("23:30","05:00",True),("06:00","05:00",False)):
+            self.lab.now = f"2026-12-03T{start}:00Z"
+            with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+                week.main(["--results",str(self.root/until/start),"--page",str(self.lab.root/"page"),"--until",until])
+            self.assertEqual(measured,bool(json.loads(out.getvalue().splitlines()[-1])["measured"]),start)
+
     def test_rules_and_two_machines(self):
         self.book["nights"] = dict(a=rule(runtime="mlx"), b=dict(rule("Mac16,9",runtime=SWIFT),days=3))
         for machine, days, count in (("Mac16,9",3,2),("Mac17,14",7,1)):
@@ -292,6 +693,126 @@ class Night(unittest.TestCase):
             doc, = self.night(6,error=True)
             self.assertEqual([("mlx","0.32.5")],self.tags(doc))
             self.assertIn("Xcode 27 is not here",self.said)
+
+    def run_only(self,file,*args,**kw):
+        if file.name=="run.py": return self.lab.call(file,*args,**kw)
+
+    def test_one_long_wait(self):
+        self.lab.stack.enter_context(patch.object(week,"call",self.run_only))
+        self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])
+        def wait(place,a):
+            a.waited["busy_timeout"] = True
+            return {}, []
+        with patch.object(run,"wait_for",wait):
+            for day in (1,8):
+                self.assertEqual([run.WAIT,.5],[w["wait"] for w in self.night(day)])
+        self.assertEqual([run.WAIT,run.WAIT],[w["wait"] for w in self.night(15)])
+
+    def test_interrupted_wait(self):
+        self.lab.stack.enter_context(patch.object(week,"call",self.run_only))
+        self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])
+        stopped, append = [], run.plan.append
+        def wait(place,a):
+            if stopped: return {}, []
+            a.waited["busy_timeout"] = True
+            raise KeyboardInterrupt
+        def legacy(folder,event):
+            if event.get("how")=="stopped":
+                stopped.append(event)
+                event = dict(event,busy_timeout=True)
+            return append(folder,event)
+        with patch.object(run,"wait_for",wait), patch.object(run.plan,"append",legacy):
+            first, second = self.night(1,error=True)
+        self.assertNotIn("busy_timeout",stopped[0])
+        self.assertEqual(run.WAIT,second["wait"])
+
+    def test_helper_replaced_before_retry(self):
+        self.lab.stack.enter_context(patch.object(week,"call",self.run_only))
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        with self.broken("0.32.5",CHAT):
+            first, = self.night(1,error=True)
+        old = self.lab.file
+        self.book["files"]["other"] = dict(old,id="other")
+        self.book._locations["files","other"] = "files.jsonl:2"
+        old["helper"] = True
+        with patch.object(fetch,"fetch",wraps=fetch.fetch) as get:
+            new, = self.night(2,error=True)
+        self.assertIn("helper",self.answer["given_up"][0]["why"])
+        self.assertNotEqual(first["week"],new["week"])
+        self.assertEqual({"other"},{c.args[0]["id"] for c in get.call_args_list})
+        del old["helper"]
+        self.assertFalse(self.night(3))
+
+    def test_return_after_retry(self):
+        self.lab.stack.enter_context(patch.object(week,"call",self.run_only))
+        with patch.object(releases,"cannot_build",return_value="No Swift tools"), self.broken("0.32.5",CHAT):
+            first, = self.night(1,error=True)
+        self.book["nights"]["long"] = dict(rule(task=LONG),trial=False)
+        plans = self.night(2)
+        self.assertEqual(3,len(plans))
+        retry, returned, other = plans
+        self.assertEqual(first["week"],retry["week"])
+        self.assertNotEqual(first["week"],returned["week"])
+        self.assertEqual([("mlx","0.32.5")],self.tags(retry))
+        self.assertEqual([(SWIFT,"0.33.0")],self.tags(returned))
+        self.assertEqual(CHAT,returned["rows"][0]["asked"]["task"])
+        self.assertEqual(LONG,other["rows"][0]["asked"]["task"])
+        self.assertFalse(self.night(3))
+
+    def test_return_needs_time(self):
+        def late(file,*args,**kw):
+            if "--plan" in args: return self.one_per_window(file,*args,**kw)
+        with patch.object(week,"call",self.run_only):
+            with patch.object(releases,"cannot_build",return_value="No Swift tools"), self.broken("0.32.5",CHAT):
+                first, = self.night(1,error=True)
+            with patch.object(week,"call",late):
+                retry, = self.night(2,"--until","13:06")
+            self.assertEqual(first["week"],retry["week"])
+            self.assertIn("1 wait for more time",self.said)
+            returned, = self.night(3)
+            self.assertEqual([(SWIFT,"0.33.0")],self.tags(returned))
+
+    def overlapping(self):
+        self.lab.stack.enter_context(patch.object(week,"call",self.run_only))
+        with self.broken("0.32.5",CHAT):
+            joint, = self.night(1,error=True)
+            self.book["nights"]["test"] = rule(runtime="mlx")
+            single, = self.night(2,error=True)
+        self.assertNotEqual(joint["week"],single["week"])
+        self.book["nights"]["test"] = rule()
+        return joint, single
+
+    def test_overlapping_retries(self):
+        joint, _ = self.overlapping()
+        plans = self.night(3)
+        self.assertEqual([joint["week"]],[w["week"] for w in plans])
+        self.assertEqual(2,len(self.tags(plans[0])))
+        self.assertFalse(self.night(4))
+
+    def test_joint_retry_after_single(self):
+        _, single = self.overlapping()
+        due = nights.due
+        def reverse(*args):
+            jobs, expected, late = due(*args)
+            return jobs[::-1],expected,late
+        with patch.object(nights,"due",reverse):
+            first, rest = self.night(3)
+        self.assertEqual(single["week"],first["week"])
+        self.assertEqual([(SWIFT,"0.33.0")],self.tags(rest))
+        self.assertFalse(self.night(4))
+
+    def test_two_retries_of_one_row(self):
+        self.lab.stack.enter_context(patch.object(week,"call",self.run_only))
+        opened = []
+        for day,name,tag in ((1,"mlx","0.32.5"),(2,SWIFT,"0.33.0")):
+            self.book["nights"]["test"] = rule(runtime=name)
+            with self.broken(tag,CHAT):
+                first, = self.night(day,error=True)
+            opened.append(first["week"])
+        self.book["nights"]["test"] = rule()
+        plans = self.night(3)
+        self.assertEqual(opened,[w["week"] for w in plans])
+        self.assertEqual([[("mlx","0.32.5")],[(SWIFT,"0.33.0")]],[self.tags(w) for w in plans])
 
     def test_first_trial_and_age(self):
         self.book["nights"]["old"] = dict(rule(task=LONG),trial=False)
@@ -399,6 +920,31 @@ class Night(unittest.TestCase):
             doc, = self.night(1,"--until","13:06",error=True)
         self.assertIn("could not start",self.said)
         self.assertEqual(CHAT,doc["rows"][0]["asked"]["task"])
+
+    def test_a_trial_without_a_file(self):
+        """Another rule can measure the program, but its trial asks for weights that it has not got."""
+        self.book["nights"] = dict(trial=rule(runtime="mlx",bits="8"),regular=dict(rule(runtime="mlx"),trial=False))
+        self.standards(dict(runtime="mlx",machine="kind:Mac",program="mlx-lm",release="0.32.4"))
+        self.assertFalse(self.night(1,error=True))
+        self.assertIn("no trial row for mlx",self.said)
+
+    def test_the_rest_of_a_sitting(self):
+        """What remains when one program cannot be fetched is a plan of its own."""
+        for n,(bad,left) in enumerate((("mlx",SWIFT),(SWIFT,"mlx"))):
+            if n:
+                self.doCleanups()
+                self.setUp()
+            original, missed = releases.needed, []
+            def needed(entry,*args):
+                if entry["id"]==bad:
+                    missed.append(bad)
+                    raise ValueError("archive unavailable")
+                return original(entry,*args)
+            with self.subTest(bad=bad), patch.object(releases,"needed",needed):
+                doc, = self.night(1,error=True)
+                self.assertEqual([left],[name for name,_ in self.tags(doc)],self.said)
+                self.assertTrue(missed)
+                self.assertNotIn("wrong row",self.said)
 
     def test_a_row_that_fits_goes_first(self):
         published = week.published
@@ -692,9 +1238,92 @@ class Night(unittest.TestCase):
         self.assertFalse(self.night(6))
 
 
+class Windows(unittest.TestCase):
+    def setUp(self):
+        self.book = read_lists.read(Path(__file__).with_name("lists"))
+        self.rule = rule("kind:Windows",runtime="llama.cpp")
+        self.line = dict(runtime="llama.cpp",machine="kind:Windows",processor="gpu",release="b14000")
+        self.orders, self.dates, self.latest, self.catalog = [], {}, {}, {}
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.saved = Path(tmp.name)/"next"
+        self.publish("b14000")
+        self.night()
+
+    def publish(self,tag,builds=("vulkan","cuda")):
+        files = [("llama-"+tag+"-bin-win-vulkan-x64.zip",)] if "vulkan" in builds else []
+        if "cuda" in builds: files += [(f"llama-{tag}-bin-win-cuda-13.4-x64.zip",),("cudart-llama-bin-win-cuda-13.4-x64.zip",)]
+        self.catalog[tag] = releases.describe(tag),files
+
+    def night(self):
+        now = week.now().replace(hour=18)+timedelta(days=len(self.dates))
+        a = run.preview(start=now,end=now+timedelta(hours=4),dry_run=False,on=None,page=self.saved)
+        ans = dict(waiting=[],given_up=[])
+        jobs = [("llama.cpp",self.orders,self.line,["gpu"])]
+        ran = set()
+        def start(o,opened):
+            self.orders.append(o)
+            self.dates[o["id"]] = now.date()
+            for r in o["wanted"]["rows"]:
+                q = r["asked"]
+                ran.add((q["settings"]["build"],q["release"]))
+                for k in (o["cause"]["row"],q["processor"]): self.latest[k,"llama.cpp",q["settings"]["build"]] = now.date()
+            return True
+        with patch.object(releases,"catalog",return_value=self.catalog), patch.object(week,"now",return_value=now), \
+                patch.object(nights,"room"), patch.object(week,"machine"):
+            self.comparisons = nights.follow(a,self.book,dict(machine="Windows laptop"),"windows-x64",[self.rule],jobs,
+                {"llama.cpp":self.orders},lambda o:"done",self.dates,self.latest,{},self.saved,start,ans,[])
+        self.waiting = ans["waiting"]
+        return ran
+
+    def test_partial_release_is_overtaken(self):
+        self.publish("b14001",["vulkan"])
+        self.assertIn(("vulkan","b14001"),self.night())
+        self.publish("b14002")
+        self.assertEqual({(b,t) for b in ("vulkan","cuda") for t in ("b14000","b14002")},self.night())
+
+    def test_newest_in_common(self):
+        for tag in ("b14001","b14002"): self.publish(tag)
+        self.publish("b14003",["cuda"])
+        self.publish("b14004",["vulkan"])
+        self.assertEqual({(b,t) for b in ("vulkan","cuda") for t in ("b14000","b14002")},self.night())
+
+    def test_a_build_that_the_new_release_leaves_out(self):
+        self.publish("b14001",["vulkan"])
+        self.book["runtimes"]["llama.cpp"]["defaults"] = [dict(when={"from":"b14001"},set=dict(build="vulkan"))]
+        for _ in range(3): self.night()
+        self.assertFalse(self.comparisons)
+        self.assertIn("cuda",self.waiting[-1]["why"])
+
+    def test_separate_trials(self):
+        self.publish("b14001",["cuda"])
+        self.publish("b14002",["vulkan"])
+        for _ in range(2):
+            self.assertEqual({("cuda","b14000"),("cuda","b14001"),("vulkan","b14000"),("vulkan","b14002")},self.night())
+            self.assertFalse(self.comparisons)
+
+
 class Plans(unittest.TestCase):
     def setUp(self):
         self.book = read_lists.read(Path(__file__).with_name("lists"))
+
+    def test_the_rest_without_what_is_done(self):
+        names = ["llama.cpp","mlx",SWIFT]
+        book, started, now = self.book, [], week.now()
+        tags = {name:{tag:None} for name,tag in zip(names,("b14000","0.32.5","0.33.0"))}
+        rows = nights.table(book,dict(machine="Mac16,9"),MAC,[rule(runtime=names)],tags,[])
+        key, row = max(rows.items(),key=lambda pair:len(pair[1].cells))
+        first, failed, fresh = (cell[0] for cell in row.cells)
+        build = next(b for n,b,_ in row.cells if n==fresh)
+        def needed(entry,*args):
+            if entry["id"]==failed: raise ValueError("archive unavailable")
+            return {}
+        args, answer = run.preview(start=now,end=now+timedelta(hours=4),dry_run=False,on=None), dict(waiting=[],given_up=[])
+        with TemporaryDirectory() as folder, patch.object(fetch,"needed",return_value={}), patch.object(releases,"needed",needed), \
+                patch.object(week,"build_time"), patch.object(week,"machine"), patch.object(nights,"prepare",lambda w:w):
+            nights.schedule(args,book,MAC,rows,[("age",key,None,None)],0,{},Path(folder)/"next",lambda o,opened:started.append(o) or True,
+                            answer,latest={(key,fresh,build):standard.night(now)})
+        self.assertEqual([[first]],[[r["asked"]["runtime"] for r in o["wanted"]["rows"]] for o in started],answer)
 
     def test_shipped_commands(self):
         def commands(doc, row):
@@ -734,7 +1363,7 @@ class Plans(unittest.TestCase):
         for table in ("models","runtimes","files","tasks"):
             row = nights.Row(7)
             for tag in ("v1","v2"):
-                q = dict(model="m",file="m",runtime="m",task="m",release=tag)
+                q = dict(model="m",file="m",runtime="m",task="m",release=tag,settings={})
                 lines = dict(machine={},facts={},**{table:{"m":dict(label=tag)}})
                 row.cells[tag] = dict(lines=lines,days={"m":{tag:None}}), dict(asked=q,launches=[{}])
             with self.subTest(table=table), self.assertRaisesRegex(ValueError,table):
@@ -748,7 +1377,7 @@ class Plans(unittest.TestCase):
         def offered(line):
             jobs = [("llama.cpp",[],line,None)]
             with patch.object(releases,"catalog",return_value=catalog), patch.object(nights,"schedule") as schedule:
-                nights.follow(run.preview(start=week.now()),self.book,facts,host,rules,jobs,{"llama.cpp":[]},
+                nights.follow(run.preview(start=week.now(),page=Path("no_page")),self.book,facts,host,rules,jobs,{"llama.cpp":[]},
                               None,{},{},{},Path("no_saved_row"),None,dict(waiting=[],given_up=[]),[])
             rows = schedule.call_args.args[3]
             return {(b,r["asked"]["release"]) for row in rows.values() for (_,b,_),(_,r) in row.cells.items()}
@@ -762,7 +1391,7 @@ class Plans(unittest.TestCase):
         for held,tags in ((True,{"b14000","b14001"}),(False,set())):
             with patch.object(releases,"catalog",return_value=catalog), patch.object(releases,"is_here",return_value=held), \
                     patch.object(nights,"schedule") as schedule:
-                nights.follow(run.preview(start=week.now()),self.book,facts,host,rules,[("llama.cpp",[],dict(release="b14000"),None)],{"llama.cpp":[]},
+                nights.follow(run.preview(start=week.now(),page=Path("no_page")),self.book,facts,host,rules,[("llama.cpp",[],dict(release="b14000"),None)],{"llama.cpp":[]},
                               None,{},{},{},Path("no_saved_row"),None,dict(waiting=[],given_up=[]),[])
             found = {tag for row in schedule.call_args.args[3].values() for tag in row.tags.get("llama.cpp",())}
             self.assertEqual(tags,found)
@@ -775,7 +1404,7 @@ class Plans(unittest.TestCase):
         for held in ("cpu","vulkan"):
             with patch.object(releases,"catalog",return_value=catalog), patch.object(nights,"schedule") as schedule, \
                     patch.object(releases,"is_here",lambda entry,name,host:entry["programs"][host].get("build")==held):
-                nights.follow(run.preview(start=week.now()),self.book,facts,host,rules,[("llama.cpp",[],dict(release="b14000"),None)],{"llama.cpp":[]},
+                nights.follow(run.preview(start=week.now(),page=Path("no_page")),self.book,facts,host,rules,[("llama.cpp",[],dict(release="b14000"),None)],{"llama.cpp":[]},
                               None,{},{},{},Path("no_saved_row"),None,dict(waiting=[],given_up=[]),[])
             found = {(b,r["asked"]["release"]) for row in schedule.call_args.args[3].values() for (_,b,_),(_,r) in row.cells.items()}
             self.assertEqual({(held,"b14000")},found)
@@ -794,7 +1423,7 @@ class Plans(unittest.TestCase):
                    for tag,files in (("b14000",["","-snapdragon"]),("b14001",["-snapdragon"]))}
         jobs = [("llama.cpp",[],dict(release="b14000"),None)]
         with patch.object(releases,"catalog",return_value=catalog), patch.object(nights,"schedule") as schedule:
-            nights.follow(run.preview(start=week.now()),self.book,facts,host,rules,jobs,{"llama.cpp":[]},
+            nights.follow(run.preview(start=week.now(),page=Path("no_page")),self.book,facts,host,rules,jobs,{"llama.cpp":[]},
                           None,{},{},{},Path("no_saved_row"),None,dict(waiting=[],given_up=[]),[])
         rows = schedule.call_args.args[3]
         self.assertTrue(rows)
@@ -817,6 +1446,50 @@ class Plans(unittest.TestCase):
 
 
 class Clock(unittest.TestCase):
+    def test_phone_rules_need_a_primary(self):
+        book = read_lists.read()
+        helper = book["files"]["gemma-4-e4b-it/gguf/mtp-gemma-4-E4B-it"]
+        files = [("files",dict(helper,model="new"))]
+        def phones():
+            return {r["machine"]:r["when"]["bits"] for _,r in add.new_nights(book,files)
+                    if r["machine"] in ("kind:Android","kind:iPhone")}
+        self.assertEqual({},phones())
+        files.append(("files",dict(model="new",kind="gguf",facts=dict(bits="4"),bytes=100)))
+        self.assertEqual({"kind:Android":["4"],"kind:iPhone":["4"]},phones())
+
+    def test_local_phone_rules(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder)/"model.gguf"
+            path.write_bytes(b"abc")
+            f = {"from":str(path),"model":"new","kind":"gguf","facts":dict(bits="4")}
+            rules = {r["machine"] for _,r in add.new_nights(read_lists.read(),[("files",f)])}
+            self.assertTrue({"kind:Android","kind:iPhone"} <= rules)
+
+    def test_the_library_of_a_release_is_no_build_to_skip(self):
+        """What an Android program measured tonight is left out, whatever library its release came with."""
+        book = read_lists.read()
+        name, tag = "onnxruntime-genai", "0.21.0"
+        book["packages"][name+"-android", tag] = dict(packages={name:tag, "onnxruntime-android":"1.33.0"})
+        tags = {name:{tag:None}, "llama.cpp":{"b12345":None}}
+        rows = nights.table(book, dict(machine="phone"), "android-arm64", [book["nights"]["android-trial"]], tags, [])
+        row, = (r for r in rows.values() if name in {n for n,_,_ in r.cells})
+        names = lambda w: {r["asked"]["runtime"] for r in w["rows"]}
+        self.assertEqual({name, "llama.cpp"}, names(row.plan()))
+        self.assertEqual({"llama.cpp"}, names(row.plan(None, {(name, None)})))
+
+    def test_trial_build_not_offered(self):
+        book, say = read_lists.read(), []
+        name, tag = "onnxruntime-genai", "0.21.0"
+        book["packages"][name+"-android", tag] = dict(packages={name:tag, "onnxruntime-android":"1.33.0"})
+        trial = book["nights"]["android-trial"]
+        trial["when"].update(runtime=name, build="ort1.32.0")
+        rules = [trial, book["nights"]["android-onnx"], rule("kind:Android", processor="cpu", runtime="llama.cpp")]
+        tags = {name:{tag:None}, "llama.cpp":{"b12345":None, "b12346":None}}
+        rows = nights.table(book, dict(machine="phone"), "android-arm64", rules, tags, say)
+        self.assertIn("llama.cpp", {rt for row in rows.values() for rt in row.trials})
+        self.assertFalse(any(name in row.trials for row in rows.values()))
+        self.assertIn("android-trial", " ".join(say))
+
     def test_phone_sizes(self):
         book = read_lists.read()
         def rules(size):

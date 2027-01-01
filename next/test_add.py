@@ -23,7 +23,7 @@ import fetch
 import find_files
 import places
 import read_lists
-from test_find_files import BASE, REPO, Hub, gguf, tensor
+from test_find_files import BASE, REPO, Hub, genai, gguf, measured, tensor
 
 HERE = Path(__file__).resolve().parent
 MODEL = {"id": "example", "label": "Example 2B", "base": "example/Example-2B"}
@@ -108,7 +108,13 @@ class Add(unittest.TestCase):
         self.assertFalse(self.mine.exists())
         self.call(*cmd)
         book = self.reader.read()
-        self.assertEqual({"own", "new-example-linux", "new-example-windows"}, set(book["nights"]))
+        # No rule here tries new releases of this program, so one is added beside each refresh.
+        self.assertEqual({"own", *(f"new-example-{k}{t}" for k in ("linux", "windows") for t in ("", "-trial"))}, set(book["nights"]))
+        self.assertEqual([None, True], [book["nights"]["new-example-linux" + t].get("trial") for t in ("", "-trial")])
+        import add
+        for bits in ("4", "8"):     # a trial counts where it has a file of its width
+            rule = dict(own, machine="kind:Linux", trial=True, when=dict(own["when"], processor="cpu", bits=bits))
+            self.assertEqual(bits == "4", add.tried(book, [rule], "llama.cpp", "Linux", "cpu"))
         self.assertEqual(own, book["nights"]["own"])
         self.assertEqual("Already listed. Nothing added.", self.call(*cmd))
         self.assertEqual(before, (self.shared / "nights.jsonl").read_bytes())
@@ -126,6 +132,70 @@ class Add(unittest.TestCase):
         self.put("files", file("one"))
         self.call("nights", "example", error="No machine", ends=1)
         self.assertFalse(self.mine.exists())
+
+    def test_missing_onnx(self):
+        for _ in range(2):
+            self.assertIn("No ONNX", self.call("model", BASE, "--only", "onnx"))
+        hub = Hub()
+        hub.add(REPO, {"raw/model.onnx": b"graph"})
+        self.describe.side_effect = lambda name: find_files.describe(name, look=hub)
+        self.call("file", "hf:" + REPO + "/raw", error="genai_config.json")
+
+    def test_provider_refresh_and_command(self):
+        self.questions()
+        self.put("processors", dict(id="cpu", label="CPU"), dict(id="gpu", label="GPU"))
+        base = "onnxruntime-genai"
+        for suffix in ("", "-ep-webgpu", "-cuda", "-directml"):
+            self.put("runtimes", json.loads((HERE / "lists/runtimes" / (base + suffix + ".json")).read_bytes()))
+        path = self.root / "folder"
+        path.mkdir()
+        (path / "model.onnx").write_bytes(b"graph")
+        (path / "config.json").write_bytes(b"{}")
+        self.describe.side_effect = find_files.describe
+        with patch.object(find_files.mb, "read_onnx", measured), \
+                patch.object(places.Here, "__init__", lambda here: setattr(here, "platform", "windows-x64")), \
+                patch.object(places.Here, "facts", return_value={}):
+            for provider in ("webgpu", "cuda", None):
+                (path / "genai_config.json").write_bytes(genai(provider))
+                out = self.call("file", path, "--model", "example")
+                row, = self.reader.read()["files"].values()
+                with self.subTest(provider=provider):
+                    if provider == "webgpu":
+                        self.assertIn("--runtime " + base + "-ep-webgpu", out.splitlines()[-1])
+                    elif provider:
+                        self.assertEqual([dict(processor="gpu", runtime=base + "-cuda")], row["made_for"])
+                    else:
+                        self.assertNotIn("made_for", row)
+
+    def test_only_onnx(self):
+        hub = Hub()
+        pieces = {"onnx/embed_tokens_q4.onnx": b"x", "onnx/audio_encoder_q4.onnx": b"y"}
+        hub.add(REPO, pieces)
+        self.find.side_effect = lambda *args, **kw: find_files.find(*args, look=hub, **kw)
+        self.describe.side_effect = lambda name: find_files.describe(name, look=hub)
+        args = "model", BASE, "--only", "onnx"
+        out = self.call(*args, "--dry-run")
+        self.assertIn("Left out: ONNX files not named by a genai_config.json (2)", out)
+        self.assertNotIn(".onnx", out)
+        self.assertNotIn("files ", out.split("Name them with --all.")[-1])
+        self.call("file", "hf:" + REPO + "/onnx/embed_tokens_q4.onnx", error="folder containing genai_config.json")
+        self.assertFalse(self.mine.exists())
+
+        self.put("tasks", dict(id="short-chat", label="Ask"))
+        self.put("processors", dict(id="cpu", label="CPU"), dict(id="gpu", label="GPU"))
+        base = "onnxruntime-genai"
+        for suffix in ("", "-ep-webgpu", "-cuda", "-directml"):
+            self.put("runtimes", json.loads((HERE / "lists/runtimes" / (base + suffix + ".json")).read_bytes()))
+        hub = Hub()
+        hub.add(REPO, {**pieces, "web/model.onnx": b"graph", "web/config.json": b"{}",
+                       "web/genai_config.json": genai("webgpu")})
+        with patch.object(find_files.mb, "read_onnx", measured):
+            self.call(*args)
+        book = self.reader.read()
+        f, = book["files"].values()
+        self.assertEqual("hf:" + REPO + "/web/", f["from"])
+        self.assertEqual([dict(processor="gpu", runtime=base + "-ep-webgpu")], f["made_for"])
+        self.assertEqual({"kind:Mac", "kind:Windows"}, {r["machine"] for r in book["nights"].values()})
 
     def test_two_ids_for_one_content(self):
         self.describe.side_effect = find_files.describe

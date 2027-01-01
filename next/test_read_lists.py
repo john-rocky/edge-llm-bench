@@ -408,6 +408,26 @@ class Reader(Folder):
         self.assertEqual([f"{path}:1: made_for names no processor: 'graphics'. The line stands without it."], lists.faults)
         self.assertEqual([None, both[:1]], [f.get("made_for") for f in lists["files"].values()])
 
+    def test_program_in_a_file_place(self):
+        self.put("models", MODEL)
+        engine = dict(RUNTIME, runner="matrix")
+        self.put("runtimes", engine, dict(engine, id="second"))
+        first = [{"runtime": "second"}]
+        both = [{"runtime": [RUNTIME["id"], "second"]}]
+        bad = [{"runtime": ["second", "unknown"]}]
+        path = self.put("files", dict(FILE, first_on=first, made_for=both),
+                        dict(FILE, id="g", first_on=bad, made_for=[{"runtime": "other"}]))
+        lists = bench.read(self.root)
+        self.assertEqual([f"{path}:2: {field} names no runtime: '{key}'. Nothing runs under that id."
+                          for field, key in (("first_on", "unknown"), ("made_for", "other"))], lists.faults)
+        row = lists["files"]["g"]
+        self.assertEqual([True, False, False], [not bench.left_out(row, "desk", "Windows", "gpu", p) for p in ("second", RUNTIME["id"], "another")])
+        row = lists["files"]["f"]
+        for program in (RUNTIME["id"], "second", "another"):
+            here = "desk", "Windows", "gpu", program
+            self.assertEqual(program == "second", bench.is_here(row["first_on"][0], *here))
+            self.assertEqual(program == "another", bool(bench.made_elsewhere(row, *here)))
+
     def test_unknown_fields(self):
         path = self.put("machines", dict(MODEL, threds=2), dict(MODEL, id="other", threds=4))
         self.put("tasks", dict(MODEL, promp="file"))

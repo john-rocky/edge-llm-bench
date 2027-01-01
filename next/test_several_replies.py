@@ -367,14 +367,15 @@ class Several(unittest.TestCase):
         place.facts.return_value = test_run.FACTS
         place.state.return_value = {}
         place.put.side_effect = lambda path: "/data/copy/" + path.name
-        place.apart.side_effect = lambda path, program: path
+        place.apart.side_effect = lambda path, program, prepares: path
         self.engine["programs"][place.platform] = self.engine["programs"][self.platform]
         self.engine["run"] = ["sh", "{programs}/ask.sh", "{program}"]
         place.start.side_effect = KeyboardInterrupt
         with patch.dict(sys.modules, phone=phone):
             self.single("--on", "SERIAL", code=130)
-        place.put.assert_any_call(engines.HERE / "programs")
-        self.assertEqual(["sh", "/data/copy/programs/ask.sh", "/data/copy/several.py", "--replies", "2"],
+        place.put.assert_any_call(engines.HERE / "programs/ask.sh")
+        self.assertNotIn((engines.HERE / "programs",), [call.args for call in place.put.call_args_list])
+        self.assertEqual(["sh", "/data/copy/ask.sh", "/data/copy/several.py", "--replies", "2"],
                          place.start.call_args.args[0])
 
     def test_partial_and_unshown_replies(self):

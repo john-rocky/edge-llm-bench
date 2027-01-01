@@ -29,11 +29,13 @@ def sweep(mark):   # an engine has a session of its own and can outlive its runn
     for pid in found:
         if pid!=os.getpid():
             with suppress(OSError): os.kill(pid,9)
-def call(*args, timeout=1800, ok=(0,), said=None):
+class TimeLimit(ValueError): pass
+def call(*args, timeout=1800, ok=(0,), said=None, night=False):
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-        mark = "BENCH_WEEK_RUN="+uuid.uuid4().hex
-        p = sp.Popen([sys.executable,*args],stdout=out,stderr=err,start_new_session=not WIN,creationflags=512*WIN,
-                     env={**os.environ,**dict([mark.split("=")])})
+        env = dict(os.environ, BENCH_WEEK_RUN=uuid.uuid4().hex)
+        mark = "BENCH_WEEK_RUN="+env["BENCH_WEEK_RUN"]
+        if night: env["BENCH_NIGHT"] = "1"
+        p = sp.Popen([sys.executable,*args],stdout=out,stderr=err,start_new_session=not WIN,creationflags=512*WIN,env=env)
         if WIN:
             k = ctypes.windll.kernel32
             k.CreateJobObjectW.restype = ctypes.c_void_p
@@ -53,7 +55,7 @@ def call(*args, timeout=1800, ok=(0,), said=None):
             with suppress(OSError,sp.TimeoutExpired):
                 p.send_signal(signal.CTRL_BREAK_EVENT if WIN else signal.SIGTERM); p.wait(GRACE)
             if isinstance(exc,KeyboardInterrupt): raise
-            raise ValueError(f"{args[0]} stopped at the time limit")
+            raise TimeLimit(f"{Path(args[0]).name} stopped at the time limit")
         finally:
             if WIN: k.CloseHandle(job)
             else:
@@ -61,8 +63,9 @@ def call(*args, timeout=1800, ok=(0,), said=None):
                 if "--plan" in args: guard.stdin.close(); guard.wait()
             p.wait()
             if "--plan" in args and not WIN: sweep(mark)
-        out.seek(0); err.seek(0); msg,bad = (f.read().decode(errors="replace").strip() for f in (out,err))
-        if said is not None: said[:] = dict.fromkeys(bad.splitlines())
+            err.seek(0); bad = err.read().decode(errors="replace").strip()
+            if said is not None: said[:] = dict.fromkeys(bad.splitlines())
+        out.seek(0); msg = out.read().decode(errors="replace").strip()
         if p.returncode not in ok:      # what stands before the last line is progress
             why = f"was ended by signal {-p.returncode}" if p.returncode<0 else f"exited {p.returncode}"
             said = (bad or msg).split("\n")[-1] if p.returncode>0 else ""
@@ -80,7 +83,7 @@ def schedule(day, when, args):
           f"-Action (New-ScheduledTaskAction {said(cmd[0])} {said(sp.list2cmdline(cmd[1:]))} {said(os.getcwd())})")
 class Busy(Exception): pass
 def lock(stack, file):
-    if file.is_symlink(): raise ValueError(f"{file} is a link. Move it away and retry.")
+    if file.is_symlink() or file.exists() and file.stat().st_nlink!=1: raise ValueError(f"{file} is a link. Move it away and retry.")
     file.parent.mkdir(parents=True,exist_ok=True)
     f = stack.enter_context(file.open("a+b")); f.seek(0)
     try:
@@ -91,6 +94,17 @@ def lock(stack, file):
         raise Busy(f"{f.read().decode(errors='replace')} since {datetime.fromtimestamp(file.stat().st_mtime)}")
     if not re.fullmatch(rb"( week \d+)?",f.read()): raise ValueError(f"{file} holds something else. Move it away and retry.")
     f.truncate(0); f.write(f" week {os.getpid()}".encode()); f.flush()
+def page(folder):
+    view,watch = (read(folder/name) for name in ("view.json","watch.json"))
+    if not {"rows","numbers"}<=view.keys() or not {"pairs","changes","again"}<=watch.keys(): raise ValueError(f"{folder} is not a whole page")
+    return view,watch
+def aside(folder,say):
+    """make.py changes no page that is not as it left it. One that was cut, by a full disk for example, is kept beside the new one."""
+    if not (folder/".next-make.outputs").is_file(): return
+    try: page(folder)
+    except (OSError,ValueError,AttributeError):
+        old = folder.with_name(f"{folder.name}-damaged-{now():%Y-%m-%d-%H%M%S}")
+        folder.rename(old); say.append(f"The page was damaged. It lies in {old} now, and a new one is made.")
 def now(): return datetime.now().astimezone()
 def stamp(t): return datetime.fromisoformat(t.replace("Z","+00:00")).timestamp()
 def read(path): return json.loads(path.read_bytes())
@@ -305,9 +319,15 @@ def place(lists,name,text):   # which of two releases is the later one
 def spelled(lists,name,plans):   # each release as the plan writes it, which is its publisher's way
     return {one(lists,name,r["asked"]["release"]):r["asked"]["release"] for w in plans
             for r in w["rows"] if r["id"] not in w["base"]}
+def iphone_over(a,exc):
+    if not a.on: return False
+    import iphone
+    return iphone.over(str(exc))
+
 def wished(name,entry,last,orders,cutoff,a,on,lists,idle,say,waiting,baseline=None):
     if not (last and entry.get("releases") and (a.page/"watch.json").exists()): return
-    import releases; from read_lists import release_of
+    import engines, releases
+    from read_lists import release_of
     view,again,pairs = read(a.page/"view.json"),read(a.page/"watch.json").get("again",[]),defaultdict(dict)
     rows,files = {r["id"]:r for r in view["rows"]},{f["mark"]:k for k,f in lists["files"].items() if f.get("mark")}
     for r in (r["asked"] for o in orders for r in o["wanted"]["rows"]):
@@ -316,6 +336,11 @@ def wished(name,entry,last,orders,cutoff,a,on,lists,idle,say,waiting,baseline=No
     held = [(one(lists,name,o["cause"]["old"]),one(lists,name,o["cause"]["new"]),x)
             for o in orders if stamp(o["made"])>cutoff for x in o["cause"].get("again",[])]
     given = dict(x.split("=",1) for x in a.fact or [])
+    def program(number, build=None):
+        build = number.get("settings",{}).get("build") or build
+        if "build" in given: return build
+        default = entry.get("programs",{}).get("android-arm64",{}).get("program")
+        return engines.variant_settings(number.get("program", default), dict(build=build)).get("build")
     said = lambda v: str(v).lower() if isinstance(v,bool) else str(v)
     for e in again:
         row = rows[e["row"]]
@@ -327,8 +352,10 @@ def wished(name,entry,last,orders,cutoff,a,on,lists,idle,say,waiting,baseline=No
         if after and stamp(after)>now().timestamp():
             idle.append(f"{name} {' -> '.join(e['releases'])} once more after {after}"); continue
         n = view["numbers"][str(e["new"])]; file,kind = n["file"],n.get("conditions",{})
-        both = [(t["release"],text(t["release"])[0],t.get("settings",{}).get("build") or text(t["release"])[1])
-                for t in (n,*(view["numbers"][str(k)] for k in {*e["olds"].values()}))]
+        both = []
+        for t in (n,*(view["numbers"][str(k)] for k in {*e["olds"].values()})):
+            tag, build = text(t["release"])
+            both.append((t["release"],tag,program(t,build)))
         (_,new,build),(_,old,_),*_ = both
         if baseline and (old!=one(lists,name,baseline) or any(one(lists,name,o["cause"]["new"])==new and
                 one(lists,name,o["cause"]["old"])==old and "again" not in o["cause"] for o in orders)): continue
@@ -338,6 +365,7 @@ def wished(name,entry,last,orders,cutoff,a,on,lists,idle,say,waiting,baseline=No
         if why: idle.append(f"{name} {old} -> {new} not once more, {why}"); continue
         told = {**({"context":n["context"]} if n.get("context") else {}),**{k:v for k,v in kind.items() if v!="usual"},
                 **n.get("settings",{}),**({"build":build} if build else {})}
+        if not build: told.pop("build",None)
         if any(k not in told or said(told[k])!=v for k,v in given.items()): continue
         facts = [f"{k}={said(v)}" for k,v in sorted(told.items())
                  if k in lists.get("facts",{}) and k not in ("reply","bits") and v not in (None,"usual")]
@@ -356,7 +384,7 @@ def wished(name,entry,last,orders,cutoff,a,on,lists,idle,say,waiting,baseline=No
                 bare = lambda c: {k:v for k,v in c.items() if k!="reply"}
                 kind = lambda c: bare(c)==bare(q["conditions"]) if q.get("replies",1)>1 else c==q["conditions"]
                 content = lambda m: m==q["file_mark"] or not m.startswith("sha256:")
-                same = q["settings"].get("build")==want.get("build") and \
+                same = program(q)==want.get("build") and \
                        all(said(q["settings"].get(k,v if k!="context" else None))==v for k,v in want.items())
                 return [c for c in some if same and c[:4]==mine and kind(c[4]) and content(c[5])]
             try:
@@ -369,13 +397,17 @@ def wished(name,entry,last,orders,cutoff,a,on,lists,idle,say,waiting,baseline=No
                 cells += [[*c,facts] for c in some if c in got]
                 if got: plans.append(w); told += said_
                 lost += [f"{' '.join(c[:3])} with {json.dumps(c[4])}" for c in some if c not in got]
-            except Exception as exc: idle.append(f"{name} {old} -> {new} not once more, {exc}")
+            except Exception as exc:
+                if iphone_over(a,exc): raise
+                idle.append(f"{name} {old} -> {new} not once more, {exc}")
         try:
             if plans:
                 tags = spelled(lists,name,plans)
                 o = order(dict(runtime=name,new=tags[new],rank=list(rank),old=tags[old],again=cells),
                           f"{name}: {tags[old]} -> {tags[new]} once more to check a possible regression",join(plans),told); break
-        except Exception as exc: idle.append(f"{name} {old} -> {new} not once more, {exc}")
+        except Exception as exc:
+            if iphone_over(a,exc): raise
+            idle.append(f"{name} {old} -> {new} not once more, {exc}")
     if lost: say.append(f"{name}: {len(lost)} not once more, run.py cannot measure "+lost[0]+", ..."*(len(lost)>1))
     return o
 def build_time(a,entry,host,tag):
@@ -392,16 +424,23 @@ def release_order(lists,name,r):
         return pin_order(r.day,line)
     return line.get("order") if line else r.order       # what a list says goes before the name
 
-def published(entry,host,builds,lists,dry,tell):
+def published(entry,host,builds,lists,dry,tell,also=()):
     import engines, releases
     spec = entry["programs"][host]
-    several = len(engines.packages(spec))>1
+    several = engines.has_sets(spec)
     late = Event(); options = dict(book=lists,dry=dry,tell=tell) if several else {}
+    if engines.android_driver(spec): options["names"] = ["newest",*filter(None,also)]
     with ThreadPool(1,lambda: setattr(current_thread(),"late",late)) as pool:
         # The thread shares what the publisher has answered in this run.
         try: return pool.apply_async(copy_context().run,(releases.known,entry,None,host,builds),options).get(NET)
         except TooSlow:
             late.set()
+            if engines.android_driver(spec):
+                here = releases.android_installed(entry,host,lists.get("packages",{}))
+                if not here: raise
+                tell("Release check timed out. Using the installed Android packages.")
+                options["names"] = [r.name for r in here]
+                return releases.known(entry,None,host,builds,**options)
             names = releases.settled(entry,lists) if "built_from" in spec else []
             if not names: raise
             tell("GitHub answers slowly. This start goes by the releases that the shared list has settled")
@@ -414,9 +453,9 @@ def discover(name,entry,last,orders,cutoff,args,lists,idle,a,host,waiting,builds
     key = lambda t: one(lists,name,t)
     if source:
         spec = entry["programs"][host]
-        several = len(engines.packages(spec))>1
+        several = engines.has_sets(spec)
         def tell(why): say.append(f"{name}: {why}")
-        known = published(entry,host,builds,lists,a.dry_run,tell)
+        known = published(entry,host,builds,lists,a.dry_run,tell,(old,))
         early = isinstance(source,dict) and source.get("early")      # as run.py takes them
         known = [r for r in known if early or not r.early]
         if not known: raise ValueError(name+" has no releases")
@@ -429,7 +468,7 @@ def discover(name,entry,last,orders,cutoff,args,lists,idle,a,host,waiting,builds
                     chosen,_ = releases.first_usable(entry,known,host,tell,install=not a.dry_run,
                                                      before=lambda tag: build_time(a,entry,host,tag))
                 except (ValueError, OSError) as why:
-                    if "built_from" not in spec and not isinstance(why,releases.BadRelease): raise
+                    if "built_from" not in spec and not releases.android_driver(spec) and not isinstance(why,releases.BadRelease): raise
                     return waiting.append(dict(what=name,why=str(why)))
             top = known.index(chosen)
             for note in chosen.notes: tell(note)
@@ -508,7 +547,9 @@ def work(lists,host,a,orders,errors,machine=None):
                 import iphone
                 here = iphone.phone(a.on,True)
             else: here = places.Here()
-            try: machine = read_lists.machine_id(lists,here.facts().get("machine",host))
+            try:
+                a.facts = here.facts()
+                machine = read_lists.machine_id(lists,a.facts.get("machine",host))
             finally: here.release()
         kind,day = read_lists.KINDS[host.split("-")[0]],standard.day(now())
     for name in dict.fromkeys([*runtimes,*orders]):
@@ -539,7 +580,7 @@ def work(lists,host,a,orders,errors,machine=None):
                                                 if r["id"] not in o["wanted"]["base"])]
             if line and "since" in line:   # a rollback starts a new comparison with the same releases
                 relevant = [o for o in relevant if standard.night(plan._made(o)).isoformat()>=line["since"]]
-            yield name,relevant,line,a.processor if len(cpus)==len(processors) else selected
+            yield name,relevant,line,None if len(cpus)==len(processors) else cpus
 
 def tick(a,ans,say,idle,moved,stack,night=None):
     import read_lists, engines
@@ -553,15 +594,17 @@ def tick(a,ans,say,idle,moved,stack,night=None):
         if device := iphone.find(a.on):
             host, a.on = iphone.PLATFORM, device
     on = ["--on",a.on] if a.on else []
+    cleanup = ["--make-room-on-iphone"] if host=="ios-arm64" and night and night.get("make_room_on_iphone") else []
+    removed,a.gone = [],False      # gone: nothing more can be measured on the iPhone, so the rest waits for the next night
     seats,times,orders,seen,fresh = {},defaultdict(list),defaultdict(list),set(),set()
-    dates,scores,latest,report,evenings = {},{},{},[],defaultdict(list)
+    dates,starts,scores,latest,report,evenings,past = {},{},{},{},[],defaultdict(list),defaultdict(set)
     def tries(o):      # several starts in one night are one try
         return TRIES+len(evenings[o["id"]])-len(set(evenings[o["id"]]))
     try:
         lists = read_lists.read(); runtimes = lists.get("runtimes",{})
         for fault in getattr(lists,"faults",[]):
             if "nights.jsonl:" in fault or "every needs" in fault: raise ValueError(fault)
-            if "standards.jsonl:" in fault: errors.append(fault)
+            if "standards.jsonl:" in fault or "packages.jsonl:" in fault or " names no runtime: " in fault: errors.append(fault)
     except Exception as exc: errors.append(str(exc)); return 2
     listed = "nights" in lists and not (a.runtime or a.model or a.task or a.processor or a.fact)
     if listed:
@@ -574,27 +617,49 @@ def tick(a,ans,say,idle,moved,stack,night=None):
         local,rules = nights.here(lists,facts,host)
         def ours(doc): return doc["machine"]==local["id"] and doc.get("unit")==facts.get("unit")
 
-    def scan(initial):
+    short_wait,a.stopped = False,False
+    def scan(current=None,timed_out=None):
+        nonlocal short_wait
+        initial = current is None
         for f in set(root.glob("*"))-seen:
             if f==store or not f.is_dir(): continue
             try:
                 seen.add(f); doc = read(f/"plan.json")
-                oid = doc.get("week")
+                oid = doc.get("week"); past[doc.get("machine")].add(doc["sitting"])
                 if not (ours(doc) if listed else oid in seats): continue
                 sid = doc["sitting"]
-                scores[sid] = checked(plan.state(f))
+                if timed_out and oid==timed_out:
+                    # Only the parent knows whether it stopped the runner for time.
+                    checked(plan.append(f,dict(what="time-limit",at=now().isoformat(),why="The night reached its time limit.")))
+                scores[sid] = dict(checked(plan.state(f)),start=plan._made(doc))
+                starts[sid] = scores[sid]["start"]
+                if not initial and host=="android-arm64":
+                    import phone
+                    if phone.SILENT in scores[sid]["notes"]:
+                        a.stopped = True
+                        errors.append(phone.SILENT)
+                    if phone.ANSWERED in scores[sid]["notes"]:
+                        ans.setdefault("notes",[]).append(phone.ANSWERED)
+                        say.append(phone.ANSWERED)
                 evening = (plan._made(doc).astimezone()-timedelta(hours=12)).date()
                 if listed and initial:
                     for r in doc["rows"]:
-                        if scores[sid]["groups"][r["group"]]["state"]!="whole": continue
+                        # A build that was measured counts on its processor, even when another build of its row failed.
+                        whole = scores[sid]["groups"][r["group"]]["state"]=="whole"
+                        if not whole and not scores[sid]["rows"][r["id"]]["good"]: continue
                         q = r["asked"]
-                        k = nights.key(lists,doc["machine"],q),q["runtime"]
-                        latest[k] = max(evening,latest.get(k,evening))
+                        k = nights.key(lists,doc["machine"],q),q["runtime"],nights.build_of(doc,q)
+                        for k in (k,)*whole+((q["processor"],*k[1:]),):
+                            latest[k] = max(evening,latest.get(k,evening))
                 if a.end: durations(f,doc,times)
                 if oid not in seats: continue
                 evenings[oid].append(evening)
                 dates[oid] = max(evening,dates.get(oid,evening))
+                starts[oid] = max(starts[sid],starts.get(oid,starts[sid]))
                 closed = scores[sid]["closed"]; seats[oid].append(f)
+                if not initial and oid==current and not a.on and closed=="done":
+                    events = plan._objects(f/"events.jsonl",[],plan._event)
+                    short_wait |= next((e.get("busy_timeout") is True for e in events if e["what"]=="closed"),False)
                 if night is not None and closed=="done": night["finished"].add(f)
                 if not initial: ans["measured"].append(doc["sitting"]); fresh.add(doc["week"])
                 elif not closed:
@@ -614,14 +679,14 @@ def tick(a,ans,say,idle,moved,stack,night=None):
             causes = {q["runtime"]:dict(old=None,new=q["release"]) for q in (r["asked"] for r in w["rows"])}
         for name,cause in causes.items():
             entry = w["lines"]["runtimes"].get(name,{})
-            if host=="ios-arm64" or len(engines.packages(entry.get("programs",{}).get(host,{})))>1:
+            if host=="ios-arm64" or engines.has_sets(entry.get("programs",{}).get(host,{})):
                 import releases
                 if why := releases.stopped(entry,cause,host): o["stop"] = why
         if len(fs)>=6: o["stop"] = "6 sittings"
         if stamp(o["made"])<=cutoff: o["stop"] = "28 days old"
         return "open" if states & {"owed","busy"} and not o.get("stop") else "given_up"
     def measure(o):
-        if status(o)!="open": return
+        if a.gone or a.stopped or status(o)!="open": return
         w,fs,blocked = o["wanted"],seats[o["id"]],{}
         try:
             import run
@@ -654,28 +719,66 @@ def tick(a,ans,say,idle,moved,stack,night=None):
             job = checked(plan.again(w,fs,tries(o),blocked))
             if "rows" not in job: return
             if dry: say.append("would measure "+o["why"]+" if its files can be had"); return
+            if short_wait: job["wait"] = .5
             stream = tempfile.NamedTemporaryFile("w",encoding="utf8",dir=store,suffix=".part",delete=False)
-            path = Path(stream.name)
+            path,said,timed_out = Path(stream.name),[],None
             try:
                 with stream: json.dump(dict(job,week=o["id"]),stream)
                 left = (a.end-now()).total_seconds() if a.end else None
                 if listed: o["left"] = left
-                try: call(HERE/"run.py","--plan",path,*on,"--into",root,timeout=left)
-                finally: scan(False); del o["debt"]
+                try: call(HERE/"run.py","--plan",path,*on,"--into",root,*cleanup,timeout=left,said=said if cleanup else None,night=night is not None)
+                except TimeLimit:
+                    if host in ("android-arm64","ios-arm64"): timed_out = o["id"]
+                    if host=="android-arm64": a.stopped = True
+                    raise
+                finally:
+                    removed.extend(m for s in said if (m:=re.fullmatch(r"iPhone removed (\d+) files? \((\d+) bytes\)",s)))
+                    scan(o["id"],timed_out); del o["debt"]
             finally: path.unlink(missing_ok=True)
-        except Exception as exc: errors.append(str(exc))
+        except Exception as exc:
+            errors.append(str(exc))
+            if host=="ios-arm64":
+                a.gone = iphone.over(str(exc))
+                why = "stopped answering" if iphone.GONE in str(exc) else "stopped at the time limit" if "stopped at the time limit" in str(exc) else ""
+                if why:
+                    status(o)
+                    count = sum(o["debt"].get(r["group"],{}).get("state") in ("owed","busy") for r in o["wanted"]["rows"])
+                    errors[-1] = f"iPhone {why} with {count} {'row' if count==1 else 'rows'} left"
+                    vars(a).setdefault("summary",[]).insert(0,errors[-1])
+    paths = {}
+    def retire(o,why):
+        if not dry:
+            path = paths[o["id"]]
+            replace_note(path,json.dumps(dict(read(path),retired=why)))
     with ExitStack() as hold:
         if not dry: machine(hold,a.on)
         for p in store.glob("*.json"):
             try:
-                o = {k:v for k,v in read(p).items() if k in ("form","id","made","why","cause","wanted")}
+                data = read(p)
+                if data.get("retired"): continue
+                o = {k:v for k,v in data.items() if k in ("form","id","made","why","cause","wanted")}
                 if o["wanted"].get("platform",host)!=host: continue
                 if host=="ios-arm64" and o["wanted"]["unit"]!=iphone.unit(a.on): continue
                 if listed and not ours(o["wanted"]) or not listed and "row" in o["cause"]: continue
                 validate(o); seats[o["id"]] = []
+                paths[o["id"]] = p
                 orders[o["cause"]["runtime"]].append(o)
             except Exception as exc: errors.append(f"{p}: {exc}")
-        scan(True)
+        scan()
+        import run
+        for group in orders.values():
+            for o in group[:]:
+                if "platform" not in o["wanted"] or status(o)!="open": continue
+                doc = checked(plan.again(o["wanted"],seats[o["id"]],tries(o)))
+                if "rows" not in doc: continue
+                run.find_again(doc,lists)
+                for r in doc["rows"]:
+                    if why := run.saved_problem(doc,lists,r["asked"]):
+                        group.remove(o)
+                        ans["given_up"].append(dict(what=o["why"]+" "+r["asked"]["file"],why=why))
+                        ans["orders"]["given_up"] += 1
+                        retire(o,why)
+                        break
     try:
         for k,known in (("runtime",{*runtimes,*orders}),("model",lists.get("models")),("task",lists.get("tasks"))):
             bad = known and set(getattr(a,k) or [])-set(known)
@@ -698,11 +801,13 @@ def tick(a,ans,say,idle,moved,stack,night=None):
     if listed:
         saved = store/("next-"+uuid.uuid5(uuid.NAMESPACE_OID,str((local["id"],facts.get("unit")))).hex)
         try:
-            jobs = nights.follow(a,lists,facts,host,rules,jobs,orders,status,dates,latest,times,saved,start,ans,say)
+            jobs = nights.follow(a,lists,facts,host,rules,jobs,orders,status,dates,latest,times,saved,start,ans,say,retire,starts)
         except ValueError as exc: errors.append(str(exc)); return 2
     else:
         for o in sorted((g[-1] for _,g,_,_ in jobs if g),key=lambda o:stamp(o["made"])): measure(o)
     for name,group,line,processors in ([] if listed else jobs):
+        if a.gone or a.stopped: break
+        if a.processor: processors = [p for p in a.processor if not processors or p in processors]
         e = runtimes.get(name,{})
         if (a.runtime and name not in a.runtime) or host not in e.get("programs",{}): continue
         try:
@@ -711,8 +816,9 @@ def tick(a,ans,say,idle,moved,stack,night=None):
             args = on+[x for k in ("model","task","processor","fact") if getattr(options,k) for x in ["--"+k,*getattr(options,k)]]
             told = [x.split("=",1)[1] for x in a.fact or [] if x.startswith("build=")]
             builds = {b for p,b in engines.ways(e,host)
-                      if (not processors or p in processors) and (not told or b in told)}
+                      if (not processors or p in processors) and (not told or b in told or engines.android_driver(entry["programs"][host]))}
             if not builds: continue
+            if told and engines.android_driver(entry["programs"][host]): builds = set(told)
             if a.model and hasattr(lists,"files_for") and not any(lists.files_for(name,m) for m in a.model): continue
             if "built_from" in entry["programs"][host]:
                 import releases
@@ -732,15 +838,20 @@ def tick(a,ans,say,idle,moved,stack,night=None):
             if not o and not (group and status(group[-1])=="open") and not any(x["id"] in fresh for x in group):
                 o = wished(name,entry,last,group,cutoff,options,on,lists,idle,say,ans["waiting"],baseline)
             if not o: continue
-            if host=="ios-arm64" or len(engines.packages(entry["programs"][host]))>1:
+            if host=="ios-arm64" or engines.has_sets(entry["programs"][host]):
                 import releases
                 if why := releases.stopped(entry,o["cause"],host):
                     idle.append(f"{name}: {why}")
                     continue
             start(o)
             if not dry and group is not orders[name]: group.append(o)
-        except Exception as exc: errors.append(str(exc) or name+" discovery timed out")
+        except Exception as exc:
+            errors.append(str(exc) or name+" discovery timed out")
+            a.gone = host=="ios-arm64" and iphone.over(str(exc))
     if not listed: report = [g[-1] for _,g,_,_ in jobs if g and stamp(g[-1]["made"])>=cutoff]
+    if removed:
+        count,size = (sum(int(m[i]) for m in removed) for i in (1,2))
+        a.summary = [*getattr(a,"summary",[]),f"iPhone removed {count} {'file' if count==1 else 'files'} ({size} bytes)"]
     for o in report:
         name = o["why"] if listed else o["cause"]["runtime"]
         ans["orders"][status(o)] += 1
@@ -769,7 +880,9 @@ def tick(a,ans,say,idle,moved,stack,night=None):
         night["ready"] = [(f,o) for group in orders.values() for o in group
                           if status(o)!="open" for f in seats[o["id"]] if f in night["finished"]]
     try:
-        if not dry: call(HERE/"make.py","--records",root,"--out",a.page)
+        if not dry:
+            aside(a.page,say)
+            call(HERE/"make.py","--records",root,"--out",a.page)
         if (a.page/"watch.json").exists():
             w,view = read(a.page/"watch.json"),read(a.page/"view.json")
             if not dry:
@@ -779,7 +892,7 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                         if not listed and o["id"] in fresh: moved.append(speed(name,o,any(seats[x["id"]] for x in group[:n]),w,
                                                                 view,lists,{read(f/"plan.json")["sitting"] for f in seats[o["id"]]}))
                 moved += [sentence(w["changes"][n]) for n in w["new"]]
-            for name,group,line,_ in jobs:
+            for name,group,line,cpus in jobs:
                 if not line or not group or a.runtime and name not in a.runtime: continue
                 import standard
                 try:
@@ -789,10 +902,21 @@ def tick(a,ans,say,idle,moved,stack,night=None):
                         if lost := next((o for o in group if o.get("exhausted")),None):
                             ans["given_up"].append(dict(what=lost["why"],why=f'{TRIES} nights: {lost["gap"]}'))
                             continue
-                        last = {o["cause"]["row"]:o for o in group}
-                        group = [o for o in group if not o["gap"] or o is last[o["cause"]["row"]]]
-                    new,why = standard.judge(lists,line,group,scores,view,w,name)
-                    if new and not dry:
+                        job = lambda o: (o["cause"]["row"],o["cause"]["old"])
+                        last = {job(o):o for o in group}
+                        group = [o for o in group if not o["gap"] or o is last[job(o)]]
+                    builds,cpus = cpus if listed else ((),cpus)
+                    # A build that had its first run tonight counts as well, also in a sitting that is not whole.
+                    ran = {(o["id"],r["id"]) for o in report for f in seats[o["id"]] for r in o["wanted"]["rows"]
+                           if scores[read(f/"plan.json")["sitting"]]["rows"].get(r["id"],{}).get("good")}
+                    builds = {*builds,*((q["processor"],nights.build_of(o["wanted"],q)) for o in report for r in o["wanted"]["rows"] if (o["id"],r["id"]) in ran
+                                        for q in [r["asked"]] if q["runtime"]==name and q["processor"] in {p for p,_ in builds})}
+                    selector = None if listed else (host,a.facts,cpus)
+                    new,why = standard.judge(lists,line,group,scores,view,w,name,builds,selector,
+                                             past[group[0]["wanted"]["machine"]] if group else (),cpus)
+                    if new and (stop := standard.held(lists)):
+                        why = f"{name} {new} on {line['machine']}: two good runs, but {stop} keeps the standard"
+                    elif new and not dry:
                         if listed and read_lists.key_of("standards",line) not in lists.get("standards",{}):
                             standard.add(lists,dict(line,release=new))
                         else: standard.advance(lists,line,new,standard.day(now()))
@@ -822,6 +946,7 @@ def main(argv=None,night=None):
     if any(not re.fullmatch("[^=]+=.+",s) for s in a.fact or []): parser.error("expected NAME=VALUE")
     a.start = now()
     a.end = datetime.combine(a.start.date(),datetime.strptime(a.until,"%H:%M").time()).astimezone() if a.until else None
+    if a.end and a.start-a.end>timedelta(hours=12): a.end += timedelta(days=1)      # from 23:30 until 05:00
     if night is not None: a.end = night["end"]
     if a.clock:
         if not re.fullmatch("(Sun|Mon|Tue|Wed|Thu|Fri|Sat) "+hm,a.clock): parser.error("bad clock")
@@ -852,7 +977,9 @@ def main(argv=None,night=None):
             lines.append(json.dumps(ans))
             if keep:
                 try:
-                    with (a.results/"orders/answers.txt").open("a",encoding="utf8") as f: print(*lines,sep="\n",file=f)
+                    log = a.results/"orders/answers.txt"
+                    if log.is_symlink() or log.exists() and log.stat().st_nlink!=1: raise OSError(f"{log} is a link. Move it away and retry.")
+                    with log.open("a",encoding="utf8") as f: print(*lines,sep="\n",file=f)
                 except OSError as exc: errors.append(str(exc)); keep = False; continue
             if night is not None: night["answer"] = ans
             print(*lines,sep="\n"); return code

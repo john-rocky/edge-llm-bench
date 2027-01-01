@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import re
 from statistics import median
-from next import read_lists
+from next import engines, read_lists
 from .column import column_of, encode, read, catalog, row_name
 from .command import one_text
 from .identity import Files
@@ -212,7 +212,8 @@ class Number:
         draft = x.get("draft")
         variant_draft = (book.files.variant(draft),draft.get("mode"),draft.get("most")) if draft else None
         self.variant = (x.get("release"), x.get("program"), book.files.variant(x["file"]), variant_draft)
-        self.settings = {k:encode(v) for k,v in (x.get("settings") or {}).items()}
+        settings = engines.variant_settings(x.get("program"), x.get("settings") or {})
+        self.settings = {k:encode(v) for k,v in settings.items()}
         self.tie, self.release = tie(x,xs), release(x)
         self.series = release_group(book.lists, x)
         self.apart = x.get("apart")

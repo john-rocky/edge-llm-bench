@@ -944,6 +944,12 @@ jobs:
         with:
           python-version: "3.11"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: ExecuTorch packages, checks and restarts
+        if: ${{ !cancelled() }}
+        run: python scripts/test_release_runners.py
+      - name: ExecuTorch build jobs and waiting packages
+        if: ${{ !cancelled() }}
+        run: python scripts/test_runner_jobs.py
       - name: the Android build of a LiteRT-LM release
         if: ${{ !cancelled() }}
         run: python scripts/test_release_litert_lm_android.py
@@ -1382,6 +1388,9 @@ jobs:
       - name: The simulated phone checks device state, model transfer and memory limits.
         if: ${{ !cancelled() }}
         run: python next/test_phone.py
+      - name: Three weekly starts on a simulated phone take a new release, keep its prepared files and say what moved.
+        if: ${{ !cancelled() }}
+        run: python next/test_phone_week.py
       - name: The runner interprets operating system memory and graphics card counters.
         if: ${{ !cancelled() }}
         run: python next/test_places.py

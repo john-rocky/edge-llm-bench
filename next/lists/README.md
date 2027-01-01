@@ -56,7 +56,7 @@ Only this tool needs `jinja2`. Add `--check` to compare without writing, or `--f
 repository, such as `Qwen_Qwen3-0.6B`. The plan keeps the forms for later launches.
 The record keeps the original `prompt_mark` and adds `way.chat_mark` for the text sent in chat form.
 
-Each file belongs to one model, and `lists.model_of("ORG/REPO")` gives the model of a repository or of an older name. Any runtime that reads its `kind` can use it.
+Each file belongs to one model, and `lists.model_of("ORG/REPO")` gives the model of a repository or of an older name. A runtime must read the file's `kind` and may also need a file made for its processor or program.
 The order is the order of preference: a run without `--file` takes the first file of each kind and width.
 `add.py file ... --first` puts one before the others of its model and kind. Shared files stay before your own: name yours with `--file`.
 Where another file goes first on some machines only, its line names them: `"first_on":[{"machine":"kind:Mac","processor":"gpu"}]`.
@@ -65,9 +65,13 @@ kind and width. `add.py file ... --first-on kind:Mac/gpu` writes it, `next/tools
 That list tracks Macs, iPhones and Android phones. Linux and Windows take the file that all of these take on the same processor.
 Where the page of a file names it for some places only, its line says so in the same form: `"made_for":[{"processor":"gpu"}]`, or
 `add.py file ... --made-for "*/gpu"`. A run without `--file` or `--all-files` does not take it on another processor there, and a number that was measured
-so says `ran with the file made for the GPU`. The page decides, never the name of the file, and new content gets the words of its own time.
+so says `ran with the file made for the GPU`.
+In `made_for` and `first_on`, a place may also name a `runtime`, one program id or a list of ids. Omit it for all programs.
+Only a matching `first_on` that names the program can override `made_for` in a default run.
 Give a local path, HTTPS URL or `hf:ORG/REPO/PATH` in `from`. End a folder with `/`.
 Use `with` for additional sources by role, such as a tokenizer.
+Give a file that can only help another model, such as a separate prediction head, `"helper":true`.
+The runner can use it in `with` and skips it when choosing the model itself.
 
 Use `sha256:` and the full digest as the file's `mark`. For several files use
 `scripts/model_bits.py`'s `content_key` on a map of relative paths to full SHA-256 digests.
@@ -76,7 +80,8 @@ each path and digest, join the lines with a newline and hash the UTF-8 bytes.
 
 Include all shards of a split GGUF.
 For MLX use top-level `*.safetensors` and any files in `model_bits.MLX_SIDE_FILES`.
-For Core AI and ONNX include every file below the folder, with `/` between path components.
+For Core AI include every file below the folder, with `/` between path components.
+For ONNX include the named decoder, each external file it references and the tokenizer and configuration files in `fetch.GENAI_SIDE`.
 Where only a Core AI graph was read, `"mark_of":"main.mlirb"` identifies its digest in `mark`.
 The runner checks that graph and records the digest of the entire folder in the plan and result.
 Older records name an ONNX folder by the digest of its `model.onnx`, which stands in `also`.
@@ -168,19 +173,36 @@ Keep switches such as `"thinking":["--thinking","{value}"]` in `settings`.
 
 ### ONNX Runtime GenAI
 
-Use `--runtime onnxruntime-genai` for CPU. For GPU, append `-ep-webgpu` on Apple Silicon,
+Use `--runtime onnxruntime-genai` for CPU. For GPU, append `-ep-webgpu` on Apple Silicon or Windows x64,
 `-cuda` on Linux or Windows x64, or `-directml` on Windows x64. These programs share one
-runtime in the table. Each keeps its own package versions. The CUDA and DirectML programs
-try the listed WebGPU weights with the provider changed. Check device support with `--try`
+runtime in the table. Each keeps its own package versions. `"extras":{"onnxruntime-gpu":["cuda","cudnn"]}`
+beside `python` adds the optional packages of one of them, here NVIDIA's libraries
+(1.2 GB to download on Windows, 1.3 GB on Linux).
+
+Use the folder with `genai_config.json` and the decoder named by `model.decoder.filename`. Resolve external data paths relative to that decoder.
+The provider options tell which program the folder is for. Where they are empty, a name starting with `cpu` or `gpu` tells the processor.
+CPU, CUDA and WebGPU take their own folders. DirectML has none yet: it lacks `GatherBlockQuantized`, which the published Qwen3 folders use
+for the word table. `"no_file"` in the line of a runtime gives the reason that a run then tells. A folder with a plain `Gather` can run when you name it with `--file`.
+With several providers the launcher selects the requested one explicitly. It keeps the publisher's options for a single matching provider. Check device support with `--try`
 and a cached file. A mismatch with the model's reported device breaks the launch.
 
 The Python wrapper times prompt evaluation through the first token. Time to first token
 also includes applying the chat template, encoding and preparing the generator.
 Decode speed uses only the later generation steps. The count includes a final end token.
 
-On Android arm64, set `ANDROID_NDK_HOME` on the host for the first install. The release
-AAR needs the ONNX Runtime library from Maven and a build of `android/ortgenai/ortgenai_run.cpp`.
-Only the pair pinned in `android/engine-pins.json` for the listed build is eligible.
+On a Xeon E5-2620 v2 without AVX2, ONNX Runtime 1.32.0 generated 0.3 to 1.1 tokens a second
+with 4-bit Qwen3 0.6B, depending on the thread count. On Linux, `grep -c avx2 /proc/cpuinfo`
+counts lines that mention AVX2. It does not check for FMA.
+
+On Android arm64, set `ANDROID_NDK_HOME` on the host to build `ortgenai_run` once per release. For a nightly clock set it before `clock.py on`.
+GenAI 0.17.0 keeps ONNX Runtime 1.32.0 from `android/engine-pins.json`.
+New releases need an Android AAR with a GitHub SHA-256 digest.
+At 00:00 UTC on the third day after the GitHub release date, the highest final ONNX Runtime
+version available on Maven by then wins. A fetch or scheduled run saves the pair under
+`onnxruntime-genai-android` in the personal `packages.jsonl`. Dry runs and plan-only previews leave it unchanged.
+The installer checks Maven's SHA-1 on the first download and records both SHA-256 digests before compilation.
+It checks both digests and the installed files before reusing a cached program.
+An installed copy works offline without the NDK.
 The driver's `ttft_ms` runs from prompt evaluation through the first pick. Use it in
 `prefill_tps.per_ms` for prompt speed. The `sum` rule adds generator setup for time to
 first token and includes the later decode steps for total time.
@@ -212,6 +234,8 @@ Each line of `nights.jsonl` needs an `id`, a `machine` (a name or `kind:Mac`, fo
 Use a name or list for each. The launch defaults below describe the optional `set` and other conditions.
 Without `runtime`, all runtimes that fit are measured. Overlapping rules share a sitting and take the shorter interval.
 Include a row with `"trial":true` for each runtime to compare new releases against the standard.
+Keep these few, as all of them have to pass twice, and a short window may be over before they do. A release that is slower with another model only
+still becomes the standard; the watch names that row after its next measurement.
 A runtime can give `every` in days to space the starts of trials. By default every release can start one.
 Use the same ID in `mine/lists/nights.jsonl` to replace a rule. Adding a new model with files writes 28-day rules alongside it.
 
@@ -325,8 +349,11 @@ For example, the following line takes effect when January 4 begins on the comput
 
 Your own history takes priority. Within a file, an exact machine wins over its kind, then more specific processor
 and program choices win. The latest effective day decides within a place. A place can move only once per day.
-After two good nights `week.py` appends to the file that supplied the standard; a dry run only says so. A night is good when
-every row that the standard could run passes, and the watch finds no slowdown and nothing to try again. Nights change at noon.
+After two good runs for every row, begun at least 6 hours apart, `week.py` appends to the file that supplied the standard; a dry run only
+says so. The runs of two rows can differ, as a short window holds only some of them. A run is good for a row when it passes, and the watch finds
+no slowdown and nothing to try again. A slowdown in one row holds the release back for all.
+An empty file `standards.hold` beside your `standards.jsonl` keeps all standards where they are. The comparisons go on, and after you delete the
+file the next run moves what has passed.
 Without a standard a release is also measured alone on first use and after 28 days. Start your own history before
 scheduling measurements if you only follow the repository. Adding a standard checks the release lists and asks
 the publisher if necessary. Page builds work offline.

@@ -6,7 +6,7 @@
 What that list runs is what scripts/model_list.py's pick() answers for models/tracked-models.json: on Macs, iPhones and Android phones.
 Where all of these take the same files on a processor, Linux and Windows machines take them too, so that one file gives numbers everywhere.
 This writes `first_on` into lines of next/lists/files.jsonl and puts a line before the others of its model and kind where the order alone is
-enough. Keep manual selections for individual machines, Linux and Windows. A file that its own page names for another processor
+enough. Keep manual selections for individual machines, Linux, Windows and particular runtimes. A file that its own page names for another processor
 (`made_for`) is left out there: it is named, and it is no difference. It ends with 0 when every place agrees, with 1 when some do not,
 which it names."""
 import argparse
@@ -27,7 +27,7 @@ PROCESSORS = ("cpu", "gpu")
 
 
 def tracked(files):
-    """{(model, kind of file, width): {(kind of machine, processor): ids}}, and the files that no line has."""
+    """{(model, kind of file, width): {(kind of machine, processor, runtime): ids}}, and the files that no line has."""
     import model_files
     import model_list
     lines = {}
@@ -41,7 +41,7 @@ def tracked(files):
         if f := model_list.pick(m, s, runtime, cpu, platform):
             place = "hf:" + model_list.ref_of(f).rstrip("/")
             if line := lines.get(f"sha256:{f['sha256']}") or lines.get(place):     # one content can lie in several repositories
-                wanted[line["model"], line["kind"], line.get("facts", {}).get("bits")][kind, cpu].add(line["id"])
+                wanted[line["model"], line["kind"], line.get("facts", {}).get("bits")][kind, cpu, runtime].add(line["id"])
             elif place not in missing:
                 missing.append(place)
     return wanted, missing
@@ -51,13 +51,14 @@ def fitting(files, wanted):
     """What is wanted without the files that their own pages name for another processor there, and a sentence for each of those."""
     files, fit, out = {f["id"]: f for f in files}, {}, []
     for key, places in wanted.items():
-        for (kind, cpu), ids in places.items():
+        for place, ids in places.items():
+            kind, cpu = place[:2]
             for name in sorted(ids):
-                if instead := read_lists.made_elsewhere(files[name], "", kind, cpu):
+                if instead := read_lists.left_out(files[name], "", *place):
                     out.append(f"{key[0]} {key[1]} {key[2] or 'no width'} on {kind} {cpu}: {name} is left out, its page names it for the "
                                f"{' or the '.join(instead)}.")
                 else:
-                    fit.setdefault(key, {}).setdefault((kind, cpu), set()).add(name)
+                    fit.setdefault(key, {}).setdefault(place, set()).add(name)
     return fit, out
 
 
@@ -78,9 +79,14 @@ def named(at, every):
 
 def arranged(rows, bits, wanted):
     """The lines of one model and kind, changed so that each place takes the files that are wanted there. wanted: of the files of one width."""
+    # The tracked list supplies the general places. Choices for one program are written by hand.
+    general = collections.defaultdict(set)
+    for place, ids in wanted.items():
+        general[place[:2]].update(ids)
+    wanted = general
     at = {key: {place for place, ids in wanted.items() if key in ids} for key in set().union(*wanted.values())}
     def by_hand(row):       # places that the list of tracked models knows nothing of
-        return [p for p in row.get("first_on", []) if p.get("machine", "*") not in ("*", *(f"kind:{kind}" for kind in PLATFORMS))]
+        return [p for p in row.get("first_on", []) if "runtime" in p or p.get("machine", "*") not in ("*", *(f"kind:{kind}" for kind in PLATFORMS))]
     alone = collections.Counter(min(ids) for ids in wanted.values() if len(ids) == 1)
     # The file that most places take needs no word, unless it stands beside another one somewhere.
     quiet = next((key for key, n in alone.most_common() if n == len(at[key]) and not any(by_hand(r) for r in rows if r["id"] == key)), None)
@@ -104,14 +110,16 @@ def disagreements(files, wanted):
     for (model, kind, bits), places in wanted.items():
         some = [f for f in files if (f["model"], f["kind"], f.get("facts", {}).get("bits")) == (model, kind, bits) and not f.get("with")]
         asked = dict(places)
-        for cpu in PROCESSORS:
-            there = [ids for (_, c), ids in places.items() if c == cpu]
+        for way in dict.fromkeys(p[1:] for p in places):
+            there = [ids for place, ids in places.items() if place[1:] == way]
             if there and all(ids == there[0] for ids in there):
-                asked.update({(kind_of, cpu): there[0] for kind_of in OTHERS
-                              if not any(p.get("machine") == f"kind:{kind_of}" for f in some for p in f.get("first_on", []))
-                              and not any(read_lists.made_elsewhere(f, "", kind_of, cpu) for f in some if f["id"] in there[0])})
-        for (machine, cpu), ids in asked.items():
-            if (taken := run.first_of_each(some, "", machine, cpu)) != ids:
+                asked.update({(kind_of, *way): there[0] for kind_of in OTHERS
+                              if not any(p.get("machine") == f"kind:{kind_of}" and read_lists.is_here(p, "", kind_of, *way)
+                                         for f in some for p in f.get("first_on", []))
+                              and not any(read_lists.left_out(f, "", kind_of, *way) for f in some if f["id"] in there[0])})
+        for place, ids in asked.items():
+            machine, cpu = place[:2]
+            if (taken := run.first_of_each(some, "", *place)) != ids:
                 yield f"{model} {kind} {bits or 'no width'} on {machine} {cpu}: a run takes {sorted(taken)}, the tracked models {sorted(ids)}"
 
 

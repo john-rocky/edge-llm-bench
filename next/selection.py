@@ -7,6 +7,7 @@ import re
 from statistics import median_low
 
 prefix = __package__ + "." if __package__ else ""
+engines = import_module(prefix + "engines")
 F = import_module(prefix + "fields")
 output = import_module(prefix + "output")
 measurements = import_module(prefix + "measurements")
@@ -40,7 +41,7 @@ def newest_first(ns):
     return sorted(sorted(ns, key=tie), key=lambda n: (n["day"], clock(n)), reverse=True)
 
 def same_variant(n, other):
-    a, b = n["settings"] or {}, other["settings"] or {}
+    a, b = (engines.variant_settings(x["program"], x["settings"] or {}) for x in (n, other))
     return (n["program"] == other["program"] and n["file"]["mark"] == other["file"]["mark"]
             and key(F.draft_key(n)) == key(F.draft_key(other))
             and all(key(a[k]) == key(b[k]) for k in a.keys() & b.keys()))

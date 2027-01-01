@@ -275,6 +275,10 @@
       "program": "BenchmarkAppDDP.app",
       "built_from": {"folder": "iphone", "packages": {"llama.cpp": "github:ggml-org/llama.cpp"}},
       "archive": "llama-{release}-xcframework.zip",
+      "native": {
+        "run": ["{program}", "--runtime", "llama.cpp", "--release", "{release}", "--model", "{file}", "--prompt-tokens", "{prompt_tokens}", "--tokens", "{tokens}", "--no-warmup"],
+        "settings": {"context": ["--context", "{value}"]}
+      },
       "run": ["{program}", "--runtime", "llama.cpp", "--release", "{release}", "--model", "{file}", "--prompt", "{prompt_file}", "--tokens", "{tokens}", "--no-warmup"],
       "processors": {"cpu": ["--backend", "cpu"], "gpu": ["--backend", "gpu"]},
       "settings": {"thinking": ["--thinking", "{value}"], "context": ["--context", "{value}"]},

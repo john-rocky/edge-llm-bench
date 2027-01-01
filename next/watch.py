@@ -13,9 +13,9 @@ from pathlib import Path
 from statistics import median
 
 if __package__:
-    from . import read_lists
+    from . import engines, read_lists
 else:
-    import read_lists
+    import engines, read_lists
 
 RULE_VERSION = "two-sittings-and-runs-v4"
 VERDICTS = ("regression", "unconfirmed", "other-build", "within-spread", "same-build", "unjudged")
@@ -82,7 +82,7 @@ class Number:
         self.draft = (n.get("draft") or {}).get("name")
         draft = tuple(n["draft"].get(k) for k in ("mark", "mode", "most")) if n.get("draft") else None
         self.variant = dict(file=self.file, draft=draft, program=n.get("program"))
-        self.settings, self.way = n.get("settings", {}), w.get("way", {})
+        self.settings, self.way = engines.variant_settings(n.get("program"), n.get("settings", {})), w.get("way", {})
         self.facts = {**self.way, **self.settings, "prompt_tokens": w.get("prompt_tokens"),
                       "builds": " and ".join(w.get("builds") or []) or None}
         order = w.get("order") or ()      # none: only shown, never compared
@@ -119,7 +119,7 @@ def told(value):
 def variant_words(n, shown):
     """What sets one variant apart from the one that the cell shows, as a reader knows it: the settings, the file, the draft model. The
     program only where nothing else says it: it follows from the build."""
-    a, b = n.get("settings") or {}, shown.get("settings") or {}
+    a, b = (engines.variant_settings(x.get("program"), x.get("settings") or {}) for x in (n, shown))
     out = [f"{k}: {told(a[k])}" for k in sorted(a.keys() & b.keys()) if differs(a[k], b[k])]
     if n["file"]["mark"] != shown["file"]["mark"]:
         name, other = n["file"].get("name"), shown["file"].get("name")

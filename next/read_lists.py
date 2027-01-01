@@ -70,7 +70,7 @@ _EXTRA = {
     "widths": "least",
     "releases": "day order label",
     "standards": "processor program since",
-    "packages": "packages pip state day published_at range settled_at commits Package.resolved",
+    "packages": "packages pip state day published_at range settled_at commits Package.resolved sha256 ort_sha256",
     "sets": "conditions purpose",
     "publishers": "",
     "notes": "link table about",
@@ -113,9 +113,10 @@ def system_builds():
     return builds
 
 
-def is_here(place, machine, kind, processor):
-    """Whether a place that a line names is this one: {"machine": "kind:Mac", "processor": "gpu"}. What it leaves out may be anything."""
-    return place.get("machine", "*") in ("*", machine, f"kind:{kind}") and place.get("processor", "*") in ("*", processor)
+def is_here(place, machine, kind, processor, runtime=None):
+    """A file's runtime names the program itself, even where several share a column."""
+    return (place.get("machine", "*") in ("*", machine, f"kind:{kind}") and place.get("processor", "*") in ("*", processor)
+            and ("runtime" not in place or runtime in engines.choices(place["runtime"])))
 
 def machine_id(lists, name):
     machines = lists.get("machines", {})
@@ -123,13 +124,28 @@ def machine_id(lists, name):
     return next((k for k, m in machines.items() if name in m.get("also", [])), name)
 
 
-def made_elsewhere(file, machine, kind, processor):
-    """The processors that a file's own page names instead of this one, or () where the file fits. Its places on this machine decide,
-    and where the page names none there, all its places do. An integrated GPU is a GPU."""
+def made_elsewhere(file, machine, kind, processor, runtime=None):
+    """The other processors, or on this processor the other programs, that the file was made for.
+    Its places on this machine decide, and where the page names none there, all its places do."""
     places = file.get("made_for", [])
-    here = [p for p in places if is_here({**p, "processor": "*"}, machine, kind, processor)] or places
+    here = [p for p in places if p.get("machine", "*") in ("*", machine, f"kind:{kind}")] or places
     fits = {"*", processor, "gpu" if processor == "igpu" else processor}
-    return () if any(p.get("processor", "*") in fits for p in here) else tuple(dict.fromkeys(p["processor"] for p in here))
+    same = [p for p in here if p.get("processor", "*") in fits]
+    if not same:
+        return tuple(dict.fromkeys(p["processor"] for p in here))
+    if any("runtime" not in p or runtime in engines.choices(p["runtime"]) for p in same):
+        return ()
+    return tuple(dict.fromkeys(r for p in same for r in engines.choices(p["runtime"])))
+
+def made_for_words(lists, names):
+    runtimes, processors = lists.get("runtimes", {}), lists.get("processors", {})
+    return " or ".join(runtimes[n]["label"] if n in runtimes else "the " + processors.get(n, {}).get("label", n) for n in names)
+
+def left_out(file, machine, kind, processor, runtime=None):
+    """Only an explicit choice of this program can override the file's own places."""
+    if runtime and any("runtime" in p and is_here(p, machine, kind, processor, runtime) for p in file.get("first_on", [])):
+        return ()
+    return made_elsewhere(file, machine, kind, processor, runtime)
 
 def field_notes(name, row, at, unknown, source="", used=frozenset()):
     """Keep the original row. Only the engine checker needs a copy without extensions."""
@@ -519,6 +535,8 @@ def can_extend(old, new):
     """A wait can end. A decision can only gain its first lock."""
     if "state" not in old: return "state" not in new and all(old.get(k) == new.get(k) for k in ("pip", "packages"))
     if old["state"] == "waiting": return True
+    if old["state"] == "android":
+        return old == new or "ort_sha256" not in old and old == {k:v for k,v in new.items() if k != "ort_sha256"}
     key = "Package.resolved"
     if {k:v for k,v in old.items() if k != key} != {k:v for k,v in new.items() if k != key}: return False
     try: return key not in old or key in new and swift_pins(old[key]) == swift_pins(new[key])
@@ -557,6 +575,7 @@ class Lists(dict):
     def __init__(self):
         self.faults, self.notes, self.broken = [], [], []
         self.bad_standards = []
+        self.bad_packages = {}
         self._used = {}         # list name -> the fields that the repository's own lines have
         self._locations, self._marks, self._uses, self._repositories = {}, {}, {}, {}
         self._spelled = {}      # a release -> the key of its first line, whatever a later line calls it
@@ -601,6 +620,14 @@ class Lists(dict):
             return value if (value := float(token)) - value == 0 else reject(token)
         decoder = json.JSONDecoder(parse_constant=reject, parse_float=number)
         unknown = {}
+        def failed(message, row=None, broken=True):
+            if name == "packages" and path.parent == _mine():
+                runtime = row.get("runtime") if isinstance(row, dict) else None
+                self.bad_packages[message] = runtime if isinstance(runtime, str) else None
+            elif broken:
+                self.broken.append(message)
+            self.faults.append(message)
+
         for n, line in enumerate([data] if single else data.splitlines(), 1):
             if not single and (not line.strip() or line.lstrip().startswith(b"#")):
                 continue
@@ -654,15 +681,15 @@ class Lists(dict):
                     rows.setdefault(key, []).append((at, row))
             except UnicodeDecodeError as e:
                 n += line[:e.start].count(b"\n")
-                self._break(f"{path}:{n}: invalid text. Save as UTF-8.")
+                failed(f"{path}:{n}: invalid text. Save as UTF-8.")
             except json.JSONDecodeError as e:
-                self._break(f"{path}:{n+e.lineno-1}: column {e.colno} has invalid JSON. {e.msg}. Use a JSON object.")
+                failed(f"{path}:{n+e.lineno-1}: column {e.colno} has invalid JSON. {e.msg}. Use a JSON object.")
             except RecursionError:
-                self._break(f"{at}: too deeply nested. Use a smaller object.")
+                failed(f"{at}: too deeply nested. Use a smaller object.")
             except BrokenList as e:
-                self._break(f"{at}: {e}")
+                failed(f"{at}: {e}", row)
             except ValueError as e:
-                self.faults.append(f"{at}: {e}")
+                failed(f"{at}: {e}", row, broken=False)
             else:
                 continue
             if name == "standards":
@@ -672,10 +699,6 @@ class Lists(dict):
                 self.bad_standards.append((self._folders.index(path.parent), row, self.faults[-1]))
         self.notes.extend(unknown.values())
 
-    def _break(self, fault):
-        self.broken.append(fault)
-        self.faults.append(fault)
-
     def _problem(self, name, row, at, patterns):
         if name == "nights":
             rule = {k: row[k] for k in ("when", "set") if k in row}
@@ -683,10 +706,22 @@ class Lists(dict):
                 return f"{at}: {why}"
             builds = {b for e in self.get("runtimes", {}).values() for p in e.get("programs", {}).values() for b in (p.get("build"), *p.get("builds", {}))}
             for build in engines.choices(row["when"].get("build", [])) + [row.get("set", {}).get("build")]:
-                if build and build not in builds: return f"{at}: unknown build {build!r}."
+                if build and build not in builds:
+                    genai = self.get("runtimes", {}).get("onnxruntime-genai", {})
+                    driver = engines.android_driver(genai.get("programs", {}).get("android-arm64", {}))
+                    if not (driver and engines.matches(row["when"], dict(runtime=driver.ENGINE)) and re.fullmatch("ort" + driver.FINAL, build)):
+                        return f"{at}: unknown build {build!r}."
             for bits in engines.choices(row["when"]["bits"]):
                 if not re.fullmatch(r"[1-9][0-9]*", bits): return f"{at}: unknown bits {bits!r}."
         if name == "packages":
+            if row.get("state") == "android" or row["runtime"] == "onnxruntime-genai-android":
+                if __package__:
+                    from .programs import ortgenai_android
+                else:
+                    from programs import ortgenai_android
+                if not ortgenai_android.valid(row):
+                    return f"{at}: Invalid Android package set for {row['runtime']} {row['release']}."
+                return
             entry = self.get("runtimes", {}).get(row["runtime"], {})
             names = package_names(entry)
             built = [s["built_from"] for s in entry.get("programs", {}).values() if "built_from" in s]
@@ -736,15 +771,20 @@ class Lists(dict):
 
     def _wrong_places(self, places):
         """What the places of a line name that is not there, or None."""
-        known = {"machine": ["*", *self.get("machines", {}), *(f"kind:{kind}" for kind in MACHINES)], "processor": ["*", *self.get("processors", {})]}
+        known = {"machine": ["*", *self.get("machines", {}), *(f"kind:{kind}" for kind in MACHINES)],
+                 "processor": ["*", *self.get("processors", {})], "runtime": self.get("runtimes", {})}
         for place in places if isinstance(places, list) else [None]:
             if not isinstance(place, dict) or not place:
                 return 'needs a list such as [{"machine": "kind:Mac", "processor": "gpu"}]'
             for field, name in place.items():
                 if field not in known:
-                    return f"has no field {field!r}, only machine and processor"
-                if name not in known[field]:
-                    return f"names no {field}: {name!r}"
+                    return f"has no field {field!r}, only machine, processor and runtime"
+                names = engines.choices(name) if field == "runtime" else [name]
+                if not names:
+                    return "needs at least one runtime"
+                for key in names:
+                    if not isinstance(key, str) or key not in known[field]:
+                        return f"names no {field}: {key!r}"
 
     def _keep_good(self, name, patterns):
         """The last line of each key that is right. Where a replacement is not, the line before it."""
@@ -757,6 +797,7 @@ class Lists(dict):
                     continue
                 if name in ("nights", "columns", "files", "tasks", "forms", "cautions", "bounds", "asides", "packages") and (error := self._problem(name, row, at, patterns)):
                     self.faults.append(error)
+                    if name == "packages": self.bad_packages[error] = key[0]
                     continue
                 rows[key], self._locations[name, key] = row, at
                 for old, _ in stack:
@@ -838,8 +879,9 @@ class Lists(dict):
                 self.notes.append(f'{at}: no runtime reads {row["kind"]!r}. Add one to runtimes.jsonl.')
             for field in ("first_on", "made_for"):
                 if field in row and (why := self._wrong_places(row[field])):
-                    self.faults.append(f"{at}: {field} {why}. The line stands without it.")
-                    del row[field]
+                    unknown = why.startswith("names no runtime")
+                    self.faults.append(f"{at}: {field} {why}. " + ("Nothing runs under that id." if unknown else "The line stands without it."))
+                    if not unknown: del row[field]
             for mark in row.get("also", []):
                 other = self._marks.setdefault(mark, row)
                 if other and other is not row:
@@ -1025,9 +1067,25 @@ def _replace(path, data):
 
 def append_packages(path, lines, runtimes, tell=print, still_wanted=None):
     """Keep earlier lines byte for byte, including ones written during lookup. still_wanted raises when nobody waits for these any more."""
+    return _write_packages(path, lines, runtimes, tell, still_wanted)
+
+
+def lock_packages(pair, tell, **lock):
+    """Add the installer's first lock to the winning release decision."""
+    book = read()
+    key = pair["runtime"], pair["release"]
+    pinned = dict(pair, **lock)
+    path = layers()[1] / "packages.jsonl"
+    winner = _write_packages(path, [pinned], book["runtimes"], tell)[key]
+    book["packages"][key] = winner
+    if not can_extend(pinned, winner): raise ValueError("The saved set differs. Try the build again.")
+
+
+def _write_packages(path, lines, runtimes, tell, still_wanted=None):
     def show(line):
         if line.get("state") in ("waiting", "passed"): return line["release"] + " " + line["state"]
         versions = ", ".join(f"{p} {v}" for p, v in line["packages"].items())
+        if line.get("state") == "android": return versions
         if "pip" in line: return versions + ", pip " + line["pip"]
         return versions + " at " + ", ".join(line["commits"].values())
     def checked(data):
@@ -1036,8 +1094,11 @@ def append_packages(path, lines, runtimes, tell=print, still_wanted=None):
         book._load(path, data, "packages")
         book["runtimes"] = runtimes
         book._keep_good("packages", {})
-        if book.faults:
-            raise BrokenList(book.faults[0])
+        # Leave unrelated invalid decisions in place, including their line numbers.
+        writing = {line["runtime"] for line in lines}
+        for fault in book.faults:
+            if path.parent != _mine() or fault not in book.bad_packages or book.bad_packages[fault] in writing:
+                raise BrokenList(fault)
         return book
     with _locked(path.parent):
         if still_wanted: still_wanted()
@@ -1055,7 +1116,7 @@ def append_packages(path, lines, runtimes, tell=print, still_wanted=None):
                     if line.get("state") != "waiting" and not can_extend(line, old):
                         tell(f"The sets differ. Keeping {show(old)} instead of {show(line)}")
                     continue
-                if old.get("state") != "waiting" and ("Package.resolved" in old or "Package.resolved" not in line):
+                if old.get("state") not in ("waiting", "android") and ("Package.resolved" in old or "Package.resolved" not in line):
                     continue
             else:
                 if parts and not parts[-1].endswith(b"\n"): parts[-1] += b"\n"

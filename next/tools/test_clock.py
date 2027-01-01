@@ -19,7 +19,7 @@ class Clock(unittest.TestCase):
         self.manager,self.linger,self.cron = True,b"yes",True
         stack.enter_context(patch.object(clock,"FAULTS",self.home/"logs/clock.txt"))
         stack.enter_context(patch.dict(os.environ,HOME=str(self.home),USERPROFILE=str(self.home),XDG_CONFIG_HOME="",
-                                       BENCH_CACHE="",BENCH_MINE="",BENCH_KEEP_FREE="",BENCH_SWIFT_RESOLVE="",HF_HOME=""))
+                                       BENCH_CACHE="",BENCH_MINE="",BENCH_KEEP_FREE="",BENCH_SWIFT_RESOLVE="",BENCH_IOS_SIGNING="",BENCH_IOS_APPS="",HF_HOME="",ANDROID_NDK_HOME=""))
         stack.enter_context(patch.object(clock.os,"getuid",return_value=42,create=True))
         stack.enter_context(patch.object(clock.shutil,"which",side_effect=lambda name:name))
         stack.enter_context(patch.object(clock.sp,"run",self.scheduler))
@@ -29,9 +29,9 @@ class Clock(unittest.TestCase):
         self.posix = ["/usr/bin/env","PATH="+os.environ["PATH"],*self.args]      # as it was when the clock was set
 
     def test_settings_of_the_shell(self):
-        with patch.dict(os.environ,BENCH_CACHE="~/my cache",BENCH_KEEP_FREE="68",HF_TOKEN="hf_x"):
+        with patch.dict(os.environ,BENCH_CACHE="~/my cache",ANDROID_NDK_HOME="~/ndk",BENCH_KEEP_FREE="68",BENCH_IOS_SIGNING="~/sign.json",HF_TOKEN="hf_x"):
             said = list(clock.settings())
-        self.assertEqual(["--set",f"BENCH_CACHE={self.home/'my cache'}","--set","BENCH_KEEP_FREE=68"],said)
+        self.assertEqual(["--set",f"BENCH_CACHE={self.home/'my cache'}","--set",f"ANDROID_NDK_HOME={self.home/'ndk'}","--set","BENCH_KEEP_FREE=68","--set",f"BENCH_IOS_SIGNING={self.home/'sign.json'}"],said)
         from next.tools.night import options
         self.assertEqual(said[1::2],options([*said,"--at","02:30","--until","07:00"],clock=True)[0].set)
 
@@ -118,6 +118,13 @@ class Clock(unittest.TestCase):
             self.assertEqual(self.posix,doc["ProgramArguments"])
             self.assertEqual(str(clock.FAULTS),doc["StandardErrorPath"])
 
+    def test_iphone_permission(self):
+        with patch.object(sys,"platform","darwin"):
+            for flags in (["--make-room-on-iphone"],[]):
+                self.call("on","--at","02:30","--until","07:00",*flags,"--","--on","phone")
+                doc, = self.tasks.values()
+                self.assertEqual([*flags,"--","--on","phone"],doc["ProgramArguments"][8:])
+
     def test_systemd(self):
         for text in self.play("linux"):
             self.assertIn("OnCalendar=*-*-* 02:30:00",text)
@@ -181,6 +188,7 @@ class Clock(unittest.TestCase):
         service,timer = (folder/(clock.NAME+s) for s in (".service",".timer"))
         other = self.home/"backup.service"
         service.write_text(f"[Service]\nNice=10\nExecStart=/usr/bin/python3 {clock.NIGHT} --until 07:00\n"); self.refused("linux")
+        service.write_text("[Service]\nType=oneshot\nExecStart=/home/me/my-night.py --until 07:00\n"); self.refused("linux")
         service.rename(other); service.symlink_to(other); self.refused("linux")
         service.unlink(); timer.write_text("[Timer]\nOnCalendar=weekly\n"); self.refused("linux")
         timer.unlink(); other.unlink()

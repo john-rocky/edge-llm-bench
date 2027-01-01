@@ -17,15 +17,17 @@ from urllib.request import Request, urlopen
 
 if __package__:
     from . import engines, fetch as fetch_file, read_lists
+    from .engines import android_driver
     from .places import locked, publish, replace_note, single
     from .read_lists import release_text
 else:
     import engines, fetch as fetch_file, read_lists
+    from engines import android_driver
     from places import locked, publish, replace_note, single
     from read_lists import release_text
 
-Release = namedtuple("Release", "name order day early there display_day why notes packages pair state",
-                     defaults=(True, None, None, (), None, None, None))
+Release = namedtuple("Release", "name order day early there display_day why notes packages pair state files",
+                     defaults=(True, None, None, (), None, None, None, None))
 
 def platform_here():
     system = {"Darwin": "mac", "Windows": "windows", "Linux": "linux"}.get(platform.system(), sys.platform)
@@ -70,10 +72,10 @@ def still_wanted():
 class Unreachable(ValueError):
     """No reply from the package index."""
 
-def request(url, target=None, part=None, fresh=False, text=False):
+def request(url, target=None, part=None, fresh=False, text=False, head=False):
     """The answer of an address, or its digest with the file in target. part names the file when a download limit stops it."""
     if fresh: before = time()
-    req = Request(url)
+    req = Request(url, method="HEAD" if head else None)
     kept = cache() / "answers" / (hashlib.sha256(url.encode()).hexdigest()[:16] + ".json")
     why = f"Cannot read {url} after three tries. Check the network or file"
     failure = ValueError
@@ -87,6 +89,10 @@ def request(url, target=None, part=None, fresh=False, text=False):
                 if target is None:
                     if fresh:
                         headers = getattr(response, "headers", {})
+                        if head:
+                            answer = Manifest(headers.get("Last-Modified", ""))
+                            answer.before, answer.date = before, headers.get("Date")
+                            return answer
                         data = response.read()
                         if len(data) != int(headers.get("Content-Length", len(data))):
                             raise ValueError("incomplete reply")
@@ -125,9 +131,24 @@ def request(url, target=None, part=None, fresh=False, text=False):
         return json.loads(kept.read_text(encoding="utf-8"))
     raise failure(why)
 
-def github(rows):
+def github(rows, published=False):
+    if not isinstance(rows, list): raise ValueError("Invalid GitHub release list")
     for r in rows:
-        day = r.get("published_at") or r.get("created_at")
+        if not isinstance(r, dict) or not engines.string(r.get("tag_name")) or not isinstance(r.get("assets", []), list):
+            raise ValueError("Invalid GitHub release or missing tag_name")
+        day = r.get("published_at")
+        if published:
+            try: datetime.strptime(day, "%Y-%m-%dT%H:%M:%SZ")
+            except (TypeError, ValueError): day = None
+        else:
+            day = day or r.get("created_at")
+            if day is not None and not isinstance(day, str): raise ValueError("Invalid GitHub release date")
+        for a in r.get("assets", []):
+            if (not isinstance(a, dict) or not engines.string(a.get("name"))
+                    or not isinstance(a.get("browser_download_url", ""), str)
+                    or a.get("digest") is not None and not isinstance(a["digest"], str)
+                    or a.get("size") is not None and (type(a["size"]) != int or a["size"] < 0)):
+                raise ValueError(f"Invalid GitHub asset for {r['tag_name']}")
         assets = [(a["name"], a.get("browser_download_url", ""), a.get("digest"), a.get("size"))
                   for a in r.get("assets", []) if a.get("state", "uploaded") == "uploaded"]
         yield r["tag_name"], day, r.get("draft") or r.get("prerelease"), assets
@@ -201,7 +222,9 @@ def catalog(entry, name=None):
     if kind not in SOURCES: raise ValueError("Use github:, pypi:, file: or https: for releases")
     template, parse = SOURCES[kind]
     url, names, found = template.format(address), re.compile(spec.get("names", ".*")), {}
+    android = kind == "github" and android_driver(entry.get("programs", {}).get("android-arm64", {}))
     def take(rows, **options):
+        if android: options["published"] = True
         for tag, day, early, files in parse(rows, **options):
             if match := names.fullmatch(tag):
                 key = match[1] if names.groups else tag
@@ -223,14 +246,21 @@ def catalog(entry, name=None):
         else:
             take(page_of(url))
         return found
-    page, full = 1, take(page_of(url + "?per_page=100")) == 100
+    options = {}
+    if android:
+        options = dict(fresh=True)
+        found = Page()
+    rows = page_of(url + "?per_page=100", **options)
+    if options:
+        found.before, found.date = getattr(rows, "before", time()), getattr(rows, "date", None)
+    page, full = 1, take(rows) == 100
     if name and not spelled(name, found) and not names.groups:
         if row := page_of(url + "/tags/" + quote(name, safe="")):
             take([row])
     # A release inside a longer tag cannot be asked for by its tag.
     while name and name not in found and names.groups and full:
         page += 1
-        full = take(page_of(f"{url}?per_page=100&page={page}")) == 100
+        full = take(page_of(f"{url}?per_page=100&page={page}", **options)) == 100
     return found
 
 def spelled(name, names):
@@ -238,6 +268,8 @@ def spelled(name, names):
     return next((n for n in names if release_text(n) == release_text(name)), None)
 
 def named(entry, name):
+    if android_driver(entry.get("programs", {}).get("android-arm64", {})) and len(entry["programs"]) == 1:
+        return requested(available(entry, "android-arm64", names=[name]), name)
     host = package_platform(entry)
     if host and "built_from" in entry["programs"][host]:
         return requested(available(entry, host, names=[name]), name)
@@ -474,27 +506,38 @@ def available(entry, platform, book=None, dry=True, tell=report, into=None, agai
     saved = book.setdefault("packages", {})
     entries = {**book.get("runtimes", {}), runtime:entry}
     errors, pages = [], {}
-    if "built_from" in spec:
+    if driver := android_driver(spec):
+        runtime = driver.SETS
+        # A personal file can also contain the desktop set for the same tag.
+        entries.update(book.get("runtimes", {}))
+        choices = android_sets(entry, platform, saved, tell, page, names, into, again)
+    elif "built_from" in spec:
         if into and into.exists():
             for key, line in read_lists.append_packages(into, (), entries).items():
                 if key not in saved or read_lists.can_extend(saved[key], line): saved[key] = line
         choices = swift_sets(entry, platform, book, tell, errors, names).values()
     else:
         choices = python_sets(entry, platform, saved, tell, page, names, pages, into, again)
-    choices = list(choices)
+    for fault, name in getattr(book, "bad_packages", {}).items():
+        if name == runtime: raise read_lists.BrokenList(f"{name}: {fault}")
     written = {}
-    if not dry:
-        lines = []
-        for r in reversed(choices):
-            old = saved.get((runtime, release_text(r.name)))
-            if r.pair and (into or old != r.pair) and (not old or read_lists.can_extend(old, r.pair)):
-                lines.append(r.pair)
-        if lines:
-            path = into or read_lists.layers()[1] / "packages.jsonl"
-            winners = read_lists.append_packages(path, lines, entries, tell, still_wanted)
-            for line in lines:
-                key = runtime, release_text(line["release"])
-                saved[key] = written[key] = winners[key]
+    def save(lines):
+        path = into or read_lists.layers()[1] / "packages.jsonl"
+        winners = read_lists.append_packages(path, lines, entries, tell, still_wanted)
+        for line in lines:
+            key = runtime, release_text(line["release"])
+            saved[key] = written[key] = winners[key]
+
+    pending, results = [], []
+    for r in choices:
+        results.append(r)
+        old = saved.get((runtime, release_text(r.name)))
+        if not dry and r.pair and (into or old != r.pair) and (not old or read_lists.can_extend(old, r.pair)):
+            # Android needs more publisher requests for the next release. Save before waiting.
+            if driver: save([r.pair])
+            else: pending.append(r.pair)
+    if pending: save(pending[::-1])
+    choices = results
     if errors and into: raise ValueError(". ".join(errors))
     for i, r in enumerate(choices):
         line = written.get((runtime, release_text(r.name)))
@@ -507,12 +550,115 @@ def available(entry, platform, book=None, dry=True, tell=report, into=None, agai
             record = dict(runtime=entry["runtime"], program=runtime, release=r.name, packages=r.packages)
             if match := read_lists.package_release(book, record): r = r._replace(order=match["order"])
         why = r.why
-        if r.there and not again: why = stopped(entry, dict(new=r.name, old=None), platform)
+        if r.there and not again:
+            own = engines.on(entry, platform, driver.build(r.packages)) if driver else entry
+            why = stopped(own, dict(new=r.name, old=None), platform)
         if (r.state in ("settled", "pinned") and not why and platform != "ios-arm64"
                 and "Package.resolved" not in r.pair and os.getenv("BENCH_SWIFT_RESOLVE") != "1"):
             why = f"{r.name} of {r.day} waits for Package.resolved"
         choices[i] = r._replace(there=r.there and not why, why=why)
     return choices
+
+def android_installed(entry, platform, saved, wanted=()):
+    """Look in the exact cache slots of the saved pairs, including the original pin."""
+    spec = entry["programs"][platform]
+    driver = android_driver(spec)
+    here = []
+    for tag in wanted or set(driver.pins()) | {v for key,v in saved if key == driver.SETS}:
+        versions = driver.packages(tag, saved)
+        build = driver.build(versions)
+        if not build or spec.get("build", build) != build: continue
+        own = engines.on(entry, platform, build)
+        folder = slot(own, tag, platform) / "program"
+        if (folder / ".ready").is_file() and holds(own, spec, folder, tag, saved):
+            line = saved.get((driver.SETS, tag))
+            here.append(describe(tag, line and line["day"])._replace(packages=versions, pair=line, state="android"))
+    return sorted(here, key=lambda r: r.order, reverse=True)
+
+def android_sets(entry, platform, saved, tell, page, names, into, again):
+    """Settle from Maven file dates, starting with the highest numbered final version."""
+    spec = entry["programs"][platform]
+    driver = android_driver(spec)
+    newest = "newest" in names
+    wanted = set(map(release_text, names)) - {"newest"}
+    if wanted and not newest and not into:
+        here = android_installed(entry, platform, saved, wanted)
+        if len(here) == len(wanted):
+            yield from here
+            return
+    before = time()
+    ask = (_pages.get() or (request,))[0]
+    failures = {}
+    def maven(url, head=False):
+        if url in failures: raise ValueError(failures[url])
+        try: return lookup(url, head)
+        except (ValueError, OSError) as exc:
+            failures[url] = str(exc)
+            raise
+
+    @lru_cache(None)
+    def lookup(url, head):
+        nonlocal before
+        still_wanted()
+        answer = ask(url, fresh=True, head=True) if head else ask(url, fresh=True, text=True)
+        before = earlier(before, answer, driver.ORT, tell, "Maven")
+        if not head: return driver.versions(answer)
+        try:
+            date = parsedate_to_datetime(answer)
+            if date.tzinfo: return date
+        except (TypeError, ValueError, OverflowError): pass
+        raise ValueError(f"Missing or invalid Last-Modified for {url}")
+
+    def missed(r, line):
+        why = f"{driver.ORT} had no final version in time for {r.name} of {line['day']}"
+        return r._replace(there=False, why=why, state="passed", pair=line)
+
+    def choice(r, files):
+        tag = r.name
+        line = saved.get((driver.SETS, tag))
+        try:
+            if line and line["state"] == "passed": return missed(r, line)
+            found = archives(spec, tag, files, line)
+            if tag in driver.pins():
+                return r._replace(packages=driver.packages(tag, saved), state="android", files=files)
+            if not line:
+                if not r.day: raise ValueError(f"GitHub gave no release date for {tag}")
+                end = end_of(r.day)
+                due = f"{driver.ENGINE} {tag} waits until {end:%Y-%m-%d %H:%M UTC} for {driver.ORT}"
+                if before < end.timestamp(): raise ValueError(due)
+                versions = maven(driver.MAVEN + "maven-metadata.xml")
+                ort = next((v for v in versions if maven(driver.maven(v), True) <= end), None)
+                if before < end.timestamp(): raise ValueError(due)
+                if not ort:
+                    line = dict(runtime=driver.SETS, release=tag, state="passed", day=r.day, sha256=found[0][2])
+                    return missed(r, line)
+                line = dict(runtime=driver.SETS, release=tag, state="android", day=r.day, sha256=found[0][2],
+                            packages={driver.ENGINE:tag, driver.ORT:ort})
+            return r._replace(day=line["day"], packages=line["packages"], pair=line, state="android", files=files)
+        except (ValueError, OSError) as why:
+            return r._replace(there=False, why=str(why))
+    try:
+        if page is None: page = catalog(entry, next(iter(wanted)) if len(wanted)==1 else None)
+        before = earlier(before, page, driver.ENGINE, tell, "GitHub")
+    except (Unreachable, OSError) as error:
+        if into: raise
+        here = android_installed(entry, platform, saved, wanted)
+        if not here: raise
+        tell(f"{error}. Using the settled packages on this computer.")
+        yield from here
+        return
+    for release in ordered(page):
+        tag = release.name
+        if release.early or not re.fullmatch(driver.FINAL, tag): continue
+        if names and not newest and tag not in wanted: continue
+        r = choice(release, page[tag][1])
+        if r.there:
+            build = driver.build(r.packages)
+            if spec.get("build", build) != build:
+                r = r._replace(there=False, why=f"{driver.ENGINE} {tag} uses {build}, not {spec['build']}")
+            elif newest:
+                newest = not again and bool(stopped(engines.on(entry, platform, build), dict(new=tag, old=None), platform))
+        yield r
 
 def python_sets(entry, platform, saved, tell, page, names, pages, into, again):
     runtime, spec = entry["id"], entry["programs"][platform]
@@ -578,7 +724,9 @@ def known(entry, limit=10, platform=None, builds=(None,), **options):
     if "releases" in entry:
         if not platform and (host := package_platform(entry)) and "built_from" in entry["programs"][host]:
             platform = host
-        if platform and len(engines.packages(entry["programs"][platform])) > 1:
+        if platform and engines.has_sets(entry["programs"][platform]):
+            if android_driver(entry["programs"][platform]) and len(builds) == 1:
+                entry = engines.on(entry, platform, next(iter(builds)))
             return available(entry, platform, **options)[:limit]
         page = catalog(entry)
         return [r._replace(there=platform is None or there(entry, page[r.name], platform, builds)) for r in ordered(page)[:limit]]
@@ -589,8 +737,9 @@ def known(entry, limit=10, platform=None, builds=(None,), **options):
 
 def newest(page, entry=None, platform=None, builds=(None,)):
     """The newest final release that has its files for the platform. If none has, the newest: what it lacks is then said by its name."""
-    if platform and len(engines.packages(entry["programs"][platform])) > 1:
-        return first_usable(entry, available(entry, platform, page=page), platform, report, install=False)[0].name
+    if platform and engines.has_sets(entry["programs"][platform]):
+        choices = known(entry, None, platform, builds, page=page, names=["newest"])
+        return first_usable(entry, choices, platform, report, install=False)[0].name
     final = [r.name for r in ordered(page) if not r.early or entry and source(entry).get("early") is True]
     if not final: raise ValueError("No final release. Name a release explicitly")
     return next((name for name in final if platform is None or there(entry, page[name], platform, builds)), final[0])
@@ -610,16 +759,7 @@ def names_of(spec, name):
 def archives_of(entry, name, platform, build=None):
     return names_of(engines.on(entry, platform, build)["programs"][platform], name)
 
-def android_driver(spec):
-    """The GenAI AAR needs a second archive and a locally built executable."""
-    if spec.get("archive") == "onnxruntime-genai-android-{release}.aar":
-        if __package__:
-            from .programs import ortgenai_android
-        else:
-            from programs import ortgenai_android
-        return ortgenai_android
-
-def archives(spec, name, files):
+def archives(spec, name, files, pair=None):
     found = []
     for pattern in names_of(spec, name):
         regex = ".*".join(map(re.escape, pattern.split("*")))
@@ -629,7 +769,7 @@ def archives(spec, name, files):
             raise ValueError(f"{name} archive {pattern} {why}. Found {', '.join(f[0] for f in files) or 'none'}")
         found += matches
     if driver := android_driver(spec):
-        return driver.archives(found[0], spec["build"])
+        return driver.archives(found[0], name, spec.get("build"), pair)
     return found
 
 def reserved(part):
@@ -698,8 +838,12 @@ def script(folder, name):
 def program(spec, folder):
     return script(folder, spec["program"]) if "python" in spec else folder / spec["program"]
 
-def slot(entry, name, platform):
-    build = entry["programs"][platform].get("build")
+def slot(entry, name, platform, book=None):
+    spec = entry["programs"][platform]
+    build = spec.get("build")
+    if name and not build and (driver := android_driver(spec)):
+        if book is None: book = read_lists.read()
+        build = driver.build(driver.packages(name, book.get("packages", {})))
     return (cache() / "releases" / ("id-" + quote(entry["id"], safe="")) / (platform + ("+" + quote(build, safe="") if build else ""))
             / ("tag-" + quote(name, safe="")))
 
@@ -785,9 +929,21 @@ def selection(entry, spec, name):
     if not line: raise ValueError(f"No settled packages for {first} {name}. Try fetch again")
     return line["packages"], "pip==" + line["pip"]
 
-def holds(entry, spec, folder, name):
+def has_python(folder):
+    path = script(folder, "python")
+    return path.is_file() and (os.name == "nt" or os.access(path, os.X_OK))
+
+def holds(entry, spec, folder, name, saved=None):
     if driver := android_driver(spec):
-        return all((folder / part).is_file() for part in (spec["program"], *driver.LIBRARIES))
+        with suppress(OSError, ValueError, KeyError):
+            if saved is None: saved = read_lists.read().get("packages", {})
+            if not driver.packages(name, saved): return False
+            expected = driver.digests(name, saved.get((driver.SETS, name)))
+            return (marked(folder, ".ready")
+                    and single(folder.parent / "sha256").read_text().splitlines() == expected
+                    and all(single(folder / part).is_file() for part in (spec["program"], *driver.LIBRARIES))
+                    and single(folder.parent / "files").read_text() == contents(folder))
+        return False
     names = engines.packages(spec)
     if "built_from" in spec:
         with suppress(OSError, ValueError, KeyError, TypeError):
@@ -804,9 +960,12 @@ def holds(entry, spec, folder, name):
                     and resolved(folder, pair)[0][names[0]] == name
                     and macos_target(program(spec, folder)) == spec["built_from"]["macos"])
         return False
+    if "python" in spec and not has_python(folder): return False
     if len(names) < 2: return True
     try:
         settled = json.loads(single(folder / ".packages").read_text(encoding="utf-8"))
+        extras = single(folder / ".extras")
+        if (json.loads(extras.read_text()) if extras.exists() else {}) != spec.get("extras", {}): return False
         actual = pinned(versions(folder))
         if (settled != {p: actual.get(engines.package_name(p)) for p in names}
                 or settled[names[0]] != version(name)
@@ -825,10 +984,10 @@ def is_here(entry, name, platform):
     folder = slot(entry, name, platform) / "program"
     return (folder / ".ready").is_file() and holds(entry, entry["programs"][platform], folder, name)
 
-def packaged(wanted, folder, home, end, pip=PIP):
+def packaged(wanted, folder, home, end, pip=PIP, extras={}):
     """Install the packages with the first Python that takes them."""
     log, told, shown, reached, asked = home / "pip.log", [], "", False, False
-    names = list(map("==".join, wanted.items()))
+    names = [p + (f"[{','.join(extras[p])}]" if p in extras else "") + "==" + v for p, v in wanted.items()]
     package, setup = " ".join(names), []
     # Scripts remember the absolute path of their interpreter.
     command = [script(folder, "python"), "-m", "pip", "install", "--retries", "2", "--timeout", "30", *names]
@@ -840,8 +999,10 @@ def packaged(wanted, folder, home, end, pip=PIP):
             if any(saved.get(engines.package_name(p)) != v for p, v in wanted.items()):
                 print(f"{set_aside(pin)} lists other packages.", file=sys.stderr)
         if pin.exists():
-            command += ["-c", pin, *(p for p in ("pip", "setuptools") if p in saved)]
-        else:
+            command += ["-c", pin]
+            if not extras: command.extend(p for p in ("pip", "setuptools") if p in saved)
+        # Existing constraints may predate the optional dependencies.
+        if extras or not pin.exists():
             setup.append([*command[:4], pip])
             command += ["--uploaded-prior-to", end.isoformat()]
     for python in pythons():
@@ -986,13 +1147,7 @@ def built(entry, spec, pair, home, folder):
     said = checked_version(entry, spec, folder, pair["release"])
     if stamp != source_mark(spec): raise ValueError("The sources or tools changed during the build. Try again.")
     if "Package.resolved" not in pair:
-        book = read_lists.read()
-        path = read_lists.layers()[1] / "packages.jsonl"
-        pinned = dict(pair, **{"Package.resolved":pin.read_text(encoding="utf-8")})
-        key = pair["runtime"], pair["release"]
-        winner = read_lists.append_packages(path, [pinned], book["runtimes"], report)[key]
-        book["packages"][key] = winner
-        if not read_lists.can_extend(pinned, winner): raise ValueError("The saved set differs. Try the build again.")
+        read_lists.lock_packages(pair, report, **{"Package.resolved":pin.read_text(encoding="utf-8")})
     replace_note(folder / ".said", said)
     replace_note(folder / ".code", stamp)
     replace_note(folder / ".files", contents(folder))
@@ -1001,9 +1156,10 @@ def built(entry, spec, pair, home, folder):
 def install(entry, spec, name, home, files, stage, day=None, pair=None):
     folder = home / "program"
     if "archive" in spec:
-        wanted, pin, sums = archives(spec, name, files), home / "sha256", []
+        wanted, pin, sums = archives(spec, name, files, pair), home / "sha256", []
         if driver := android_driver(spec):
-            compiler = driver.compiler()
+            if len(wanted) != 2: raise ValueError(f"No settled Android packages for {name}")
+            compiler = driver.compiler(name)
         package = wanted[0][0]
         if is_app(spec) and not wanted[0][2]: raise BadRelease(f"No SHA-256 for {package}")
         for n, (part, url, digest, _) in enumerate(wanted):
@@ -1011,9 +1167,17 @@ def install(entry, spec, name, home, files, stage, day=None, pair=None):
                 raise ValueError("Use an HTTPS archive URL")
             packed, own = stage / f"archive{n}", stage / f"files{n}"
             sums.append(request(url, packed, Path(part)))
+            if driver and pin.exists() and pin.read_text(encoding="utf-8").splitlines()[:n+1] != sums:
+                raise BadRelease(f"{part} changed since the first fetch")
             if digest and sums[n] != digest.lower().removeprefix("sha256:"):
                 raise BadRelease(f"Wrong SHA-256 for {part}")
-            if not digest: print(f"{part}:1: no SHA-256. Keeping {sums[n]}", file=sys.stderr)
+            if driver and not digest:
+                driver.check_sha1(packed, request(url + ".sha1", fresh=True, text=True), part)
+            elif not digest: print(f"{part}:1: no SHA-256. Keeping {sums[n]}", file=sys.stderr)
+            if driver and n == 1:
+                if not digest:
+                    read_lists.lock_packages(pair, report, ort_sha256=sums[1])
+                if not pin.exists(): replace_note(pin, "\n".join(sums))
             try: unpack(packed, own)
             except (ValueError, tarfile.TarError, zipfile.BadZipFile, EOFError) as error:
                 raise BadRelease(f"{part} cannot be unpacked. {error}") from None
@@ -1026,6 +1190,7 @@ def install(entry, spec, name, home, files, stage, day=None, pair=None):
             if driver:
                 driver.compile_driver(compiler, fresh, own, stage / "driver")
                 fresh = stage / "driver"
+                replace_note(home / "files", contents(fresh))
                 continue
             for path in own.iterdir():      # libraries stand beside the program
                 target = program(spec, fresh).parent / path.name
@@ -1049,18 +1214,21 @@ def install(entry, spec, name, home, files, stage, day=None, pair=None):
         if "python" in spec:
             wanted, pip = selection(entry, spec, name)
             package = "==".join(next(iter(wanted.items())))
-            packaged(wanted, folder, home, end_of(day) if len(wanted) > 1 else None, pip)
+            packaged(wanted, folder, home, end_of(day) if len(wanted) > 1 else None, pip, spec.get("extras", {}))
         else:
             reserve(folder)
             for item in fresh.iterdir():
                 if item.name in (".ready", ".installing"): raise BadRelease(f"{package} holds {item.name}")
                 item.rename(folder / item.name)
         several = "python" in spec and len(wanted) > 1
+        if "python" in spec and not has_python(folder):
+            raise (ValueError if several else BadRelease)(f"{package} lacks python with execute permission")
         if not program(spec, folder).is_file():
             raise (ValueError if several else BadRelease)(f"{package} lacks {spec['program']}")
         if several:
             if installed(spec, folder) != wanted: raise ValueError(f"{folder} has different packages than requested")
             replace_note(folder / ".packages", json.dumps(wanted))
+            if spec.get("extras"): replace_note(folder / ".extras", json.dumps(spec["extras"]))
             replace_note(home / "requirements.txt", versions(folder))
         if "python" not in spec and not pin.exists():
             replace_note(pin, actual)
@@ -1104,15 +1272,26 @@ def needed(entry, name, platform):
     spec = entry["programs"][platform]
     if not engines.COMES.intersection(spec): return {}
     if "built_from" in spec and (why := cannot_build(spec)): raise ValueError(why)
-    several = len(engines.packages(spec)) > 1
+    several = engines.has_sets(spec)
+    driver = android_driver(spec)
     if several:
-        choices = available(entry, platform, names=[name] if name else ())
-        name = (requested(choices, name) if name else first_usable(entry, choices, platform, report, install=False)[0]).name
+        if name and (driver or "python" in spec) and is_here(entry, name, platform):
+            if why := stopped(entry, dict(new=name, old=None), platform): raise BadRelease(why)
+            return {}
+        choices = available(entry, platform, names=[name or "newest"])
+        r = requested(choices, name) if name else first_usable(entry, choices, platform, report, install=False)[0]
+        name = r.name
+        if driver:
+            entry = engines.on(entry, platform, driver.build(r.packages))
+            if not engines.COMES.intersection(entry["programs"][platform]): return {}
     else:
         name = name or newest(catalog(entry), entry, platform)
     home = slot(entry, name, platform)
     if (home / "program" / ".ready").is_file() and holds(entry, spec, home / "program", name):
         return {}
+    if driver:
+        driver.compiler(name)
+        return {home / part: (url, size) for part, url, _, size in archives(spec, name, r.files, r.pair)}
     if several: return {home / p: (None, None) for p in engines.packages(spec)}
     page = catalog(entry, name)
     key = spelled(name, page)
@@ -1124,8 +1303,6 @@ def needed(entry, name, platform):
         raise ValueError(f"{name} has no {what} for {platform}. {tip}.")
     if "python" in spec or is_app(spec) and "archive" not in spec:      # package manager chooses the dependencies only during installation
         return {home / p: (None, None) for p in engines.packages(spec)}
-    if driver := android_driver(spec):
-        driver.compiler()
     return {home / part: (url, size) for part, url, _, size in archives(spec, key, page[key][1])}
 
 def stopped(entry, cause, platform):
@@ -1136,7 +1313,9 @@ def stopped(entry, cause, platform):
 
 def spent(entry, platform):
     """The releases that were given up on this computer and that nobody has been told of, by their folders. `told` there ends it, --again takes it away."""
-    found = {f.parent: unquote(f.parent.name[4:]) for f in slot(entry, "", platform).parent.glob("tag-*/tries")}
+    base = slot(entry, "", platform).parent
+    files = base.parent.glob(platform + "+ort*/tag-*/tries") if android_driver(entry["programs"][platform]) else base.glob("tag-*/tries")
+    found = {f.parent: unquote(f.parent.name[4:]) for f in files}
     return {home: (tag, why) for home, tag in found.items()
             if not (home / "told").exists() and (why := stopped(entry, dict(new=tag, old=None), platform))}
 
@@ -1181,11 +1360,25 @@ def fetch(entry, release, platform, again=False):
     path = Path(spec["program"])
     if path.is_absolute(): return path.parent
     if ".." in path.parts: raise ValueError("Use a program path inside the archive")
-    several = len(engines.packages(spec)) > 1
-    if several and not isinstance(release, Release):
-        choices = available(entry, platform, dry=False, again=again, names=[release] if release else ())
+    several = engines.has_sets(spec)
+    driver = android_driver(spec)
+    if driver and isinstance(release, Release):
+        # A caller may have chosen the release in a dry run. Only the saved pair can be installed.
+        if release.name not in driver.pins():
+            saved = read_lists.read().get("packages", {}).get((driver.SETS, release.name))
+            if not saved or saved != release.pair: release = release.name
+    cached = several and "python" in spec and isinstance(release, str) and is_here(entry, release, platform)
+    if several and not isinstance(release, Release) and not cached:
+        choices = available(entry, platform, dry=False, again=again, names=[release or "newest"])
         if release is None: return first_usable(entry, choices, platform, report, again)[1]
         release = requested(choices, release)
+    if driver:
+        build = driver.build(release.packages)
+        if spec.get("build", build) != build:
+            raise ValueError(f"{driver.ENGINE} {release.name} uses {build}, not {spec['build']}")
+        entry = engines.on(entry, platform, build)
+        spec = entry["programs"][platform]
+        if Path(spec["program"]).is_absolute(): return Path(spec["program"]).parent
     page = catalog(entry) if release is None else None
     name = newest(page, entry, platform) if release is None else getattr(release, "name", release)
     names = re.compile(source(entry).get("names", ".*"))
@@ -1199,12 +1392,21 @@ def fetch(entry, release, platform, again=False):
     unlinked(home).mkdir(parents=True, exist_ok=True)
     folder = home / "program"
     with attempt(entry, home, name, again):
-        if again: (folder / ".said").unlink(missing_ok=True)       # it may have broken since its first start
+        if driver and (home / "sha256").exists():
+            checks = (home / "sha256").read_text().splitlines()
+            expected = driver.digests(name, release.pair)
+            if len(checks) != 2 or any(e and e != c for e,c in zip(expected, checks)):
+                raise ValueError(f"{name} has different archive digests in {home}")
+        if is_here(entry, name, platform):
+            if again: (folder / ".said").unlink(missing_ok=True)       # it may have broken since its first start
+            return folder
+        if cached: raise ValueError(f"{folder} changed before it could be used. Try again.")
         if (folder / ".ready").is_file():
-            if holds(entry, spec, folder, name): return folder
+            if not marked(folder, ".ready"):
+                raise ValueError(f"{folder} has no installation mark. Its files were left in place. Move it away and retry.")
             why = "is incomplete" if android_driver(spec) else f"holds other packages than those of {name}"
             print(f"{set_aside(folder)} {why}. It is made anew.", file=sys.stderr)
-        page = {name: (release, [])} if several else page or catalog(entry, name)
+        page = {name: (release, release.files or [])} if several else page or catalog(entry, name)
         if not (key := spelled(name, page)): raise ValueError(f"No release named {name}")
         with tempfile.TemporaryDirectory(dir=home) as temp:
             if "built_from" in spec:
@@ -1214,7 +1416,7 @@ def fetch(entry, release, platform, again=False):
                     NOT_BUILT[home] = why
                     raise
             else:
-                install(entry, spec, key, home, page[key][1], Path(temp), page[key][0].day)
+                install(entry, spec, key, home, page[key][1], Path(temp), page[key][0].day, pair=release.pair if driver else None)
         return folder
 
 def word(entry, path, folder, spec):
@@ -1299,9 +1501,9 @@ def check(entries, platform):
                     continue
                 spec, assets = entry.get("programs", {}).get(platform, {}), []
                 host = platform if spec else package_platform(entry)
-                if host and len(engines.packages(entry["programs"][host])) > 1:
+                if host and engines.has_sets(entry["programs"][host]):
                     notes = [] if spec else [f"no program for {platform} in this release"]
-                    choices = available(entry, host, tell=notes.append)
+                    choices = available(entry, host, tell=notes.append, names=["newest"])
                     chosen, _ = first_usable(entry, choices, host, notes.append, install=False)
                     assets = " + ".join(f"{p} {v}" for p, v in chosen.packages.items())
                     results[key] = (chosen.name, platform, assets, *notes)
@@ -1359,13 +1561,16 @@ def main():
         try:
             entry = entries[key]
             if args.command == "packages":
-                platform = package_platform(listed[key])
+                platform = args.platform if android_driver(entry.get("programs", {}).get(args.platform, {})) else package_platform(listed[key])
                 if not platform: raise ValueError("This runtime has no packages to settle")
                 entry = engines.on(listed[key], platform)
                 if not failed:
                     names = [args.release] if args.release else ()
                     choices = available(entry, platform, book, dry=False, into=args.into, names=names, again=True)
                     if args.release: requested(choices, args.release)
+                    elif android_driver(entry["programs"][platform]):
+                        for r in choices:
+                            if r.why: report(r.why)
             elif args.command == "fetch":
                 entry = engines.on(listed[key], args.platform, args.build)
                 folder = fetch(entry, args.release, args.platform, args.again)
@@ -1373,19 +1578,23 @@ def main():
             elif entry.get("runner") == "matrix":
                 print(key, "is measured by ./bench matrix. It cannot be measured here.")
             elif args.command == "list":
-                for r in known(entry, None):
-                    every = [(p, engines.on(listed[key], p, build)) for p, spec in listed[key].get("programs", {}).items()
-                             for build in dict.fromkeys([spec.get("build"), *spec.get("builds", {})])]
-                    here = [slot(e, r.name, p).parent.name for p, e in every if (slot(e, r.name, p) / "program/.ready").is_file()]
+                every = [(p, engines.on(listed[key], p, build)) for p, spec in listed[key].get("programs", {}).items()
+                         for build in dict.fromkeys([spec.get("build"), *spec.get("builds", {})])]
+                android = android_driver(entry.get("programs", {}).get(args.platform, {}))
+                choices = known(entry, None, args.platform, book=book) if android else known(entry, None)
+                for r in choices:
+                    here = [home.parent.name for p, e in every if ((home := slot(e, r.name, p, book)) / "program/.ready").is_file()]
                     print(key, r.name, r.display_day or r.day or "", "early" if r.early else "", "fetched " + " ".join(here) if here else "")
+                    if android and r.why: report(r.why)
             else:
                 result = results.get(key, TimeoutError("Source timed out"))
                 if isinstance(result, Exception): raise result
                 print(key, *result)
         except Exception as error:
             where = book.where("runtimes", key)
-            hint = "" if "--again" in str(error) else f". Try python3 next/releases.py list {key}"
-            print(f"{where}: {key} {error}{hint}", file=sys.stderr)
+            said = str(error)
+            if "--again" not in said: said = f"{said.rstrip('.')}. Try python3 next/releases.py list {key} --platform {args.platform}"
+            print(f"{where}: {key} {said}", file=sys.stderr)
             failed = True
     return int(failed)
 

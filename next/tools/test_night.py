@@ -187,6 +187,14 @@ class Nights(unittest.TestCase):
         self.assertIn("12-05-week",name)
         self.assertEqual("stopped",week.plan.state(first)["closed"])
 
+    def test_iphone_permission(self):
+        for flags in ([],["--make-room-on-iphone"]):
+            with patch.object(week,"main",return_value=0) as measure:
+                self.fire("12-04",*flags,send=False)
+            args, context = measure.call_args.args
+            self.assertEqual(bool(flags),context["make_room_on_iphone"])
+            self.assertNotIn("--make-room-on-iphone",args)
+
     def test_open_then_given_up(self):
         def broken(*args): return self.lab.launch(*args)._replace(exit=1)
         with patch.object(places.Here,"start",side_effect=broken):

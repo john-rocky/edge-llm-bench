@@ -41,6 +41,7 @@ class Calm(unittest.TestCase):
 
     def setUp(self):
         test_run.Runner.setUp(self)
+        for key, path in self.models.items(): self.files[key]["bytes"] = path.stat().st_size
         self.clock = Clock()
 
     def measured(self, platform, *args, launches=2, states=None, code=0, processor="cpu"):
@@ -61,7 +62,7 @@ class Calm(unittest.TestCase):
         place.facts.return_value = dict(test_run.FACTS)
         place.state.side_effect = lambda: states(self.clock.now - 1000) if states else {}
         place.put.side_effect = lambda path: "/data/" + path.name
-        place.apart.side_effect = lambda path, program: path
+        place.apart.side_effect = lambda path, program, prepares: path
         place.start.side_effect = start
         self.engine["programs"] = {platform: dict(self.engine["programs"].get(self.platform) or next(iter(self.engine["programs"].values())))}
         on = ["--on", "SERIAL42"] if platform.startswith("android-") else []
@@ -141,6 +142,19 @@ class Calm(unittest.TestCase):
         self.assertEqual([1300, 1310, 1620], starts)
         self.assertIn("10%", self.said)
         self.assertNotIn("busy", self.said.splitlines()[-1])
+
+    def test_busy_timeout(self):
+        def closed(host, state, *args, processor="cpu"):
+            self.clock.now = 1000
+            self.measured(host, "--rest", "0", *args, launches=1, states=state, processor=processor)
+            return test_run.told(self.folder())[-1].get("busy_timeout")
+        busy = lambda t: dict(others=t <= 300, busy=.8 if t <= 300 else 0)
+        self.assertIs(True, closed("linux-x64", busy))   # already quiet after the launch
+        with patch.object(places, "gpu_users", side_effect=lambda: (self.clock.now, {"a": self.clock.now / 5})):
+            self.assertIs(True, closed("mac-arm64", lambda t: {}, processor="gpu"))
+        self.assertFalse(closed("linux-x64", lambda t: dict(warm="Hot.", clock_limit=.7)))
+        self.assertFalse(closed("linux-x64", busy, "--wait", "0"))
+        self.assertFalse(closed("android-arm64", busy))
 
     def test_busy_after(self):
         self.measured("linux-x64", "--wait", "0", states=lambda t: dict(others=t == 20, busy=.8 if t == 20 else 0))

@@ -13,7 +13,8 @@ def run(*cmd, check=True, data=None):
         raise ValueError((p.stderr or p.stdout).decode(errors="replace").strip() or f"{cmd[0]} failed")
     return p
 
-SERVICE = r"\[Service\]\nType=oneshot\nExecStart=.*night\.py.*\n"
+WORK = r"[/\\]next[/\\]tools[/\\]night\.py"
+SERVICE = r"\[Service\]\nType=oneshot\nExecStart=.*"+WORK+".*\n"
 TIMER = r"\[Timer\]\nOnCalendar=\*-\*-\* \d\d:\d\d:00\n\[Install\]\nWantedBy=timers\.target\n"
 
 def own(true, what):
@@ -28,7 +29,7 @@ def agent(path):
     try: doc = plistlib.loads(path.read_bytes())
     except Exception: return False
     return (not path.is_symlink() and set(doc)=={"Label","ProgramArguments","StandardErrorPath","StartCalendarInterval"}
-            and any(str(s).endswith("night.py") for s in doc["ProgramArguments"]))
+            and any(re.search(WORK+"$",str(s)) for s in doc["ProgramArguments"]))
 
 def cron(action, at, cmd):
     mark = b" # " + NAME.encode()
@@ -37,7 +38,7 @@ def cron(action, at, cmd):
     if p.returncode and b"no crontab" not in p.stderr.lower():
         raise ValueError("Cannot read crontab. Check crontab -l")
     lines = p.stdout.splitlines(keepends=True)
-    ours = [x for x in lines if x.rstrip().endswith(mark) and b"night.py" in x]
+    ours = [x for x in lines if x.rstrip().endswith(mark) and re.search(WORK.encode(),x)]
     if action=="show": return b"".join(ours).decode()
     kept = b"".join(x for x in lines if x not in ours)
     if action=="on":
@@ -53,7 +54,7 @@ def change(action,at,cmd):
     if sys.platform=="win32":
         if action!="show":
             p = run("schtasks","/Query","/TN",NAME,"/XML",check=False)
-            own(p.returncode or b"night.py" in p.stdout.replace(b"\0",b""),"The task "+NAME)
+            own(p.returncode or re.search(WORK.encode(),p.stdout.replace(b"\0",b"")),"The task "+NAME)
         if action=="on":
             # /TR is too short for two full paths and the weekly options.
             # The names in the environment can be wrong, over ssh they are. The number of the account is not.
@@ -85,7 +86,7 @@ def change(action,at,cmd):
         if file.is_symlink() or file.exists(): own(agent(file),file)
         # It can still be loaded after its file has gone.
         p = run("launchctl","print",domain+"/"+NAME,check=False)
-        own(p.returncode or b"night.py" in p.stdout,"The loaded agent "+NAME)
+        own(p.returncode or re.search(WORK.encode(),p.stdout),"The loaded agent "+NAME)
         if not p.returncode:
             run("launchctl","bootout",domain+"/"+NAME)
         file.unlink(missing_ok=True)
@@ -114,8 +115,10 @@ def change(action,at,cmd):
         else:
             folder.mkdir(parents=True,exist_ok=True)
             words = " ".join(json.dumps(s,ensure_ascii=False) for s in cmd).replace("%","%%").replace("$","$$")
-            service.write_text(f"[Service]\nType=oneshot\nExecStart={words}\n",encoding="utf-8")
-            timer.write_text(f"[Timer]\nOnCalendar=*-*-* {at}:00\n[Install]\nWantedBy=timers.target\n",encoding="utf-8")
+            for path,text in ((service,f"[Service]\nType=oneshot\nExecStart={words}\n"),
+                              (timer,f"[Timer]\nOnCalendar=*-*-* {at}:00\n[Install]\nWantedBy=timers.target\n")):
+                data = text.encode()      # a name that is not UTF-8 stops here, before the file is there
+                path.write_bytes(data)
         run(*system,"daemon-reload")
         if action=="on":
             run(*system,"enable","--now",timer.name)
@@ -123,14 +126,14 @@ def change(action,at,cmd):
                 return "It starts only while you are signed in. loginctl enable-linger changes that."
 
 def settings():
-    """Where files lie and how much disk stays free are as in the shell that set the clock. A token is never written down."""
-    for key in ("BENCH_CACHE","BENCH_MINE","HF_HOME","BENCH_KEEP_FREE","BENCH_SWIFT_RESOLVE"):
+    """Where files and compilers lie and how much disk stays free are as in the shell that set the clock. A token is never written down."""
+    for key in ("BENCH_CACHE","BENCH_MINE","HF_HOME","ANDROID_NDK_HOME","BENCH_KEEP_FREE","BENCH_SWIFT_RESOLVE","BENCH_IOS_SIGNING","BENCH_IOS_APPS"):
         if value := os.environ.get(key):
             yield from ("--set",f"{key}={value if key in ('BENCH_KEEP_FREE','BENCH_SWIFT_RESOLVE') else Path(value).expanduser().absolute()}")
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__,allow_abbrev=False,
-        usage="%(prog)s on --at HH:MM --until HH:MM [--send] [--wait-with COMMAND] [-- week options] | off | show")
+        usage="%(prog)s on --at HH:MM --until HH:MM [--send] [--make-room-on-iphone] [--wait-with COMMAND] [-- week options] | off | show")
     p.add_argument("action",choices=("on","off","show"))
     a,args = p.parse_known_args(argv)
     cmd,at = [sys.executable,str(NIGHT),*args],None

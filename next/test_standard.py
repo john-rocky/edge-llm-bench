@@ -168,18 +168,31 @@ class Verdict(unittest.TestCase):
         self.orders.append(order)
         return order
 
-    def decide(self,host="box",again=False):
+    def decide(self,host="box",again=False,**kw):
         view = test_watch.fixture(self.rows,spread=None)
         view["rows"][0]["machine"] = host
         for n in view["numbers"].values():
             n["values"] = {test_watch.SPEED:dict(v=n["watch"]["launches"][0]["values"][test_watch.SPEED])}
         report = watch.watch(view,self.book)
         if again: report["again"].append(dict(new=2,olds={test_watch.SPEED:1},row="main",runtime="rt"))
-        return standard.judge(self.book,standard.for_place(self.book,"rt",host,"2027-01-01"),self.orders,self.scores,view,report)
+        return standard.judge(self.book,standard.for_place(self.book,"rt",host,"2027-01-01"),self.orders,self.scores,view,report,**kw)
+
+    def test_builds_to_choose_from(self):
+        """Two builds that one machine can choose from are two programs. Their speeds do not judge a release."""
+        original = test_watch.fixture
+        for day in (1,2):
+            for r in self.night(day)["wanted"]["rows"]: r["asked"]["settings"] = dict(build="vulkan")
+        for build,winner in (("vulkan","v2"),("cuda",None)):
+            def fixture(rows,**kw):
+                view = original(rows,**kw)
+                for n in view["numbers"].values(): n["settings"] = dict(build="vulkan" if n["release"]=="v1" else build)
+                return view
+            with self.subTest(build=build), patch.object(test_watch,"fixture",fixture):
+                self.assertEqual(winner,self.decide()[0])
 
     def test_two_nights_in_turns(self):
         self.night(5)
-        self.assertIn("one more night",self.decide()[1])
+        self.assertIn("one more run",self.decide()[1])
         self.night(5)
         self.assertIsNone(self.decide()[0])
         self.night(6)
@@ -187,6 +200,25 @@ class Verdict(unittest.TestCase):
         self.assertIn("again",self.decide(again=True)[1])
         self.night(7,turns=False)
         self.assertIn("not in turns",self.decide()[1])
+
+    def test_loss_of_another_processor(self):
+        self.night(5,80)
+        lost = self.orders.pop()["debt"]["g"]["by"]
+        for day in (4,6):
+            order = self.night(day)
+            order["debt"]["g"]["by"] = by = "later"+str(day)
+            for r in self.rows[-2:]: r[2]["set"] = by
+        processor = self.orders[0]["wanted"]["rows"][0]["asked"]["processor"]
+        self.assertIn("slower",self.decide(past={lost},cpus=(processor,))[1])
+        self.assertEqual("v2",self.decide(past={lost},cpus=("other",))[0])
+
+    def test_withdrawn_rank(self):
+        for day in (5,6): self.night(day)
+        line = dict(label="test build")
+        self.book["releases"] = {("rt","v2"):line}
+        self.assertEqual("v2",self.decide()[0])
+        line["order"] = None
+        self.assertIsNone(self.decide()[0])
 
     def test_pinned_dates(self):
         self.book["releases"] = {("rt","v1"):dict(order=None)}
@@ -196,6 +228,8 @@ class Verdict(unittest.TestCase):
         rank = week.place(self.book,"rt","v2")
         self.assertEqual(week.release_order(self.book,"rt",new),list(rank))
         for day in (5,6): self.night(day)["cause"]["rank"] = list(rank)
+        self.assertEqual("v2",self.decide()[0])
+        for order in self.orders: order["cause"]["rank"] = [2]      # as it was written before the dates counted
         self.assertEqual("v2",self.decide()[0])
 
     def test_only_a_compared_speed_counts(self):
@@ -251,17 +285,15 @@ class Verdict(unittest.TestCase):
         with patch.object(test_watch,"fixture",columns), patch.object(watch,"watch",half):
             self.assertRegex(self.decide()[1] or "","missing numbers .*first")
 
-    def test_two_dates_in_common(self):
+    def test_two_nights_for_every_row(self):
         def passed(day,mark):
             o = self.night(day)
             for r in o["wanted"]["rows"]: r["asked"]["file_mark"] = mark
             for r in self.rows[-2:]: r[2]["file"] = mark
         for day in (2,3): passed(day,"chat")
-        for day in (10,11): passed(day,"long")
-        self.assertIn("no night when all rows passed",self.decide()[1])
-        passed(11,"chat")
-        self.assertIsNone(self.decide()[0])
-        for mark in ("chat","long"): passed(12,mark)
+        passed(10,"long")
+        self.assertIn("one more run for 1 row",self.decide()[1])
+        passed(11,"long")
         self.assertEqual("v2",self.decide()[0])
 
     def test_one_loss(self):
@@ -418,6 +450,24 @@ def read(*args, **kw):
 
 
 class Pipeline(unittest.TestCase):
+    def test_second_archive_arrives_late(self):
+        import test_nights
+        pc = test_nights.Windows()
+        self.addCleanup(pc.doCleanups)
+        pc.setUp()
+        pc.publish("b14001",["vulkan"])
+        for _ in range(2):
+            self.assertIn(("vulkan","b14001"),pc.night())
+            self.assertEqual(0,len(pc.comparisons))
+            why, = pc.waiting
+            self.assertIn("cuda",str(why))
+            self.assertIn("b14001 has no files",why["why"])
+        pc.publish("b14001")
+        for _ in range(2):
+            self.assertEqual({(b,t) for b in ("vulkan","cuda") for t in ("b14000","b14001")},pc.night())
+        (_,group,_,_), = pc.comparisons
+        self.assertEqual(pc.orders[-2:],group)
+
     def test_move_and_dry_run(self):
         story = test_week.Story()
         self.addCleanup(story.doCleanups)
@@ -429,7 +479,7 @@ class Pipeline(unittest.TestCase):
         story.python("next/add.py","line","standards",json.dumps(dict(runtime="standin",machine="kind:"+kind,release="v1")))
         before = history.read_bytes()
         story.week()
-        self.assertIn("one more night",story.said)
+        self.assertIn("one more run",story.said)
         view = test_week.read(story.tree/"mine/page/view.json")
         book = read_lists.read(story.tree/"next/lists",story.mine)
         self.assertEqual({"v1"},{standard.for_place(book,name,row["machine"],processor=row["processor"],kind=kind)["release"]

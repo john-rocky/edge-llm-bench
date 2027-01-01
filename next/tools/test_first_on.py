@@ -75,6 +75,20 @@ class FirstOn(unittest.TestCase):
         self.assertEqual([], list(tool.disagreements(after, fit)))
         self.assertNotIn("a", tool.run.first_of_each(after, "", "Mac", "cpu"))
 
+    def test_manual_programs(self):
+        hand = [dict(runtime=["one", "two"], processor="gpu"), dict(runtime="one", machine="kind:Mac")]
+        rows = [line("a", made_for=[dict(runtime="other")], first_on=hand), line("b")]
+        places = {("Mac", "gpu", "one"): {"a"}, ("Mac", "cpu", "other"): {"b"}}
+        wanted = {("m", "gguf", "4"): places}
+        self.assertEqual((wanted, []), tool.fitting(rows, wanted))
+        after = tool.arranged(rows, "4", places)
+        self.assertEqual(hand, next(r for r in after if r["id"] == "a")["first_on"][:2])
+        self.assertEqual([], list(tool.disagreements(after, wanted)))
+        self.assertEqual(after, tool.arranged(after, "4", places))
+        # A Windows choice for another program cannot hide a disagreement for this one.
+        rows = [line("a", first_on=[dict(runtime="two", machine="kind:Windows")]), line("b")]
+        self.assertTrue(any("on Windows gpu" in text for text in tool.disagreements(rows, wanted)))
+
     def test_a_file_that_its_page_names_for_phones(self):
         """Linux and Windows take what all tracked machines take, but not a file that its page does not name for them."""
         rows = [line("a", made_for=[{"machine": f"kind:{kind}", "processor": "gpu"} for kind in ("Mac", "iPhone", "Android")] + [{"machine": "kind:Linux", "processor": "cpu"}]), line("b")]
@@ -92,7 +106,7 @@ class FirstOn(unittest.TestCase):
         models = SimpleNamespace(load=lambda: {"models": [{}]}, pick=pick, ref_of=lambda f: f["name"])
         with patch.dict(sys.modules, model_list=models, model_files=SimpleNamespace(SETS=("w4",), RUNTIMES=("one",), EXTRA_RUNTIMES=())):
             wanted, missing = tool.tracked(rows)
-        self.assertEqual({("m", "gguf", "4"): {("Mac", "gpu"): {"a"}, ("Mac", "cpu"): {"b"}}}, wanted)
+        self.assertEqual({("m", "gguf", "4"): {("Mac", "gpu", "one"): {"a"}, ("Mac", "cpu", "one"): {"b"}}}, wanted)
         self.assertEqual(["hf:org/repo/with a draft"], missing)
 
     def test_the_command(self):

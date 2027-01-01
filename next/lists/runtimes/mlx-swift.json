@@ -24,6 +24,9 @@
     "ios-arm64": {
       "program": "BenchmarkAppDDP.app",
       "built_from": {"folder": "iphone", "packages": {"mlx-swift": "github:ml-explore/mlx-swift", "mlx-swift-lm": "github:ml-explore/mlx-swift-lm"}},
+      "native": {
+        "run": ["{program}", "--runtime", "mlx-swift", "--release", "{release}", "--model", "{file}", "--prompt-tokens", "{prompt_tokens}", "--tokens", "{tokens}"]
+      },
       "run": ["{program}", "--runtime", "mlx-swift", "--release", "{release}", "--model", "{file}", "--prompt", "{prompt_file}", "--tokens", "{tokens}"],
       "processors": {"gpu": ["--backend", "gpu"]},
       "settings": {"thinking": ["--thinking", "{value}"]},
@@ -39,7 +42,7 @@
         "memory_steady_mb": {"json": "metrics.memoryMedianMB"},
         "total_ms": {"json": "total_ms"},
         "outside": {"json": "outside"},
-        "context_tokens": {"json": "metrics.contextTokensConfigured"},
+        "context_tokens": {"json": "metrics.contextTokensConfigured"}, "prompt_split": {"json": "promptSplit"},
         "ttft_ms": {"json": "metrics.firstTokenLatencyMS"}
       }
     }

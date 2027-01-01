@@ -15,6 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import engines
+import nights
 import read_lists
 import releases
 import run
@@ -65,6 +66,25 @@ class Packages(unittest.TestCase):
 
     def listed(self):
         return {v: x["packages"]["mlx-lm"] for (_, v), x in read_lists.read().get("packages", {}).items()}
+
+    def test_bad_neighbour(self):
+        self.mine.mkdir()
+        bad = dict(runtime="onnxruntime-genai-android", release="0.21.0", state="android", sha256="bad")
+        original = json.dumps(bad) + "\n{\n"
+        self.file.write_text(original)
+        book = read_lists.read()
+        self.assertIn("packages.jsonl:1", " ".join(book.faults))
+        self.assertIn("packages.jsonl:2", " ".join(book.faults))
+        releases.available(self.entry, MAC, book, dry=False)
+        self.assertEqual(self.expected, self.listed())
+        self.assertTrue(self.file.read_text().startswith(original))
+        with self.assertRaisesRegex(read_lists.BrokenList, "packages.jsonl:1"):
+            read_lists.append_packages(self.file, [bad], {})
+
+        self.file.write_text(json.dumps(dict(runtime="mlx", release="1", pip="bad")))
+        waiting = []
+        self.assertEqual({}, nights.versions(read_lists.read(), MAC, "mlx", {None}, None, [], None, False, [], waiting, {}))
+        self.assertIn("packages.jsonl:1", waiting[0]["why"])
 
     def test_nine_sets(self):
         self.generate()
@@ -175,7 +195,7 @@ class Packages(unittest.TestCase):
         def race(path, lines, runtimes, *args, **kw):
             append(path, [line], runtimes)
             return append(path, lines, runtimes, *args, **kw)
-        def installing(wanted, folder, home, end, pip):
+        def installing(wanted, folder, home, end, pip, extras):
             self.assertEqual(line["packages"], wanted)
             self.assertEqual("pip==26.2", pip)
             self.assertEqual("0.32.1", self.listed()["0.33.0"])
@@ -325,14 +345,20 @@ class Packages(unittest.TestCase):
         home = releases.slot(self.entry, "0.33.0", host)
         folder = home / "program"
         folder.mkdir(parents=True)
-        (folder / ".ready").touch()
+        (folder / ".ready").write_text(str(folder.stat().st_ino))
         (folder / ".packages").write_text(json.dumps({"mlx":"0.33.0", "mlx-lm":"0.32.1"}))
+        self.python(folder)
         old = "mlx==0.33.0\nmlx-lm==0.32.1\n"
         (home / "requirements.txt").write_text(old)
         with patch.object(releases, "versions", return_value=old), patch.object(releases, "install") as install:
             releases.fetch(self.entry, "0.33.0", host)
             install.assert_called_once()
             self.assertTrue(list(home.glob("old-*/program/.packages")))
+
+    def python(self, folder):
+        path = releases.script(folder, "python")
+        path.parent.mkdir()
+        path.touch(mode=0o755)
 
     def test_offline(self):
         tag, host = "0.31.1", releases.platform_here()
@@ -341,6 +367,7 @@ class Packages(unittest.TestCase):
         folder.mkdir(parents=True)
         (folder / ".ready").touch()
         (folder / ".packages").write_text(json.dumps({"mlx":tag, "mlx-lm":tag}))
+        self.python(folder)
         pin = folder.parent / "requirements.txt"
         pin.write_text(f"mlx=={tag}\nmlx-lm=={tag}\n")
         self.args.plan_only, self.args.download = False, 1
@@ -362,6 +389,92 @@ class Packages(unittest.TestCase):
             install.assert_not_called()
         self.assertEqual(self.listed(), self.expected)
 
+    def yanked(self):
+        tag, host = "0.33.0", releases.platform_here()
+        self.generate()
+        self.pages["mlx"][tag][0]["yanked"] = True
+        folder = releases.slot(self.entry, tag, host) / "program"
+        folder.mkdir(parents=True)
+        (folder / ".ready").touch()
+        (folder / ".packages").write_text(json.dumps({"mlx":tag, "mlx-lm":"0.32.2"}))
+        pin = folder.parent / "requirements.txt"
+        pin.write_text(f"mlx=={tag}\nmlx-lm==0.32.2\n")
+        return tag, host, folder, pin
+
+    @unittest.skipIf(os.name == "nt", "Windows uses the executable name")
+    def test_python_needs_execute_permission(self):
+        tag, host, folder, pin = self.yanked()
+        self.python(folder)
+        path = releases.script(folder, "python")
+        with patch.object(releases, "versions", return_value=pin.read_text()):
+            path.chmod(0o644)
+            self.assertFalse(releases.is_here(self.entry, tag, host))
+            path.chmod(0o755)
+            self.assertTrue(releases.is_here(self.entry, tag, host))
+
+    def test_private_ready_note(self):
+        tag, host, folder, pin = self.yanked()
+        self.pages["mlx"][tag][0]["yanked"] = False
+        (folder / ".ready").write_text("mine")
+        (folder / "journal").write_text("keep")
+        with patch.object(releases, "install") as install, self.assertRaisesRegex(ValueError, "program.*Move"):
+            releases.fetch(self.entry, tag, host)
+        install.assert_not_called()
+        self.assertEqual("mine", (folder / ".ready").read_text())
+        self.assertEqual("keep", (folder / "journal").read_text())
+
+    def test_yanked_without_python(self):
+        tag, host, folder, pin = self.yanked()
+        with patch.object(releases, "versions", return_value=pin.read_text()):
+            for ask in (releases.needed, releases.fetch):
+                with self.subTest(ask=ask), self.assertRaisesRegex(ValueError, "No release named 0.33.0 has live files"):
+                    ask(self.entry, tag, host)
+        self.assertTrue((folder / ".ready").is_file())
+
+    def test_first_night_with_only_yanked_wheels(self):
+        import nights
+        tag, host, folder, pin = self.yanked()
+        self.pages["mlx"] = {tag:self.pages["mlx"][tag]}
+        def offered(): return nights.versions(read_lists.read(), host, "mlx", {None}, None, [], None, True, [], [], {})
+        with patch.object(releases, "versions", return_value=pin.read_text()):
+            self.assertFalse(offered())
+            self.python(folder)
+            self.assertEqual({tag:None}, offered())
+
+    def test_first_night_while_new_release_settles(self):
+        import nights
+        tag, host, folder, pin = self.yanked()
+        self.python(folder)
+        late = dict(self.pages["mlx"][tag][0], upload_time="2026-12-30T12:00:00", yanked=False)
+        self.pages["mlx"] = {tag:self.pages["mlx"][tag], "0.34.0":[late]}
+        with patch.object(releases, "versions", return_value=pin.read_text()):
+            offered = nights.versions(read_lists.read(), host, "mlx", {None}, None, [], None, True, [], [], {})
+            self.assertEqual({tag:None}, offered)
+
+    def test_installed_yanked_wheel(self):
+        tag, host, folder, pin = self.yanked()
+        self.python(folder)
+        with patch.object(releases, "versions", return_value=pin.read_text()):
+            for ask, expected in ((releases.needed, {}), (releases.fetch, folder)):
+                with self.subTest(ask=ask), patch.object(releases, "request", side_effect=AssertionError("asked PyPI")):
+                    self.assertEqual(expected, ask(self.entry, tag, host))
+            pin.write_text(f"mlx=={tag}\n")
+            for ask in (releases.needed, releases.fetch):
+                with self.subTest(ask=ask), self.assertRaisesRegex(ValueError, "No release named 0.33.0 has live files"):
+                    ask(self.entry, tag, host)
+
+    def test_installed_beside_a_broken_decision(self):
+        """One wrong line of the owner's file is told. What is installed still runs."""
+        tag, host, folder, pin = self.yanked()
+        self.python(folder)
+        self.pages["mlx"][tag][0]["yanked"] = False
+        with self.file.open("a") as out: print(json.dumps(dict(runtime="mlx", release="0.29.1", pip="bad")), file=out)
+        waiting = []
+        with patch.object(releases, "versions", return_value=pin.read_text()):
+            found = nights.versions(read_lists.read(), host, "mlx", {None}, tag, [], None, False, [], waiting, {})
+        self.assertEqual({tag:None}, found)
+        self.assertIn(self.file.name, waiting[0]["why"])
+
     def test_withdrawn(self):
         self.pages["mlx-lm"]["0.32.2"][0]["yanked"] = True
         self.generate()
@@ -373,7 +486,7 @@ class Packages(unittest.TestCase):
                 releases.reserve(folder)
                 tool = releases.script(folder, "python")
                 tool.parent.mkdir()
-                tool.touch()
+                tool.touch(mode=0o755)
             install.side_effect = make
             self.look()
             self.assertEqual("0.32.2", install.call_args.args[0]["mlx-lm"])
@@ -419,7 +532,7 @@ class Packages(unittest.TestCase):
             if "mlx==0.32.5" in args:
                 tool = Path(args[0])
                 tool.parent.mkdir()
-                tool.touch()
+                tool.touch(mode=0o755)
         with patch.object(releases, "platform_here", return_value=MAC), patch.object(subprocess, "run", pip), \
                 patch.object(releases, "versions", return_value="mlx==0.32.5\nmlx-lm==0.32.2\n"), \
                 patch.object(week, "planned", return_value=(dict(rows=[dict(id="r", asked=dict(release="0.32.5"))], base=[]), [], [])):
@@ -498,7 +611,7 @@ class Packages(unittest.TestCase):
             releases.reserve(folder)
             tool = releases.script(folder, "python")
             tool.parent.mkdir()
-            tool.touch()
+            tool.touch(mode=0o755)
         replace = os.replace
         def full(src, dest):
             if dest == pin: raise OSError("disk full")
@@ -523,8 +636,9 @@ class Packages(unittest.TestCase):
         right = "mlx==0.33.0\nmlx-lm==0.32.2\n"
         both = "MLX_LM==0.32.1\n" + right
         folder.mkdir(parents=True)
-        (folder / ".ready").touch()
+        (folder / ".ready").write_text(str(folder.stat().st_ino))
         (folder / ".packages").write_text(json.dumps({"mlx":"0.33.0", "mlx-lm":"0.32.2"}))
+        self.python(folder)
         pin.write_text(both)
         with patch.object(releases, "versions", return_value=both), patch.object(releases, "pythons", return_value=[[sys.executable]]), \
                 patch.object(subprocess, "run", side_effect=OSError("stop before pip")), self.assertRaises(ValueError):

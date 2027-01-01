@@ -897,6 +897,7 @@ class Releases(unittest.TestCase):
                 self.assertTrue(check)
                 self.assertEqual(args[0], sys.executable)
                 (args[-1] / scripts).mkdir(parents=True)
+                (args[-1] / python).touch(mode=0o755)
             else:
                 folder = args[0].parent.parent
                 self.assertEqual(args[:4], [folder / python, "-m", "pip", "install"])
@@ -957,8 +958,9 @@ class Releases(unittest.TestCase):
                     if says[args[0]] is None:
                         print("ensurepip is not available", file=stdout)
                         raise subprocess.CalledProcessError(1, args)
-                    program = r.script(args[-1], "example")
-                    program.parent.mkdir(parents=True, exist_ok=True)
+                    python = r.script(args[-1], "python")
+                    python.parent.mkdir(parents=True, exist_ok=True)
+                    python.touch(mode=0o755)
                 elif said := says[began[-1]]:
                     print(said, end="", file=stdout)
                     raise subprocess.CalledProcessError(1, args)

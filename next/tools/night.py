@@ -220,6 +220,7 @@ def options(argv,clock=False):
     parser.add_argument("--wait-with",metavar="COMMAND")
     parser.add_argument("--set",action="append",default=[],metavar="NAME=VALUE",help="an environment variable of this night")
     parser.add_argument("--send",action="store_true",help="publish finished sittings")
+    parser.add_argument("--make-room-on-iphone",action="store_true",help="let the app remove old model files when space is short")
     a,args = parser.parse_known_args([x for x in (sys.argv[1:] if argv is None else argv) if x!="--"])
     for t in (a.until,a.at or "00:00"):
         if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d",t): parser.error("Use HH:MM")
@@ -235,7 +236,7 @@ def main(argv=None):
     if a.at and a.at>a.until and now.strftime("%H:%M")>=a.at: end += timedelta(days=1)
     log = Path("mine/logs")/f"{now.date()}.log"
     log.parent.mkdir(parents=True,exist_ok=True)
-    night = dict(new=[],ready=[],finished=set(),end=end.astimezone())
+    night = dict(new=[],ready=[],finished=set(),end=end.astimezone(),make_room_on_iphone=a.make_room_on_iphone)
     notes,errors,sent,measured = [],[],[],[]
     def hold(text):
         if text not in errors: errors.append(text)

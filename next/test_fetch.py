@@ -149,6 +149,30 @@ class FetchTests(unittest.TestCase):
         self.assertEqual(self.target.read_bytes(), DATA)
         self.assertFalse((self.cache / 'files').exists())
 
+    def test_genai_download(self):
+        import find_files
+        from test_find_files import Hub, REPO, genai
+        from scripts.test_model_bits_onnx import Model, TINY
+        model = Model({"gate": 8, "o": 8}, outside=True)
+        files = {"genai_config.json": genai("cuda"), "config.json": json.dumps(TINY).encode(),
+                 "model.onnx": model.bytes().replace(b"model.onnx.data", b"weights-001.bin"),
+                 "weights-001.bin": bytes(model.data), "tokenizer.json": b"{}"}
+        tree = dict(files, **{"README.md": b"text", "other.onnx": b"x", "model.onnx.data": b"unused"})
+        hub = Hub()
+        hub.add(REPO, tree)
+        row, _ = find_files.describe("hf:" + REPO, hub)
+        def answer(url, info=None, **kw):
+            if "/tree/" in url:
+                info["link"] = ""
+                return json.dumps([dict(path=n, size=len(d), type="file") for n, d in tree.items()])
+            return hub(url, **kw)
+        with patch.object(fetch, "look", answer):
+            down = fetch._downloads(row, self.home, "", {})
+        self.assertEqual({self.home / n for n in files}, set(down))
+        for path in down:
+            path.write_bytes(files[path.name])
+        self.assertEqual(row["mark"], fetch.mark_of(self.home))
+
     def test_folder_mark(self):
         root = self.root / 'files'
         def write(*names):

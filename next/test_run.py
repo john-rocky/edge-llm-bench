@@ -885,7 +885,110 @@ class Runner(unittest.TestCase):
         with self.assertRaisesRegex(run.SelectionError, str(limit)):
             run.make_plan(run.preview(file=["4"]), FACTS, host, self.book)
 
+    def test_phone_chooses_among_files_that_fit(self):
+        host = "android-arm64"
+        self.engine["programs"][host] = self.engine["programs"][self.platform]
+        self.files["8"].update(bytes=101, first_on=[dict(machine="kind:Android")])
+        self.files["4"].update(bytes=100)
+        self.files["other"] = dict(self.files["8"], id="other", bytes=98, helper=True)
+        self.files["mtp"] = dict(self.files["8"], id="mtp", bytes=97, first_on=[])
+        with patch.object(run.add, "file_limits", return_value={"android": 100}), contextlib.redirect_stderr(io.StringIO()):
+            for options in ({}, dict(all_files=True)):
+                _, doc = run.make_plan(run.preview(**options), FACTS, host, self.book)
+                self.assertEqual({"4", "mtp"}, set(doc["lines"]["files"]))
+            with self.assertRaisesRegex(run.SelectionError, "helper"):
+                run.make_plan(run.preview(file=["other"]), FACTS, host, self.book)
+
+    def test_missing_shard(self):
+        host, notes = "android-arm64", []
+        self.engine["programs"][host] = self.engine["programs"][self.platform]
+        first = self.root / "a-00001-of-00002.gguf"
+        first.write_bytes(b"first")
+        self.files["4"]["from"] = str(first)
+        with contextlib.redirect_stderr(io.StringIO()):
+            _, doc = run.make_plan(run.preview(notice=notes.append), FACTS, host, self.book)
+        self.assertEqual({"8"}, set(doc["lines"]["files"]))
+        self.assertEqual(["4: shards missing: a-00002-of-00002.gguf"], notes)
+
+    def test_phone_unknown_size(self):
+        host, notes = "ios-arm64", []
+        self.engine["programs"][host] = self.engine["programs"][self.platform]
+        self.files["other"] = dict(self.files["4"], id="other", bytes=10)
+        self.files["8"]["bytes"] = 0
+        here = {k: self.files[k]["from"] for k in "48"}
+        for k in here: self.files[k]["from"] = "hf:org/model/" + k
+        with patch.object(run.add, "file_limits", return_value={"ios": 10}), contextlib.redirect_stderr(io.StringIO()):
+            _, doc = run.make_plan(run.preview(notice=notes.append), FACTS, host, self.book)
+            self.assertEqual({"other"}, set(doc["lines"]["files"]))
+            self.assertEqual(2, sum("unknown size" in note for note in notes))
+            with self.assertRaisesRegex(run.SelectionError, "4.*unknown size"):
+                run.make_plan(run.preview(file=["4"]), FACTS, host, self.book)
+            # A file of one's own has its size on the disk.
+            self.files["4"]["from"] = here["4"]
+            with self.assertRaisesRegex(run.SelectionError, "larger than 10 bytes"):
+                run.make_plan(run.preview(file=["4"]), FACTS, host, self.book)
+        self.files["8"]["from"] = here["8"]
+        _, doc = run.make_plan(run.preview(), FACTS, self.platform, self.book)
+        self.assertEqual({"4", "8"}, set(doc["lines"]["files"]))
+
+    def test_phone_bits_before_size(self):
+        host = "android-arm64"
+        self.engine["programs"][host] = self.engine["programs"][self.platform]
+        self.book["runtimes"]["other"] = dict(self.engine, id="other", kinds=["other"])
+        self.files["other"] = dict(self.files["4"], id="other", kind="other", bytes=100)
+        self.files["4"].update(facts={}, bytes=100)
+        self.files["8"].update(bytes=101)
+        with patch.object(run.add, "file_limits", return_value={"android": 100}), contextlib.redirect_stderr(io.StringIO()) as err:
+            _, doc = run.make_plan(run.preview(fact=["bits=4"], processor=["cpu"]), FACTS, host, self.book)
+        self.assertEqual(["other"], [r["asked"]["runtime"] for r in doc["rows"]])
+        self.assertIn(f"{RID}: no file with bits=4", err.getvalue())
+
+    def test_phone_sizes_on_replay(self):
+        phone, path, model = Mock(), self.root / "plan.json", self.named()
+        place = phone.Phone.return_value
+        place.platform, place.facts.return_value = "android-arm64", FACTS
+        place.state.return_value, place.start.return_value = {}, output()
+        place.put.side_effect = lambda path: "/data/" + path.name
+        place.apart.side_effect = lambda path, *args: path
+        self.engine["programs"][place.platform] = self.engine["programs"][self.platform]
+        first = model.with_name("x-00001-of-00002.gguf")
+        first.write_bytes(model.read_bytes())
+        first.with_name("x-00002-of-00002.gguf").write_bytes(b"second")
+        self.files["8"].update({"from": "hf:example/repo/" + first.name, "mark": fetch.mark_of(first), "bytes": model.stat().st_size})
+        with patch.dict(sys.modules, phone=phone), patch.object(run.add, "file_limits", return_value={}) as limits:
+            self.call("--on", "SERIAL", "--processor", "cpu", "--launches", "1", "--plan-only")
+            path.write_text(self.out)
+            limits.return_value = {"android": model.stat().st_size}
+            self.files["4"].update(bytes=model.stat().st_size, mark=fetch.mark_of(model))
+            self.assertIn("larger than", self.call("--on", "SERIAL", "--plan", str(path), code=1))
+            self.assertEqual(["4"], [r["file"]["id"] for r in self.records()])
+
+    def test_saved_phone_files(self):
+        phone = Mock()
+        place = phone.Phone.return_value
+        place.platform = "android-arm64"
+        place.facts.return_value, place.state.return_value, place.start.return_value = FACTS, {}, output()
+        place.put.side_effect = lambda path: "/data/" + path.name
+        place.apart.side_effect = lambda path, *args: path
+        self.engine["programs"][place.platform] = self.engine["programs"][self.platform]
+        self.files["large"] = dict(self.files["4"], id="large")
+        self.files["other"] = dict(self.files["8"], id="other")
+        self.named()
+        path = self.root / "plan.json"
+        with patch.dict(sys.modules, phone=phone), patch.object(run.add, "file_limits", return_value={}) as limits:
+            self.call("--on", "SERIAL", "--file", *self.files, "--processor", "cpu", "--launches", "1", "--plan-only")
+            path.write_text(self.out)
+            self.files["other"]["helper"] = True
+            limits.return_value = {"android": self.models["8"].stat().st_size}
+            text = self.call("--on", "SERIAL", "--plan", str(path), code=1)
+        place.start.assert_called_once()
+        self.assertEqual(["8"], [r["file"]["id"] for r in self.records()])
+        for key, why in (("4", "unknown size"), ("large", "larger than"), ("other", "helper")):
+            self.assertRegex(text, key + ".*" + why)
+        self.assertEqual(3, sum(e["what"] == "left-out" for e in self.events()))
+
     def test_phone_release(self):
+        self.files["4"]["bytes"] = self.models["4"].stat().st_size
         phone = Mock()
         place = phone.Phone.return_value
         place.platform = "android-arm64"
@@ -997,7 +1100,7 @@ class Runner(unittest.TestCase):
                 self.assertEqual(lines[RID, "1"]["packages"], {"example":"1", "example-run":"2"})
                 tool = releases.script(args[-1], "python")
                 tool.parent.mkdir()
-                tool.touch()
+                tool.touch(mode=0o755)
             elif "example==2" in args:
                 print("ERROR: ResolutionImpossible", file=kw["stdout"])
                 raise subprocess.CalledProcessError(1, args)
@@ -1252,6 +1355,7 @@ class Runner(unittest.TestCase):
 
     def test_which_file_goes_first_where(self):
         """Without --file: every file whose line names the place, else the first that names none, else the first of all."""
+        self.files["4"]["bytes"] = self.models["4"].stat().st_size
         mac = {"machine": "kind:Mac", "processor": "gpu"}
         made_for = {"form": [mac], "second form": [mac], "4 bit": [{"machine": "*"}], "4 bit, head 8 bit": [{"processor": "cpu"}, {"machine": "kind:iPhone"}],
                     "for cpus": [{"processor": "cpu"}], "for desk": [{"machine": "desk"}]}
@@ -1304,6 +1408,42 @@ class Runner(unittest.TestCase):
         for k in ("4b", "8", "old 4"):
             del self.files[k]
         self.assertIn(why, self.call("--processor", "cpu", "--plan-only", code=2))
+
+    def test_try_compatible_copies(self):
+        self.files["8"]["made_for"] = [{"processor": "gpu"}]
+        self.files["4"]["made_for"] = [{"runtime": RID}]
+        self.files["copy"] = dict(self.files["4"], id="copy")
+        self.files["4"]["from"] = "hf:example/model/missing"
+        a = run.preview(trial=RID, processor=["cpu"])
+        _, doc = run.make_plan(a, FACTS, self.platform, self.book)
+        self.assertEqual(["copy"], [r["asked"]["file"] for r in doc["rows"]])
+        for key in ("4", "copy"):
+            del self.files[key]
+        with self.assertRaisesRegex(run.SelectionError, "no file"):
+            run.make_plan(a, FACTS, self.platform, self.book)
+
+    def test_a_named_file_is_tried(self):
+        """Its owner can try a file on a processor that its line does not name."""
+        self.files["4"].update(made_for=[{"processor":"gpu"}])
+        self.assertNotIn("made for", self.call("--try", RID, "--file", "4", "--processor", "cpu"))
+        self.call("--try", RID, "--file", "4", "8", "--fact", "bits=4", "--plan-only")
+        self.assertEqual("4", json.loads(self.out)["rows"][0]["asked"]["file"])
+
+    def test_a_file_made_for_another_program(self):
+        self.book["runtimes"]["two"] = dict(self.engine, id="two", label="Second")
+        self.files["8"].update(made_for=[dict(processor="gpu", runtime="two")], first_on=[dict(processor="gpu")])
+        args = "--runtime", RID, "--processor", "gpu", "--plan-only"
+        def files():
+            self.call(*args)
+            return sorted(r["asked"]["file"] for r in json.loads(self.out)["rows"])
+        self.assertEqual(["4"], files())
+        self.assertIn("8 is not measured on the gpu: its page names it for Second.", self.err)
+        self.files["8"]["first_on"] = [dict(runtime=[RID])]
+        self.assertEqual(["4", "8"], files())
+        self.files.pop("4")
+        del self.files["8"]["first_on"]
+        for switches in (args, ("--try", RID, "--processor", "gpu")):
+            self.assertIn(RID + ": no file", self.call(*switches, code=2))
 
     def test_fact_of_a_file_chooses(self):
         """--fact bits=8 is a choice among the files, so the line that a table shows for one of its numbers runs as it stands."""
@@ -2357,14 +2497,361 @@ class Runner(unittest.TestCase):
         self.assertEqual([r["group"] for r in rows[:24]], [r["group"] for r in rows[24:]])
         self.assertEqual([r["group"] for r in rows[::2]], [r["group"] for r in rows[1::2]])
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the stand-in phone uses Linux /proc")
+    def test_phone_space_by_hand(self):
+        import phone
+        with self.android() as device:
+            program = self.root / "program"
+            program.mkdir()
+            (program / "engine").write_bytes(bytes(400000))
+            model = device.model("old", bytes(300000))
+            copies = [device.device / device.p.put(path).lstrip("/") for path in (model, program)]
+            device.p.start(["true"], {}, phone.ROOT, 15)
+            def free():
+                return 2 * phone.GB + 1500000 + sum(size for size, path in zip((300000, 400000), copies) if not path.exists())
+            # A plan saved by week.py can be run by hand.
+            self.call("--on", "EXAMPLE001", "--file", "4", "8", "--processor", "cpu", "--launches", "2", "--plan-only")
+            path = self.root / "order.json"
+            path.write_text(json.dumps(dict(json.loads(self.out), week="order")))
+            with patch.object(device.p, "_free", free):
+                self.call("--on", "EXAMPLE001", "--plan", str(path), code=1)
+            self.assertEqual(model.read_bytes(), copies[0].read_bytes())
+            self.assertEqual((program / "engine").read_bytes(), (copies[1] / "engine").read_bytes())
+            self.assertEqual(["8", "8"], [r["file"]["id"] for r in self.records()])
+            left = [e for e in self.events() if e["what"] == "left-out"]
+            self.assertEqual([False, False], [e["never"] for e in left])
+            why, = {e["why"] for e in left}
+            self.assertIn("example-2b", why)
+            self.assertIn("597152 more bytes", why)
+            self.assertIn("python3 next/phone.py clean --keep-gb 0", why)
+            self.assertEqual(1, self.err.count(why))
+            self.assertNotIn("EXAMPLE001", why)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the stand-in phone uses Linux /proc")
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_phone_space_in_an_order(self):
+        for space in (None, 2500000):     # too small for the copy, or for what the engine will write
+            with self.subTest(space=space):
+                self.phone_order(space)
+
+    def phone_order(self, space):
+        import phone
+        self.engine["processors"]["cpu"] = dict(add=[], prepare=True)
+        def free():
+            if space is None:
+                return 2 * phone.GB + 1500000
+            return 2 * phone.GB + space - sum(f.stat().st_size for f in device.root.glob("*/*") if f.is_file() and not f.is_symlink())
+        with self.android() as device, patch.object(device.p, "_free", side_effect=free), \
+             patch.object(device.p, "left_out", wraps=device.p.left_out) as release:
+            self.call("--on", "EXAMPLE001", "--file", "4", "8", "--processor", "cpu", "--launches", "1", "--plan-only")
+            order = dict(json.loads(self.out), week="order")
+            path = self.root / "order.json"
+            path.write_text(json.dumps(order))
+            self.call("--on", "EXAMPLE001", "--plan", str(path), code=1)
+        self.assertEqual(["8"], [r["file"]["id"] for r in self.records()])
+        debt = plan.owed(order, [self.folder()])
+        first, second = [debt[row["group"]] for row in order["rows"]]
+        self.assertEqual(("given-up", "done"), (first["state"], second["state"]))
+        self.assertIn("example-2b", first["why"])
+        self.assertIn("2097152 bytes", first["why"])
+        self.assertEqual(1, release.call_count)
+        self.assertIn("adb shell df", self.err)
+        self.assertNotIn("EXAMPLE001", self.err)
+
+    @contextlib.contextmanager
+    def android(self):
+        import phone
+        from test_phone import Android
+        device = Android()
+        device.setUp()
+        self.addCleanup(device.doCleanups)
+        place = device.p
+        self.engine["programs"][place.platform] = self.engine["programs"][self.platform]
+        with patch.object(phone, "Phone", return_value=place), patch.object(place, "facts", return_value=FACTS), \
+             patch.object(place, "release"):
+            yield device
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the stand-in phone uses Linux /proc")
+    def test_phone_helper(self):
+        helper = "llama_server_replies.sh"
+        self.engine["run"].append("{programs}/" + helper)
+        with self.android() as device, patch.object(device.p, "start", return_value=output()) as start:
+            self.single("--on", "EXAMPLE001")
+            copy = device.device / start.call_args.args[0][-1].lstrip("/")
+            self.assertEqual((engines.HERE / "programs" / helper).read_bytes(), copy.read_bytes())
+            self.assertEqual([helper], os.listdir(copy.parent))
+            self.assertEqual(helper, self.records()[0]["way"]["program"])
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the stand-in phone uses Linux /proc")
+    def test_phone_refusal_in_an_order(self):
+        for operation, reason in (("push", "REFUSED: this file is too large for this phone"),
+                                  ("launch", "This program cannot run on this device.")):
+            with self.subTest(operation=operation):
+                self.refused_order(operation, reason)
+
+    def refused_order(self, operation, reason):
+        with self.android():
+            attempts = []
+            call, start = subprocess.run, subprocess.Popen
+            def push(cmd, **kw):
+                if operation == "push" and "push" in cmd and cmd[-1].endswith("/model 4"):
+                    attempts.append("push")
+                    return subprocess.CompletedProcess(cmd, 1, b"", reason.encode())
+                return call(cmd, **kw)
+            def launch(cmd, **kw):
+                if operation == "launch" and "shell" in cmd and "setsid" in cmd[-1] and "model 4" in cmd[-1]:
+                    attempts.append("launch")
+                    cmd = [sys.executable, "-c", "import sys; sys.exit(sys.argv[1])", reason]
+                return start(cmd, **kw)
+            self.call("--on", "EXAMPLE001", "--file", "4", "8", "--processor", "cpu", "--launches", "2", "--plan-only")
+            order = dict(json.loads(self.out), week="order")
+            path = self.root / "order.json"
+            path.write_text(json.dumps(order))
+            with patch.object(subprocess, "run", push), patch.object(subprocess, "Popen", launch), \
+                    patch("phone.time", wraps=time) as clock:
+                clock.sleep.return_value = None
+                self.call("--on", "EXAMPLE001", "--plan", str(path), code=1)
+                clock.sleep.assert_not_called()
+            self.assertEqual([operation], attempts)
+        self.assertEqual(["8", "8"], [r["file"]["id"] for r in self.records()])
+        first, second = order["rows"]
+        left = [e for e in self.events() if e["what"] == "left-out"]
+        self.assertEqual([(l["id"], reason, True) for l in first["launches"]],
+                         [(e["launch"], e["why"], e["never"]) for e in left])
+        debt = plan.owed(order, [self.folder()])
+        self.assertEqual(("given-up", reason), (debt[first["group"]]["state"], debt[first["group"]]["why"]))
+        self.assertEqual("done", debt[second["group"]]["state"])
+        self.assertEqual("done", self.events()[-1]["how"])
+        self.assertNotIn("lost the phone", self.err)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the stand-in phone uses Linux /proc")
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_room_for_each_model_in_turn(self):
+        import phone
+        self.engine["processors"]["cpu"] = dict(add=[], prepare=True)
+        with self.android() as device:
+            def free():
+                used = sum(p.stat().st_size for p in device.root.glob("*/*") if p.is_file() and not p.is_symlink())
+                return 2 * phone.GB + 4300000 - used
+            def start(command, env, folder, limit):
+                path = command[command.index("-m") + 1]
+                if command[command.index("-n") + 1] == "1":
+                    return launch(["cp", path, path + ".cache"], env, folder, limit)
+                self.assertTrue((device.device / (path + ".cache").lstrip("/")).is_file())
+                return output()
+            launch = device.p.start
+            with patch.object(device.p, "_free", free), patch.object(device.p, "start", start):
+                self.call("--on", "EXAMPLE001", "--file", "4", "8", "--processor", "cpu", "--launches", "1")
+            self.assertEqual(["4", "8"], [r["file"]["id"] for r in self.records()])
+            self.assertFalse(list(device.root.glob("*/model 4.cache")))
+            self.assertTrue(any(not p.is_symlink() for p in device.root.glob("*/model 4")))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the stand-in phone uses Linux /proc")
+    @patch.dict(os.environ, BENCH_NIGHT="1")
+    def test_prepares_again_after_making_room(self):
+        # Two models in turn on a phone with room for one: each comes back to the same path without what was prepared.
+        import phone
+        self.engine["processors"]["cpu"] = dict(add=[], prepare=True)
+        self.files["8"]["facts"]["bits"] = "4"
+        with self.android() as device:
+            def free():
+                used = sum(p.stat().st_size for p in device.root.glob("*/*") if p.is_file() and not p.is_symlink())
+                return 2 * phone.GB + 4300000 - used
+            def start(command, env, folder, limit):
+                path = command[command.index("-m") + 1]
+                if command[command.index("-n") + 1] == "1":
+                    return launch(["cp", path, path + ".cache"], env, folder, limit)
+                counted.append((path[-1], (device.device / (path + ".cache").lstrip("/")).is_file()))
+                return launch(command, env, folder, limit)
+            launch, counted = device.p.start, []
+            with patch.object(device.p, "_free", free), patch.object(device.p, "start", start):
+                self.call("--on", "EXAMPLE001", "--file", "4", "8", "--processor", "cpu", "--launches", "2")
+            self.assertEqual([("4", True), ("8", True), ("8", True), ("4", True)], counted)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the stand-in phone uses Linux /proc")
+    def test_prepares_again_after_a_failed_launch(self):
+        # The failed launch spoiled what was prepared, so that went too.
+        self.engine["processors"]["cpu"] = dict(add=[], prepare=True)
+        with self.android() as device:
+            launch, seen = device.p.start, []
+            def start(command, env, folder, limit):
+                path = command[command.index("-m") + 1]
+                if command[command.index("-n") + 1] == "1":
+                    seen.append("prepares")
+                    return launch(["cp", path, path + ".cache"], env, folder, limit)
+                seen.append((device.device / (path + ".cache").lstrip("/")).is_file())
+                if seen.count(True) == 1:
+                    return launch(["sh", "-c", 'echo half >"$1.cache"; exit 3', "fails", path], env, folder, limit)
+                return launch(command, env, folder, limit)
+            with patch.object(device.p, "start", start):
+                self.call("--on", "EXAMPLE001", "--file", "4", "--processor", "cpu", "--launches", "3", code=1)
+        self.assertEqual(["prepares", True, "prepares", True, True], seen)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the stand-in phone uses Linux /proc")
+    def test_rests_after_a_refused_launch(self):
+        seen, start = [], subprocess.Popen
+        def launch(cmd, **kw):
+            if "shell" in cmd and "setsid" in cmd[-1] and "model " in cmd[-1]:
+                seen.append("4" if "model 4" in cmd[-1] else "8")
+                if seen[-1] == "4":
+                    cmd = [sys.executable, "-c", "import sys; sys.exit('This program cannot run on this device.')"]
+            return start(cmd, **kw)
+        self.at_once = "--wait", "0", "--rest", "7"
+        with self.android(), patch.object(subprocess, "Popen", launch), patch("run.time", wraps=time) as clock:
+            clock.sleep.side_effect = seen.append
+            self.call("--on", "EXAMPLE001", "--file", "4", "8", "--processor", "cpu", "--launches", "2", code=1)
+        self.assertEqual([7, "4", 7, "8", 7, "8"], seen)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the stand-in phone uses Linux /proc")
+    def test_a_bad_copy_leaves_out_its_row_alone(self):
+        import phone
+        with self.android() as device:
+            shell = device.p._shell
+            def wrong(*args, **kw):
+                return "0" * 64 + "  x" if phone.HASHES in args and args[-1] == "model 4" else shell(*args, **kw)
+            with patch.object(device.p, "_shell", wrong):
+                self.call("--on", "EXAMPLE001", "--file", "4", "8", "--processor", "cpu", "--launches", "2", code=1)
+        self.assertEqual(["8", "8"], [r["file"]["id"] for r in self.records()])
+        self.assertIn("sha256 mismatch", next(e["why"] for e in self.events() if e["what"] == "left-out"))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the stand-in phone uses Linux /proc")
+    def test_a_copy_without_a_response_is_tried_again(self):
+        pushes, call = [], subprocess.run
+        def push(cmd, **kw):
+            if "push" in cmd and cmd[-1].endswith("/model 4"):
+                pushes.append(cmd)
+                if len(pushes) == 1:
+                    return subprocess.CompletedProcess(cmd, 1, b"", b"adb: error: failed to copy 'x' to 'y': no response: Success")
+            return call(cmd, **kw)
+        with self.android(), patch.object(subprocess, "run", push), patch("phone.time", wraps=time) as clock:
+            clock.sleep.return_value = None
+            self.call("--on", "EXAMPLE001", "--file", "4", "--processor", "cpu", "--launches", "1")
+        self.assertEqual((2, 1), (len(pushes), len(self.records())))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the stand-in phone uses Linux /proc")
+    def test_no_preparation_space(self):
+        import phone
+        self.engine["processors"]["cpu"] = dict(add=[], prepare=False)
+        with self.android() as device, patch.object(device.p, "_free", return_value=2 * phone.GB + 2500000) as free:
+            model = device.p.put(self.models["4"])
+            free.return_value = 2 * phone.GB + 100000
+            self.single("--on", "EXAMPLE001")
+            record, = self.records()
+            self.assertNotEqual(model, record["command"][record["command"].index("-m") + 1])
+            self.assertFalse(any(e["what"] == "prepared" for e in self.events()))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the stand-in phone uses Linux /proc")
+    def test_prepare_in_the_new_phone_folder(self):
+        self.engine["processors"]["cpu"] = dict(add=[], prepare=True)
+        with self.android() as device:
+            note = device.p._note
+            def write(*args, **kw):
+                if kw.get("ready") and starts.call_count == 2:
+                    raise RuntimeError("no room for a note")
+                return note(*args, **kw)
+            with patch.object(device.p, "_note", write), patch.object(device.p, "start", wraps=device.p.start) as starts:
+                self.call("--on", "EXAMPLE001", "--file", "4", "--processor", "cpu", "--launches", "2")
+            commands = [call.args[0] for call in starts.call_args_list]
+            self.assertEqual(["1", "32", "1", "32"], [cmd[cmd.index("-n") + 1] for cmd in commands])
+            a, b, c, d = [cmd[cmd.index("-m") + 1] for cmd in commands]
+            self.assertEqual((a, c), (b, d))
+            self.assertNotEqual(a, c)
+            self.assertEqual(2, len(self.records()))
+
+    def test_lost_phone_after_the_reply(self):
+        phone = Mock()
+        place = phone.Phone.return_value
+        place.platform = "android-arm64"
+        place.facts.return_value = FACTS
+        place.put.side_effect = lambda path: "/data/" + path.name
+        place.apart.side_effect = lambda path, *args: path
+        place.start.return_value = output()
+        place.state.side_effect = [dict(battery=80), RuntimeError("adb lost the phone. Run adb devices.")]
+        self.engine["programs"][place.platform] = self.engine["programs"][self.platform]
+        with patch.dict(sys.modules, phone=phone):
+            self.single("--on", "SERIAL")
+        record, = self.records()
+        self.assertEqual(dict(before=dict(battery=80), after={}), record["state"])
+        self.assertIn("adb lost the phone", self.err)
+        self.assertEqual("ok", next(e["how"] for e in self.events() if e["what"] == "ended"))
+
+    def after_the_reply(self, *states, code=0):
+        phone = Mock()
+        place = phone.Phone.return_value
+        place.platform = "android-arm64"
+        place.facts.return_value = FACTS
+        place.put.side_effect = lambda path: "/data/" + path.name
+        place.apart.side_effect = lambda path, *args: path
+        place.start.return_value = output()
+        place.state.side_effect = [dict(battery=80), *states]
+        self.engine["programs"][place.platform] = self.engine["programs"][self.platform]
+        with patch.dict(sys.modules, phone=phone):
+            self.single("--on", "SERIAL", code=code)
+        record, = self.records()
+        self.assertEqual(dict(before=dict(battery=80), after={}), record["state"])
+        self.assertTrue(record["passes"][0]["counts"])
+        return [(e["what"], e.get("how")) for e in self.events()][-2:]
+
+    def test_stopped_after_the_reply(self):
+        self.assertEqual([("ended", "ok"), ("closed", "stopped")], self.after_the_reply(KeyboardInterrupt(), code=130))
+
+    def test_unreadable_state_after_the_reply(self):
+        self.assertEqual([("ended", "ok"), ("closed", "done")], self.after_the_reply(ValueError("invalid literal for int()")))
+
+    def test_later_phone_models(self):
+        phone = Mock()
+        place = phone.Phone.return_value
+        place.platform = "android-arm64"
+        place.facts.return_value, place.state.return_value, place.start.return_value = FACTS, {}, output()
+        self.engine["programs"][place.platform] = self.engine["programs"][self.platform]
+        seen = []
+        def copy(path):
+            if path in self.models.values():
+                seen.append((path, place.later))
+            return "/data/" + path.name
+        place.put.side_effect = copy
+        place.apart.side_effect = lambda path, program, prepares: path
+        with patch.dict(sys.modules, phone=phone):
+            self.call("--on", "SERIAL", "--file", "4", "8", "--processor", "cpu", "--launches", "1")
+        first, last = seen
+        mark = fetch.mark_of(last[0]).split(":")[1][:16]
+        self.assertIn(hashlib.sha256(ENGINE.read_bytes()).hexdigest()[:16], first[1])
+        self.assertIn(mark, first[1])
+        self.assertNotIn(mark, last[1])
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the stand-in phone uses Linux /proc")
+    def test_phone_keeps_next_program(self):
+        import phone
+        from test_phone import Android
+        device = Android()
+        device.setUp()
+        self.addCleanup(device.doCleanups)
+        with self.publisher(), patch.dict(os.environ, BENCH_NIGHT="1"):
+            platform = device.p.platform
+            self.engine["programs"][platform] = self.engine["programs"][self.platform]
+            folder = releases.fetch(self.engine, "v1", platform)
+            program = device.root / Path(device.p.put(folder)).name
+            os.utime(program, (1, 1))
+            old = device.device / device.p.put(device.model("old", b"old")).lstrip("/")
+            device.again()
+            self.addCleanup(device.p.release)
+            def room():
+                return 2 * phone.GB + 2**21 - 3 if old.exists() and program.exists() else 4 * phone.GB
+            with patch.object(phone, "Phone", return_value=device.p), patch.object(device.p, "facts", return_value=FACTS), \
+                 patch.object(device.p, "_free", side_effect=room):
+                self.call("--on", "EXAMPLE001", "--file", "4", "8", "--processor", "cpu", "--launches", "1")
+            self.assertFalse(old.exists(), self.err)
+            self.assertNotIn(program.name + " ", self.err)
+
     def test_phone(self):
+        for key, path in self.models.items(): self.files[key]["bytes"] = path.stat().st_size
         phone = Mock()
         place = phone.Phone.return_value
         place.platform = "android-arm64"
         place.facts.return_value = FACTS
         place.state.side_effect = [dict(warm="Still warm.", others=True, busy_with="Another benchmark is running."), dict(battery=80), {}, {}]
         place.put.side_effect = lambda path: "/data/" + path.name
-        place.apart.side_effect = lambda path, program: "/data/beside " + Path(str(program)).name + path.removeprefix("/data")
+        place.apart.side_effect = lambda path, program, prepares: "/data/beside " + Path(str(program)).name + path.removeprefix("/data")
         place.start.side_effect = [output(reply="SERIAL42 " + " ".join(map(str, range(900)))),
                                    RuntimeError("phone.py:1: adb lost the phone. Reconnect it and run adb devices.")]
         self.engine["programs"][place.platform] = dict(program="standin/engine.py", archive="example.zip",

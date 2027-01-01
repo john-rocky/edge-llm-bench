@@ -52,10 +52,14 @@ class History:
 
 
 def say_made_for(x, line, lists):
-    """Warn when the file targets other processors. This warning alone does not affect ranking."""
-    places = read_lists.made_elsewhere(line or {}, x.get('machine'), x.get('kind'), x.get('processor')) if x.get('processor') else ()
-    names = [(lists.get('processors') or {}).get(p, {}).get('label') or p for p in places]
-    if names and (said := 'ran with the file made for the ' + ' or the '.join(names)) not in x['asides']: x['asides'] = sorted([*x['asides'], said])
+    """A warning about a different processor or program does not affect ranking."""
+    if not (line and line.get('made_for') and x.get('processor')): return
+    program = x.get('program') or x.get('runtime')
+    runtime = next((r['id'] for r in entries(lists,'runtimes') if program == r['id'] or program in r.get('also',{})), x.get('runtime'))
+    places = read_lists.made_elsewhere(line, x.get('machine'), x.get('kind'), x['processor'], runtime)
+    if places:
+        said = 'ran with the file made for ' + read_lists.made_for_words(lists, places)
+        if said not in x['asides']: x['asides'] = sorted([*x['asides'], said])
 
 
 def index(lists):
@@ -69,7 +73,7 @@ def index(lists):
     tables['packages'] = {(x['runtime'],read_lists.release_text(x['release'])):x for x in entries(lists,'packages')}
     tables['devices'] = {k:x for x in entries(lists,'machines') for k in x.get('also',[])}
     tables['devices'].update({x['id']:x for x in entries(lists,'machines')})
-    tables['arms'] = {k:(x['id'],v) for x in entries(lists,'runtimes') for k,v in x.get('also',{}).items()}
+    tables['arms'] = {k:(x.get('runtime',x['id']),v) for x in entries(lists,'runtimes') for k,v in x.get('also',{}).items()}
     tables['runtimes'] = tables['engines'] = {x['id']:x for x in entries(lists,'runtimes')}
     tables['aliases'] = {(entry.get('runtime',rt), p):p for rt, entry in tables['engines'].items() for p in read_lists.package_names(entry)}
     tables['aliases'].update({(rt, p+' package'):p for rt,p in tables['aliases']})

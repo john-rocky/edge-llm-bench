@@ -165,6 +165,10 @@
       "program": "BenchmarkAppDDP.app",
       "built_from": {"folder": "iphone", "packages": {"litert-lm": "github:google-ai-edge/LiteRT-LM"}},
       "releases": {"from": "github:google-ai-edge/LiteRT-LM", "names": "v[0-9]+\\.[0-9]+\\.[0-9]+"},
+      "native": {
+        "run": ["{program}", "--runtime", "litert-lm", "--release", "{release}", "--model", "{file}", "--prompt-tokens", "{prompt_tokens}", "--tokens", "{tokens}"],
+        "settings": {"context": ["--context", "{value}"]}
+      },
       "run": ["{program}", "--runtime", "litert-lm", "--release", "{release}", "--model", "{file}", "--prompt", "{prompt_file}", "--tokens", "{tokens}"],
       "processors": {"cpu": ["--backend", "cpu"], "gpu": ["--backend", "gpu"]},
       "settings": {"thinking": ["--thinking", "{value}"], "context": ["--context", "{value}"]},

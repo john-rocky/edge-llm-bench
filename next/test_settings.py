@@ -73,7 +73,7 @@ class Settings(unittest.TestCase):
         place.facts.return_value = dict(test_run.FACTS, machine=line["machine"], chip=CHIPS.get(line["machine"]))
         place.state.return_value = {}
         place.put.side_effect = lambda path: "/data/" + path.name
-        place.apart.side_effect = lambda path, program: "/data/beside " + path.removeprefix("/data/")
+        place.apart.side_effect = lambda path, program, prepares: "/data/beside " + path.removeprefix("/data/")
         place.start.return_value = test_run.output()
         tags, self.fetched = line["release"].split(), []
         args = ["--runtime", rid, "--release", *tags, "--processor", line["processor"], "--file", file["id"], "--task", line["task"],

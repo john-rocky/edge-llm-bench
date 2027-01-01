@@ -141,7 +141,7 @@
 {"text": "could be * (timed first pass)", "place": "head", "short": "could be * (by its first pass, which was timed)", "holds": "always"}
 {"text": "as shown (timed first pass)", "place": "head", "short": "as shown (by its first pass, which was timed)", "holds": "always"}
 {"text": "its own page calls it a test file", "place": "head"}
-{"text": "ran with the file made for the *", "place": "head"}
+{"text": "ran with the file made for *", "place": "head"}
 {"text": "this column is not in the list", "place": "details"}
 {"text": "set refused by its own check", "place": "head"}
 {"text": "the reply is in *, to an English question", "place": "head"}
@@ -327,7 +327,7 @@
 {"text": "{runtime}: a release that reads a long prompt too slowly on *", "place": "head"}
 {"text": "more threads than cores (*)", "place": "head"}
 {"text": "{runtime}: more threads than cores (*)", "place": "head"}
-{"text": "{runtime}: ran with the file made for the *", "place": "head"}
+{"text": "{runtime}: ran with the file made for *", "place": "head"}
 {"text": "* counted runs left out: no peak or no steady value", "place": "head"}
 {"text": "{runtime}: its own page calls it a test file", "place": "head"}
 {"text": "other programs kept the machine busy", "place": "head"}

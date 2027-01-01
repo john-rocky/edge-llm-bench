@@ -197,6 +197,8 @@ macos-selftest	3	python scripts/test_ortgenai_mac.py	ONNX Runtime GenAI on the M
 macos-selftest	13	bash scripts/test_engine_clock.sh	the first token of a later pass on one engine is not charged for the passes before it (Swift compiler; no engine)
 macos-selftest	10	bash scripts/test_mlx_native_prefill.sh "$RUNNER_TEMP/mlx-swift-lm"	how MLX cuts a prompt into chunks (Swift compiler; no tensors, no model)
 macos-selftest	2	bash ios/ddp/test_launch.sh	the iPhone app's lab harness with stand-ins (it needs a Swift compiler and says so where there is none)
+release-day-selftest	130	python scripts/test_release_runners.py	ExecuTorch packages, checks and restarts
+release-day-selftest	75	python scripts/test_runner_jobs.py	ExecuTorch build jobs and waiting packages
 release-day-selftest	2	python scripts/test_release_litert_lm_android.py	the Android build of a LiteRT-LM release
 release-day-selftest	2	python scripts/test_third_party_licenses.py	the third-party notices of the Android archives
 release-day-selftest	16	python scripts/test_form_trial.py	a trial of a new form beside the present one: its rows, its cost, how it is started, what its answer writes (made-up speeds)
@@ -332,6 +334,7 @@ new-table-selftest-2	41	python next/test_export.py	The exported records reproduc
 new-table-selftest-2	3	python next/test_find_files.py	Model file discovery finds compatible weights and their required companion files.
 new-table-selftest-2	5	python next/test_first_user.py	The getting started guides work for a new user adding a model and running it.
 new-table-selftest-2	49	python next/test_phone.py	The simulated phone checks device state, model transfer and memory limits.
+new-table-selftest-2	40	python next/test_phone_week.py	Three weekly starts on a simulated phone take a new release, keep its prepared files and say what moved.
 new-table-selftest-2	1	python next/test_places.py	The runner interprets operating system memory and graphics card counters.
 new-table-selftest-2	18	python next/test_read_lists.py	The list reader validates measurements, defaults and references across files.
 new-table-selftest-2	13	python next/test_several_replies.py	Several replies from one launch keep their own times, rest periods and memory readings.
