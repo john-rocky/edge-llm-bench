@@ -1,0 +1,499 @@
+GPUSTATE start max_clock_mhz 1300
+GPUSTATE start thermal_pwrlevel 0
+GPUSTATE start temp 31400
+GPUSTATE start freq_table_mhz 1300 1200 1100 1050 1000 902 826 726 646 578 500 461 422 382 342 282 222 191 160
+GPUSTATE start gpu_clock_stats 22484871390 1696276788 750463824 482891301 552442546 516867503 590112780 648677884 488334535 890337668 1780119304 1193357068 702670369 226818628 20839349 30021498 275739280 45000311 454271957
+BUSY 1798801130.402359 29723315 673586 18586720 3606608 319158 33219 - 802055 0 0:15992082 1:8079021 2:1879462 3:1669197 4:6497953 5:6755692 6:6065949 7:6003226
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+CPUTIME 1798801130.403413
+BESIDEOF 17430 litert_lm_advan
+VmHWM:	  521148 kB
+VmRSS:	  334644 kB
+RssAnon:	  203060 kB
+RssFile:	  131312 kB
+RssShmem:	     272 kB
+Cpus_allowed_list:	0-7
+BUSY 1798801131.449779 29723362 673586 18586777 3606614 319158 33219 76 802056 2066 0:15992105 1:8079039 2:1879471 3:1669199 4:6497960 5:6755706 6:6065970 7:6003244
+VmHWM:	  521148 kB
+VmRSS:	  326244 kB
+RssAnon:	  203060 kB
+RssFile:	  122912 kB
+RssShmem:	     272 kB
+Cpus_allowed_list:	0-7
+BUSY 1798801131.973762 29723372 673586 18586807 3606617 319158 33219 91 802056 2519 0:15992121 1:8079046 2:1879471 3:1669200 4:6497964 5:6755721 6:6065970 7:6003245
+VmHWM:	  521148 kB
+VmRSS:	  388096 kB
+RssAnon:	  228012 kB
+RssFile:	  159812 kB
+RssShmem:	     272 kB
+Cpus_allowed_list:	0-7
+BUSY 1798801132.493940 29723393 673586 18586822 3606618 319158 33219 116 802057 2567 0:15992127 1:8079048 2:1879471 3:1669202 4:6497971 5:6755724 6:6065980 7:6003253
+VmHWM:	  663632 kB
+VmRSS:	  663632 kB
+RssAnon:	  325464 kB
+RssFile:	  337896 kB
+RssShmem:	     272 kB
+Cpus_allowed_list:	0-7
+BUSY 1798801133.012073 29723423 673586 18586842 3606624 319158 33219 156 802062 2733 0:15992140 1:8079054 2:1879471 3:1669202 4:6497974 5:6755729 6:6065994 7:6003268
+VmHWM:	  673124 kB
+VmRSS:	  673124 kB
+RssAnon:	  325112 kB
+RssFile:	  347740 kB
+RssShmem:	     272 kB
+Cpus_allowed_list:	0-7
+BUSY 1798801133.532247 29723437 673586 18586885 3606630 319158 33219 177 802082 2751 0:15992157 1:8079067 2:1879471 3:1669205 4:6497989 5:6755743 6:6065994 7:6003268
+VmHWM:	  680788 kB
+VmRSS:	  680788 kB
+RssAnon:	  325112 kB
+RssFile:	  355404 kB
+RssShmem:	     272 kB
+Cpus_allowed_list:	0-7
+BUSY 1798801134.048986 29723452 673587 18586928 3606636 319159 33219 201 802102 2756 0:15992174 1:8079080 2:1879471 3:1669205 4:6498002 5:6755762 6:6065994 7:6003268
+VmHWM:	  686780 kB
+VmRSS:	  686780 kB
+RssAnon:	  325112 kB
+RssFile:	  361396 kB
+RssShmem:	     272 kB
+Cpus_allowed_list:	0-7
+BUSY 1798801134.571856 29723467 673587 18586966 3606642 319159 33219 225 802124 2759 0:15992192 1:8079093 2:1879471 3:1669205 4:6498018 5:6755777 6:6065994 7:6003268
+VmHWM:	  697200 kB
+VmRSS:	  697200 kB
+RssAnon:	  325112 kB
+RssFile:	  371816 kB
+RssShmem:	     272 kB
+Cpus_allowed_list:	0-7
+BUSY 1798801135.092474 29723477 673587 18587005 3606648 319159 33219 249 802146 2764 0:15992208 1:8079106 2:1879471 3:1669205 4:6498030 5:6755790 6:6065994 7:6003268
+VmHWM:	  702240 kB
+VmRSS:	  694440 kB
+RssAnon:	  317312 kB
+RssFile:	  376856 kB
+RssShmem:	     272 kB
+Cpus_allowed_list:	0-7
+BUSY 1798801135.611858 29723490 673587 18587047 3606653 319159 33219 269 802163 2780 0:15992226 1:8079119 2:1879472 3:1669205 4:6498047 5:6755804 6:6065994 7:6003268
+VmHWM:	  702240 kB
+VmRSS:	  694440 kB
+RssAnon:	  317312 kB
+RssFile:	  376856 kB
+RssShmem:	     272 kB
+Cpus_allowed_list:	0-7
+BUSY 1798801136.133474 29723501 673587 18587086 3606659 319159 33219 294 802186 2780 0:15992243 1:8079131 2:1879472 3:1669205 4:6498059 5:6755818 6:6065994 7:6003268
+VmHWM:	  702240 kB
+VmRSS:	  694440 kB
+RssAnon:	  317312 kB
+RssFile:	  376856 kB
+RssShmem:	     272 kB
+Cpus_allowed_list:	0-7
+BUSY 1798801136.650691 29723518 673587 18587127 3606665 319159 33219 315 802208 2780 0:15992266 1:8079141 2:1879472 3:1669205 4:6498074 5:6755833 6:6065994 7:6003268
+VmHWM:	  702240 kB
+VmRSS:	  694440 kB
+RssAnon:	  317312 kB
+RssFile:	  376856 kB
+RssShmem:	     272 kB
+Cpus_allowed_list:	0-7
+BUSY 1798801137.170278 29723531 673587 18587167 3606671 319159 33219 340 802229 2780 0:15992282 1:8079156 2:1879472 3:1669205 4:6498089 5:6755848 6:6065994 7:6003268
+VmHWM:	  702240 kB
+VmRSS:	  694440 kB
+RssAnon:	  317312 kB
+RssFile:	  376856 kB
+RssShmem:	     272 kB
+Cpus_allowed_list:	0-7
+BUSY 1798801137.695540 29723546 673587 18587209 3606677 319159 33219 362 802250 2780 0:15992298 1:8079174 2:1879472 3:1669205 4:6498100 5:6755866 6:6065994 7:6003268
+GPUSTATE end max_clock_mhz 1300
+GPUSTATE end thermal_pwrlevel 0
+GPUSTATE end temp 49600
+GPUSTATE end freq_table_mhz 1300 1200 1100 1050 1000 902 826 726 646 578 500 461 422 382 342 282 222 191 160
+GPUSTATE end gpu_clock_stats 22490117445 1696276788 750463824 482891301 552442546 516867503 590112780 648677884 488334535 890337668 1780119304 1193357068 702670369 226818628 20839349 30021498 275739615 45000311 454271957
+BESIDE from 1798801130.339027 to 1798801138.206917
+BESIDE 10 4 - 98 [kswapd0]
+BESIDE bench 8
+===ENGINE_OUTPUT===
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798801130.522271   17430 litert_lm_lib.cc:917] Choose backend: gpu
+I0000 00:00:1798801130.572653   17430 litert_lm_lib.cc:1243] executor_settings: backend: GPU
+backend_config:
+max_top_k: 64
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/engines/v0.21.0-pregpu/models/litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: OFF, lenience: Not set}
+
+I0000 00:00:1798801130.572791   17430 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1798801130.572802   17430 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1798801130.572813   17430 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1798801130.577195   17432 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798801130.630355   17430 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000070b5c08910, name=LiteRT GPU
+INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000070b5c083d0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000070b5c08670, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798801130.631134   17430 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=1134, num_signatures=4
+INFO: [magic_number_utils.cc:113]   signature=decode, subgraph_index=0, num_tensors=2363, num_inputs=35, num_outputs=32, num_ops=1731
+INFO: [magic_number_utils.cc:113]   signature=verify, subgraph_index=1, num_tensors=2475, num_inputs=35, num_outputs=32, num_ops=1836
+INFO: [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=2, num_tensors=1209, num_inputs=35, num_outputs=30, num_ops=867
+INFO: [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=3, num_tensors=1209, num_inputs=35, num_outputs=30, num_ops=867
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32003, target_number=2048, signature_prefix=null
+INFO: [magic_number_utils.cc:850] 439 tensors of signature decode have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 444 tensors of signature verify have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 283 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 270 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+I0000 00:00:1798801130.686710   17430 delegate_opencl.cc:716] options->hint_waiting_for_completion: false
+I0000 00:00:1798801130.686753   17430 delegate_opencl.cc:718] options->kernel_batch_size: 0
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [gpu_environment.cc:297] Created OpenCL device from provided device id and platform id.
+INFO: [gpu_environment.cc:390] Reusing provided EGL environment.
+INFO: [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+VERBOSE: Replacing 1731 out of 1731 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 0 (decode).
+I0000 00:00:1798801132.242251   17430 delegate_kernel.cc:455] Total 32 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798801132.242513   17430 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+I0000 00:00:1798801132.335915   17430 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+VERBOSE: Replacing 1836 out of 1836 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 1 (verify).
+I0000 00:00:1798801132.402116   17430 delegate_kernel.cc:455] Total 32 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798801132.402152   17430 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+I0000 00:00:1798801132.454219   17430 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+VERBOSE: Replacing 867 out of 867 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 2 (prefill_1024).
+I0000 00:00:1798801132.474769   17430 delegate_kernel.cc:455] Total 31 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798801132.474797   17430 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+INFO: [gpu_backend_opencl_litert.cc:145] Splitting restored OpenCL dispatch into 3 FLOPs-bounded batches (nodes=825, total_flops=1386023226376, budget=600000000000).
+I0000 00:00:1798801132.513934   17430 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+VERBOSE: Replacing 867 out of 867 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 3 (prefill_128).
+I0000 00:00:1798801132.532455   17430 delegate_kernel.cc:455] Total 31 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798801132.532479   17430 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+I0000 00:00:1798801132.571092   17430 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+W0000 00:00:1798801132.585515   17430 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=1, num_signatures=1
+INFO: [magic_number_utils.cc:113]   signature=embedder, subgraph_index=0, num_tensors=16, num_inputs=1, num_outputs=1, num_ops=8
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32003, target_number=2048, signature_prefix=null
+INFO: [compiled_model.cc:994] External weight loader: 1 external constants mapped for compilation
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: Replacing 2 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (main).
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=1, num_signatures=1
+INFO: [magic_number_utils.cc:113]   signature=eoa, subgraph_index=0, num_tensors=1, num_inputs=0, num_outputs=1, num_ops=0
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32003, target_number=2048, signature_prefix=null
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:2783] Tracked constant output tensor eoa_embedding with locked address
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=1, num_signatures=1
+INFO: [magic_number_utils.cc:113]   signature=eoi, subgraph_index=0, num_tensors=1, num_inputs=0, num_outputs=1, num_ops=0
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32003, target_number=2048, signature_prefix=null
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:2783] Tracked constant output tensor eoi_embedding with locked address
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=1, num_signatures=1
+INFO: [magic_number_utils.cc:113]   signature=per_layer_embedder, subgraph_index=0, num_tensors=83, num_inputs=1, num_outputs=1, num_ops=42
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32003, target_number=2048, signature_prefix=null
+INFO: [compiled_model.cc:994] External weight loader: 35 external constants mapped for compilation
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+VERBOSE: Replacing 1 out of 42 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (main).
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000070b5c5d5c0, name=LiteRT GPU
+INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000070b5c5db00, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000070b5c25390, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+I0000 00:00:1798801132.659761   17430 litert_lm_lib.cc:1595] Creating conversation
+W0000 00:00:1798801132.660454   17430 mel_filterbank.cc:163] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+I0000 00:00:1798801132.660483   17430 litert_lm_lib.cc:1612] Running single-turn conversation
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_0`.
+
+I0000 00:00:1798801132.902167   17430 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=true, decode_takes_tokens=false, speculative_decoding_off=true, local_mask_ok=true)
+Imagine a computer or a phone that can be a little bit like a tiny, smart brain, all packed **inside** itself, instead of needing to constantly send everything to a giant, faraway server (the cloud) to do the thinking.
+
+**On-device AI simply means running the intelligence right where you are—on your own device (like your phone, a smart watch, or a laptop).**
+
+Here’s a breakdown using simple comparisons:
+
+---
+
+### 1. The Big Picture: Cloud vs. On-Device
+
+**☁️ Cloud AI (The Remote Brain):**
+* **How it works:**
+I0000 00:00:1798801135.444788   17430 litert_lm_lib.cc:261] Captured model output: Imagine a computer or a phone that can be a little bit like a tiny, smart brain, all packed **inside** itself, instead of needing to constantly send everything to a giant, faraway server (the cloud) to do the thinking.
+
+**On-device AI simply means running the intelligence right where you are—on your own device (like your phone, a smart watch, or a laptop).**
+
+Here’s a breakdown using simple comparisons:
+
+---
+
+### 1. The Big Picture: Cloud vs. On-Device
+
+**☁️ Cloud AI (The Remote Brain):**
+* **How it works:**
+
+I0000 00:00:1798801135.445394   17430 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.23 ms
+    - Init Executor: 2081.86 ms
+    - Init LLM metadata: 0.61 ms
+    - Init Model assets: 3.58 ms
+    - Init Tokenizer: 69.57 ms
+    - Init Total: 2086.88 ms
+--------------------------------------------------
+  Time to first token: 0.07 s
+  Init to first token: 2.34 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 20 tokens in 51.486771ms duration.
+      Prefill Speed: 388.45 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 2.73143979s duration.
+      Decode Speed: 46.86 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798801135.449178   17430 litert_lm_lib.cc:1595] Creating conversation
+W0000 00:00:1798801135.452954   17430 mel_filterbank.cc:163] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+I0000 00:00:1798801135.453172   17430 litert_lm_lib.cc:1612] Running single-turn conversation
+Imagine a computer or a phone that can be a little bit like a tiny, smart brain, all packed **inside** itself, instead of needing to constantly send everything to a giant, faraway server (the cloud) to do the thinking.
+
+**On-device AI simply means running the intelligence right where you are—on your own device (like your phone, a smart watch, or a laptop).**
+
+Here’s a breakdown using simple comparisons:
+
+---
+
+### 1. The Big Picture: Cloud vs. On-Device
+
+**☁️ Cloud AI (The Remote Brain):**
+* **How it works:**
+I0000 00:00:1798801137.997752   17430 litert_lm_lib.cc:261] Captured model output: Imagine a computer or a phone that can be a little bit like a tiny, smart brain, all packed **inside** itself, instead of needing to constantly send everything to a giant, faraway server (the cloud) to do the thinking.
+
+**On-device AI simply means running the intelligence right where you are—on your own device (like your phone, a smart watch, or a laptop).**
+
+Here’s a breakdown using simple comparisons:
+
+---
+
+### 1. The Big Picture: Cloud vs. On-Device
+
+**☁️ Cloud AI (The Remote Brain):**
+* **How it works:**
+
+I0000 00:00:1798801137.998058   17430 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.34 ms
+    - Init Executor: 2081.86 ms
+    - Init LLM metadata: 0.61 ms
+    - Init Model assets: 3.58 ms
+    - Init Tokenizer: 69.57 ms
+    - Init Total: 2086.88 ms
+--------------------------------------------------
+  Time to first token: 0.07 s
+  Init to first token: 4.95 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 20 tokens in 46.139583ms duration.
+      Prefill Speed: 433.47 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 2.496362186s duration.
+      Decode Speed: 51.27 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798801137.999354   17430 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.29 ms
+    - Init Executor: 2081.86 ms
+    - Init LLM metadata: 0.61 ms
+    - Init Model assets: 3.58 ms
+    - Init Session: 0.05 ms
+    - Init Tokenizer: 69.57 ms
+    - Init Total: 2086.88 ms
+--------------------------------------------------
+  Time to first token: 0.07 s
+  Init to first token: 3.64 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 410.96 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 49.07 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000070b5c08670, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000070b5c083d0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000070b5c08910, name=LiteRT GPU
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000070b5c25390, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000070b5c5db00, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000070b5c5d5c0, name=LiteRT GPU
+EXIT_CODE=0
