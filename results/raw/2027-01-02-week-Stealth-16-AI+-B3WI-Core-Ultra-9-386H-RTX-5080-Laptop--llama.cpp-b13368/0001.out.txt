@@ -1,0 +1,40 @@
+<<< reply 1 >>>
+<think>
+Okay, the user wants to know what on-device AI means in simple terms. Let me start by breaking down the key terms. On-device AI refers to processing data locally on the device where it's used, rather than sending it to a cloud server. So, I need to explain that in a way that's easy to understand.
+
+First, I should mention that traditional AI models are trained on big data, but when you use them, the data might be sent back to the cloud. That's a problem because of privacy and data security. On-device AI is about doing the processing without sending the data to the cloud. 
+
+
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 238.81347410759176, "decode_tps": 318.1506180138383, "ttft_ms": 79.56, "outside": {"first_text_ms": 96.43500001402572, "last_text_ms": 495.22650003200397, "texts": 128, "end_ms": 495.35460001789033}}
+<<< reply 2 >>>
+<think>
+Okay, the user wants to know what on-device AI means in simple terms. Let me start by breaking down the key terms. On-device AI refers to processing data locally on the device where it's used, rather than sending it to a cloud server. So, I need to explain that in a way that's easy to understand.
+
+First, I should mention that traditional AI models are trained on big data, but when you use them, the data might be sent back to the cloud. That's a problem because of privacy and data security. On-device AI is about doing the processing without sending the data to the cloud. 
+
+
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 2027.964563987619, "decode_tps": 323.6353165127913, "ttft_ms": 9.369, "outside": {"first_text_ms": 23.62570003606379, "last_text_ms": 415.86870001628995, "texts": 128, "end_ms": 415.9802999929525}}
+<<< reply 3 >>>
+<think>
+Okay, the user wants to know what on-device AI means in simple terms. Let me start by breaking down the key terms. On-device AI refers to processing data locally on the device where it's used, rather than sending it to a cloud server. So, I need to explain that in a way that's easy to understand.
+
+First, I should mention that traditional AI models are trained on big data, but when you use them, the data might be sent back to the cloud. That's a problem because of privacy and data security. On-device AI is about doing the processing without sending the data to the cloud. 
+
+
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 1794.1454202077432, "decode_tps": 299.6830910305087, "ttft_ms": 10.59, "outside": {"first_text_ms": 23.164100013673306, "last_text_ms": 446.73929997952655, "texts": 128, "end_ms": 446.8023999943398}}
+<<< reply 4 >>>
+<think>
+Okay, the user wants to know what on-device AI means in simple terms. Let me start by breaking down the key terms. On-device AI refers to processing data locally on the device where it's used, rather than sending it to a cloud server. So, I need to explain that in a way that's easy to understand.
+
+First, I should mention that traditional AI models are trained on big data, but when you use them, the data might be sent back to the cloud. That's a problem because of privacy and data security. On-device AI is about doing the processing without sending the data to the cloud. 
+
+
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 1984.956122022566, "decode_tps": 320.0766167649579, "ttft_ms": 9.572, "outside": {"first_text_ms": 22.776300029363483, "last_text_ms": 419.5037000463344, "texts": 128, "end_ms": 419.5713000372052}}
+<<< reply 5 >>>
+<think>
+Okay, the user wants to know what on-device AI means in simple terms. Let me start by breaking down the key terms. On-device AI refers to processing data locally on the device where it's used, rather than sending it to a cloud server. So, I need to explain that in a way that's easy to understand.
+
+First, I should mention that traditional AI models are trained on big data, but when you use them, the data might be sent back to the cloud. That's a problem because of privacy and data security. On-device AI is about doing the processing without sending the data to the cloud. 
+
+
+{"prompt_tokens": 19, "reply_tokens": 128, "prefill_tps": 1998.3172065628944, "decode_tps": 303.140970098843, "ttft_ms": 9.508, "outside": {"first_text_ms": 34.46320001967251, "last_text_ms": 453.3610000507906, "texts": 128, "end_ms": 453.3950000186451}}

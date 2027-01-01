@@ -1,0 +1,13 @@
+{"what": "began", "at": "2027-01-02T03:28:33.382301+09:00", "launch": "r1.1"}
+{"what": "ended", "at": "2027-01-02T03:28:39.835545+09:00", "launch": "r1.1", "exit": 0, "how": "ok", "records": ["0001.json"]}
+{"what": "began", "at": "2027-01-02T03:29:14.206945+09:00", "launch": "r2.1"}
+{"what": "ended", "at": "2027-01-02T03:29:19.164480+09:00", "launch": "r2.1", "exit": 0, "how": "ok", "records": ["0002.json"]}
+{"what": "began", "at": "2027-01-02T03:29:52.685250+09:00", "launch": "r2.2"}
+{"what": "ended", "at": "2027-01-02T03:29:57.745096+09:00", "launch": "r2.2", "exit": 0, "how": "ok", "records": ["0003.json"]}
+{"what": "began", "at": "2027-01-02T03:30:31.268585+09:00", "launch": "r1.2"}
+{"what": "ended", "at": "2027-01-02T03:30:37.724952+09:00", "launch": "r1.2", "exit": 0, "how": "ok", "records": ["0004.json"]}
+{"what": "began", "at": "2027-01-02T03:31:11.209436+09:00", "launch": "r1.3"}
+{"what": "ended", "at": "2027-01-02T03:31:17.783490+09:00", "launch": "r1.3", "exit": 0, "how": "ok", "records": ["0005.json"]}
+{"what": "began", "at": "2027-01-02T03:31:51.281490+09:00", "launch": "r2.3"}
+{"what": "ended", "at": "2027-01-02T03:31:56.265791+09:00", "launch": "r2.3", "exit": 0, "how": "ok", "records": ["0006.json"]}
+{"what": "closed", "at": "2027-01-02T03:31:56.280061+09:00", "how": "done"}
