@@ -52,8 +52,57 @@ def beside(table, pick, pool, selected, spec, choice):
     return words
 
 
+def here(n):
+    return tuple(n[k] for k in F.BASE) + (n["runtime"],)
+
+
+def marks_of(lists):
+    """Each mark of a file, also a name or a revision that it was recorded under: all the marks of that file."""
+    known = defaultdict(set)
+    for line in lists.get("files", {}).values():
+        marks = {mark for mark in (line.get("mark"), *(line.get("also") or ())) if mark}
+        for mark in marks:
+            known[mark] |= marks
+    return known
+
+
+def untimed(table, pick, timed, known):
+    """What stands beside a reply speed: each kind of file once, with the first ground that fits."""
+    n, answers, notes = pick.get(F.SPEED), table.answers, {}
+    for line in table.rules("forms", n["machine"], n["processor"], F.SPEED) if n else ():
+        if any(line[k] not in ("*", n[k]) for k in ("runtime", "model", "task")):
+            continue
+        if table.aliases.get(line["file"], line["file"]) not in ("*", n["file"]["mark"]):
+            continue
+        other = line["other"] if isinstance(line["other"], list) else [line["other"]]
+        files = [{mark} | known.get(mark, set()) for mark in other]
+        if any(marks & timed[here(n)] for marks in files):
+            continue
+        if all(any(answers.get(mark, {}).get("ok") is False for mark in marks) for marks in files):
+            continue
+        text = "another public file may decode faster and was not timed in this task: " + line["name"]
+        notes.setdefault(text, dict(text=text, measure=F.SPEED, ground=line["says"]))
+    return list(notes.values())
+
+
+def labels(table, words, pick, timed, known):
+    asides = table.words(*pick.values())
+    def part(group):
+        return output.labels(group, pick, asides, table.catalog["measure"])
+    notes = [] if table.orders else untimed(table, pick, timed, known)
+    if not notes:
+        return part(words)
+    before = {k: ms for k, ms in words.items() if k[0] < FORM}
+    after = {k: ms for k, ms in words.items() if k[0] >= FORM}
+    return part(before) + notes + part(after)
+
+
 def finish(table):
     """The last words of every cell, those of the lengths, and all of them in their order."""
+    timed, known = defaultdict(set), marks_of(table.lists)
+    if not table.orders:
+        for n in table.view["numbers"].values():
+            timed[here(n)].add(n["file"]["mark"])
     for row in table.view["rows"]:
         for c in row["cells"].values():
             for v, words in c["beside"].items():
@@ -62,7 +111,7 @@ def finish(table):
                     for reason in sorted(table.effects[v].get(n["id"], ())):
                         if reason != F.UNRECORDED:
                             words[19, reason].append(m)
-                c["beside"][v] = output.labels(words, pick, table.words(*pick.values()), table.catalog["measure"])
+                c["beside"][v] = labels(table, words, pick, timed, known)
         name_the_next(table, row)
 
 

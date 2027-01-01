@@ -259,6 +259,7 @@ new-table-selftest-1	1	python next/check/tests/test_digits.py	Numbers and compar
 new-table-selftest-1	3	python next/check/tests/test_end_log.py	The checker notices a whole reply time that does not say whether it was timed, added up or left out because the engine wrote on.
 new-table-selftest-1	2	python next/check/tests/test_launch_facts.py	The checker detects file and model details that disagree with the original launches.
 new-table-selftest-1	1	python next/check/tests/test_named_words.py	Labels repeat the runtime name only when readers need it to identify a run.
+new-table-selftest-1	1	python next/check/tests/test_untimed.py	The check works out by itself where another file was not timed.
 new-table-selftest-1	1	python next/check/tests/test_releases.py	The check works out by itself which release is new on a machine and since when.
 new-table-selftest-1	6	python next/check/tests/test_order_evidence.py	The evidence for a speed ranking includes prompt time, reply length and timing gaps.
 new-table-selftest-1	5	python next/check/tests/test_orders.py	The checker notices a comparison in a table that should show numbers alone.
@@ -346,6 +347,7 @@ new-table-selftest-2	4	python next/tests/test_elapsed.py	The time of a whole rep
 new-table-selftest-2	1	python next/tests/test_elsewhere.py	Moving records with their logs preserves the measurements read from them.
 new-table-selftest-2	137	python next/tests/test_folders.py	Combining folders gives the same table regardless of input order or duplicate records.
 new-table-selftest-2	1	python next/tests/test_for_page.py	Page preparation adds the correct links, commands, labels and number precision.
+new-table-selftest-2	1	python next/tests/test_untimed.py	A number says that another public file of its runtime was not timed there, until it is.
 new-table-selftest-2	30	python next/tests/test_new_releases.py	A wrong line about a new release goes and the page still goes out.
 new-table-selftest-2	2	python next/tests/test_interactions.py	Warnings, answer checks and shared settings work together when choosing results.
 new-table-selftest-2	272	python next/tests/test_make.py	The build command validates output paths and recovers from interrupted or failed stages.

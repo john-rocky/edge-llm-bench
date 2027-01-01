@@ -18,7 +18,7 @@ RULES = {
     "beside": "ordered warnings, short measures, stronger alternatives",
     "days": "day by view, first day on row",
     "answers": "text or fallback of the matching answers line",
-    "uncoloured": "reasons to leave a reply speed without colour, in answers, passes, estimate order",
+    "uncoloured": "reasons to leave a reply speed without colour, in answers, unchecked, passes, estimate order",
     "orders": "orders is false, so pairs and widths are empty and comparison fields must be absent",
     "source": "first record path with optional source_base",
     "notes": "unusable passes and distinct launch notes",

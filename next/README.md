@@ -50,7 +50,8 @@ To measure a model of your own and see it in the table, read [ADDING.md](ADDING.
   holds at least a tenth of its weights. Widths up to 4 bits count as 4, those from 5 to 8 as 8. **Details** shows the mix.
 - **Newest** shows the newest release of each runtime that was measured on the line; where a newer one is left out, **Details** says why.
   **Fastest decode** shows, for each runtime, the set of runs with the highest Decode speed, among its complete sets whose answers passed the
-  check and, unless its answers failed the check, the set that Newest shows. A set with a warning takes part only where nothing better placed does. **Same day** shows the newest day
+  check and, unless its answers failed the check, the set that Newest shows. Apart from that set, one with a warning takes part only where nothing
+  better placed does. Where no release has a complete set, one with too few runs stands and says so. **Same day** shows the newest day
   on which at least two runtimes ran on one device.
 - **Total time** starts when the program asks the runtime for a reply and ends when the call returns. If no clock says when it returned, we add
   the engine’s own times for that pass up to the last token. Where our program stopped its clock and the engine wrote on, no whole time is shown,

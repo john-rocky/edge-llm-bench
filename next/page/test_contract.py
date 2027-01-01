@@ -664,6 +664,11 @@ BAD_EDITS = [
     (NUMBER + "runs", False, "numbers[1].runs"),
     (NUMBER + "settings", [], "numbers[1].settings"),
     (NUMBER + "notes", ["a", {}], "numbers[1].notes[1]"),
+    (NUMBER + "uncoloured", [], "numbers[1].uncoloured"),
+    (NUMBER + "uncoloured", ["unknown"], "numbers[1].uncoloured"),
+    (NUMBER + "uncoloured", ["unchecked", "unchecked"], "numbers[1].uncoloured"),
+    (NUMBER + "uncoloured", ["answers", "unchecked"], "answers and unchecked"),
+    (NUMBER + "uncoloured", ["unchecked", "passes", "answers"], "answers and unchecked"),
     (NUMBER + "values", DELETE, "numbers[1].values: expected an object"),
     (NUMBER + "values.bogus", {"v": 0}, "bogus is not listed in measures"),
     (NUMBER + "values.decode_tps", DELETE, "number 1, which has no value for it"),
@@ -693,6 +698,9 @@ GOOD_EDITS = [
     (CELL + "extra", "unrecognized"),
     ("rows.1.cells.litert-lm", {"why": {"*": "Unavailable."}}),          # a cell without a number may have no list
     (NUMBER + "extra", {"nested": [None, {"runtime": "anything"}]}),
+    (NUMBER + "uncoloured", ["unchecked"]),
+    (NUMBER + "uncoloured", ["unchecked", "passes", "estimate"]),
+    (NUMBER + "uncoloured", ["answers", "passes", "estimate"]),
     (VALUE + "extra", "new data"),
     ("made.link", ""),
     ("models.0.link", DELETE),
@@ -1038,6 +1046,25 @@ class VersionEdits(unittest.TestCase):
                 change(edited, field, bad)
                 cell["beside"]["newest"] = [edited]
                 self.assertIn("beside.newest[0].letter", "\n".join(faults(view)))
+
+    def test_ground_only_with_head(self):
+        view = load(SAMPLES / "16-changes.json")
+        cell = view["rows"][0]["cells"]["llama-cpp"]
+        note = dict(text="earlier build", measure="decode_tps", ground="newer build failed")
+        head = dict(note, head=True)
+        cell["beside"] = {"newest": [head, dict(head, measure="ttft_ms", letter=True)]}
+        self.assertEqual(faults(view), [])
+        path = "rows[0] (qwen3-4b, 4bit), runtime llama-cpp.beside.newest"
+        cell["beside"]["newest"] = [head, dict(head, ground="newer build unavailable")]
+        self.assertEqual(faults(view), [path + "[1]: said twice"])
+        for bad in (None, False, 1, [], {}, "", " \t"):
+            with self.subTest(ground=bad):
+                cell["beside"]["newest"] = [dict(head, ground=bad)]
+                self.assertEqual(faults(view), [path + "[0].ground: expected nonempty text"])
+        for bad in (note, dict(note, head=False), dict(note, head=1), dict(note, details=True)):
+            with self.subTest(note=bad):
+                cell["beside"]["newest"] = [bad]
+                self.assertIn(path + "[0].ground:", "\n".join(faults(view)))
 
     def test_unsettled_form(self):
         view = load(SAMPLES / "16-changes.json")

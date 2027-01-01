@@ -3,10 +3,12 @@
 import argparse
 import csv
 import difflib
+import functools
 import hashlib
 import json
 import os
 import re
+import sys
 import unicodedata
 from collections import namedtuple
 from contextlib import contextmanager
@@ -74,7 +76,7 @@ _EXTRA = {
     "notes": "link table about",
     "words": "about letter",
     "short_names": "program about",
-    "forms": "times build about",
+    "forms": "times build about other name",
     "cautions": "unknown percent wide machine processor runtime task measure reply bytes about",
     "bounds": "low high times estimated settle with for takes about",
     "repairs": "about",
@@ -454,11 +456,11 @@ def _references(name, row):
             if key not in [f"kind:{kind}" for kind in MACHINES]: yield "machines", key
         for field in ("model", "processor", "task", "runtime"):
             for key in engines.choices(row["when"].get(field, [])): yield field + "s", key
-    if name == "cautions":
+    if name in ("cautions", "forms"):
         yield from ((k + "s", row[k]) for k in _PLACES if row.get(k, "*") != "*" and not (k == "machine" and row[k] in [f"kind:{kind}" for kind in MACHINES]))
     if name == "asides":
         yield from (("measures", k) for part in (row, *row.get("order", [])) for k in (*part.get("measures", []), *part.get("also_at", [])))
-    if name == "files":
+    if name == "files" or name == "forms" and row["model"] != "*":
         yield "models", row["model"]
     if name == "tasks":
         yield from (("measures", k) for k in row.get("numbers", []))
@@ -466,8 +468,6 @@ def _references(name, row):
         yield from (("facts", k) for k in row.get("when" if name == "columns" else "facts", {}))
     elif name == "bounds":
         yield "measures", row["measure"]
-    elif name == "forms":
-        yield from ((k + "s", row[k]) for k in ("runtime", "machine", "processor", "model", "task", "measure") if row[k] != "*")
     else:
         for field in _LISTS.get(name, _BY_ID)[0].split():
             if field + "s" in _LISTS and field + "s" != name and row[field] != "*":
@@ -696,6 +696,8 @@ class Lists(dict):
                 return f"{at}: Give the listed packages of {row['runtime']} with the engine at {row['release']}."
             return
         for target, key in _references(name, row):
+            if name == "forms" and target == "machines" and key.startswith("kind:") and any(m.get("kind") == key[5:] for m in self.get(target, {}).values()):
+                continue
             ref = self.get(target, {}).get(key)
             if ref is None:
                 msg = f"{at}: unknown {target[:-1]} {key!r}. Add it to {target}.jsonl."
@@ -706,8 +708,8 @@ class Lists(dict):
                 self.notes.append(msg)
             elif name == "columns" and not ref["apart"]:
                 return f'{at}: {key!r} has "apart":false. Remove it from "when".'
-        if name == "forms" and row["file"] != "*" and row["file"] not in self._marks:
-            return f'{at}: no file has the mark {row["file"]!r}. Give a "mark" or an "also" of files.jsonl, or "*" for every file.'
+        if name == "forms" and (error := fields.form_error(row, self._marks)):
+            return f"{at}: {error}"
         if name == "columns":
             pattern = _signature(row["when"])
             if pattern in patterns:
@@ -870,6 +872,32 @@ def read(*folders, broken="stop", _changes=None):
     if lists.broken and broken != "keep":
         raise BrokenList("\n".join(lists.broken))
     return lists
+
+@functools.cache
+def _counted_answers():
+    """{mark: its line of `answers`} as the published counts of right answers give it today."""
+    root = _HERE.parent
+    if not (root / "results/school-maths").is_dir():
+        print("results/school-maths is not here. The verdicts on model files are those of next/lists/answers.jsonl, which can be older than the last count.", file=sys.stderr)
+        return {}
+    if str(root) not in sys.path:
+        sys.path.append(str(root))
+    try:
+        from next import answers_list
+        return {mark: json.loads(line) for mark, line in answers_list.counted_lines()}
+    except Exception as e:
+        raise BrokenList(f"The verdicts on model files cannot be made from results/school-maths: {type(e).__name__}: {e}") from e
+
+
+def answers(lists):
+    """{mark: its line of `answers`}. Where the repository's own lists are read, its counts speak and not the file, which can be older than they are:
+    a file that failed a count made since would still pass on the page. The user's own line for a mark lies over both."""
+    rows, shipped = lists.get("answers", {}), _HERE / "lists"
+    if shipped not in [Path(f).resolve() for f in getattr(lists, "_folders", ())]:
+        return rows
+    own = {mark for mark in rows if shipped not in Path(lists.where("answers", mark).rpartition(":")[0]).resolve().parents}
+    return {**rows, **{mark: {**rows.get(mark, {}), **line} for mark, line in _counted_answers().items() if mark not in own}}
+
 
 def aside_of(lists, text):
     """The line of `asides` for a word beside a number: the one with this very text, else the most exact one whose * stands for a part of it."""

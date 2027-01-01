@@ -595,10 +595,13 @@ class _Check:
             self.uncoloured(number["uncoloured"], where + ("uncoloured",))
 
     def uncoloured(self, reasons, where):
-        """Why the page's colour passes over a number: some of three reasons, each once."""
+        """A number without colour has at least one reason, each given once."""
         reasons = self.array(reasons, where)
-        if not reasons or any(reason not in ("answers", "passes", "estimate") for reason in reasons) or len(reasons) != len(set(map(str, reasons))):
-            self.error(where, "expected answers, passes or estimate, one at least and each once")
+        allowed = ("answers", "unchecked", "passes", "estimate")
+        if not reasons or any(reason not in allowed for reason in reasons) or len(reasons) != len(set(reasons)):
+            self.error(where, "expected answers, unchecked, passes or estimate, one at least and each once")
+        elif "answers" in reasons and "unchecked" in reasons:
+            self.error(where, "answers and unchecked cannot stand together")
 
     def number_refs(self, refs, where, newest_first=False):
         seen = set()
@@ -752,6 +755,10 @@ class _Check:
                         self.error(path + (i, "details"), "a word stands in the head or in the details, not in both")
                     if "letter" in note and (note["letter"] is not True or note.get("head") is not True):
                         self.error(path + (i, "letter"), "expected true with head set to true")
+                    if "ground" in note:
+                        self.fields(note, path + (i,), ("ground",))
+                        if note.get("head") is not True:
+                            self.error(path + (i, "ground"), "only a word of the head has a ground")
                     if "short" in note:
                         if not _text(note["short"]):
                             self.error(path + (i, "short"), "expected nonempty text")

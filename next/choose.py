@@ -26,7 +26,7 @@ by_runtime, newest_first = selection.by_runtime, selection.newest_first
 
 class Table:
     def __init__(self, lists, options, made):
-        self.lists, self.asides = lists, lists.get("asides", {})
+        self.lists, self.asides, self.answers = lists, lists.get("asides", {}), read_lists.answers(lists)
         self.aliases = {mark: line["mark"] for line in lists.get("files", {}).values() if line.get("mark")
                         for mark in line.get("also", ()) if not mark.startswith(F.WEAK_MARKS)}
         self.missing_lists = [f"The list {k} is missing" for k in F.DEPENDENCIES if k not in lists]
@@ -163,7 +163,7 @@ class Table:
         for i, signature in enumerate(order, 1):
             cell, group = signature[0], groups[signature]
             group.sort(key=lambda t: clock(t[0]))
-            n = measurements.aggregate(group, i, self.catalog["machine"][cell[0]], self.lists.get("answers", {}), self.catalog["measure"])
+            n = measurements.aggregate(group, i, self.catalog["machine"][cell[0]], self.answers, self.catalog["measure"])
             n.update(asked=self.catalog["task"][group[0][0]["task"]].get("tokens"), packages=read_lists.package_set(self.lists, group[0][0]))
             n["counted_by"] = n["program"] if n["program"] in self.catalog["runtime"][n["runtime"]].get("counted_apart", ()) else None
             n["asides"] = [*n["asides"], *([] if self.orders else output.told_of(n))]
@@ -172,8 +172,8 @@ class Table:
             n["words"] = list(output.words(n, self.words(n), self.catalog["measure"]))
             self.view["numbers"][str(i)] = n
             rows[cell[:-1]].append(n)
-            self.available[cell[:2]].add(cell[-1])
             if not n["apart"]:
+                self.available[cell[:2]].add(cell[-1])
                 self.other[cell[:4], cell[-1]][cell[-2]] = self.instances[cell[-2]]["label"]
             for x, *_ in group:
                 self.where[x["id"]] = [i]
@@ -234,7 +234,7 @@ class Table:
         everything = by_runtime(ns)
         ns = [n for n in ns if not n["apart"]]
         pools = by_runtime(ns)
-        available = self.available[fields[:2]] | self.failures[fields].keys()
+        available = self.available[fields[:2]] | everything.keys() | self.failures[fields].keys()
         for r in sorted(available, key=lambda k: self.rank(["runtime"], [k])):
             ids = [n["id"] for n in selection.by_program(everything.get(r, []))]
             row["cells"][r] = dict(all=ids, best={}, show={}, why={}, beside={})
@@ -301,6 +301,7 @@ class Table:
         kind = self.catalog["machine"].get(machine, {}).get("kind")
         places = (machine, "kind:" + kind, "*") if kind else (machine, "*")
         return [s for s in self.lists.get(name, {}).values()
+                if name != "forms" or self.orders == ("other" not in s)
                 if s.get("machine", "*") in places and s.get("processor", "*") in (processor, "*")
                 and s.get("measure", "*") in (measure, "*")]
 

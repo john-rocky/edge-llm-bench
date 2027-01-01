@@ -66,6 +66,36 @@ def identity(x):
     return [x["file"]["mark"]] + [draft_key(x) if f == AUXILIARY_FILE else x.get(f) for f in GROUP] + [bool(x.get("apart"))]
 
 
+def form_error(row, marks):
+    """Check a line of forms once the files and their other marks are known."""
+    if row["file"] != "*" and row["file"] not in marks:
+        return f'no file has the mark {row["file"]!r}. Give a "mark" or an "also" of files.jsonl, or "*" for every file.'
+    if "other" not in row:
+        if "name" in row:
+            return 'Give "name" only with "other".'
+        return
+    other = row["other"] if isinstance(row["other"], list) else [row["other"]]
+    if not other:
+        return 'Give "other" at least one mark of files.jsonl.'
+    for mark in other:
+        file = marks.get(mark) if isinstance(mark, str) else None
+        if not file:
+            return f'unknown mark {mark!r} in "other". Give a mark of files.jsonl.'
+        if file.get("model") != row["model"]:
+            return f'the file {mark!r} in "other" is not of the model {row["model"]!r}. Write a line for each model.'
+        if file.get("public") is False:
+            return f'the file {mark!r} in "other" is not public.'
+    if row["measure"] != SPEED or row["release"] != "*" or "build" in row:
+        return f'Use "measure":"{SPEED}", "release":"*" and no "build" with "other".'
+    name = row.get("name")
+    if not isinstance(name, str) or not name.strip() or name.lstrip()[0].isdigit():
+        return 'Give "name" in words that do not begin with a digit.'
+    if row["times"] is not None:
+        return 'Use "times":null with "other".'
+    if not row["says"].strip():
+        return 'Give the grounds in "says".'
+
+
 def stands_behind(machines, machine, shown):
     """Follow the behind links and return the last machine with displayed rows, or None."""
     found, seen = None, set()

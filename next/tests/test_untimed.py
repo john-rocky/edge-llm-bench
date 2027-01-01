@@ -1,0 +1,212 @@
+"""What the table can say of a public file that has no number here."""
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from next import for_page, read_lists
+from next.check.placement import placed
+from next.page import contract
+from next.test_read_lists import Folder
+from next.tests.test_choose import LISTS, NEXT, PROMPT, REPLY, TOTAL, run, sample, serialized
+from next.tests.test_plain import Plain
+
+PREFIX = "another public file may decode faster and was not timed in this task: "
+FORM = dict(id="other", machine="*", processor="*", runtime="reed", model="finch", task="*",
+            file="leaf", release="*", measure=REPLY, times=None, other="stem",
+            name="a smaller file", says="it was faster on Daisy")
+WORD = dict(text=PREFIX + FORM["name"], measure=REPLY, ground=FORM["says"])
+
+
+def words(cell, mode):
+    return [w for w in cell.get("beside", {}).get(mode, []) if PREFIX in str(w)]
+
+
+class Untimed(Plain):
+    def setUp(self):
+        super().setUp()
+        self.form = FORM.copy()
+        self.lists["forms"] = {"other": self.form}
+        self.shown_run = run("shown", release=2, day="2026-02-02", passes=[sample(50, 2600, 128)] * 2)
+
+    def expect(self, wanted, *xs):
+        view, _, where = self.table([self.shown_run, *xs])
+        self.assertEqual(len(view["numbers"]), len(xs) + 1)
+        cell, = [r["cells"]["reed"] for r in view["rows"] if where["shown"][0] in r["cells"].get("reed", {}).get("all", [])]
+        self.assertTrue({"newest", "fastest"} <= cell["show"].keys())
+        for mode in cell["show"]:
+            self.assertEqual(cell["show"][mode][REPLY], where["shown"][0])
+            self.assertEqual(words(cell, mode), wanted, mode)
+        return view
+
+    def test_a_any_number_here_counts(self):
+        self.lists["machines"]["tulip"]["complete"] = {"*": dict(launches=1, passes=2)}
+        self.form["other"] = ["twig", "stem"]
+        for case in ({}, dict(bits="8"), dict(passes=[sample(60, 2000, 128)]),
+                     dict(release=1, day="2026-02-01"), dict(apart="kept for Details")):
+            with self.subTest(case=case):
+                settings = dict(release=2, day="2026-02-02", passes=[sample(40, 3000, 128)] * 2) | case
+                self.expect([], run("other", mark="stem", **settings))
+        self.expect([WORD])
+
+    def test_b_a_number_elsewhere_does_not_count(self):
+        for elsewhere in (dict(machine="daisy"), dict(task="song"), dict(runtime="ash"),
+                          dict(processor="root"), dict(model="hawk")):
+            with self.subTest(elsewhere=elsewhere):
+                self.expect([WORD], run("other", mark="stem", day="2026-02-02", **elsewhere))
+
+    def test_c_the_file_itself(self):
+        self.form.update(file="*", other=["stem", "twig"])
+        self.expect([WORD])
+        self.shown_run["file"]["mark"] = "stem"
+        self.expect([])
+
+    def test_another_mark_of_the_same_file(self):
+        file = self.lists["files"]["frond"]
+        file["also"] = [*file["also"], "name:org/repo/old"]
+        for mark in (file["mark"], file["also"][0]):
+            self.form["other"] = mark
+            self.expect([WORD])
+            for timed in (file["mark"], *file["also"]):
+                with self.subTest(mark=mark, timed=timed):
+                    self.expect([], run("other", mark=timed))
+            for failed in (file["mark"], file["also"][0]):
+                with self.subTest(mark=mark, failed=failed):
+                    self.lists["answers"][failed] = dict(ok=False)
+                    self.expect([])
+                    self.form["other"] = [mark, "twig"]
+                    self.expect([WORD])
+                    self.form["other"] = mark
+                    del self.lists["answers"][failed]
+
+    def test_a_launch_without_a_number_does_not_count(self):
+        broken = run("other", mark="stem", passes=[])
+        view, _, where = self.table([self.shown_run, broken])
+        self.assertIsInstance(where["other"], str)
+        self.assertEqual(words(view["rows"][0]["cells"]["reed"], "newest"), [WORD])
+
+    def test_d_one_name_for_two_models(self):
+        self.lists["forms"]["hawk"] = dict(FORM, id="hawk", model="hawk", other=["twig"], says="faster on Tulip")
+        view = self.expect([WORD], run("hawk", model="hawk"))
+        row, = [r for r in view["rows"] if r["model"] == "hawk"]
+        for mode in ("newest", "fastest"):
+            self.assertEqual(words(row["cells"]["reed"], mode), [dict(WORD, ground="faster on Tulip")])
+
+    def test_e_failed_answers(self):
+        self.form["other"] = "bark"
+        self.expect([])
+        for other in ("stem", "twig"):
+            self.form["other"] = ["bark", other]
+            self.expect([WORD])
+
+    def test_f_orders_pass_over_the_line(self):
+        xs = [run("one", speed=10), run("two", "ash", speed=30)]
+        old = {k: v for k, v in FORM.items() if k not in ("other", "name")}
+        for forms in ({}, {"old": dict(old, id="old", file="*", says="was quicker elsewhere")}):
+            self.lists["forms"] = forms
+            before = serialized(self.table(xs, orders=True))
+            self.lists["forms"] = {"other": self.form, **forms}
+            self.assertEqual(serialized(self.table(xs, orders=True)), before)
+
+    def test_only_the_measure_shown_by_that_number(self):
+        self.form.update(machine="kind:Bud", processor="iris", task="verse")
+        self.lists["forms"].update(later=dict(self.form, says="a later ground"),
+                                   total=dict(self.form, measure=TOTAL, says="a shorter time"),
+                                   never=dict(self.form, measure=PROMPT))
+        xs = [self.shown_run, run("old", speed=80, mark="twig")]
+        self.lists["answers"]["twig"] = dict(ok=True)
+        cell = self.table(xs)[0]["rows"][0]["cells"]["reed"]
+        self.assertEqual(words(cell, "newest"), [WORD])
+        self.assertEqual(words(cell, "fastest"), [])
+
+    def test_two_programs_supply_different_measures(self):
+        self.lists["runtimes"]["reed"]["counted_apart"] = ["read", "other"]
+        self.form.update(measure="*", other="twig")
+        self.lists["forms"]["second"] = dict(self.form, id="second", file="stem", measure=REPLY, says="on Iris")
+        a = run("prompt", passes=[sample(50, 2600, 128, prefill_tps=100)])
+        b = run("reply", program="other", mark="stem", passes=[sample(60, 3000, 128, prefill_tps=90)])
+        view, _, where = self.table([a, b])
+        cell = view["rows"][0]["cells"]["reed"]
+        self.assertEqual(cell["show"]["fastest"], {PROMPT: where["prompt"][0], REPLY: where["reply"][0], TOTAL: where["reply"][0]})
+        self.assertEqual(words(cell, "fastest"), [dict(WORD, ground="on Iris")])
+        self.assertEqual(words(self.table([a])[0]["rows"][0]["cells"]["reed"], "fastest"), [dict(WORD)])
+
+    def test_no_reply_speed_no_sentence(self):
+        for measure in ("*", REPLY, TOTAL):
+            self.form["measure"] = measure
+            view, _, where = self.table([run("a", speed=None)])
+            cell = view["rows"][0]["cells"]["reed"]
+            self.assertNotIn(REPLY, cell["show"]["newest"])
+            self.assertEqual(words(cell, "newest"), [])
+
+    def test_every_field_has_to_fit(self):
+        for field, value in dict(runtime="ash", processor="root", machine="kind:Petal", model="hawk",
+                                 task="song", file="twig", measure=PROMPT).items():
+            with self.subTest(field=field):
+                self.lists["forms"] = {"other": dict(FORM, **{field: value})}
+                self.expect([])
+        self.lists["forms"] = {"other": dict(FORM, runtime="*", model="*", file="*", measure="*")}
+        self.expect([WORD])
+
+    def test_ground_and_place(self):
+        self.lists["words"] = read_lists.read(NEXT / "lists")["words"]
+        self.shown_run.update(context=None)
+        view = self.expect([WORD])
+        cell = view["rows"][0]["cells"]["reed"]
+        self.assertEqual(cell["beside"]["newest"], [WORD, "context not recorded"])
+        written = for_page.place(view, self.lists, [])
+        self.assertEqual(placed(view, written, self.lists), [])
+        written["made"]["at"] = "2026-03-01T00:00:00Z"
+        note, = words(written["rows"][0]["cells"]["reed"], "newest")
+        self.assertEqual(note, dict(WORD, head=True, letter=True))
+        self.assertEqual(contract.faults(written), [])
+        for wrong in ("", 42):
+            note["ground"] = wrong
+            self.assertTrue(any("ground" in s for s in contract.faults(written)))
+
+
+class Forms(Folder):
+    def test_h_the_bad_line_is_named_and_left_out(self):
+        mark = "sha256:" + "1" * 64
+        valid = dict(FORM, file="*", other=mark)
+        for key, value in (("file", "unknown"), ("other", "unknown"), ("other", [mark, "unknown"]), ("other", []),
+                           ("other", None), ("other", [None]), ("name", None), ("name", ""),
+                           ("name", "  "), ("name", 4), ("name", "4 bit"), ("times", 1.2),
+                           ("times", None), ("says", None), ("says", ""), ("says", "  "), ("measure", "*"), ("measure", TOTAL),
+                           ("release", "r1"), ("build", "gpu"), ("model", "*"), ("model", "hawk")):
+            with self.subTest(key=key, value=value):
+                bad = dict(valid, id="bad")
+                if value is None:
+                    del bad[key]
+                else:
+                    bad[key] = value
+                path = self.put("forms", valid, bad)
+                lists = read_lists.read(LISTS, self.root)
+                self.assertEqual(list(lists["forms"]), ["other"])
+                fault, = lists.faults
+                self.assertIn(f"{path}:2:", fault)
+                self.assertIn(key, fault)
+                if "unknown" in str(value):
+                    self.assertIn("unknown", fault)
+
+    def test_marks_kinds_and_a_list_of_marks(self):
+        mark, alias = ("sha256:" + c * 64 for c in "12")
+        self.put("forms", dict(FORM, file=mark, machine="kind:Windows", other=[alias]),
+                 dict(FORM, id="second", file="*", machine="kind:Bud", other=mark))
+        lists = read_lists.read(LISTS, self.root)
+        self.assertEqual(lists.faults, [])
+        self.assertFalse(any("forms.jsonl" in s for s in lists.notes))
+        self.assertEqual(list(lists["forms"]), ["other", "second"])
+
+    def test_a_private_file_is_not_offered(self):
+        mark = "sha256:" + "1" * 64
+        file, = [line for line in read_lists.read(LISTS)["files"].values() if line["mark"] == mark]
+        self.put("files", dict(file, public=False))
+        self.put("forms", dict(FORM, file="*", other=mark))
+        lists = read_lists.read(LISTS, self.root)
+        self.assertEqual(list(lists["forms"]), [])
+        self.assertIn("not public", lists.faults[-1])
+
+
+if __name__ == "__main__":
+    unittest.main()

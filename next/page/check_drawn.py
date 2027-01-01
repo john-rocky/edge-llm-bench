@@ -271,6 +271,7 @@ class Document(HTMLParser):
             self.hidden.append(e)
         for key in a:
             if key in {"style", "title", "aria-label", "aria-labelledby", "aria-description", "role",
+                       "id", "aria-describedby", "aria-details",
                        "data-change", "data-left", "data-differ", "data-set", "data-part",
                        "data-line", "data-details", "data-folded", "data-row", "data-history",
                        "data-more-of", "data-about", "data-apart", "data-link", "data-place",
@@ -1783,7 +1784,7 @@ def plain_controls(report, doc, words, switches, available, on):
     for e in doc.origins["role"]:
         if (e.tag, e.attrs["role"]) not in (("p", "status"), ("button", "button")):
             report.fault("unexpected role", e.attrs, "native role")
-    for e in doc.origins["aria-labelledby"] + doc.origins["aria-description"]:
+    for e in doc.origins["aria-description"]:
         report.fault("accessible label", e.attrs, "visible caption")
 
 
@@ -2312,6 +2313,16 @@ def labelled(text, labels):
     return text + (": " + " / ".join(f'"{x}"' for x in labels) if labels else "")
 
 
+def paired_brackets(text):
+    stack = []
+    for char in text:
+        if char in "([":
+            stack.append(")" if char == "(" else "]")
+        elif char in ")]" and (not stack or stack.pop() != char):
+            return False
+    return not stack and not re.search(r"\(\s*\)|\[\s*\]", text)
+
+
 def release_name(number):
     return number.get("label") or brief(number["release"])
 
@@ -2543,7 +2554,7 @@ class Grid:
         # Freeze the list order before the body is sorted. Each occurrence
         # counts, including two measures that refer to the same record.
         numbers = {}
-        uncoloured = set()
+        uncoloured = {}
         releases = collections.defaultdict(list)
         self.dates = {}
         self.green = False
@@ -2556,8 +2567,9 @@ class Grid:
                         continue
                     n = self.view["numbers"][str(ref)]
                     numbers[row["id"], t, m] = row
-                    if not self.cat.orders and m == DECODE and n.get("uncoloured"):
-                        uncoloured.add((row["id"], t, m))
+                    if (not self.cat.orders and m == DECODE and n.get("uncoloured")
+                            and (self.colour or n["uncoloured"] != ["unchecked"])):
+                        uncoloured[row["id"], t, m] = n["uncoloured"]
                     releases[t, m].append(release_name(n))
                     dates.append(printed_date(n))
                     self.green |= self.winning(row["cells"][t], m)
@@ -2572,10 +2584,11 @@ class Grid:
         self.releases = {col: frequent(values) for col, values in releases.items()}
         self.words_at(numbers, uncoloured)
 
-    def words_at(self, numbers, uncoloured=()):
+    def words_at(self, numbers, uncoloured=None):
         # A carrier always keeps the unabridged text. Assign display
         # destinations first, then visit recipients in reading order.
         self.titles = {k: {} for k in numbers}
+        self.stars = set(uncoloured or ())
         assigned = collections.defaultdict(list)
         for key, row in numbers.items():
             line, t, m = key
@@ -2593,7 +2606,12 @@ class Grid:
                     caption = caption[len(self.labels["runtime"][owner])+2:]
                 else:
                     dest = key
-                assigned[dest].append((caption, text, whole, own, needs_letter(entry, m)))
+                is_letter = needs_letter(entry, m)
+                # An untimed file keeps the star unless unchecked answers are its only reason.
+                if (is_letter and dest in self.stars and
+                        (not entry.get("ground") or uncoloured[dest] == ["unchecked"])):
+                    self.stars.remove(dest)
+                assigned[dest].append((caption, text, whole, own, is_letter))
 
         self.codes, self.letters = {}, collections.defaultdict(list)
         marks, titles, values = {}, collections.defaultdict(dict), collections.defaultdict(list)
@@ -2638,9 +2656,6 @@ class Grid:
         for name, code in marks.items():
             caption = name + (": " + ", ".join(values[name]) if values[name] else "")
             self.said.append(("data-mark", code, labelled(caption, word_labels[name]), " · ".join(titles[name])))
-        # A common note can replace an ordinary star, but an uncoloured
-        # Decode number must still carry a mark even with the switch off.
-        self.stars = {key for key in uncoloured if not self.codes[key]}
         common = self.common_words(numbers, ordinary, marked)
         if self.stars:
             self.said.append(("data-stars", "*", self.words["star"], None))
@@ -2805,6 +2820,10 @@ class Grid:
         report.same("data-why", "data-why" in a, ref is None, *where)
         title = clean(a.get("title", ""))
         nodes = list(td.inside())
+        for source, attr, targets in self.references.get(td, ()):
+            label = clean(" ".join(e.text() for e in targets if e))
+            if None in targets or label not in (source.text(), td.text(), title):
+                report.fault("accessible label", (attr, source.attrs[attr], label), source.text(), *where)
         reason = explanation(cell, self.v, m, self.words) if ref is None else ""
         yet = ref is None and self.is_yet(row, rid, reason)
         report.same("data-yet", "data-yet" in a, yet, *where)
@@ -3024,6 +3043,16 @@ class Grid:
 
     def check(self, doc):
         report = self.report
+        self.references = collections.defaultdict(list)
+        ids = {e.attrs["id"]: e for e in doc.origins["id"]}
+        for attr in ("aria-describedby", "aria-labelledby", "aria-details"):
+            for e in doc.origins[attr]:
+                cell = e if e.tag == "td" else e.ancestor("td")
+                if cell and "data-row" in cell.attrs:
+                    targets = [ids.get(name) for name in e.attrs[attr].split()]
+                    self.references[cell].append((e, attr, targets))
+                elif attr == "aria-labelledby" and not self.cat.orders:
+                    report.fault("accessible label", e.attrs, "visible caption")
         for e in doc.hidden:
             if "data-new-release" not in e.attrs:
                 report.fault("hidden " + e.tag, (e.attrs, e.text()), "visible in draw")
@@ -3175,6 +3204,12 @@ class Grid:
     def below(self, table, blocks, first, differences):
         report = self.report
         row, said, notes = self.tails[table]
+
+        def block(node, name):
+            blocks[node] = name
+            for img in node.inside("img"):
+                report.same("image alt", clean(img.attrs.get("alt", "")), "", row)
+
         anchor = table.parent if table.parent.has("scroll") else table
         siblings = anchor.parent.elements()
         following = [e for e in siblings[siblings.index(anchor)+1:] if "data-new-release" not in e.attrs]
@@ -3183,7 +3218,7 @@ class Grid:
             if not box or box.tag != "div" or "data-said" not in box.attrs:
                 report.fault("words below table", box.tag if box else "", "div data-said", row)
             else:
-                blocks[box] = "[said]"
+                block(box, "[said]")
                 lines = box.elements()
                 report.same("said paragraphs", len(lines), len(said), row)
                 report.same("extra said text", box.text(skip=("p",)), "", row)
@@ -3205,7 +3240,7 @@ class Grid:
         actual = []
         while following and "data-note" in following[0].attrs:
             e = following.pop(0)
-            blocks[e] = "[note]"
+            block(e, "[note]")
             actual.append((e.tag, e.attrs["data-note"], e.text()))
         report.same("table notes", actual, [("p", i, text) for i, text in notes], row)
         if first:
@@ -4205,9 +4240,12 @@ class Grid:
         words, reasons = {}, {}
         for entry, text in self.entries(cell or {}):
             mid = entry.get("measure")
+            text = labelled(text, entry.get("labels", ()))
+            if ground := entry.get("ground"):
+                text += f" ({ground})"
             for m in active:
                 if not mid or mid == m:
-                    words.setdefault(labelled(text, entry.get("labels", ())), set()).add(m)
+                    words.setdefault(text, set()).add(m)
         for m in self.mids:
             if m not in active:
                 reason = explanation(cell, self.v, m, self.words)
@@ -4215,24 +4253,30 @@ class Grid:
         return list(words.items()) + list(reasons.items())
 
     def about(self, line, row, t, texts):
-        # Match the entire line, so stray words from unselected measures
-        # or another view cannot hide between otherwise correct texts.
-        gap = r"[\s:;,·•|/—–.()\[\]-]*"
-        pattern = re.escape(clean(self.labels["runtime"][t])) + gap
+        # Match one word at a time so a long gap cannot be split and retried.
+        said = line.text(skip=("summary",))
+        gap = r"[\s:;,·•|/—–.()\[\]-]*?"
+
+        def after(starts, word):
+            part = re.compile(gap + re.escape(clean(word)))
+            return {match.end() for i in starts if (match := part.match(said, i))}
+
+        runtime = clean(self.labels["runtime"][t])
+        starts = {len(runtime)} if said.startswith(runtime) else set()
         expected = []
         last = None
         for text, mids in texts:
             labels = [clean(self.labels["measure"][m]) for m in self.mids if m in mids]
-            prefix = gap.join(map(re.escape, labels)) + gap
+            prefix = starts
+            for label in labels:
+                prefix = after(prefix, label)
             needed = len(mids) < len(self.mids)
             expected.append((labels if needed else [], text))
             if not needed or mids == last:
-                prefix = "(?:" + prefix + ")?"
-            pattern += prefix + re.escape(clean(text)) + gap
+                prefix = prefix | starts
+            starts = after(prefix, text)
             last = mids
-        # A long text stands whole behind a summary that only begins it.
-        said = line.text(skip=("summary",))
-        if not re.fullmatch(pattern, said):
+        if not paired_brackets(said) or not any(re.fullmatch(gap, said[i:]) for i in starts):
             self.report.fault("about words and reasons", said, expected, row, t)
 
     def sentences(self, row, text, tr):

@@ -1149,6 +1149,9 @@ jobs:
       - name: Labels repeat the runtime name only when readers need it to identify a run.
         if: ${{ !cancelled() }}
         run: python next/check/tests/test_named_words.py
+      - name: The check works out by itself where another file was not timed.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_untimed.py
       - name: The check works out by itself which release is new on a machine and since when.
         if: ${{ !cancelled() }}
         run: python next/check/tests/test_releases.py
@@ -1424,6 +1427,9 @@ jobs:
       - name: Page preparation adds the correct links, commands, labels and number precision.
         if: ${{ !cancelled() }}
         run: python next/tests/test_for_page.py
+      - name: A number says that another public file of its runtime was not timed there, until it is.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_untimed.py
       - name: A wrong line about a new release goes and the page still goes out.
         if: ${{ !cancelled() }}
         run: python next/tests/test_new_releases.py

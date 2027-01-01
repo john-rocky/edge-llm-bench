@@ -1,6 +1,7 @@
 """Ask stand-ins through the three chat paths. No program, network or model file is needed."""
 import concurrent.futures
 import contextlib
+import copy
 import datetime
 import errno
 import hashlib
@@ -9,6 +10,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import struct
 import sys
@@ -1578,6 +1580,39 @@ class AnswerList(unittest.TestCase):
                 self.assertEqual(self.made_up({"light": light, "mlx-w4e8": 266}), {"light": ok, "mlx-w4e8": True})
         self.assertIs(self.made_up({"heavy": 200, "mlx-w4e8": 266})["heavy"], True)     # it is not lighter
         self.assertIs(self.made_up({"heavy": 200, "mlx-w4e8": 266, "mlx-w8": 266})["heavy"], False)     # held against the one of its own size
+
+    def test_a_table_goes_by_the_counts_and_not_by_an_older_list(self):
+        """A list that was made before the last count still passes the files that fail by it. Neither the table nor its checker may believe it."""
+        from next import read_lists
+        from next.check import stand_in, table
+        from next.choose import choose
+        lists = read_lists.read()
+        failed = {mark for mark, line in lists["answers"].items() if not line["ok"]}
+        self.assertTrue(failed)
+        for line in lists["answers"].values():
+            line["ok"] = True
+        model = {mark: file["model"] for file in lists["files"].values() for mark in (file["mark"], *file.get("also", ()))}
+        timed = dict(n=1, counts=True, role="later", prompt_tokens=1024, reply_tokens=256, values={"decode_tps": dict(v=20, how="timed")})
+        launches = [dict(id=mark, source=[f"{i}.json"], machine="SM-S942Q", processor="cpu", model=model[mark], task="native-benchmark-1024x256", unit="phone", system="16",
+                         set="2026-12-31", start=f"2026-12-31T0{i}:00:00Z", day="2026-12-31", program="read", runtime="llama.cpp", release="b13368", order=[13368],
+                         release_day=None, file=dict(mark=mark, name=mark[7:15], public=True, bits="4"), conditions=dict(bits="4", draft=False, context="usual", reply="later"),
+                         settings={}, purpose="cell", context=2048, draft=None, passes=[timed], notes=[], broken=None, command="go") for i, mark in enumerate(sorted(failed), 1)]
+        options = {"orders": False}
+        view, pairs = choose(copy.deepcopy(launches), lists, options)[:2]
+        inputs = stand_in.produce(copy.deepcopy(launches), lists, options)[2]
+        faults = lambda: [text for f in table.faults(launches, lists, view, pairs, inputs, options, today=False) if re.search("checked|answers|well-formed", text := f["text"])]
+        self.assertEqual({n["file"]["mark"]: n.get("checked") for n in view["numbers"].values()}, dict.fromkeys(failed, False))
+        self.assertEqual(faults(), [])
+        next(iter(view["numbers"].values()))["checked"] = True
+        self.assertIn("checked", " ".join(faults()))
+
+    def test_a_users_own_line_lies_over_the_counts(self):
+        from next import read_lists
+        mark = next(mark for mark, line in read_lists.read()["answers"].items() if not line["ok"])
+        with tempfile.TemporaryDirectory() as own:
+            Path(own, "answers.jsonl").write_text(json.dumps(dict(mark=mark, ok=True, text="looked at by hand")) + "\n", encoding="utf-8")
+            line = read_lists.answers(read_lists.read(*read_lists.layers(own)))[mark]
+        self.assertEqual((line["ok"], line["text"]), (True, "looked at by hand"))
 
     def test_only_a_count_changes_a_verdict(self):
         """`bits` and the list of files have a lighter MLX file all the time. It decides nothing until its answers are counted."""

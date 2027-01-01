@@ -892,8 +892,8 @@ class PlainTests(unittest.TestCase):
         del next(row for row in self.view["rows"] if row["id"] == "z")["cells"]["z"]
         self.assertEqual(self.green(self.draw(colour=1)), [])
 
-    def test_the_three_reasons(self):
-        for reason in ("answers", "passes", "estimate"):
+    def test_the_four_reasons(self):
+        for reason in ("answers", "unchecked", "passes", "estimate"):
             with self.subTest(reason=reason):
                 self.setUp()
                 self.speeds(a=100.0, z=97.0)
@@ -906,6 +906,76 @@ class PlainTests(unittest.TestCase):
                 self.assertEqual(self.green(self.draw(colour=1)), [])
         self.record("a")["uncoloured"] = []
         self.assertEqual(len(self.green(self.draw(colour=1))), 2)
+
+    def test_unchecked_keeps_other_marks(self):
+        cells = self.view["rows"][2]["cells"]
+        for rt in ("a", "z"):
+            self.record(rt)["uncoloured"] = ["unchecked"]
+        cells["a"]["beside"]["now"] = [dict(text="Trial", letter=True)]
+        cells["z"]["beside"]["now"] = ["Another day"]
+        for colour in (False, True):
+            page = self.draw(colour=colour, measure="decode_tps")
+            letter = page.places()["z", "a"]
+            self.assertTrue(letter.find("sup"))
+            self.assertFalse(letter.find("button", "data-star"))
+            self.assertTrue(page.places()["z", "z"].find("button", "data-star"))
+
+    def test_ground_in_details_only(self):
+        text = "another public file may decode faster and was not timed in this task: a Q4_0 file"
+        ground = "on the desktop (rev 2), with 1,024 tokens in and 256 out, it beat <default> in speed & memory use"
+        note = dict(text=text, head=True, letter=True, measure="decode_tps", ground=ground)
+        self.view["rows"][2]["cells"]["z"]["beside"]["now"] = [note]
+        page = self.draw(open=["z"])
+        cell = page.places()["z", "z"]
+        self.assertEqual([s.text for s in cell.find("sup")], ["a"])
+        self.assertEqual(cell.attrs["title"], "rev-0 · Dec 27 · " + text)
+        line, = page.find("p", "data-mark")
+        self.assertEqual((line.text, line.attrs["title"]), ("a " + text, text))
+        details, = page.find("tr", "data-details")
+        self.assertEqual([li.text for li in details.find("li", "data-about")], [f"Zulu · {text} ({ground})"])
+        self.assertEqual(page.text.count(ground), 1)          # whole at once, however long
+        self.assertFalse(details.find("li", "data-about")[0].find("summary"))
+
+    def test_a_ground_leaves_the_star(self):
+        """A word with a ground says nothing of why a number has no colour; one about bits, or unchecked answers alone, as before."""
+        file = dict(text="another file was not timed", head=True, letter=True, measure="decode_tps", ground="faster on a desktop")
+        bits = dict(text="37% 4 bit", letter=True)
+        for reasons, words, colour, star in (
+                (["passes"], [file], False, True), (["passes"], [file], True, True), (["passes", "unchecked"], [file], True, True),
+                (["unchecked"], [file], True, False), (["unchecked"], [file], False, False), (["passes"], [bits], True, False),
+                (["passes"], [bits, file], True, False), ([], [file], True, False)):
+            with self.subTest(reasons=reasons, words=len(words), colour=colour):
+                self.record("z")["uncoloured"] = reasons
+                self.view["rows"][2]["cells"]["z"]["beside"]["now"] = words
+                cell = self.draw(colour=colour, measure="decode_tps").places()["z", "z"]
+                self.assertTrue(cell.find("sup"))
+                self.assertEqual(bool(cell.find("button", "data-star")), star)
+
+    def test_one_letter_for_two_grounds(self):
+        text = "another file was not timed"
+        grounds = {"z": "faster on a desktop", "y": "faster on a phone"}
+        for row in self.view["rows"][2:4]:
+            note = dict(text=text, head=True, letter=True, measure="decode_tps", ground=grounds[row["id"]])
+            row["cells"]["z"]["beside"]["now"] = [note]
+        page = self.draw(open=list(grounds))
+        self.assertEqual([p.text for p in page.find("p", "data-mark")], ["a " + text])
+        for row in grounds:
+            self.assertEqual([s.text for s in page.places()[row, "z"].find("sup")], ["a"])
+        about = {li.attrs["data-about"]: li.text for li in page.find("li", "data-about")}
+        for row, ground in grounds.items():
+            self.assertEqual(about[row + " z"], f"Zulu · {text} ({ground})")
+
+    def test_bytes_without_ground(self):
+        note = dict(text="earlier build", head=True)
+        self.view["rows"][2]["cells"]["z"]["beside"]["now"] = [note, "warm start"]
+        code = "return p.draw(view, state, words);"
+        before = node(self.view, code, open=["z"])
+        line = '<li data-about="z z"><strong>Zulu</strong> · earlier build · warm start</li>'
+        self.assertEqual(before.count(line), 1)
+        note["ground"] = "newer build failed"
+        after = node(self.view, code, open=["z"])
+        expected = line.replace("earlier build", "earlier build (newer build failed)")
+        self.assertEqual(after, before.replace(line, expected))
 
     def test_no_other_measure_has_the_colour(self):
         self.view.update(contract=3, together=[item("both", "Both", measures=["decode_tps", "time"])])

@@ -354,6 +354,13 @@ A line of `forms` tells of another public form of a runtime that was measured to
 `runtime`, `machine`, `processor`, `model`, `task`, `release`, `file` and `measure` (each an id or `*`, `file` the mark of its content),
 how many `times` as fast (null where nobody says it), and in `says` the rest of the sentence "another public form of <the runtime> ...".
 
+A table without orders reads only the lines of `forms` with `other`, and a table with orders passes over them. Such a line names a public file that may decode
+faster than `file` and that nobody timed in the same task there: in `other` its mark in `files`, or several marks where any of them would do; in `name` the kind of file, in the same words for
+every model and not beginning with a digit; in `says` the ground, as "on the Mac Studio (M4 Max), with 1,024 tokens in and 256 out, it decoded 1.09 times as fast". It is for one `model`,
+with `"measure":"decode_tps"`, `"release":"*"` and `"times":null`. `machine` can be a kind, as `kind:Windows`.
+The sentence stands beside a reply speed while the table has no number of any of these files for the same machine, processor, model, task and runtime, whatever the release and
+also in Details alone. It is not there when all of these files failed the check of their answers. A file whose answers nobody checked can be named.
+
 The options are `across`, `bounds_asked`, `fastest_by`, `inside`, `links`, `orders`, `title`, `legend` and `source_base`. Each takes one kind of value.
 Another name or another kind breaks the list: a wrong `inside` could show what is not public.
 `fastest_by` says what the view for the fastest run goes by. With `reply` it is the reply speed: of the numbers that may stand there the one that writes

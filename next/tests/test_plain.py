@@ -51,6 +51,15 @@ class Plain(unittest.TestCase):
         return answers[0]
 
 
+class Columns(Plain):
+    def test_numbers_for_details_alone_give_other_rows_no_cell(self):
+        xs = [run("shown"), run("kept", "ash", model="hawk", apart="kept for Details")]
+        cells = {r["model"]: r["cells"] for r in self.table(xs)[0]["rows"]}
+        self.assertEqual({model: list(c) for model, c in cells.items()}, {"finch": ["reed"], "hawk": ["reed", "ash"]})
+        self.assertNotIn("show", cells["hawk"]["ash"])
+        self.assertEqual(len(cells["hawk"]["ash"]["all"]), 1)
+
+
 class Fastest(Plain):
     def two(self):
         """One is quicker at the whole reply, the other writes faster and waits longer for its first token."""

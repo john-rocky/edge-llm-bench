@@ -423,7 +423,7 @@ function smallType(rows, runtimes, { mode, measures, view, pair, state }) {
   const at = new Map();          // by line and column: { words: each with the whole texts behind it, texts: of all of them, rest: the others }
   const spot = (row, m, rt) => {
     const key = row.id + " " + column(m, rt);
-    if (!at.has(key)) at.set(key, { words: new Map(), texts: new Set(), sent: new Set(), rest: new Set(), labels: [], column: column(m, rt) });
+    if (!at.has(key)) at.set(key, { words: new Map(), texts: new Set(), sent: new Set(), rest: new Set(), grounded: new Set(), labels: [], column: column(m, rt) });
     return at.get(key);
   };
   const values = new Map();          // of a word that names another number: these numbers, each with its line
@@ -442,13 +442,14 @@ function smallType(rows, runtimes, { mode, measures, view, pair, state }) {
           if (entry.details || entry.measure && entry.measure !== m.id) continue;
           const about = subject(entry.text, view);
           const target = here.includes(about) ? about : rt;
-          const { words, texts, sent, rest } = spot(row, m, target);
+          const { words, texts, sent, rest, grounded } = spot(row, m, target);
           let word = entry.short ?? entry.text;
           if (about === target) word = word.slice(about.label.length + 2);          // a short form begins with the name, as its text does
           if (entry.letter === true || entry.holds?.includes(m.id)) {
             const { kind, value } = split(word);
             words.set(kind, (words.get(kind) ?? new Set()).add(entry.text));
             texts.add(entry.whole);
+            if (entry.ground) grounded.add(kind);
             if (entry.labels) spot(row, m, target).labels.push([kind, entry.labels]);
             if (value) values.set(kind, [...values.get(kind) ?? [], [row, value]]);
             continue;
@@ -488,8 +489,11 @@ function smallType(rows, runtimes, { mode, measures, view, pair, state }) {
   const whole = new Map();          // by word: every text that it stands for
   let stars = false;
   for (const row of rows) for (const m of measures) for (const rt of runtimes) {
-    // A number that the colour passes over says so beside it, also where the word stands below the table once for most of its numbers.
-    const bare = !view.orders && m.id === colour.measure && Boolean(view.numbers[shown(lookup(row.cells, rt.id), mode.id, m.id)]?.uncoloured?.length);
+    // Unchecked answers alone call for a star only while the colour is on.
+    const reasons = !view.orders && m.id === colour.measure &&
+      view.numbers[shown(lookup(row.cells, rt.id), mode.id, m.id)]?.uncoloured || [];
+    const other = reasons.some(reason => reason !== "unchecked");
+    const bare = other || state.colour && reasons.length > 0;
     const place = bare ? spot(row, m, rt) : at.get(row.id + " " + column(m, rt));
     if (!place) continue;
     const words = [...place.words.keys()];
@@ -507,7 +511,9 @@ function smallType(rows, runtimes, { mode, measures, view, pair, state }) {
       const known = common.some(c => c.word === word && c.columns.includes(place.column));
       if (known || words.some(other => other.includes(word))) place.rest.delete(word);
     }
-    place.star = place.rest.size > 0 || bare && ![...place.words].length;
+    // That another file was not timed says nothing of why this number has no colour.
+    const left = [...place.words.keys()];
+    place.star = place.rest.size > 0 || bare && !left.length || other && left.every(word => place.grounded.has(word));
     stars ||= place.star;
   }
   return { letters, values, labels, whole, common, stars, of: (row, m, rt) => at.get(row.id + " " + column(m, rt)) };
@@ -535,7 +541,7 @@ function isBest(cell, measure, { mode, pair, state }) {
 }
 
 // The runtimes whose number is coloured in this line: with two numbers or more, the fastest one and those close behind it, from the numbers alone.
-// The file names the numbers that never have a colour (its `uncoloured`: a failed answer, too few passes, an estimate). Where one of them is the fastest, the line has none.
+// Any reason in `uncoloured` rules out green. Where such a number is fastest, the line has no green.
 function coloured(row, { view, state, mode, measures, runtimes }) {
   const measure = state.colour && measures.find(m => m.id === colour.measure);
   if (!measure) return new Set();
@@ -804,13 +810,16 @@ function aboutNumbers(row, runtimes, ctx) {
     const cell = lookup(row.cells, rt.id);
     const notes = new Map();
     const reasons = new Map();
+    const grounded = new Set();          // these are read here or nowhere: never folded
     function add(messages, text, m) {
       if (!messages.has(text)) messages.set(text, new Set());
       messages.get(text).add(m);
     }
-    for (const { whole, measure } of besides(cell, ctx)) {
+    for (const { whole, measure, ground } of besides(cell, ctx)) {
+      const text = ground ? `${whole} (${ground})` : whole;
+      if (ground) grounded.add(text);
       for (const m of measures) {
-        if ((!measure || measure === m.id) && shown(cell, mode.id, m.id) != null) add(notes, whole, m);
+        if ((!measure || measure === m.id) && shown(cell, mode.id, m.id) != null) add(notes, text, m);
       }
     }
     for (const m of measures) {
@@ -822,7 +831,7 @@ function aboutNumbers(row, runtimes, ctx) {
     for (const [text, group] of messages) {
       const prefix = group.size === measures.length ? "" :
         measures.filter(m => group.has(m)).map(m => esc(m.label)).join(", ") + ": ";
-      texts.push(prefix + longText(text));
+      texts.push(prefix + (grounded.has(text) ? esc(text) : longText(text)));
     }
     lines.push(`<li data-about="${esc(row.id)} ${esc(rt.id)}"><strong>${esc(rt.label)}</strong> · ${texts.join(" · ")}</li>`);
   }

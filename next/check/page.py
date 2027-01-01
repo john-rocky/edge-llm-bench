@@ -6,6 +6,7 @@ from fractions import Fraction
 from .limits import ahead, exact, label, multiplier, value_text
 from .compare import compare, width, needed, COST, HELP
 from .evidence import helper, LABELLED
+from .forms import untimed
 from .words import apart_from_numbers, collect, render, aside_texts
 from .rank import REPLY, holding, weak_reply
 
@@ -56,7 +57,7 @@ def form(b, z, m):
     fitting = []
     for line in b.lines("forms").values():
         told = [line.get(k,"*") for k in FORM]
-        if all(t in step for t,step in zip(told,steps)):
+        if "other" not in line and all(t in step for t,step in zip(told,steps)):
             fitting.append(([step.index(t) for t,step in zip(told,steps)],line))
     return min(fitting,key=lambda t:t[0],default=(None,{}))[1]
 
@@ -270,7 +271,7 @@ def sections(replay, key, ref, mixed):
     return [render(b, picks, part) for part in (warnings, releases, details, lengths, widths)]
 
 
-def annotations(replay, key, ref, mixed):
+def annotations(replay, key, ref, mixed, notes):
     b = replay.book
     row, mode, rt = key
     picks = replay.places[key].picks
@@ -283,6 +284,7 @@ def annotations(replay, key, ref, mixed):
         if n and m in n.incomplete and n.incomplete[m] != n.short:
             short.append(dict(measure=m,text=n.incomplete[m]))
         if not b.orders:
+            turned.extend(word.copy() for word in notes.get((n,m), ()))
             continue
         for outside in (False,True):
             text = stronger_text(replay,key,m,n,outside)
@@ -436,7 +438,7 @@ def row_reasons(replay):
 
 class Page:
     def __init__(self, replay):
-        b = replay.book
+        b, notes = replay.book, untimed(replay)
         self.compares = [dict(id="all",label="All runtimes")]
         self.best_in = defaultdict(dict)
         self.beside = {}
@@ -461,7 +463,7 @@ class Page:
                 mixed = len({n.ctx for n in shown}) > 1
                 for rt in cells:
                     key = row,mode,rt
-                    self.beside[key] = annotations(replay,key,ref,mixed)
+                    self.beside[key] = annotations(replay,key,ref,mixed,notes)
                 if b.orders:
                     self.add_marks(replay, row, mode, cells)
 

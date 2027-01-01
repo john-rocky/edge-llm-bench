@@ -328,7 +328,7 @@ def ordered(ns):
 
 class Evidence:
     def lines(self, name):
-        return self.lists.get(name, {})
+        return read_lists.answers(self.lists) if name == "answers" else self.lists.get(name, {})
 
     def short_name(self, rt, x):
         """The label of a release's line. The text of the line can end in the build, which a launch says in its settings."""

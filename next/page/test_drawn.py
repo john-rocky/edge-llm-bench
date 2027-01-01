@@ -1374,6 +1374,246 @@ class PrintedTest(unittest.TestCase):
                     checker.Catalogue(data)
 
 
+class DecodeStars(unittest.TestCase):
+    def draw(self, colour, stars, number, *, note=None, caption=None):
+        """Bolt is a little slower and unchecked. Arc has the number under test."""
+        view = plain_table()
+        row = next(r for r in view["rows"] if r["id"] == "blocked")
+        view["rows"] = [row]
+        view["made"].pop("link")
+        view["views"][0].pop("about")
+        slower = dict(uncoloured=["unchecked"], words=["answers not checked"])
+        for t, fields in (("b", slower), ("a", number)):
+            speed = view["numbers"][str(row["cells"][t]["all"][0])]
+            speed.pop("uncoloured", None)
+            speed.update(fields)
+        notes = note if isinstance(note, list) else [note] if note else []
+        if notes:
+            row["cells"]["a"]["beside"] = {"latest": notes}
+        words = json.loads(CHECK.with_name("words.json").read_bytes())
+        report = checker.Report(buffered=True)
+        cat = checker.Catalogue(view)
+        report.state = dict(cat.default, colour=colour, measure="decode_tps")
+        switch = words["noColour"] + " " + words["aboutColour"] if colour else words["colour"]
+        label = "measured with a caveat, see Details"
+        star = f'<button data-star="blocked" aria-label="{label}">*</button>'
+        headers = cells = said = ""
+        for t, name, speed in (("b", "Bolt", "9.9"), ("a", "Arc", "10.0")):
+            ref = row["cells"][t]["all"][0]
+            headers += (f'<th><button data-sort="{t}" data-by="decode_tps" aria-pressed="false" '
+                        f'title="{name} · Sort by this column"><span class="rt"><span>{name}</span></span>'
+                        '</button><small>v1</small></th>')
+            title = "v1 · Dec 27"
+            mark = star if t in stars else ""
+            if t == "a" and notes:
+                title += "".join(" · " + note["text"] for note in notes)
+                letters = [note["text"] for note in notes if note.get("letter")]
+                codes = "ab"[:len(letters)]
+                if codes:
+                    mark = f'<sup>{",".join(codes)}</sup>' + mark
+                for code, text in zip(codes, letters):
+                    said += f'<p data-mark="{code}" title="{text}"><sup>{code}</sup> {text}</p>'
+            best = " best" if colour and t == "a" and number.get("checked") else ""
+            cells += (f'<td data-row="blocked" data-runtime="{t}" data-measure="decode_tps" '
+                      f'data-number="{ref}" title="{title}"><div><span class="n{best}">'
+                      f'<b class="v">{speed}</b></span><span class="m">{mark}</span></div></td>')
+        if caption is None:
+            caption = bool(stars)
+        if caption:
+            said += f'<p data-stars><sup>*</sup> {label}</p>'
+        if said:
+            said = f'<div data-said>{said}</div>'
+        doc = checker.Document(f"""
+            <h1>Device tests</h1>Updated Jan 3 · fixture <button data-theme-button>Dark</button>
+            Machine Processor Task Measure View Find model {switch}
+            <table data-part="desk cpu"><thead><tr><th rowspan="2">Desk · CPU</th>
+            <th data-group="decode_tps" colspan="2">Decode tokens/s</th></tr>
+            <tr>{headers}</tr></thead><tbody><tr data-line="blocked"><th scope="row"><div>
+            <strong data-model title="Blocked">Blocked</strong><span title="Quantized">Quantized</span>
+            <small>Dec 27</small><button data-open="blocked" aria-expanded="false">Details</button>
+            </div></th>{cells}</tr></tbody></table>{said}<footer></footer>""")
+        checker.Grid(report, cat, words).check(doc)
+        self.assertEqual(report.places, 2)
+        return report
+
+    def test_marks_with_and_without_colour(self):
+        for name, number, off, on in (
+                ("unchecked", dict(uncoloured=["unchecked"]), "", "ba"),
+                ("few passes", dict(uncoloured=["unchecked", "passes"]), "a", "ba"),
+                ("estimate", dict(uncoloured=["unchecked", "estimate"]), "a", "ba"),
+                ("broken reply", dict(uncoloured=["answers"], words=["answers not checked"]), "a", "ba"),
+                ("failed", dict(uncoloured=["answers"], checked=False), "a", "ba"),
+                ("right", dict(checked=True), "", "b")):
+            for colour, stars in ((False, off), (True, on)):
+                with self.subTest(case=name, colour=colour):
+                    report = self.draw(colour, stars, number)
+                    self.assertEqual(report.count, 0, report.first)
+
+    def test_extra_star_with_colour_off(self):
+        off, on = [self.draw(colour, "b", dict(checked=True)) for colour in (False, True)]
+        self.assertRegex("\n".join(off.first), "runtime=b .*place button saw")
+        self.assertEqual(on.count, 0, on.first)
+
+    def test_missing_star_with_colour_on(self):
+        off, on = [self.draw(colour, "", dict(checked=True)) for colour in (False, True)]
+        self.assertRegex("\n".join(on.first), "runtime=b .*place button saw")
+        self.assertEqual(off.count, 0, off.first)
+
+    def test_other_reasons_need_a_star_in_both_states(self):
+        for reasons in (["answers"], ["passes"], ["estimate"], ["unchecked", "passes"], ["unchecked", "estimate"]):
+            for colour in (False, True):
+                with self.subTest(reasons=reasons, colour=colour):
+                    report = self.draw(colour, "b" if colour else "", dict(uncoloured=reasons))
+                    self.assertRegex("\n".join(report.first), "runtime=a .*place button saw")
+
+    def test_caption_only_with_a_star(self):
+        for colour in (False, True):
+            with self.subTest(colour=colour):
+                report = self.draw(colour, "b" if colour else "", dict(checked=True), caption=not colour)
+                self.assertIn("data-stars count", report.kinds)
+
+    def test_unchecked_with_its_own_mark(self):
+        for letter, off, on in ((False, "a", "ba"), (True, "", "b")):
+            for colour, stars in ((False, off), (True, on)):
+                with self.subTest(letter=letter, colour=colour):
+                    report = self.draw(colour, stars, dict(uncoloured=["unchecked"]),
+                                       note=dict(text="Warm", letter=letter))
+                    self.assertEqual(report.count, 0, report.first)
+
+    def test_ground_and_bits(self):
+        file = dict(text="Another file", head=True, letter=True, ground="Faster elsewhere")
+        bits = dict(text="Different bits", head=True, letter=True)
+        for reasons, notes, star in ((["passes"], [file], "a"), (["unchecked", "passes"], [file], "a"),
+                                     (["unchecked"], [file], ""), (["passes"], [bits], ""),
+                                     (["passes"], [file, bits], ""), (["passes"], [bits, file], "")):
+            for colour in (False, True):
+                with self.subTest(reasons=reasons, notes=notes, colour=colour):
+                    stars = ("b" if colour else "") + star
+                    report = self.draw(colour, stars, dict(uncoloured=reasons), note=notes)
+                    self.assertEqual(report.count, 0, report.first)
+        missing = self.draw(False, "", dict(uncoloured=["passes"]), note=file)
+        self.assertIn("place button", missing.kinds)
+        self.assertIn("data-stars count", missing.kinds)
+
+
+class DrawnGround(unittest.TestCase):
+    text = "another public file may decode faster and was not timed in this task: a Q4_0 file"
+    first = "on the Mac Studio (M4 Max) it was up to 1.10 times as fast"
+    second = "on the laptop it was up to 1.06 times as fast"
+
+    def setUp(self):
+        view = plain_table()
+        view["made"].pop("link")
+        view["views"][0].pop("about")
+        rows = {r["id"]: r for r in view["rows"]}
+        view["rows"] = []
+        body = ""
+        for rid, speed, ground in (("single", "10.0", self.first), ("blocked", "9.9", self.second),
+                                   ("tied", "10.0", None)):
+            row = rows[rid]
+            view["rows"].append(row)
+            cell = row["cells"]["b"]
+            row["cells"] = {"b": cell}
+            ref, = cell["all"]
+            word = dict(text=self.text, head=True, letter=True, measure="decode_tps")
+            if ground:
+                word["ground"] = ground
+            cell["beside"] = {"latest": [word]}
+            detail = self.text + (f" ({ground})" if ground else "")
+            body += f"""
+                <tr data-line="{rid}"><th scope="row"><div>
+                <strong data-model title="{rid.title()}">{rid.title()}</strong>
+                <span title="Quantized">Quantized</span><small>Dec 27</small>
+                <button data-open="{rid}" aria-expanded="true">Hide</button></div></th>
+                <td data-row="{rid}" data-runtime="b" data-measure="decode_tps" data-number="{ref}"
+                title="v1 · Dec 27 · {self.text}"><div><span class="n"><b class="v">{speed}</b></span>
+                <span class="m"><sup>a</sup></span></div></td></tr>
+                <tr data-details="{rid}"><td colspan="2">About the numbers shown
+                <ul><li data-about="{rid} b">Bolt: {detail}</li></ul>
+                <table><thead><tr><th>Runtime</th><th>Release</th><th>Day</th><th>Decode</th><th>Delay</th></tr></thead>
+                <tbody><tr data-more-of="{rid}" data-number="{ref}" data-shown="decode_tps wait">
+                <td>Bolt In the table above</td><td>v1</td><td>Dec 27</td><td>{speed}</td><td>10</td></tr></tbody>
+                </table>No command was recorded for these numbers.</td></tr>"""
+        self.cat = checker.Catalogue(view)
+        self.page = f"""
+            <h1>Device tests</h1>Updated Jan 3 · fixture <button data-theme-button>Dark</button>
+            Machine Processor Task Measure View Find model Colour the fastest
+            <table data-part="desk cpu"><thead><tr><th rowspan="2">Desk · CPU</th>
+            <th data-group="decode_tps">Decode tokens/s</th></tr>
+            <tr><th><button data-sort="b" data-by="decode_tps" aria-pressed="false"
+            title="Bolt · Sort by this column"><span class="rt"><span>Bolt</span></span></button>
+            <small>v1</small></th></tr></thead><tbody>{body}</tbody></table>
+            <div data-said><p data-mark="a" title="{self.text}"><sup>a</sup> {self.text}</p></div><footer></footer>"""
+
+    def check(self, before="", after="", fault=None, row=None):
+        page = self.page.replace(before, after, 1)
+        if fault:
+            self.assertNotEqual(page, self.page)
+        report = checker.Report(buffered=True)
+        report.state = dict(self.cat.default, measure="decode_tps", open=list(self.cat.rows))
+        words = json.loads(CHECK.with_name("words.json").read_bytes())
+        checker.Grid(report, self.cat, words).check(checker.Document(page))
+        self.assertEqual(report.kinds, {fault: 1} if fault else {}, report.first)
+        if row:
+            self.assertEqual(report.findings[0]["row"], row)
+
+    def test_one_letter_and_line_for_three_rows(self):
+        self.check()
+
+    def test_missing_ground(self):
+        self.check(f" ({self.first})", "", "about words and reasons", "single")
+
+    def test_other_rows_ground(self):
+        self.check(self.second, self.first, "about words and reasons", "blocked")
+
+    def test_ground_without_brackets(self):
+        self.check(f"({self.first})", self.first, "about words and reasons", "single")
+
+    def test_empty_brackets(self):
+        for brackets in ("()", "( )", "[]"):
+            with self.subTest(brackets=brackets):
+                self.check(self.text + "</li>", f"{self.text} {brackets}</li>", "about words and reasons", "tied")
+
+    def test_unpaired_brackets(self):
+        whole = f"{self.text} ({self.first})"
+        self.check(whole, f"[{whole}]")
+        for brackets in (")", "(]", "(", "([)]"):
+            with self.subTest(brackets=brackets):
+                self.check(f"({self.first})", f"({self.first}){brackets}", "about words and reasons", "single")
+
+    def test_long_gap(self):
+        report = checker.Report(buffered=True)
+        report.state = dict(self.cat.default, measure="decode_tps")
+        grid = checker.Grid(report, self.cat, {})
+        line = checker.Document("<li>Bolt: " + "." * 4000 + "!</li>").tags["li"][0]
+        start = time.process_time()
+        grid.about(line, self.cat.rows["tied"], "b", [(".", {"decode_tps"})])
+        self.assertLess(time.process_time() - start, 0.1)
+        self.assertEqual(report.kinds, {"about words and reasons": 1})
+
+    def test_number_points_at_another_ground(self):
+        self.page = self.page.replace(f"({self.second})", f'<span id="other">({self.second})</span>')
+        self.page = self.page.replace('class="v">10.0', 'class="v" id="own">10.0', 1)
+        for attr in ("aria-describedby", "aria-labelledby", "aria-details"):
+            with self.subTest(attr=attr):
+                self.check('<span class="n"', f'<span class="n" {attr}="own"')
+                self.check('<td data-row', f'<td {attr}="own other" data-row', "accessible label", "single")
+                self.check('<b class="v"', f'<b class="v" {attr}="other"', "accessible label", "single")
+
+    def test_image_below_table(self):
+        self.check("</p>", '<img alt=""></p>')
+        self.check("</p>", f'<img alt="{self.first}"></p>', "image alt")
+
+    def test_ground_below_table(self):
+        self.check("</p>", f" ({self.first})</p>", "data-mark text")
+
+    def test_ground_in_letter_title(self):
+        self.check('"><sup>a</sup> ', f' ({self.first})"><sup>a</sup> ', "letter title")
+
+    def test_ground_beside_number(self):
+        self.check(self.text + '">', self.text + f' ({self.first})">', "place title", "single")
+
+
 class DrawnTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
