@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from next.check.tests.test_v5 import Witness, RATE, TOTAL, cell, launch, sample
+from next.check.tests.test_v5 import Witness, RATE, TOTAL, cell, launch, number, sample
 from next.check.tests.test_sets import FEWER, run
 from next.check.tests.test_v10 import aside
 
@@ -153,6 +153,14 @@ class Orders(Witness):
         self.opt["orders"] = True
         self.good(launch(1), launch(2, speed=150, ms=100, day=2, asides=["heat"]))
         self.assertIn("a faster one is not shown: Hot", cell(self.view)["beside"]["fastest"])
+
+    def test_a_set_with_one_warning_more_stands_behind(self):
+        self.data["asides"] += [dict(aside("trial", "Trial"), views=["newest"]), dict(aside("odd", "Odd"), views=["*"])]
+        for one, two, newest, fastest in ((["heat"], ["heat", "trial"], 1, 2), (["heat"], ["odd"], 2, 2), (["heat", "odd"], ["odd", "trial"], 2, 2), (["heat"], ["heat", "odd"], 1, 1)):
+            with self.subTest(one=one, two=two):
+                self.good(launch(1, asides=one, settings=dict(threads=2)), launch(2, asides=two, settings=dict(threads=4), speed=150, ms=40))
+                shown = cell(self.view)["show"]
+                self.assertEqual((shown["newest"][RATE], shown["fastest"][RATE]), (number(self.view, newest), number(self.view, fastest)))
 
     def test_measure_specific_aside_and_context(self):
         self.opt["fastest_by"] = "measure"

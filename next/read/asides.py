@@ -110,7 +110,9 @@ def _record_words(r, mixed):
         yield "older way of measuring"
     if board._of_two_versions([r]):
         yield "comparison set"
-    if way == 3 or sampler_of(r) == "top1" or "sampler=top-1" in r.get("run_settings", "").split("; "):
+    # methodology/engine-settings.tsv calls it a trial where somebody chose LiteRT-LM's library for the CPU: by default the engine does, by the model file.
+    by_hand = {"sampler=top-1", "ynnpack=on", "ynnpack=off"} & set(r.get("run_settings", "").split("; "))
+    if way == 3 or sampler_of(r) == "top1" or by_hand:
         yield "trial setting"
     mode = board.of_package(r)
     # of_package returns "" for every other runtime too. Restrict the

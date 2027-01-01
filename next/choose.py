@@ -206,8 +206,11 @@ class Table:
         places = {k: i for i, k in enumerate(self.asides)} if lines else {}
         return sorted(lines, key=lambda w: (places.get(w.get("id"), len(places)), w["word"]))
 
+    def held(self, n, v):
+        return {w["word"] for w in self.words(n) if not w.get("measures") and ("*" in w["views"] or v in w["views"])}
+
     def behind(self, n, v):
-        return bool(n["asides"]) and any("*" in w["views"] or v in w["views"] for w in self.words(n) if not w.get("measures"))
+        return bool(n["asides"] and self.held(n, v))
 
     def wrong(self, n, m):
         return bool(n["asides"]) and any(w.get("wrong") and m in w.get("measures", (m,)) for w in self.words(n))
@@ -289,10 +292,8 @@ class Table:
         if not pool:
             why[v] = self.missing(fields, r, next((self.view["numbers"][str(i)]["apart"] for i in row["cells"][r]["all"]), None))
         elif not chosen:
-            reason = "No day on which two runtimes were measured together"
-            if day:
-                reason = F.OTHER_GROUP if any(n["day"] == day for n in pool) else "Not measured that day"
-            why[v] = F.FAILED if present else reason
+            that_day = F.OTHER_GROUP if any(n["day"] == day for n in pool) else "Not measured that day"
+            why[v] = F.FAILED if present else that_day if day else "No day on which two runtimes were measured together"
         elif len(chosen) < len(self.catalog["measure"]):
             why[v] = output.absent(chosen, self.catalog["measure"])
 

@@ -79,6 +79,11 @@ class Examples(unittest.TestCase):
         self.pair("trial setting", row(runtime="mlx-swift", platform="mac", cold_run="False",
                                       harness_stamp="app+mlx-step-64"), harness_stamp="app" + board.MLX_STEP)
 
+    def test_a_library_for_the_cpu_that_somebody_chose(self):
+        """By default LiteRT-LM takes the one that fits the model file."""
+        for switch in ("on", "off"):
+            self.pair("trial setting", row(runtime="litert-lm-cpu", run_settings=f"threads=4; ynnpack={switch}"), run_settings="threads=4")
+
     def test_build(self):
         r = row(platform="windows", runtime="litert-lm-cpu")
         self.pair("not the published package", r, harness_stamp="app+package")
@@ -230,7 +235,7 @@ def reference(rows, observed):
             way = board._mlx_way(r)[0]
             if board.pass_state(r) == board.NEW_ENGINE or board._older_way(r) or way in (1, 2):
                 found.add("older way of measuring")
-            if way == 3 or "+litert-top1" in r["harness_stamp"]:
+            if way == 3 or "+litert-top1" in r["harness_stamp"] or re.search(r"(^|; )ynnpack=o(n|ff)(;|$)", r.get("run_settings") or ""):
                 found.add("trial setting")
     if observed:
         raise AssertionError("Unexpected extra calls to arm_row")
@@ -273,7 +278,7 @@ class Public(unittest.TestCase):
         different = [k for k in expected.keys() | actual.keys() if expected.get(k) != actual.get(k)]
         self.assertEqual(different[:5], [])
         counts = Counter(name for names in actual.values() for name in names)
-        self.assertEqual(len(actual), 10283)
+        self.assertEqual(len(actual), 10293)
 
 
 if __name__ == "__main__":

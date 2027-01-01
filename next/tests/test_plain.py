@@ -176,6 +176,35 @@ class NoOrders(Plain):
                 self.assertEqual(bool(said(orders, "fastest", asides=["odd"])), orders)
                 self.assertTrue(said(orders, "newest", release=2, day="2026-02-02", mark="twig"))
 
+    def test_a_set_with_one_word_more_stands_behind(self):
+        """Every set has a word that holds it back. One set has another word too, so it stands behind the first although it is faster. With a word each, the time decides."""
+        lines = [dict(id="heat", label="heat", views=["*"]), dict(id="trial", label="trial", views=["newest"]), dict(id="odd", label="odd", views=["*"])]
+        self.lists["asides"] = {line["id"]: line for line in lines}
+        slow, fast = [sample(40, 3000, 128)], [sample(60, 2000, 128)]
+        for one, two, newest, fastest in ((["heat"], ["heat", "trial"], "one", "two"), (["heat"], ["odd"], "two", "two"),
+                                          (["heat", "odd"], ["odd", "trial"], "two", "two"), (["heat"], ["heat", "odd"], "one", "one")):
+            with self.subTest(one=one, two=two):
+                view, _, where = self.table([run("one", asides=one, passes=slow, settings=dict(threads=2)), run("two", asides=two, passes=fast, settings=dict(threads=4))])
+                shown = view["rows"][0]["cells"]["reed"]["show"]
+                self.assertEqual((shown["newest"][REPLY], shown["fastest"][REPLY]), (where[newest][0], where[fastest][0]))
+
+    def test_a_setting_that_somebody_chose_for_a_trial(self):
+        """The usual setting stands before it in every view, although the trial is faster, also where both sets have the same other word."""
+        lists = read_lists.read(NEXT / "lists")["asides"]
+        self.lists["asides"] = {k: lists[k] for k in ("trial setting", "clock ceiling fell")}
+        for other in ([], ["clock ceiling fell"]):
+            usual = run("usual", asides=other, passes=[sample(12, 9000, 128)], settings=dict(library="both"))
+            trial = run("trial", asides=[*other, "trial setting"], passes=[sample(24, 6000, 128)], settings=dict(library="one", switch="off"))
+            with self.subTest(other=other):
+                view, _, where = self.table([usual, trial])
+                cell = view["rows"][0]["cells"]["reed"]
+                self.assertEqual({v: cell["show"][v][REPLY] for v in ("newest", "fastest")}, dict.fromkeys(("newest", "fastest"), where["usual"][0]))
+                self.assertIn(where["trial"][0], cell["all"])
+                self.assertIn("trial setting", view["numbers"][str(where["trial"][0])]["words"])
+                view, _, where = self.table([trial])
+                self.assertEqual(view["rows"][0]["cells"]["reed"]["show"]["newest"][REPLY], where["trial"][0])
+                self.assertIn("trial setting", view["rows"][0]["cells"]["reed"]["beside"]["newest"])
+
     def marks(self, x, **options):
         view, _, where = self.table([x], **options)
         return view["numbers"][str(where[x["id"]][0])].get("uncoloured")

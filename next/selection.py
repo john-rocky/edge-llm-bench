@@ -132,6 +132,12 @@ def eligible(ns):
     return [n for n in ns if n["checked"] is not False] or ns
 
 
+def foremost(ns, held):
+    """The numbers that stand behind no other. One stands behind another where it has a word that the other lacks and lacks none that the other has."""
+    words = {n["id"]: held(n) for n in ns}
+    return [n for n in ns if not any(words[o["id"]] < words[n["id"]] for o in ns)]
+
+
 def that_stand(pool, shown, behind):
     """Group eligible rivals by measure. A warning that demotes a result in the fastest view usually removes it from consideration.
     Keep demoted results only where shown for that measure. A view may have to show one when all candidates are demoted."""
@@ -143,7 +149,7 @@ class Choice:
     """Candidates for one runtime, either in the row or within one group."""
     def __init__(self, ns, table):
         self.ns = eligible(ns)
-        self.behind, self.wrong, self.barred = table.behind, table.wrong, table.barred
+        self.behind, self.held, self.wrong, self.barred = table.behind, table.held, table.wrong, table.barred
         self.measures = table.catalog["measure"]
         self.task = table.catalog["task"][ns[0]["task"]]
         self.split = table.options.get("fastest_by") == "measure"
@@ -165,8 +171,9 @@ class Choice:
 
     def newest(self, v, by=None):
         pool, _, time = self.pool(v)
-        latest = (n for n in pool if by in (None, n["counted_by"]) and not any(later_release(o, n) for o in pool))
-        return min(latest, key=lambda n: (n["checked"] is not True, self.behind(n, v), time(n)), default=None)
+        latest = [n for n in pool if by in (None, n["counted_by"]) and not any(later_release(o, n) for o in pool)]
+        latest = [n for n in latest if n["checked"] is True] or latest
+        return min(foremost(latest, lambda n: self.held(n, v)), key=time, default=None)
 
     def candidates(self, v, by=None, m=None):
         """Return candidates for the whole cell or for measure m from program by."""
@@ -175,7 +182,7 @@ class Choice:
         # What the newest view shows alone may stand here without a check, and it takes part whatever its words are.
         pool = [n for n in self.pool(v)[0] if by in (None, n["counted_by"]) and n["checked"] is True]
         pool = newest_first(pool + [n for n in shown if n["checked"] is None])
-        front = [n for n in pool if not self.behind(n, v)] or pool
+        front = foremost(pool, lambda n: self.held(n, v))
         return newest_first(front + [n for n in shown if n["checked"] is not False and n not in front])
 
     def strongest(self, v, pool=None, last=None):

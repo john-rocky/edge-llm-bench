@@ -41,15 +41,27 @@ def representatives(b, ns, mode):
         yield winner
 
 
-def behind(b, n, mode):
+def holding(b, n, mode):
+    """The warnings of a number that this view minds."""
+    found = set()
     for word_id in n.asides:
         line = b.aside(word_id)
         if "measures" in line:
             continue
         modes = line.get("views", ["*"])
         if "*" in modes or mode in modes:
-            return True
-    return False
+            found.add(word_id)
+    return found
+
+
+def behind(b, n, mode):
+    return bool(holding(b, n, mode))
+
+
+def not_outdone(b, ns, mode):
+    """Drop each number that has all the warnings of another one and more."""
+    warnings = [(n,holding(b,n,mode)) for n in ns]
+    return [n for n,own in warnings if all(other >= own or other - own for _,other in warnings)]
 
 
 class Pool:
@@ -142,8 +154,14 @@ class Pool:
             if fastest:
                 yield self.writer(group) or min(group, key=self.fastest_key)
             else:
-                latest = max(n.release for n in group)
-                yield min((n for n in group if n.release == latest), key=self.newest_key)
+                yield min(self.newest_ones(group), key=self.newest_key)
+
+    def newest_ones(self, group):
+        """Of the last release, those with checked answers if there are any, without the ones that a warning more puts behind another."""
+        latest = max(n.release for n in group)
+        group = [n for n in group if n.release == latest]
+        best = min(self.priority(n)[0] for n in group)
+        return not_outdone(self.book, [n for n in group if self.priority(n)[0] == best], self.mode)
 
     @cached_property
     def latest(self):
@@ -160,7 +178,7 @@ class Pool:
         # Every number shown by newest gets in, even with a warning.
         guest = list(dict.fromkeys(n for n in newest if n and n.ok is not False))
         candidates = [n for n in self.tier if n.ok is True and n not in guest] + guest
-        ahead = [n for n in candidates if not behind(self.book,n,self.mode)] or candidates
+        ahead = not_outdone(self.book, candidates, self.mode)
         return ahead + [n for n in guest if n not in ahead]
 
     def opponents(self, visible):
