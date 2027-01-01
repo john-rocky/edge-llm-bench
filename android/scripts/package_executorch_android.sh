@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Package three XNNPACK runners, build metadata, checksums and notices. Linux (GNU tar). Never publishes.
+# Package the XNNPACK runners, build metadata, checksums and notices. Linux (GNU tar). Never publishes.
 #
 #   ET_RUNNERS="llama_main gemma4_e2e_runner et_native_bench" BENCH_BIN_ROOT=<build root>/bin ET_SRC=<build root>/src/executorch \
 #     android/scripts/build_executorch_llama_main.sh
@@ -17,8 +17,16 @@ export GIT_OPTIONAL_LOCKS=0
 TAG=v1.6.0 COMMIT=4776f71b6f0daa5dfc7d758d5836fc1cc0d40154
 R=$(cd "${1:?build root}" && pwd -P); NDK=$(cd "${2:?ndk directory}" && pwd -P)
 PINS=$(cd "$(dirname "$0")/.." && pwd -P)/engine-pins.json
+if [[ $# == 5 && "$3" != "$TAG" ]]; then
+  TAG=${3:?tag} COMMIT=${4:?commit} PINS=${5:?staged pins}
+fi
 N=executorch-$TAG-android-arm64-xnnpack; OUT=$R/pkg-executorch-$TAG
 RUNNERS=(llama_main gemma4_e2e_runner et_native_bench)
+if [[ "$TAG" != v1.6.0 ]]; then
+  for runner in et_llama_passes et_gemma4_passes; do
+    if [[ -f "$R/bin/executorch-$TAG/$runner" ]]; then RUNNERS+=("$runner"); fi
+  done
+fi
 (cd "$R/bin/executorch-$TAG" && sha256sum --strict --quiet -c SHA256SUMS)
 S=$(mktemp -d "$R/pack.XXXXXX"); trap 'rm -rf "$S"' EXIT; P=$S/$N; install -d -m 755 "$P"
 PACKER=$(cd "$(dirname "$0")/../../scripts/executorch" && pwd -P)/release_package.py

@@ -21,10 +21,12 @@ function(bench_passes_program maker main program)
     message(FATAL_ERROR "passes.cmake: ${maker} is not built from one ${main} (${_sources})")
   endif()
   add_executable(${program} "${BENCH_PASSES_DIR}/${program}.cpp" ${_rest})
-  foreach(_property INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS COMPILE_FEATURES LINK_LIBRARIES
-                    LINK_OPTIONS LINK_FLAGS)
+  foreach(_property INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS COMPILE_FEATURES COMPILE_FLAGS LINK_LIBRARIES
+                    LINK_OPTIONS LINK_FLAGS LINK_FLAGS_RELEASE LINK_DIRECTORIES C_STANDARD CXX_STANDARD CXX_STANDARD_REQUIRED
+                    CXX_EXTENSIONS CXX_VISIBILITY_PRESET VISIBILITY_INLINES_HIDDEN POSITION_INDEPENDENT_CODE
+                    INTERPROCEDURAL_OPTIMIZATION INTERPROCEDURAL_OPTIMIZATION_RELEASE)
     get_target_property(_value ${maker} ${_property})
-    if(_value)
+    if(NOT "${_value}" STREQUAL "_value-NOTFOUND")
       set_target_properties(${program} PROPERTIES ${_property} "${_value}")
     endif()
   endforeach()

@@ -15,7 +15,7 @@ PLATFORMS = {name: f"{name}-arm64" for name in ("android", "macos", "ios")}
 COMMIT = re.compile(r"[0-9a-f]{40}", re.IGNORECASE)
 SHA256 = re.compile(r"[0-9a-f]{64}", re.IGNORECASE)
 VERSION = r"v[0-9]+\.[0-9]+\.[0-9]+"
-EXECUTORCH_TAG = re.compile(rf"[a-z]+-executorch-({VERSION})")
+EXECUTORCH_TAG = re.compile(rf"(android|macos)-executorch-({VERSION})(-mlx)?")
 LICENCE_FILES = ("NOTICE.txt", "THIRD_PARTY_LICENSES.txt")
 ARCHIVE_SUFFIXES = (".tar.gz", ".tar.xz", ".tar.zst", ".tar.bz2", ".tar", ".tgz", ".zip", ".7z", ".apk", ".ipa")
 EARLIEST = datetime.min.replace(tzinfo=timezone.utc)
@@ -55,6 +55,7 @@ def build_time(value):
     if re.fullmatch(r"[0-9]{8}", value):
         return datetime.strptime(value, "%Y%m%d").replace(tzinfo=timezone.utc)
     if "T" in value:
+        value = re.sub(r"([+-]\d\d)(\d\d)$", r"\1:\2", value)
         stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
         require(stamp.tzinfo is not None, "build timestamp must include a UTC offset")
         return stamp.astimezone(timezone.utc)
@@ -248,7 +249,15 @@ def github_assets(release):
 
 
 def archive_assets(assets):
-    return [row for row in assets if row["name"].lower().endswith(ARCHIVE_SUFFIXES)]
+    archives = []
+    for row in assets:
+        name = row["name"]
+        if re.fullmatch(rf"executorch-{VERSION}-android-arm64-xnnpack-symbols\.tar\.gz", name):
+            runner = name.removesuffix("-symbols.tar.gz") + ".tar.gz"
+            require(any(a["name"] == runner for a in assets), f"{name}: missing runner archive {runner}")
+        elif name.lower().endswith(ARCHIVE_SUFFIXES):
+            archives.append(row)
+    return archives
 
 
 def explicit_version(pattern, names):
@@ -278,7 +287,11 @@ def derive(release, assets):
     platform = PLATFORMS.get(tag.partition("-")[0])
     executorch = EXECUTORCH_TAG.fullmatch(tag)
     if executorch:
-        engines = {"executorch": {"version": executorch[1], "commit": None}}
+        host, version, mlx = executorch.groups()
+        require(not mlx or host == "macos", f"{tag}: MLX needs macOS")
+        name = f"executorch-{version}-{platform}-{'mlx' if mlx else 'xnnpack'}.tar.gz"
+        require(all(row["name"] == name for row in archives), f"{tag}: expected {name}")
+        engines = {"executorch": {"version": version, "commit": None}}
     else:
         engines = {"litert-lm": {"version": legacy_litert_version(tag, archives, platform), "commit": None}}
     if platform != PLATFORMS["android"] and not executorch:
@@ -349,7 +362,17 @@ def add_executorch_records(entry, directory):
             files[name] = digest.lower()
         info_sha256 = hashlib.sha256((folder / "BUILD_INFO.json").read_bytes()).hexdigest()
         require(files.pop("BUILD_INFO.json", None) == info_sha256, f"{folder}: BUILD_INFO.json is not the archive's own")
-        require(set(files) == {*info["runners"], *LICENCE_FILES},
+        expected = {*info["runners"], *LICENCE_FILES}
+        if directory.name.endswith("-mlx"):
+            require(info["engine"] == "executorch" and info["backend"] == "mlx" and info["tag"] == engine["version"]
+                    and COMMIT.fullmatch(info["commit"]) and COMMIT.fullmatch(info["mlx_commit"])
+                    and set(info["runners"]) == {"llama_main", "et_llama_passes"}, f"{folder}: wrong MLX build")
+            require(files.get("mlx.metallib") == info["metallib"]["sha256"] and info["metallib"]["size_bytes"] > 0,
+                    f"{folder}: records disagree on mlx.metallib")
+            expected.add("mlx.metallib")
+        else:
+            require(info["backend"] == "xnnpack", f"{folder}: expected XNNPACK")
+        require(set(files) == expected,
                 f"{folder}: expected the programs of BUILD_INFO.json and {' and '.join(LICENCE_FILES)}, got {sorted(files)}")
         for name, runner in info["runners"].items():    # the Mac's record names tag and commit once, for all programs
             tag = runner.get("observed") or info.get("tag")

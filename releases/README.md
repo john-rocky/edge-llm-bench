@@ -27,6 +27,83 @@ digests; `scripts/pin_bump.py` writes the whole move.
 
 `source` says where an entry's engine versions come from: `manifest` (the release's own `release.json`), `bundle-records` (the build records inside the bundle, copied to `records/TAG/ARCHIVE/`; a LiteRT-LM version in the tag or archive names stays) or `derived` (the tag and archive names; `null` where they do not say).
 
+## Release the ExecuTorch programs
+
+[ExecuTorch programs](../.github/workflows/runner-releases.yml) builds and checks
+packages on `main`. Each job needs the repository variable `BUILD_RUNNERS=yes`
+(any case of `yes`), even for a run started by hand. Leave `PUBLISH_RUNNERS`
+unset to stop at the checked packages. Set it to `yes` as well to publish them.
+Only the three publishing jobs can write to the repository. Each runs on a
+separate machine and never starts any of the downloaded programs.
+
+At 02:23, 10:23 and 18:23 UTC, `look` checks stable ExecuTorch releases from the
+last 60 days. It skips published platforms. With `PUBLISH_RUNNERS` unset, a
+checked package for the same tag, platform and upstream commit waits while its
+artifact is available. The summary gives the `gh run download` command.
+With both switches on, the first check after 16 hours orders a fresh build
+if the package is still unpublished. A missing artifact can be rebuilt sooner.
+
+Two failed builds or two unsuccessful retries after a checked build pause that
+platform for the tag. At 02:23 the workflow fails for a pause or a successful
+build still unpublished after a day. To retry even during a wait or pause,
+start a new run on `main` with the upstream tag, for example `v1.7.0`.
+
+There are three packages, all for arm64: Android and macOS with XNNPACK for the
+CPU, and macOS with MLX for the GPU, under the tag `macos-executorch-TAG-mlx`.
+Both XNNPACK packages hold `llama_main` and `gemma4_e2e_runner`. Android
+also holds `et_native_bench` and has a separate archive of function names.
+The MLX package holds `llama_main`, `et_llama_passes` and `mlx.metallib`, which
+has to stay beside them. It runs on macOS 14.0 and later.
+The XNNPACK builds add [et_llama_passes](../android/executorch/et_llama_passes.cpp)
+for Qwen 3 and [et_gemma4_passes](../android/executorch/et_gemma4_passes.cpp)
+for Gemma 4. They run the prompt several times in one process with the same
+libraries and options as the program beside them. See `--passes` and `--rest`
+in [passes.h](../android/executorch/passes.h).
+
+On the Mac, `llama_main` generates text from a short prompt with Qwen3-0.6B.
+For the same prompt with `--passes 2`, the job checks that `et_llama_passes`
+generated two readable texts within the requested 128-token limit per pass.
+The MLX job does the same with an MLX export of that model.
+Both Gemma programs run with `--help` only. Android jobs check
+imports against the API 23 NDK stubs. No phone runs these programs in this job.
+
+A package can publish once its platform's builds in the run have finished. Every pass program
+of the package must be present. If one is missing from an XNNPACK package, the
+summary and `release.md` name it and scheduled benchmark runs that need it wait.
+An MLX build stops instead. Of two missing MLX packages the older one comes first.
+Fix the build and start a new run, or download the package for a manual review.
+Check `BUILD_INFO.json` and `SHA256SUMS` for the exact set of programs.
+
+Each publishing job takes only the successful build from this run and attempt. It checks
+the files, hashes, source commits and licences again, including the Llama 2
+agreement and attribution. It uploads the archives and their checksum files to
+a draft, then checks every name, size and digest on GitHub before publishing.
+It leaves the repository's latest release unchanged. After a stop it can resume
+its own unedited draft. If a tag, another draft or a release already exists,
+inspect it on GitHub before taking any action.
+
+For a local build, sign in with `gh` and run from the root of a clean checkout.
+Use an empty or missing directory outside the checkout. On Linux x86-64, install
+Android NDK r28c (`28.2.13676358`) under `$HOME/Android/Sdk/ndk`.
+
+```sh
+python3 scripts/executorch/release_runners.py v1.7.0 --root "$HOME/et-android-v1.7.0" \
+  --ndk "$HOME/Android/Sdk/ndk/28.2.13676358"
+```
+
+On an Apple silicon Mac, select Xcode 27 and check it with `xcodebuild -version`.
+
+```sh
+MACOSX_DEPLOYMENT_TARGET=27.0 python3 scripts/executorch/release_runners.py v1.7.0 --root "$HOME/et-mac-v1.7.0"
+python3 scripts/executorch/release_runners.py v1.7.0 --root "$HOME/et-mac-mlx-v1.7.0" --backend mlx
+```
+
+Keep the directory for this build alone. Repeat the command to resume a marked
+directory. The command prints where it kept any replaced files. If the destination
+tag or release exists, it stops. Otherwise review `release.md` and the files, then
+paste the printed `gh release create` command to make a draft. Check the draft
+on GitHub before you publish it. The local command runs independently of both switches.
+
 ## Checked llama.cpp releases
 
 `upstream` in `index.json` names the newest llama.cpp release this repository has checked, by its build tag, and

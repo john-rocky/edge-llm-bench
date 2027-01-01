@@ -216,6 +216,20 @@ class ReleaseManifestTest(unittest.TestCase):
         self.assertEqual(mac["build_source"]["commit"], github["target_commitish"])
         self.check_index()
 
+    def test_symbols_need_the_runner_archive(self):
+        stem = "executorch-v1.5.1-android-arm64-xnnpack"
+        assets = [dict(name=stem+"-symbols.tar.gz"+suffix) for suffix in ("", ".sha256")]
+        release = dict(tag_name="android-executorch-v1.5.1", assets=assets)
+        path = self.save(self.work / "github.json", [release])
+        self.assertIn("runner archive", self.build_index(path, code=1).stderr)
+        self.assertFalse(self.index.exists())
+        assets.append(dict(name=stem+".tar.gz"))
+        self.build_index(self.save(path, [release]))
+        entry, = self.load(self.index)["releases"]
+        self.assertEqual([row["name"] for row in entry["archives"]], [stem+".tar.gz"])
+        self.assertEqual(len(entry["assets"]), 3)
+        self.check_index(path)
+
     def test_an_executorch_release_has_its_files_and_licences(self):
         """From the stored records of its archive; without them, or with another program in them, no index is written."""
         tag = "android-executorch-v1.5.1"
@@ -226,7 +240,12 @@ class ReleaseManifestTest(unittest.TestCase):
         self.build_index(snapshot, "--records", RECORDS)
         data = self.load(self.index)
         entry = next(entry for entry in data["releases"] if entry["tag"] == tag)
-        pin = self.load(ROOT.parent / "android" / "engine-pins.json")["executorch"]["v1.5.1"]
+        pins = ROOT.parent / "android" / "engine-pins.json"
+        if pins.exists():
+            pin = self.load(pins)["executorch"]["v1.5.1"]
+        else:
+            saved = next(r for r in self.load(RECORDS.parent / "index.json")["releases"] if r["tag"] == tag)
+            pin = dict(saved["engines"]["executorch"], **{n+"_sha256": h for n, h in saved["archives"][0]["files"].items()})
         self.assertEqual(entry["engines"], {"executorch": {"version": "v1.5.1", "commit": pin["commit"]}})
         row, = entry["archives"]
         self.assertEqual((row["name"], row["sha256"], row["variant"], row["default"]), (asset["name"], "1" * 64, "xnnpack", True))
@@ -251,6 +270,35 @@ class ReleaseManifestTest(unittest.TestCase):
         self.assertIn("NOTICE.txt", self.build_index(snapshot, "--records", records, code=1).stderr)
         shutil.rmtree(records / tag)
         self.assertIn("build records", self.build_index(snapshot, "--records", records, code=1).stderr)
+
+    def test_executorch_mlx(self):
+        tag = "macos-executorch-v1.7.0-mlx"
+        stem = "executorch-v1.7.0-macos-arm64-mlx"
+        records = self.work/"records"
+        folder = records/tag/stem
+        folder.mkdir(parents=True)
+        asset = dict(name=stem+".tar.gz", size=1, digest="sha256:"+"1"*64)
+        snapshot = self.save(self.work/"github.json", [dict(tag_name=tag, published_at="2026-12-27", assets=[asset])])
+        programs = {name: dict(sha256="2"*64) for name in ("llama_main", "et_llama_passes")}
+        info = self.save(folder/"BUILD_INFO.json", dict(engine="executorch", tag="v1.7.0", commit="a"*40, backend="mlx",
+                         mlx_commit="b"*40, runners=programs, metallib=dict(sha256="3"*64, size_bytes=123)))
+        files = {**{name: "2"*64 for name in programs}, "mlx.metallib": "3"*64,
+                 "NOTICE.txt": "4"*64, "THIRD_PARTY_LICENSES.txt": "5"*64}
+        sums = folder/"SHA256SUMS"
+        keep = hashlib.sha256(info.read_bytes()).hexdigest()+"  BUILD_INFO.json\n"
+        keep += "".join(f"{digest}  {name}\n" for name, digest in files.items())
+        sums.write_text(keep)
+        self.build_index(snapshot, "--records", records)
+        entry, = self.load(self.index)["releases"]
+        row, = entry["archives"]
+        self.assertEqual(entry["engines"], {"executorch": dict(version="v1.7.0", commit="a"*40)})
+        self.assertEqual((row["variant"], row["files"]), ("mlx", files))
+        self.check_index(snapshot)
+        for bad in (keep.replace("3"*64, "7"*64), keep.replace("mlx.metallib", "other"), keep+"6"*64+"  extra\n"):
+            sums.write_text(bad)
+            self.build_index(snapshot, "--records", records, code=1)
+        for wrong in (tag.removesuffix("-mlx"), tag.replace("macos", "android")):
+            self.build_index(self.save(snapshot, [dict(tag_name=wrong, assets=[asset])]), code=1)
 
     def test_index_is_byte_identical(self):
         self.build_index()

@@ -230,6 +230,7 @@ def main():
     ap.add_argument("--suffix", required=True, help="prompt file tag, e.g. qwen3")
     ap.add_argument("--out-dir", type=Path, required=True)
     ap.add_argument("--tasks", nargs="+", default=["short-chat", "long-context-1024-gen256"])
+    ap.add_argument("--max-new-tokens", type=int, help="Override the task limits in budgets.tsv")
     ap.add_argument("--regimes", nargs="+", default=["cold", "warm"], choices=["cold", "warm"])
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--pause", type=float, default=30)
@@ -240,8 +241,11 @@ def main():
     args = ap.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
     program_names.log_beside(args.out_dir)
-    budgets = dict(line.split() for line in (REPO / "prompts/text/budgets.tsv").read_text().splitlines()
-                   if line.strip() and not line.startswith("#"))
+    if args.max_new_tokens is not None:
+        budgets = dict.fromkeys(args.tasks, args.max_new_tokens)
+    else:
+        budgets = dict(line.split() for line in (REPO / "prompts/text/budgets.tsv").read_text().splitlines()
+                       if line.strip() and not line.startswith("#"))
     manifest = {"llamaMain": str(args.llama_main), "llamaMainSha256": sha256(args.llama_main),
                 "pte": str(Path(args.pte).resolve()), "pteSha256": sha256(args.pte),
                 "tokenizer": str(Path(args.tokenizer).resolve()), "tokenizerSha256": sha256(args.tokenizer),

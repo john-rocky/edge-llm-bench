@@ -62,6 +62,7 @@
 #   ET_STAGE1_EXTRA extra stage-1 CMake flags, space-separated (recorded in stage1_flags), e.g.
 #                   -DKLEIDIAI_SOURCE_DIR=<a KleidiAI source of the same XNNPACK pin>: XNNPACK
 #                   otherwise downloads KleidiAI into every new build directory, slowly
+#   ET_CFLAGS       flags for every C and C++ file, e.g. -ffile-prefix-map=<build root>=.
 #   ET_REPLACE      1 = replace a runner in the output directory whose sha256 differs
 #                   (default: keep it and report the rebuild's sha256)
 #   BENCH_BIN_ROOT  where engine binaries live (default: <repo>/android/bin)
@@ -172,6 +173,9 @@ fi
 TOOLCHAIN=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake"
            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-23
            -DCMAKE_INSTALL_PREFIX="$BUILD_DIR" -DCMAKE_BUILD_TYPE=Release)
+if [[ -n "${ET_CFLAGS:-}" ]]; then      # the NDK's toolchain file does not read CFLAGS
+  TOOLCHAIN+=("-DCMAKE_C_FLAGS=$ET_CFLAGS" "-DCMAKE_CXX_FLAGS=$ET_CFLAGS")
+fi
 STAGE1=(-DEXECUTORCH_BUILD_EXTENSION_DATA_LOADER=ON -DEXECUTORCH_BUILD_EXTENSION_FLAT_TENSOR=ON
         -DEXECUTORCH_BUILD_EXTENSION_MODULE=ON -DEXECUTORCH_BUILD_EXTENSION_TENSOR=ON
         -DEXECUTORCH_BUILD_EXTENSION_NAMED_DATA_MAP=ON -DEXECUTORCH_BUILD_EXTENSION_LLM=ON
@@ -235,15 +239,18 @@ cmake "${TOOLCHAIN[@]}" "${STAGE1[@]}" -B"$BUILD_DIR" .
 cmake --build "$BUILD_DIR" -j"$JOBS" --target install --config Release
 if wants llama_main || wants et_llama_passes; then
   echo "== stage 2: examples/models/llama -> $SRC/$BUILD_DIR/examples/models/llama"
-  wants et_llama_passes || STAGE2_PASSES=(-UCMAKE_PROJECT_llama_runner_INCLUDE)
-  cmake "${TOOLCHAIN[@]}" "${STAGE2[@]}" "${STAGE2_PASSES[@]}" -B"$BUILD_DIR/examples/models/llama" examples/models/llama
+  include=(-UCMAKE_PROJECT_llama_runner_INCLUDE)
+  if wants et_llama_passes && [[ ${ET_PACKAGE:-} != 1 ]]; then include=("${STAGE2_PASSES[@]}"); fi
+  cmake "${TOOLCHAIN[@]}" "${STAGE2[@]}" "${include[@]}" -B"$BUILD_DIR/examples/models/llama" examples/models/llama
   cmake --build "$BUILD_DIR/examples/models/llama" -j"$JOBS" --config Release
 fi
 if wants gemma4_e2e_runner || wants et_gemma4_passes; then
   echo "== stage 3: scripts/executorch/gemma4_runner (examples/models/gemma4) -> $SRC/$G4_DIR"
-  wants et_gemma4_passes || STAGE3_PASSES=(-UCMAKE_PROJECT_gemma4_e2e_runner_INCLUDE)
-  cmake "${TOOLCHAIN[@]}" "${STAGE3[@]}" "${STAGE3_PASSES[@]}" -S "$GLUE" -B"$G4_DIR"
+  include=(-UCMAKE_PROJECT_gemma4_e2e_runner_INCLUDE)
+  if wants et_gemma4_passes && [[ ${ET_PACKAGE:-} != 1 ]]; then include=("${STAGE3_PASSES[@]}"); fi
+  cmake "${TOOLCHAIN[@]}" "${STAGE3[@]}" "${include[@]}" -S "$GLUE" -B"$G4_DIR"
   for runner in gemma4_e2e_runner et_gemma4_passes; do
+    [[ ${ET_PACKAGE:-} == 1 && $runner == et_gemma4_passes ]] && continue
     wants "$runner" && cmake --build "$G4_DIR" --target "$runner" -j"$JOBS" --config Release
   done
 fi
@@ -251,6 +258,25 @@ if wants et_native_bench || wants et_native_warm; then
   echo "== stage 4: scripts/executorch/native_bench -> $SRC/$NB_DIR"
   cmake "${TOOLCHAIN[@]}" "${STAGE3[@]}" -S "$NB_GLUE" -B"$NB_DIR"
   cmake --build "$NB_DIR" --target et_native_bench -j"$JOBS" --config Release
+fi
+
+# Finish the release's three programs first. Add each pass target to its own
+# configured project so a change to one runner's API costs only that target.
+if [[ ${ET_PACKAGE:-} == 1 ]]; then
+  built=()
+  for runner in "${RUNNERS[@]}"; do
+    case "$runner" in
+      et_llama_passes) dir="$BUILD_DIR/examples/models/llama"; hook="${STAGE2_PASSES[0]}" ;;
+      et_gemma4_passes) dir="$G4_DIR"; hook="${STAGE3_PASSES[0]}" ;;
+      *) built+=("$runner"); continue ;;
+    esac
+    if cmake "$hook" "$dir" && cmake --build "$dir" --target "$runner" -j"$JOBS" --config Release; then
+      built+=("$runner")
+    else
+      echo "WARN: omitted $runner after a build failure"
+    fi
+  done
+  RUNNERS=("${built[@]}")
 fi
 
 READELF="$(ls "$ANDROID_NDK"/toolchains/llvm/prebuilt/*/bin/llvm-readelf | head -1)"

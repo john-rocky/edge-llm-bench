@@ -56,18 +56,26 @@ echo "== cmake $(cmake --version | head -1); $(xcrun clang --version | head -1);
 cd "$ET_DIR"
 
 echo "== [mlx] cmake --preset mlx-release -B $BUILD  ($(date '+%H:%M:%S'))"
-cmake --preset mlx-release -B "$BUILD" -DCMAKE_INSTALL_PREFIX="$BUILD"
-cmake --build "$BUILD" --config Release --target install -j
+target=()
+jobs=
+if [[ "${ET_PACKAGE:-}" == 1 ]]; then
+  target=(-DCMAKE_OSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:?}")
+  jobs="${JOBS:-}"
+fi
+cmake --preset mlx-release -B "$BUILD" -DCMAKE_INSTALL_PREFIX="$BUILD" ${target[@]+"${target[@]}"}
+cmake --build "$BUILD" --config Release --target install -j"$jobs"
 echo "== [mlx] examples/models/llama (llama-mlx cache)  ($(date '+%H:%M:%S'))"
 cmake -S examples/models/llama -B "$BUILD/examples/models/llama" \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_FIND_ROOT_PATH="$BUILD" -DEXECUTORCH_BUILD_MLX=ON
-cmake --build "$BUILD/examples/models/llama" --config Release --target llama_main -j
+cmake --build "$BUILD/examples/models/llama" --config Release --target llama_main -j"$jobs"
 bin="$BUILD/examples/models/llama/llama_main"
 lib="$BUILD/examples/models/llama/mlx.metallib"
 [[ -x "$bin" ]] || { echo "ERROR: $bin not built" >&2; exit 1; }
 [[ -f "$lib" ]] || { echo "ERROR: $lib not copied beside llama_main" >&2; exit 1; }
 echo "== [mlx] built $bin"
 
+# The release script builds and checks the passes program separately.
+if [[ ${ET_PACKAGE:-} == 1 ]]; then exit 0; fi
 mkdir -p "$OUT"
 "$REPO/scripts/executorch/build_passes_mac.sh" "$BUILD" "$BUILD-passes"   # several passes in one process
 cp -p "$bin" "$BUILD-passes/et_llama_passes" "$lib" "$OUT/"

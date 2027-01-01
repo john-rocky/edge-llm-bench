@@ -1,0 +1,180 @@
+name: ExecuTorch programs
+on:
+  schedule:
+    - cron: "23 2 * * *"
+    - cron: "23 10,18 * * *"
+  workflow_dispatch:
+    inputs:
+      tag: {description: "Stable ExecuTorch release within 60 days, e.g. v1.7.0. Even a manual run needs BUILD_RUNNERS=yes on main.", required: true}
+permissions: {}
+concurrency: runner-releases
+
+jobs:
+  look:
+    if: github.ref == 'refs/heads/main' && vars.BUILD_RUNNERS == 'yes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {contents: read, actions: read}
+    outputs:
+      android: ${{ steps.look.outputs.android }}
+      macos: ${{ steps.look.outputs.macos }}
+      mlx: ${{ steps.look.outputs.mlx }}
+      red: ${{ steps.look.outputs.red }}
+    steps:
+      - &checkout
+        id: checkout
+        timeout-minutes: 5
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          PUBLISH_RUNNERS: ${{ vars.PUBLISH_RUNNERS }}
+        run: python3 scripts/executorch/runner_jobs.py look
+
+  build-android:
+    needs: look
+    if: needs.look.outputs.android != '[]' && vars.BUILD_RUNNERS == 'yes'
+    name: build ${{ matrix.label }}
+    strategy: &android
+      fail-fast: false
+      matrix: {include: "${{ fromJSON(needs.look.outputs.android) }}"}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    permissions: {contents: read}
+    env: &build_env
+      LABEL: ${{ matrix.label }}
+      REV: ${{ matrix.rev }}
+    steps: &build_steps
+      - name: Start the build log
+        timeout-minutes: 1
+        run: |
+          set -C
+          mkdir "$RUNNER_TEMP/start"
+          mkdir "$RUNNER_TEMP/start/job"
+          printf 'Preparing %s at %s\n' "$LABEL" "$REV" > "$RUNNER_TEMP/start/job/start.log"
+      - *checkout
+      - id: python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        timeout-minutes: 5
+        with: {python-version: "3.12"}
+      - id: before
+        timeout-minutes: 5
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: python3 scripts/executorch/runner_jobs.py before
+      - id: package
+        timeout-minutes: 313
+        env:
+          ET_JOBS: "4"
+          JOBS: "3"
+          CMAKE_BUILD_PARALLEL_LEVEL: "3"
+          PIP_NO_CACHE_DIR: "1"
+          MACOSX_DEPLOYMENT_TARGET: "27.0"
+        run: python3 scripts/executorch/runner_jobs.py build
+      - id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        timeout-minutes: 10
+        with:
+          name: ${{ steps.package.outputs.artifact }}
+          path: ${{ steps.package.outputs.folder }}
+          if-no-files-found: error
+      - if: failure()
+        id: logs
+        timeout-minutes: 1
+        run: |
+          set -C
+          mkdir "$RUNNER_TEMP/failed"
+          mkdir "$RUNNER_TEMP/failed/job"
+          printf '%s\n' 'checkout ${{ steps.checkout.outcome }}' 'python ${{ steps.python.outcome }}' \
+            'before ${{ steps.before.outcome }}' \
+            'package ${{ steps.package.outcome }}' 'upload ${{ steps.upload.outcome }}' > "$RUNNER_TEMP/failed/job/steps.log"
+          if [[ '${{ steps.checkout.outcome }}' == success ]]; then
+            mkdir "$RUNNER_TEMP/logs"
+            python3 scripts/executorch/runner_jobs.py logs
+          else
+            cat "$RUNNER_TEMP/failed/job/steps.log" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: failure() && steps.checkout.outcome == 'success' && steps.logs.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: logs-${{ matrix.label }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/logs/*.log
+
+  build-macos:
+    needs: look
+    if: needs.look.outputs.macos != '[]' && vars.BUILD_RUNNERS == 'yes'
+    name: build ${{ matrix.label }}
+    strategy: &macos
+      fail-fast: false
+      matrix: {include: "${{ fromJSON(needs.look.outputs.macos) }}"}
+    runs-on: xcode-27
+    timeout-minutes: 355
+    permissions: {contents: read}
+    env: *build_env
+    steps: *build_steps
+
+  build-mlx:
+    needs: look
+    if: needs.look.outputs.mlx != '[]' && vars.BUILD_RUNNERS == 'yes'
+    name: build ${{ matrix.label }}
+    strategy: &mlx
+      fail-fast: false
+      matrix: {include: "${{ fromJSON(needs.look.outputs.mlx) }}"}
+    runs-on: xcode-27
+    timeout-minutes: 355
+    permissions: {contents: read}
+    env: *build_env
+    steps: *build_steps
+
+  verdict:
+    needs: look
+    if: needs.look.outputs.red && github.event.schedule == '23 2 * * *' && vars.BUILD_RUNNERS == 'yes'
+    name: Unpublished packages · ${{ needs.look.outputs.red }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - env: {RED: "${{ needs.look.outputs.red }}"}
+        run: printf '::error::%s. Open the look summary.\n' "$RED" && exit 1
+
+  publish-android:
+    needs: [look, build-android]
+    if: >-
+      github.ref == 'refs/heads/main' && vars.BUILD_RUNNERS == 'yes' && vars.PUBLISH_RUNNERS == 'yes' &&
+      !cancelled() && needs.look.result == 'success' && needs.look.outputs.android != '[]'
+    name: publish ${{ matrix.label }}
+    strategy: *android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: {contents: write, actions: read}
+    steps: &publish_steps
+      - *checkout
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          LABEL: ${{ matrix.label }}
+          REV: ${{ matrix.rev }}
+        run: python3 scripts/executorch/runner_jobs.py publish
+
+  publish-macos:
+    needs: [look, build-macos]
+    if: >-
+      github.ref == 'refs/heads/main' && vars.BUILD_RUNNERS == 'yes' && vars.PUBLISH_RUNNERS == 'yes' &&
+      !cancelled() && needs.look.result == 'success' && needs.look.outputs.macos != '[]'
+    name: publish ${{ matrix.label }}
+    strategy: *macos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: {contents: write, actions: read}
+    steps: *publish_steps
+
+  publish-mlx:
+    needs: [look, build-mlx]
+    if: >-
+      github.ref == 'refs/heads/main' && vars.BUILD_RUNNERS == 'yes' && vars.PUBLISH_RUNNERS == 'yes' &&
+      !cancelled() && needs.look.result == 'success' && needs.look.outputs.mlx != '[]'
+    name: publish ${{ matrix.label }}
+    strategy: *mlx
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: {contents: write, actions: read}
+    steps: *publish_steps

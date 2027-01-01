@@ -93,6 +93,7 @@ import record_forms  # noqa: E402
 from validate_cells import MAC_BESIDE_PROGRAMS  # noqa: E402
 import run_flags  # noqa: E402
 import same_way  # noqa: E402
+from secret_patterns import SECRET_RES  # noqa: E402
 from scrub import scrub_text  # noqa: E402
 from regression_watch import DEFINITIONS, headline, load_definitions, point_of  # noqa: E402
 from render_dashboard import ctx_key, same_file  # noqa: E402
@@ -125,18 +126,6 @@ WEIGHT_TRACE_EXT = (".litertlm", ".gguf", ".pte", ".onnx", ".onnx.data", ".safet
                     ".perfetto-trace", ".trace", ".perf.data", ".xnnpack_cache",
                     ".so", ".dylib", ".a", ".apk", ".aar", ".ipa")
 BINARY_MAGIC = (b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe")
-# credentials
-SECRET_RES = [
-    ("anthropic key", re.compile(r"sk-ant-[A-Za-z0-9_-]{20,}")),
-    ("anthropic key variable", re.compile(r"ANTHROPIC_API_KEY\s*[=:]\s*[\"']?[A-Za-z0-9_-]{8,}")),
-    ("hugging face token", re.compile(r"\bhf_[A-Za-z0-9]{30,}")),
-    ("github token", re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})")),
-    ("aws key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
-    ("private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
-    ("google oauth token", re.compile(r"\bya29\.[0-9A-Za-z_-]{20,}")),
-    ("google api key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
-    ("slack token", re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{10,}")),
-]
 # the reply proxies' text screen is the Android runner's own (fairness-rules §12): the task
 # prompts' subject is on-device AI, so a reply without its terms is off the prompt
 TEXT_TASKS = stored_reply.TASKS

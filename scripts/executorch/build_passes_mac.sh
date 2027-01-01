@@ -28,12 +28,15 @@ options=(-DCMAKE_BUILD_TYPE=Release -DCMAKE_FIND_ROOT_PATH="$build" -DCMAKE_PROJ
 if grep -q '^EXECUTORCH_BUILD_MLX:[A-Z]*=ON' "$build/CMakeCache.txt"; then
   options+=(-DEXECUTORCH_BUILD_MLX=ON)
 fi
-cmake -S "$tree/examples/models/llama" -B "$work/examples/models/llama" "${options[@]}"
-cmake --build "$work/examples/models/llama" --target llama_main et_llama_passes -j "${JOBS:-8}"
-cp -p "$work/examples/models/llama/et_llama_passes" "$out/"
+# A release tries the two projects separately.
+if [[ ${ET_PACKAGE:-} != 1 || $ET_RUNNERS == et_llama_passes ]]; then
+  cmake -S "$tree/examples/models/llama" -B "$work/examples/models/llama" "${options[@]}"
+  cmake --build "$work/examples/models/llama" --target llama_main et_llama_passes -j "${JOBS:-8}"
+  cp -p "$work/examples/models/llama/et_llama_passes" "$out/"
+fi
 
 gemma="$build/examples/models/gemma4"
-if [[ -x "$gemma/gemma4_e2e_runner" ]]; then
+if [[ -x "$gemma/gemma4_e2e_runner" && ( ${ET_PACKAGE:-} != 1 || $ET_RUNNERS == et_gemma4_passes ) ]]; then
   options=(-DCMAKE_BUILD_TYPE=Release -DEXECUTORCH_ROOT="$tree" -DET_CMAKE_OUT="$build"
            -DCMAKE_PROJECT_gemma4_e2e_runner_INCLUDE="$passes")
   # stb as that build fetched it, so that this one needs no network

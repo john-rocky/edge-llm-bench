@@ -67,7 +67,7 @@ if [[ "$LOG_BUILD" != 2 ]]; then
   bin="$ET_DIR/cmake-out/examples/models/llama/llama_main"
   [[ -x "$bin" ]] || { echo "ERROR: $bin not built" >&2; exit 1; }
   echo "== [stock] built $bin"
-  if [[ "$ET_TAG" == v1.5.1 || "$ET_TAG" == v1.6.0 ]]; then
+  if [[ "$ET_TAG" == v1.5.1 || "$ET_TAG" == v1.6.0 || "${ET_PACKAGE:-}" == 1 ]]; then
     gemma_out="$ET_DIR/cmake-out/examples/models/gemma4"
     echo "== [stock] Gemma 4 build  ($(date '+%H:%M:%S'))"
     cmake -S "$here/gemma4_runner" -B "$gemma_out" -DCMAKE_BUILD_TYPE=Release \
@@ -77,7 +77,9 @@ if [[ "$LOG_BUILD" != 2 ]]; then
     [[ -x "$bin" ]] || { echo "ERROR: $bin not built" >&2; exit 1; }
     echo "== [stock] built $bin"
   fi
-  "$here/build_passes_mac.sh" "$ET_DIR/cmake-out" "$ET_DIR/cmake-out-passes"
+  if [[ "${ET_PACKAGE:-}" != 1 ]]; then
+    "$here/build_passes_mac.sh" "$ET_DIR/cmake-out" "$ET_DIR/cmake-out-passes"
+  fi
 fi
 
 if [[ "$LOG_BUILD" != 0 ]]; then

@@ -287,13 +287,18 @@ def gh_lookup(label):
 
 
 def release_exists(label):
-    result = subprocess.run(show(gh_lookup(label)), env=GH_ENV, capture_output=True, text=True)
+    return github_release_exists(release_tag(label))
+
+
+def github_release_exists(tag):
+    lookup = ["gh", "api", "--include", f"repos/{REPO}/releases/tags/{tag}"]
+    result = subprocess.run(show(lookup), env=GH_ENV, capture_output=True, text=True)
     status = re.match(r"HTTP/\S+ (\d{3})\b", result.stdout.lstrip())
     if result.returncode == 0 and status and status[1] == "200":
         return True
     if status and status[1] == "404":
         return False
-    raise ReleaseError(f"could not check {release_tag(label)}: "
+    raise ReleaseError(f"could not check {tag}: "
                        f"{result.stderr.strip() or result.stdout.strip() or result.returncode}")
 
 
@@ -367,17 +372,17 @@ def publish_releases(missing, work, target, *, not_latest=False, existing_builds
                                f"if its contents differ: {exc}") from exc
 
 
-def tag_lookup(tag):
+def tag_lookup(tag, remote=REMOTE):
     ref = f"refs/tags/{tag}"
-    return ["git", "ls-remote", REMOTE, ref, ref + "^{}"]
+    return ["git", "ls-remote", remote, ref, ref + "^{}"]
 
 
-def resolve_tag(tag):
-    output = run(tag_lookup(tag), capture=True)
+def resolve_tag(tag, remote=REMOTE):
+    output = run(tag_lookup(tag, remote), capture=True)
     refs = dict((ref, sha) for sha, ref in (line.split() for line in output.splitlines()))
     ref = f"refs/tags/{tag}"
     commit = refs.get(ref + "^{}", refs.get(ref, ""))
-    require(COMMIT.fullmatch(commit), f"{REMOTE} has no commit for {tag}")
+    require(COMMIT.fullmatch(commit), f"{remote} has no commit for {tag}")
     print(f"{tag} resolves to {commit}", flush=True)
     return commit
 
@@ -391,16 +396,20 @@ def build_info(text):
     return facts
 
 
-def checksums(text):
+def checksums(text, expected=None):
     names = {}
     for line in text.splitlines():
         match = re.fullmatch(rf"({DIGEST}) [ *](\S+)", line)
         require(match is not None, f"invalid SHA256SUMS line: {line!r}")
         digest, name = match.groups()
-        require((name in TOOLS or LIBRARY.fullmatch(name)) and name not in names,
+        allowed = name in expected if expected is not None else name in TOOLS or LIBRARY.fullmatch(name)
+        require(allowed and name not in names,
                 f"unexpected or duplicate SHA256SUMS entry: {name!r}")
         names[name] = digest
-    require(set(TOOLS) < names.keys(), "SHA256SUMS needs both tools and at least one library")
+    if expected is not None:
+        require(names.keys() == set(expected), f"missing checksums for {set(expected) - names.keys()}")
+    else:
+        require(set(TOOLS) < names.keys(), "SHA256SUMS needs both tools and at least one library")
     return names
 
 
@@ -710,8 +719,8 @@ def publish_target(builds):
     return head
 
 
-def clone_command(tag, source):
-    return ["git", "clone", "--depth", "1", "--branch", tag, REMOTE, source]
+def clone_command(tag, source, remote=REMOTE):
+    return ["git", "clone", "--depth", "1", "--branch", tag, remote, source]
 
 
 def lfs_commands(source):
@@ -719,11 +728,11 @@ def lfs_commands(source):
             git(source, "lfs", "pull", "--include=prebuilt/android_arm64/*", "--exclude=")]
 
 
-def verify_checkout(source, commit, env):
+def verify_checkout(source, commit, env, remote=REMOTE):
     require(run(git(source, "rev-parse", "HEAD"), capture=True, env=env).strip() == commit,
             f"{source}: HEAD differs from the resolved tag commit {commit}")
-    require(run(git(source, "remote", "get-url", "origin"), capture=True, env=env).strip() == REMOTE,
-            f"{source}: origin is not {REMOTE}")
+    require(run(git(source, "remote", "get-url", "origin"), capture=True, env=env).strip() == remote,
+            f"{source}: origin is not {remote}")
     require(not run(git(source, "status", "--porcelain", "--untracked-files=all"), capture=True, env=env),
             f"{source}: worktree is not clean")
 

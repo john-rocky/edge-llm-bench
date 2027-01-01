@@ -494,6 +494,9 @@ only after the sha check), and any cleanup of the bucket (the driver never
 deletes; inputs stay under `automation/inputs/edge-llm-bench/`, session
 outputs under `automation/sessions/`).
 
+The [ExecuTorch workflow](../releases/README.md#release-the-executorch-programs)
+can publish the checked programs automatically.
+
 ## Runbook: add a model
 
 1. Speed axis: add a `ModelInfo` per runtime to
@@ -598,7 +601,7 @@ the summary containing only this Mac. Review the counts before publishing them.
 | step | why it cannot be automated |
 |---|---|
 | energy cells (`manual=1`) | unplug discipline: battery-delta needs the cable out, <=90% charge, Auto-Lock off — physically a human step |
-| iOS/Mac builds | owner hardware builds + signs; no workflow here uses GitHub's `xcode-27` runners (generally available since 2026-10-15) |
+| signed iOS and Mac apps | The owner builds and signs the apps. The [ExecuTorch workflow](../releases/README.md#release-the-executorch-programs) uses GitHub's `xcode-27` machines for the Mac command-line programs. |
 | device staging (side-loaded bundles) | artifacts live outside HF; `copy_to` steps per campaign |
 | pin bumps | a version bump is a decision, not an event — release-watch tells you, you decide |
 

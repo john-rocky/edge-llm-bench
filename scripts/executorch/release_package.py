@@ -4,7 +4,9 @@ import gzip
 import hashlib
 import io
 import json
+import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -28,6 +30,7 @@ HOME_PATH = re.compile(rb"/(home|users|root|mnt/[a-z]|volumes)/|[a-z]:\\+users\b
 COMMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|(/\*[\s\S]*?\*/|//[^\n]*(?:\n[ \t]*//[^\n]*)*)')
 TERMS = re.compile(r"permission (?:to (?:use|copy|modify|distribute)|(?:is )?(?:hereby )?granted)|"
                    r"redistribution (?:and use|is permitted)|unicode.*(?:terms of use|licen[sc]e|permission)|terms_of_use\.html", re.I)
+KLEIDIAI_PIN = "backends/xnnpack/third-party/XNNPACK/cmake/DownloadKleidiAI.cmake"
 
 
 def require(ok, message):
@@ -55,26 +58,36 @@ def populated(mods):
     require(all(line.startswith(" ") for line in mods.splitlines()), f"Missing or mismatched submodule:\n{mods}")
 
 
-def check_kleidiai(made):
-    # XNNPACK pins the download in DownloadKleidiAI.cmake.
-    kleidi = made/"kleidiai-source"
-    archive = (made/"kleidiai-download/kleidiai-prefix/src/kleidiai-b87ef9c94f45f11c81a6b1fdaed1b2b45ea58c0c.zip").read_bytes()
-    require(hashlib.sha256(archive).hexdigest() ==
-            "b147799b94c51f5e57492930bfd9e5294fb7ffe44fee1dbcd3f8048adeedd5e3", "Wrong KleidiAI archive")
+def kleidiai(root, made):
+    """The source that this build used, checked against the archive that XNNPACK pins."""
+    declared = re.search(r"/kleidiai-(\w+)\.zip\s+URL_HASH SHA256=([0-9a-f]{64})", (root/KLEIDIAI_PIN).read_text())
+    require(declared, f"Check how {KLEIDIAI_PIN} names its archive")
+    revision, digest = declared.groups()
+    fetched = made/"kleidiai-download"
+    # XNNPACK downloads it, or from v1.7.0 on ExecuTorch does and hands the folder over.
+    kleidi, archive = made/"kleidiai-source", fetched/f"kleidiai-prefix/src/kleidiai-{revision}.zip"
+    if not archive.exists():
+        kleidi, archive = fetched/f"kleidiai-{revision}", fetched/"kleidiai.zip"
+    archive = archive.read_bytes()
+    require(hashlib.sha256(archive).hexdigest() == digest, "Wrong KleidiAI archive")
     with zipfile.ZipFile(io.BytesIO(archive)) as z:
         entries = {kleidi/n.partition("/")[2]: n for n in z.namelist()}
         require(entries.keys() == {kleidi, *kleidi.rglob("*")} and all(
             not p.is_symlink() and (p.is_dir() if n.endswith("/") else p.is_file() and p.read_bytes() == z.read(n))
             for p, n in entries.items()), "Modified KleidiAI source")
+    return kleidi
 
 
 def depfiles(made):
     return [d for d in made.rglob("*.d") if d.name != "link.d"]
 
 
-def check_bench_inputs(bench, files, required=()):
+def check_bench_inputs(bench, files, required=(), runners=()):
     compiled = sorted(f.relative_to(bench) for f in files if bench in f.parents)
     require(set(required) <= {p.name for p in compiled}, "Missing compiled bench inputs")
+    for name in PASS_RUNNERS.keys() & set(runners):
+        require({bench/"android/executorch"/f for f in (name+".cpp", "passes.h")} <= files,
+                f"Missing compiled bench inputs for {name}")
     for f in compiled:
         require((bench/f).read_bytes() == subprocess.check_output(["git", "-C", bench, "show", f"HEAD:{f}"]),
                 f"{f} differs from the committed bench source")
@@ -159,7 +172,48 @@ def unicode_notice(root, terms):
     return header[0] + "\n\n" + unicode[0]
 
 
-def write_notices(out, texts, notices, tag, commit, rev):
+KERNEL_NOTICE = re.compile(r"copyright|©|\(c\)|licen[cs]|permission|redistribut|all rights reserved|warrant|"
+                           r"SPDX|terms of use|public domain|attribution|authored by|https?://", re.I)
+
+
+def kernel_notice(text):
+    # Keep whole comments, including other owners on the lines after Apple's copyright.
+    return "\n\n".join(c for c in COMMENT.findall(text) if c and KERNEL_NOTICE.search(c)
+                       and not re.fullmatch(r"Copyright (?:© |\(c\) )?[\d, -]+Apple Inc\.", normalized(c), re.I))
+
+
+def check_mlx_texts(texts, packaged, check=require):
+    check(texts.get(MLX+"/LICENSE"), "Missing MLX licence")
+    for name, markers in (("cexpf.h", ("NVIDIA Corporation", "Filipe RNC Maia", "Apache License, Version 2.0")),
+                          ("expm1f.h", ("Norbert Juffa", "Redistribution and use"))):
+        body = texts.get(MLX_KERNELS+name, "")
+        check(all(m in body for m in markers) and body in packaged, f"Missing licence: {MLX_KERNELS}{name}")
+
+
+def source_licences(root, mlx=False):
+    """Include standalone terms even for sources absent from compiler depfiles."""
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]/"android/scripts"))
+    from third_party_licenses import LICENSE_FILE
+    for name in git(root, "ls-files", "--recurse-submodules", "-z").split("\0"):
+        parts = Path(name).parts
+        if "docs" not in parts and any(map(LICENSE_FILE.fullmatch, parts)):     # a page of a manual about the licence is not its text
+            yield name, (root/name).read_text().strip()
+        elif mlx and name.startswith(MLX_KERNELS):
+            # The compiler lists generated JIT files, and no inputs of mlx.metallib.
+            body = kernel_notice((root/name).read_text())
+            if body:
+                yield name, body
+    if mlx:
+        for name in MLX_DEPS:
+            yield name, (root/name).read_text().strip()
+
+
+def licence_heading(name):
+    return "=" * 78 + f"\n{name}\n" + "=" * 78 + "\n"
+
+
+def write_notices(out, texts, notices, tag, commit, rev, mlx_commit=None):
     # Include the longest copy of each notice first.
     included = normalized("\n".join(texts.values()))
     for key in sorted(notices, key=len, reverse=True):
@@ -172,23 +226,39 @@ def write_notices(out, texts, notices, tag, commit, rev):
         seen = {}
         for name, body in texts.items():
             require(body, f"Empty licence: {name}")
-            o.write("=" * 78 + f"\n{name}\n" + "=" * 78 + "\n" + (f"(the same text as {seen[body]})" if body in seen else body) + "\n\n")
+            o.write(licence_heading(name) + (f"(the same text as {seen[body]})" if body in seen else body) + "\n\n")
             seen.setdefault(body, name)
-    (out/"NOTICE.txt").write_text(f"""The licence texts are in THIRD_PARTY_LICENSES.txt.
+    (out/"NOTICE.txt").write_text(notice(tag, commit, rev, mlx_commit))
+
+
+def notice(tag, commit, rev, mlx_commit=None):
+    kleidi = "Copyright Arm Limited and/or its affiliates."
+    attribution = ("Llama 2 is licensed under the LLAMA 2 Community License, "
+                   "Copyright (c) Meta Platforms, Inc. All Rights Reserved.")
+    if tag == TAG and not mlx_commit:
+        attribution = " "+attribution.replace("2 Community", "2\nCommunity")+" "
+    else:
+        attribution = "\n"+attribution+"\n"
+        kleidi = ("Copyright Arm Limited and/or its affiliates, Fujitsu Limited, Meta Platforms, Inc. and affiliates,\n"
+                  "Qualcomm Technologies, Inc. Apache License 2.0.")
+    backend = (f"MLX from https://github.com/ml-explore/mlx/tree/{mlx_commit} with the patches in ExecuTorch's backends/mlx/patches."
+               if mlx_commit else "KleidiAI: "+kleidi)
+    return f"""The licence texts are in THIRD_PARTY_LICENSES.txt.
 
 ExecuTorch {tag}: {SOURCE_URL}/tree/{commit}
 
 Eigen is under the Mozilla Public License 2.0. Its source, unmodified, is at
 https://gitlab.com/libeigen/eigen/-/tree/{rev}
 
-KleidiAI: Copyright Arm Limited and/or its affiliates.
+{backend}
 
-ExecuTorch's examples/models/llama directory carries the Llama 2 license: Llama 2 is licensed under the LLAMA 2
-Community License, Copyright (c) Meta Platforms, Inc. All Rights Reserved. No model weights are in this archive.
-""")
+ExecuTorch's examples/models/llama directory carries the Llama 2 license:{attribution}No model weights are in this archive.
+"""
 
 
 def write_metadata(out, info, build, ndk=None):
+    if info["requested_tag" if ndk else "tag"] != TAG or info["backend"] == "mlx":
+        info["bench_commit"] = git(build/"bench", "rev-parse", "HEAD")
     metadata = json.dumps(info, indent=2, ensure_ascii=False).replace(str(build), "$BUILD_ROOT")
     if ndk is not None:
         metadata = metadata.replace(str(ndk), f"$NDK_ROOT/{ndk.name}")
@@ -232,7 +302,7 @@ def stage_android(args):
                "third-party/gflags", "third-party/json", "third-party/pocketfft")
     populated(mods + "\n" + git(root, "submodule", "status", "third-party/ao"))
     rev = git(root, "rev-parse", "HEAD:" + EIGEN)
-    check_kleidiai(made)
+    kleidiai(root, made)
 
     deps = depfiles(made)
     require(len(deps) > 500, f"Only {len(deps)} compiler dependency files: incomplete build")
@@ -241,7 +311,11 @@ def stage_android(args):
         rule = d.read_text().replace("\\\n", " ").partition(":")[2]
         paths.update(rule.replace("\\ ", "\0").split())
     files = {(made/p.replace("\0", " ")).resolve(strict=True) for p in paths}
-    check_bench_inputs(bench, files, ("stb_impl.c", "et_native_bench.cpp"))
+    check_bench_inputs(bench, files, ("stb_impl.c", "et_native_bench.cpp"), runners)
+    for name, folder, maker in (("et_llama_passes", "llama", "llama_main"),
+                                ("et_gemma4_passes", "gemma4_e2e_runner", "gemma4_e2e_runner")):
+        if name in runners:
+            same_options(made/"examples/models"/folder, name, maker)
     texts, notices = licence_texts(
         build, root, files,
         lambda f: ndk in f.parents or Path("/usr") in f.parents,
@@ -251,6 +325,8 @@ def stage_android(args):
     platform = (ndk/"NOTICE").read_text().strip()
     texts["Unicode data for RE2 and PCRE2"] = unicode_notice(root, platform)
     texts["android-ndk/NOTICE (platform)"] = platform
+    if tag != TAG:
+        texts.update(source_licences(root))
     write_notices(out, texts, notices, tag, commit, rev)
     write_metadata(out, info, build, ndk)
     check_paths(out)
@@ -258,6 +334,58 @@ def stage_android(args):
 
 
 MAC_RUNNERS = {"llama_main": "llama", "gemma4_e2e_runner": "gemma4"}
+PASS_RUNNERS = {"et_llama_passes": "llama", "et_gemma4_passes": "gemma4"}
+MLX = "backends/mlx/third-party/mlx"
+MLX_KERNELS = MLX+"/mlx/backend/metal/kernels/"
+# SHA-256 of the stripped licence texts for fmt 12.1.0 and metal-cpp 26 in the Mac build.
+MLX_DEPS = {
+    "cmake-out-mlx/backends/mlx/mlx/_deps/fmt-src/LICENSE": "1cfe44ac3dc040f71caf614ec14a79f63e3ec67c979b5d1e03184c419848c6cd",
+    "cmake-out-mlx/backends/mlx/mlx/_deps/metal_cpp-src/LICENSE.txt": "7eb8c4a5034d75d19bbf684f995f997d69c99f1cb89161ec04f6d07286af8350",
+}
+METALLIB = "mlx.metallib"
+MLX_PROGRAMS = {"llama_main", "et_llama_passes"}
+
+
+def mlx_options(caches):
+    paths = ["cmake-out-mlx/"+d+"CMakeCache.txt" for d in ("", "examples/models/llama/", "backends/mlx/mlx/")]
+    if not isinstance(caches, dict) or caches.keys() != set(paths) or not all(isinstance(c, dict) for c in caches.values()):
+        return False
+    build, llama, lib = (caches[p] for p in paths)
+    enabled = ("MLX", "EXTENSION_LLM_RUNNER", "KERNELS_LLM", "KERNELS_OPTIMIZED", "KERNELS_QUANTIZED")
+    return (all(c.get("CMAKE_BUILD_TYPE") == "Release" and c.get("CMAKE_OSX_DEPLOYMENT_TARGET") == "14.0"
+                for c in caches.values())
+            and all(build.get("EXECUTORCH_BUILD_"+b) == "ON" for b in enabled)
+            and all(build.get(k) == llama.get(k, "OFF") == lib.get(k, "OFF") == "OFF"
+                    for k in ("EXECUTORCH_BUILD_XNNPACK", "EXECUTORCH_BUILD_COREML"))
+            and llama.get("EXECUTORCH_BUILD_MLX") == "ON"
+            and lib.get("MLX_BUILD_METAL") == lib.get("MLX_METAL_JIT") == "ON" and lib.get("MLX_BUILD_CPU") == "OFF")
+
+
+def mlx_backend(data):
+    return re.search(rb"\bMLXBackend\b", data) and b"XnnpackBackend" not in data and b"CoreMLBackend" not in data
+
+
+def same_options(work, program, maker):
+    """Require one set of compiler and linker options for both, read from the files that CMake wrote for make."""
+    def options(name):
+        folder = work/"CMakeFiles"/(name+".dir")
+        flags = (folder/"flags.make").read_text().splitlines()
+        words = [w for line in flags if not line.startswith("#") for w in line.split()]
+        words += [w for w in shlex.split((folder/"link.txt").read_text())
+                  if not (w.startswith(f"CMakeFiles/{name}.dir/") and w.endswith(".o"))]
+        # Compare each source's options, including the two different main files.
+        main = {"llama_main": "main.cpp", "gemma4_e2e_runner": "e2e_runner.cpp"}.get(name, name+".cpp")
+        source = re.compile(rf"^(?!-)(?:[^=]*/)?{re.escape(main)}(?=$|\.o(?:[._]|$))")
+        rules = (folder/"build.make").read_text().replace("\\\n", " ").splitlines()
+        custom = [line.split() for line in flags if line.startswith("# Custom ")]
+        custom += [shlex.split(line) for line in rules if re.search(r"\s-c\s", line)]
+        words += sorted(shlex.join(source.sub("MAIN", w) for w in line) for line in custom)
+        # Only what is named after the program itself: on Android the folder of the build has the maker's name too.
+        return ["PROGRAM" if w == name else w.replace(f"CMakeFiles/{name}.dir/", "CMakeFiles/PROGRAM.dir/") for w in words]
+    ours, theirs = options(program), options(maker)
+    require(ours == theirs, f"{program} is not built like {maker}: {sorted(set(ours) ^ set(theirs)) or 'another order'}")
+
+
 CACHE_OPTION = re.compile(
     r"^(CMAKE_BUILD_TYPE|EXECUTORCH_BUILD_(?:XNNPACK|KERNELS_QUANTIZED|KERNELS_LLM|KERNELS_OPTIMIZED|"
     r"KERNELS_TORCHAO|COREML|EXTENSION_LLM_RUNNER)|EXECUTORCH_ENABLE_LOGGING|EXECUTORCH_LOG_LEVEL|"
@@ -319,7 +447,7 @@ INSTALL_RULE = re.compile(
 )
 
 
-def mac_licence_lookup(root, made, caches, stb):
+def mac_licence_lookup(root, made, caches, stb, kleidi):
     # Follow installed headers to the original file or generated header.
     installs = [
         (made/dest.lstrip("/"), kind, rename, src)
@@ -328,7 +456,6 @@ def mac_licence_lookup(root, made, caches, stb):
         for src in re.findall(r'"([^"]+)"', sources)
         if dest == "/include" or dest.startswith("/include/")
     ]
-    kleidi = made/"kleidiai-source"
     tracked = set(subprocess.check_output(["git", "-C", root, "ls-files", "--recurse-submodules", "-z"])
                   .decode().split("\0"))
 
@@ -343,8 +470,13 @@ def mac_licence_lookup(root, made, caches, stb):
         return None
 
     def licence(f, lookup):
-        if f.is_relative_to(kleidi) or f.is_relative_to(stb):
+        if any(p and f.is_relative_to(p) for p in (kleidi, stb)):
             return lookup(f.parent)
+        if not stb:
+            if f.parent == root/"backends/mlx/runtime" and f.name in ("schema_generated.h", "MLXLoader.cpp", "MLXLoader.h"):
+                return lookup(f.parent)
+            if f.is_relative_to(made/"backends/mlx/mlx/_deps"):
+                return lookup(f.parent)
         if f.is_relative_to(made/"include"):
             for dest, kind, rename, src in installs:
                 origin = Path(src)
@@ -412,69 +544,127 @@ def xcode_includes():
     return sdk, resource/"include", clang.parent.parent/"include"
 
 
-def stage_mac(build, out):
+def stage_mac(build, out, tag=TAG, commit=COMMIT, pin="2.15.0", mlx=False):
     root, bench = build/"src/executorch", build/"bench"
-    made = root/"cmake-out"
+    made = root/("cmake-out-mlx" if mlx else "cmake-out")
+    llama = made/"examples/models/llama"
     glue = bench/"scripts/executorch/gemma4_runner"
-    stb = made/"examples/models/gemma4/_deps/stb-src"
     clean(bench)
-    clean(root, COMMIT)
-    require(git(root, "rev-parse", f"refs/tags/{TAG}^{{commit}}") == COMMIT, f"Wrong {TAG} tag")
+    clean(root, commit)
+    require(git(root, "rev-parse", f"refs/tags/{tag}^{{commit}}") == commit, f"Wrong {tag} tag")
     populated(git(root, "submodule", "status", "--recursive"))
-    clean(stb, STB_COMMIT)
-    check_kleidiai(made)
-    require(sys.version_info[:2] == (3, 12), "Expected Python 3.12 in venv")
+    mlx_commit = None
+    if mlx:
+        stb = kleidi = None
+        lib = made/"backends/mlx/mlx"
+        mlx_commit = git(root, "rev-parse", "HEAD:"+MLX)
+        require(re.fullmatch("[0-9a-f]{40}", mlx_commit), "Missing MLX commit")
+        clean(root/MLX, mlx_commit)
+    else:
+        stb = made/"examples/models/gemma4/_deps/stb-src"
+        clean(stb, STB_COMMIT)
+        kleidi = kleidiai(root, made)
+    if tag == TAG:
+        require(commit == COMMIT and pin == "2.15.0", "Wrong release pins")
+        if not mlx:
+            require(sys.version_info[:2] == (3, 12), "Expected Python 3.12 in venv")
     torch_version = command(sys.executable, "-I", "-c", 'from importlib.metadata import version; print(version("torch"))')
-    require(torch_version.split("+")[0] == "2.15.0", f"Expected torch 2.15.0, got {torch_version}")
+    require(torch_version.split("+")[0] == pin, f"Expected torch {pin}, got {torch_version}")
 
     caches = {p.parent: cache_values(p.parent) for p in made.rglob("CMakeCache.txt")}
-    cache_dirs = [made, *(made/"examples/models"/d for d in MAC_RUNNERS.values())]
-    for directory, source in zip(cache_dirs, (root, root/"examples/models/llama", glue), strict=True):
+    projects = {made: (root, "CMAKE_INSTALL_PREFIX"), llama: (root/"examples/models/llama", "CMAKE_FIND_ROOT_PATH")}
+    if mlx:
+        projects[lib] = (root/MLX, None)
+    else:
+        projects[made/"examples/models/gemma4"] = (glue, "ET_CMAKE_OUT")
+    for directory, (source, key) in projects.items():
         options = caches.get(directory, {})
         require(options.get("CMAKE_GENERATOR") == "Unix Makefiles", f"{directory}: expected a Unix Makefiles build")
         require(Path(options["CMAKE_HOME_DIRECTORY"]).resolve() == source and options.get("CMAKE_BUILD_TYPE") == "Release",
                 f"{directory}: expected a Release build from {source}")
-    for directory, key in zip(cache_dirs, ("CMAKE_INSTALL_PREFIX", "CMAKE_FIND_ROOT_PATH", "ET_CMAKE_OUT"), strict=True):
-        require(Path(caches[directory].get(key, "")).resolve() == made, f"{directory}: {key} must point to {made}")
-    for name in ("XNNPACK", "COREML", "KERNELS_TORCHAO"):
-        require(caches[made].get(f"EXECUTORCH_BUILD_{name}") == "ON", f"Expected EXECUTORCH_BUILD_{name}=ON")
+        if key:
+            require(Path(options.get(key, "")).resolve() == made, f"{directory}: {key} must point to {made}")
+    if not mlx:
+        for name in ("XNNPACK", "COREML", "KERNELS_TORCHAO"):
+            require(caches[made].get(f"EXECUTORCH_BUILD_{name}") == "ON", f"Expected EXECUTORCH_BUILD_{name}=ON")
 
     files = mac_dependencies(made, caches)
-    required = [root/"examples/models/llama/main.cpp", root/"examples/models/gemma4/e2e_runner.cpp",
-                root/"examples/models/gemma4/runner/gemma4_runner.cpp", glue/"stb_impl.c", stb/"stb_image.h"]
+    binaries = {n: made/"examples/models"/d/n for n, d in MAC_RUNNERS.items() if not mlx or n in MLX_PROGRAMS}
+    for name, folder in PASS_RUNNERS.items():
+        binary = build/"passes"/name
+        if mlx:
+            if name not in MLX_PROGRAMS:
+                continue
+        elif tag == TAG or not binary.exists():
+            continue
+        work = binary.parent/"build/examples/models"/folder
+        maker = next(n for n, d in MAC_RUNNERS.items() if d == folder)
+        require((work/maker).read_bytes() == binaries[maker].read_bytes(), f"{name}: different build of {maker}")
+        require((work/name).read_bytes() == binary.read_bytes(), f"{name}: different pass program")
+        same_options(work, name, maker)
+        caches[work] = cache_values(work)
+        if mlx:
+            require(caches[work].get("EXECUTORCH_BUILD_MLX") == "ON"
+                    and Path(caches[work]["CMAKE_FIND_ROOT_PATH"]).resolve() == made, "Wrong MLX pass build")
+        files.update(mac_dependencies(work, caches))
+        binaries[name] = binary
+    required = [root/"examples/models/llama/main.cpp"]
+    if mlx:
+        components = [root/EIGEN, root/MLX]
+    else:
+        required.extend([root/"examples/models/gemma4/e2e_runner.cpp", root/"examples/models/gemma4/runner/gemma4_runner.cpp",
+                         glue/"stb_impl.c", stb/"stb_image.h"])
+        components = [root/EIGEN, root/"backends/apple/coreml", root/"third-party/ao", kleidi]
     require(set(required) <= files, "Missing compiler dependencies for the two runners")
-    for component in (root/EIGEN, root/"backends/apple/coreml", root/"third-party/ao", made/"kleidiai-source"):
+    for component in components:
         require(any(f.is_relative_to(component) for f in files), f"No compiler inputs from {component}")
-    check_bench_inputs(bench, files)
+    check_bench_inputs(bench, files, runners=binaries)
     includes = xcode_includes()
     texts, notices = licence_texts(build, root, files, lambda f: any(f.is_relative_to(p) for p in includes),
-                                   mac_licence_lookup(root, made, caches, stb), mac=True)
+                                   mac_licence_lookup(root, made, caches, stb, kleidi), mac=True)
     # https://www.unicode.org/license.txt
     terms = Path(__file__).with_name("unicode-license-v3.txt").read_text()
     texts["Unicode data for RE2 and PCRE2"] = unicode_notice(root, terms)
-    write_notices(out, texts, notices, TAG, COMMIT, git(root, "rev-parse", "HEAD:" + EIGEN))
+    if tag != TAG or mlx:
+        texts.update(source_licences(root, mlx))
+    write_notices(out, texts, notices, tag, commit, git(root, "rev-parse", "HEAD:" + EIGEN), mlx_commit)
+    if mlx:
+        check_mlx_texts(texts, (out/"THIRD_PARTY_LICENSES.txt").read_text())
 
     info = {
         "engine": "executorch",
-        "backend": "xnnpack",
+        "backend": "mlx" if mlx else "xnnpack",
         "source_url": SOURCE_URL,
-        "tag": TAG,
-        "commit": COMMIT,
+        "tag": tag,
+        "commit": commit,
         "xcode_version": command("xcodebuild", "-version"),
         "cmake_version": ".".join(caches[made][f"CMAKE_CACHE_{part}_VERSION"] for part in ("MAJOR", "MINOR", "PATCH")),
         "cmake_cache": {
             str(d.relative_to(root)/"CMakeCache.txt"): dict(CACHE_OPTION.findall((d/"CMakeCache.txt").read_text()))
-            for d in cache_dirs
+            for d in projects
         },
         "runners": {},
     }
-    for name, folder in MAC_RUNNERS.items():
-        binary = made/"examples/models"/folder/name
+    if mlx:
+        keys = "CMAKE_OSX_DEPLOYMENT_TARGET EXECUTORCH_BUILD_MLX ET_MIN_LOG_LEVEL MLX_BUILD_METAL MLX_BUILD_CPU MLX_METAL_JIT"
+        for directory, record in zip(projects, info["cmake_cache"].values()):
+            record.update({k: caches[directory][k] for k in keys.split() if k in caches[directory]})
+        require(mlx_options(info["cmake_cache"]), "Wrong MLX options for macOS 14.0")
+        shader = llama/METALLIB
+        data = shader.read_bytes()
+        require(not shader.is_symlink() and len(data) >= 88 and data.startswith(b"MTLB") and data == (made/"lib"/METALLIB).read_bytes()
+                == (lib/"mlx/backend/metal/kernels"/METALLIB).read_bytes(), "Wrong mlx.metallib")
+        (out/METALLIB).write_bytes(data)
+        info.update(mlx_commit=mlx_commit, metallib=dict(sha256=hashlib.sha256(data).hexdigest(), size_bytes=len(data)))
+    for name, binary in binaries.items():
         require(binary.is_file() and not binary.is_symlink() and binary.stat().st_mode & 0o111,
                 f"{binary}: expected a regular executable")
         shutil.copyfile(binary, out/name)
         (out/name).chmod(0o755)
         info["runners"][name] = inspect_mac_binary(out/name)
+        if mlx:
+            require(mlx_backend(binary.read_bytes()), f"Wrong backend in {name}")
+            require(info["runners"][name]["minimum_macos"] == "14.0", f"Wrong deployment target in {name}")
     write_metadata(out, info, build)
     checksums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(out.iterdir()))
     (out/"SHA256SUMS").write_text(checksums)
@@ -498,15 +688,24 @@ def mac_archive(package, archive, runners):
                     tar.addfile(member, stream)
 
 
-def package_mac(build):
-    name = f"executorch-{TAG}-macos-arm64-xnnpack"
-    out = build/f"pkg-executorch-{TAG}-mac"
+def package_dir(tag, android, mlx=False):
+    return f"pkg-executorch-{tag}" + ("-mac-mlx" if mlx else "" if android else "-mac")
+
+
+def stem(tag, android, mlx=False):
+    return f"executorch-{tag}-{'android' if android else 'macos'}-arm64-{'mlx' if mlx else 'xnnpack'}"
+
+
+def package_mac(build, tag=TAG, commit=COMMIT, pin="2.15.0"):
+    mlx = os.getenv("ET_PACKAGE") == "1" and os.getenv("ET_BACKEND") == "mlx"
+    name = stem(tag, False, mlx)
+    out = build/package_dir(tag, False, mlx)
     with tempfile.TemporaryDirectory(dir=build, prefix="pack.") as tmp:
         package = Path(tmp)/name
         package.mkdir()
-        stage_mac(build, package)
+        stage_mac(build, package, tag, commit, pin, mlx)
         archive = Path(tmp)/f"{name}.tar.gz"
-        mac_archive(package, archive, MAC_RUNNERS)
+        mac_archive(package, archive, MAC_RUNNERS.keys() | PASS_RUNNERS.keys())
         checksum = Path(tmp)/f"{archive.name}.sha256"
         summary = f"{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n"
         checksum.write_text(summary)
@@ -520,5 +719,5 @@ if __name__ == "__main__":
     if sys.argv[1] == "android":
         stage_android(sys.argv[2:])
     else:
-        require(sys.argv[1] == "mac" and len(sys.argv) == 3, "Usage: release_package.py mac <build root>")
-        package_mac(Path(sys.argv[2]))
+        require(sys.argv[1] == "mac" and len(sys.argv) in (3, 6), "Usage: release_package.py mac <build root> [tag commit torch-pin]")
+        package_mac(Path(sys.argv[2]), *sys.argv[3:])
