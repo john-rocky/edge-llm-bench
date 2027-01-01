@@ -113,14 +113,30 @@ def selftest():
     return module
 
 
+class Shared(dict):
+    """The server's threads write it while a test reads it, so a walk over it is a walk over a copy."""
+
+    def __iter__(self):
+        return iter(list(dict.keys(self)))
+
+    def keys(self):
+        return list(dict.keys(self))
+
+    def values(self):
+        return list(dict.values(self))
+
+    def items(self):
+        return list(dict.items(self))
+
+
 class Fake:
     """The three services. folder = where the units, the engine builds and the fake gcloud lie."""
 
     def __init__(self, folder, serve=True):
         self.folder, self.lock = Path(folder), threading.RLock()
-        self.objects, self.hub, self.uploads, self.fetched = {}, {}, {}, []
+        self.objects, self.hub, self.uploads, self.fetched = Shared(), Shared(), {}, []
         self.model_sizes, self.model_hashes = {}, {}    # models the stand-in represents by their published metadata
-        self.sessions, self.paid, self.calls = {}, [], []
+        self.sessions, self.paid, self.calls = Shared(), [], []
         self.at_work = set()        # the sessions that have a phone and are not over
         self.ahead = 0              # seconds the clock of the cloud is ahead of this computer's
         self.jump = 3 * 3600        # so far it jumps when nothing is left but a job without a phone
