@@ -10,6 +10,7 @@ from statistics import median_low
 prefix = __package__ + "." if __package__ else ""
 F = import_module(prefix + "fields")
 output = import_module(prefix + "output")
+measurements = import_module(prefix + "measurements")
 key = json.JSONEncoder(sort_keys=True, ensure_ascii=False).encode
 
 def clock(x):
@@ -146,6 +147,7 @@ class Choice:
         self.measures = table.catalog["measure"]
         self.task = table.catalog["task"][ns[0]["task"]]
         self.split = table.options.get("fastest_by") == "measure"
+        self.by_reply = table.options.get("fastest_by") == "reply"
         self.pools = {}
         programs = {n["counted_by"] for n in self.ns} - {None}
         self.programs = sorted(programs) if len(programs) > 1 else []       # those that count their releases apart
@@ -209,6 +211,8 @@ class Choice:
         def blocked(n):
             if n["checked"] is False or (n["order"] is None and shown["order"] is not None):
                 return True
+            if fast and self.by_reply and self.weak(n) and not self.weak(shown):
+                return True
             if not n["complete"] and shown["complete"]:
                 return True
             if n["file"].get("public") is False and shown["file"].get("public") is not False:
@@ -228,7 +232,10 @@ class Choice:
             return release(n) == release(shown) and newer_set(n, shown)
         candidates = [n for n in ns if n is not shown and not any(n is o for o in others) and blocked(n)
                       and any(w not in shown["words"] for w in n["words"])]
-        if fast:
+        if fast and self.by_reply and F.SPEED in shown["values"]:
+            speeds = {n["id"]: n["values"].get(F.SPEED, {}).get("v", 0) for n in candidates}
+            other = max((n for n in candidates if speeds[n["id"]] > shown["values"][F.SPEED]["v"]), key=lambda n: speeds[n["id"]], default=None)
+        elif fast:
             other = min((n for n in candidates if time(n)[0] == 0 and time(n) < time(shown)), key=time, default=None)
         else:
             other = next(iter(newest_first([n for n in candidates if newer(n)])), None)
@@ -244,10 +251,20 @@ class Choice:
             why = "it has fewer launches or passes" if n["told"]["grade"] < shown["told"]["grade"] else "it was run in another way or not in turns with another runtime"
             return f"a newer set of runs, of {n.get('began') or n['day']}, does not give this number: {why}"
 
+    def quickest(self, pool):
+        """The one that writes its reply fastest. A speed that a word calls wrong, or that fewer runs gave than were asked for, stands behind all others."""
+        return min((n for n in pool if F.SPEED in n["values"]), key=lambda n: (self.weak(n), -n["values"][F.SPEED]["v"]), default=None)       # of two alike the newest
+
+    def weak(self, n):
+        speed = n["values"].get(F.SPEED)
+        return bool(speed) and (self.wrong(n, F.SPEED) or bool(measurements.warning(speed, n["required"])))
+
     def pick(self, v, fast, by=None, m=None):
         if not fast:
             return self.newest(v, by)
         pool = self.candidates(v, by, m)
+        if self.by_reply and (n := self.quickest(pool)):
+            return n
         # Only the cell's own pick supplies a printed whole time. A program
         # supplying a speed independently need not supply that time too.
         if by is None:

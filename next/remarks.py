@@ -38,7 +38,8 @@ def beside(table, pick, pool, selected, spec, choice):
             if other:
                 words[12, other[1]] = [other[0]]
         else:
-            add(8, choice.passed_over(n, spec, pool, pick.values()))
+            if table.orders or spec["pick"] != "fastest":       # that another number is faster is said by an order alone
+                add(8, choice.passed_over(n, spec, pool, pick.values()))
             add(8.5, choice.newer_one(n, spec["id"], pool))
         for i, f in enumerate(F.DIFFERENCES, 15):
             if n[f] != selected[0][f]:
@@ -46,7 +47,7 @@ def beside(table, pick, pool, selected, spec, choice):
         length = n[F.RESERVED_TOKENS]
         if length and any(o[F.RESERVED_TOKENS] != length for o in selected):
             add(18, F.LENGTH.format(length))
-        if table.width(n, m).get("machine") == "*":
+        if table.orders and table.width(n, m).get("machine") == "*":
             add(20, "width of this machine not measured")
     return words
 

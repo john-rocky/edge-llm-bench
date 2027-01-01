@@ -719,6 +719,19 @@ assert folders[::2] == ["--lists"] * 2 and [Path(x).name for x in folders[1::2]]
         self.cli()
         self.assertNotIn("unsettled", self.data("view.json"))
 
+    def test_a_table_without_orders_compares_no_releases(self):
+        # The page's file has nothing of the watch then; watch.json keeps it all.
+        found = {"changes": [{"way": "slower"}], "meta": {"unordered": [1], "compared": [2], "unsettled": [3]}}
+        self.part("watch", f"return {found!r}")
+        for orders, kept in ((True, True), (False, False)):
+            with self.subTest(orders=orders):
+                self.part("read_lists", f'return {{"options": {{"orders": {{"id": "orders", "value": {orders}}}}}}}')
+                self.cli()
+                view = self.data("view.json")
+                self.assertEqual(view["changes"], found["changes"] if kept else [])
+                self.assertEqual([key in view for key in ("unordered", "compared", "unsettled")], [kept] * 3)
+                self.assertEqual(self.data("watch.json"), found)
+
     def test_where_reaches_check(self):
         self.save("a.json", record("a"))
         self.part("choose", """

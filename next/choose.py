@@ -38,6 +38,7 @@ class Table:
         cautions.refuse_unknown(lists)
         self.options = {k: v["value"] for k, v in lists.get("options", {}).items()}
         self.options.update(options or {})
+        self.orders = self.options.get("orders", True)      # false: no two numbers are compared
         self.view = dict(contract=3, made=made or {}, left_out=[],
                          numbers={}, rows=[], notes=[], views=list(lists.get("views", {}).values()) or F.VIEWS)
         self.catalog = {f: dict(lists.get(f + "s", {})) for f in F.CELL + ("measure",)}
@@ -52,8 +53,7 @@ class Table:
         # What a marked number says of the next one, by (view, measure, the two ids); the next one of a marked number; which numbers took a mark.
         self.says, self.next, self.took = {}, {}, defaultdict(list)
         self.effects = defaultdict(lambda: defaultdict(set))
-        self.available, self.other = defaultdict(set), defaultdict(dict)
-        self.columns, self.instances = {}, {}
+        self.available, self.other, self.columns, self.instances = defaultdict(set), defaultdict(dict), {}, {}
 
     def rank(self, fields, values):
         return tuple((self.ranks[f].get(k, len(self.ranks[f])), k or "") for f, k in zip(fields, values))
@@ -165,11 +165,12 @@ class Table:
             cell, group = signature[0], groups[signature]
             group.sort(key=lambda t: clock(t[0]))
             n = measurements.aggregate(group, i, self.catalog["machine"][cell[0]],
-                                       self.lists.get("answers", {}), self.catalog["measure"])
+                                       self.lists.get("answers", {}), self.catalog["measure"]) | dict(asked=self.catalog["task"][group[0][0]["task"]].get("tokens"))
             n["counted_by"] = n["program"] if n["program"] in self.catalog["runtime"][n["runtime"]].get("counted_apart", ()) else None
+            n["asides"] = [*n["asides"], *([] if self.orders else output.told_of(n))]
             n["asides"] = [w["word"] for w in self.words(n)]
             n["words"] = [word for _, word in output.words(n, self.words(n), self.catalog["measure"])]
-            n.update(first_id=min(x["id"] for x, *_ in group), condition=cell[-2])
+            n.update(first_id=min(x["id"] for x, *_ in group), condition=cell[-2], uncoloured=[] if self.orders else output.uncoloured(n, self.words(n)))
             self.view["numbers"][str(i)] = n
             rows[cell[:-1]].append(n)
             self.available[cell[:2]].add(cell[-1])
@@ -187,8 +188,7 @@ class Table:
             row = dict(zip(F.ROW, (*base, binding[0])), id=ident, day=None, coverage={}, cells={})
             self.view["rows"].append(row)
             self.fill(row, fields, newest_first(ns))
-        self.bounds = bounds.Bounds(self)
-        pairs = self.compare()
+        pairs = self.compare() if self.orders else []
         self.view["widths"] = output.widths(self.view["rows"], pairs)
         remarks.finish(self)
         output.catalogs(self.view)
@@ -255,12 +255,12 @@ class Table:
             if spec.get("one_day"):
                 days[v], group = selection.shared_day(permitted, spec["apart"], listed)
                 choices = {r: Choice(pool, self) for r, pool in by_runtime(group).items()}
-                if against == "group":
+                if against == "group" and self.orders:
                     ids = {n["id"] for n in group}
                     rest = by_runtime(n for n in permitted if n["id"] not in ids)
                     self.outside[row["id"], v] = {r: Choice(g, self).opponents() for r, g in rest.items()}
             scope = choices if against == "group" else scope
-            if against != "shown":
+            if against != "shown" and self.orders:
                 self.strong[row["id"], v] = {r: ch.opponents() for r, ch in scope.items()}
             self.show(row, fields, ns, spec, pools, choices, days.get(v))
         for by in (held.get((row["id"], s["id"]), {}) for held in (self.strong, self.outside) for s in self.view["views"]):
@@ -291,8 +291,7 @@ class Table:
         elif not chosen:
             reason = "No day on which two runtimes were measured together"
             if day:
-                other = any(n["day"] == day for n in pool)
-                reason = F.OTHER_GROUP if other else "Not measured that day"
+                reason = F.OTHER_GROUP if any(n["day"] == day for n in pool) else "Not measured that day"
             why[v] = F.FAILED if present else reason
         elif len(chosen) < len(self.catalog["measure"]):
             why[v] = output.absent(chosen, self.catalog["measure"])
@@ -441,7 +440,7 @@ class Table:
         return word
 
     def compare(self):
-        pairs = []
+        pairs, self.bounds, self.view["orders"] = [], bounds.Bounds(self), True
         views = {s["id"]: s for s in self.view["views"]}
         def order(k):
             return self.rank(F.BASE, k[0]), list(views).index(k[1]), self.rank(["measure"], k[2:])
@@ -475,6 +474,5 @@ def choose(launches, lists, options=None, made=None, *, source=None, records=Non
     metadata = dict(made or {})
     if source is not None:
         metadata["source"] = source
-    if not metadata.get("source"):
-        metadata["source"] = Path(records).resolve().name if records else "records"
+    metadata["source"] = metadata.get("source") or (Path(records).resolve().name if records else "records")
     return Table(lists, options, metadata).build(launches)

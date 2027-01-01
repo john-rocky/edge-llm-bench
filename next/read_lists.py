@@ -58,7 +58,7 @@ _EXTRA = {
     "machines": "also kind launches planned replies rest complete public threads before chip behind defaults",
     "tasks": "says answer numbers prompt tokens version about",
     "measures": "digits",
-    "asides": "views compare when measures wrong order",
+    "asides": "views compare when measures also_at wrong spoiled order",
     "widths": "least",
     "releases": "day order label",
     "sets": "conditions purpose",
@@ -184,7 +184,8 @@ def _text(value):
 # Every option that a program reads, the kind of its value and how to say it. A wrong one could show what is not public.
 _OPTIONS = {
     "across": (_names, 'a list of facts such as ["bits"], or []'),
-    "fastest_by": (lambda v: v in ("time", "measure"), '"time" or "measure"'),
+    "fastest_by": (lambda v: v in ("time", "measure", "reply"), '"time", "measure" or "reply"'),
+    "orders": (lambda v: isinstance(v, bool), "true or false"),
     "bounds_asked": (_names, 'a list of measures such as ["ttft_ms"], or []'),
     "inside": (lambda v: isinstance(v, bool), "true or false"),
     "links": (lambda v: isinstance(v, list) and all(isinstance(x, dict) and _text(x.get("label")) and _text(x.get("link")) for x in v),
@@ -321,6 +322,10 @@ def _check(name, row, needed):
             raise ValueError('invalid measures. Supply a list such as ["decode_tps"], or leave it out for all.')
         if not isinstance(row.get("wrong", False), bool):
             raise ValueError('invalid wrong. Give true where the value itself is wrong.')
+        if "also_at" in row and not (row["also_at"] and _names(row["also_at"]) and "measures" in row):
+            raise ValueError("invalid also_at. Give the ids of further measures of a line that has measures.")
+        if not isinstance(row.get("spoiled", False), bool):
+            raise ValueError('invalid spoiled. Give true where the reply itself went wrong.')
         if row.get("wrong") and row.get("compare"):
             raise ValueError('invalid compare. A value that is wrong is compared with nothing: give false.')
     if name == "notes" and "table" in row:
@@ -346,7 +351,7 @@ def _references(name, row):
     if name == "cautions":
         yield from ((k + "s", row[k]) for k in _PLACES if row.get(k, "*") != "*" and not (k == "machine" and row[k] in [f"kind:{kind}" for kind in MACHINES]))
     if name == "asides":
-        yield from (("measures", k) for part in (row, *row.get("order", [])) for k in part.get("measures", []))
+        yield from (("measures", k) for part in (row, *row.get("order", [])) for k in (*part.get("measures", []), *part.get("also_at", [])))
     if name == "files":
         yield "models", row["model"]
     if name == "tasks":

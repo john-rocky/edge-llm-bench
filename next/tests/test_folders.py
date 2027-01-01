@@ -67,6 +67,15 @@ class Folders(unittest.TestCase):
         self.assertEqual(out.getvalue(), "")
         return err.getvalue().splitlines()
 
+    def with_orders(self, *bounds):
+        """Lists of one's own that ask for the comparisons, which the lists of this checkout leave out, and that can hold a bound."""
+        lists = self.root / "mine/lists"
+        lists.mkdir(parents=True)
+        (lists / "options.jsonl").write_text(json.dumps({"id": "orders", "value": True}), encoding="utf-8")
+        if bounds:
+            (lists / "bounds.jsonl").write_text("\n".join(map(json.dumps, bounds)), encoding="utf-8")
+        return patch.dict(os.environ, BENCH_MINE=str(lists))
+
     def data(self, name):
         return json.loads((self.out / name).read_bytes())
 
@@ -88,10 +97,14 @@ class Folders(unittest.TestCase):
         self.assertEqual(self.sources(), {FILE, "b/results/" + FILE})
         left, right = self.data(make.INPUTS)
         self.assertEqual([left["source"], right["source"]], [FILE, "b/results/" + FILE])
-        self.assertTrue(any({p["a"], p["b"]} & set(left["to"]) and
-                            {p["a"], p["b"]} & set(right["to"]) for p in self.data(make.PAIRS)))
         compared = self.data(make.WATCH)["meta"]["compared"]
         self.assertEqual({c["runtime"] for c in compared}, both)
+        self.assertEqual(self.data(make.PAIRS), [])
+        with self.with_orders():
+            self.cli("a/results", "./b/results/")
+        self.assertEqual([r["to"] for r in self.data(make.INPUTS)], [left["to"], right["to"]])
+        self.assertTrue(any({p["a"], p["b"]} & set(left["to"]) and
+                            {p["a"], p["b"]} & set(right["to"]) for p in self.data(make.PAIRS)))
 
     def table(self, *folders):
         self.cli(*folders)
@@ -215,13 +228,10 @@ class Folders(unittest.TestCase):
                 target.write_text(json.dumps(data), encoding="utf-8")
         copy = (self.mine / FILE).with_name("copy.json")
         shutil.copyfile(self.raw / FILE, copy)
-        lists = self.root / "mine/lists"
-        lists.mkdir(parents=True)
         bound = {"id": "test bound", "launch": FILE[:-5], "measure": "decode_tps",
                  "low": 1, "high": 9999, "because": "uncertain clock",
                  "settle": "Measure again.", "for": "order"}
-        (lists / "bounds.jsonl").write_text(json.dumps(bound), encoding="utf-8")
-        with patch.dict(os.environ, BENCH_MINE=str(lists)):
+        with self.with_orders(bound):
             forward = self.table(self.raw, self.mine)
             reverse = self.table(self.mine, self.raw)
         original = FILE
@@ -241,14 +251,11 @@ class Folders(unittest.TestCase):
                     data["metrics"]["decodeTokensPerSecond"] = 70
                 (root / FILE).with_name(path.name).write_text(json.dumps(data), encoding="utf-8")
             (root / FILE).unlink()
-        lists = self.root / "mine/lists"
-        lists.mkdir(parents=True)
         first, = (p for p in (self.raw / SET).rglob("litert-lm*07-06-50*.json"))
         bound = {"id": "test bound", "launch": first.relative_to(self.raw).with_suffix("").as_posix(), "measure": "decode_tps", "low": 1, "high": 9999,
                  "because": "uncertain clock", "settle": "Measure again.", "for": "order"}
-        (lists / "bounds.jsonl").write_text(json.dumps(bound), encoding="utf-8")
         said = {}
-        with patch.dict(os.environ, BENCH_MINE=str(lists)):
+        with self.with_orders(bound):
             for name, folders in dict(tree=[self.raw], other=[self.other], part=[self.raw / SET]).items():
                 self.cli(*folders)
                 pairs = self.data(make.PAIRS)

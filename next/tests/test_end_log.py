@@ -1,7 +1,10 @@
 """The clocks of individual calls in shared logs."""
 import json
+from pathlib import Path
+import sys
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from next.fields import RAN_ON
 from next.measurements import measurements
 from next.tests.clock_inputs import setUpModule
@@ -307,3 +310,13 @@ class Ends(unittest.TestCase):
         d = old('llama.cpp', 'Android', NATIVE, dict(iterationIndex=1), firstTokenLatencyMS=None)
         log = '[ Prompt: 1000.0 t/s | Generation: 20.0 t/s ]\n' + slot(1, '04.000.000').replace('100.00 ms', '100.04 ms').replace('1950.00 ms', '2000.90 ms')
         self.check_time(d, log, 2100.94, made=True)
+
+    def test_half_a_unit(self):
+        from next.read.elapsed_log import agrees
+        self.assertTrue(agrees('20.0', 20.05))
+        self.assertTrue(agrees('20.0', 19.95))
+        self.assertFalse(agrees('20.0', 20.051))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -92,8 +92,10 @@ def _set_words(rows):
         yield "reply speed fell"
     if board.reply_clocks_apart(a):
         yield "two clocks disagree"
-    if board._disturbed(plat, arm, a) or board.gpu_shared(plat, arm, a):
+    if board._disturbed(plat, arm, a):
         yield "other programs ran beside it"
+    if board.gpu_shared(plat, arm, a):
+        yield f"another program used the GPU for {a['beside_gpu']:.0f}% of the time"
 
 
 def _record_words(r, mixed):

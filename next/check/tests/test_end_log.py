@@ -1,4 +1,9 @@
 """The time of a whole reply: added up, clocked, or absent because the engine ran on."""
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from next.check.tests.test_v5 import Witness, cell, obj, TOTAL, estimate
 from check.tests.test_table import launch, sample
 
@@ -54,3 +59,34 @@ class WholeReply(Witness):
             self.assertEqual(text[1:] in why if text else 'did not stop' in why, bool(text))
         self.good(launch(1, passes=[cut]))
         self.spoil(lambda d: cell(d[0], 1).update(why={'*': 'Not part of this measurement'}), 'why')
+
+    def test_length_of_a_timed_reply(self):
+        self.data['tasks'][0]['tokens'] = 100
+        for size in (89, 90, 110, 111, None):
+            with self.subTest(size=size):
+                p = self.other(reply_tokens=size)
+                self.good(launch(1, passes=[p]))
+                words = [f'total_ms: for a reply of {size} tokens (100 asked)'] if size in (89, 111) else []
+                self.assertEqual(obj(self.docs).get('words', []), words)
+                self.spoil(lambda d: obj(d).update(words=['wrong length']), 'shows words')
+
+    def test_unavailable_total(self):
+        p = self.other(reply_tokens=3, total_unavailable=True)
+        p['values'].pop(TOTAL)
+        p['values']['ttft_ms'] = timed(10)
+        self.good(launch(1, passes=[p]))
+        self.assertNotIn(TOTAL, obj(self.docs)['values'])
+        self.spoil(lambda d: obj(d)['values'].update(total_ms=dict(v=110, low=110, high=110)), 'shows measures')
+
+    def test_single_token(self):
+        p = self.other(reply_tokens=1)
+        p['values'].pop(TOTAL)
+        p['values']['ttft_ms'] = timed(10)
+        self.good(launch(1, passes=[p]))
+        value = obj(self.docs)['values'][TOTAL]
+        self.assertEqual((value['v'], value['how'], value['made']), (10, 'timed', True))
+        self.spoil(lambda d: obj(d)['values'][TOTAL].update(how='estimate'), 'shows how')
+
+
+if __name__ == "__main__":
+    unittest.main()

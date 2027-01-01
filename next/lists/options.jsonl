@@ -1,7 +1,7 @@
 {"id": "across", "value": [], "about": "Compare results only within the same column."}
-{"id": "fastest_by", "value": "time", "about": "Choose the fastest result by the time for a whole reply."}
+{"id": "fastest_by", "value": "reply", "about": "The fastest result is the one with the highest reply speed."}
+{"id": "orders", "value": false, "about": "The table shows numbers and their conditions, and does not say which is ahead."}
 {"id": "inside", "value": false, "about": "Show only machines with public results."}
 {"id": "source_base", "value": "https://github.com/john-rocky/edge-llm-bench/blob/main/results/raw/"}
 {"id": "title", "value": "On-device speed of language models", "about": "Heading of the table."}
-{"id": "legend", "value": "Green: compared with another runtime, and none is clearly better in this line, older versions and other files included. A note says where another of our runs could undo that.", "about": "What a green number means."}
 {"id": "links", "value": [{"label": "Run it yourself, also with your own model", "link": "https://github.com/john-rocky/edge-llm-bench/blob/main/next/ADDING.md", "at": ["model", "command"]}], "about": "Links at the head of the page."}

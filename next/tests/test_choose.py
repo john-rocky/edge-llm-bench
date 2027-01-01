@@ -974,7 +974,7 @@ class Boundaries(Table):
         actual = read_lists.read(Path(read_lists.__file__).parent / "lists")
         self.assertEqual([x["apart"] for x in actual["views"].values()], [[], [], ["unit", "system"]])
         self.assertEqual({k: v["value"] for k, v in actual["options"].items() if k not in ("title", "legend", "source_base", "links")},
-                         dict(across=[], fastest_by="time", inside=False))
+                         dict(across=[], fastest_by="reply", orders=False, inside=False))
         self.assertEqual(actual["widths"]["*", "*", REPLY, "*"]["percent"], 5)
         # Two runtimes have no order by memory, so no line may fit it.
         self.assertFalse([k for k in actual["widths"] if k[2] not in (REPLY, PROMPT, FIRST, TOTAL)])

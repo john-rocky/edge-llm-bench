@@ -185,7 +185,7 @@ class Audit:
         modes = v or "/".join(k for k in self.b.views if k in self.display[n.id]) or "all"
         return place(self.b.names[n.row],n.rt,modes,m,n.id)
 
-    def catalogs(self):
+    def page_metadata(self):
         b,view = self.b,self.view
         self.check("Page","contract",view.get("contract"),3)
         for name in ("title","legend"):
@@ -204,6 +204,10 @@ class Audit:
                 self.errors.append(f"Page made.{field} must be text")
         if not isinstance(view.get("notes",[]),list):
             self.errors.append(f"Page expected notes list, got {view['notes']}")
+
+    def catalogs(self):
+        self.page_metadata()
+        b,view = self.b,self.view
         for name,index in b.catalog.items():
             ids = []
             for line in view[name]:
@@ -335,7 +339,7 @@ class Audit:
         loc = self.at(n)
         fields = ("runtime","release","label","day","began","settings","program","unit","system","context","draft",
                   "conditions","purpose","prompt","command","session","known","runs","passes","records",
-                  "source","notes","answers","words","labels","order","checked","asides","reply_tokens")
+                  "source","notes","answers","words","labels","order","checked","asides","reply_tokens","uncoloured")
         for k in fields:
             self.check(loc,k,obj.get(k,ABSENT),n.data.get(k,ABSENT))
         if "context" in obj and type(obj["context"]) is not int:
@@ -544,12 +548,38 @@ class Audit:
             if percent is not ABSENT and key not in seen:
                 self.errors.append(f"Page widths lacks an entry for {key}")
 
+    def reference_docs(self, pairs):
+        """Report forbidden fields before checking references, even if a mark is malformed."""
+        if self.b.orders:
+            return self.view, pairs
+        self.check("Page", "pairs", pairs, [], "orders")
+        self.check("Page", "widths", self.view.get("widths", ABSENT), [], "orders")
+        fields = {*AXES[:-1], "id", "cells", "day", "coverage"}
+        rows = []
+        for row in self.view["rows"]:
+            rid = row.get("id")
+            for name in sorted(row.keys() - fields):
+                self.check(place(rid), name, row[name], ABSENT, "orders")
+            cells = row["cells"]
+            for rt,cell in row["cells"].items():
+                for name in ("best", "best_in", "beside_in"):
+                    if name in cell:
+                        self.check(place(rid,rt), name, cell[name], ABSENT, "orders")
+                if "best" in cell:
+                    # The reference check follows marks into pairs. Neither belongs here.
+                    if cells is row["cells"]:
+                        cells = cells.copy()
+                    cells[rt] = dict(cell, best={})
+            rows.append(row if cells is row["cells"] else dict(row, cells=cells))
+        return dict(self.view, rows=rows), []
+
     def cells(self,pairs):
         b = self.b
         replay = Replay(b)
-        self.widths(replay.pairs)
         page = Page(replay)
-        blocked = refused(replay,page.compares)
+        if b.orders:
+            self.widths(replay.pairs)
+            blocked = refused(replay,page.compares)
         self.check("Page","compares",self.view.get("compares",ABSENT),page.compares)
         for key,cells in b.rows.items():
             row = self.rows.get(key,{})
@@ -561,17 +591,23 @@ class Audit:
                 self.check(place(rid),"newest shared day",row["day"],None)
             self.check(place(rid),"days",row.get("days",ABSENT),ABSENT)
             self.check(place(rid),"coverage",row.get("coverage",{}),replay.coverage.get(key,{}))
-            self.scoped(rid,next(iter(b.catalog["runtimes"]), "*"),"refused",row.get("refused",ABSENT),blocked.get(key,ABSENT))
-            given,wanted = row.get("gap",{}),page.gap.get(key,{})
-            for choice,v in sorted({(c,v) for g in (given,wanted) for c in g for v in g[c]}):
-                got,want = (g.get(choice,{}).get(v,{}) for g in (given,wanted))
-                for m in sorted(got.keys() | want.keys()):
-                    self.check(place(rid,"/".join(cells),v,m),f"gap {choice}",got.get(m,ABSENT),want.get(m,ABSENT),"gap")
-            for field, expected in (("open",page.open),("undecided",page.undecided)):
-                self.check_row_reasons(row,rid,cells,field,expected.get(key,{}))
+            if b.orders:
+                self.row_orders(key, row, cells, page, blocked)
             for rt,ns in cells.items():
                 self.check_cell(replay,page,key,rt,ns,actual.get(rt,{}))
-        self.check_pairs(replay,pairs)
+        if b.orders:
+            self.check_pairs(replay,pairs)
+
+    def row_orders(self, key, row, cells, page, blocked):
+        b, rid = self.b, self.b.names[key]
+        self.scoped(rid,next(iter(b.catalog["runtimes"]), "*"),"refused",row.get("refused",ABSENT),blocked.get(key,ABSENT))
+        given,wanted = row.get("gap",{}),page.gap.get(key,{})
+        for choice,v in sorted({(c,v) for g in (given,wanted) for c in g for v in g[c]}):
+            got,want = (g.get(choice,{}).get(v,{}) for g in (given,wanted))
+            for m in sorted(got.keys() | want.keys()):
+                self.check(place(rid,"/".join(cells),v,m),f"gap {choice}",got.get(m,ABSENT),want.get(m,ABSENT),"gap")
+        for field, expected in (("open",page.open),("undecided",page.undecided)):
+            self.check_row_reasons(row,rid,cells,field,expected.get(key,{}))
 
     def check_cell(self,replay,page,key,rt,ns,c):
         b, rid = self.b, self.b.names[key]
@@ -596,6 +632,8 @@ class Audit:
             if common[0] is not None and common.count(common[0])==len(common):
                 self.errors.add("why",f"{place(rid,rt)} shows why separately, expected a shared *")
         self.check_picks(replay,page,key,rt,c)
+        if not b.orders:
+            return
         self.scoped(rid,rt,"beside_in",c.get("beside_in",ABSENT),beside_in(replay,page,key,rt) or ABSENT)
         given,expected = c.get("best_in",{}),page.best_in[key,rt]
         for scope in sorted(given.keys() | expected.keys()):
@@ -627,6 +665,8 @@ class Audit:
                 why = {m:why for m in b.measures if m not in picks}
             self.check(place(rid,rt,v,missing or "*",ids),"why",reason,why)
             self.check(loc,"beside",c.get("beside",{}).get(v,[]),page.beside[key,v,rt])
+            if not b.orders:
+                continue
             marks = [m for m,n in picks.items() if (v,m,n) in replay.winners]
             given_marks = c.get("best",{}).get(v,[])
             if given_marks != marks:
@@ -695,7 +735,7 @@ def faults(launches,lists,view,pairs,inputs,options=None,*,where=None,records=No
                       if isinstance(r,dict) and r.get("went") == "left-out"}
         # Print replay discrepancies first, so even a truncated report gives
         # the expected value before secondary reference errors.
-        audit.display = plain.inspect(xs,b.lists,view,pairs,inputs,structure,audit.sources,exclusions)
+        audit.display = plain.inspect(xs,b.lists,*audit.reference_docs(pairs),inputs,structure,audit.sources,exclusions)
         audit.catalogs()
         audit.map_rows()
         audit.records(inputs,xs)
@@ -704,7 +744,7 @@ def faults(launches,lists,view,pairs,inputs,options=None,*,where=None,records=No
         if records is not None:
             audit.check_manifest(records,inputs)
         audit.cells(pairs)
-        root = current.checkout(today,records,inputs)
+        root = current.checkout(today,records,inputs) if b.orders else None
         if root is not None:
             structure.extend(current.faults(root,view,pairs,inputs,xs,b.lists))
     except (KeyError,ValueError,TypeError,AttributeError,IndexError,OverflowError,RecursionError) as e:
@@ -717,7 +757,8 @@ def main():
         parser.add_argument("--"+name,required=True,type=Path)
     parser.add_argument("--lists",nargs="+",action="extend",required=True)
     parser.add_argument("--inside",action=argparse.BooleanOptionalAction,default=None)
-    parser.add_argument("--fastest-by",choices=["measure","time"])
+    parser.add_argument("--orders",action=argparse.BooleanOptionalAction,default=None)
+    parser.add_argument("--fastest-by",choices=["measure","time","reply"])
     parser.add_argument("--across",nargs="*")
     parser.add_argument("--at")
     parser.add_argument("--source")
@@ -725,7 +766,7 @@ def main():
     parser.add_argument("--records",type=Path,help="reader manifest JSON or directory for file coverage")
     args = parser.parse_args()
     try:
-        options = {k:v for k,v in vars(args).items() if k in ("inside","fastest_by","across","at","source") and v is not None}
+        options = {k:v for k,v in vars(args).items() if k in ("inside","orders","fastest_by","across","at","source") and v is not None}
         docs = (json.loads(p.read_text(encoding="utf8"),object_pairs_hook=unique,parse_constant=invalid) for p in (args.view,args.pairs,args.inputs))
         where = None
         if args.where:

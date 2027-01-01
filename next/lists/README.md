@@ -249,8 +249,10 @@ A line of `widths` says how far two numbers must be apart before one is called f
 key fields takes an id or `*`, and `machine` also `kind:Android`.
 A line of `releases` gives a release its day, its place in the order or a label. `"order":null` says that it is no release.
 A line of `asides` names a reason why a number stands behind others.
-Its `id` is the word itself. One `*` in it stands for any text. `measures` keeps the word to some measures, and `"wrong":true`
-says that the value itself is wrong there: it is shown with its word and compared with nothing.
+Its `id` is the word itself. One `*` in it stands for any text. `measures` keeps the word to some measures, `also_at` shows it at further ones
+where nothing else of the line holds, and `"wrong":true`
+says that the value itself is wrong there: it is shown with its word and compared with nothing. `"spoiled":true` says that the reply itself went wrong:
+the page gives the speed of such a reply no colour.
 
 A line of `cautions` is a sentence for two compared numbers that differ in one thing, its `fact`. With `percent` no order is
 stated while the lead is not larger than that, with `"percent":null` never, and without it the sentence stands beside the order.
@@ -269,8 +271,12 @@ A line of `forms` tells of another public form of a runtime that was measured to
 `runtime`, `machine`, `processor`, `model`, `task`, `release`, `file` and `measure` (each an id or `*`, `file` the mark of its content),
 how many `times` as fast (null where nobody says it), and in `says` the rest of the sentence "another public form of <the runtime> ...".
 
-The options are `across`, `bounds_asked`, `fastest_by`, `inside`, `links`, `title`, `legend` and `source_base`. Each takes one kind of value.
+The options are `across`, `bounds_asked`, `fastest_by`, `inside`, `links`, `orders`, `title`, `legend` and `source_base`. Each takes one kind of value.
 Another name or another kind breaks the list: a wrong `inside` could show what is not public.
+`fastest_by` says what the view for the fastest run goes by. With `reply` it is the reply speed: of the numbers that may stand there the one that writes
+fastest, and the newest one where two are equal. A cell without a reply speed goes by the time of the whole reply. With `time`
+that time decides everywhere. With `measure` each column has its own fastest number.
+With `orders` false the table compares no two numbers: `pairs.json` is empty, and no cell and no row says which of two is ahead.
 `bounds_asked` lists the measures checked for uncertainty bounds, including checks that produced no new entry in `bounds`.
 
 ## What the page says

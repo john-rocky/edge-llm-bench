@@ -149,9 +149,9 @@ class Lines(unittest.TestCase):
                 self.assertEqual((word in words, word in held), (said, order))
 
     def test_another_program_on_the_gpu_of_a_mac(self):
-        """The share of the time in percent. On Windows it is a fact that no line reads."""
+        """The share of the time in percent: it is told and holds back no order. On Windows it is a fact that no line reads."""
         mac = lambda share, **more: dict(dict(kind="Mac", processor="gpu", state=dict(gpu_others=share)), **more)
-        self.ask("another program used the GPU", (True, True, mac(1)), (False, False, mac(.99)), (False, False, mac(None)), (False, False, mac(40, processor="cpu")), (False, False, mac(5, kind="Windows")))
+        self.ask("another program used the GPU", (True, False, mac(1)), (False, False, mac(.99)), (False, False, mac(None)), (False, False, mac(40, processor="cpu")), (False, False, mac(5, kind="Windows")))
 
     def test_a_machine_that_others_kept_busy(self):
         self.ask("other programs kept the machine busy", (True, False, dict(state=dict(before=dict(others=True)))), (True, False, dict(state=dict(after=dict(others=True)))), (False, False, dict(state=dict(before=dict(others=False)))), (False, False, {}))

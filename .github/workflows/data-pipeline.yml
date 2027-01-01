@@ -1088,6 +1088,9 @@ jobs:
       - name: Numbers and comparisons use the precision chosen for each measurement.
         if: ${{ !cancelled() }}
         run: python next/check/tests/test_digits.py
+      - name: The checker notices a whole reply time that does not say whether it was timed, added up or left out because the engine wrote on.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_end_log.py
       - name: The checker detects file and model details that disagree with the original launches.
         if: ${{ !cancelled() }}
         run: python next/check/tests/test_launch_facts.py
@@ -1097,6 +1100,9 @@ jobs:
       - name: The evidence for a speed ranking includes prompt time, reply length and timing gaps.
         if: ${{ !cancelled() }}
         run: python next/check/tests/test_order_evidence.py
+      - name: The checker notices a comparison in a table that should show numbers alone.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_orders.py
       - name: Replaying recorded examples catches changed comparisons, allowances and warnings.
         if: ${{ !cancelled() }}
         run: python next/check/tests/test_pairs.py
@@ -1178,6 +1184,9 @@ jobs:
       - name: Changing day selection and reply allowances affects the expected comparisons.
         if: ${{ !cancelled() }}
         run: python next/tests/test_effects.py
+      - name: The time of a whole reply comes from the engine's own log when the record has no clock for it.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_end_log.py
       - name: The chooser and independent checker agree on which result is fastest.
         if: ${{ !cancelled() }}
         run: python next/tests/test_fastest.py
@@ -1187,6 +1196,9 @@ jobs:
       - name: The reader accepts new records and reports malformed entries without losing valid ones.
         if: ${{ !cancelled() }}
         run: python next/tests/test_new.py
+      - name: The table shows each number with its own conditions and compares no two of them.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_plain.py
       - name: The reader resolves files, releases and duplicate records and reports missing information.
         if: ${{ !cancelled() }}
         run: python next/tests/test_read.py
@@ -1246,6 +1258,9 @@ jobs:
       - name: The checker reports broken runs, missing reasons and incorrect choices of newer results.
         if: ${{ !cancelled() }}
         run: python next/check/tests/test_reading.py
+      - name: The checker finds the set of runs with the highest reply speed by itself.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_reply.py
       - name: A slower candidate can regain its place only if it actually appears in the table.
         if: ${{ !cancelled() }}
         run: python next/check/tests/test_rivals.py
@@ -1258,6 +1273,9 @@ jobs:
       - name: The table reports the right source links, refusals and answer checks.
         if: ${{ !cancelled() }}
         run: python next/check/tests/test_table_fields.py
+      - name: The checker notices a wrong reason for leaving a number without colour.
+        if: ${{ !cancelled() }}
+        run: python next/check/tests/test_uncoloured.py
       - name: Rows explain both incomparable results and comparisons with no clear winner.
         if: ${{ !cancelled() }}
         run: python next/check/tests/test_undecided.py
@@ -1324,6 +1342,9 @@ jobs:
       - name: Each machine takes its comparison date from the first launch of its set.
         if: ${{ !cancelled() }}
         run: python next/tests/test_days.py
+      - name: The time of a whole reply comes from the clocks of its own pass, and no sum goes past a recorded end.
+        if: ${{ !cancelled() }}
+        run: python next/tests/test_elapsed.py
       - name: Moving records with their logs preserves the measurements read from them.
         if: ${{ !cancelled() }}
         run: python next/tests/test_elsewhere.py

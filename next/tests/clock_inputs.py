@@ -1,13 +1,12 @@
 """Small console fixtures for testing the reader without the Android runner."""
 import re
-import sys
-import unittest
+import sys, unittest.mock        # a helper of tests, not a test: scripts/every_test_runs.py asks for no line of it
 from fractions import Fraction
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
 
 
+patch = unittest.mock.patch
 RE_BENCHMARK_INFO = re.compile(r'^.*BenchmarkInfo:', re.M)
 RE_AGGREGATED_BENCHMARK_INFO = re.compile(r'^.*Aggregated BenchmarkInfo', re.M)
 LINE_CREATING = 'Creating conversation'

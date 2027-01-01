@@ -34,7 +34,7 @@ def label_of(n, names):
 def display(n, names):
     label = label_of(n, names)
     hidden = ("history_rep", "required", "first_id", "known", "id", "condition", "machine", "processor",
-              "model", "task", "start", "order", "complete", "told", "counted_by", "apart", "ran_on")
+              "model", "task", "start", "order", "complete", "told", "counted_by", "apart", "ran_on", "asked")
     result = {k: v for k, v in n.items() if k not in hidden and v not in (None, {}, [], "")}
     result["order"] = n["order"]
     result["release"] = n["release"] or "not told"
@@ -59,6 +59,21 @@ def display(n, names):
             value["order"] = {k: rounded(x) for k, x in fields["order"].items()}
         result["values"][m] = value
     return result
+
+
+def told_of(n):
+    """What a table that compares nothing says of a number by itself, though its records tell it only for a comparison."""
+    return [F.CIRCLES] if n["told"]["facts"].get("circles") else []
+
+
+def uncoloured(n, asides):
+    """Why the page gives the reply speed of a number no colour: its reply went wrong, too few runs gave the speed, or it was not measured."""
+    speed = n["values"].get(F.SPEED)
+    if not speed:
+        return []
+    why = dict(answers=n["checked"] is False or any(w.get("spoiled") for w in asides),
+               passes=measurements.warning(speed, n["required"]), estimate=speed["how"] == "estimate")
+    return [reason for reason, holds in why.items() if holds]
 
 
 def catalogs(view):
@@ -205,6 +220,13 @@ def shares(mix, width):
     return ", ".join(f"{percent(share)} {bits} bit" for bits, share in parts)
 
 
+def written(n):
+    """The length of a reply whose whole time is no time for the length that was asked for."""
+    length, asked = n["reply_tokens"], n["asked"]
+    if length and asked and abs(length - asked) * 10 > asked:
+        return F.WRITTEN.format(floor(length + 0.5), asked)
+
+
 def words(n, asides, measures, adjacent=False):
     if n["apart"]:
         yield -1, n["apart"]
@@ -228,6 +250,8 @@ def words(n, asides, measures, adjacent=False):
             yield 4, text if adjacent else measure["label"] + ": " + text
         if n["values"].get(m, {}).get("made"):
             yield 4, F.MADE if adjacent else measure["label"] + ": " + F.MADE
+        if m == F.TOTAL and m in n["values"] and (length := written(n)):
+            yield 4, length if adjacent else measure["label"] + ": " + length
         if m == F.TOTAL and n["ran_on"]:
             yield 4, F.RAN_ON[n["ran_on"]] if adjacent else measure["label"] + ": " + F.RAN_ON[n["ran_on"]]
     for m, measure in measures.items():
@@ -236,7 +260,7 @@ def words(n, asides, measures, adjacent=False):
             if warning and warning != measurements.warning(n, n["required"]):
                 yield 6, warning if adjacent else measure["label"] + ": " + warning
     for spec in asides:
-        if not spec.get("measures") or any(m in spec["measures"] for m in measures):
+        if not spec.get("measures") or any(m in spec["measures"] or m in spec.get("also_at", ()) for m in measures):
             yield 13, spec["label"]
     if n[F.AUXILIARY_FILE]:
         yield 14, F.draft_words(n[F.AUXILIARY_FILE])

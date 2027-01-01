@@ -39,48 +39,60 @@ def produce(launches, lists, options=None, *, records=None):
             source=base+min(p for x in group for p in x["source"]),
             numbers=len({b.support[x["id"]] for x in group})))
     docs = add_rows(view, replay, page)
-    pairs = pair_entries(replay, docs)
+    if not b.orders:
+        view["widths"] = []
+    pairs = pair_entries(replay, docs) if b.orders else []
     inputs = input_entries(b, xs, records)
     return deepcopy(view),pairs,inputs
 
 
 def add_rows(view, replay, page):
-    from .table import refused, beside_in
+    from .table import refused
     b = replay.book
-    blocked = refused(replay,page.compares)
+    blocked = refused(replay,page.compares) if b.orders else {}
     docs = {}
     for coords,cells in b.rows.items():
         docs[coords] = row = dict(zip(AXES,coords),id=b.names[coords],cells={},
-                                 day=replay.days.get(coords),coverage=replay.coverage.get(coords,{}),
-                                 gap=page.gap.get(coords,{}))
-        for field, reasons in (("open",page.open),("undecided",page.undecided)):
-            if coords in reasons:
-                row[field] = reasons[coords]
-        if coords in blocked:
-            row["refused"] = blocked[coords]
+                                 day=replay.days.get(coords),coverage=replay.coverage.get(coords,{}))
+        if b.orders:
+            row["gap"] = page.gap.get(coords,{})
+            for field, reasons in (("open",page.open),("undecided",page.undecided),("refused",blocked)):
+                if coords in reasons:
+                    row[field] = reasons[coords]
         view["rows"].append(row)
         for rt in sorted(cells,key=b.ranks["runtime"].get):
-            cell = row["cells"][rt] = dict(all=[n.id for n in ordered(cells[rt])], show={}, best={},
-                                           why={},beside={},history=replay.history[coords,rt],
-                                           best_in=page.best_in[coords,rt])
-            extra = beside_in(replay,page,coords,rt)
-            if extra:
-                cell["beside_in"] = extra
-            for mode in b.views:
-                key = coords,mode,rt
-                _,picks,why = replay.places[key]
-                cell["show"][mode] = {m:n.id for m,n in picks.items()}
-                if why:
-                    cell["why"][mode] = why
-                if page.beside[key]:
-                    cell["beside"][mode] = page.beside[key]
-                marks = [m for m,n in picks.items() if (mode,m,n) in replay.winners]
-                if marks:
-                    cell["best"][mode] = marks
-            every = list(cell["why"].values())
-            if len(every) == len(b.views) and every.count(every[0]) == len(every):
-                cell["why"] = {"*":every[0]}
+            row["cells"][rt] = make_cell(replay, page, coords, rt, cells[rt])
     return docs
+
+
+def make_cell(replay, page, coords, rt, ns):
+    from .table import beside_in
+    b = replay.book
+    cell = dict(all=[n.id for n in ordered(ns)], show={})
+    if b.orders:
+        cell["best"] = {}
+    cell.update(why={}, beside={}, history=replay.history[coords,rt])
+    if b.orders:
+        cell["best_in"] = page.best_in[coords,rt]
+        extra = beside_in(replay,page,coords,rt)
+        if extra:
+            cell["beside_in"] = extra
+    for mode in b.views:
+        key = coords,mode,rt
+        _,picks,why = replay.places[key]
+        cell["show"][mode] = {m:n.id for m,n in picks.items()}
+        if why:
+            cell["why"][mode] = why
+        if page.beside[key]:
+            cell["beside"][mode] = page.beside[key]
+        if b.orders:
+            marks = [m for m,n in picks.items() if (mode,m,n) in replay.winners]
+            if marks:
+                cell["best"][mode] = marks
+    every = list(cell["why"].values())
+    if len(every) == len(b.views) and every.count(every[0]) == len(every):
+        cell["why"] = {"*":every[0]}
+    return cell
 
 
 def pair_entries(replay, docs):
@@ -121,13 +133,14 @@ def main():
     parser.add_argument("--lists",nargs="+",action="extend",required=True)
     parser.add_argument("--out",required=True,type=Path)
     parser.add_argument("--inside",action=argparse.BooleanOptionalAction,default=None)
-    parser.add_argument("--fastest-by",choices=["measure","time"])
+    parser.add_argument("--orders",action=argparse.BooleanOptionalAction,default=None)
+    parser.add_argument("--fastest-by",choices=["measure","time","reply"])
     parser.add_argument("--across",nargs="*")
     parser.add_argument("--at")
     parser.add_argument("--source")
     parser.add_argument("--records",type=Path,help="reader manifest JSON or records directory")
     args = parser.parse_args()
-    opts = {k:v for k,v in vars(args).items() if k in ("inside","fastest_by","across","at","source") and v is not None}
+    opts = {k:v for k,v in vars(args).items() if k in ("inside","orders","fastest_by","across","at","source") and v is not None}
     try:
         folder = args.records if args.records and args.records.is_dir() else args.launches.parent
         records = manifest(args.records) if args.records and args.records.is_file() else None

@@ -99,7 +99,8 @@ class Replay:
             for rt,p in full.items():
                 self.history[row,rt] = p.history()
             visible = self.select(row, cells, full)
-            self.opponents(row, cells, full, visible)
+            if b.orders:
+                self.opponents(row, cells, full, visible)
         for row,days in self.by_day.items():
             if len(days) > 1:
                 self.days[row] = days
@@ -123,7 +124,7 @@ class Replay:
                 why = absence(b,row,rt,cells[rt],pool,day,picks,view)
                 self.places[row,mode,rt] = Place(pool,picks,why)
                 count += bool(picks) and rt in known
-                for m,n in picks.items():
+                for m,n in picks.items() if b.orders else ():
                     self.shown[row[:4],mode,m].append(n)
                     visible[n].add(m)
             if view.get("one_day"):

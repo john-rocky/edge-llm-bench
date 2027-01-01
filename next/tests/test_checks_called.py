@@ -599,6 +599,10 @@ class Pair(base.Make):
         from next import read
         read.launches, read.ledger = launches, records
         self.env["NODE"] = NODE
+        lists = self.next.parent / "mine/lists"         # lists of one's own that ask for the comparisons
+        lists.mkdir(parents=True)
+        (lists / "options.jsonl").write_text(json.dumps({"id": "orders", "value": True}), encoding="utf-8")
+        self.env["BENCH_MINE"] = str(lists)
         choose_table = choose.choose
         word = "the first tokens are 10 ms or less apart"
 

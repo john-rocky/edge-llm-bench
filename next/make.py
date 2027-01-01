@@ -358,7 +358,8 @@ def destination(path, records):
             raise Refusal(f"--records {names[item.name]} and --records {item.typed} have the same name in the table: {item.name}.")
         names[item.name] = item.typed
         if not folder.is_dir():
-            raise Refusal(f"--records {folder} is not a directory.")
+            light = "" if folder.resolve() != HERE.parent / "results" / "raw" else " This clone was made without it: `git sparse-checkout disable` downloads it (about 1 GB)."
+            raise Refusal(f"--records {folder} is not a directory.{light}")
         places = {folder.resolve(), item.root}
         if any(overlaps(out, root) for root in places):
             raise Refusal(f"{path} overlaps --records {folder} and --out must be a folder of its own.")
@@ -1323,10 +1324,12 @@ def finish(stage, folder, args, available, tables, view, pairs, earlier, checks)
             if not isinstance(watch, dict) or not isinstance(watch.get("changes"), list):
                 raise ValueError("expected a list of changes")
             checkpoint(stage, folder / WATCH, watch)
-            view["changes"] = watch["changes"]
+            # A table that compares nothing says of no two releases which is faster. watch.json has it for next/week.py.
+            told = options(tables, quiet=True).get("orders", True)
+            view["changes"] = watch["changes"] if told else []
             # Copy the counts by runtime of results in the newest view that lack release order information.
             # These counts come from meta.unordered in watch.json.
-            meta = watch.get("meta")
+            meta = watch.get("meta") if told else None
             if isinstance(meta, dict) and "unordered" in meta:
                 view["unordered"] = meta["unordered"]
             # Copy the release comparison summaries by runtime, release and measure.

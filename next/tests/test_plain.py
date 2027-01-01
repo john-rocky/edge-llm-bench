@@ -1,0 +1,243 @@
+"""A table that shows numbers and their conditions, and says of no two which is ahead."""
+from copy import deepcopy
+from pathlib import Path
+import random
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from next.check import stand_in, table as audit
+from next.fields import CIRCLES
+from next.tests.test_choose import FIRST, LISTS, NEXT, PROMPT, REPLY, TOTAL, choose, estimate, read_lists, run, sample
+
+COMPARED = {"best", "best_in", "beside_in", "gap", "open", "undecided", "unordered", "refused"}
+
+
+def keys(x):
+    if isinstance(x, dict):
+        yield from x
+        for v in x.values():
+            yield from keys(v)
+    elif isinstance(x, list):
+        for v in x:
+            yield from keys(v)
+
+
+class Plain(unittest.TestCase):
+    def setUp(self):
+        self.lists = read_lists.read(LISTS)
+        self.lists["tasks"]["verse"].update(tokens=128, prompt_tokens=20)
+        self.lists["sets"] = {day: dict(id=day) for day in ("2026-02-03", "2026-02-02", "2026-02-01")}         # the newest first, as the reader lists them
+
+    def table(self, launches, **options):
+        options = dict(fastest_by="reply", orders=False) | options
+        made = choose(deepcopy(launches), self.lists, options, dict(at="2026-03-01", source="records"))
+        # The check has a program of its own for the choice and the words, and finds the same.
+        inputs = stand_in.produce(deepcopy(launches), self.lists, options)[2]
+        self.assertEqual([f["text"] for f in audit.faults(launches, self.lists, *made[:2], inputs, options, today=False)], [])
+        return made
+
+    def shown(self, launches, mode="fastest", **options):
+        """{measure: the launch whose number stands there}, the same for every order of the launches"""
+        answers = []
+        for seed in range(4):
+            xs = list(launches)
+            random.Random(seed).shuffle(xs)
+            view, _, where = self.table(xs, **options)
+            names = {where[x["id"]][0]: x["id"] for x in xs if isinstance(where[x["id"]], list)}
+            cell = view["rows"][0]["cells"][launches[0]["runtime"]]
+            answers.append({m: names[i] for m, i in cell["show"][mode].items()})
+        self.assertTrue(all(a == answers[0] for a in answers))
+        return answers[0]
+
+
+class Fastest(Plain):
+    def two(self):
+        """One is quicker at the whole reply, the other writes faster and waits longer for its first token."""
+        return (run("whole", release=2, passes=[sample(50, 2600, 128, ttft_ms=60, prefill_tps=900)]),
+                run("speed", release=1, passes=[sample(60, 3200, 128, ttft_ms=900, prefill_tps=100)]))
+
+    def test_the_reply_speed_decides(self):
+        self.assertEqual(set(self.shown(self.two()).values()), {"speed"})
+        self.assertEqual(set(self.shown(self.two(), fastest_by="time").values()), {"whole"})
+
+    def test_the_newest_is_the_same_either_way(self):
+        for by in ("reply", "time"):
+            self.assertEqual(set(self.shown(self.two(), "newest", fastest_by=by).values()), {"whole"})
+
+    def test_a_faster_one_without_checked_answers(self):
+        """bark failed its check, and nobody checked twig: it may stand only where it is the newest."""
+        whole, speed = self.two()
+        for mark in ("bark", "twig"):
+            with self.subTest(mark=mark):
+                speed["file"]["mark"] = mark
+                speed.update(set="2026-02-02", day="2026-02-02", start="2026-02-02T01:00:00Z")          # a day on which nothing else ran
+                self.assertEqual(set(self.shown((whole, speed)).values()), {"whole"})
+        speed.update(release="r3", order=[3])
+        self.assertEqual(set(self.shown((whole, speed)).values()), {"speed"})
+
+    def test_equal_speeds(self):
+        old, new = (run(f"r{k}", release=k, day=f"2026-02-0{k}", passes=[sample(50, 3000 + k, 128)]) for k in (1, 2))
+        self.assertEqual(set(self.shown((old, new)).values()), {"r2"})
+        late = run("late", release=1, day="2026-02-03", mark="stem", passes=[sample(50, 3009, 128)])
+        self.assertEqual(set(self.shown((old, new, late)).values()), {"late"})
+
+    def test_two_programs(self):
+        """Each program names its fastest writer. Either can give a speed or the first token. The whole time stays with the number of the cell."""
+        self.lists["runtimes"]["reed"]["counted_apart"] = ["read", "other"]
+        a = run("a", passes=[sample(50, 2600, 128, prefill_tps=100, ttft_ms=100)])
+        late = run("late", mark="stem", passes=[sample(45, 2000, 128, prefill_tps=900, ttft_ms=10)])
+        b = run("b", program="other", passes=[sample(60, 3000, 128, prefill_tps=90, ttft_ms=200)])
+        self.assertEqual(self.shown((a, late, b)), {REPLY: "b", PROMPT: "a", FIRST: "a", TOTAL: "b"})
+        self.assertEqual(self.shown((a, late)), dict.fromkeys((REPLY, PROMPT, FIRST, TOTAL), "a"))
+
+    def test_no_reply_speed_at_all(self):
+        a, b = (run(name, release=k, passes=[sample(None, total, 128)]) for name, k, total in (("a", 1, 2000), ("b", 2, 3000)))
+        for by in ("reply", "time"):
+            self.assertEqual(self.shown((a, b), fastest_by=by), {TOTAL: "a"})
+
+    def test_some_without_a_reply_speed(self):
+        a = run("a", release=1, passes=[sample(None, 1000, 128)])
+        b = run("b", release=2, passes=[sample(40, 3000, 128)])
+        self.assertEqual(set(self.shown((a, b)).values()), {"b"})
+
+    def test_too_few_runs_stand_behind(self):
+        self.lists["machines"]["tulip"]["complete"] = {"*": dict(launches=1, passes=2)}
+        full = run("full", release=2, passes=[sample(40, 3000, 128)] * 2)
+        short = run("short", release=1, passes=[sample(60, 2000, 128), sample(None, 2000, 128)])
+        self.assertEqual(self.shown((full, short))[REPLY], "full")
+
+    def test_a_wrong_speed_stands_behind(self):
+        self.lists["asides"] = {"odd": dict(id="odd", label="odd", wrong=True, measures=[REPLY])}
+        good, odd = run("good", passes=[sample(40, 3000, 128)]), run("odd", passes=[sample(60, 2000, 128)], asides=["odd"], mark="stem")
+        self.assertEqual(self.shown((good, odd))[REPLY], "good")
+
+    def test_exact_reply(self):
+        slow = run("new", day="2026-02-02", release=2, speed=40.000001)
+        fast = run("old", speed=40.000002)
+        self.assertEqual(self.shown((fast, slow))[REPLY], "old")
+
+    def test_memory_with_the_writer(self):
+        self.lists["runtimes"]["reed"]["counted_apart"] = ["read", "other"]
+        a = run("a", passes=[sample(40, 2000, 128, memory_mb=100)])
+        b = run("b", program="other", passes=[sample(60, 3000, 128, memory_mb=200)])
+        self.assertEqual(self.shown((a, b)), {REPLY: "b", TOTAL: "b", "memory_mb": "b"})
+
+    def test_speed_launch_count(self):
+        self.lists["machines"]["tulip"]["complete"] = {"*": dict(launches=2)}
+        xs = [run("a"), run("b", hour=2), run("c", release=2, day="2026-02-02", speed=60),
+              run("d", release=2, day="2026-02-02", speed=None)]
+        view, _, where = self.table(xs)
+        short, = where["c"]
+        self.assertEqual(view["numbers"][str(short)]["uncoloured"], ["passes"])
+        self.assertEqual(view["rows"][0]["cells"]["reed"]["show"]["fastest"][REPLY], where["a"][0])
+
+
+class NoOrders(Plain):
+    def several(self):
+        return [run(f"{r}{k}", r, release=k, day=f"2026-02-0{k}", passes=[sample(40 + 7 * k + n, 3000 - 100 * n, 128, ttft_ms=50 + n, prefill_tps=500 + n)])
+                for n, r in enumerate(("reed", "ash", "birch")) for k in (1, 2)]
+
+    def test_nothing_is_compared(self):
+        view, pairs, _ = self.table(self.several())
+        self.assertEqual((pairs, view["widths"]), ([], []))
+        self.assertNotIn("orders", view)
+        found = {k for row in view["rows"] for k in keys(row)}
+        for cell in view["rows"][0]["cells"].values():
+            self.assertFalse(cell.get("best"))
+        self.assertFalse(found & (COMPARED - {"best"}))
+
+    def test_with_the_option(self):
+        view, pairs, _ = self.table(self.several(), orders=True)
+        self.assertIs(view["orders"], True)
+        self.assertTrue(pairs)
+        self.assertTrue(any(c["best"] for c in view["rows"][0]["cells"].values()))
+
+    def test_the_same_numbers_stand_either_way(self):
+        plain, full = (self.table(self.several(), orders=o)[0] for o in (False, True))
+        self.assertEqual([[c["show"] for c in r["cells"].values()] for r in plain["rows"]],
+                         [[c["show"] for c in r["cells"].values()] for r in full["rows"]])
+        self.assertEqual(plain["numbers"].keys(), full["numbers"].keys())
+
+    def test_what_a_number_says_of_itself_stays(self):
+        xs = [run("new", release=2, passes=[sample(40, 3000, 128)]), run("old", release=1, passes=[sample(60, 2500, 128)])]
+        view = self.table(xs)[0]
+        self.assertIn("older release", view["rows"][0]["cells"]["reed"]["beside"]["fastest"])
+
+    def test_a_number_that_was_passed_over(self):
+        """That a faster number was left out is said only where orders are. That a newer one was left out is said in both."""
+        self.lists["asides"] = {"odd": dict(id="odd", label="odd", views=["*"])}
+        def said(orders, mode, **held):
+            xs = [run("shown", release=2, passes=[sample(40, 3000, 128)]), run("held", passes=[sample(60, 2000, 128)], **held)]
+            words = self.table(xs, orders=orders)[0]["rows"][0]["cells"]["reed"].get("beside", {}).get(mode, ())
+            return [w for w in map(str, words) if "one is not shown" in w]
+        for orders in (False, True):
+            with self.subTest(orders=orders):
+                self.assertEqual(bool(said(orders, "fastest", asides=["odd"])), orders)
+                self.assertTrue(said(orders, "newest", release=2, day="2026-02-02", mark="twig"))
+
+    def marks(self, x, **options):
+        view, _, where = self.table([x], **options)
+        return view["numbers"][str(where[x["id"]][0])].get("uncoloured")
+
+    def test_speeds_without_a_colour(self):
+        self.lists["asides"] = {"it repeats": dict(id="it repeats", label="it repeats", spoiled=True), CIRCLES: dict(id=CIRCLES, label=CIRCLES, spoiled=True), "own build": dict(id="own build", label="own build")}
+        self.lists["machines"]["tulip"]["complete"] = {"*": dict(launches=1, passes=2)}
+        two = [sample(40, 3000, 128)] * 2
+        cases = [(run("fine", passes=two), None), (run("unchecked", mark="twig", passes=two), None), (run("own", asides=["own build"], passes=two), None),
+                 (run("failed", mark="bark", passes=two), ["answers"]), (run("repeats", asides=["it repeats"], passes=two), ["answers"]),
+                 (run("short", passes=two[:1]), ["passes"]), (run("speed on one pass", passes=[two[0], sample(None, 3000, 128)]), ["passes"]),
+                 (run("time on one pass", passes=[two[0], sample(40, None, 128)]), None),
+                 (run("guess", passes=[sample(estimate(40, 39, 41), 3000, 128)] * 2), ["estimate"]),
+                 (run("both", asides=["it repeats"], passes=two[:1]), ["answers", "passes"]),
+                 (run("in circles", order_facts=dict(circles=True), passes=two), ["answers"]),
+                 (run("no speed", asides=["it repeats"], passes=[sample(None, 3000, 128)] * 2), None)]
+        for x, wanted in cases:
+            with self.subTest(x["id"]):
+                self.assertEqual(self.marks(x), wanted)
+                self.assertIsNone(self.marks(x, orders=True))
+
+    def test_a_whole_time_says_the_length_of_another_reply(self):
+        """128 tokens are asked for: a tenth more or less is not another length."""
+        cases = [(1039, "for a reply of 1,039 tokens (128 asked)"), (140, None), (141, "for a reply of 141 tokens (128 asked)"), (128, None),
+                 (116, None), (115, "for a reply of 115 tokens (128 asked)"), (100, "for a reply of 100 tokens (128 asked)"), (None, None)]
+        for tokens, wanted in cases:
+            for orders in (False, True):
+                with self.subTest(tokens=tokens, orders=orders):
+                    view, _, where = self.table([run("a", passes=[sample(40, 3000, tokens, ttft_ms=60)])], orders=orders)
+                    words = view["numbers"][str(where["a"][0])].get("words", [])
+                    self.assertEqual([w for w in words if "for a reply of" in w], ["Total time: " + wanted] if wanted else [])
+                    for beside in view["rows"][0]["cells"]["reed"].get("beside", {"newest": []}).values():
+                        self.assertEqual([w for w in beside if "for a reply of" in str(w)], [dict(measure=TOTAL, text=wanted)] if wanted else [])
+        view, _, where = self.table([run("a", passes=[sample(40, 3000, 1039), sample(40, 3000, 1040)])])
+        self.assertIn("Total time: for a reply of 1,040 tokens (128 asked)", view["numbers"][str(where["a"][0])]["words"])
+        self.lists["tasks"]["verse"].update(tokens=100)
+        for tokens, said in ((90, False), (110, False), (89, True), (111, True)):
+            view, _, where = self.table([run("a", passes=[sample(40, 3000, tokens)])])
+            self.assertEqual("for a reply of" in str(view), said, tokens)
+        view, _, where = self.table([run("a", passes=[sample(40, 3000, 110), sample(40, 3000, 111)])])
+        self.assertIn("for a reply of 111 tokens (100 asked)", str(view))         # 110.5 is over the tenth, before it is rounded for the text
+        view, _, where = self.table([run("a", passes=[sample(40, None, 1039)])])
+        self.assertNotIn("for a reply of", str(view))         # no whole time, so nothing to say of it
+
+    def test_a_word_that_stands_beside_another_measure_too(self):
+        """The prompt speed is wrong, and the reply speed only says so: it stays what it is in the choice and for the colour."""
+        self.lists["asides"] = {"early": dict(id="early", label="early", compare=False, wrong=True, measures=[PROMPT], also_at=[REPLY])}
+        early, late = run("early", set="2026-02-02", day="2026-02-02", start="2026-02-02T01:00:00Z", release=1, asides=["early"], passes=[sample(60, 3000, 128, prefill_tps=900)]), run("late", release=2)
+        view, _, where = self.table([early, late])
+        cell, i = view["rows"][0]["cells"]["reed"], where["early"][0]
+        self.assertEqual(cell["show"]["fastest"][REPLY], i)
+        self.assertEqual([w["measure"] for w in cell["beside"]["fastest"] if isinstance(w, dict) and w["text"] == "early"], [PROMPT, REPLY])
+        self.assertNotIn("uncoloured", view["numbers"][str(i)])
+
+    def test_a_reply_in_circles_is_told_of_the_number(self):
+        x = run("a", order_facts=dict(circles=True))
+        self.lists["asides"] = {k: dict(v, id=k) for k, v in read_lists.read(NEXT / "lists")["asides"].items() if k == CIRCLES}
+        for orders in (False, True):
+            view, _, where = self.table([x], orders=orders)
+            self.assertEqual(CIRCLES in view["numbers"][str(where["a"][0])].get("words", ()), not orders)
+            self.assertEqual(any(CIRCLES in str(w) for w in view["rows"][0]["cells"]["reed"].get("beside", {}).values()), not orders)
+
+
+if __name__ == "__main__":
+    unittest.main()

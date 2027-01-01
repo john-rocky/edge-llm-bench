@@ -1,6 +1,7 @@
 """The words beside a number, and all public records."""
 import csv
 import json
+import re
 import sys
 import unittest
 from collections import Counter, defaultdict
@@ -128,7 +129,7 @@ class Examples(unittest.TestCase):
     def test_load(self):
         r = row(platform="mac", runtime="mlx-swift", cold_run="False",
                 beside_gpu_pct=str(board.BESIDE_GPU_PCT))
-        self.pair("other programs ran beside it", r, beside_gpu_pct=str(board.BESIDE_GPU_PCT - .01))
+        self.pair(f"another program used the GPU for {board.BESIDE_GPU_PCT:.0f}% of the time", r, beside_gpu_pct=str(board.BESIDE_GPU_PCT - .01))
         cpu = dict(r, runtime="llama.cpp-cpu", timestamp="2026-12-25T00:00:00Z")
         self.pair("other programs ran beside it", cpu, beside_read=board.LOAD_READ, beside_cores="0")
 
@@ -196,8 +197,10 @@ def reference(rows, observed):
             shared.add("reply speed fell")
         if board.reply_clocks_apart(a):
             shared.add("two clocks disagree")
-        if board._disturbed(plat, arm, a) or board.gpu_shared(plat, arm, a):
+        if board._disturbed(plat, arm, a):
             shared.add("other programs ran beside it")
+        if board.gpu_shared(plat, arm, a):
+            shared.add(f"another program used the GPU for {a['beside_gpu']:.0f}% of the time")
         if board._of_two_versions(runs):
             shared.add("comparison set")
         if a["package"] == "off":
@@ -259,7 +262,8 @@ class Public(unittest.TestCase):
             self.assertTrue(tags(entry))
             self.assertEqual(set(entry), {"asides", "conditions"})
             self.assertEqual(len(set(entry["asides"])), len(entry["asides"]))
-            self.assertLessEqual(set(entry["asides"]), set(NAMES + [REFUSED]))
+            named = {word for word in entry["asides"] if not re.fullmatch(r"another program used the GPU for [0-9]+% of the time", word)}
+            self.assertLessEqual(named, set(NAMES + [REFUSED]))
         flags = board.run_flags         # what is said of a reply comes from the flags of its row and is no part of the reference
         of_a_reply = {*flags.SAID.values(), *flags.NOTES.values(), *(f"the reply is in {name}, to an English question" for name in flags.LANGUAGE.values())}
         flagged = {asides.record_id(RAW, r["source"], r["source_record"]) for r in rows if flags.row_flags(r) or "MARKED:" in (r.get("text_check") or "") }

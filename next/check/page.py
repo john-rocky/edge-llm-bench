@@ -6,7 +6,7 @@ from .limits import ahead, exact, label, multiplier, value_text
 from .compare import compare, width, needed, COST, HELP
 from .evidence import helper, LABELLED
 from .words import collect, render, aside_texts
-from .rank import behind
+from .rank import REPLY, behind, weak_reply
 
 FIELDS = {"day":"day", "unit":"unit", "system":"system build"}
 
@@ -145,23 +145,32 @@ def passed_over(pool, n, view):
     """Check whether a warning lowered the rank of a newer or faster candidate. Different warnings alone do not prove this."""
     b = pool.book
     fastest = view.get("pick") == "fastest"
+    if fastest and not b.orders:        # that another number is faster is a comparison
+        return
+    reply = fastest and pool.reply_pick is not None
     skipped = []
     for x in pool.ns:
         extra = [w for w in x.words if w not in n.words]
         if not extra or x is n:
             continue
-        if fastest:
+        if reply:
+            if REPLY not in x.values or x.values[REPLY]["v"] <= n.values[REPLY]["v"]:
+                continue
+            rank = -x.values[REPLY]["v"], x.tie
+        elif fastest:
             if pool.speed(x)[0] or pool.speed(x) >= pool.speed(n):
                 continue
-        elif x.series != n.series or not younger(x,n):
-            continue
+            rank = pool.time_key(x)
+        else:
+            if x.series != n.series or not younger(x,n):
+                continue
+            rank = x.tie
         lower = any(had and not has for had,has in zip(n.tier,x.tier))
-        if not (x.ok is False or lower or
+        if not (x.ok is False or lower or (reply and weak_reply(x) and not weak_reply(n)) or
                 ((fastest or x.release >= n.release) and
                  (x.ok is None and n.ok is True or
                   behind(b,x,view["id"]) and not behind(b,n,view["id"])))):
             continue
-        rank = (pool.speed(x), x.tie) if fastest else x.tie
         skipped.append((rank,extra))
     if skipped:
         adjective = "faster" if fastest else "newer"
@@ -248,12 +257,13 @@ def sections(replay, key, ref, mixed):
             n.day != ref.day and "another day", n.field("unit") != ref.field("unit") and "another unit",
             n.field("system") != ref.field("system") and "another system build",
             "context not recorded" if n.ctx is None else mixed and f"context {n.ctx:,}"], ms)
+        if not b.orders:
+            continue
         gaps = replay.gaps.get((mode,n), ())
         collect(lengths, [w if w in gaps else None for w in (COST,HELP,"The list allowances is missing")], ms)
         for m in ms:
             if width(b,n,m).get("machine") == "*":
                 collect(widths,["width of this machine not measured"],[m])
-
     return [render(b, picks, part) for part in (warnings, releases, details, lengths, widths)]
 
 
@@ -269,6 +279,8 @@ def annotations(replay, key, ref, mixed):
             clocks.extend(dict(measure=m,text=text) for text in n.clocks[m])
         if n and m in n.incomplete and n.incomplete[m] != n.short:
             short.append(dict(measure=m,text=n.incomplete[m]))
+        if not b.orders:
+            continue
         for outside in (False,True):
             text = stronger_text(replay,key,m,n,outside)
             if text:
@@ -424,7 +436,6 @@ class Page:
         b = replay.book
         self.compares = [dict(id="all",label="All runtimes")]
         self.best_in = defaultdict(dict)
-        self.open, self.undecided = row_reasons(replay)
         self.beside = {}
         runtimes = b.catalog["runtimes"]
         active = {n.rt for n in b.numbers if not n.apart}
@@ -435,7 +446,9 @@ class Page:
             if first is not None and rt != first and rt in active:
                 self.compares.append(dict(id=first+"~"+rt, label=label(first)+" and "+label(rt),
                                           runtimes=[first,rt]))
-        self.gap = distances(replay,self.compares)
+        if b.orders:
+            self.open, self.undecided = row_reasons(replay)
+            self.gap = distances(replay,self.compares)
         for row,cells in b.rows.items():
             for mode in b.views:
                 shown = {n for rt in cells for n in replay.places[row,mode,rt].picks.values()}
@@ -444,14 +457,19 @@ class Page:
                 for rt in cells:
                     key = row,mode,rt
                     self.beside[key] = annotations(replay,key,ref,mixed)
-                    picks = replay.places[key].picks
-                    for entry in self.compares[1:]:
-                        a,z = entry["runtimes"]
-                        if rt in (a,z):
-                            other = z if rt == a else a
-                            marks = [m for m,n in picks.items() if (mode,m,n,other) in replay.duels]
-                            if marks:
-                                self.best_in[row,rt].setdefault(entry["id"],{})[mode] = marks
-                extra = {(row,mode,rt):mark_words(replay,(row,mode,rt),self.beside) for rt in cells}
-                for key,words in extra.items():
-                    self.beside[key].extend(words)
+                if b.orders:
+                    self.add_marks(replay, row, mode, cells)
+
+    def add_marks(self, replay, row, mode, cells):
+        for rt in cells:
+            picks = replay.places[row,mode,rt].picks
+            for entry in self.compares[1:]:
+                a,z = entry["runtimes"]
+                if rt in (a,z):
+                    other = z if rt == a else a
+                    marks = [m for m,n in picks.items() if (mode,m,n,other) in replay.duels]
+                    if marks:
+                        self.best_in[row,rt].setdefault(entry["id"],{})[mode] = marks
+        extra = {(row,mode,rt):mark_words(replay,(row,mode,rt),self.beside) for rt in cells}
+        for key,words in extra.items():
+            self.beside[key].extend(words)

@@ -5,9 +5,14 @@ from statistics import median_low
 from .evidence import ordered
 from .sets import preferred
 
+REPLY = "decode_tps"
 FAILED = "The only file failed the check of its answers"
 PROGRAM_MEASURES = {"decode_tps", "prefill_tps", "ttft_ms"}
 Selection = namedtuple("Selection", "own picks")
+
+
+def weak_reply(n):
+    return REPLY in n.wrong or REPLY in n.incomplete
 
 
 def compatible(a, b):
@@ -121,6 +126,12 @@ class Pool:
     def newest_key(self, n):
         return self.priority(n), self.time_key(n)
 
+    def writer(self, ns):
+        """The one with the highest reply speed. Of two alike the newest."""
+        if self.book.options.get("fastest_by") == "reply":
+            return min((n for n in ns if REPLY in n.values),
+                       key=lambda n: (weak_reply(n), -n.values[REPLY]["v"], n.tie), default=None)
+
     def program_picks(self, candidates, fastest):
         # Share the class and reply length. Splitting the original launches
         # into separate pools would let each program promote its own class.
@@ -129,7 +140,7 @@ class Pool:
             programs[n.series].append(n)
         for group in programs.values():
             if fastest:
-                yield min(group, key=self.fastest_key)
+                yield self.writer(group) or min(group, key=self.fastest_key)
             else:
                 latest = max(n.release for n in group)
                 yield min((n for n in group if n.release == latest), key=self.newest_key)
@@ -147,7 +158,7 @@ class Pool:
 
     def eligible(self, newest):
         # Every number shown by newest gets in, even with a warning.
-        guest = list(dict.fromkeys(n for n in newest.values() if n.ok is not False))
+        guest = list(dict.fromkeys(n for n in newest if n and n.ok is not False))
         candidates = [n for n in self.tier if n.ok is True and n not in guest] + guest
         ahead = [n for n in candidates if not behind(self.book,n,self.mode)] or candidates
         return ahead + [n for n in guest if n not in ahead]
@@ -159,7 +170,7 @@ class Pool:
         shown = self.tier[0].tier[1:]
         # Visibility narrows the fastest fallback, without promoting a day
         # pick past the row's variant, class or warning rules.
-        ordinary = self.eligible(self.for_view("newest").latest.picks)
+        ordinary = self.eligible(self.for_view("newest").latest.picks.values())
         extra = [n for n in self.reps if n not in ordinary and n.ok is not False
                  and not behind(self.book,n,self.mode)
                  and (n.tier[1:] >= shown or n.tier[2] >= shown[1])]
@@ -201,14 +212,21 @@ class Pool:
                 picks[m] = min(choices, key=lambda n: (self.score(n,m), n.tie))
         return picks
 
+    @cached_property
+    def reply_pick(self):
+        # A guest from another program may own a single measure but not the cell.
+        return self.writer(self.eligible([self.for_view("newest").latest.own]))
+
     def choose(self, view):
         if view.get("pick") != "fastest":
             return self.latest.picks
 
         newest = self.for_view("newest").latest
-        candidates = self.eligible(newest.picks)
+        candidates = self.eligible(newest.picks.values())
         if not self.split and self.by_measure:
             return self.fastest_by_measure(candidates, newest.picks)
+        if self.reply_pick:
+            return self.combine(self.reply_pick, self.program_picks(candidates, True), newest.picks)
         # A result admitted solely to supply a speed cannot supply total time or memory without an answer check.
         owners = (n for n in candidates if n.ok or n is newest.own)
         if newest.own and newest.own.ok is not False and not self.by_measure:

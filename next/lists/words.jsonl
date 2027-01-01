@@ -31,6 +31,7 @@
 {"text": "a model of * GB or more heats the machine, and the two were not measured in turns", "place": "head"}
 {"text": "drew its tokens at random, which takes time", "place": "head"}
 {"text": "added up from the engine's own times", "place": "head"}
+{"text": "for a reply of * tokens (* asked)", "place": "head"}
 {"text": "{runtime}: added up from the engine's own times", "place": "head"}
 {"text": "first token timed by another clock", "place": "head"}
 {"text": "a reply of another length", "place": "head"}
@@ -331,8 +332,10 @@
 {"text": "{runtime}: read the prompt in steps that this benchmark set, not in MLX's own steps", "place": "head"}
 {"text": "its launches started warmer", "place": "head"}
 {"text": "timed up to the first text, the higher prompt speed is not clearly the higher one", "place": "head"}
-{"text": "another program used the GPU", "place": "head"}
-{"text": "{runtime}: another program used the GPU", "place": "head"}
+{"text": "another program used the GPU", "place": "details"}
+{"text": "{runtime}: another program used the GPU", "place": "details"}
+{"text": "another program used the GPU for * of the time", "place": "details"}
+{"text": "{runtime}: another program used the GPU for * of the time", "place": "details"}
 {"text": "{runtime}: different rests before the counted replies", "place": "head"}
 {"text": "{runtime}: not started on the same cores", "place": "head"}
 {"text": "{runtime}: read one repeated token, and with a text its place could be another one", "place": "head"}

@@ -1,6 +1,24 @@
 """The clocks and qualifications of a number, in the order of the measures."""
 
 
+CIRCLES = "the reply went round in circles"
+
+
+def uncoloured(book, n):
+    """List each reason once, using only the number's own reply speed."""
+    rate = n.values.get("decode_tps")
+    if book.orders or not rate:
+        return []
+    reasons = []
+    if n.ok is False or any(book.aside(w).get("spoiled") is True for w in n.asides):
+        reasons.append("answers")
+    if "decode_tps" in n.incomplete:
+        reasons.append("passes")
+    if rate["how"] == "estimate":
+        reasons.append("estimate")
+    return reasons
+
+
 def clock_word(value, high):
     if value["how"] == "outside":
         return "another clock"
@@ -19,8 +37,14 @@ def unfinished(samples):
         return f"the app did not stop the engine{where}, so there is no time to the end of the reply"
 
 
-def clock_words(book, values, unfinished):
-    """The clock of each value, then whether it is a sum, then why the time of the reply is absent."""
+def another_length(count, asked):
+    """What a whole time says of its reply, unless 9 to 11 tenths of the tokens that the task asks for were written."""
+    if count and asked and not 9*asked <= 10*count <= 11*asked:
+        return f"for a reply of {int(count + 0.5):,} tokens ({asked:,} asked)"
+
+
+def clock_words(book, values, unfinished, length):
+    """The clock of each value, then whether it is a sum, then the length of another reply than was asked for, then why the time of the reply is absent."""
     result = {}
     for m, line in book.measures.items():
         value = values.get(m, {})
@@ -29,6 +53,8 @@ def clock_words(book, values, unfinished):
             texts.append(clock_word(value, line.get("better") == "high"))
         if value.get("made"):
             texts.append("added up from the engine's own times")
+        if m == "total_ms" and value and length:
+            texts.append(length)
         if m == "total_ms" and unfinished:
             texts.append(unfinished)
         if texts:
@@ -52,7 +78,7 @@ def aside_texts(b, n, asides, ms, details):
         elif "measures" in line:
             aside_words.append(None)
             for m in ms:
-                if m in line["measures"]:
+                if m in line["measures"] or m in line.get("also_at", ()):
                     details[len(aside_words),(text,m)].append(m)
         else:
             aside_words.append(text)

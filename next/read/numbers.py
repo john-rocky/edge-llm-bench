@@ -9,6 +9,7 @@ from .records import HELPED, HELPER, compact
 
 KEY = (MACHINE, UNIT, SYSTEM, PROCESSOR, MODEL, TASK, CONDITIONS, CONTEXT, RUNTIME, PROGRAM, RELEASE, DRAFT, SETTINGS, SET, 'apart')
 OTHER_PROGRAMS = 'other programs ran beside it'
+SHARED_GPU = 'another program used the GPU'
 LOW_BATTERY = 'a run started with less than 20 % of the battery'
 CACHED, UNCHECKED = "each of these launches also built the engine's file cache", 'answer at this length not checked'
 SPEEDS = ('reply', DECODE), ('prompt', PREFILL), ('first token', TTFT)
@@ -25,7 +26,7 @@ HELPER_TABLE = 'these runs belong to the table with and without a helper model'
 ONE_TOKEN = 'read one repeated token, and with a text its place could be another one'
 WARMER = 'its launches started warmer'
 OUT_OF_REACH = 'the model file of one side is not published', 'whether anybody can download the model file of one side'        # not said of a file that the lists call public
-WORDS = {HELPER_TABLE: HELPER, 'another program used the GPU': OTHER_PROGRAMS, 'other programs ran beside': OTHER_PROGRAMS, 'a reply repeats itself': 'the reply repeats itself',
+WORDS = {HELPER_TABLE: HELPER, SHARED_GPU: SHARED_GPU, 'other programs ran beside': OTHER_PROGRAMS, 'a reply repeats itself': 'the reply repeats itself',
          'one side read the prompt in a step that our program set': "read the prompt in steps that this benchmark set, not in MLX's own steps",
          'a build that is in no numbered release': 'not a release', 'the model file of one side is': 'file not public', 'the reply fell in': 'reply speed fell',
          "the two clocks of one side's reply": 'two clocks disagree', 'our own build': 'not the published package', 'not timed in the same state': 'state not recorded'}
@@ -95,7 +96,7 @@ def words(page, clock, rows, public, first=False):
         if left := clocks(page, task, a): facts['order_facts']['clocks'] = left
         if not first and (rest := rested(page, a)) is not None: facts['order_facts']['rest'] = rest
     finally: page._reads_warm = warm
-    if any(e['says'] == OTHER_PROGRAMS and not {'as', 'percent'} & e.keys() for e in facts.get('for_order', ())): said.append(OTHER_PROGRAMS)      # another program on the Mac's GPU
+    if any(e['says'] == OTHER_PROGRAMS and not {'as', 'percent'} & e.keys() for e in facts.get('for_order', ())): said.append(OTHER_PROGRAMS)
     return [w for w in said if w], facts
 
 

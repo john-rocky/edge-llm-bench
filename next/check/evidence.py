@@ -11,7 +11,7 @@ from .identity import Files
 from .limits import digit_steps
 from .readings import positive, present, printed, readings, summarize
 from . import cautions, own, sets
-from .words import clock_words, unfinished
+from .words import CIRCLES, another_length, clock_words, uncoloured, unfinished
 
 BASE = ("machine", "processor", "model", "task")
 AXES = BASE + ("condition", "runtime")
@@ -186,7 +186,8 @@ class Number:
         if self.unfinished:
             samples = [[(p, {m:v for m,v in data.items() if m != "total_ms"}) for p,data in group] for group in samples]
         self.values, watch, self.ranges = aggregate(xs, samples)
-        self.clocks = clock_words(book, self.values, self.unfinished)
+        length = another_length(watch["reply_tokens"], book.lines("tasks").get(x["task"], {}).get("tokens"))
+        self.clocks = clock_words(book, self.values, self.unfinished, length)
         self.starts = [(instant(a),a["id"]) for a in xs]
         self.entries, self.order_facts = own.collect(xs)
         self.prompt = watch["prompt_tokens"]
@@ -237,6 +238,8 @@ class Number:
     def publish(self, book, xs, watch, answer, known, record_count, passes):
         x = self.x
         words = {w for a in xs for w in a.get("asides") or []}
+        if self.order_facts.get("circles") and not book.orders:
+            words.add(CIRCLES)
         self.asides = book.aside_order(words)
         self.wrong = {m for w in self.asides if book.aside(w).get("wrong")
                       for m in book.aside(w).get("measures", self.values)}
@@ -266,6 +269,7 @@ class Number:
                          runs=len(xs), passes=passes, records=record_count,
                          source=(book.options.get("source_base") or "")+self.paths[0], notes=self.notes, words=self.words, asides=list(self.asides), watch=watch, values=display, reply_tokens=printed(self.reply),
                          complete=not self.short, launches=self.ids, answers=text, labels=self.labels)
+        self.data["uncoloured"] = uncoloured(book, self)
         self.data = {k:v for k,v in self.data.items() if present(v)}
         self.data["order"] = x.get("order")
         if self.ok is not None:
@@ -323,6 +327,7 @@ class Evidence:
             self.allowance_lines[line["fact"]].append(line)
         self.width_cache, self.allowance_cache = {}, {}
         self.options = {k:v["value"] for k,v in self.lines("options").items()} | (options or {})
+        self.orders = self.options.get("orders", True)
         self.files = Files(self.lists, (x for x in launches if self.options.get("inside") or
                            self.lines("machines").get(x.get("machine"),{}).get("public") is not False))
         self.views = {k:{**DEFAULT.get(k, {}), **v} for k,v in (self.lines("views") or DEFAULT).items()}
@@ -331,7 +336,8 @@ class Evidence:
         self.make_numbers(groups, sequence_only)
         self.build_catalog()
         self.build_rows()
-        self.attach_bounds(launches)
+        if self.orders:
+            self.attach_bounds(launches)
 
     def samples(self, x):
         reason = x.get("broken") or next(("The record does not say its "+k for k in

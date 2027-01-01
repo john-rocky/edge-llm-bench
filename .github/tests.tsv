@@ -247,9 +247,11 @@ apple-driver-selftest	30	python scripts/test_mac_weight_cache.py	the weekly Mac 
 macos-selftest	10	bash scripts/test_coreai_export.sh	Core AI's forced task takes the exports that the catalog names, and no other model (Swift compiler; no engine, no model)
 new-table-selftest-1	5	python next/check/tests/test_clocks.py	The order of two replies accounts for time measured outside the engine.
 new-table-selftest-1	1	python next/check/tests/test_digits.py	Numbers and comparisons use the precision chosen for each measurement.
+new-table-selftest-1	3	python next/check/tests/test_end_log.py	The checker notices a whole reply time that does not say whether it was timed, added up or left out because the engine wrote on.
 new-table-selftest-1	2	python next/check/tests/test_launch_facts.py	The checker detects file and model details that disagree with the original launches.
 new-table-selftest-1	1	python next/check/tests/test_named_words.py	Labels repeat the runtime name only when readers need it to identify a run.
 new-table-selftest-1	6	python next/check/tests/test_order_evidence.py	The evidence for a speed ranking includes prompt time, reply length and timing gaps.
+new-table-selftest-1	5	python next/check/tests/test_orders.py	The checker notices a comparison in a table that should show numbers alone.
 new-table-selftest-1	52	python next/check/tests/test_pairs.py	Replaying recorded examples catches changed comparisons, allowances and warnings.
 new-table-selftest-1	1	python next/check/tests/test_prompt.py	Prompt speeds use a consistent clock across all launches.
 new-table-selftest-1	2	python next/check/tests/test_session_width.py	Variation between sessions can affect the ranking even when the displayed values tie.
@@ -277,9 +279,11 @@ new-table-selftest-1	19	python next/tests/test_checks_called.py	The page builder
 new-table-selftest-1	1	python next/tests/test_company.py	The comparison accounts for whether engines took turns in the same set of runs.
 new-table-selftest-1	2	python next/tests/test_contract.py	The record reader handles older formats, memory readings and estimated timings.
 new-table-selftest-1	1	python next/tests/test_effects.py	Changing day selection and reply allowances affects the expected comparisons.
+new-table-selftest-1	5	python next/tests/test_end_log.py	The time of a whole reply comes from the engine's own log when the record has no clock for it.
 new-table-selftest-1	1	python next/tests/test_fastest.py	The chooser and independent checker agree on which result is fastest.
 new-table-selftest-1	2	python next/tests/test_join.py	The reader joins shared rows and long answers to the right source records.
 new-table-selftest-1	1	python next/tests/test_new.py	The reader accepts new records and reports malformed entries without losing valid ones.
+new-table-selftest-1	20	python next/tests/test_plain.py	The table shows each number with its own conditions and compares no two of them.
 new-table-selftest-1	9	python next/tests/test_read.py	The reader resolves files, releases and duplicate records and reports missing information.
 new-table-selftest-1	1	python next/tests/test_reading.py	The chooser handles ties, partial times and warnings in the newest results.
 new-table-selftest-1	3	python next/tests/test_seconds.py	Unaccounted time in an engine call is included in the comparison where appropriate.
@@ -295,10 +299,12 @@ new-table-selftest-2	5	python next/check/tests/test_own.py	Launch warnings can c
 new-table-selftest-2	1	python next/check/tests/test_placed.py	The checker detects missing, repeated and misplaced notes beside table cells.
 new-table-selftest-2	2	python next/check/tests/test_programs.py	Comparisons keep the correct program, context and measurement attached to each result.
 new-table-selftest-2	3	python next/check/tests/test_reading.py	The checker reports broken runs, missing reasons and incorrect choices of newer results.
+new-table-selftest-2	4	python next/check/tests/test_reply.py	The checker finds the set of runs with the highest reply speed by itself.
 new-table-selftest-2	1	python next/check/tests/test_rivals.py	A slower candidate can regain its place only if it actually appears in the table.
 new-table-selftest-2	2	python next/check/tests/test_sets.py	Complete sets of launches take precedence over incomplete sets in the table.
 new-table-selftest-2	7	python next/check/tests/test_table.py	The checker catches planted errors in arithmetic, row order and eligibility.
 new-table-selftest-2	1	python next/check/tests/test_table_fields.py	The table reports the right source links, refusals and answer checks.
+new-table-selftest-2	2	python next/check/tests/test_uncoloured.py	The checker notices a wrong reason for leaving a number without colour.
 new-table-selftest-2	1	python next/check/tests/test_undecided.py	Rows explain both incomparable results and comparisons with no clear winner.
 new-table-selftest-2	4	python next/check/tests/test_v10.py	The checker rejects ineligible representatives and incorrect speed limits.
 new-table-selftest-2	4	python next/check/tests/test_v20.py	Aliases, draft settings and release dates must match the evidence for each comparison.
@@ -321,6 +327,7 @@ new-table-selftest-2	2	python next/tests/test_asides.py	The notes beside public 
 new-table-selftest-2	1	python next/tests/test_changes.py	Failed launches and missing settings do not give a result an undeserved lead.
 new-table-selftest-2	6	python next/tests/test_choose.py	The chooser selects the right measurements across runtimes, releases and days.
 new-table-selftest-2	1	python next/tests/test_days.py	Each machine takes its comparison date from the first launch of its set.
+new-table-selftest-2	4	python next/tests/test_elapsed.py	The time of a whole reply comes from the clocks of its own pass, and no sum goes past a recorded end.
 new-table-selftest-2	1	python next/tests/test_elsewhere.py	Moving records with their logs preserves the measurements read from them.
 new-table-selftest-2	137	python next/tests/test_folders.py	Combining folders gives the same table regardless of input order or duplicate records.
 new-table-selftest-2	1	python next/tests/test_for_page.py	Page preparation adds the correct links, commands, labels and number precision.

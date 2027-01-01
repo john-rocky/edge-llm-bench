@@ -50,6 +50,10 @@ class Pairs(unittest.TestCase):
         self.data = dict(self.lists)
         for key, items in overrides.items():
             self.data[key] = {tuple(k) if isinstance(k,list) else k:v for k,v in items}
+        # These scenes compare runtimes using the time of the whole reply.
+        self.data["options"] = dict(self.data.get("options", {}),
+                                    orders=dict(id="orders", value=True),
+                                    fastest_by=dict(id="fastest_by", value="time"))
         return self.xs
 
     def good(self, name=None):

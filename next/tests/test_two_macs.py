@@ -210,6 +210,9 @@ def change(root, name, key, **edits):
 def cases(root, env):
     both = [M4, M5]
     yield 'both', build(root, env, 'both', both)
+    change(root, 'options', 'orders', value=True)
+    yield 'ordered', build(root, env, 'ordered', both)
+    change(root, 'options', 'orders', value=False)
     yield 'old', build(root, env, 'old', [M4])
     yield 'new', build(root, env, 'new', [M5])
     # Change just one M4 place limit. The M5 has a line of its own: if watch borrows M4's,
@@ -345,7 +348,7 @@ class Result:
         # owner. Check them separately. "new" indexes changes, not numbers.
         doc = walk(dict(self.view, watch=self.watch, pairs=self.pairs, inputs=self.inputs), '')
         for field in ('compared', 'unordered', 'compares'):
-            doc.pop(field)
+            doc.pop(field, None)
         del doc['watch']['meta'], doc['watch']['new']
         self.projections[target] = doc
         return doc
@@ -368,17 +371,19 @@ class Result:
         same(set(self.owner.values()), set(expected), 'number sources')
         claimed = [i for row in self.view['rows'] for cell in row['cells'].values() for i in cell['all']]
         same(sorted(claimed), sorted(self.owner), 'one cell per number')
-        same(self.watch['changes'], self.view['changes'], 'changes')
+        # A table without orders has nothing of the watch: next/week.py reads it from watch.json.
+        told = self.view.get('orders', False)
+        same(self.watch['changes'] if told else [], self.view['changes'], 'changes')
         same(self.watch['new'], list(range(len(self.watch['changes']))), 'new change indexes')
         for field in ('compared', 'unordered'):
-            same(self.watch['meta'][field], self.view[field], field)
+            same(self.watch['meta'][field] if told else None, self.view.get(field), field)
         for m in expected:
             self.project(m)
         same(sorted(e['source'] for e in self.inputs if self.origin(e) in expected),
              sorted(s for s, m in self.sources.items() if m in expected), 'input coverage')
         same({i for e in self.inputs for i in e['to']}, set(self.owner), 'input destinations')
 
-    def check_evidence(self, m):
+    def check_evidence(self, m, ordered):
         rows = [r for r in self.view['rows'] if r['machine'] == m and r['condition'] == '4bit']
         by_task = {(r['processor'], r['task']): r['cells'] for r in rows}
         same(set(by_task), {(p, t) for p in ('cpu', 'gpu') for t in (LONG, SHORT)}, 'tasks')
@@ -400,9 +405,9 @@ class Result:
         speeds = {rt: shown(short, rt)['values'][DECODE]['v'] for rt in short}
         same(max(speeds, key=speeds.get), LLAMA if m == M5 else LITE, 'short GPU leader')
         green = {rt for rt, cell in short.items() if DECODE in cell.get('best', {}).get('newest', [])}
-        same(green, {LITE, LLAMA} if m == M4 else {LLAMA}, 'green reply speeds')
+        same(green, set() if not ordered else {LITE, LLAMA} if m == M4 else {LLAMA}, 'green reply speeds')
         same(round(speeds[LITE], 3), 406.038 if m == M4 else 649.660, 'measured LiteRT median')
-        same('another public form was measured here' in json.dumps(rows), m == M4, 'local form evidence')
+        same('another public form was measured here' in json.dumps(rows), ordered and m == M4, 'local form evidence')
         checked = next(i for i in long[LITE]['all'] if numbers[str(i)]['session'].endswith('-check'))
         same('set refused by its own check' in numbers[str(checked)].get('asides', []),
              m == M4, 'one-sided caution')
@@ -414,7 +419,9 @@ class Result:
         moves = {(c['facts']['processor'], c['way']) for c in self.watch['changes']
                  if c['facts']['machine'] == m and c['measure'] == DECODE}
         require({('gpu', 'faster'), ('cpu', 'slower')} <= moves, f'{m} missing release changes {moves}')
-        require('older version faster' in json.dumps(rows), 'missing faster alternative')
+        same('older version faster' in json.dumps(rows), ordered, 'faster alternative')
+        if not ordered:
+            return same(self.pairs, [], 'no comparisons')
         widths = set()
         for pair in self.pairs:
             if self.rows[pair['row']] != m:
@@ -431,7 +438,7 @@ def totals(*results):
     """Count even places whose newest release is older on the other Mac."""
     counts = {}
     for result in results:
-        for entry in result.view['compared']:
+        for entry in result.watch['meta']['compared']:
             for measure, summary in entry['measures'].items():
                 key = (entry['runtime'], entry.get('program'), entry['release'], measure)
                 counts[key] = counts.get(key, 0) + summary['of']
@@ -456,8 +463,9 @@ class TwoMacs(unittest.TestCase):
 
     def test_evidence(self):
         for m in (M4, M5):
-            with self.subTest(machine=m):
-                self.tables['both'].check_evidence(m)
+            for case in ('both', 'ordered'):
+                with self.subTest(machine=m, case=case):
+                    self.tables[case].check_evidence(m, case == 'ordered')
 
     def test_alone(self):
         for m, solo in ((M5, 'new'), (M4, 'old')):
@@ -469,7 +477,9 @@ class TwoMacs(unittest.TestCase):
     def test_context_allowances(self):
         # Both requested lengths are usual here. A missing allowance can
         # rule out a comparison but must still leave a publishable page.
+        change(self.root, 'options', 'orders', value=True)
         data = Result(*build(self.root, self.env, 'context', [M5], context=True))
+        change(self.root, 'options', 'orders', value=False)
         data.check_references([M5])
         lines = (NEXT / 'lists/allowances.jsonl').read_text(encoding='utf-8').splitlines()
         specific = {r['id'] for r in map(json.loads, lines) if r.get('machine') == M4}

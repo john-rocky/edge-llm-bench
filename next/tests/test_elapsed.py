@@ -1,9 +1,11 @@
 """Small records with different clocks for the first step of a reply."""
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from next.read import read
 from next.tests.clock_inputs import setUpModule
 from next.tests.test_new import estimate, one, record as current, timed
@@ -512,3 +514,7 @@ class ReportedTimes(unittest.TestCase):
             self.assertNotIn("total_ms", row["passes"][0]["values"])
             self.assertTrue(row["passes"][0]["counts"])
             self.assertIsNone(row["broken"])
+
+
+if __name__ == "__main__":
+    unittest.main()
