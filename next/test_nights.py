@@ -1181,6 +1181,19 @@ class Night(unittest.TestCase):
         self.assertIn(("mlx","0.32.6"),self.tags(doc))
         self.assertIn("0.32.6 is the standard",self.said)
 
+    def test_a_release_called_none_makes_room(self):
+        """A line of `releases` with no order ends its trial, also after a comparison. The releases after it are tried."""
+        self.book["nights"]["test"] = rule(runtime="mlx")
+        tags = self.publish()
+        self.night(1)
+        tags.append("0.32.6")
+        self.night(2)
+        self.book.setdefault("releases",{})["mlx","0.32.6"] = dict(runtime="mlx",release="0.32.6",order=None)
+        self.night(3)
+        tags.append("0.32.8")
+        for day in (4,5): self.assertIn(("mlx","0.32.8"),[t for w in self.night(day) for t in self.tags(w)])
+        self.assertIn("0.32.8 is the standard",self.said)
+
     def test_split_trial_goes_on_without_a_newer_release(self):
         self.book["nights"]["test"] = rule(runtime="mlx",task=[CHAT,LONG])
         tags = self.publish()

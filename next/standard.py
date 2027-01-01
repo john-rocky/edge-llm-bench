@@ -188,6 +188,11 @@ def runnable(lists,name,group,host,facts,cpus):
     return {(p,b) for p,b in ways if engines.COMES.intersection(engines.on(entry,host,b)["programs"][host])}
 
 
+def withdrawn(lists,name,release):
+    """`"order":null` in the list `releases` says that this is no release. Its trial ends there, and a later one takes its turn."""
+    return lists.get("releases",{}).get((engines.runtime_of(lists,name),release),{}).get("order",()) is None
+
+
 def judge(lists,line,orders,scores,view,watch,name=None,required=(),selector=None,past=(),cpus=(),omitted=None):
     from week import one, place
     name,host,old = name or line["runtime"],line["machine"],line["release"]
@@ -198,8 +203,7 @@ def judge(lists,line,orders,scores,view,watch,name=None,required=(),selector=Non
         c = o["cause"]
         if c["runtime"]!=name or key(c["old"]) not in before: continue
         if host not in ("*",o["wanted"]["machine"]) and not host.startswith("kind:"): continue
-        listed = lists.get("releases",{}).get((engines.runtime_of(lists,name),c["new"]),{})
-        if listed.get("order",()) is None: continue
+        if withdrawn(lists,name,c["new"]): continue
         rank = place(lists,name,c["new"]) or tuple(c["rank"] or ())     # today's lists first: an older order counted a dated release another way
         if all(before.values()) and rank>max(before.values()) and key(c["new"]) not in before:
             candidates[rank,key(c["new"])].append(o)
@@ -215,7 +219,7 @@ def judge(lists,line,orders,scores,view,watch,name=None,required=(),selector=Non
                 import nights
                 trials,missing = nights.selected_trials(lists,name,group,*selector,left_out)
         count,why = comparison(lists,name,old,new,group,scores,view,watch,builds,past,line.get("since",""),cpus,trials)
-        if missing: why = (why+". " if why else "")+"missing comparison for "+", ".join(missing)
+        if missing: why = (why+". " if why else "")+"missing comparison for "+", ".join(missing)+". Run week.py without a selection to measure it"
         if not why:
             if omitted is not None: omitted.update(left_out)
             rows = "row" if count==1 else "rows"

@@ -771,7 +771,7 @@ def follow(a, book, facts, host, rules, jobs, orders, status, dates, latest, tim
                 for b in some:
                     old = line["release"] if line else max(last.get((name,p,kind(b)),((),None)) for p in processors[b])[1]
                     choices = versions(book,host,name,{b},old,orders[name],today,a.dry_run,say,ans["waiting"],cache,teller,
-                                       repeat(group,old,status,dates,lambda t: week.one(book,name,t),
+                                       repeat([o for o in group if not standard.withdrawn(book,name,o["cause"]["new"])],old,status,dates,lambda t: week.one(book,name,t),
                                               lambda new,tried: review((name,new,cpus),tried,line or {}),scores),some,catalogs)
                     if "releases" not in teller:
                         tags[name,kind(b)] = choices
