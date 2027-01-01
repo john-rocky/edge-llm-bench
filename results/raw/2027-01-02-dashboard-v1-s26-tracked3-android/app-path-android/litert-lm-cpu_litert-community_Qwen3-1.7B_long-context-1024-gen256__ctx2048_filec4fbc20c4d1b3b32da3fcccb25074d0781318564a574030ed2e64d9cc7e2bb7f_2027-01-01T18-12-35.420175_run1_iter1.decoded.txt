@@ -1,0 +1,9 @@
+[thought] Okay, the user wants me to list 25 distinct things that on-device AI allows a phone to do that a cloud model can't. And I need to number them and give each two full sentences. Let me start by recalling what I know about on-device AI and cloud models.
+
+First, I remember that on-device AI processes data locally, which means it doesn't have to send all data to the cloud. So maybe things like real-time processing or local data analysis. For example, a phone can use AI to recognize a face in real time without needing the cloud. But the cloud might be better for complex tasks, but the phone's AI can handle it locally.
+
+Another point is power efficiency. On-device processing might save battery, which is important. The cloud might not have that constraint. But I need to check if that's a valid point. Yes, because the phone can use AI to do tasks without draining the battery, which is a feature the cloud can't do directly.
+
+Then there's local data storage. If the phone uses AI to process data locally, it can avoid sending sensitive information to the cloud. The cloud might not have that immediate access. So that's another point.
+
+Also, the user might be interested in edge computing and real[/thought]

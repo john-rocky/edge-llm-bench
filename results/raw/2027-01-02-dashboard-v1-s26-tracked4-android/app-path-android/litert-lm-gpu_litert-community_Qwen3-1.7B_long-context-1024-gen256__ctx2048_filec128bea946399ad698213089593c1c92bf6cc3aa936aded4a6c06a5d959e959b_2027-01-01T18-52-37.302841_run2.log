@@ -1,0 +1,888 @@
+GPUSTATE start max_clock_mhz 1300
+GPUSTATE start thermal_pwrlevel 0
+GPUSTATE start temp 35200
+GPUSTATE start freq_table_mhz 1300 1200 1100 1050 1000 902 826 726 646 578 500 461 422 382 342 282 222 191 160
+GPUSTATE start gpu_clock_stats 23145531758 1717038360 751775303 483125116 552442546 516867503 590112780 648677884 488334535 890337668 1780119304 1193357068 703808159 226818628 20839349 30021498 280990795 45014182 454380100
+BUSY 1798829535.465204 30357419 689083 18832497 3669927 324947 33962 - 830957 0 0:16276650 1:8244794 2:1900765 3:1684045 4:6592581 5:6851947 6:6210017 7:6147016
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+CPUTIME 1798829535.466110
+BESIDEOF 10850 litert_lm_advan
+VmHWM:	  972460 kB
+VmRSS:	  343020 kB
+RssAnon:	  231060 kB
+RssFile:	  111680 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829536.510557 30357474 689083 18832603 3669931 324947 33962 115 830957 239 0:16276675 1:8244814 2:1900765 3:1684045 4:6592599 5:6851972 6:6210062 7:6147048
+VmHWM:	  972460 kB
+VmRSS:	  322964 kB
+RssAnon:	  219024 kB
+RssFile:	  103660 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829537.025262 30357480 689083 18832621 3669932 324947 33962 134 830957 248 0:16276678 1:8244825 2:1900765 3:1684045 4:6592604 5:6851976 6:6210062 7:6147048
+VmHWM:	  972460 kB
+VmRSS:	  322964 kB
+RssAnon:	  219024 kB
+RssFile:	  103660 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829537.541009 30357482 689083 18832622 3669932 324947 33962 134 830957 248 0:16276680 1:8244826 2:1900765 3:1684045 4:6592604 5:6851976 6:6210062 7:6147048
+VmHWM:	  972460 kB
+VmRSS:	  322964 kB
+RssAnon:	  219024 kB
+RssFile:	  103660 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829538.056390 30357482 689083 18832623 3669933 324947 33962 134 830957 248 0:16276680 1:8244826 2:1900765 3:1684045 4:6592605 5:6851977 6:6210062 7:6147048
+VmHWM:	  972460 kB
+VmRSS:	  264172 kB
+RssAnon:	  146212 kB
+RssFile:	  117680 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829538.578247 30357493 689083 18832663 3669936 324947 33962 152 830958 248 0:16276699 1:8244829 2:1900765 3:1684045 4:6592610 5:6851993 6:6210064 7:6147057
+VmHWM:	  972460 kB
+VmRSS:	  523924 kB
+RssAnon:	  156836 kB
+RssFile:	  366808 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829539.109445 30357508 689083 18832689 3669937 324947 33962 177 830958 293 0:16276702 1:8244833 2:1900765 3:1684045 4:6592613 5:6852003 6:6210064 7:6147080
+VmHWM:	  972460 kB
+VmRSS:	  524852 kB
+RssAnon:	  156612 kB
+RssFile:	  367960 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829539.627379 30357511 689083 18832695 3669938 324947 33962 181 830963 293 0:16276703 1:8244835 2:1900765 3:1684045 4:6592617 5:6852005 6:6210064 7:6147080
+VmHWM:	  972460 kB
+VmRSS:	  525108 kB
+RssAnon:	  156208 kB
+RssFile:	  368620 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829540.144307 30357534 689083 18832703 3669940 324947 33962 203 830968 296 0:16276707 1:8244841 2:1900765 3:1684045 4:6592620 5:6852009 6:6210076 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  525108 kB
+RssAnon:	  156208 kB
+RssFile:	  368620 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829540.669469 30357537 689083 18832713 3669942 324947 33962 209 830978 296 0:16276711 1:8244845 2:1900765 3:1684045 4:6592624 5:6852012 6:6210076 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  524896 kB
+RssAnon:	  155996 kB
+RssFile:	  368620 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829541.196947 30357544 689083 18832730 3669946 324947 33962 222 830990 296 0:16276722 1:8244850 2:1900765 3:1684045 4:6592630 5:6852020 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  524896 kB
+RssAnon:	  155996 kB
+RssFile:	  368620 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829541.720651 30357551 689083 18832752 3669950 324947 33962 233 831003 296 0:16276732 1:8244855 2:1900765 3:1684045 4:6592640 5:6852026 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  524896 kB
+RssAnon:	  155996 kB
+RssFile:	  368620 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829542.245224 30357559 689083 18832771 3669953 324947 33962 244 831015 296 0:16276743 1:8244864 2:1900765 3:1684045 4:6592644 5:6852031 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  524896 kB
+RssAnon:	  155996 kB
+RssFile:	  368620 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829542.774757 30357567 689083 18832792 3669957 324947 33962 257 831028 296 0:16276755 1:8244870 2:1900765 3:1684045 4:6592651 5:6852040 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  524896 kB
+RssAnon:	  155996 kB
+RssFile:	  368620 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4396800
+CPUTIME 1798829543.300415
+BUSY 1798829543.304798 30357577 689083 18832815 3669961 324948 33962 268 831040 296 0:16276767 1:8244880 2:1900765 3:1684045 4:6592660 5:6852047 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  524896 kB
+RssAnon:	  155996 kB
+RssFile:	  368620 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829543.829968 30357581 689083 18832836 3669964 324948 33962 281 831054 296 0:16276777 1:8244887 2:1900765 3:1684045 4:6592668 5:6852051 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  524896 kB
+RssAnon:	  155996 kB
+RssFile:	  368620 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829544.358961 30357591 689083 18832855 3669968 324948 33962 292 831066 296 0:16276788 1:8244893 2:1900765 3:1684045 4:6592676 5:6852057 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  524896 kB
+RssAnon:	  155996 kB
+RssFile:	  368620 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829544.883817 30357599 689083 18832875 3669971 324948 33962 304 831079 296 0:16276799 1:8244900 2:1900765 3:1684045 4:6592685 5:6852064 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  524896 kB
+RssAnon:	  155996 kB
+RssFile:	  368620 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 4070400
+CPUTIME 1798829545.398926
+BUSY 1798829545.402398 30357608 689083 18832894 3669975 324948 33962 316 831092 296 0:16276810 1:8244906 2:1900765 3:1684045 4:6592693 5:6852070 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  524896 kB
+RssAnon:	  155996 kB
+RssFile:	  368620 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829545.922442 30357614 689083 18832909 3669978 324948 33962 327 831105 296 0:16276818 1:8244910 2:1900765 3:1684045 4:6592699 5:6852076 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  524896 kB
+RssAnon:	  155996 kB
+RssFile:	  368620 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829546.444261 30357620 689083 18832932 3669982 324948 33962 340 831117 296 0:16276829 1:8244917 2:1900765 3:1684045 4:6592705 5:6852084 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  524896 kB
+RssAnon:	  155996 kB
+RssFile:	  368620 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3763200
+CPUTIME 1798829546.961609
+BUSY 1798829546.965116 30357625 689083 18832953 3669985 324948 33962 352 831129 296 0:16276841 1:8244923 2:1900765 3:1684045 4:6592713 5:6852089 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  524896 kB
+RssAnon:	  155996 kB
+RssFile:	  368620 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829547.494779 30357632 689083 18832977 3669989 324948 33962 364 831143 296 0:16276854 1:8244930 2:1900765 3:1684045 4:6592723 5:6852094 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  520564 kB
+RssAnon:	  151536 kB
+RssFile:	  368748 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829548.024164 30357638 689083 18832992 3669991 324948 33962 374 831149 296 0:16276864 1:8244933 2:1900765 3:1684045 4:6592729 5:6852097 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  520564 kB
+RssAnon:	  151536 kB
+RssFile:	  368748 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829548.550926 30357640 689083 18833004 3669993 324948 33962 378 831155 296 0:16276876 1:8244934 2:1900765 3:1684045 4:6592729 5:6852100 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  520304 kB
+RssAnon:	  151276 kB
+RssFile:	  368748 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3398400
+CPUTIME 1798829549.075656
+BUSY 1798829549.080098 30357653 689085 18833025 3669999 324948 33962 388 831167 296 0:16276893 1:8244942 2:1900766 3:1684047 4:6592737 5:6852107 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  520304 kB
+RssAnon:	  151276 kB
+RssFile:	  368748 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829549.605181 30357663 689085 18833045 3670003 324948 33962 400 831180 296 0:16276903 1:8244951 2:1900766 3:1684047 4:6592743 5:6852115 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  520304 kB
+RssAnon:	  151276 kB
+RssFile:	  368748 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+CPUTIME 1798829550.129906
+BUSY 1798829550.135089 30357670 689086 18833066 3670007 324948 33962 412 831192 296 0:16276916 1:8244958 2:1900766 3:1684047 4:6592751 5:6852122 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  520304 kB
+RssAnon:	  151276 kB
+RssFile:	  368748 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829550.662580 30357680 689086 18833087 3670010 324949 33962 424 831205 296 0:16276927 1:8244965 2:1900766 3:1684047 4:6592757 5:6852129 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  520304 kB
+RssAnon:	  151276 kB
+RssFile:	  368748 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829551.191178 30357687 689086 18833111 3670014 324949 33962 436 831217 296 0:16276939 1:8244973 2:1900766 3:1684047 4:6592764 5:6852136 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  520304 kB
+RssAnon:	  151276 kB
+RssFile:	  368748 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829551.721111 30357695 689086 18833129 3670018 324949 33962 448 831231 296 0:16276949 1:8244980 2:1900766 3:1684047 4:6592769 5:6852146 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  520304 kB
+RssAnon:	  151276 kB
+RssFile:	  368748 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829552.245964 30357705 689086 18833150 3670021 324949 33962 460 831243 296 0:16276962 1:8244985 2:1900766 3:1684047 4:6592780 5:6852151 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  520304 kB
+RssAnon:	  151276 kB
+RssFile:	  368748 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829552.774562 30357714 689086 18833167 3670025 324949 33962 472 831257 296 0:16276972 1:8244989 2:1900766 3:1684047 4:6592791 5:6852155 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  520304 kB
+RssAnon:	  151276 kB
+RssFile:	  368748 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829553.305572 30357721 689086 18833188 3670028 324949 33962 484 831269 296 0:16276980 1:8244996 2:1900766 3:1684047 4:6592800 5:6852162 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  520304 kB
+RssAnon:	  151276 kB
+RssFile:	  368748 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829553.828211 30357727 689086 18833207 3670032 324949 33962 496 831281 296 0:16276990 1:8245003 2:1900766 3:1684047 4:6592805 5:6852171 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  520304 kB
+RssAnon:	  151276 kB
+RssFile:	  368748 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829554.351439 30357736 689089 18833229 3670036 324949 33962 506 831293 296 0:16277001 1:8245009 2:1900767 3:1684048 4:6592811 5:6852183 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  520304 kB
+RssAnon:	  151276 kB
+RssFile:	  368748 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829554.878996 30357745 689089 18833250 3670039 324949 33962 518 831306 296 0:16277013 1:8245017 2:1900767 3:1684048 4:6592818 5:6852190 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  520304 kB
+RssAnon:	  151276 kB
+RssFile:	  368748 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829555.408518 30357752 689089 18833275 3670043 324949 33962 531 831319 296 0:16277023 1:8245026 2:1900767 3:1684048 4:6592825 5:6852200 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  520304 kB
+RssAnon:	  151276 kB
+RssFile:	  368748 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829555.934032 30357758 689089 18833293 3670046 324949 33962 542 831332 296 0:16277033 1:8245033 2:1900767 3:1684048 4:6592832 5:6852204 6:6210077 7:6147084
+VmHWM:	  972460 kB
+VmRSS:	  520304 kB
+RssAnon:	  151276 kB
+RssFile:	  368748 kB
+RssShmem:	     280 kB
+Cpus_allowed_list:	0-7
+BUSY 1798829556.465410 30357766 689090 18833320 3670050 324949 33962 554 831345 296 0:16277050 1:8245042 2:1900767 3:1684048 4:6592840 5:6852209 6:6210077 7:6147084
+GPUSTATE end max_clock_mhz 1300
+GPUSTATE end thermal_pwrlevel 0
+GPUSTATE end temp 64000
+GPUSTATE end freq_table_mhz 1300 1200 1100 1050 1000 902 826 726 646 578 500 461 422 382 342 282 222 191 160
+GPUSTATE end gpu_clock_stats 23164813110 1717096869 751775303 483125116 552442546 516867503 590112780 648677884 488334535 890337668 1780119304 1193357068 703808159 226818628 20839349 30021498 280991084 45014182 454380100
+BESIDE from 1798829535.399735 to 1798829556.976525
+BESIDE 31 0 - 85 [kcompactd0]
+BESIDE 41 5 - 98 [kswapd0]
+BESIDE 45 1 - 3042 system_server
+BESIDE 24 7 bench 10841 sh
+BESIDE bench 24
+===ENGINE_OUTPUT===
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798829535.545623   10850 litert_lm_lib.cc:917] Choose backend: gpu
+I0000 00:00:1798829535.551542   10850 litert_lm_lib.cc:1243] executor_settings: backend: GPU
+backend_config:
+max_top_k: 64
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/engines/v0.21.0-pregpu/models/litert-community_Qwen3-1.7B_Qwen3_1.7B.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: OFF, lenience: Not set}
+
+I0000 00:00:1798829535.551569   10850 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1798829535.551572   10850 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1798829535.551576   10850 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1798829535.551920   10850 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798829535.551928   10850 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798829535.551931   10850 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798829535.551934   10850 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798829535.552094   10852 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798829535.552261   10852 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798829535.552321   10852 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+W0000 00:00:1798829535.563252   10850 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000758e40a130, name=LiteRT GPU
+INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000758e40ad70, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000758e40a910, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=510, num_signatures=3
+INFO: [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=820, num_inputs=60, num_outputs=57, num_ops=436
+INFO: [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=820, num_inputs=60, num_outputs=57, num_ops=436
+INFO: [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=787, num_inputs=60, num_outputs=57, num_ops=406
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=2048, signature_prefix=null
+INFO: [magic_number_utils.cc:850] 534 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 534 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 534 tensors of signature decode have been updated for magic numbers
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+I0000 00:00:1798829535.592240   10850 delegate_opencl.cc:716] options->hint_waiting_for_completion: false
+I0000 00:00:1798829535.592283   10850 delegate_opencl.cc:718] options->kernel_batch_size: 0
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [gpu_environment.cc:297] Created OpenCL device from provided device id and platform id.
+INFO: [gpu_environment.cc:390] Reusing provided EGL environment.
+INFO: [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+VERBOSE: Replacing 436 out of 436 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 0 (prefill_128).
+I0000 00:00:1798829538.372377   10850 delegate_kernel.cc:455] Total 58 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798829538.372559   10850 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+I0000 00:00:1798829538.468491   10850 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+VERBOSE: Replacing 436 out of 436 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 1 (prefill_1024).
+I0000 00:00:1798829538.555719   10850 delegate_kernel.cc:455] Total 58 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798829538.555754   10850 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+INFO: [gpu_backend_opencl_litert.cc:145] Splitting restored OpenCL dispatch into 6 FLOPs-bounded batches (nodes=688, total_flops=3379335528449, budget=600000000000).
+I0000 00:00:1798829538.618303   10850 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+VERBOSE: Replacing 406 out of 406 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 2 (decode).
+I0000 00:00:1798829538.624631   10850 delegate_kernel.cc:455] Total 58 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798829538.624655   10850 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+I0000 00:00:1798829538.645680   10850 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `mask`.
+
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000758e429070, name=LiteRT GPU
+INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000758e435e10, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000758e420b70, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798829538.815990   10850 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798829538.816004   10850 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798829538.816008   10850 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798829538.816011   10850 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1798829538.817416   10850 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798829538.817765   10850 litert_lm_lib.cc:1612] Running single-turn conversation
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_24`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_25`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_24`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_25`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_27`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_27`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_26`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_26`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_24`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_25`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_24`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_25`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_27`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_27`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_26`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_26`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_24`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_25`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_24`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_25`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_27`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_27`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_26`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_26`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_1`.
+
+I0000 00:00:1798829539.794550   10850 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: true (can_handle_input=true, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+I0000 00:00:1798829539.794600   10850 llm_litert_compiled_model_executor.cc:2320] Sampler will handle decode input tensors.
+[thought] Okay, the user wants me to list 25 distinct things that on-device AI can do that cloud models can't. Let me start by recalling what I know about AI on mobile devices versus cloud.
+
+First, on-device AI can process data locally, which means it doesn't need to send data to the cloud. That's important for privacy. For example, a phone can run a local AI model to recognize images without sending them to a server. That's a key point.
+
+Another thing is real-time processing. If a phone has an on-device AI, it can handle tasks like voice commands or camera recognition instantly, which a cloud model might take longer to process. That's useful for apps that need immediate responses.
+
+Also, battery life. Since the AI is on the device, it doesn't consume as much power as cloud-based models, which might require constant internet connections. That's a plus for mobile devices.
+
+Privacy is another aspect. On-device processing means user data stays on the phone, which is better for privacy than sending data to the cloud. So, the phone can perform tasks without exposing sensitive information.
+
+I should think of other features. Maybe predictive text or gesture recognition. On-device AI can handle these more efficiently. Also, adaptive learning, where[/thought]
+I0000 00:00:1798829547.874423   10850 litert_lm_lib.cc:261] Captured model output: Okay, the user wants me to list 25 distinct things that on-device AI can do that cloud models can't. Let me start by recalling what I know about AI on mobile devices versus cloud.
+
+First, on-device AI can process data locally, which means it doesn't need to send data to the cloud. That's important for privacy. For example, a phone can run a local AI model to recognize images without sending them to a server. That's a key point.
+
+Another thing is real-time processing. If a phone has an on-device AI, it can handle tasks like voice commands or camera recognition instantly, which a cloud model might take longer to process. That's useful for apps that need immediate responses.
+
+Also, battery life. Since the AI is on the device, it doesn't consume as much power as cloud-based models, which might require constant internet connections. That's a plus for mobile devices.
+
+Privacy is another aspect. On-device processing means user data stays on the phone, which is better for privacy than sending data to the cloud. So, the phone can perform tasks without exposing sensitive information.
+
+I should think of other features. Maybe predictive text or gesture recognition. On-device AI can handle these more efficiently. Also, adaptive learning, where
+
+I0000 00:00:1798829547.874707   10850 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 3264.04 ms
+    - Init LLM metadata: 0.01 ms
+    - Init Model assets: 0.27 ms
+    - Init Tokenizer: 392.47 ms
+    - Init Total: 3265.81 ms
+--------------------------------------------------
+  Time to first token: 0.80 s
+  Init to first token: 4.28 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 1355 tokens in 768.397448ms duration.
+      Prefill Speed: 1763.41 tokens/sec.
+    Prefill Turn 2: Processed 2 tokens in 143.330573ms duration.
+      Prefill Speed: 13.95 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 8.140863382s duration.
+      Decode Speed: 31.45 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798829547.876759   10850 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798829547.879108   10850 litert_lm_lib.cc:1612] Running single-turn conversation
+[thought] Okay, the user wants me to list 25 distinct things that on-device AI can do that cloud models can't. Let me start by recalling what I know about AI on mobile devices versus cloud.
+
+First, on-device AI can process data locally, which means it doesn't need to send data to the cloud. That's important for privacy. For example, a phone can run a local AI model to recognize images without sending them to a server. That's a key point.
+
+Another thing is real-time processing. If a phone has an on-device AI, it can handle tasks like voice commands or camera recognition instantly, which a cloud model might take longer to process. That's useful for apps that need immediate responses.
+
+Also, battery life. Since the AI is on the device, it doesn't consume as much power as cloud-based models, which might require constant internet connections. That's a plus for mobile devices.
+
+Privacy is another aspect. On-device processing means user data stays on the phone, which is better for privacy than sending data to the cloud. So, the phone can perform tasks without exposing sensitive information.
+
+I should think of other features. Maybe predictive text or gesture recognition. On-device AI can handle these more efficiently. Also, adaptive learning, where[/thought]
+I0000 00:00:1798829556.736410   10850 litert_lm_lib.cc:261] Captured model output: Okay, the user wants me to list 25 distinct things that on-device AI can do that cloud models can't. Let me start by recalling what I know about AI on mobile devices versus cloud.
+
+First, on-device AI can process data locally, which means it doesn't need to send data to the cloud. That's important for privacy. For example, a phone can run a local AI model to recognize images without sending them to a server. That's a key point.
+
+Another thing is real-time processing. If a phone has an on-device AI, it can handle tasks like voice commands or camera recognition instantly, which a cloud model might take longer to process. That's useful for apps that need immediate responses.
+
+Also, battery life. Since the AI is on the device, it doesn't consume as much power as cloud-based models, which might require constant internet connections. That's a plus for mobile devices.
+
+Privacy is another aspect. On-device processing means user data stays on the phone, which is better for privacy than sending data to the cloud. So, the phone can perform tasks without exposing sensitive information.
+
+I should think of other features. Maybe predictive text or gesture recognition. On-device AI can handle these more efficiently. Also, adaptive learning, where
+
+I0000 00:00:1798829556.736601   10850 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.09 ms
+    - Init Executor: 3264.04 ms
+    - Init LLM metadata: 0.01 ms
+    - Init Model assets: 0.27 ms
+    - Init Tokenizer: 392.47 ms
+    - Init Total: 3265.81 ms
+--------------------------------------------------
+  Time to first token: 0.80 s
+  Init to first token: 13.14 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 1355 tokens in 769.382656ms duration.
+      Prefill Speed: 1761.15 tokens/sec.
+    Prefill Turn 2: Processed 2 tokens in 144.266145ms duration.
+      Prefill Speed: 13.86 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 7.932011143s duration.
+      Decode Speed: 32.27 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798829556.737179   10850 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.05 ms
+    - Init Executor: 3264.04 ms
+    - Init LLM metadata: 0.01 ms
+    - Init Model assets: 0.27 ms
+    - Init Session: 0.03 ms
+    - Init Tokenizer: 392.47 ms
+    - Init Total: 3265.81 ms
+--------------------------------------------------
+  Time to first token: 0.80 s
+  Init to first token: 8.71 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 1762.28 tokens/sec.
+    Prefill Turn 2:
+      Prefill Speed: 13.91 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 31.86 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000758e40a910, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000758e40ad70, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000758e40a130, name=LiteRT GPU
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000758e420b70, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000758e435e10, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000758e429070, name=LiteRT GPU
+EXIT_CODE=0
