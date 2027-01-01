@@ -769,6 +769,9 @@ jobs:
       - name: count school maths answers and continue unfinished runs with stand-ins for all three programs
         if: ${{ !cancelled() }}
         run: python scripts/test_answers.py
+      - name: school maths answers from Core AI, ExecuTorch, ONNX Runtime GenAI and mlx-vlm through stand-ins (no model, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_apple_answers.py
       - name: a published session is taken out of every table with its reason, and back again
         if: ${{ !cancelled() }}
         run: python scripts/test_withdraw.py

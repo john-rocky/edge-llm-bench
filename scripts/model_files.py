@@ -5,6 +5,7 @@ same bits in every group.
     python3 scripts/model_files.py Qwen/Qwen3.5-2B                # print what exists and which sets are complete
     python3 scripts/model_files.py Qwen/Qwen3.5-2B --json out.json
     python3 scripts/model_files.py --propose out.tsv              # GGUF files that the name rule passes over, for a person to decide on
+    python3 scripts/model_files.py --onnx FOLDER                  # record a local GenAI folder's widths
 
 Looks in: litert-community and mlboydaisuke (LiteRT-LM), the model's own publisher, ggml-org, unsloth, bartowski and
 lmstudio-community (GGUF), the model's own publisher and mlx-community (MLX), mlboydaisuke (made MLX, ExecuTorch and
@@ -553,6 +554,29 @@ def line_up(base: str, known: dict, log=lambda s: None, litert_repos=(), keep=()
             "complete": [s for s in SETS if all(isinstance(sets[s][r], list) for r in RUNTIMES)]}
 
 
+def register_onnx(folder: Path) -> str:
+    """School maths counts use the entire folder, while older speeds name only the graph."""
+    from answer_check import content_key
+    import ortgenai_recipe
+
+    if not folder.is_dir():
+        raise ValueError(f"expected a GenAI folder: {folder}")
+    bits = model_bits.read_ortgenai(folder)
+    key = content_key(folder, "onnxruntime-genai")
+    ref = f"local/{folder.resolve().name}/model.onnx"
+    for recipe in ortgenai_recipe.load_registry()["recipes"]:
+        if key == model_bits.content_key({name: f["sha256"] for name, f in recipe["files"].items()}):
+            ref = f"{recipe['model_id']}/{recipe['folder']}/model.onnx"
+            break
+    known = json.loads(BITS_FILE.read_text()) if BITS_FILE.exists() else {}
+    old = known.get(key, {})
+    remember(known, key, ref, bits)
+    if "run_as" in old:
+        known[key]["run_as"] = old["run_as"]
+    keep_bits(known)
+    return key
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("base", nargs="*", help="the model's own Hub repo, ORG/NAME")
@@ -560,7 +584,16 @@ def main() -> int:
     output.add_argument("--propose", type=Path, metavar="OUT.tsv",
                         help="list other GGUF files for review (default: all tracked models)")
     output.add_argument("--json", type=Path, help="write the whole result here")
+    output.add_argument("--onnx", type=Path, metavar="FOLDER", help="read one local ONNX Runtime GenAI folder into models/file-bits.json")
     a = ap.parse_args()
+    if a.onnx:
+        if a.base:
+            ap.error("--onnx takes just one folder")
+        try:
+            print(register_onnx(a.onnx))
+        except (ValueError, OSError) as exc:
+            ap.error(str(exc))
+        return 0
     if a.propose:
         if any(p.resolve().is_relative_to(BITS_FILE.parent.resolve())
                for p in (a.propose, a.propose.parent, a.propose.with_name(a.propose.name + ".tmp"))):
@@ -568,6 +601,10 @@ def main() -> int:
         return propose(a.base, a.propose)
     if not a.base:
         ap.error("name a model, or --propose")
+    return list_models(a)
+
+
+def list_models(a):
     known = json.loads(BITS_FILE.read_text()) if BITS_FILE.exists() else {}
     out = []
     for base in a.base:

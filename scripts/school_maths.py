@@ -16,8 +16,10 @@ import time
 from pathlib import Path
 
 import answer_check
+import answer_plans
 import gsm8k_answer
 import litertlm_context
+import right_answers
 from bench_common import atomic_write
 
 try:
@@ -57,9 +59,12 @@ _CARD = (r"(NVIDIA|Tesla) [ABGHKLMPTV][0-9]{1,3}S?(-(SXM[2-6]?|PCIE)(-[0-9]{1,3}
          r"NVIDIA GeForce (GTX|RTX) [0-9]{3,4}( Ti)?( SUPER)?( Laptop GPU)?|"
          r"NVIDIA RTX (PRO )?A?[0-9]{4}(( Ada Generation| Blackwell)?( Laptop GPU)?| Blackwell( Server| Workstation| Max-Q Workstation) Edition)")
 WORDS = dict(ref=r"[A-Za-z0-9][\w.-]*(/[\w.()+ -]+){1,6}",
-             engine=rf"llama\.cpp version: {_VERSION} \((build \d{{1,6}}, commit )?[0-9a-f]{{7,40}}\)|litert-lm(-api-nightly)? {_VERSION}|mlx-lm {_VERSION} \(mlx {_VERSION}\)",
+             engine=rf"llama\.cpp version: {_VERSION} \((build \d{{1,6}}, commit )?[0-9a-f]{{7,40}}\)|litert-lm(-api-nightly)? {_VERSION}|mlx-v?lm {_VERSION} \(mlx {_VERSION}\)",
              on=r"Linux (x86_64|aarch64)|macOS|Windows", machine=rf"{_CHIP}( {_CHIP}){{0,9}}{_VIRTUAL}|{_WINDOWS}|{_CARD}")
 LIMIT = 2048
+ASK = {**answer_check.ASK, **answer_check.CPU_ASK, "core-ai": answer_check.ask_core_ai}
+WORDS["engine"] += rf"|(?:executorch|onnxruntime-genai) {answer_check.CPU_RELEASE}"
+WORDS["engine"] += r"|core-ai \d+\.\d+\.\d+(?:-\d+-g[0-9a-f]+)?"
 RESULTS = ROOT / "results/school-maths"
 
 
@@ -79,6 +84,12 @@ def numbers(n):
 
 
 def engine(runtime, server, nightly=None):
+    if runtime == "core-ai":
+        return answer_check.core_ai_engine()
+    if runtime == "mlx-vlm":
+        return answer_check.mlx_vlm_engine()
+    if runtime in answer_check.CPU_ASK:
+        return answer_check.cpu_version(runtime)
     if runtime == "llama.cpp":
         version = answer_check.llama_version(server)
         if version == "unknown":
@@ -135,6 +146,17 @@ def nvidia_card():
 
 
 def room(file, path):
+    if file["runtime"] == "core-ai" and file.get("backend") == "npu":
+        metadata = json.loads((path / "metadata.json").read_bytes())
+        # Older stock exports name their fixed size in the model ID.
+        if size := metadata.get("language", {}).get("max_context_length"):
+            return size
+        if match := re.search(r"ctx(\d+)$", file["ref"]):
+            return int(match[1])
+    if file["runtime"] == "executorch":
+        return min(4096, answer_check.pte_room(path))
+    if file["runtime"] == "onnxruntime-genai":
+        return min(4096, json.loads((path / "genai_config.json").read_text())["model"]["context_length"])
     if file["runtime"] == "litert-lm":
         known = litertlm_context.listed().get(file["sha256"])
         if not known:
@@ -151,8 +173,11 @@ def reply_identity(file, backend, together):
     if backend == "gpu" and system.startswith("Linux "):    # a Windows PC may have a second GPU, and the driver does not say which one answered
         machine = nvidia_card() or machine
     how = HOW if together == 1 else HOW_TOGETHER
-    return dict(sha256=file["sha256"], runtime=file["runtime"], on=system, machine=machine,
-                backend=backend, prompt=PROMPT, how=how, token_limit=LIMIT, data=SHA)
+    key = dict(sha256=file["sha256"], runtime=file["runtime"], on=system, machine=machine,
+               backend=backend, prompt=PROMPT, how=how, token_limit=LIMIT, data=SHA)
+    if file["runtime"] == "core-ai":
+        key["bundle_sha256"] = file["bundle_sha256"]
+    return key
 
 
 def identity(file, args, context):
@@ -174,6 +199,8 @@ def known_files(root):
 
     models = Path(root) / "models"
     known = set(public_files.load(models / "public-files.tsv")[0])
+    known.update(f["sha256"] for f in answer_plans.listed(root))
+    known.update(f["sha256"] for f in right_answers.cpu_files(root))
     tracked = json.loads((models / "tracked-models.json").read_text(encoding="utf-8"))
     known.update(f["sha256"] for model in tracked["models"] for f in model["files"])
     known.update(f.get("sha256") for f in measured_files.load_record(models / "measured-files.json").values())
@@ -190,8 +217,10 @@ def known_names(root):
 
     models = Path(root) / "models"
     files = [(f["repo"], f.get("file") or "") for model in json.loads((models / "tracked-models.json").read_text())["models"] for f in model["files"]]
+    files += [(f["repo"], f["file"]) for f in right_answers.cpu_files(root)]
     files += [(x["repository"], x["file"]) for some in public_files.load(models / "public-files.tsv")[1].values() for x in some if x["grade"] == "1"]
-    return {name for repo, file in files for name in (repo, f"{repo}/{file}".rstrip("/"))}
+    names = {name for repo, file in files for name in (repo, f"{repo}/{file}".rstrip("/"))}
+    return names | {f["ref"] for f in answer_plans.listed(root)}
 
 
 def named_for(count, name):
@@ -201,8 +230,68 @@ def named_for(count, name):
     return re.fullmatch(re.escape(stem(count)) + rf"(__[0-9a-f]{{12}})?{together}__{count['backend']}(__\d{{6}}\.\d{{6}})?{full}\.jsonl", name)
 
 
-def checked(data, known):
-    """Read one public count and repeat the scoring from the pinned questions. Never accept extra fields."""
+def shared_room(context):
+    return f"{context:,} tokens for the prompt and the reply together"
+
+
+def cpu_release(r):
+    return re.fullmatch(r["runtime"] + " " + answer_check.CPU_RELEASE, r.get("engine", ""))
+
+
+@functools.lru_cache(None)
+def apple_runtimes(root):
+    """The runtime of each listed Core AI or MLX digest, including the weights of an MLX folder."""
+    path = root / right_answers.PAGE_FILES
+    kinds = {"coreai": "core-ai", "mlx": "mlx-swift"}
+    if not path.is_file():
+        return {}
+    lines = (line for line in path.read_bytes().splitlines() if line.strip() and not line.startswith(b"#"))
+    return {mark[7:]: kinds[row["kind"]] for row in map(json.loads, lines)
+            if row.get("kind") in kinds for mark in [row["mark"], *row.get("also", [])] if mark.startswith("sha256:")}
+
+
+def check_cpu(r, pins):
+    """The digest and the full name each identify a CPU export, even under another program's name."""
+    runtime, program = r["runtime"], r["engine"].split()[0]
+    if any(f.get("graph") == r["sha256"] for f in pins):
+        raise ValueError("an ONNX count must name the whole folder")
+    if apple_runtimes(ROOT).get(r["sha256"], runtime) != runtime:
+        raise ValueError("wrong runtime for the model file")
+    pin = next((f for f in pins if f["sha256"] == r["sha256"] or f["repo"] + "/" + f["file"] == r["ref"]), None)
+    if not pin and runtime not in answer_check.CPU_ASK and program not in answer_check.CPU_ASK:
+        return
+    if not pin or (runtime, r["sha256"], r["ref"]) != (pin["runtime"], pin["sha256"], pin["repo"] + "/" + pin["file"]):
+        raise ValueError("unknown CPU model file")
+    if (not cpu_release(r) or r.get("backend") != "cpu" or r.get("how") != HOW
+            or r.get("on") != "Linux x86_64" or "sha256_of" in r):
+        raise ValueError("wrong CPU program")
+    if runtime == "executorch" and r.get("room") != shared_room(pin["context"]):
+        raise ValueError("wrong ExecuTorch room")
+
+
+def check_program(r):
+    runtime, program = r["runtime"], r["engine"].split()[0]
+    check_cpu(r, right_answers.cpu_files(ROOT))
+    if "core-ai" in (runtime, program):
+        pin = answer_plans.core_pin(ROOT, r["sha256"])
+        if (runtime != "core-ai" or r["engine"] != answer_check.core_ai_engine() or r["on"] != "macOS"
+                or r["how"] != HOW or "sha256_of" in r or not pin or r["ref"] != pin["ref"] or r["backend"] != pin["backend"]
+                or not re.fullmatch(r"[0-9a-f]{64}", str(r.get("bundle_sha256")))):
+            raise ValueError("wrong Core AI file, program or processor")
+    elif "bundle_sha256" in r:
+        raise ValueError("only a Core AI count names a bundle")
+    elif r["backend"] not in ("cpu", "gpu"):
+        raise ValueError("wrong backend")
+    if program == "mlx-vlm" and (runtime != "mlx-swift" or r["backend"] != "gpu" or r["how"] != HOW):
+        raise ValueError("wrong mlx-vlm program or processor")
+    if (runtime not in ASK or not re.fullmatch(r"[0-9a-f]{64}", r["reader_sha256"])
+            or r["how"] not in ((HOW,) if runtime == "litert-lm" else (HOW, HOW_TOGETHER))
+            or (r["prompt"], r["token_limit"], r["judged"]) != (PROMPT, LIMIT, JUDGED)):
+        raise ValueError("wrong program")
+
+
+def read_count(data, known):
+    """Read one public count and reject unknown files and fields."""
     def unique(pairs):
         if len(dict(pairs)) != len(pairs):
             raise ValueError("duplicate key")
@@ -214,7 +303,7 @@ def checked(data, known):
     r = json.loads(lines[0], object_pairs_hook=unique)
     required = set("ref runtime sha256 engine on machine backend date questions prompt how token_limit cut "
                    "cut_replies no_number judged reader_sha256 right said".split())
-    if not isinstance(r, dict) or not required <= r.keys() <= required | {"days", "room", "sha256_of"}:
+    if not isinstance(r, dict) or not required <= r.keys() <= required | {"days", "room", "sha256_of", "bundle_sha256"}:
         raise ValueError("unexpected or missing fields")
     for key in ("ref", "runtime", "engine", "on", "machine", "date", "sha256", "reader_sha256"):
         if not isinstance(r[key], str) or not r[key].strip() or not r[key].isprintable():
@@ -226,16 +315,18 @@ def checked(data, known):
     digest = r"[0-9a-f]{64}"
     if not re.fullmatch(digest, r["sha256"]) or r["sha256"] not in known:
         raise ValueError("unknown model file")
+    check_program(r)
+    return r
+
+
+def checked(data, known):
+    """Repeat the scoring from the pinned questions."""
+    r = read_count(data, known)
     said, cuts = r["said"], r["cut_replies"]
     n = len(said) if isinstance(said, list) else 0
     if n not in COUNTS or r["questions"] != question_info(n):
         raise ValueError("wrong questions")
-    if (r["runtime"] not in answer_check.ASK or r["backend"] not in ("cpu", "gpu")
-            or not re.fullmatch(digest, r["reader_sha256"])
-            or r["how"] not in ((HOW,) if r["runtime"] == "litert-lm" else (HOW, HOW_TOGETHER))
-            or (r["prompt"], r["token_limit"], r["judged"]) != (PROMPT, LIMIT, JUDGED)):
-        raise ValueError("wrong program")
-    if ("room" in r and not re.fullmatch(r"[0-9,]+ tokens for the prompt and the reply together", r["room"])
+    if ("room" in r and not re.fullmatch(r"[0-9][0-9,]* tokens for the prompt and the reply together", r["room"])
             or r.get("sha256_of", "model.safetensors") != "model.safetensors"):
         raise ValueError("unexpected file or token limit")
     datetime.date.fromisoformat(r["date"])
@@ -308,8 +399,10 @@ def record(file, key, rows, numbers, progress=None):
                   reader_sha256=answer_check.sha256(Path(gsm8k_answer.__file__)), right=right, said=said)
     if "weight_sha" in file:
         result["sha256_of"] = "model.safetensors"
+    if "bundle_sha256" in key:      # the graph alone does not tell two tokenizers apart
+        result["bundle_sha256"] = key["bundle_sha256"]
     if key["context"] <= LIMIT:
-        result["room"] = f'{key["context"]:,} tokens for the prompt and the reply together'
+        result["room"] = shared_room(key["context"])
     days = collections.Counter(row["day"] for row in rows)
     if len(days) > 1:
         result["days"] = dict(days)
@@ -496,7 +589,7 @@ def measure_locked(file, path, args, pairs, deadline, together, progress):
                 check_time()
             elif time.monotonic() >= deadline:
                 raise OutOfTime
-            ask = answer_check.ASK[file["runtime"]]
+            ask = ASK[file["runtime"]]
             try:
                 ask(path, args, remaining(), LIMIT, context, save)
             finally:
@@ -524,7 +617,7 @@ def has_prefix(file, key, results):
     match = {name: key[name] for name in ("runtime", "engine", "on", "machine", "backend", "prompt", "how", "token_limit")}
     match.update(sha256=file.get("weight_sha", key["sha256"]), questions=question_info(COUNT))
     if key["context"] <= LIMIT:
-        match["room"] = f'{key["context"]:,} tokens for the prompt and the reply together'
+        match["room"] = shared_room(key["context"])
     for path in results.glob("*/*.jsonl"):
         try:
             r = json.loads(path.read_text(encoding="utf-8"))

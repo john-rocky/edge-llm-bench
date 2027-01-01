@@ -182,7 +182,11 @@ class FetchTests(unittest.TestCase):
 
         from scripts import answer_check
         write('main.mlirb', 'a/z', 'é')
-        self.assertEqual(fetch.mark_of(root), 'sha256:' + answer_check.content_key(root, 'core-ai'))
+        self.assertEqual(fetch.mark_of(root), 'sha256:' + answer_check.content_key(root, 'onnxruntime-genai'))
+        write('test.aimodel/main.mlirb')
+        (root / 'metadata.json').write_text('{"assets":{"main":"test.aimodel"}}')
+        self.assertEqual(answer_check.graph_key(root), sha256(b'test.aimodel/main.mlirb').hexdigest())
+        (root / 'metadata.json').unlink()
         write('model.safetensors', 'config.json', 'tokenizer.json', 'README.md')
         whole = fetch.mark_of(root)
         self.assertEqual(whole, 'sha256:' + answer_check.content_key(root))

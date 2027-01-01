@@ -1806,6 +1806,15 @@ def _bytecode():
     return coreai_bytecode
 
 
+def coreai_graph(metadata):
+    """The graph named by the bundle, even when other assets contain a main.mlirb too."""
+    assets = metadata.get("assets") if isinstance(metadata, dict) else None
+    main = assets.get("main") if isinstance(assets, dict) else None
+    _require(isinstance(main, str) and main.endswith(".aimodel") and not Path(main).is_absolute()
+             and ".." not in Path(main).parts, "Core AI: metadata.json needs a relative assets.main .aimodel")
+    return (Path(main) / "main.mlirb").as_posix()
+
+
 def _coreai_asset(path):
     """(the source asset, the base model its bundle names, the file with the per-layer embeddings or None)"""
     base = per_layer = None
@@ -2002,11 +2011,23 @@ def mlx_shards(names) -> list[str]:
     return out
 
 
+def read_ortgenai(path: str | Path, config: dict | None = None) -> dict:
+    """Read the decoder in a GenAI folder. Large exports keep tensor bytes outside the protobuf."""
+    path = Path(path)
+    graph = path / "model.onnx" if path.is_dir() else path
+    beside, data = graph.with_name("config.json"), graph.with_name(graph.name + ".data")
+    _require(config or beside.is_file(), NO_CONFIG)
+    with local_files([graph]) as (src,):
+        return read_onnx(src, config or json.loads(beside.read_text()), data.stat().st_size if data.exists() else None)
+
+
 def read_model(ref: str, revision: str = "main", config: dict | None = None) -> dict:
-    """`ref`: a local file, MLX folder or Core AI bundle, or ORG/REPO[/FILE] on the Hub. `config`: the config.json of the base
+    """`ref`: a local file, GenAI or MLX folder, Core AI bundle, or ORG/REPO[/FILE] on the Hub. `config`: the config.json of the base
     model of a local .pte or Core AI bundle, where the caller has it; else it comes from the Hub."""
     path = Path(ref).expanduser()
     if path.exists():
+        if (path / "model.onnx").is_file() or path.suffix == ".onnx":
+            return {"ref": ref, **read_ortgenai(path, config)}
         if path.is_dir():
             if path.suffix in (".aimodel", ".aimodelc") or (not (path / "config.json").exists() and
                     ((path / "metadata.json").is_file() or any(path.glob("*/metadata.json")))):
@@ -2020,17 +2041,16 @@ def read_model(ref: str, revision: str = "main", config: dict | None = None) -> 
             with src.fh:
                 _require(recipe.is_file(), NO_RECIPE)
                 return {"ref": ref, **read_pte(src, json.loads(recipe.read_text()), config)}
-        if path.suffix == ".onnx":
-            beside, data = path.with_name("config.json"), path.with_name(path.name + ".data")
-            _require(config or beside.is_file(), NO_CONFIG)
-            with local_files([path]) as (file,):
-                return {"ref": ref, **read_onnx(file, config or json.loads(beside.read_text()), data.stat().st_size if data.exists() else None)}
         if path.suffix == ".gguf":
             names = shard_names(path.name, [p.name for p in path.parent.iterdir()])
             with local_files(path.parent / n for n in names) as shards:
                 return {"ref": ref, **read_gguf(shards)}
         with local_files([path]) as (file,):
             return {"ref": ref, **read_litertlm(file)}
+    return read_remote(ref, revision)
+
+
+def read_remote(ref: str, revision: str) -> dict:
     parts = ref.split("/")
     if len(parts) < 2:
         raise ValueError(f"{ref}: no such file, and not ORG/REPO[/FILE]")

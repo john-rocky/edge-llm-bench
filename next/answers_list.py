@@ -30,6 +30,7 @@ def counts(stored=None):
     """{mark: (the count that holds for this content, its model, its bits)}. files.jsonl says the model, and which marks are one MLX
     file (a folder and its weights): their counts are shared."""
     groups, marks, files, bits = {}, {}, listed(), board._known_bits()[0]
+    graphs = {f["sha256"]: f["graph"] for f in right_answers.cpu_files(board.ROOT) if "graph" in f}
     if stored is None:
         stored = right_answers.counted(board.ROOT, refresh=True)
     for runtime, entries in stored.items():
@@ -44,7 +45,8 @@ def counts(stored=None):
         marks.setdefault(files.get(mark, {}).get("mark", mark), marks[mark])     # the table knows a file by its line's own mark
     for mark, group in sorted(marks.items()):
         file = files.get(mark, {})
-        yield mark, right_answers.newest(group), file.get("model"), bits.get(mark[7:]) or bits.get(file.get("mark", "")[7:])
+        width = bits.get(mark[7:]) or bits.get(file.get("mark", "")[7:]) or bits.get(graphs.get(mark[7:]))
+        yield mark, right_answers.newest(group), file.get("model"), width
 
 
 def score(record):
@@ -66,12 +68,14 @@ def verdicts(stored):
         size, step = (model_bits.size_class(entry), board._step_bits(entry, listed=False)) if entry else (None, None)
         mlx = lightest.get((model, size)) or min((x for key, x in lightest.items() if key[0] == model), key=lambda x: x[:2], default=None)
         lighter = mlx and step and step < .99 * mlx[0] and (size != 8 or model_bits.differences(entry, mlx[3]))     # as board._lighter_file() has it
-        failed = lighter and board.fewer_right(record, mlx[2]).startswith(board.FEWER_RIGHT)
+        reason = board.fewer_right(record, mlx[2]) if lighter else ""
+        failed = (reason or "").startswith(board.FEWER_RIGHT)
         line = dict(mark=mark, ok=not failed, text=score(record), count=record["path"])
         if record["runtime"] != "mlx-swift":
             if mlx and step:
                 line["against"] = mlx[2]["path"]
-            if not (step and (model, size) in lightest):        # no MLX file of its size counted, or no known width
+            # no MLX file of its size counted, no known width, or a gap that its shorter room alone could explain
+            if reason is None or not (step and (model, size) in lightest):
                 line["uncompared"] = True
         yield line
 

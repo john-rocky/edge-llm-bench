@@ -98,7 +98,9 @@ def problems(path, source):
     for file, method, name in (("litertlm_package_bench.py", "replies", "plan"),
                                ("litertlm_package_bench.py", "benchmark", "plan"),
                                ("litertlm_package_windows.py", "one_message", "turn"),
-                               ("mlxlm_mac.py", "generate", "plan")):
+                               ("mlxlm_mac.py", "generate", "plan"),
+                               ("answer_check.py", "vlm_replies", "plan"),
+                               ("answer_check.py", "mlx_lm_replies", "plan")):
         if path.name == file:
             origins.add((method, name))
 

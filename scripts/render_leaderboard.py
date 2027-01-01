@@ -806,15 +806,24 @@ def _mlx_files():
     return names, lightest
 
 
-def _answer_contents(a):
+def _answer_contents(a, runtime=""):
     """As on the page, the record's sha256 or the files that every run behind the number opened."""
-    if a["model_sha256"]:
-        return {a["model_sha256"]}
-    records = _records(a)
-    if len(records) != len(a["records"]):
+    sha = a["model_sha256"]
+    if sha and runtime != "onnxruntime-genai":
+        return {sha}
+    records = _records(a) if a.get("records") else []
+    files = [(r.get("conditions") or {}).get("openedFiles") or [] for r in records]
+    if sha:
+        ran = {sha}
+    elif records and len(records) == len(a["records"]):
+        ran = set.intersection(*({f.get("sha256") for f in group if isinstance(f, dict)} for group in files))
+    else:
         return set()
-    opened = [{f.get("sha256") for f in (r.get("conditions") or {}).get("openedFiles") or [] if isinstance(f, dict)} for r in records]
-    return set.intersection(*opened) if opened else set()
+    if runtime != "onnxruntime-genai":
+        return ran
+    revisions = {rev for r in records for rev in (r.get("modelRevision"), (r.get("model") or {}).get("hfRevision"))}
+    parts = [f for group in files for f in group]
+    return {right_answers.folder_of(h, revisions, parts, a.get("model_file")) for h in ran}
 
 
 def _listed_model(a):
@@ -836,16 +845,28 @@ def mlx_count(mlx):
 
 
 def fewer_right(mine, theirs):
-    """What the newest counts of a file and of MLX's file say of it: why it waits or has failed, or "" where it may be read."""
+    """Why a file waits or has failed, "" for a pass, None if the shorter room alone could explain the gap."""
     if theirs and right_answers.is_full(theirs) and theirs["right"].count("1") < right_answers.FEW:
         return TOO_FEW      # nothing is left to count that could decide
     if not mine or not theirs or mine["path"] == theirs["path"] or not right_answers.comparable(mine, theirs):
         return NOT_COUNTED
     if right_answers.too_few(mine, theirs):
         return TOO_FEW
-    one, two, p, _ = right_answers.gap(mine["right"], theirs["right"])
-    if one >= two or p >= right_answers.RARE:
+
+    def fails(right):
+        one, two, p, _ = right_answers.gap(right, theirs["right"])
+        return one < two and p < right_answers.RARE
+
+    def shared_room(record):
+        return int(record["room"].split()[0].replace(",", "")) if record.get("room") else math.inf
+
+    if not fails(mine["right"]):
         return ""
+    if mine.get("cut_replies") and shared_room(mine) < shared_room(theirs):
+        cuts = set(mine["cut_replies"])
+        pairs = zip(mine["right"], theirs["right"])
+        if not fails("".join(other if i in cuts else bit for i, (bit, other) in enumerate(pairs))):
+            return None
     room = right_answers.room_words(mine, theirs, ("this file", "MLX's"), right_answers.comparison_count(mine["right"], theirs["right"]))
     return FEWER_RIGHT + (f": {room}" if room else "")
 
@@ -865,9 +886,9 @@ def _lighter_file(arm, a, size):
     if right_answers.not_asked(ROOT, _listed_model(a)):
         return NOT_ASKED
     runtime = engine_of(arm)
-    ran = _answer_contents(a)
+    ran = _answer_contents(a, runtime)
     mine = right_answers.newest(c for c in right_answers.counted(ROOT).get(SECOND_FORMS.get(runtime, runtime), ()) if c["sha256"] in ran)
-    return fewer_right(mine, mlx_count(mlx))
+    return fewer_right(mine, mlx_count(mlx)) or ""
 
 
 def _task_seconds(plat, task, rows):

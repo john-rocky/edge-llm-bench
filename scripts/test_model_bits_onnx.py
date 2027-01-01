@@ -200,6 +200,60 @@ class Refused(unittest.TestCase):
 
 
 class Reference(unittest.TestCase):
+    def test_cpu_folder_mixes_blocks_and_plain_matrices(self):
+        class Mixed(Model):
+            def product(self, name, rows, cols, width, x, out=None):
+                if name != "k":
+                    return super().product(name, rows, cols, width, x, out)
+                self.tensor(name, [cols, rows], FLOAT16, bytes(2 * rows * cols))
+                return self.node("MatMul", [x, name], "k.out")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            (path / "config.json").write_text(json.dumps(TINY))
+            for outside in (False, True):
+                model = Mixed(widths={"gate": 8}, block=128, head=8, outside=outside)
+                (path / "model.onnx").write_bytes(model.bytes())
+                if outside:
+                    (path / "model.onnx.data").write_bytes(bytes(model.data))
+                entry = mb.read_model(tmp)
+                body = entry["groups"]["body"]
+                self.assertEqual(body["widths"], {"4": 0.7, "8": 0.2, "16": 0.1})
+                self.assertEqual(body["bpw"], round(.7 * 4.15625 + .2 * 8.1875 + .1 * 16, 3))
+                self.assertEqual(entry["groups"]["embedding"]["width"], "8")
+                self.assertEqual(entry["groups"]["head"]["width"], "8")
+
+    def test_command_writes_the_full_folder_key(self):
+        import answer_check
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "cpu-int4-kld-block-128"
+            path.mkdir()
+            bits = root / "file-bits.json"
+            (path / "config.json").write_text(json.dumps(TINY))
+            (path / "model.onnx").write_bytes(Model(block=128).bytes())
+            (path / "genai_config.json").write_text("{}")
+            (path / "tokenizer.json").write_text("{}")
+            key = answer_check.content_key(path, "onnxruntime-genai")
+            old = {"other": {"read_from": "old"}, key: {"run_as": ["alias"]}}
+            bits.write_text(json.dumps(old))
+            with mock.patch.object(model_files, "BITS_FILE", bits), mock.patch.object(sys, "argv", ["model_files", "--onnx", str(path)]), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(model_files.main(), 0)
+                saved = json.loads(bits.read_bytes())
+                self.assertEqual(set(saved), set(old))
+                self.assertEqual(saved["other"], old["other"])
+                self.assertEqual(saved[key]["run_as"], ["alias"])
+                self.assertTrue(saved[key]["read_from"].endswith("cpu-int4-kld-block-128/model.onnx"))
+                self.assertNotIn(tmp, saved[key]["read_from"])
+                expected = Model(block=128).read()
+                for field in ("format", "groups", "tied_head", "bpw"):
+                    self.assertEqual(saved[key][field], expected[field])
+                (path / "model.onnx").write_bytes(b"broken")
+                with self.assertRaises((ValueError, SystemExit)):
+                    model_files.main()
+                self.assertEqual(json.loads(bits.read_bytes()), saved)
+
     def test_register_reads_the_graph_and_preserves_other_folders_and_aliases(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

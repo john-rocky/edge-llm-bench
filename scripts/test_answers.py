@@ -1,4 +1,4 @@
-"""Ask stand-ins through the three chat paths. No program, network or model file is needed."""
+"""Ask stand-ins through the five chat paths. No program, network or model file is needed."""
 import concurrent.futures
 import contextlib
 import copy
@@ -19,11 +19,11 @@ import threading
 from types import SimpleNamespace
 import unittest
 import urllib.error
-from unittest.mock import patch, MagicMock
+from unittest.mock import call, patch, MagicMock, Mock
 
 import answer_check as check
 import answers
-from answers import asked, compare, maths, selected
+from answers import asked, compare, maths, right_answers, selected
 
 HUB_FILES = answers.model_bits.hub_files
 KIND = answers.kind
@@ -137,6 +137,11 @@ class Answers(unittest.TestCase):
         self.smi = MagicMock(return_value="")
         stack.enter_context(patch.dict(os.environ))
         os.environ.pop("CUDA_VISIBLE_DEVICES", None)
+        self.standins(stack)
+        self.clear()
+        self.addCleanup(self.clear)
+
+    def standins(self, stack):
         for obj, name, value in (
             (maths, "RESULTS", self.results), (asked, "ROOT", str(self.root)),
             (maths, "computer", lambda: ("Linux x86_64", "Intel Xeon E5-2620 v3")), (maths, "room", lambda *a: 4096),
@@ -144,7 +149,7 @@ class Answers(unittest.TestCase):
             (answers.model_bits, "hub_files", MagicMock(side_effect=ConnectionError("no network here"))),
             (answers, "kind", lambda runtime, path: self.kind), (answers, "installed", lambda rt: "program"), (compare, "this_computer", lambda: compare.DEVICE),
             (answers.model_list, "compiled_ids", lambda: {}), (compare, "memory_bytes", lambda: 10**10),
-            (compare, "source_of", lambda f: self.root), (answers, "page_lines", lambda: self.lines),
+            (compare, "source_of", lambda f: self.root), (answers, "page_lines", lambda results=None: self.lines),
             (answers.model_list, "load", lambda: {"models": [{"files": self.files}]}),
             (answers, "selected", lambda args: [dict(f) for f in self.files if not args.runtime or f["runtime"] in args.runtime]),
             (check.importlib.metadata, "version", lambda _: self.version), (check, "llama_version", lambda _: "version: 1.0 (build 1234, commit 1a2b3c4d5)"),
@@ -163,8 +168,6 @@ class Answers(unittest.TestCase):
                                Engine=self.engine, SamplerConfig=dict, ThinkingConfig=dict)
         stack.enter_context(patch.dict(sys.modules, {"litert_lm": lite, "mlx_lm": lm, "mlx_lm.generate": batches,
                                                     "mlx": mlx, "mlx.core": mlx.core}))
-        self.clear()
-        self.addCleanup(self.clear)
 
     def clear(self):
         asked.counted.cache_clear()
@@ -1697,6 +1700,412 @@ class AnswerList(unittest.TestCase):
                 self.renew([], self.path)
                 row, = self.read().values()
                 self.assertEqual(row["text"], f"{want} of 300 right")
+
+ET = "executorch"
+ORT = "onnxruntime-genai"
+VERSIONS = {ET: "1.5.1", ORT: "0.20.0"}
+
+
+class CpuAnswers(unittest.TestCase):
+    def setUp(self):
+        stack = contextlib.ExitStack()
+        self.addCleanup(stack.close)
+        self.root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        self.config = self.root / "genai_config.json"
+        self.config.write_text(json.dumps({"model": {"context_length": 9000, "eos_token_id": [7, 8]}}))
+        (self.root / "generation_config.json").write_text('{"eos_token_id":[7,8]}')
+        (self.root / "tokenizer_config.json").write_text('{"chat_template":"template"}')
+        (self.root / "tokenizer.json").write_text("vocabulary")
+        self.opts = SimpleNamespace(threads=6, tokenizer_directory=self.root, backend="cpu")
+        self.et = Mock(method_names={"get_max_context_len", "get_max_seq_len", "get_eos_ids", "forward"})
+        self.et.load_method.side_effect = self.method
+        runtime = Mock()
+        runtime.get.return_value.load_program.return_value = self.et
+        self.lib = Mock()
+        self.torch = SimpleNamespace(tensor=lambda xs: xs, set_num_threads=Mock())
+        self.tok = Mock()
+        self.tok.apply_chat_template.return_value = "question"
+        self.tok.encode.return_value = [11, 12]
+        self.tok.decode.side_effect = lambda ids: "".join(map(str, ids))
+        self.og = Mock()
+        self.og.Model.return_value.device_type = "CPU"
+        self.og.Tokenizer.return_value = Mock(eos_token_ids=[7, 8], encode=self.tok.encode, decode=self.tok.decode)
+        self.og.Tokenizer.return_value.apply_chat_template.return_value = "prompt"
+        self.og.Generator.side_effect = self.generator
+        self.steps = []
+        stack.enter_context(patch.dict(sys.modules, {
+            "onnxruntime_genai": self.og, "torch": self.torch,
+            "executorch.runtime": SimpleNamespace(Runtime=runtime),
+            "executorch.extension.pybindings": SimpleNamespace(portable_lib=self.lib),
+            "transformers": SimpleNamespace(PreTrainedTokenizerFast=Mock(return_value=self.tok))}))
+        stack.enter_context(patch.object(check.importlib.metadata, "version", side_effect=VERSIONS.__getitem__))
+        stack.enter_context(patch.object(check.importlib.metadata, "distribution"))
+        stack.enter_context(patch.object(check.ctypes, "CDLL"))
+
+    export_stops = [7]
+    stop_id = 8
+
+    def method(self, name):
+        if name != "forward":
+            return Mock(execute=Mock(return_value={"get_max_context_len": [17], "get_max_seq_len": [19], "get_eos_ids": self.export_stops}[name]))
+        tokens = iter([3, 5, self.stop_id])
+
+        def argmax(axis):
+            self.assertEqual(axis, -1)
+            return SimpleNamespace(item=lambda: next(tokens))
+
+        def execute(inputs):
+            self.steps.append(inputs)
+            return [SimpleNamespace(argmax=argmax)]
+
+        return Mock(execute=execute)
+
+    def generator(self, model, params):
+        g = Mock()
+        g.is_done.return_value = False
+        g.get_next_tokens.side_effect = ([3], [5], [self.stop_id])
+        return g
+
+    def ask(self, runtime, limit=3, context=10):
+        received = []
+        engine, replies = maths.ASK[runtime](self.root, self.opts, iter([("one", ""), ("two", "")]),
+                                             limit, context, received.append)
+        self.assertEqual(engine, runtime + " " + VERSIONS[runtime])
+        self.assertEqual(received, replies)
+        return [(r["text"], r["full"]) for r in replies]
+
+    def test_one_greedy_conversation_per_question(self):
+        turns = [[dict(role="user", content=q)] for q in ("one", "two")]
+        for runtime in VERSIONS:
+            with self.subTest(runtime):
+                self.tok.encode.reset_mock()
+                self.assertEqual(self.ask(runtime), [("35", False)] * 2)
+                if runtime == ET:
+                    self.assertEqual(self.steps, [[[[11, 12]], [0]], [[[3]], [2]], [[[5]], [3]]] * 2)
+                    self.assertEqual(self.tok.apply_chat_template.call_args_list, [
+                        call(turn, add_generation_prompt=True, enable_thinking=False, tokenize=False) for turn in turns])
+                    self.assertEqual(self.tok.encode.call_args_list, [call("question", add_special_tokens=False)] * 2)
+                else:
+                    self.assertEqual(self.og.Generator.call_count, 2)
+                    template = self.og.Tokenizer.return_value.apply_chat_template
+                    self.assertEqual([(json.loads(text), opts) for (text,), opts in template.call_args_list],
+                                     [(turn, dict(add_generation_prompt=True)) for turn in turns])
+                    self.assertEqual(self.tok.encode.call_args_list, [call("prompt" + check.NO_THOUGHT)] * 2)
+                    self.og.GeneratorParams.return_value.set_search_options.assert_called_once_with(max_length=10, do_sample=False)
+                self.assertEqual(self.ask(runtime, limit=2), [("35", True)] * 2)
+                self.assertEqual(self.ask(runtime, context=3), [("3", True)] * 2)
+                self.assertEqual(self.ask(runtime, context=2), [("", True)] * 2)
+
+    def test_decoded_whitespace_survives_either_stop(self):
+        self.tok.decode.side_effect = lambda ids: "  Café\t" + "".join(map(str, ids)) + "\n "
+        for runtime in VERSIONS:
+            for stop in (7, 8):
+                with self.subTest(runtime=runtime, stop=stop):
+                    self.stop_id = stop
+                    self.assertEqual(self.ask(runtime), [("  Café\t35\n ", False)] * 2)
+
+    def test_executorch_stops_at_either_end_token(self):
+        for export, config in ((7, [6, 8]), ([7], 8), (8, 7), ([7, 8], [6]), ([[7, 8]], 6)):
+            with self.subTest(export=export, config=config):
+                self.export_stops = export
+                (self.root / "generation_config.json").write_text(json.dumps(dict(eos_token_id=config)))
+                self.assertEqual(self.ask(ET), [("35", False)] * 2)
+
+    def test_ort_prompt_ends_with_one_empty_thought(self):
+        prefix = "question about <think>\nassistant\n"
+        for suffix in ("", "<think>\n", check.NO_THOUGHT, "<think> </think>\n", check.NO_THOUGHT * 2):
+            with self.subTest(suffix=suffix):
+                self.og.Tokenizer.return_value.apply_chat_template.return_value = prefix + suffix
+                self.ask(ORT)
+                self.tok.encode.assert_called_with(prefix + check.NO_THOUGHT)
+
+    def test_ort_uses_both_sets_of_stops(self):
+        tok = self.og.Tokenizer.return_value
+        tok.eos_token_ids = [7]
+        self.assertEqual(self.ask(ORT), [("35", False)] * 2)
+        tok.eos_token_ids = [8]
+        self.config.write_text('{"model":{"eos_token_id":7}}')
+        self.assertEqual(self.ask(ORT), [("35", False)] * 2)
+        del tok.eos_token_ids
+        self.config.write_text('{"model":{"eos_token_id":8}}')
+        self.assertEqual(self.ask(ORT), [("35", False)] * 2)
+
+    def test_ort_early_end_is_not_an_answer(self):
+        for done in ([True], [False, True]):
+            gen = self.generator(None, None)
+            gen.is_done.side_effect = done
+            self.og.Generator.side_effect = [gen]
+            save = Mock()
+            with self.subTest(done=done), self.assertRaisesRegex(RuntimeError, "end token"):
+                check.ask_ortgenai(self.root, self.opts, [("one", "")], 3, 10, save)
+            save.assert_not_called()
+
+    def test_room_comes_from_the_model(self):
+        self.assertEqual(maths.room(dict(runtime=ET), self.root), 17)
+        self.et.method_names.remove("get_max_context_len")
+        self.assertEqual(maths.room(dict(runtime=ET), self.root), 19)
+        self.assertEqual(maths.room(dict(runtime=ORT), self.root), 4096)
+        self.config.write_text('{"model":{"context_length":37}}')
+        self.assertEqual(maths.room(dict(runtime=ORT), self.root), 37)
+
+    def cpu_record(self, file):
+        base = json.loads(min(maths.RESULTS.glob("*/llama.cpp*__cpu.jsonl")).read_bytes())
+        if file["runtime"] == ET:
+            base["room"] = "2,048 tokens for the prompt and the reply together"
+        return dict(base, ref=answers.model_list.ref_of(file), sha256=file["sha256"], runtime=file["runtime"],
+                    engine=maths.engine(file["runtime"], None), how=maths.HOW, on="Linux x86_64", machine="Intel Xeon", backend="cpu")
+
+    def test_both_readers_reject_disguised_cpu_exports_and_wrong_room(self):
+        known = maths.known_files(maths.ROOT)
+        paths = set()
+        other = json.loads(next(maths.RESULTS.glob("*/litert-lm*")).read_bytes())
+        for file in right_answers.cpu_files(maths.ROOT):
+            r = self.cpu_record(file)
+            disguised = dict(r, runtime="litert-lm", engine="litert-lm 0.21.0", backend="gpu")
+            bad = [disguised, dict(disguised, sha256=other["sha256"]), dict(disguised, ref=other["ref"]),
+                   dict(r, backend="gpu"), dict(r, engine="litert-lm 0.21.0"), dict(r, engine=r["engine"] + "rc1")]
+            if file["runtime"] == ET:
+                bad.extend([dict(r, room="9 tokens for the prompt and the reply together"),
+                            {k: v for k, v in r.items() if k != "room"}])
+            for record in bad:
+                path = Path(right_answers.FOLDER) / r["date"] / f"bad-{len(paths)}.jsonl"
+                paths.add(path.as_posix())
+                maths.write(self.root / path, record)
+                with self.subTest(path=path), self.assertRaises(ValueError):
+                    maths.checked((self.root / path).read_bytes(), known)
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            counts = right_answers.counted(self.root, refresh=True)
+        self.assertEqual(counts.bad, paths)
+        self.assertFalse(counts)
+        for path in paths:
+            self.assertEqual(err.getvalue().count(path), 1)
+
+    def test_other_runtimes_cannot_claim_graphs_or_apple_files(self):
+        known = right_answers.Known(maths.ROOT)
+        sample = json.loads(next(maths.RESULTS.glob("*/litert-lm*")).read_bytes())
+        self.assertEqual(maths.checked(maths.line(sample).encode(), known), sample)
+        graphs = [f["graph"] for f in right_answers.cpu_files(maths.ROOT) if "graph" in f]
+        listed = map(json.loads, (maths.ROOT / right_answers.PAGE_FILES).read_bytes().splitlines())
+        apple = [mark[7:] for row in listed if row["kind"] in ("coreai", "mlx")
+                 for mark in [row["mark"], *row.get("also", [])] if mark.startswith("sha256:")]
+        for sha in graphs + apple:
+            with self.subTest(sha=sha):
+                self.assertIn(sha, known)
+                with self.assertRaises(ValueError):
+                    maths.checked(maths.line(dict(sample, sha256=sha)).encode(), known)
+
+    def test_a_list_with_a_comment_and_a_room_without_a_number(self):
+        known = right_answers.Known(maths.ROOT)
+        sample = json.loads(next(maths.RESULTS.glob("*/litert-lm*")).read_bytes())
+        with self.assertRaises(ValueError):
+            maths.checked(maths.line(dict(sample, room=", tokens for the prompt and the reply together")).encode(), known)
+        path = self.root / right_answers.PAGE_FILES
+        path.parent.mkdir(parents=True)
+        path.write_text('# files\n\n{"kind": "coreai", "mark": "sha256:' + "a" * 64 + '"}\n')
+        self.assertEqual(maths.apple_runtimes(self.root), {"a" * 64: "core-ai"})
+
+    def test_a_newer_cpu_release_comes_before_a_later_day(self):
+        for runtime in VERSIONS:
+            with self.subTest(runtime=runtime):
+                counts = [dict(record=dict(runtime=runtime, engine=f"{runtime} {version}", date=day, path=day, how=maths.HOW, right="1" * 300))
+                          for version, day in (("1.9.9", "2027-01-03"), ("1.10.0", "2027-01-01"), ("1.10.0", "2027-01-02"))]
+                self.assertEqual(right_answers.newest(counts)["date"], "2027-01-02")
+
+    def test_prereleases_stop_before_the_first_question(self):
+        plan = self.root / "plan.json"
+        for runtime, version in ((ET, "1.5.1rc1"), (ORT, "0.20.0.dev2")):
+            f = next(f for f in right_answers.cpu_files(maths.ROOT) if f["runtime"] == runtime)
+            plan.write_text(json.dumps(dict(f, ref=answers.model_list.ref_of(f), model="Qwen 3 0.6B", source_directory=str(self.root))))
+            with self.subTest(version=version), patch.object(check.importlib.metadata, "version", return_value=version), \
+                    patch.object(answers, "verify_plan", return_value=True), patch.object(answers, "installed", return_value=True), \
+                    patch.object(compare, "this_computer", return_value="linux-cpu"), patch.object(compare, "require_memory"), \
+                    patch.object(answers, "measure", side_effect=ValueError("asked")) as measure, contextlib.redirect_stderr(io.StringIO()) as err, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(answers.main(["--missing", "--file-plan", str(plan), "--out", str(self.root)]), 2)
+                measure.assert_not_called()
+                message, = err.getvalue().splitlines()
+                self.assertIn(version, message)
+
+    def test_count_rechecked_and_matched_to_a_speed(self):
+        known = maths.known_files(maths.ROOT)
+        names = maths.known_names(maths.ROOT)
+        for runtime in VERSIONS:
+            with self.subTest(runtime):
+                f = next(f for f in right_answers.cpu_files(maths.ROOT) if f["runtime"] == runtime)
+                ref = answers.model_list.ref_of(f)
+                self.assertIn(ref, names)
+                self.assertEqual(asked._model(ref), "Qwen 3 0.6B")
+                r = self.cpu_record(f)
+                self.assertEqual(maths.checked(maths.line(r).encode(), known), r)
+                for bad in (dict(engine="litert-lm 1.0"), dict(engine=runtime+" invalid"), dict(backend="gpu"),
+                            dict(sha256="0"*64), dict(ref="another/file"), dict(how=maths.HOW_TOGETHER)):
+                    with self.assertRaises(ValueError):
+                        maths.checked(maths.line(dict(r, **bad)).encode(), known)
+                arm = runtime + ("-cpu" if runtime == ORT else "-xnnpack")
+                point = dict(sha256=f.get("graph", f["sha256"]), engine=r["engine"], arm=arm)
+                line = dict(arm=arm, model="Qwen3", current=point)
+                with patch.object(asked, "counted", return_value={runtime: [dict(sha256=f["sha256"], record=dict(r, path="x"))]}):
+                    self.assertEqual(asked.count(line)["right"], r["right"][:300].count("1"))
+                    point.update(sha256="", rows=[dict(_opened=[f.get("graph", f["sha256"])])])
+                    self.assertEqual(asked.count(line)["right"], r["right"][:300].count("1"))
+                    point["sha256"] = "0"*64
+                    self.assertIsNone(asked.count(line))
+
+    def test_onnx_graph_needs_consistent_revision_and_opened_files(self):
+        import records
+        import render_leaderboard as board
+        recipe = next(r for r in json.loads((maths.ROOT / "models/ortgenai-recipes.json").read_bytes())["recipes"]
+                      if "model.onnx.data" in r["files"] and "/cpu-" in r["folder"])
+        graph = recipe["model_onnx_sha256"]
+        f = next(f for f in right_answers.cpu_files(maths.ROOT) if f.get("graph") == graph)
+        mine = dict(self.cpu_record(f), path="onnx", right="1"*300)
+        stored = {ORT: [dict(sha256=f["sha256"], record=mine)]}
+        arm = ORT + "-cpu"
+        line = dict(arm=arm, model="Qwen 3 4B", repo=f["repo"], file=f["file"])
+        a = dict(model_id=f["repo"], model_file=f["file"] + "/model.onnx", date="2027-01-01", records=[("run", "")])
+        folder = SimpleNamespace(results=self.root, raw=self.root)
+        data = recipe["files"]["model.onnx.data"]["sha256"]
+        for sha in (graph, ""):
+            for rev, commit, digest, matches in (("", "", "", True), (f["revision"], "", data, True), ("a"*40, "", data, False),
+                                                 ("other", f["revision"], data, False), ("", "b"*40, data, False),
+                                                 (f["revision"], "", "b"*64, False), ("", "", graph, False)):
+                opened = [dict(file="model.onnx", sha256=graph)]
+                if digest:
+                    opened.append(dict(file=f["file"] + "/model.onnx.data", sha256=digest))
+                run = dict(modelRevision=commit, model=dict(file=f["file"], sha256=sha, hfRevision=rev), conditions=dict(openedFiles=opened))
+                row = records._details(folder, self.root / "run", run, "")
+                point = dict(arm=arm, engine=VERSIONS[ORT], sha256=sha, rows=[row])
+                with self.subTest(sha=sha, rev=rev, commit=commit, digest=digest), patch.object(asked, "counted", return_value=stored), \
+                        patch.object(right_answers, "counted", return_value=stored), patch.object(board, "_records", return_value=[run]), \
+                        patch.object(board, "_first_runs", return_value={}), patch.object(board, "mlx_file", return_value=(8,)), \
+                        patch.object(board, "mlx_count", return_value=dict(mine, path="mlx")):
+                    self.assertEqual(bool(asked.count(dict(line, current=point))), matches)
+                    self.assertEqual(board._lighter_file(arm, dict(a, model_sha256=sha), 4), "" if matches else board.NOT_COUNTED)
+        rows = [dict(_opened=[graph, data]), dict(_opened=[graph])]
+        line["current"] = dict(sha256="", rows=rows)
+        self.assertIn(f["sha256"], asked.contents_of(line))
+        rows[1]["_opened"].append("c"*64)
+        self.assertNotIn(f["sha256"], asked.contents_of(line))
+
+    def test_extra_files_inside_the_onnx_folder_break_the_match(self):
+        for pin in right_answers.cpu_files(maths.ROOT):
+            if "graph" not in pin:
+                continue
+            graph, folder = pin["graph"], pin["file"]
+            model = dict(path="/cache/local/model.onnx", sha256=graph)
+            for part in (dict(file="changed.dat"), dict(name="./extra.json"), dict(path="/cache/local/more.dat"),
+                         dict(file=folder + "/changed.dat"), dict(path="/hub/" + folder + "/sub/config.json"),
+                         dict(path=r"C:\cache\cpu-int4-kld-block-128\extra.dll")):
+                with self.subTest(graph=graph, part=part):
+                    opened = [dict(part, sha256="b" * 64), model]
+                    self.assertEqual(right_answers.folder_of(graph, opened=opened), graph)
+                    self.assertEqual(right_answers.folder_of(graph, opened=[model, part]), graph)
+                    self.assertEqual(right_answers.folder_of(graph, opened=[part], file=model["path"]), graph)
+            bare = [dict(file="model.onnx", sha256=graph)]
+            self.assertEqual(right_answers.folder_of(graph, opened=[*bare, dict(file="sub/extra.json", sha256="b" * 64)]), graph)
+            windows = [dict(path=r"C:\cache\local\model.onnx", sha256=graph), dict(path=r"C:\runtime\onnxruntime.dll", sha256="b" * 64)]
+            for opened in (windows, [*bare, windows[1]]):
+                self.assertEqual(right_answers.folder_of(graph, opened=opened), pin["sha256"])
+            for path in ("/usr/lib/libonnxruntime.so", "runtime/onnxruntime.dll", "/cache/local2/config.json"):
+                with self.subTest(graph=graph, path=path):
+                    opened = [model, dict(path=path, sha256="b" * 64)]
+                    self.assertEqual(right_answers.folder_of(graph, opened=opened), pin["sha256"])
+
+    def test_the_plan_checks_the_tokenizer_and_the_whole_onnx_folder(self):
+        files = list(right_answers.cpu_files(maths.ROOT))
+        f = next(f for f in files if f["runtime"] == ET)
+        self.assertTrue(f["tokenizer"]["repo"].startswith("Qwen/"))
+        self.assertRegex(f["tokenizer"]["revision"], "^[a-f0-9]{40}$")
+        f = dict(f, tokenizer_directory=str(self.root), source_directory=self.root)
+        with self.assertRaisesRegex(ValueError, "tokenizer"):
+            answers.verify_plan(f)
+        ort = next(f for f in files if f["runtime"] == ORT)
+        listed = [json.loads(row) for row in (maths.ROOT / "next/lists/files.jsonl").read_text().splitlines()]
+        self.assertEqual({f["sha256"] for f in files if f["runtime"] == ORT},
+                         {r["mark"][7:] for r in listed if r["kind"] == "onnx" and r["from"].endswith(ort["file"] + "/")})
+        graph = self.root / "model.onnx"
+        graph.write_bytes(b"graph")
+        digest = check.content_key(self.root, ORT)
+        self.assertEqual(digest, check.model_bits.content_key({p.name: check.sha256(p) for p in self.root.iterdir()}))
+        graph.write_bytes(b"other graph")
+        self.assertNotEqual(digest, check.content_key(self.root, ORT))
+        graph.write_bytes(b"graph")
+        (self.root / "chat_template.jinja").write_text("another template")
+        self.assertNotEqual(digest, check.content_key(self.root, ORT))
+
+    def test_thread_counts_and_load_errors(self):
+        self.og.Model.side_effect = RuntimeError("engine could not read graph")
+        with self.assertRaisesRegex(RuntimeError, "engine could not read graph"):
+            self.ask(ORT)
+        overlay = json.loads(self.og.Config.return_value.overlay.call_args.args[0])
+        self.assertEqual(overlay["model"]["decoder"]["session_options"]["intra_op_num_threads"], 6)
+        self.et.load_method.side_effect = RuntimeError("engine could not read method")
+        with self.assertRaisesRegex(RuntimeError, "engine could not read method"):
+            self.ask(ET)
+        self.lib._unsafe_reset_threadpool.assert_called_with(6)
+        self.torch.set_num_threads.assert_called_once_with(1)
+        self.og.disable_telemetry_events.assert_called_once_with()
+
+    def test_inventory_lists_six_pinned_cpu_exports_without_the_hub(self):
+        path = self.root / "files.json"
+        lines = []
+        for f in right_answers.cpu_files(maths.ROOT):
+            arm = f["runtime"] + ("-cpu" if f["runtime"] == ORT else "-xnnpack")
+            model = f["repo"] if f["runtime"] == ORT else f["made_from"]["repo"]
+            lines.append(dict(arm=arm, model=model, current=dict(sha256=f.get("graph", f["sha256"]), decode_tps=5)))
+        with patch.object(answers, "installed", return_value=True), patch.object(answers, "page_lines", return_value=lines), \
+                patch.object(answers.compare, "this_computer", return_value="linux-cpu"), patch.object(answers.compare, "require_memory"), \
+                patch.object(answers, "on_main", side_effect=AssertionError):
+            code = answers.main(["--missing", "--inventory", str(path), "--runtime", ET, "--runtime", ORT, "--include-counted"])
+        self.assertEqual(code, 0)
+        planned = json.loads(path.read_text())
+        self.assertEqual(sorted(f["runtime"] for f in planned), [ET]*3 + [ORT]*3)
+        known = maths.known_files(maths.ROOT)
+        for f in planned:
+            self.assertEqual(f["ref"], answers.model_list.ref_of(f))
+            self.assertTrue(f["bytes"] > 0)
+            self.assertIn(f["sha256"], known)
+            if f["runtime"] == ET:
+                self.assertIn("tokenizer_config.json", f["tokenizer"]["files"])
+
+    def test_file_plans_publish_300_answers_and_reject_changed_content(self):
+        for runtime in VERSIONS:
+            with self.subTest(runtime), contextlib.ExitStack() as stack:
+                root = self.root / runtime
+                root.mkdir()
+                path = root / ("model.pte" if runtime == ET else "onnx")
+                if runtime == ORT:
+                    path.mkdir()
+                    (path / "genai_config.json").write_bytes(self.config.read_bytes())
+                data = path if runtime == ET else path / "model.onnx"
+                data.write_bytes(b"weights")
+                f = dict(runtime=runtime, file=path.name, repo="org/Qwen3-0.6B", revision="a"*40, bytes=data.stat().st_size,
+                         sha256=check.content_key(path, runtime), source_directory=str(root), model="Qwen 3 0.6B")
+                f["ref"] = answers.model_list.ref_of(f)
+                if runtime == ET:
+                    files = {p.name: check.sha256(p) for p in self.root.glob("*.json")}
+                    f.update(context=17, tokenizer_directory=str(self.root), tokenizer=dict(repo="Qwen/Qwen3-0.6B", revision="b"*40, files=files))
+                stack.enter_context(patch.object(right_answers, "cpu_files", return_value=[f]))
+                stack.enter_context(patch.object(check.importlib.metadata, "version", return_value=VERSIONS[runtime] + "+cpu"))
+                stack.enter_context(patch.object(answers, "installed", return_value=True))
+                stack.enter_context(patch.object(compare, "this_computer", return_value="linux-cpu"))
+                stack.enter_context(patch.object(maths, "computer", return_value=("Linux x86_64", "Intel Xeon")))
+                stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+                error = stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
+                self.tok.decode.side_effect = ("#### " + n for _, n in maths.questions(300))
+                plan = root / "plan.json"
+                plan.write_text(json.dumps(f))
+                args = ["--missing", "--file-plan", str(plan), "--out", str(root / "work"), "--results", str(root / "results")]
+                self.assertEqual(answers.main(args + ["--backend", "gpu"]), 2)
+                self.assertEqual(answers.main(args), 0, error.getvalue())
+                record, = (root / "results").glob("*/*.jsonl")
+                r = maths.checked(record.read_bytes(), {f["sha256"]})
+                self.assertEqual(r["engine"], runtime + " " + VERSIONS[runtime])
+                self.assertTrue(maths.named_for(r, record.name))
+                self.assertEqual((r["right"], "room" in r), ("1"*300, runtime == ET))
+                data.write_bytes(b"changed")
+                self.assertEqual(answers.main(args), 2)
+                self.assertIn("model contents do not match", error.getvalue())
 
 
 if __name__ == "__main__":

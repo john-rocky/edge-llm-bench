@@ -56,6 +56,18 @@ for n in range(1, int(args.get("--replies", 1)) + 1):
 '''
 
 
+class Listed(unittest.TestCase):
+    def test_the_mark_of_a_whole_folder_leads_to_the_listed_file(self):
+        # A timing writes the mark of the folder, and a count of right answers stands under the mark of the graph.
+        lists = read_lists.read(HERE / "lists")
+        aliases = choose.Table(lists, {}, None).aliases
+        for graph, folder in (("9752caf7", "7a4c0dea"), ("4125adce", "d411e264"), ("61e2cc9d", "7a37aa17"), ("03b3a18b", "35bd3a64")):
+            line, = [f for f in lists["files"].values() if f["mark"].startswith("sha256:" + graph)]
+            mark, = [a for a in line["also"] if a.startswith("sha256:")]
+            self.assertTrue(mark.startswith("sha256:" + folder))
+            self.assertEqual(line["mark"], aliases[mark])
+
+
 class CoreAI(unittest.TestCase):
     def setUp(self):
         stack = contextlib.ExitStack()

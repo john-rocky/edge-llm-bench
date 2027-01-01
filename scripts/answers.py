@@ -22,6 +22,7 @@ import threading
 import time
 
 import answer_check
+import answer_plans
 import bench_common
 import compare
 import compare_screen
@@ -139,7 +140,7 @@ def on_main(repo):
 
 def replaced(files):
     """The contents that their repository has replaced or removed since: who fetches the file today gets another one. MLX folders are not looked at."""
-    files = [f for f in files if f["runtime"] != "mlx-swift"]
+    files = [f for f in files if f["runtime"] in ("llama.cpp", "litert-lm")]
     silent = threading.Event()
 
     def ask(repo):
@@ -229,6 +230,8 @@ def missing(lines, models, include_counted=False, questions=maths.COUNT, ask_hub
             files[key]["questions"] = maths.ALL
     for rt, n in sorted(Counter(key[0] for key in unavailable).items()):
         why = "no public download with a known size" if rt in answer_check.ASK else "no program here asks these files questions"
+        if rt in answer_check.CPU_ASK:
+            why = "only pinned CPU exports can be asked with --file-plan"
         print(f"{rt}: {n} left out: {why}")
     for model, left_out in sorted(not_asked.items()):
         print(f"{model}: {len(left_out)} left out: {asked.not_asked(model)['why']} ({right_answers.NOT_ASKED})")
@@ -245,10 +248,17 @@ def missing(lines, models, include_counted=False, questions=maths.COUNT, ask_hub
 
 def wanted_lines(args):
     """The lines of the results page, with --runtime those of the named programs."""
-    return (line for line in page_lines() if not args.runtime or asked._runtime(line) in args.runtime)
+    results = compare.ROOT / "results"
+    summary = args.inventory and not any((results / "raw").glob("*"))
+    lines = page_lines(results) if summary else page_lines()
+    return (line for line in lines if not args.runtime or asked._runtime(line) in args.runtime)
 
 
 def installed(runtime):
+    if runtime == "mlx-vlm":
+        return importlib.util.find_spec("mlx_vlm")
+    if runtime in answer_check.CPU_ASK:
+        return importlib.util.find_spec("executorch.runtime" if runtime == "executorch" else "onnxruntime_genai")
     if runtime == "llama.cpp":
         return shutil.which(os.environ.get("LLAMA_SERVER", "llama-server"))
     return importlib.util.find_spec("mlx_lm" if runtime == "mlx-swift" else "litert_lm")
@@ -256,7 +266,7 @@ def installed(runtime):
 
 def nowhere(file, missing=True):
     """Why no computer can count this file, or None."""
-    if file["runtime"] not in answer_check.ASK:
+    if file["runtime"] not in maths.ASK:
         return "no program here asks this file questions"
     if missing and file["runtime"] == "litert-lm" and model_files.TARGETED.search(file["file"]):
         return "this file is for a different processor or program"
@@ -298,20 +308,59 @@ def by_the_table(*tables):
                  for keys, wrong in ((listed, True), (front - listed, False)))
 
 
+def program_for(file):
+    """A downloaded folder can tell us its type even when the inventory didn't."""
+    if file["runtime"] == "mlx-swift":
+        kind = file.get("model_type")
+        if source := file.get("source_directory"):
+            kind = answer_check.mlx_type(Path(source) / file["file"])
+        if kind in answer_check.VLM_TYPES:
+            return "mlx-vlm"
+    return file["runtime"]
+
+
+def core_ai_unavailable(file, args):
+    if args.device != compare.DEVICE:
+        return "Core AI needs a Mac"
+    if not args.file_plan:
+        return "use --plan-for and --missing --file-plan for a Core AI bundle"
+    if args.backend != file["backend"]:
+        return f"this Core AI export requires --backend {file['backend']}"
+    try:
+        answer_check.core_ai_program(args)
+    except ValueError as exc:
+        return str(exc)
+    return None
+
+
 def unavailable(file, args):
     rt = file["runtime"]
     if why := nowhere(file, args.missing):
         return why
+    package = program_for(file)
+    if rt == "core-ai":
+        if why := core_ai_unavailable(file, args):
+            return why
+    elif package == "mlx-vlm" and args.backend not in (None, "gpu"):
+        return "mlx-vlm requires --backend gpu"
+    elif args.backend == "npu":
+        return "--backend npu is for Core AI only"
     if rt == "mlx-swift" and args.device == "windows":
         return "MLX is not supported on Windows"
+    if rt in answer_check.CPU_ASK and (args.device != "linux-cpu" or args.backend == "gpu"):
+        return f"{rt} needs a Linux x86-64 CPU"
     if file["bytes"] > args.max_gb * 1e9:
         return f"larger than --max-gb {args.max_gb:g}"
     try:
         compare.require_memory([file])
     except ValueError as exc:
         return str(exc)
-    if installed(rt):
+    if rt == "core-ai" or installed(package):
         return None
+    if package == "mlx-vlm":
+        return "mlx-vlm is missing (environment.lock.json)"
+    if rt in answer_check.CPU_ASK:
+        return f"{rt} is missing"
     if args.device == "linux-cpu" and rt != "mlx-swift":
         import linux_engines
         asset = linux_engines.releases()[rt]
@@ -336,7 +385,7 @@ def program(file, directory, backend, nightly=None):
             server = str(path)
         else:
             sys.path.insert(0, str(path))
-    return argparse.Namespace(engine=maths.engine(rt, server, nightly), nightly=nightly, backend=backend_for(rt, backend),
+    return argparse.Namespace(engine=maths.engine(program_for(file), server, nightly), nightly=nightly, backend=backend_for(rt, backend),
                               threads=min(8, max(4, (os.cpu_count() or 8) // 2)), llama_server=server, trust_remote_code=False)
 
 
@@ -366,6 +415,8 @@ def kind(runtime, path):
 def together(file, args):
     """How many questions this file is asked at a time."""
     if not getattr(args, "together", False) or file["runtime"] not in TOGETHER:
+        return 1
+    if program_for(file) == "mlx-vlm":
         return 1
     kinds = args.kinds.split(",") if args.kinds else TOGETHER[file["runtime"]]
     source = file.get("source_directory")
@@ -425,6 +476,10 @@ def plan(files, args):
 
 
 def measure(f, args, setup, pairs, deadline):
+    if f["runtime"] == "core-ai":
+        setup.core_ai_program = args.core_ai_program
+    if f["runtime"] == "executorch":
+        setup.tokenizer_directory = f["tokenizer_directory"]
     if f.get("approximate"):
         if "source_directory" in f:
             f["bytes"] = (f["source_directory"] / f["file"]).stat().st_size
@@ -481,6 +536,17 @@ def differences(records, earlier=()):
         print(f"{label}: of {n:,} questions, {first} right only in the first, {second} only in the second, p = {p:.4g} — {words}{room and '; ' + room}")
 
 
+def pairs_to_ask(file, args, deadline):
+    pairs = maths.questions(questions_for(file, args))
+    if args.missing and not args.file_plan:
+        left_seconds = deadline - time.monotonic()
+        if left_seconds <= 0 or left_seconds < min(1800, file["estimate"]) and not saved_replies(file, args)[0]:
+            raise maths.OutOfTime
+    elif len(pairs) != maths.ALL and time.monotonic() + file["estimate"] > deadline:
+        raise maths.OutOfTime
+    return pairs
+
+
 def run(files, args, deadline, directory, history=None):
     programs, left, counts = {}, [], {}
     done = 0
@@ -488,15 +554,10 @@ def run(files, args, deadline, directory, history=None):
     for model, group in itertools.groupby(files, lambda f: f["model"]):
         records = []
         for f in group:
-            rt = f["runtime"]
+            rt = None
             try:
-                pairs = maths.questions(questions_for(f, args))
-                if args.missing and not args.file_plan:
-                    left_seconds = deadline - time.monotonic()
-                    if left_seconds <= 0 or left_seconds < min(1800, f["estimate"]) and not saved_replies(f, args)[0]:
-                        raise maths.OutOfTime
-                elif len(pairs) != maths.ALL and time.monotonic() + f["estimate"] > deadline:
-                    raise maths.OutOfTime
+                pairs = pairs_to_ask(f, args, deadline)
+                rt = program_for(f)
                 if rt not in programs:
                     programs[rt] = program(f, directory, args.backend, args.nightly)
                 if history and history.blocked(f, programs[rt].engine):
@@ -522,6 +583,10 @@ def run(files, args, deadline, directory, history=None):
             counts.setdefault(model, []).extend(records)
     if done:
         asked.counted.cache_clear()
+    return outcome(done, timed_out, failed, left, deadline)
+
+
+def outcome(done, timed_out, failed, left, deadline):
     if timed_out:
         print("Time limit reached." if time.monotonic() >= deadline else "Too little time left to start or continue a count.")
     if left:
@@ -536,9 +601,11 @@ def arguments(argv):
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("model", nargs="?")
     mode.add_argument("--missing", action="store_true")
+    mode.add_argument("--plan-for", nargs=2, metavar=("MARK", "FOLDER"), help="print a verified local Core AI or MLX plan as JSON")
     parser.add_argument("--set", choices=model_files.SETS, default="w4")
-    parser.add_argument("--runtime", action="append", choices=model_files.RUNTIMES + model_files.EXTRA_RUNTIMES)
-    parser.add_argument("--backend", choices=("cpu", "gpu"))
+    parser.add_argument("--runtime", action="append", choices=model_files.RUNTIMES + model_files.EXTRA_RUNTIMES + ("onnxruntime-genai",))
+    parser.add_argument("--backend", choices=("cpu", "gpu", "npu"))
+    parser.add_argument("--core-ai-program", type=Path, help="path to Core AI replies (default: CORE_AI_PROGRAM)")
     parser.add_argument("--questions", type=lambda text: maths.ALL if text == "all" else int(text),
                         default=maths.COUNT, help="300 (default), all (1319), or a shorter trial")
     parser.add_argument("--out", type=Path, default=compare.ROOT / ".dashboard/answers",
@@ -559,6 +626,10 @@ def arguments(argv):
     parser.add_argument("--max-gb", type=float, help="largest file for --missing, in GB")
     args = parser.parse_args(argv)
     args.again = shlex.join(["./bench", "answers", *(sys.argv[1:] if argv is None else argv)])
+    return validate_arguments(parser, args)
+
+
+def validate_arguments(parser, args):
     if (args.install_schedule or args.remove_schedule) and (not args.missing or args.dry_run or sys.platform != "darwin"):
         parser.error("use the schedule with --missing on a Mac, without --dry-run")
     if (args.inventory or args.file_plan) and not args.missing:
@@ -593,6 +664,93 @@ def arguments(argv):
     return args
 
 
+def verify_plan(f):
+    folder = f["source_directory"]
+    if f["runtime"] in ("mlx-swift", "core-ai") and ("local" in f or "weight_sha" in f):
+        return False
+    if f["runtime"] == "core-ai":
+        pin = answer_plans.core_pin(maths.ROOT, f["sha256"])
+        return bool(pin and all(f.get(k) == v for k, v in pin.items()) and f["file"] == ""
+                    and not {"asset", "approximate"}.intersection(f)
+                    and answer_check.graph_key(folder) == f["sha256"]
+                    and answer_check.folder_key(folder) == f.get("bundle_sha256"))
+    if f["runtime"] not in answer_check.CPU_ASK:
+        return compare.verified_source(f, folder)
+    pin = next((p for p in right_answers.cpu_files(maths.ROOT) if p["sha256"] == f["sha256"]), None)
+    if not pin or any(f[k] != pin[k] for k in ("runtime", "repo", "revision", "file", "bytes")):
+        return False
+    if f["runtime"] == "executorch":
+        tok = Path(f["tokenizer_directory"])
+        if f["tokenizer"] != pin["tokenizer"] or any(answer_check.sha256(tok / name) != sha
+                                                     for name, sha in pin["tokenizer"]["files"].items()):
+            raise ValueError("tokenizer does not match the export")
+    return (f["ref"] == model_list.ref_of(pin) and "local" not in f and "weight_sha" not in f
+            and answer_check.content_key(folder / f["file"], f["runtime"]) == f["sha256"])
+
+
+def schedule(args):
+    from cloud_week.schedule import LaunchAgent
+    command = [str(compare.ROOT / "bench"), "answers", "--missing", "--out", str(args.out.absolute())]
+    command += ["--together"] * args.together + (["--kinds", args.kinds] if args.kinds else [])
+    for option, value in (("--hours", args.hours), ("--max-gb", args.max_gb), ("--backend", args.backend)):
+        if value not in (None, math.inf):
+            command += [option, str(value)]
+    for runtime in args.runtime or ():
+        command += ["--runtime", runtime]
+    agent = LaunchAgent(command)
+    if args.remove_schedule:
+        print("Schedule removed." if agent.remove() else "There was no schedule.")
+    else:
+        notes = agent.install(None, 1, 0)
+        print(f"Counts start every night at 01:00. Read {agent.log}.", *notes, sep="\n")
+    return 0
+
+
+def run_plan(args, deadline):
+    f = json.loads(args.file_plan.read_text(encoding="utf-8"))
+    if f["runtime"] == "core-ai" and not args.backend:
+        args.backend = f["backend"]
+    if args.nightly and f["runtime"] != "litert-lm":
+        raise ValueError("--nightly is for LiteRT-LM")
+    # the table can have the model since the plan was made, and the model another name
+    if other := asked.not_asked(f["model"]) or asked.not_asked(names.model_name(f["repo"], f["file"] or "")):
+        raise ValueError(f"{f['model']}: {other['why']} ({right_answers.NOT_ASKED})")
+    if f["file"] and (Path(f["file"]).is_absolute() or ".." in Path(f["file"]).parts):
+        raise ValueError("model path escapes its folder")
+    if why := unavailable(f, args):
+        raise ValueError(why)
+    if args.dry_run:
+        return 0
+    f["source_directory"] = Path(f["source_directory"])
+    if not verify_plan(f):
+        raise ValueError("model contents do not match the plan")
+    f["estimate"] = time_needed(f, args)
+    with tempfile.TemporaryDirectory() as temp:
+        stopped = False
+
+        def finish_reply(*_):
+            nonlocal stopped
+            stopped = True
+
+        signal.signal(signal.SIGTERM, finish_reply)
+        args.stopping = lambda: stopped
+        return run([f], args, deadline, Path(temp))
+
+
+def inventory(args):
+    with contextlib.redirect_stdout(sys.stderr):
+        models = [*model_list.load()["models"], {"files": list(right_answers.cpu_files(maths.ROOT))}]
+        files, _ = missing(wanted_lines(args), models, args.include_counted, args.questions)
+        try:
+            compiled = model_list.compiled_ids()
+        except FileNotFoundError:     # The app's catalog is optional for local plans.
+            compiled = {}
+        eligible = [dict(f, model_id=model_list.catalog_id(f, compiled), seconds=maths.estimate(f, [], questions_for(f, args)))
+                    for f in files if not unavailable(f, args)]
+    args.inventory.write_text(json.dumps(eligible) + "\n", encoding="utf-8")
+    return 0
+
+
 def main(argv=None):
     args = arguments(argv)
     deadline = time.monotonic() + args.hours * 3600 if args.hours is not None else math.inf
@@ -604,76 +762,17 @@ def main(argv=None):
     try:
         signal.signal(signal.SIGTERM, stop)
         if args.install_schedule or args.remove_schedule:
-            from cloud_week.schedule import LaunchAgent
-            command = [str(compare.ROOT / "bench"), "answers", "--missing", "--out", str(args.out.absolute())]
-            command += ["--together"] * args.together + (["--kinds", args.kinds] if args.kinds else [])
-            for option, value in (("--hours", args.hours), ("--max-gb", args.max_gb), ("--backend", args.backend)):
-                if value not in (None, math.inf):
-                    command += [option, str(value)]
-            for runtime in args.runtime or ():
-                command += ["--runtime", runtime]
-            agent = LaunchAgent(command)
-            if args.remove_schedule:
-                print("Schedule removed." if agent.remove() else "There was no schedule.")
-            else:
-                notes = agent.install(None, 1, 0)
-                print(f"Counts start every night at 01:00. Read {agent.log}.", *notes, sep="\n")
+            return schedule(args)
+        if args.plan_for:
+            print(json.dumps(answer_plans.make(maths.ROOT, *args.plan_for)))
             return 0
         if not args.device:
             raise ValueError("this computer is not one that compare can measure")
         if args.file_plan:
-            f = json.loads(args.file_plan.read_text(encoding="utf-8"))
-            if args.nightly and f["runtime"] != "litert-lm":
-                raise ValueError("--nightly is for LiteRT-LM")
-            # the table can have the model since the plan was made, and the model another name
-            if other := asked.not_asked(f["model"]) or asked.not_asked(names.model_name(f["repo"], f["file"] or "")):
-                raise ValueError(f"{f['model']}: {other['why']} ({right_answers.NOT_ASKED})")
-            if f["file"] and (Path(f["file"]).is_absolute() or ".." in Path(f["file"]).parts):
-                raise ValueError("model path escapes its folder")
-            if why := unavailable(f, args):
-                raise ValueError(why)
-            if args.dry_run:
-                return 0
-            f["source_directory"] = Path(f["source_directory"])
-            if not compare.verified_source(f, f["source_directory"]):
-                raise ValueError("model contents do not match the plan")
-            f["estimate"] = time_needed(f, args)
-            with tempfile.TemporaryDirectory() as temp:
-                stopped = False
-
-                def finish_reply(*_):
-                    nonlocal stopped
-                    stopped = True
-
-                signal.signal(signal.SIGTERM, finish_reply)
-                args.stopping = lambda: stopped
-                return run([f], args, deadline, Path(temp))
+            return run_plan(args, deadline)
         if args.inventory:
-            with contextlib.redirect_stdout(sys.stderr):
-                files, _ = missing(wanted_lines(args), model_list.load()["models"], args.include_counted, args.questions)
-                compiled = model_list.compiled_ids()
-                eligible = [dict(f, model_id=model_list.catalog_id(f, compiled), seconds=maths.estimate(f, [], questions_for(f, args)))
-                            for f in files if not unavailable(f, args)]
-            args.inventory.write_text(json.dumps(eligible) + "\n", encoding="utf-8")
-            return 0
-        if args.missing:
-            asked.counted.cache_clear()
-            files, any_missing = missing(wanted_lines(args), model_list.load()["models"])
-            if not any_missing:
-                print("No counts missing.")
-                return 0
-        else:
-            files = selected(args)
-        ready = list(plan(files, args))
-        if not ready:
-            if args.missing:
-                print("No missing count can run here.")
-                return 0
-            raise ValueError("no selected file can run here")
-        if args.dry_run:
-            return 0
-        with tempfile.TemporaryDirectory() as temp:
-            return run(ready, args, deadline, Path(temp))
+            return inventory(args)
+        return run_selected(args, deadline)
     except (ValueError, KeyError, OSError) as exc:
         print(f"answers: {exc}", file=sys.stderr)
         return 2
@@ -682,6 +781,27 @@ def main(argv=None):
         return 130
     finally:
         signal.signal(signal.SIGTERM, old)
+
+
+def run_selected(args, deadline):
+    if args.missing:
+        asked.counted.cache_clear()
+        files, any_missing = missing(wanted_lines(args), model_list.load()["models"])
+        if not any_missing:
+            print("No counts missing.")
+            return 0
+    else:
+        files = selected(args)
+    ready = list(plan(files, args))
+    if not ready:
+        if args.missing:
+            print("No missing count can run here.")
+            return 0
+        raise ValueError("no selected file can run here")
+    if args.dry_run:
+        return 0
+    with tempfile.TemporaryDirectory() as temp:
+        return run(ready, args, deadline, Path(temp))
 
 
 if __name__ == "__main__":

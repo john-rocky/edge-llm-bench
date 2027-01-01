@@ -5,6 +5,7 @@ import json
 import math
 import os
 from pathlib import Path
+import posixpath
 import re
 import sys
 
@@ -95,6 +96,83 @@ def counted(root, *, refresh=False):
 counted.cache_clear = _read.cache_clear
 
 
+@functools.lru_cache(None)
+def cpu_files(root):
+    return tuple(_cpu_files(root))
+
+
+def _cpu_files(root):
+    """The CPU exports with their pins. Old ONNX speeds name only the graph."""
+    import model_bits
+    import ortgenai_recipe
+    models = Path(root) / "models"
+    exports = models / "executorch-files.json"
+    if exports.is_file():
+        for name, f in json.loads(exports.read_text(encoding="utf-8")).items():
+            if not name.startswith("Qwen3-") or "-xnnpack-" not in name:
+                continue
+            recipe = Path(root) / "scripts/executorch/recipes" / (name + ".recipe.json")
+            if recipe.is_file():
+                data = json.loads(recipe.read_text(encoding="utf-8"))
+                context = min(map(int, re.findall(r"max_(?:context|seq)_length:\s*(\d+)", data["resolved_config_yaml"])))
+                files = data["checkpoint"]["files"]
+                hashes = {n: files[n]["sha256"] for n in ("tokenizer.json", "tokenizer_config.json", "generation_config.json")}
+                yield dict(f, runtime="executorch", context=context, tokenizer=dict(f["made_from"], files=hashes), shards=1)
+    for r in ortgenai_recipe.load_registry(models / "ortgenai-recipes.json")["recipes"]:
+        if r["folder"] == "onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128":
+            members = {n: f["sha256"] for n, f in r["files"].items()}
+            size = sum(f["bytes"] for n, f in r["files"].items() if n.startswith("model.onnx"))
+            yield dict(runtime="onnxruntime-genai", repo=r["model_id"], file=r["folder"], revision=r["revision"],
+                       graph=r["model_onnx_sha256"], members=members, sha256=model_bits.content_key(members), bytes=size, shards=1)
+
+
+@functools.lru_cache(None)
+def _export(graph):
+    files = [f for f in cpu_files(Path(__file__).resolve().parents[1]) if f.get("graph") == graph]
+    return files[0] if len(files) == 1 else None
+
+
+def _opened_file(part):
+    if not isinstance(part, dict):
+        return "", part
+    name = part.get("file") or part.get("path") or part.get("name")
+    path = posixpath.normpath(str(name).replace("\\", "/")) if name else ""
+    return path, part.get("sha256")
+
+
+def _member_name(path, folder, roots):
+    """A bare name is local to the model, and so is a relative path where no run says where the graph lay. Another path can name a library outside it."""
+    if "/" not in path:
+        return path
+    _, found, name = ("/" + path).partition(f"/{folder}/")
+    if found:
+        return name
+    inside = None if roots or re.match("/|[A-Za-z]:", path) else path
+    return next((path.removeprefix(root) for root in roots if path.startswith(root)), inside)
+
+
+def folder_of(graph, revisions=(), opened=(), file=""):
+    """A graph can identify one folder only if every run agrees with its pin."""
+    pin = _export(graph)
+    if not pin or any(rev and rev != pin["revision"] for rev in revisions):
+        return graph
+    if re.fullmatch("[0-9a-f]{40}", file or "") and file != pin["revision"]:
+        return graph
+    members = pin["members"]
+    files = [_opened_file(part) for part in opened]
+    paths = [path for path, _ in files] + [(file or "").replace("\\", "/")]
+    roots = [path.removesuffix("model.onnx") for path in paths if path.endswith("/model.onnx")]
+    for path, sha in files:
+        if not path:
+            if sha and sha not in members.values():
+                return graph
+            continue
+        name = _member_name(path, posixpath.basename(pin["file"]), roots)
+        if name is not None and (name not in members or sha and sha != members[name]):
+            return graph
+    return pin["sha256"]
+
+
 def _one_model(name):
     from fastest_forms import one_model
     return one_model(name.split(" (")[0])
@@ -143,6 +221,8 @@ def of_folder(root, repo, sha, revision=""):
 def version(record):
     """The program that asked, as the record names it: its version, "b13368" for a build of llama.cpp."""
     engine = record.get("engine") or ""
+    if engine.startswith("core-ai "):
+        return engine.removeprefix("core-ai ")
     build = re.search(r"\(build (\d+)", engine)
     number = re.search(r"\d+(?:\.\d+)+", engine)
     return f"b{build[1]}" if build else number[0] if number else ""

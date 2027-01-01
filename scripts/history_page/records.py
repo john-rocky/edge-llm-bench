@@ -238,9 +238,11 @@ def _details(folder, path, record, key):
             "_sha256": measured_files.model_sha256(sha256), "_known_by": measured_files.known_by(said) or ("" if sha256 or commit else "name"), "_commit": commit,
             # the contents of the files that the run opened, for a record that keeps them there and not at the model
             "_opened": tuple(f["sha256"] for f in conditions.get("openedFiles") or [] if isinstance(f, dict) and measured_files.is_sha256(f.get("sha256"))),
+            "_opened_files": conditions.get("openedFiles") or (),
             # what memoryGpuNotInResidentMB is a part of: the state the launch stayed in longest, not the peak
             "_gpu_steady_mb": (conditions.get("gpuMemory") or {}).get("steadyMB"),
             "_revision": str(record.get("modelRevision") or model.get("hfRevision") or ""),
+            "_hf_revision": model.get("hfRevision"),
             "_unit": str(device.get("serialSha256") or "")[:8],
             "_launch": _launch(record, conditions, os.path.relpath(path, folder.raw).split(os.sep)[0]),
             "_input_file": str(model.get("file") or model.get("primaryFile") or "")}

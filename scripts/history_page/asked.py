@@ -27,9 +27,10 @@ from names import model_name, own_build, repo_of, same_version
 from records import ROOT
 
 STORED = ("results/answer-check", right_answers.FOLDER)     # what this module reads; cloud-week.yml checks both out
-RUNTIMES = {"mlx-lm": "mlx-swift", "litert-lm-python": "litert-lm"}     # an arm of the page -> the runtime its files are checked for, where the two names differ
+RUNTIMES = {"mlx-lm": "mlx-swift", "mlx-vlm": "mlx-swift", "litert-lm-python": "litert-lm", "core-ai-ane": "core-ai"}
 FOLDERS = ("mlx-swift", "core-ai")     # their files are folders: a run names no content for them that a check could be held against
 PROGRAMS = {"litert-lm": "LiteRT-LM", "mlx-lm": "MLX's Python package", "mlx-vlm": "the Python package mlx-vlm"}
+PROGRAMS.update({"executorch": "ExecuTorch", "onnxruntime-genai": "ONNX Runtime GenAI"})
 
 
 @functools.lru_cache(None)
@@ -73,7 +74,7 @@ def stored():
 
 
 def _runtime(line):
-    arm = next((arm for arm in (*RUNTIMES, *checked()) if line["arm"] == arm or line["arm"].startswith(arm + "-")), line["arm"])
+    arm = next((arm for arm in (*RUNTIMES, *answer_check.CPU_ASK, *checked()) if line["arm"] == arm or line["arm"].startswith(arm + "-")), line["arm"])
     return RUNTIMES.get(arm, arm)
 
 
@@ -130,8 +131,17 @@ counted.cache_clear = right_answers.counted.cache_clear
 
 
 def contents_of(line):
+    ran = _hashes(line["current"])
+    if not line["arm"].startswith("onnxruntime-genai"):
+        return ran
+    rows = line["current"].get("rows") or ()
+    opened = [part for row in rows for part in row.get("_opened_files") or row.get("_opened") or ()]
+    revisions = {row.get(k) for row in rows for k in ("_revision", "_hf_revision")}
+    return {right_answers.folder_of(h, revisions, opened, line.get("file")) for h in ran}
+
+
+def _hashes(point):
     """The sha256 of the content that this number ran: the record's own, or the files that every one of its counted runs opened; none where a run does not say it."""
-    point = line["current"]
     if point["sha256"]:
         return {point["sha256"]}
     opened = [set(run.get("_opened") or ()) for run in point.get("rows") or []]
@@ -232,6 +242,10 @@ def identity(line):
 
 @functools.lru_cache(None)
 def _model(ref):
+    if ref.endswith(".pte"):
+        for f in right_answers.cpu_files(ROOT):
+            if model_list.ref_of(f) == ref:
+                return model_name(f["tokenizer"]["repo"])
     repo = repo_of(ref)
     return model_name(repo, ref[len(repo) + 1:])
 
@@ -263,7 +277,7 @@ def _notes(record, line, sure):
 def _program(record, point):
     """Where the check was not asked with the program and version that was timed: with which."""
     program, number = version(record)
-    if record["runtime"] == "mlx-swift" and not point["arm"].startswith("mlx-lm"):
+    if record["runtime"] == "mlx-swift" and not point["arm"].startswith((record.get("engine") or "mlx-lm").split()[0]):
         return f"asked with {program} {number}, not with the program timed here"
     if own_build(point["engine"]) or not same_version(point["engine"], number) and number not in point["engine"].split():
         return f"asked with {program} {number}, another version than the one timed here"

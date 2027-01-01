@@ -11,23 +11,26 @@ holds its expected word and none runs to the token limit. A model that thinks al
 after the thought. When the limit ended a reply and the other answers are right, the result is "cut", not "fail". The
 record (questions, whole answers, engine version, file hash) is one JSON file; exit 1 without a pass. This is a
 floor, not a quality score: it catches a broken file, a wrong template or an endless answer. The MLX files are checked
-with mlx-lm (Python); the bench times them with mlx-swift-lm, whose own text check runs in every sitting.
+with mlx-lm or mlx-vlm (Python); the bench also times them with mlx-swift-lm.
 """
 from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import contextlib
 import ctypes
 import datetime
 import hashlib
 import importlib.metadata
 import itertools
 import json
+import os
 import platform
 import re
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
@@ -67,11 +70,23 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def folder_key(path: Path) -> str:
+    """Every file of an export by its path inside the folder and its contents."""
+    if linked := next((f for f in path.rglob("*") if f.is_symlink() and f.is_dir()), None):
+        raise ValueError(f"{linked} is a link to a folder. Put the folder itself in the export")
+    return model_bits.content_key({f.relative_to(path).as_posix(): sha256(f) for f in path.rglob("*") if f.is_file()})
+
+
+def graph_key(path: Path) -> str:
+    """The main graph of a Core AI bundle: next/lists/files.jsonl names the bundle by it."""
+    return sha256(path / model_bits.coreai_graph(json.loads((path / "metadata.json").read_bytes())))
+
+
 def content_key(path: Path, runtime: str = "") -> str:
-    """The key models/file-bits.json uses; a Core AI source bundle (runtime "core-ai") is keyed by every file in it,
-    by its path inside the bundle."""
-    if runtime == "core-ai":
-        return model_bits.content_key({f.relative_to(path).as_posix(): sha256(f) for f in path.rglob("*") if f.is_file()})
+    """The key models/file-bits.json uses; a Core AI source bundle (runtime "core-ai") and a GenAI folder are keyed by every
+    file in them, by its path inside the folder."""
+    if runtime in ("core-ai", "onnxruntime-genai"):
+        return folder_key(path)
     if path.is_dir():
         files = sorted(path.glob("*.safetensors")) + [path / n for n in model_bits.MLX_SIDE_FILES if (path / n).exists()]
     else:
@@ -243,22 +258,90 @@ def ask_llama(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, rec
 
 # What the chat templates of Qwen3 write where the thought is switched off.
 NO_THOUGHT = "<think>\n\n</think>\n\n"
+VLM_TYPES = {"k2_horizon", "inkling2_loop", "lfm3", "lfm3_vl"}
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def mlx_type(path):
+    config = Path(path) / "config.json"
+    return json.loads(config.read_bytes()).get("model_type") if config.is_file() else None
+
+
+def mlx_vlm_engine():
+    lock = json.loads((ROOT / "environment.lock.json").read_bytes())
+    pin = lock["arms"]["mlx-vlm"]["mac"]["engine_version"]
+    actual = importlib.metadata.version("mlx-vlm")
+    if actual != pin:
+        raise ValueError(f"expected mlx-vlm {pin} as in environment.lock.json, found {actual}")
+    return f"mlx-vlm {actual} (mlx {importlib.metadata.version('mlx')})"
+
+
+def ask_mlx_vlm(path, a, questions, limit, context, receive):
+    if getattr(a, "backend", None) != "gpu":
+        raise ValueError("mlx-vlm requires --backend gpu")
+    engine = mlx_vlm_engine()
+    plan = settings("mlx-vlm", limit, Path(path).name)
+    a.conditions = {"engineSettings": plan.record}
+    # A queue can fetch another file after this one. Keep the runner's offline settings local to this file.
+    with contextlib.ExitStack() as stack:
+        for key, value in plan.env.items():
+            if key in os.environ:
+                stack.callback(os.environ.__setitem__, key, os.environ[key])
+            else:
+                stack.callback(os.environ.pop, key, None)
+            os.environ[key] = value
+        return engine, vlm_replies(path, questions, limit, receive, plan)
+
+
+def vlm_replies(path, questions, limit, receive, plan):
+    import mlx.core as mx
+    mx.set_default_device(mx.gpu)
+    from mlx_vlm import load, stream_generate
+
+    model, frontend = load(str(path))
+    tokenizer = getattr(frontend, "tokenizer", frontend)
+    out = []
+    for q, _ in questions:
+        prompt = tokenizer.apply_chat_template([{"role": "user", "content": q}], **plan.template)
+        parts, last = [], None
+        for last in stream_generate(model, frontend, prompt, **plan.options):
+            parts.append(last.text)
+        if last is None:
+            raise RuntimeError("mlx-vlm stream_generate gave no response")
+        reason = getattr(last, "finish_reason", None)
+        full = reason == "length" if reason else last.generation_tokens >= limit
+        out.append(dict(text="".join(parts), full=full))
+        if receive:
+            receive(out[-1])
+    return out
 
 
 def ask_mlx(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, receive=None) -> tuple[str, list[dict]]:
     """A chat template without a switch for the thought drops enable_thinking=False without a word, and the file thinks
     (Qwen/Qwen3-1.7B-MLX-4bit). There the question is asked again, and from then on the prompt ends with the closed empty thought.
     Of questions asked together the first one is begun alone, to see its first words."""
+    if mlx_type(path) in VLM_TYPES:
+        return ask_mlx_vlm(path, a, questions, limit, context, receive)
     if backend := getattr(a, "backend", None):
         import mlx.core as mx
         mx.set_default_device(getattr(mx, backend))
-    from mlx_lm import load, stream_generate
+    from mlx_lm import load
     together = getattr(a, "together", 1)
     plan = settings("mlx", limit, trust=a.trust_remote_code, together=together)
     a.conditions = {"engineSettings": plan.record}
     model, tok = load(str(path), **plan.load)
-    out, closed = [], None
+    out = []
+    replies = mlx_lm_replies(path, model, tok, plan, questions, together)
+    for reply in replies:
+        out.append(reply)
+        if receive:
+            receive(reply)
+    return "mlx-lm " + importlib.metadata.version("mlx-lm"), out
 
+
+def mlx_lm_replies(path, model, tok, plan, questions, together):
+    from mlx_lm import stream_generate
+    closed = None
     asked = lambda q: tok.apply_chat_template([{"role": "user", "content": q}], **plan.template)  # noqa: E731
 
     def written(q):
@@ -286,29 +369,27 @@ def ask_mlx(path: Path, a, questions=QUESTIONS, limit=LIMIT, context=2048, recei
                 return {"text": text, "full": reason == "length"}
 
     if together == 1:
-        replies = (ask(q) for q, _ in questions)
-    else:
-        questions = iter(questions)
-        for first in questions:
-            text = ""
-            for part in parts(first[0]):
-                text += part.text
-                if len(text.lstrip()) >= len("<think>"):
-                    break
-            thinks(text)
-            questions = itertools.chain([first], questions)
-            break
-        from mlx_lm.generate import BatchGenerator
-        batch = BatchGenerator(model, stop_tokens=[[t] for t in tok.eos_token_ids], **plan.batch)
-        # The batch returns replies in question order. Keep the prompts for any that need asking again.
-        questions, prompts = itertools.tee(questions)
-        together_replies = mlx_together(batch, tok, written, questions, together)
-        replies = (ask(q) if thinks(reply["text"]) else reply for reply, (q, _) in zip(together_replies, prompts))
-    for reply in replies:
-        out.append(reply)
-        if receive:
-            receive(reply)
-    return "mlx-lm " + importlib.metadata.version("mlx-lm"), out
+        return (ask(q) for q, _ in questions)
+    questions = probe_thinking(questions, parts, thinks)
+    from mlx_lm.generate import BatchGenerator
+    batch = BatchGenerator(model, stop_tokens=[[t] for t in tok.eos_token_ids], **plan.batch)
+    questions, prompts = itertools.tee(questions)
+    replies = mlx_together(batch, tok, written, questions, together)
+    return (ask(q) if thinks(reply["text"]) else reply for reply, (q, _) in zip(replies, prompts))
+
+
+def probe_thinking(questions, parts, thinks):
+    """Try the first prompt alone before asking a batch with the same template."""
+    questions = iter(questions)
+    for first in questions:
+        text = ""
+        for part in parts(first[0]):
+            text += part.text
+            if len(text.lstrip()) >= len("<think>"):
+                break
+        thinks(text)
+        return itertools.chain([first], questions)
+    return questions
 
 
 def mlx_together(batch, tok, written, questions, together):
@@ -343,7 +424,191 @@ def mlx_together(batch, tok, written, questions, together):
         batch.close()
 
 
+CPU_RELEASE = r"[0-9]+(?:\.[0-9]+)+"
+
+
+def cpu_version(runtime):
+    actual = importlib.metadata.version(runtime)
+    release = re.fullmatch(rf"({CPU_RELEASE})(?:\+[a-zA-Z0-9]+(?:[._-][a-zA-Z0-9]+)*)?", actual)
+    if not release or len(runtime) + 1 + len(release[1]) > 160:
+        raise ValueError(f"expected a release of {runtime}, found {actual!r}")
+    return runtime + " " + release[1]
+
+
+def core_ai_engine():
+    pairs = map(json.loads, (ROOT / "next/lists/packages.jsonl").read_bytes().splitlines())
+    version, = (p["packages"]["coreai-models"] for p in pairs if p["runtime"] == "core-ai" and p["state"] == "pinned")
+    return "core-ai " + version
+
+
+def core_ai_program(a):
+    program = getattr(a, "core_ai_program", None) or os.getenv("CORE_AI_PROGRAM")
+    path = Path(program).expanduser().absolute() if program else None
+    if not path or not path.is_file() or not os.access(path, os.X_OK):
+        raise ValueError("give the executable replies from next/programs/coreai with --core-ai-program or CORE_AI_PROGRAM")
+    return path
+
+
+def check_core_ai_version(program, expected):
+    try:
+        result = subprocess.run([str(program), "--version"], capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as error:
+        raise RuntimeError(f"expected {expected}, --version failed: {str(error)!r}") from None
+    actual = result.stdout.decode("utf-8", errors="replace").removesuffix("\n")
+    if result.returncode:
+        reason = result.stderr.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"expected {expected}, --version exited with {result.returncode}: {actual!r} {reason!r}")
+    if actual != expected:
+        raise ValueError(f"expected {expected}, --version gave {actual or 'no output'!r}")
+
+
+def core_ai_reply(result, limit, backend):
+    stderr = result.stderr.decode("utf-8")
+    if result.returncode:
+        raise RuntimeError(f"Core AI replies exited with {result.returncode}: {stderr.strip()}")
+    header, _, reply = result.stdout.decode("utf-8").partition("\n")
+    if header != "<<< reply 1 >>>":
+        raise ValueError("Core AI replies did not start with the header of reply 1")
+    # A reply can have newlines, even lines of JSON. Swift adds exactly one separator before the counts.
+    body, sep, line = reply.removesuffix("\n").rpartition("\n")
+    try:
+        facts = json.loads(line)
+        prompt, count, size = facts["prompt_tokens"], facts["reply_tokens"], facts.get("context_tokens")
+        if not sep or type(prompt) is not int or prompt < 0 or type(count) is not int or count < 1:
+            raise ValueError
+        if any(type(facts[k]) not in (int, float) for k in ("prefill_tps", "ttft_ms")):
+            raise ValueError
+        if size is not None and (type(size) is not int or size < 1):
+            raise ValueError
+    except (ValueError, KeyError, TypeError):
+        raise ValueError("Core AI replies did not end with a valid JSON line of token counts") from None
+    devices = re.findall(r"^device: (.*)$", stderr, re.M)
+    if devices != [{"gpu": "CoreAIPipelinedEngine", "npu": "StaticShapeEngine"}[backend]]:
+        raise ValueError(f"Core AI expected {backend}, got {devices or 'no device'}")
+    # Swift counts the hidden EOS. Without an explicit reason, a stop on the very last ID cannot be distinguished from a cut.
+    room = limit if size is None else min(limit, size - prompt)
+    reason = facts.get("stop_reason") or facts.get("finish_reason")
+    full = reason == "length" or (reason not in ("eos", "stop") and count >= room)
+    return dict(text=body, full=full)
+
+
+def ask_core_ai(path, a, questions=QUESTIONS, limit=LIMIT, context=2048, receive=None):
+    program = core_ai_program(a)
+    if a.backend not in ("gpu", "npu"):
+        raise ValueError("Core AI requires --backend gpu or npu")
+    engine, out = core_ai_engine(), []
+    check_core_ai_version(program, engine)
+    with tempfile.TemporaryDirectory() as tmp:
+        prompt = Path(tmp) / "question.txt"
+        for q, _ in questions:
+            prompt.write_text(q, encoding="utf-8")
+            command = [str(program), str(path), "--prompt-file", str(prompt), "--thinking", "false",
+                       "--tokens", str(limit), "--replies", "1"]
+            result = subprocess.run(command, capture_output=True)
+            out.append(core_ai_reply(result, limit, a.backend))
+            if receive:
+                receive(out[-1])
+    return engine, out
+
+
+def pte_room(path):
+    from executorch.runtime import Runtime
+    program = Runtime.get().load_program(path)
+    return min(program.load_method(name).execute([])[0] for name in ("get_max_context_len", "get_max_seq_len")
+               if name in program.method_names)
+
+
+def end_tokens(ids):
+    """A single token or several. A method can return the list as its one output."""
+    if ids is None:
+        return set()
+    if isinstance(ids, int):
+        return {ids}
+    if isinstance(ids, (list, tuple)) and len(ids) == 1 and isinstance(ids[0], list):
+        ids, = ids
+    return set(ids)
+
+
+def ask_executorch(path, a, questions=QUESTIONS, limit=LIMIT, context=2048, receive=None):
+    engine = cpu_version("executorch")
+    import torch
+    from executorch.extension.pybindings import portable_lib
+    from executorch.runtime import Runtime
+    from transformers import PreTrainedTokenizerFast
+    # The wheel registers the embedding and attention kernels when their libraries load.
+    wheel = importlib.metadata.distribution("executorch")
+    for lib in ("lib/libexecutorch_kernels_quantized.so", "extension/llm/custom_ops/libcustom_ops_aot_lib.so"):
+        ctypes.CDLL(str(wheel.locate_file("executorch/" + lib)))
+    torch.set_num_threads(1)  # Only the XNNPACK pool needs worker threads.
+    portable_lib._unsafe_reset_threadpool(a.threads)
+    program = Runtime.get().load_program(path)
+    folder = Path(a.tokenizer_directory)
+    stops = end_tokens(program.load_method("get_eos_ids").execute([]))
+    stops.update(end_tokens(json.loads((folder / "generation_config.json").read_text())["eos_token_id"]))
+    template = json.loads((folder / "tokenizer_config.json").read_text())["chat_template"]
+    tok = PreTrainedTokenizerFast(tokenizer_file=str(folder / "tokenizer.json"), chat_template=template)
+    plan = settings("mlx-template", False)
+    out = []
+    for q, _ in questions:
+        prompt = tok.apply_chat_template([{"role": "user", "content": q}], **plan.template)
+        ids = tok.encode(prompt, **plan.encode)
+        room = max(0, min(limit, context - len(ids)))
+        forward = program.load_method("forward")  # each method has its own KV cache
+        start, tokens = 0, []
+        for _ in range(room):
+            logits, = forward.execute([torch.tensor([ids]), torch.tensor([start])])
+            token = logits.argmax(-1).item()
+            if token in stops:
+                break
+            tokens.append(token)
+            start, ids = start + len(ids), [token]
+        out.append(dict(text=tok.decode(tokens), full=len(tokens) == room))
+        if receive:
+            receive(out[-1])
+    return engine, out
+
+
+def ask_ortgenai(path, a, questions=QUESTIONS, limit=LIMIT, context=2048, receive=None):
+    engine = cpu_version("onnxruntime-genai")
+    import onnxruntime_genai as og
+    og.disable_telemetry_events()
+    config = og.Config(str(path))
+    config.overlay(json.dumps({"model": {"decoder": {"session_options": {"intra_op_num_threads": a.threads}}}}))
+    model = og.Model(config)
+    if model.device_type != "CPU":
+        raise ValueError(f"expected a CPU model, got {model.device_type}")
+    tok = og.Tokenizer(model)
+    stops = end_tokens(json.loads((Path(path) / "genai_config.json").read_bytes())["model"].get("eos_token_id"))
+    stops.update(end_tokens(getattr(tok, "eos_token_ids", None)))
+    plan = settings("ort", context, "off", "cpu")
+    params = og.GeneratorParams(model)
+    params.set_search_options(**plan.options)
+    out = []
+    for q, _ in questions:
+        prompt = tok.apply_chat_template(json.dumps([{"role": "user", "content": q}]), **plan.template)
+        # GenAI takes no template keywords. Finish the prompt as Qwen3 does with thinking off.
+        ids = tok.encode(re.sub(r"(?:<think>\s*(?:</think>\s*)?)+\Z", "", prompt) + NO_THOUGHT)
+        room = max(0, min(limit, context - len(ids)))
+        tokens = []
+        if room:
+            gen = og.Generator(model, params)
+            gen.append_tokens(ids)
+            while len(tokens) < room:
+                if gen.is_done():
+                    raise RuntimeError("GenAI stopped before an end token or the token limit")
+                gen.generate_next_token()
+                token = int(gen.get_next_tokens()[0])
+                if token in stops:
+                    break
+                tokens.append(token)
+        out.append(dict(text=tok.decode(tokens) if tokens else "", full=len(tokens) == room))
+        if receive:
+            receive(out[-1])
+    return engine, out
+
+
 ASK = {"litert-lm": ask_litert, "llama.cpp": ask_llama, "mlx-swift": ask_mlx}
+CPU_ASK = {"executorch": ask_executorch, "onnxruntime-genai": ask_ortgenai}
 
 
 # the LaTeX spellings of the water formula that count as the formula itself (spaces removed; one subscript form each)

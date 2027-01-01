@@ -892,6 +892,15 @@ class Reader(unittest.TestCase):
         self.assertEqual(a['known']['release_day'],'list')
         self.assertIsNone(b['order'])
 
+    def test_hash_that_the_session_lists(self):
+        listed=[dict(model_files=[dict(model_id='group/folder',sha256='a'*64)])]
+        d=record(model=dict(id='group/folder',hfRepoId='group/folder',primaryFile='',hfFilePatterns=['*']))
+        for meta in ({'jobs':listed},{'cloud_week':{'jobs':listed}}):
+            self.put('SESSION.json',meta)
+            self.assertEqual(self.load(d)[0]['file']['mark'],'sha256:'+'a'*64)
+        self.put('SESSION.json',{'cloud_week':{'jobs':[*listed,dict(model_files=[dict(model_id='group/folder',sha256='b'*64)])]}})
+        self.assertEqual(self.load(d)[0]['file']['mark'],'name:group/folder')
+
     def test_name_and_session_trial(self):
         self.put('SESSION.json',{'trial': True})
         x,=self.load(record())

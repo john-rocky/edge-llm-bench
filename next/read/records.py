@@ -111,7 +111,7 @@ def session_info(folder):
     notes = read_text(folder / 'session_provenance.txt')
     info['system_builds'] = noted_builds(notes)
     pairs = re.findall(r'(?m)^(?:core-ai|litert-local) bundle (\S+): .* (?:main.hash|sha256)=([a-f0-9]{64})', notes)
-    for job in meta['jobs'] if isinstance(meta.get('jobs'), list) else []:
+    for job in [x for at in (meta, mapping(meta.get('cloud_week'))) if isinstance(at.get('jobs'), list) for x in at['jobs']]:
         rows = mapping(job).get('model_files')
         if isinstance(rows, list):
             pairs.extend((word(x.get('model_id')), word(x.get('sha256'))) for x in rows if isinstance(x, dict))

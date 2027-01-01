@@ -165,6 +165,7 @@ own-computer-selftest	62	python scripts/test_versions.py	bench versions, two ver
 own-computer-selftest	34	python scripts/why_slow/test_why_slow.py	bench profile: timers, stacks and the page (stand-in phone, lab and engines)
 own-computer-selftest	67	python scripts/history_page/test_history_page.py	bench page and bench digest, one page and five lines from a results folder (made-up records; no device, no network)
 own-computer-selftest	8	python scripts/test_answers.py	count school maths answers and continue unfinished runs with stand-ins for all three programs
+own-computer-selftest	5	python scripts/test_apple_answers.py	school maths answers from Core AI, ExecuTorch, ONNX Runtime GenAI and mlx-vlm through stand-ins (no model, no network)
 own-computer-selftest	15	python scripts/test_withdraw.py	a published session is taken out of every table with its reason, and back again
 own-computer-selftest	10	python scripts/test_mac_marks.py	every capture of the Mac runner holds its mark (stand-in drivers and mark helper; no Mac program, no model, no network)
 release-morning-selftest	477	python scripts/test_mac_beside.py	two Mac programs in one session, the pinned release and a new one (stand-in programs and release index; no Mac program, no model, no network)

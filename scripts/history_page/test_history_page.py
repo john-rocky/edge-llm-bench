@@ -9754,6 +9754,7 @@ class ShortQuestions(unittest.TestCase):
         self.results.session("2026-12-23", [*self.pair(), *others], run="0001")
         before = self.page()
         line = {"model": "qwen3-0.6b", "job": "translation", "page": "https://example.org/q", "words": "A \"small\" translator", "read_on": "2026-12-26"}
+        self.enterContext(unittest.mock.patch.object(asked, "counted", return_value=asked.counted()))
         os.makedirs(os.path.join(self.stored, "models"))
         Path(self.stored, "models/tracked-models.json").write_text(json.dumps({"models": [{"id": line["model"], "name": "Qwen3-0.6B"}]}))
         self.addCleanup(judge.right_answers.not_asked.cache_clear)
@@ -9832,6 +9833,30 @@ class ShortQuestions(unittest.TestCase):
         place = page_module.Colours({"folder": types.SimpleNamespace(named=list)}, rows, [], ()).place
         self.assertEqual([place[row["id"]] for row in rows], ["Some phone GPU", "Some phone GPU (a short question)"])
 
+    def test_cpu_inventory_from_runs_or_their_summary(self):
+        import answers
+        root = Path(self.results.path).parent
+        pins = list(judge.right_answers.cpu_files(school_maths.ROOT))
+        runs = []
+        for f in pins:
+            arm, engine = ("onnxruntime-genai-cpu", "0.20.0") if "graph" in f else ("executorch-xnnpack", "1.5.1")
+            runs.append((arm, engine, 40, 800, dict(source=(f.get("made_from", f)["repo"], f["file"]), sha=f.get("graph", f["sha256"]))))
+        self.results.session("2026-12-23", runs, run="0001")
+        self.results.summary()
+        inventory = root / "files.json"
+        patch = unittest.mock.patch.object
+        with patch(answers.compare, "ROOT", root), patch(answers.compare, "this_computer", return_value="linux-cpu"), \
+                patch(answers.compare, "require_memory"), patch(answers, "installed", return_value=True), \
+                patch(answers.model_list, "compiled_ids", return_value={}), patch(answers, "on_main", side_effect=AssertionError), \
+                patch(answers.bench_common, "left_out_records", return_value=set()):
+            for raw in (True, False):
+                if not raw:
+                    (root / "results/raw").rename(root / "away")
+                for flags in ([], ["--runtime", "executorch", "--runtime", "onnxruntime-genai"]):
+                    with self.subTest(raw=raw, flags=flags):
+                        self.assertEqual(answers.main(["--missing", "--inventory", str(inventory), "--include-counted", *flags]), 0)
+                        self.assertEqual(sorted(f["sha256"] for f in json.loads(inventory.read_bytes())), sorted(f["sha256"] for f in pins))
+
     def test_a_count_stands_alone_beside_an_uncounted_file(self):
         self.count("litert-lm", "litert-lm 0.21.0", self.LITERT, "a" * 64, "1111100000")
         self.count("llama.cpp", "llama.cpp version: 1.2.0-dev (build 13368, commit 7b923e60a)", self.GGUF, "c" * 64, "0111111000")
@@ -9882,7 +9907,7 @@ class ShortQuestions(unittest.TestCase):
                 for x, right, of in counts:
                     self.count(*x, "1" * right + "0" * (of - right))
                 self.forget()
-                with unittest.mock.patch.object(judge.right_answers, "counted", lambda _: counted(self.stored)):
+                with unittest.mock.patch.object(judge.right_answers, "counted", return_value=counted(self.stored)):
                     numbers = self.answers(*self.pair())
                 self.assertEqual(numbers, [f"{right}/300" for x, right, _ in counts if x in (ours, theirs)])
                 wide, _, cards = self.text.partition('<div class="narrow">')
