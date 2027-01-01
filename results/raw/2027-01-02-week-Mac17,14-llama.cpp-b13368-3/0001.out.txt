@@ -1,0 +1,70 @@
+<<< reply 1 >>>
+<think>
+
+</think>
+
+**On-device AI** (also called local AI) means using artificial intelligence to process data **right on your device**, rather than sending that data to a cloud server to be analyzed there.
+
+Think of it like this:
+*   **Traditional Cloud AI:** You send your photo to a server, the server analyzes it, and then sends you a result (like a face recognition or image generation).
+*   **On-Device AI:** Your phone or computer analyzes the photo itself and gives you the result immediately, without sending anything to the cloud.
+
+### Why does this matter?
+The main benefit is **privacy and speed
+{"prompt_tokens": 23, "reply_tokens": 128, "prefill_tps": 876.8919897823021, "decode_tps": 247.7246394338614, "ttft_ms": 26.229, "outside": {"first_text_ms": 26.88483300153166, "last_text_ms": 539.4482079427689, "texts": 128, "end_ms": 539.5293749170378}}
+<<< reply 2 >>>
+<think>
+
+</think>
+
+**On-device AI** (also called local AI) means using artificial intelligence to process data **right on your device**, rather than sending that data to a cloud server to be analyzed there.
+
+Think of it like this:
+*   **Traditional Cloud AI:** You send your photo to a server, the server analyzes it, and then sends you a result (like a face recognition or image generation).
+*   **On-Device AI:** Your phone or computer analyzes the photo itself and gives you the result immediately, without sending anything to the cloud.
+
+### Why does this matter?
+The main benefit is **privacy and speed
+{"prompt_tokens": 23, "reply_tokens": 128, "prefill_tps": 720.6191058056834, "decode_tps": 220.81426564477766, "ttft_ms": 31.917, "outside": {"first_text_ms": 33.84225000627339, "last_text_ms": 608.8431249372661, "texts": 128, "end_ms": 608.9619579724967}}
+<<< reply 3 >>>
+<think>
+
+</think>
+
+**On-device AI** (also called local AI) means using artificial intelligence to process data **right on your device**, rather than sending that data to a cloud server to be analyzed there.
+
+Think of it like this:
+*   **Traditional Cloud AI:** You send your photo to a server, the server analyzes it, and then sends you a result (like a face recognition or image generation).
+*   **On-Device AI:** Your phone or computer analyzes the photo itself and gives you the result immediately, without sending anything to the cloud.
+
+### Why does this matter?
+The main benefit is **privacy and speed
+{"prompt_tokens": 23, "reply_tokens": 128, "prefill_tps": 708.9793779476588, "decode_tps": 221.38548966286652, "ttft_ms": 32.441, "outside": {"first_text_ms": 34.46049999911338, "last_text_ms": 608.0376250902191, "texts": 128, "end_ms": 608.1571250688285}}
+<<< reply 4 >>>
+<think>
+
+</think>
+
+**On-device AI** (also called local AI) means using artificial intelligence to process data **right on your device**, rather than sending that data to a cloud server to be analyzed there.
+
+Think of it like this:
+*   **Traditional Cloud AI:** You send your photo to a server, the server analyzes it, and then sends you a result (like a face recognition or image generation).
+*   **On-Device AI:** Your phone or computer analyzes the photo itself and gives you the result immediately, without sending anything to the cloud.
+
+### Why does this matter?
+The main benefit is **privacy and speed
+{"prompt_tokens": 23, "reply_tokens": 128, "prefill_tps": 707.1048667261044, "decode_tps": 221.56006196703467, "ttft_ms": 32.527, "outside": {"first_text_ms": 34.414333989843726, "last_text_ms": 607.52095899079, "texts": 128, "end_ms": 607.6592500321567}}
+<<< reply 5 >>>
+<think>
+
+</think>
+
+**On-device AI** (also called local AI) means using artificial intelligence to process data **right on your device**, rather than sending that data to a cloud server to be analyzed there.
+
+Think of it like this:
+*   **Traditional Cloud AI:** You send your photo to a server, the server analyzes it, and then sends you a result (like a face recognition or image generation).
+*   **On-Device AI:** Your phone or computer analyzes the photo itself and gives you the result immediately, without sending anything to the cloud.
+
+### Why does this matter?
+The main benefit is **privacy and speed
+{"prompt_tokens": 23, "reply_tokens": 128, "prefill_tps": 706.9744567054989, "decode_tps": 220.76014497162276, "ttft_ms": 32.533, "outside": {"first_text_ms": 34.51741603203118, "last_text_ms": 609.6834160853177, "texts": 128, "end_ms": 609.8232910735533}}
