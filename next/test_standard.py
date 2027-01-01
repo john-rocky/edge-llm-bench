@@ -307,6 +307,14 @@ class Verdict(unittest.TestCase):
                 self.assertEqual(winner,new)
                 self.assertIn(word or "",why or "")
 
+    def test_a_good_run_after_a_loss_is_not_called_slow(self):
+        self.night(5,80)
+        self.assertTrue(self.decide()[1].split(": ",1)[1].startswith("slower on main"),self.decide()[1])
+        self.night(6)
+        self.assertIn("one more run. An earlier one was slower on main",self.decide()[1])
+        self.night(7)
+        self.assertEqual("v2",self.decide()[0])
+
     def test_loss_of_another_processor(self):
         self.night(5,80)
         lost = self.orders.pop()["debt"]["g"]["by"]

@@ -447,6 +447,7 @@ def comparison(lists,name,old,new,group,scores,view,watch,required=(),past=(),si
     for cpu,b in required:
         if (cpu,b) not in compared: return 0,f"missing comparison for {b or 'default'} on {cpu}. A removed program counts until its row is due. Other builds count for 28 days after leaving the list"
     if left := columns.keys()-passed:
+        if refused and left<=good.keys(): refused = "one more run. An earlier one was "+refused
         n = sum(max(1,len(columns[k])) for k in left)
         reason = max((latest[k] for k in left if k in latest and latest[k][1]),default=(0,None))[1]
         return 0,refused or reason or f"one more run for {n} {'row' if n==1 else 'rows'}"
